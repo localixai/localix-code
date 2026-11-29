@@ -1,0 +1,158 @@
+/**
+ * Opening sessions: `session/resume` with the newest turns first (`_ai.localix/tail`), or after
+ * the last cursor folded when the daemon was restarted under an open session
+ * (`_ai.localix/after`); older history page by page (`_ai.localix/session/history`); a gap in the
+ * stream; and a session gone. Closing a page never closes a session (S22): nothing here cancels.
+ */
+import type { A } from '@localix-acp/acp'
+import type { Item, SessionId, SessionRow, SessionView } from '@localix-acp/contracts'
+import type { RpcError } from '@localix-acp/rpc'
+
+import { refused } from './errors.ts'
+import { foldInto } from './fold.ts'
+import { commandsOf, optionsOf } from './options.ts'
+import { harnessOf } from './session-meta.ts'
+import { newLive, without } from './state.ts'
+import type { Tx } from './tx.ts'
+import { call, emit, liveOf, log, meta, setLive } from './tx.ts'
+import { list, obj, sessionOf, str } from './wire.ts'
+
+/** How many turns a cold open shows, and a page of older history holds. */
+const TAIL_TURNS = 20
+
+type Place = Pick<SessionRow, 'title' | 'cwd' | 'harness'> & { readonly turn?: SessionRow['turn'] }
+
+export function freshView(id: SessionId, place: Place, open: SessionView['open']): SessionView {
+  return {
+    id,
+    title: place.title,
+    cwd: place.cwd,
+    harness: place.harness,
+    open,
+    turn: { state: place.turn ?? 'idle', since: null, stopReason: null },
+    items: [],
+    asks: [],
+    options: [],
+    commands: [],
+    plan: [],
+    usage: null,
+    history: 'loading',
+    queue: [],
+    suggestions: [],
+    subagents: [],
+    background: [],
+  }
+}
+
+function resume(tx: Tx, id: SessionId): void {
+  const live = liveOf(tx, id)
+  if (!live) return
+  const items = tx.state.view.open[id]?.items.length ?? 0
+  const replayFrom: A.ReplayFrom =
+    live.cursor && items > 0
+      ? { type: '_ai.localix/after', cursor: live.cursor, tail: { turns: TAIL_TURNS } }
+      : { type: '_ai.localix/tail', turns: TAIL_TURNS }
+  setLive(tx, id, () => ({ resumed: true }))
+  meta(tx, id, { open: 'opening' })
+  call(
+    tx,
+    'session/resume',
+    { sessionId: id, cwd: live.cwd, mcpServers: [], replayFrom },
+    {
+      kind: 'resume',
+      session: id,
+    },
+  )
+}
+
+/** Opens a session in the view and resumes it now, or once the daemon has answered. */
+export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
+  if (liveOf(tx, id)) return
+  const row = tx.state.view.sessions.find((entry) => entry.id === id)
+  const folder = row?.cwd ?? cwd
+  if (folder === null) return log(tx, 'warn', `session ${id} is not listed; it cannot be opened`)
+  const place = row ?? { title: '', cwd: folder, harness: null }
+  tx.state = { ...tx.state, live: { ...tx.state.live, [id]: newLive(folder) } }
+  emit(tx, { op: 'session.open', session: freshView(id, place, 'opening') })
+  if (tx.state.conn.greeted) resume(tx, id)
+}
+
+/** Every open session not yet resumed on this connection. */
+export function resumeAll(tx: Tx): void {
+  for (const { id } of Object.values(tx.state.view.open)) {
+    if (liveOf(tx, id)?.resumed === false) resume(tx, id)
+  }
+}
+
+export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
+  const answer = obj(result)
+  const harness = harnessOf(answer)
+  meta(tx, id, {
+    open: 'live',
+    options: optionsOf(list(answer, 'configOptions')),
+    ...(answer && 'availableCommands' in answer
+      ? { commands: commandsOf(list(answer, 'availableCommands')) }
+      : {}),
+    ...(harness ? { harness } : {}),
+  })
+}
+
+export function onResumeFailed(tx: Tx, id: SessionId, error: RpcError): void {
+  meta(tx, id, { open: 'live', history: 'complete' })
+  refused(tx, 'The session could not be opened', id, error)
+}
+
+export function requestOlder(tx: Tx, id: SessionId): void {
+  const live = liveOf(tx, id)
+  const view = tx.state.view.open[id]
+  if (!live?.older || !view || view.history === 'loading') return
+  meta(tx, id, { history: 'loading' })
+  const params = { sessionId: id, before: live.older, turns: TAIL_TURNS }
+  call(tx, '_ai.localix/session/history', params, { kind: 'history', session: id })
+}
+
+export function onHistory(tx: Tx, id: SessionId, result: unknown): void {
+  const answer = obj(result)
+  const older = str(answer, 'older')
+  if (answer?.['expired'] === true) log(tx, 'info', `older history of ${id} is no longer kept`)
+  const items: readonly Item[] = foldInto(tx, id, list(answer, 'updates'))
+  if (items.length > 0) emit(tx, { op: 'items.prepend', session: id, items })
+  setLive(tx, id, () => ({ older }))
+  meta(tx, id, { history: older ? 'more' : 'complete' })
+}
+
+export function onHistoryFailed(tx: Tx, id: SessionId, error: RpcError): void {
+  meta(tx, id, { history: 'complete' })
+  refused(tx, 'Older history could not be read', id, error)
+}
+
+/** Forgets a session here: deleted, or gone from the daemon. */
+export function closeLocal(tx: Tx, id: SessionId): void {
+  if (tx.state.view.open[id]) emit(tx, { op: 'session.close', id })
+  const asks = Object.fromEntries(
+    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== id),
+  ) as typeof tx.state.asks
+  tx.state = { ...tx.state, live: without(tx.state.live, id), asks }
+}
+
+/** The daemon's process ended: questions are gone, every session opens again on the next one. */
+export function detachAll(tx: Tx): void {
+  for (const { id } of Object.values(tx.state.view.open)) {
+    setLive(tx, id, () => ({ resumed: false, inFlight: false }))
+    meta(tx, id, { open: 'opening', asks: [] })
+  }
+  tx.state = { ...tx.state, asks: {} }
+}
+
+/** `_ai.localix/session/gap`: after a restart or expiry the whole history follows again. */
+export function onGap(tx: Tx, params: unknown): void {
+  const body = obj(params)
+  const id = sessionOf(body)
+  const reason = str(body, 'reason')
+  const view = id ? tx.state.view.open[id] : undefined
+  if (!id || !view) return
+  log(tx, 'info', `session ${id} skipped updates (${reason ?? '?'})`)
+  if (reason === 'behind') return
+  emit(tx, { op: 'session.open', session: { ...view, items: [], open: 'replaying' } })
+  setLive(tx, id, (live) => ({ ...newLive(live.cwd), resumed: true, sent: live.sent }))
+}

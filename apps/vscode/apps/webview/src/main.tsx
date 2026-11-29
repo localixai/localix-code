@@ -1,0 +1,66 @@
+/**
+ * The page inside a webview: connects the page store to the editor through `acquireVsCodeApi()`
+ * (intents out with `postMessage`, the host's messages in from the window), keeps the route and
+ * drafts in the webview's saved state (chips a page of an older shape saved are dropped), mounts
+ * the ui, and says `ready` so the host sends a snapshot and the route.
+ */
+// A stylesheet is imported for its effect: Vite bundles it.
+// oxlint-disable-next-line import/no-unassigned-import
+import '@localix-acp/ui/styles.css'
+
+import { decodeHostMessage } from '@localix-acp/contracts'
+import type { Draft } from '@localix-acp/ui'
+
+import { mount } from './page.tsx'
+import type { Saved } from './store.ts'
+import { createPageStore } from './store.ts'
+
+interface VsCodeApi {
+  readonly postMessage: (message: unknown) => void
+  readonly getState: () => unknown
+  readonly setState: (state: unknown) => void
+}
+
+declare function acquireVsCodeApi(): VsCodeApi
+
+/** Chips a draft keeps across a reload; a state saved by an older page may hold other parts. */
+const CHIP_KINDS: ReadonlySet<unknown> = new Set(['ref', 'image'])
+
+function cleanDraft(draft: Draft): Draft {
+  const parts = Array.isArray(draft.parts) ? draft.parts : []
+  return {
+    text: typeof draft.text === 'string' ? draft.text : '',
+    parts: parts.filter((part: { readonly kind?: unknown }) => CHIP_KINDS.has(part.kind)),
+  }
+}
+
+function savedState(raw: unknown): Saved | null {
+  if (typeof raw !== 'object' || raw === null || !('route' in raw) || !('drafts' in raw))
+    return null
+  const saved = raw as Saved
+  const drafts = Object.fromEntries(
+    Object.entries(saved.drafts).map(([key, draft]) => [key, cleanDraft(draft)]),
+  )
+  return { ...saved, drafts }
+}
+
+const vscode = acquireVsCodeApi()
+const store = createPageStore({
+  // The editor's own postMessage, which takes no target origin.
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin
+  post: (intent) => vscode.postMessage(intent),
+  saved: savedState(vscode.getState()),
+  save: (saved) => vscode.setState(saved),
+})
+
+window.addEventListener('message', (event: MessageEvent) => {
+  const message = decodeHostMessage(event.data)
+  if (message) store.receive(message)
+})
+
+// The host's page carries `<div id="root">`; a page without one gets it here.
+const root =
+  document.getElementById('root') ?? document.body.appendChild(document.createElement('div'))
+mount(root, store)
+// oxlint-disable-next-line unicorn/require-post-message-target-origin
+vscode.postMessage({ type: 'ready' })

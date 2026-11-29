@@ -1,0 +1,71 @@
+/**
+ * An elicitation's requested schema as form fields: strings (a choice when it lists its values),
+ * numbers, integers and booleans, each by its entry in a registry over the property type. A
+ * property of another type (a multi-select) is left out and said in the log by the caller.
+ */
+import type { FormField } from '@localix-acp/contracts'
+
+import type { Obj } from './wire.ts'
+import { bool, child, list, num, str, strings } from './wire.ts'
+
+type Base = Pick<FormField, 'name' | 'title' | 'description' | 'required'>
+
+function choicesOf(property: Obj): FormField['choices'] {
+  const named = list(property, 'oneOf').flatMap((option) => {
+    const value = str(option, 'const')
+    return value === null ? [] : [{ value, label: str(option, 'title') ?? value }]
+  })
+  if (named.length > 0) return named
+  return strings(property, 'enum').map((value) => ({ value, label: value }))
+}
+
+const FIELDS: Readonly<Record<string, (property: Obj, base: Base) => FormField>> = {
+  string: (property, base) => {
+    const choices = choicesOf(property)
+    const type = choices.length > 0 ? 'choice' : 'string'
+    return { ...base, type, choices, initial: str(property, 'default') }
+  },
+  number: (property, base) => ({
+    ...base,
+    type: 'number',
+    choices: [],
+    initial: num(property, 'default'),
+  }),
+  integer: (property, base) => ({
+    ...base,
+    type: 'integer',
+    choices: [],
+    initial: num(property, 'default'),
+  }),
+  boolean: (property, base) => ({
+    ...base,
+    type: 'boolean',
+    choices: [],
+    initial: bool(property, 'default'),
+  }),
+}
+
+/** The fields of a form, and the names of properties it could not show. */
+export function fieldsOf(schema: Obj | null): { fields: FormField[]; skipped: string[] } {
+  const properties = child(schema, 'properties') ?? {}
+  const required = new Set(strings(schema, 'required'))
+  const fields: FormField[] = []
+  const skipped: string[] = []
+  for (const [name, raw] of Object.entries(properties)) {
+    const property = child(properties, name)
+    const type = str(property, 'type') ?? ''
+    const make = property && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
+    if (!property || !make || raw === null) {
+      skipped.push(name)
+      continue
+    }
+    const base: Base = {
+      name,
+      title: str(property, 'title') ?? name,
+      description: str(property, 'description'),
+      required: required.has(name),
+    }
+    fields.push(make(property, base))
+  }
+  return { fields, skipped }
+}

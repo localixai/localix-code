@@ -1,0 +1,196 @@
+/*
+ * Activity: a chain of tool calls as one line in the conversation, the Activity panel its line
+ * opens over the transcript (a right pane in a wide editor tab), and tools' code bodies with a
+ * gutter of line numbers in the editor's font.
+ */
+
+/* ─── The chain's line ─── */
+.lx-activity-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: calc(100% + 2 * var(--lx-space-2));
+  min-width: 0;
+  min-height: 24px;
+  margin: 0 calc(-1 * var(--lx-space-2));
+  padding: var(--lx-space-0) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  text-align: left;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-activity-line .lx-tool-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+button.lx-activity-line:hover {
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+}
+
+.lx-activity-facts {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin-left: auto;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lx-activity-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  color: var(--lx-fg);
+}
+
+.lx-activity-failed {
+  color: var(--lx-error);
+}
+
+.lx-activity-chevron {
+  flex: none;
+  color: var(--lx-fg-faint);
+  opacity: 0;
+  transition: opacity var(--lx-duration-fast);
+}
+
+button.lx-activity-line:hover > .lx-activity-chevron,
+button.lx-activity-line:focus-visible > .lx-activity-chevron {
+  opacity: 1;
+}
+
+/* ─── The panel ─── */
+.lx-activity {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--lx-bg);
+}
+
+.lx-activity-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-activity-title {
+  flex: none;
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-sm);
+  font-weight: 600;
+}
+
+.lx-activity-sep {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-activity-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg-soft);
+}
+
+.lx-activity-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
+}
+
+.lx-activity-steps {
+  margin-top: 0;
+}
+
+@container lx (min-width: 700px) {
+  .lx-activity {
+    left: auto;
+    width: min(52%, 560px);
+    border-left: 1px solid var(--lx-line);
+  }
+}
+
+/* ─── A tool's code ─── */
+.lx-codeview {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.lx-codeview-pre {
+  margin: 0;
+  max-height: none;
+  overflow-x: auto;
+  padding: var(--lx-space-2) 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  line-height: 1.5;
+  tab-size: 4;
+}
+
+.lx-codeview-pre code {
+  display: block;
+  min-width: max-content;
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+
+.lx-codeview-line {
+  display: block;
+  padding-right: var(--lx-space-3);
+  white-space: pre;
+}
+
+.lx-codeview:not([data-numbered]) .lx-codeview-line {
+  padding-left: var(--lx-space-3);
+}
+
+.lx-codeview-num {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  width: calc(var(--lx-gutter-ch) + 2 * var(--lx-space-2));
+  margin-right: var(--lx-space-2);
+  padding: 0 var(--lx-space-2);
+  background: var(--lx-code-bg);
+  color: var(--lx-fg-faint);
+  text-align: right;
+  user-select: none;
+}
+
+.lx-codeview-num::before {
+  content: attr(data-n);
+}
+
+.lx-codeview-more {
+  margin-top: var(--lx-space-1);
+  font-size: var(--lx-text-xs);
+}

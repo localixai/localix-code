@@ -1,0 +1,268 @@
+/*
+ * A new chat as the home screen, the history over it, and the icons the editor draws its own way:
+ * agents' marks in the theme's icon colour, files in the file icon theme; the session rows' lead
+ * and the foot of the last finished turn.
+ */
+
+/* ─── A new chat ─── */
+.lx-draft-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: var(--lx-space-4) var(--lx-gutter) var(--lx-space-3);
+  overflow-y: auto;
+  animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
+}
+
+.lx-empty-draft {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: auto 0;
+  color: var(--lx-fg-faint);
+  text-align: center;
+}
+
+.lx-empty-mark {
+  /* The mark is fine particles that melt into a smudge when faded, so it is drawn at whole
+     pixels in the full text colour: small and quiet by size, not by transparency. */
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--lx-space-3);
+  background: var(--lx-fg);
+  mask: url('./localix-mark.svg') center / 48px 48px no-repeat;
+}
+
+/* The start rows, like the editor's empty-editor page: glyph, label, keycaps on the right. */
+.lx-start {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: min(100%, 300px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+/* While the draft holds anything the rows step back, keeping their room. */
+.lx-start[data-quiet] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lx-start-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font: inherit;
+  font-size: var(--lx-text-md);
+  text-align: left;
+}
+
+.lx-start-row:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-start-row:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-start-glyph {
+  flex: none;
+  color: var(--lx-icon-fg);
+}
+
+.lx-start-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-start-keys {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+/* One key in a rounded box, as the editor draws keybindings. */
+.lx-keycap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--lx-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+  line-height: 1;
+}
+
+/* ─── The history, over the screen ─── */
+.lx-app {
+  position: relative;
+}
+
+.lx-history {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--lx-bg);
+  outline: none;
+}
+
+.lx-history-title {
+  padding-left: var(--lx-space-1);
+}
+
+.lx-history-list .lx-sessions {
+  margin-top: 0;
+}
+
+/* ─── Agents' marks, light like the editor's icons ─── */
+.lx-harness-mask {
+  display: inline-block;
+  background-color: var(--lx-icon-fg);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* ─── Files in the editor's file icon theme ─── */
+.lx-file-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  line-height: 1;
+  font-style: normal;
+  font-weight: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+img.lx-file-icon {
+  object-fit: contain;
+}
+
+/* ─── A new chat's first prompt: starting, or why it did not ─── */
+.lx-launch-note {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--lx-space-3);
+  margin: 0;
+  padding: 0 var(--lx-gutter) var(--lx-space-2);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-launch-note[data-error] .lx-launch-reason {
+  flex: 1;
+  min-width: 0;
+  color: var(--lx-error);
+}
+
+/* ─── A session row: how its turn stands in front, title and meta beside it ─── */
+.lx-session-button {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+}
+
+.lx-row-lead {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+  color: var(--lx-icon-fg);
+}
+
+.lx-row-done {
+  display: inline-flex;
+  color: var(--lx-fg-soft);
+}
+
+.lx-row-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lx-row-waiting {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  color: var(--lx-warning);
+}
+
+/* ─── The foot of the last finished turn ─── */
+.lx-turn-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-icon-fg);
+  font-size: 11px;
+}
+
+.lx-turn-footer-time {
+  color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-turn-metrics {
+  position: relative;
+  display: inline-flex;
+}
+
+.lx-turn-metrics-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-faint);
+}
+
+.lx-turn-metrics-button:hover,
+.lx-turn-metrics-button[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-turn-metrics-card {
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  max-width: min(260px, calc(100vw - 32px));
+}

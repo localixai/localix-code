@@ -1,0 +1,597 @@
+{
+  "name": "localix-acp-client",
+  "displayName": "Localix ACP Client",
+  "version": "0.1.0",
+  "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "acp",
+    "agent",
+    "coding agent",
+    "localixd"
+  ],
+  "homepage": "https://github.com/localixai/localix-acp-client#readme",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/localixai/localix-acp-client"
+  },
+  "publisher": "localix",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=dist/extension.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@localix-acp/contracts": "workspace:*",
+    "@localix-acp/core": "workspace:*",
+    "@localix-acp/view": "workspace:*",
+    "@types/node": "26.6.11",
+    "@types/vscode": "1.96.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "localix",
+          "title": "Localix ACP",
+          "icon": "media/localix.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "localix-right",
+          "title": "Localix ACP",
+          "icon": "media/localix.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "localix-panel",
+          "title": "Localix ACP",
+          "icon": "media/localix.svg"
+        }
+      ]
+    },
+    "views": {
+      "localix": [
+        {
+          "type": "webview",
+          "id": "localix.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "localix.newChat",
+        "title": "New Chat",
+        "category": "Localix ACP",
+        "icon": "$(add)"
+      },
+      {
+        "command": "localix.openChatInEditor",
+        "title": "Open Chat in Editor",
+        "category": "Localix ACP",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "localix.moveChat",
+        "title": "Move Chat…",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.history",
+        "title": "Chat History",
+        "category": "Localix ACP",
+        "icon": "$(history)"
+      },
+      {
+        "command": "localix.renameChat",
+        "title": "Rename Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.deleteChat",
+        "title": "Delete Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.newChat.editor",
+        "title": "New Chat",
+        "category": "Localix ACP",
+        "icon": "$(add)"
+      },
+      {
+        "command": "localix.history.editor",
+        "title": "Chat History",
+        "category": "Localix ACP",
+        "icon": "$(history)"
+      },
+      {
+        "command": "localix.renameChat.editor",
+        "title": "Rename Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.deleteChat.editor",
+        "title": "Delete Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.addSelection",
+        "title": "Add Selection to Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.addFile",
+        "title": "Add File to Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.addTerminal",
+        "title": "Add Terminal Output to Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.addChanges",
+        "title": "Add Changes to Chat",
+        "category": "Localix ACP",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "localix.addProblems",
+        "title": "Add Problems to Chat",
+        "category": "Localix ACP",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "localix.fixWithLocalix",
+        "title": "Fix with Localix",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.askAboutSelection",
+        "title": "Ask Localix about This",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.fixProblems",
+        "title": "Fix Problems",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.reviewChanges",
+        "title": "Review Changes",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.focus",
+        "title": "Focus Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.restartDaemon",
+        "title": "Restart Daemon",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.installDaemon",
+        "title": "Install localixd",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.showLogs",
+        "title": "Show Logs",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.openDaemonSettings",
+        "title": "Open Daemon Settings",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.open",
+        "title": "Open",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.openToSide",
+        "title": "Open to the Side",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.reveal",
+        "title": "Reveal in Explorer View",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.copyPath",
+        "title": "Copy Path",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.copyRelativePath",
+        "title": "Copy Relative Path",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.link.addToChat",
+        "title": "Add to Chat",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.message.copy",
+        "title": "Copy Message",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.code.copy",
+        "title": "Copy",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.code.insert",
+        "title": "Insert at Cursor",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.code.newFile",
+        "title": "Insert into New File",
+        "category": "Localix ACP"
+      },
+      {
+        "command": "localix.code.terminal",
+        "title": "Insert into Terminal",
+        "category": "Localix ACP"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "localix.newChat",
+          "when": "view == localix.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "localix.history",
+          "when": "view == localix.chat",
+          "group": "navigation@2"
+        },
+        {
+          "command": "localix.openChatInEditor",
+          "when": "view == localix.chat",
+          "group": "navigation@3"
+        },
+        {
+          "command": "localix.renameChat",
+          "when": "view == localix.chat && localix.chat.route == session && localix.canRename",
+          "group": "1_chat@1"
+        },
+        {
+          "command": "localix.deleteChat",
+          "when": "view == localix.chat && localix.chat.route == session && localix.canDelete",
+          "group": "1_chat@2"
+        },
+        {
+          "command": "localix.showLogs",
+          "when": "view == localix.chat",
+          "group": "2_more@1"
+        },
+        {
+          "command": "localix.openDaemonSettings",
+          "when": "view == localix.chat",
+          "group": "2_more@2"
+        },
+        {
+          "command": "localix.addProblems",
+          "when": "view == workbench.panel.markers.view",
+          "group": "navigation@9"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "localix.addSelection",
+          "when": "editorTextFocus && editorHasSelection",
+          "group": "localix@1"
+        },
+        {
+          "command": "localix.addFile",
+          "when": "editorTextFocus && !editorHasSelection && resourceScheme == file",
+          "group": "localix@2"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "localix.addFile",
+          "when": "resourceScheme == file",
+          "group": "localix@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "localix.addFile",
+          "when": "resourceScheme == file",
+          "group": "localix@1"
+        }
+      ],
+      "terminal/context": [
+        {
+          "command": "localix.addTerminal",
+          "group": "localix@1"
+        }
+      ],
+      "terminal/title/context": [
+        {
+          "command": "localix.addTerminal",
+          "group": "localix@1"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "localix.addChanges",
+          "when": "scmProvider == git",
+          "group": "localix@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "localix.addFile",
+          "when": "false"
+        },
+        {
+          "command": "localix.fixWithLocalix",
+          "when": "false"
+        },
+        {
+          "command": "localix.askAboutSelection",
+          "when": "false"
+        },
+        {
+          "command": "localix.addTerminal",
+          "when": "terminalIsOpen"
+        },
+        {
+          "command": "localix.link.open",
+          "when": "false"
+        },
+        {
+          "command": "localix.link.openToSide",
+          "when": "false"
+        },
+        {
+          "command": "localix.link.reveal",
+          "when": "false"
+        },
+        {
+          "command": "localix.link.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "localix.link.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "localix.link.addToChat",
+          "when": "false"
+        },
+        {
+          "command": "localix.message.copy",
+          "when": "false"
+        },
+        {
+          "command": "localix.code.copy",
+          "when": "false"
+        },
+        {
+          "command": "localix.code.insert",
+          "when": "false"
+        },
+        {
+          "command": "localix.code.newFile",
+          "when": "false"
+        },
+        {
+          "command": "localix.code.terminal",
+          "when": "false"
+        },
+        {
+          "command": "localix.newChat.editor",
+          "when": "false"
+        },
+        {
+          "command": "localix.history.editor",
+          "when": "false"
+        },
+        {
+          "command": "localix.renameChat.editor",
+          "when": "false"
+        },
+        {
+          "command": "localix.deleteChat.editor",
+          "when": "false"
+        },
+        {
+          "command": "localix.renameChat",
+          "when": "localix.chat.route == session && localix.canRename"
+        },
+        {
+          "command": "localix.deleteChat",
+          "when": "localix.chat.route == session && localix.canDelete"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "localix.link.open",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "localix.link.openToSide",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "localix.link.reveal",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "localix.link.copyPath",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "localix.link.copyRelativePath",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "1_copy@2"
+        },
+        {
+          "command": "localix.link.addToChat",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "group": "2_chat@1"
+        },
+        {
+          "command": "localix.message.copy",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'message'",
+          "group": "1_copy@1"
+        },
+        {
+          "command": "localix.code.insert",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'code'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "localix.code.newFile",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'code'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "localix.code.terminal",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'code'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "localix.code.copy",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'code'",
+          "group": "1_copy@1"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "localix.newChat.editor",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "localix.history.editor",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "localix.renameChat.editor",
+          "when": "activeWebviewPanelId == 'localix.panel' && localix.panel.route == session && localix.canRename",
+          "group": "1_chat@1"
+        },
+        {
+          "command": "localix.deleteChat.editor",
+          "when": "activeWebviewPanelId == 'localix.panel' && localix.panel.route == session && localix.canDelete",
+          "group": "1_chat@2"
+        },
+        {
+          "command": "localix.showLogs",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "2_more@1"
+        },
+        {
+          "command": "localix.openDaemonSettings",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "2_more@2"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "localix.focus",
+        "key": "ctrl+shift+alt+l",
+        "mac": "ctrl+cmd+l"
+      },
+      {
+        "command": "localix.addSelection",
+        "key": "ctrl+shift+alt+k",
+        "mac": "ctrl+cmd+k",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Localix ACP Client",
+      "properties": {
+        "localix.daemonPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `localixd` binary. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`."
+        },
+        "localix.enterSends": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends."
+        },
+        "localix.showThoughts": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep an agent's thoughts open while they stream."
+        },
+        "localix.implicitContext": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Offer the focused editor (its selection, else the file) as context with each prompt."
+        },
+        "localix.favoriteModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Models starred in the model picker."
+        },
+        "localix.autoInstall": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Download and install localixd, the local daemon, when it is missing or out of date. Each download is checked against the release signature."
+        },
+        "localix.location": {
+          "type": "string",
+          "enum": [
+            "right",
+            "left",
+            "panel"
+          ],
+          "enumDescriptions": [
+            "The Secondary Side Bar, on the right.",
+            "The Primary Side Bar, on the left.",
+            "The bottom panel."
+          ],
+          "default": "right",
+          "markdownDescription": "Where the chat view is placed. It moves when this changes; a view you drag yourself stays where you put it."
+        },
+        "localix.openInEditorOnStart": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Open the chat as an editor tab beside the current one when the editor starts, instead of showing the view."
+        }
+      }
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.96.0"
+  }
+}

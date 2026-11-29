@@ -1,0 +1,150 @@
+/**
+ * A trigger that opens a list to pick from: the session's overflow menu, the model and mode
+ * pickers. The panel takes focus when it opens and the keys move through it; picking or Escape
+ * closes it and gives focus back to the trigger. A long list (a daemon's seventy models) gets a
+ * filter field on top that keeps the focus: typing narrows, the arrows move, Enter picks, and
+ * each value stays under its group's name.
+ */
+import type { KeyboardEvent, ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+
+import { listKey } from './list-keys.ts'
+import type { ListEntry } from './option-list.tsx'
+import { entryId, filterEntries, OptionList } from './option-list.tsx'
+import type { Side } from './popover.tsx'
+import { Popover } from './popover.tsx'
+
+/** From this many entries a list that may be filtered shows its filter field. */
+const FILTER_FROM = 10
+
+export interface MenuProps {
+  readonly label: string
+  readonly entries: readonly ListEntry[]
+  readonly pick: (entry: ListEntry) => void
+  /** Draws the trigger; spread `props` on the button. */
+  readonly trigger: (props: MenuTriggerProps) => ReactNode
+  readonly role?: 'menu' | 'listbox'
+  readonly side?: Side | undefined
+  readonly align?: 'start' | 'end' | undefined
+  readonly className?: string
+  /** The filter field's placeholder, for a list long enough to need one. */
+  readonly filter?: string
+}
+
+interface MenuTriggerProps {
+  readonly ref: (node: HTMLButtonElement | null) => void
+  readonly 'aria-haspopup': 'menu' | 'listbox'
+  readonly 'aria-expanded': boolean
+  readonly onClick: () => void
+}
+
+const firstActive = (entries: readonly ListEntry[]): number =>
+  Math.max(
+    0,
+    entries.findIndex((entry) => entry.checked),
+  )
+
+interface PanelProps {
+  readonly props: MenuProps
+  readonly choose: (entry: ListEntry) => void
+  readonly shut: () => void
+}
+
+/** The open panel: the optional filter field, then the list. */
+function MenuPanel({ props, choose, shut }: PanelProps) {
+  const { label, entries, role = 'menu', filter } = props
+  const [query, setQuery] = useState('')
+  const shown = useMemo(() => filterEntries(entries, query), [entries, query])
+  const [active, setActive] = useState(() => firstActive(entries))
+  const panel = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLInputElement>(null)
+  const prefix = useId()
+  const filtering = filter !== undefined && entries.length >= FILTER_FROM
+  useEffect(() => {
+    if (filtering) field.current?.focus({ preventScroll: true })
+    else panel.current?.focus({ preventScroll: true })
+  }, [filtering])
+  const pickAt = (index: number) => {
+    const entry = shown[index]
+    if (entry && !entry.disabled) choose(entry)
+  }
+  const keys = { count: shown.length, active, setActive, pick: pickAt, close: shut }
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (listKey(event, keys)) event.preventDefault()
+  }
+  const activeId = shown.length > 0 ? entryId(prefix, active) : undefined
+  return (
+    <div
+      ref={panel}
+      tabIndex={-1}
+      className="lx-menu-panel"
+      aria-activedescendant={filtering ? undefined : activeId}
+      onKeyDown={filtering ? undefined : onKeyDown}
+    >
+      {filtering ? (
+        <input
+          ref={field}
+          className="lx-menu-filter"
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
+          aria-controls={`${prefix}-list`}
+          aria-activedescendant={activeId}
+          aria-label={`Filter ${label.toLowerCase()}`}
+          placeholder={filter}
+          value={query}
+          spellCheck={false}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setActive(0)
+          }}
+          onKeyDown={onKeyDown}
+        />
+      ) : null}
+      <div className="lx-menu-scroll" id={`${prefix}-list`}>
+        <OptionList
+          entries={shown}
+          active={active}
+          setActive={setActive}
+          pick={pickAt}
+          role={role}
+          label={label}
+          idPrefix={prefix}
+          empty="Nothing matches"
+        />
+      </div>
+    </div>
+  )
+}
+
+export function Menu(props: MenuProps) {
+  const { trigger, role = 'menu', side, align, className, pick } = props
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement | null>(null)
+  const close = useCallback(() => setOpen(false), [])
+  const shut = useCallback(() => {
+    setOpen(false)
+    button.current?.focus()
+  }, [])
+  const choose = (entry: ListEntry) => {
+    shut()
+    pick(entry)
+  }
+  return (
+    <div ref={root} className={className ? `lx-menu ${className}` : 'lx-menu'}>
+      {trigger({
+        ref: (node) => {
+          button.current = node
+        },
+        'aria-haspopup': role,
+        'aria-expanded': open,
+        onClick: () => setOpen((value) => !value),
+      })}
+      <Popover open={open} close={close} anchor={root} side={side} align={align}>
+        <MenuPanel props={props} choose={choose} shut={shut} />
+      </Popover>
+    </div>
+  )
+}

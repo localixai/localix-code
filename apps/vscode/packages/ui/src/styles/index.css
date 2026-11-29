@@ -1,0 +1,25 @@
+/*
+ * The ui's whole stylesheet, one file for the page to import: flowdown's own styles, the editor's
+ * codicons (their font is bundled beside the page), then the tokens (the only colours), then each
+ * area's rules on those tokens.
+ */
+@import '@localix-ai/flowdown/styles.css';
+@import '@vscode/codicons/dist/codicon.css';
+@import './tokens.css';
+@import './base.css';
+@import './motion.css';
+@import './controls.css';
+@import './home.css';
+@import './session.css';
+@import './tools.css';
+@import './dock.css';
+@import './composer.css';
+@import './composer-context.css';
+@import './suggest.css';
+@import './model-picker.css';
+@import './markdown.css';
+@import './links.css';
+@import './history.css';
+@import './usage.css';
+@import './activity.css';
+@import './subagents.css';

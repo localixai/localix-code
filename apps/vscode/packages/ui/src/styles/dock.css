@@ -1,0 +1,291 @@
+/* The dock under the conversation: plan, queue, questions, suggestions. */
+.lx-dock {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
+  margin: 0 auto;
+  padding: var(--lx-space-1) calc(var(--lx-gutter) - 4px) var(--lx-space-3);
+}
+
+.lx-plan {
+  padding: var(--lx-space-0) var(--lx-space-3);
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-3);
+}
+
+.lx-plan .lx-fold-line {
+  margin: 0;
+  width: 100%;
+  padding: var(--lx-space-1) 0;
+  background: none;
+}
+
+.lx-plan-count {
+  flex: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-plan-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg);
+}
+
+.lx-plan-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  margin: 0;
+  padding: var(--lx-space-1) 0 var(--lx-space-2);
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.lx-plan-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-3);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+}
+
+.lx-plan-step[data-status='completed'] .lx-plan-text {
+  color: var(--lx-fg-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--lx-line-strong);
+}
+
+.lx-plan-step[data-status='in_progress'] .lx-plan-text {
+  font-weight: 500;
+}
+
+.lx-plan-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 17px;
+  color: var(--lx-fg-soft);
+}
+
+.lx-plan-ring {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--lx-line-strong);
+}
+
+.lx-queue {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-queue-row {
+  overflow: hidden;
+}
+
+.lx-queue-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 26px;
+  padding: 0 var(--lx-space-1) 0 var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-queue-mark,
+.lx-queue-label {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-queue-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A question to the person, docked over the composer. */
+.lx-asks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-asks:empty {
+  display: none;
+}
+
+.lx-asks-more {
+  padding: 0 var(--lx-space-3);
+}
+
+.lx-ask {
+  display: flex;
+  flex-direction: column;
+  max-height: min(48vh, 380px);
+  padding: var(--lx-space-4);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-card);
+  outline: none;
+}
+
+.lx-ask:focus-visible {
+  border-color: var(--lx-focus);
+}
+
+.lx-ask-label {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.lx-ask-title {
+  margin-top: var(--lx-space-0);
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.lx-ask-body {
+  min-height: 0;
+  margin-top: var(--lx-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-ask-subject {
+  max-height: 120px;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  overflow: auto;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-ask-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-1);
+}
+
+.lx-ask-url {
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.lx-ask-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lx-space-1);
+  margin-top: var(--lx-space-4);
+}
+
+.lx-ask-spacer {
+  flex: 1;
+}
+
+.lx-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+}
+
+.lx-form-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-1);
+}
+
+.lx-form-label {
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+}
+
+.lx-form-required {
+  color: var(--lx-fg-faint);
+}
+
+.lx-form-hint {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-prompt-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-1);
+}
+
+.lx-suggestion {
+  max-width: 100%;
+  height: var(--lx-control-md);
+  padding: 0 var(--lx-space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-round);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-suggestion:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-ask-review {
+  margin-top: var(--lx-space-2);
+  margin-left: calc(-1 * var(--lx-space-3));
+}
+
+/* A narrow side bar: the answers stack, each the card's width, so none is cut or orphaned. */
+@container lx (max-width: 340px) {
+  .lx-ask-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lx-ask-footer .lx-button {
+    justify-content: space-between;
+  }
+  .lx-ask-spacer {
+    display: none;
+  }
+}

@@ -1,0 +1,103 @@
+/**
+ * Terminals a tool runs: `terminal_update` (its command, folder, output so far, exit) and
+ * `terminal_output_chunk` (more output) into the terminal body of the tool that shows it, the
+ * output kept to its last 256 KiB. A terminal heard of before any tool shows it waits as an
+ * orphan until one does. One that exits is no longer background work.
+ */
+import type { BackgroundKind, SessionId, ToolItem } from '@localix-acp/contracts'
+
+import type { Folds } from './fold-types.ts'
+import type { TerminalBody } from './state.ts'
+import { blankTerminal, bounded, MAX_TERMINAL } from './tool-content.ts'
+import type { Tx } from './tx.ts'
+import { emit, findItem, liveOf, put, setLive } from './tx.ts'
+import type { Obj } from './wire.ts'
+import { child, num, str } from './wire.ts'
+
+interface Place {
+  readonly tool: ToolItem | null
+  readonly body: TerminalBody
+}
+
+function place(tx: Tx, session: SessionId, terminal: string): Place {
+  const live = liveOf(tx, session)
+  const toolId = live?.terminals[terminal]
+  const item = toolId ? findItem(tx, session, toolId) : undefined
+  const tool = item && 'tool' in item ? item : null
+  const shown = tool?.body.find(
+    (entry): entry is TerminalBody => 'terminal' in entry && entry.terminal === terminal,
+  )
+  return { tool, body: shown ?? live?.orphans[terminal] ?? blankTerminal(terminal) }
+}
+
+function store(tx: Tx, session: SessionId, { tool, body }: Place): void {
+  if (!tool) {
+    return setLive(tx, session, (live) => ({ orphans: { ...live.orphans, [body.terminal]: body } }))
+  }
+  const next = tool.body.map((entry) =>
+    'terminal' in entry && entry.terminal === body.terminal ? body : entry,
+  )
+  put(tx, session, { ...tool, body: next })
+}
+
+function updated(body: TerminalBody, update: Obj): TerminalBody {
+  const exit = child(update, 'exitStatus')
+  const output = str(child(update, 'output'), 'data')
+  return {
+    ...body,
+    command: str(update, 'command') ?? body.command,
+    cwd: str(update, 'cwd') ?? body.cwd,
+    output: output === null ? body.output : bounded(output),
+    exit: exit ? { code: num(exit, 'exitCode'), signal: str(exit, 'signal') } : body.exit,
+  }
+}
+
+/** Work kinds a terminal's id names. */
+const TERMINAL_WORK: { readonly [K in BackgroundKind]: boolean } = {
+  terminal: true,
+  tool: false,
+  subagent: false,
+}
+
+/** Whether it can be stopped alone, kept; an exit ends it as background work. */
+function work(tx: Tx, session: SessionId, terminal: string, update: Obj): void {
+  const capabilities = child(update, 'capabilities')
+  const exited = child(update, 'exitStatus') !== null
+  setLive(tx, session, (live) => ({
+    stoppable: capabilities
+      ? { ...live.stoppable, [terminal]: 'cancel' in capabilities }
+      : live.stoppable,
+    background: exited
+      ? live.background.filter((entry) => !(entry.id === terminal && TERMINAL_WORK[entry.kind]))
+      : live.background,
+  }))
+}
+
+export const FOLD_TERMINALS: Folds<'terminal_update' | 'terminal_output_chunk'> = {
+  terminal_update: (tx, ctx, update) => {
+    const terminal = str(update, 'terminalId')
+    if (terminal === null) return
+    const at = place(tx, ctx.session, terminal)
+    store(tx, ctx.session, { tool: at.tool, body: updated(at.body, update) })
+    work(tx, ctx.session, terminal, update)
+  },
+  terminal_output_chunk: (tx, ctx, update) => {
+    const terminal = str(update, 'terminalId')
+    const data = str(update, 'data')
+    if (terminal === null || data === null || data.length === 0) return
+    const at = place(tx, ctx.session, terminal)
+    if (at.tool && at.body.output.length + data.length <= MAX_TERMINAL) {
+      return emit(tx, {
+        op: 'item.append',
+        session: ctx.session,
+        id: at.tool.id,
+        text: data,
+        terminal,
+      })
+    }
+    store(tx, ctx.session, {
+      tool: at.tool,
+      body: { ...at.body, output: bounded(at.body.output + data) },
+    })
+  },
+}

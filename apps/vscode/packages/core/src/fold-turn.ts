@@ -1,0 +1,94 @@
+/**
+ * A turn's life: `running`, `requires_action` (a question waits: `waiting`), `idle` with its stop
+ * reason, and the work it keeps running after it (`work.ts`), kept when it goes idle. When a turn
+ * ends, streaming items are finished, open questions withdrawn, the cursor kept for the next
+ * start, and the next queued prompt sent, unless the person cancelled the turn: then the queue
+ * waits for them (S22: only their cancel ends a turn).
+ */
+import type { Item, SessionId, TurnState } from '@localix-acp/contracts'
+
+import type { Ctx, Folds } from './fold-types.ts'
+import { sendNext } from './prompts.ts'
+import type { Tx } from './tx.ts'
+import { workOf } from './work.ts'
+import { liveOf, log, meta, put, setLive } from './tx.ts'
+import type { Obj } from './wire.ts'
+import { obj, str } from './wire.ts'
+
+/** The item done streaming, or null when it was not streaming. */
+function stopped(item: Item, at: number | null): Item | null {
+  if (!('streaming' in item) || !item.streaming) return null
+  if ('endedAt' in item) return { ...item, streaming: false, endedAt: item.endedAt ?? at }
+  return { ...item, streaming: false }
+}
+
+/** Every streaming item of the session finished. */
+export function finalize(tx: Tx, session: SessionId, at: number | null): void {
+  for (const item of tx.state.view.open[session]?.items ?? []) {
+    const done = stopped(item, at)
+    if (done) put(tx, session, done)
+  }
+}
+
+/** Thoughts finished: the agent (or the subagent) that had them has moved on. */
+export function finalizeThoughts(tx: Tx, ctx: Pick<Ctx, 'session' | 'at' | 'subagent'>): void {
+  for (const item of tx.state.view.open[ctx.session]?.items ?? []) {
+    const own = item.subagent === ctx.subagent
+    const done = own && 'startedAt' in item && 'markdown' in item ? stopped(item, ctx.at) : null
+    if (done) put(tx, ctx.session, done)
+  }
+}
+
+function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): void {
+  meta(tx, ctx.session, { turn: { state, since: ctx.at, stopReason } })
+}
+
+/** Stop reasons after which the queue waits for the person. */
+const HOLDS_QUEUE = ['cancelled']
+
+function idle(tx: Tx, ctx: Ctx, update: Obj): void {
+  const stopReason = str(update, 'stopReason')
+  finalize(tx, ctx.session, ctx.at)
+  turn(tx, ctx, 'idle', stopReason ?? 'end_turn')
+  const asks = Object.fromEntries(
+    Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== ctx.session),
+  ) as typeof tx.state.asks
+  tx.state = { ...tx.state, asks }
+  meta(tx, ctx.session, { asks: [] })
+  const live = liveOf(tx, ctx.session)
+  const held = live?.cancelled === true || HOLDS_QUEUE.includes(stopReason ?? '')
+  setLive(tx, ctx.session, (now) => ({
+    inFlight: false,
+    cancelled: false,
+    turnCursor: ctx.cursor ?? now.cursor,
+  }))
+  if (!held) sendNext(tx, ctx.session)
+}
+
+const STATES: Readonly<Record<string, (tx: Tx, ctx: Ctx, update: Obj) => void>> = {
+  running: (tx, ctx) => {
+    const waiting = (tx.state.view.open[ctx.session]?.asks.length ?? 0) > 0
+    turn(tx, ctx, waiting ? 'waiting' : 'running', null)
+  },
+  requires_action: (tx, ctx) => turn(tx, ctx, 'waiting', null),
+  idle,
+}
+
+export const FOLD_TURN: Folds<'state_update' | 'replay_complete'> = {
+  state_update: (tx, ctx, update) => {
+    const work = workOf(update)
+    if (work) setLive(tx, ctx.session, () => ({ background: work }))
+    const state = str(update, 'state') ?? ''
+    const handle = Object.hasOwn(STATES, state) ? STATES[state] : undefined
+    if (!handle) return log(tx, 'debug', `a turn state '${state}' was skipped`)
+    handle(tx, ctx, update)
+  },
+  replay_complete: (tx, ctx) => {
+    const history = obj(ctx.meta?.['ai.localix/history'])
+    const older = str(history, 'older')
+    setLive(tx, ctx.session, (live) => ({ older, turnCursor: ctx.cursor ?? live.cursor }))
+    meta(tx, ctx.session, { open: 'live', history: older ? 'more' : 'complete' })
+    const current = tx.state.view.open[ctx.session]?.turn.state
+    if (current === 'idle') finalize(tx, ctx.session, ctx.at)
+  },
+}

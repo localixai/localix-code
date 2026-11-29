@@ -1,0 +1,170 @@
+/**
+ * Questions to the person, scripted from the protocol page: a permission answered by an option,
+ * one withdrawn by `$/cancel_request`, a link completed by `elicitation/complete`, a form, and
+ * the notification when no page shows the session.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import { askId } from '@localix-acp/contracts'
+
+import { Driver, must, plain, SID } from './support/driver.ts'
+import {
+  LINK,
+  LINK_DONE,
+  PERMISSION,
+  REPLAY_COMPLETE,
+  RESUME_RESULT,
+  S,
+} from './support/fixtures.ts'
+
+function opened(shown: boolean): Driver {
+  const driver = new Driver().ready()
+  driver.intent({ type: 'session.open', id: SID })
+  if (shown) driver.intent({ type: 'route', route: { kind: 'session', session: SID } })
+  driver.line(REPLAY_COMPLETE)
+  driver.answer('session/resume', RESUME_RESULT)
+  return driver
+}
+
+describe('asks', () => {
+  test('a permission waits, the tool shows, and the option chosen answers it', () => {
+    const driver = opened(true)
+    driver.line(PERMISSION)
+    const session = driver.view.open[SID]
+    expect(session?.turn.state).toBe('waiting')
+    expect(plain(session?.asks)).toEqual([
+      {
+        kind: 'permission',
+        id: '41',
+        title: 'Run ls',
+        tool: 'call-1',
+        options: [
+          { id: 'allow', name: 'Allow', choice: 'allow_once' },
+          { id: 'always', name: 'Always allow', choice: 'allow_always' },
+          { id: 'deny', name: 'Deny', choice: 'reject_once' },
+        ],
+      },
+    ])
+    expect(session?.items.at(-1)).toMatchObject({ kind: 'tool', id: 'call-1', tool: 'execute' })
+    expect(driver.of('notify')).toEqual([])
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(askId('41')),
+      answer: { kind: 'option', option: 'allow' },
+    })
+    expect(driver.sent().at(-1)).toEqual({
+      jsonrpc: '2.0',
+      id: 41,
+      result: { outcome: { outcome: 'selected', optionId: 'allow' } },
+    })
+    expect(driver.view.open[SID]?.asks).toEqual([])
+    expect(driver.view.open[SID]?.turn.state).toBe('running')
+  })
+
+  test('an ask no page shows is told outside the chat', () => {
+    const driver = opened(false)
+    driver.line(PERMISSION)
+    expect(driver.of('notify')).toEqual([
+      { kind: 'notify', level: 'info', text: 'The agent asks: Run ls', session: SID },
+    ])
+  })
+
+  test('$/cancel_request withdraws the question; a late answer sends nothing', () => {
+    const driver = opened(true)
+    driver.line(PERMISSION)
+    driver.line({ jsonrpc: '2.0', method: '$/cancel_request', params: { id: 41 } })
+    expect(driver.view.open[SID]?.asks).toEqual([])
+    const before = driver.sent().length
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(askId('41')),
+      answer: { kind: 'cancel' },
+    })
+    expect(driver.sent().length).toBe(before)
+  })
+})
+
+describe('forms and links', () => {
+  test('a link is accepted, and elicitation/complete removes it', () => {
+    const driver = opened(true)
+    driver.line(LINK)
+    expect(plain(driver.view.open[SID]?.asks)).toEqual([
+      {
+        kind: 'link',
+        id: 'q-7',
+        message: 'Sign in to the service',
+        url: 'https://example.com/sign-in',
+      },
+    ])
+    driver.line(LINK_DONE)
+    expect(driver.view.open[SID]?.asks).toEqual([])
+  })
+
+  test('a form shows its fields and is answered with the values', () => {
+    const driver = opened(true)
+    driver.line({
+      jsonrpc: '2.0',
+      id: 'q-8',
+      method: 'elicitation/create',
+      params: {
+        sessionId: S,
+        mode: 'form',
+        message: 'Pick',
+        requestedSchema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string', title: 'Name', default: 'x' },
+            size: { type: 'string', oneOf: [{ const: 's', title: 'Small' }] },
+            count: { type: 'integer' },
+            tags: { type: 'array' },
+          },
+          required: ['name'],
+        },
+      },
+    })
+    const ask = driver.view.open[SID]?.asks[0]
+    expect(
+      ask && 'fields' in ask
+        ? ask.fields.map((field) => [field.name, field.type, field.required])
+        : null,
+    ).toEqual([
+      ['name', 'string', true],
+      ['size', 'choice', false],
+      ['count', 'integer', false],
+    ])
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(askId('q-8')),
+      answer: { kind: 'form', values: { name: 'y' } },
+    })
+    expect(driver.sent().at(-1)).toEqual({
+      jsonrpc: '2.0',
+      id: 'q-8',
+      result: { action: 'accept', content: { name: 'y' } },
+    })
+  })
+
+  test('a request this client does not serve is answered -32601', () => {
+    const driver = opened(true)
+    driver.line({ jsonrpc: '2.0', id: 9, method: '_ai.localix/access/ask', params: {} })
+    expect(driver.sent().at(-1)?.error?.code).toBe(-32601)
+  })
+
+  test('the turn ending withdraws its questions', () => {
+    const driver = opened(true)
+    driver.line(PERMISSION)
+    driver.line({
+      jsonrpc: '2.0',
+      method: 'session/update',
+      params: {
+        sessionId: S,
+        update: { sessionUpdate: 'state_update', state: 'idle', stopReason: 'cancelled' },
+      },
+    })
+    expect(driver.view.open[SID]?.asks).toEqual([])
+    expect(driver.state.asks).toEqual({})
+  })
+})

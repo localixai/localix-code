@@ -1,0 +1,9 @@
+# Only the bundle, its page, the icons and the docs ship; everything else stays out of the .vsix.
+**
+!dist/extension.js
+!dist/webview/**
+!media/**
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE

@@ -1,0 +1,30 @@
+# Git hooks (LS-GATE-3), installed by `bun install` through the `prepare` script. Pre-commit runs
+# the fast gates on what is staged; pre-push the whole static gate. The tests run before a change
+# is called done (`bun run check`) and in CI; never in a hook.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: '*.{ts,tsx,js,mjs,cjs,json}'
+      run: bunx oxfmt --check {staged_files}
+    - name: lint
+      glob: '*.{ts,tsx}'
+      run: bunx oxlint --type-aware {staged_files}
+    - name: files
+      run: bun scripts/check-files.ts
+    - name: layers
+      glob: '{**/package.json,config/layers.cjs}'
+      run: bun scripts/check-layers.ts
+    - name: quality
+      glob: '*.{ts,tsx}'
+      run: bun scripts/check-quality.ts
+    - name: timers
+      glob: '*.{ts,tsx}'
+      run: bun scripts/check-timers.ts
+    - name: test-layout
+      run: bun scripts/check-test-layout.ts
+
+pre-push:
+  jobs:
+    - name: check-static
+      run: bun run check:static

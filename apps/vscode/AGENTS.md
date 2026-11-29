@@ -1,0 +1,95 @@
+# AGENTS.md — Localix ACP Client
+
+The guide for any agent working in this repository. Localix ACP Client is an extension that
+puts a person's coding agents (Claude Code, Codex, any ACP agent they added) into VS Code and its
+forks, through `localixd`, the Localix daemon on their machine: one Agent Client Protocol endpoint
+over every agent, with the session list, history, permissions and usage. The extension is an ACP
+v2 client of the daemon and nothing else; it speaks to no agent directly.
+
+The repository started from the Localix Lab TypeScript monorepo template and meets the lab's
+engineering standard (`LS-` ids, `standard/README.md` in the lab's workspace repository).
+
+## How it is built
+
+```
+  daemon ── stdio (localixd acp, one JSON line each) ──┐
+                                                       ▼
+ apps/extension  adapters: process, editors, diff view, status bar, webviews   (the composition)
+        │ wire lines in, effects out                ▲ intents in, ops out
+        ▼                                           │
+ packages/core   sans I/O: the client. wire + intents + host events → state, ops, effects
+   uses rpc (JSON-RPC peer), view (the reducer), patch (unified diffs), acp (wire types)
+        │ ViewOp[] over postMessage                 ▲ Intent over postMessage
+        ▼                                           │
+ apps/webview → packages/ui   React: draws contracts' view model, emits contracts' intents
+```
+
+The core keeps the view state by the same reducer the pages use (`packages/view`), so a page
+that opens gets a `snapshot` and then the ops after it. The ui never sees the wire.
+
+## Layout
+
+| Path                 | Layer | What it is                                                                            |
+| -------------------- | ----- | ------------------------------------------------------------------------------------- |
+| `packages/acp`       | 0     | ACP v2 and `_ai.localix` types and the method tables, generated (`bun run gen:acp`)   |
+| `packages/contracts` | 0     | Brands, the view model, ops, the bridge (host ↔ page) and decoders                    |
+| `packages/rpc`       | 1     | JSON-RPC 2.0 peer and line framing, sans I/O                                          |
+| `packages/patch`     | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O                  |
+| `packages/view`      | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by           |
+| `packages/core`      | 1     | The client: `step(state, input) → { state, ops, effects }`, sans I/O                  |
+| `packages/ui`        | 2     | React components, the design tokens and motion, flowdown for Markdown                 |
+| `apps/extension`     | 3     | The VS Code host: the daemon's process, editors, diff view, webviews; the composition |
+| `apps/webview`       | 3     | The page inside a webview: the bridge to the host, mounting the ui                    |
+| `config/layers.cjs`  |       | Which workspace may depend on which: the one table                                    |
+| `scripts/`           |       | The repository's checks and the generator                                             |
+
+## Commands
+
+- `bun install`: installs and wires the git hooks (lefthook, through `prepare`).
+- `bun run check:static`: every gate and the types, seconds; the pre-push hook runs it.
+- `bun run check`: `check:static`, then the tests: before a change is called done, and CI.
+- `bun test <file>`: one test file.
+- `bun run gen:acp`: the wire types again from `packages/acp/schema/`; `-- --sync ../localixd`
+  copies the daemon's schemas first (a protocol raise is its own change).
+- `bun run build`: the page (Vite) and the extension (esbuild) into `apps/extension/dist/`.
+- `bun run package`: a `.vsix` in `apps/extension/`.
+
+## Rules
+
+Each rule has a local id and the lab's. "Checked by" names what holds it; **review** means nothing
+does yet, and a reviewer holds it.
+
+| Id  | Lab id                          | Rule                                                                                                   | Checked by                                                                        |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| S1  | LS-ARCH-1                       | Every workspace has a place in `config/layers.cjs`.                                                    | `scripts/check-layers.ts`                                                         |
+| S2  | LS-ARCH-2, LS-DEP-1             | A workspace depends only on lower workspaces it `uses` and the npm packages it lists.                  | `scripts/check-layers.ts` (manifests), dependency-cruiser (imports)               |
+| S3  | LS-ARCH-3                       | No import cycle.                                                                                       | dependency-cruiser `LS-ARCH-3-no-cycle`, oxlint `import/no-cycle`                 |
+| S4  | LS-CORE-1, LS-CORE-3            | Layers below 2 import no runtime built-in and name no runtime, clock, randomness, timer or DOM.        | dependency-cruiser `LS-CORE-1-no-runtime`; `scripts/check-quality.ts` (`core-io`) |
+| S5  | LS-TYPE-3                       | No `switch` and no kind compared to a string: a registry typed over the union.                         | `scripts/check-quality.ts` (`switch`, `kind-literal`)                             |
+| S6  | LS-TYPE-4                       | A closed set is one `as const` array and its union; no TS `enum`.                                      | `scripts/check-quality.ts` (`ts-enum`)                                            |
+| S7  | LS-TYPE-2                       | Ids are brands made only by their constructors in `contracts/src/brand.ts`.                            | **review**                                                                        |
+| S8  | LS-GATE-6                       | A rule the code does not meet yet is a ratchet whose baseline only shrinks.                            | `scripts/ratchet.ts`                                                              |
+| S9  | LS-EVT-1                        | No periodic timer without its listed reason: the daemon's events drive everything.                     | `scripts/check-timers.ts`                                                         |
+| S10 | LS-EVID-2, LS-EVID-8, LS-REPO-3 | Tests live in their workspace's `tests/`, named for their kind; none focused or switched off.          | `scripts/check-test-layout.ts`                                                    |
+| S11 | LS-EVID-3, LS-EVT-2             | The reducer, the core's fold and the patch agree with models; snapshot + ops rebuilds the state.       | `*.property.test.ts` (fast-check) in `view`, `core`, `patch`, `rpc`               |
+| S12 | LS-REPO-1, LS-DOC-3             | At most 300 lines of code a file; every file opens with a `/**` header. Generated files: S19.          | `scripts/check-files.ts`; oxlint `max-lines`                                      |
+| S13 | LS-REPO-2, LS-TYPE-6            | At most 80 lines a function, 4 parameters, depth 4, complexity 15.                                     | oxlint                                                                            |
+| S14 | LS-ERR-1, LS-TS-2               | No `any`, no non-null assertion, no floating promise; the lab's format.                                | oxlint `--type-aware`, oxfmt                                                      |
+| S15 | LS-TS-1                         | `tsconfig.json` is strict, with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.           | `tsc -p tsconfig.json`                                                            |
+| S16 | LS-DEP-2, LS-DEP-5              | Exact versions and a committed `bun.lock`; no unused file, export or dependency.                       | `bunfig.toml`; knip                                                               |
+| S17 | LS-GATE-1, LS-GATE-3, LS-GATE-4 | The hooks and CI call `check:static` and `check`, nothing of their own.                                | `lefthook.yml`, `.github/workflows/ci.yml`                                        |
+| S18 | LS-TS-3                         | Input from outside (the wire, a page's message) is parsed at the edge; the core takes parsed types.    | `contracts` decoders; **review**                                                  |
+| S19 | LS-TYPE-1, LS-EVID-6            | The wire's types come from the daemon's schemas by flowapi, never by hand; a stale file fails.         | `scripts/gen-acp.ts --check` (`check:generated`)                                  |
+| S20 | LS-ARCH-2                       | The ui draws only `contracts`' view model and emits only its intents; it never sees the wire.          | `config/layers.cjs` (ui does not use `acp`, `rpc` or `core`)                      |
+| S21 | product rule                    | The extension speaks only to `localixd`. No agent is spawned, named or branched on (localixd D1).      | **review**                                                                        |
+| S22 | product rule                    | A turn ends only by the person's cancel. Closing a panel or VS Code never cancels one.                 | `packages/core/tests` (turns)                                                     |
+| S23 | product rule                    | One look: colors come from the editor's theme through `--lx-*` tokens, never a literal in a component. | `packages/ui/tests/tokens.test.ts`                                                |
+
+The whole standard: `standard/README.md` in the lab's workspace repository.
+
+## Conventions
+
+- English only in code, comments, docs and commits; comments say what a thing is and why.
+- No outside project is named in code, docs or commits.
+- A behaviour change updates `README.md` and `CHANGELOG.md` (`[Unreleased]`).
+- Commit only when asked; never `--no-verify`.

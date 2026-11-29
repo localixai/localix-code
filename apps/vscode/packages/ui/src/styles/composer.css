@@ -1,0 +1,319 @@
+/* The composer: the field, its chips, its popup and its foot. */
+.lx-composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--lx-field-border);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-field-bg);
+  transition: border-color var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-composer:focus-within {
+  border-color: var(--lx-focus);
+}
+
+.lx-composer-input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  max-height: 240px;
+  margin: 0;
+  padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-1);
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-field-fg);
+  line-height: 1.5;
+  overflow-y: auto;
+}
+
+.lx-composer-input:focus-visible {
+  outline: none;
+}
+
+.lx-composer-input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-composer-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-foot-spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-pickers {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lx-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.lx-picker .lx-foot-chip {
+  max-width: none;
+}
+
+.lx-foot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  flex: none;
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-foot-chip:hover,
+.lx-foot-chip[aria-expanded='true'],
+.lx-foot-chip[aria-pressed='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-foot-chip-text {
+  white-space: nowrap;
+}
+
+.lx-usage-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+}
+
+.lx-usage-button:hover,
+.lx-usage-button[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-usage-button[data-high] {
+  color: var(--lx-warning);
+}
+
+.lx-ring {
+  transform: rotate(-90deg);
+}
+
+.lx-usage-pct {
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.lx-ring-track {
+  stroke: var(--lx-veil-4);
+}
+
+.lx-ring-fill {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.lx-usage-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  min-width: 220px;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-usage-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.lx-usage-line {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-usage-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--lx-space-4);
+}
+
+.lx-usage-kv > span:last-child {
+  color: var(--lx-fg);
+}
+
+.lx-usage-limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  margin-top: var(--lx-space-2);
+  padding-top: var(--lx-space-2);
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-usage-note {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--lx-veil-2);
+}
+
+.lx-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--lx-fg-soft);
+}
+
+/* The round button: quiet until there is something to do, then ink. */
+.lx-send {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lx-veil-2);
+  color: var(--lx-fg-faint);
+  cursor: default;
+  transition:
+    background-color var(--lx-duration-item) var(--lx-ease-soft),
+    color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-send[data-live] {
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
+  cursor: pointer;
+}
+
+.lx-send-arrow {
+  display: grid;
+}
+
+.lx-send-arrow .lx-icon {
+  stroke-width: 2;
+}
+
+.lx-send-stop {
+  display: grid;
+}
+
+/* Chips: attached files and images. */
+.lx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  max-width: 100%;
+  height: 22px;
+  padding: 0 var(--lx-space-1);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.lx-chip-main:hover {
+  color: var(--lx-fg);
+}
+
+.lx-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-chip-range {
+  color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-chip-image {
+  padding-left: var(--lx-space-0);
+}
+
+.lx-chip-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--lx-radius-1);
+  object-fit: cover;
+}
+
+.lx-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-chip-remove:hover {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+/* A narrow side bar: the field keeps its text off the edges. */
+@container lx (max-width: 320px) {
+  .lx-composer-input {
+    padding-inline: var(--lx-space-3);
+  }
+}

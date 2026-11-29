@@ -1,0 +1,43 @@
+{
+  "name": "localix-acp-client",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/ui && tsc -p apps/webview && tsc -p apps/extension",
+    "gen:acp": "bun scripts/gen-acp.ts",
+    "check:generated": "bun scripts/gen-acp.ts --check",
+    "check:files": "bun scripts/check-files.ts",
+    "check:layers": "bun scripts/check-layers.ts && depcruise --config .dependency-cruiser.cjs packages apps",
+    "check:quality": "bun scripts/check-quality.ts",
+    "check:timers": "bun scripts/check-timers.ts",
+    "check:test-layout": "bun scripts/check-test-layout.ts",
+    "check:deadcode": "knip --no-config-hints",
+    "check:static": "bun run format:check && bun run lint && bun run check:files && bun run check:generated && bun run check:layers && bun run check:quality && bun run check:timers && bun run check:test-layout && bun run check:deadcode && bun run typecheck",
+    "build": "bun run --cwd apps/webview build && bun run --cwd apps/extension build",
+    "package": "bun run build && bun run --cwd apps/extension package",
+    "test": "bun test",
+    "check": "bun run check:static && bun run test",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@localix-ai/flowapi": "0.3.0",
+    "@swc/core": "1.16.22",
+    "@types/bun": "1.4.5",
+    "dependency-cruiser": "18.9.0",
+    "fast-check": "4.11.0",
+    "knip": "6.49.0",
+    "lefthook": "2.2.4",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "bun@1.4.5"
+}

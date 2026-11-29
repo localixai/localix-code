@@ -1,0 +1,193 @@
+/**
+ * The home route is a new chat, as an empty session (the view's title bar carries New Chat and
+ * History; nothing stands over it here): a quiet empty state, and the composer, focused, whose toolbar is a session's: the new chat's mode, model (the
+ * model decides the harness) with its settings in the model's picker (`ViewState.draft`, set by
+ * `draft.option`), and the folder when the workspace has several. There is no session until the
+ * first prompt: sending it asks the host for one with that prompt (`use-first-prompt.ts`); a quiet
+ * line says it is starting, or why it failed with a Retry. While the daemon starts, placeholders.
+ */
+import type {
+  HarnessView,
+  Intent,
+  OptionView,
+  SessionView,
+  ViewState,
+} from '@localix-acp/contracts'
+import { sessionId } from '@localix-acp/contracts'
+import { useEffect, useMemo, useState } from 'react'
+
+import type { Slot } from '../composer/composer-handle.tsx'
+import { useComposerSlot } from '../composer/composer-handle.tsx'
+import { DropZone } from '../composer/drop-zone.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
+import { Dock } from '../dock/dock.tsx'
+import type { Draft, UiHost } from '../host.tsx'
+import { HostProvider, useHost } from '../host.tsx'
+import { denies, limitsFor } from '../lib/session-facts.ts'
+import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { folderName } from '../lib/paths.ts'
+import { EmptyDraft } from './empty-draft.tsx'
+import { SetupProgress, useSetupStep } from './setup-progress.tsx'
+import type { FirstPrompt } from './use-first-prompt.ts'
+import { useFirstPrompt } from './use-first-prompt.ts'
+
+/** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
+const DRAFT = sessionId('draft')
+
+/** The draft as a session the dock can draw; `opening` while its first prompt waits, so it cannot send. */
+function draftView(
+  harness: HarnessView | null,
+  options: readonly OptionView[],
+  cwd: string,
+  waiting: boolean,
+): SessionView | null {
+  if (!DRAFT) return null
+  return {
+    id: DRAFT,
+    title: '',
+    cwd,
+    harness: harness ? { id: harness.id, name: harness.name } : null,
+    open: waiting ? 'opening' : 'live',
+    turn: { state: 'idle', since: null, stopReason: null },
+    items: [],
+    asks: [],
+    options,
+    commands: [],
+    plan: [],
+    usage: null,
+    history: 'complete',
+    queue: [],
+    suggestions: [],
+    subagents: [],
+    background: [],
+  }
+}
+
+/** The host as the draft's composer sees it: its prompt starts the chat, nothing else of it is sent. */
+function useDraftHost(start: FirstPrompt['send']): { host: UiHost; empty: boolean } {
+  const host = useHost()
+  const [empty, setEmpty] = useState(() => blank(host.readDraft(DRAFT ?? 'draft')))
+  const draftHost = useMemo(() => {
+    const post = (intent: Intent) => {
+      if (!('session' in intent) || intent.session !== DRAFT) return host.post(intent)
+      // One of the new chat's options: the host sets the draft's.
+      if ('option' in intent && 'value' in intent) {
+        return host.post({ type: 'draft.option', option: intent.option, value: intent.value })
+      }
+      if ('what' in intent) return host.post({ ...intent, session: null })
+      if ('parts' in intent && 'key' in intent) start(intent.key, intent.parts)
+      return undefined
+    }
+    const writeDraft = (key: string, draft: Draft) => {
+      host.writeDraft(key, draft)
+      if (key === DRAFT) setEmpty(blank(draft))
+    }
+    return { ...host, post, writeDraft }
+  }, [host, start])
+  return { host: draftHost, empty }
+}
+
+/** A draft with nothing typed and nothing attached. */
+const blank = (draft: Draft): boolean => draft.text.trim() === '' && draft.parts.length === 0
+
+function Starting() {
+  const step = useSetupStep()
+  if (step !== null) {
+    return (
+      <div className="lx-draft-body">
+        <SetupProgress step={step} />
+      </div>
+    )
+  }
+  return (
+    <div className="lx-draft-body" aria-busy="true">
+      <SkeletonBar width="70%" height={12} />
+      <p className="lx-quiet lx-starting" role="status">
+        <ShimmerText>Starting localixd</ShimmerText>
+      </p>
+    </div>
+  )
+}
+
+/** What the first prompt is doing, in one quiet line over the composer. */
+function LaunchNote({ first }: { readonly first: FirstPrompt }) {
+  if (first.waiting) {
+    return (
+      <p className="lx-quiet lx-launch-note" role="status">
+        <ShimmerText>Starting the chat…</ShimmerText>
+      </p>
+    )
+  }
+  if (!first.error) return null
+  return (
+    <p className="lx-quiet lx-launch-note" data-error="" role="alert">
+      <span className="lx-launch-reason">{first.error}</span>
+      <button type="button" className="lx-link-button" onClick={first.retry}>
+        Retry
+      </button>
+    </p>
+  )
+}
+
+interface BodyProps {
+  readonly state: ViewState
+  readonly allowed: boolean
+  readonly slot: Slot
+  readonly quiet: boolean
+}
+
+function Body(props: BodyProps) {
+  if (props.state.connection.phase === 'starting') return <Starting />
+  return (
+    <div className="lx-draft-body">
+      {props.allowed ? (
+        <EmptyDraft workspace={props.state.workspace} slot={props.slot} quiet={props.quiet} />
+      ) : (
+        <p className="lx-quiet">This device may not start chats.</p>
+      )}
+    </div>
+  )
+}
+
+export function DraftScreen({ state }: { readonly state: ViewState }) {
+  const host = useHost()
+  const [folder, setFolder] = useState<string | null>(null)
+  const harness = state.connection.harnesses.find((h) => h.id === state.draft.harness) ?? null
+  const cwd = folder ?? state.workspace.folders[0]?.path ?? null
+  const allowed = !denies(state, 'sessions.start')
+  const first = useFirstPrompt(DRAFT ?? 'draft', { harness: null, cwd })
+  const { host: draftHost, empty } = useDraftHost(first.send)
+  const slot = useComposerSlot()
+  const waiting = first.waiting !== null
+  const options = state.draft.options
+  const view = useMemo(
+    () => draftView(harness, options, cwd ?? '', waiting),
+    [harness, options, cwd, waiting],
+  )
+  const starting = state.connection.phase === 'starting'
+  useEffect(() => {
+    if (!starting) host.signal({ type: 'focus' })
+  }, [host, starting])
+  const folders = state.workspace.folders
+  const folderSlot =
+    folders.length > 1 && cwd ? { name: folderName(cwd), choose: setFolder } : undefined
+  return (
+    <DropZone slot={slot} className="lx-session lx-draft">
+      <Body state={state} allowed={allowed} slot={slot} quiet={!empty} />
+      {view && !starting && allowed ? (
+        <HostProvider value={draftHost}>
+          <LaunchNote first={first} />
+          <Dock
+            key={first.generation}
+            session={view}
+            settings={state.settings}
+            harnesses={state.connection.harnesses}
+            limits={limitsFor(state, harness?.id ?? null)}
+            draft={{ loading: state.draft.loading }}
+            folder={folderSlot}
+          />
+        </HostProvider>
+      ) : null}
+    </DropZone>
+  )
+}

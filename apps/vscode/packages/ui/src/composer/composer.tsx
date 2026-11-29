@@ -1,0 +1,128 @@
+/**
+ * The composer: one row of chips over the field (the focused editor offered as implicit context,
+ * then what the person attached), the field that grows with the text, the `@` and `/` popup, and
+ * the toolbar under it (`toolbar.tsx`). Sending while a turn runs queues the prompt (the core
+ * holds it). Enter sends and Shift+Enter breaks a line, or Cmd/Ctrl+Enter sends, by the person's
+ * setting. Pasted images attach; a drop anywhere on the screen attaches through the composer's
+ * handle (`composer-handle.tsx`, `drop-zone.tsx`), as the new chat's start rows write through it.
+ * The behaviour is `use-composer.ts`; this draws it.
+ */
+import type {
+  DraftPart,
+  HarnessView,
+  Intent,
+  PlanUsage,
+  SessionView,
+  SettingsView,
+} from '@localix-acp/contracts'
+import { useCallback, useId, useState } from 'react'
+
+import { entryId } from '../controls/option-list.tsx'
+import { useHost } from '../host.tsx'
+import type { FolderSlot } from './folder-button.tsx'
+import type { DraftSlot } from './toolbar.tsx'
+import { ChipRow } from './chip-row.tsx'
+import { ComposerField } from './composer-field.tsx'
+import { useComposerHandle } from './composer-handle.tsx'
+import { ImplicitChip, RefChip } from './ref-chip.tsx'
+import { SuggestPopup } from './suggest-popup.tsx'
+import { Toolbar } from './toolbar.tsx'
+import { useComposer } from './use-composer.ts'
+import type { Implicit } from './use-implicit.ts'
+
+export interface ComposerProps {
+  readonly session: SessionView
+  readonly settings: SettingsView
+  readonly harnesses: readonly HarnessView[]
+  readonly limits: readonly PlanUsage[]
+  /** A new chat: its options may still be loading. */
+  readonly draft?: DraftSlot | undefined
+  /** The new chat's folder, when the workspace has several. */
+  readonly folder?: FolderSlot | undefined
+}
+
+interface ChipsProps {
+  readonly implicit: Implicit
+  readonly parts: readonly DraftPart[]
+  readonly detach: (index: number) => void
+  readonly post: (intent: Intent) => void
+}
+
+/** The row of chips: the implicit editor first, then what was attached; none when empty. */
+function Chips({ implicit, parts, detach, post }: ChipsProps) {
+  if (implicit.ref === null && parts.length === 0) return null
+  return (
+    <ChipRow>
+      {implicit.ref ? (
+        <ImplicitChip
+          target={implicit.ref}
+          included={implicit.included}
+          toggle={implicit.toggle}
+          post={post}
+        />
+      ) : null}
+      {parts.map((part, index) => (
+        // oxlint-disable-next-line react/no-array-index-key
+        <RefChip key={index} part={part} post={post} remove={() => detach(index)} />
+      ))}
+    </ChipRow>
+  )
+}
+
+export function Composer(props: ComposerProps) {
+  const { session, settings, harnesses, limits, draft, folder } = props
+  const host = useHost()
+  const prefix = useId()
+  const [modelOpen, setModelOpen] = useState(false)
+  const c = useComposer(session, {
+    enterSends: settings.enterSends,
+    implicitContext: settings.implicitContext,
+    openModel: () => setModelOpen(true),
+  })
+  const restore = useCallback(() => c.input.current?.focus({ preventScroll: true }), [c.input])
+  useComposerHandle({
+    mention: c.mention,
+    command: c.command,
+    attach: (parts) => {
+      c.attach(parts)
+      restore()
+    },
+  })
+  const open = c.suggest.open
+  const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
+  return (
+    <div className="lx-composer">
+      {open ? (
+        <SuggestPopup
+          open={open}
+          active={c.suggest.active}
+          setActive={c.suggest.setActive}
+          pick={c.pick}
+          jump={c.jump}
+          idPrefix={prefix}
+        />
+      ) : null}
+      <Chips implicit={c.implicit} parts={c.draft.parts} detach={c.detach} post={host.post} />
+      <ComposerField c={c} commands={session.commands} activeId={activeId} />
+      <Toolbar
+        session={session}
+        harnesses={harnesses}
+        settings={settings}
+        limits={limits}
+        mention={c.mention}
+        command={c.command}
+        model={{ open: modelOpen, setOpen: setModelOpen }}
+        restore={restore}
+        draft={draft}
+        folder={folder}
+        send={{
+          stop: c.stops,
+          queues: c.busy && c.ready,
+          ready: c.ready,
+          sent: c.sent,
+          press: c.press,
+        }}
+      />
+    </div>
+  )
+}

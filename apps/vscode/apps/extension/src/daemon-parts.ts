@@ -1,0 +1,74 @@
+/**
+ * The daemon's process and what keeps it there: the installer (which hears first when no binary
+ * is found, and may run it through npx meanwhile), the updates (asked when the daemon greets and
+ * when the window comes to the front) and the protocol guard.
+ */
+import type { HostEvent } from '@localix-acp/core'
+import * as vscode from 'vscode'
+
+import { DaemonProcess } from './daemon/daemon-process.ts'
+import type { Found } from './daemon/find-binary.ts'
+import { DaemonUpdates } from './daemon/install/daemon-updates.ts'
+import { DaemonInstaller } from './daemon/install/installer.ts'
+import { ProtocolGuard } from './daemon/install/protocol-guard.ts'
+import { locateDaemon } from './daemon/locate.ts'
+import type { SafeLog } from './safe-log.ts'
+import type { ViewHub } from './webview/view-hub.ts'
+
+const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('localix')
+const autoInstall = (): boolean => config().get('autoInstall', true)
+const locate = (): Promise<Found> => locateDaemon(config().get('daemonPath', ''))
+
+export interface DaemonParts {
+  readonly daemon: DaemonProcess
+  readonly installer: DaemonInstaller
+  readonly updates: DaemonUpdates
+  readonly guard: ProtocolGuard
+}
+
+export function daemonParts(
+  context: vscode.ExtensionContext,
+  hub: ViewHub,
+  feed: (event: HostEvent) => void,
+  log: SafeLog,
+): DaemonParts {
+  const installer = new DaemonInstaller({
+    log,
+    locate,
+    autoInstall,
+    setup: (current) => hub.postFromCore(null, { type: 'setup', step: current }),
+    retry: () => feed({ kind: 'retry' }),
+    missing: (searched) => feed({ kind: 'missing', searched }),
+    useFallback: (fallback) => daemon.useFallback(fallback),
+  })
+  const daemon = new DaemonProcess({
+    locate,
+    emit: feed,
+    missing: (searched) => installer.onMissing(searched),
+    log,
+  })
+  const updates = new DaemonUpdates({
+    log,
+    installer,
+    autoInstall,
+    locate,
+    memory: context.globalState,
+    restart: async () => {
+      await daemon.stop()
+      feed({ kind: 'retry' })
+    },
+  })
+  const guard = new ProtocolGuard({
+    installer,
+    updates,
+    locate,
+    log,
+    extensionId: context.extension.id,
+  })
+  context.subscriptions.push(
+    vscode.window.onDidChangeWindowState((state) => {
+      if (state.focused) updates.focused()
+    }),
+  )
+  return { daemon, installer, updates, guard }
+}

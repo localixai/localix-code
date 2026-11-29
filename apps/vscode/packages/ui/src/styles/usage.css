@@ -1,0 +1,295 @@
+/*
+ * Usage: plan windows as small cards (ink, warning from 80 %, error from 95 %), the usage card the
+ * ring opens, the warning over the composer near a limit, and plan usage atop the history.
+ */
+
+/* ─── Plan windows ─── */
+.lx-quota {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+}
+
+.lx-quota[data-stale] .lx-quota-card,
+.lx-quota[data-stale] .lx-quota-chip {
+  opacity: 0.55;
+}
+
+.lx-quota[data-none] {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--lx-space-2);
+  opacity: 0.7;
+}
+
+.lx-quota-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+}
+
+.lx-quota-note {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: 10px;
+}
+
+/* One window: a faint card with an inset ring, title and share, a bar, what remains. */
+.lx-quota-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--lx-veil-1);
+  box-shadow: inset 0 0 0 1px var(--lx-line-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-quota-head,
+.lx-quota-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lx-space-2);
+  margin: 0;
+}
+
+.lx-quota-head {
+  font-size: 11px;
+}
+
+.lx-quota-title {
+  color: var(--lx-fg-soft);
+}
+
+.lx-quota-used {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
+.lx-quota-foot {
+  color: var(--lx-fg-faint);
+  font-size: 10px;
+}
+
+.lx-quota-bar {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--lx-veil-3);
+}
+
+.lx-quota-card .lx-quota-bar {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.lx-quota-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lx-fg-soft);
+  transition: width var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+[data-level='warning'] > .lx-quota-fill,
+.lx-quota-card[data-level='warning'] .lx-quota-fill {
+  background: var(--lx-warning);
+}
+
+[data-level='error'] > .lx-quota-fill,
+.lx-quota-card[data-level='error'] .lx-quota-fill {
+  background: var(--lx-error);
+}
+
+.lx-quota-card[data-level='warning'] .lx-quota-used {
+  color: var(--lx-warning);
+}
+
+.lx-quota-card[data-level='error'] .lx-quota-used {
+  color: var(--lx-error);
+}
+
+.lx-quota-chip {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-quota[data-compact] {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--lx-space-1) var(--lx-space-3);
+}
+
+/* ─── The card the usage ring opens ─── */
+.lx-usage-card {
+  gap: var(--lx-space-3);
+  width: min(280px, calc(100vw - 32px));
+}
+
+.lx-usage-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-usage-card > * + .lx-usage-section {
+  padding-top: var(--lx-space-3);
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-usage-title {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+}
+
+.lx-usage-top {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lx-usage-headline {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.lx-usage-detail {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-usage-compact {
+  align-self: flex-start;
+}
+
+.lx-usage-card .lx-quota-card {
+  padding: 6px 8px;
+}
+
+/* The ring: 14px, a faint track, a round cap, toned by how full it is. */
+.lx-usage .lx-ring-track {
+  stroke: currentColor;
+  opacity: 0.25;
+}
+
+.lx-usage .lx-ring-fill {
+  stroke-linecap: round;
+}
+
+.lx-usage-button[data-level='warning'] {
+  color: var(--lx-warning);
+}
+
+.lx-usage-button[data-level='error'] {
+  color: var(--lx-error);
+}
+
+.lx-ring[data-plan] .lx-ring-track {
+  stroke-dasharray: 2 2;
+}
+
+/* ─── Near a plan limit, over the composer ─── */
+.lx-quota-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0 var(--lx-gutter) var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-quota-warning .lx-icon {
+  flex: none;
+  color: var(--lx-warning);
+}
+
+.lx-quota-warning[data-level='error'] .lx-icon {
+  color: var(--lx-error);
+}
+
+.lx-quota-warning-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ─── Plan usage atop the history ─── */
+.lx-quota-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  margin-bottom: var(--lx-space-5);
+  padding-bottom: var(--lx-space-4);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-quota-usage-title {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.lx-quota-narrow {
+  display: none;
+}
+
+@container lx (max-width: 340px) {
+  .lx-quota-wide {
+    display: none;
+  }
+
+  .lx-quota-narrow {
+    display: block;
+  }
+}
+
+/* ─── The plan chip in the composer's row ─── */
+.lx-plan-chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-width: 0;
+}
+
+.lx-plan-chip[data-stale] .lx-plan-chip-button {
+  opacity: 0.55;
+}
+
+.lx-plan-chip-bar {
+  display: block;
+  flex: none;
+  width: 32px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--lx-veil-3);
+}
+
+.lx-plan-chip-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-plan-chip-card {
+  gap: var(--lx-space-2);
+}

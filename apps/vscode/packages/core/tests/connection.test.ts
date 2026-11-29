@@ -1,0 +1,134 @@
+/**
+ * The connection, scripted from the protocol page: the greeting and what follows it, a daemon
+ * of another protocol, a missing daemon, restarts with their backoff, a retry, and every open
+ * session resumed after its last cursor on a new process.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import { Driver, SID } from './support/driver.ts'
+import {
+  ANSWER_CHUNK,
+  initResult,
+  LIST_RESULT,
+  REPLAY_COMPLETE,
+  RESUME_RESULT,
+} from './support/fixtures.ts'
+
+describe('connection', () => {
+  test('init starts the daemon; spawned sends initialize with protocol 4 and elicitation', () => {
+    const driver = new Driver()
+    expect(driver.effects.map((effect) => effect.kind)).toContain('spawn')
+    driver.event({ kind: 'spawned' })
+    expect(driver.last('initialize')?.params).toEqual({
+      protocolVersion: 2,
+      info: { name: 'test', version: '0.0.0' },
+      capabilities: { elicitation: { form: {}, url: {} }, _meta: { 'ai.localix/protocol': 4 } },
+    })
+  })
+
+  test('the greeting reads the daemon, then lists sessions and watches usage', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    const connection = driver.view.connection
+    expect(connection.phase).toBe('ready')
+    expect(connection.daemon).toEqual({ version: '0.1.0', protocol: 4 })
+    expect(connection.harnesses.map((harness) => [harness.id, harness.icon])).toEqual([
+      ['claude-acp', '<svg/>'],
+      ['codex-acp', null],
+    ])
+    expect(connection.denied).toEqual(['sessions.delete'])
+    expect(driver.last('session/list')?.params).toEqual({})
+    expect(driver.count('_ai.localix/usage/list')).toBe(1)
+    expect(driver.count('_ai.localix/usage/watch')).toBe(1)
+    driver.answer('session/list', LIST_RESULT)
+    expect(driver.view.sessions.map((row) => row.title)).toEqual(['list the files'])
+    expect(driver.view.listing).toBe('partial')
+  })
+
+  test('a daemon of another protocol is a problem that names protocol 4', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(5))
+    expect(driver.view.connection.phase).toBe('failed')
+    expect(driver.view.connection.problem?.detail).toContain('built for protocol 4')
+    expect(driver.view.connection.problem).toMatchObject({
+      title: 'localixd 0.1.0 needs a newer Localix ACP Client',
+      actions: ['update-extension', 'show-extension', 'logs'],
+    })
+    expect(driver.count('session/list')).toBe(0)
+  })
+
+  test('an older daemon is offered an install', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(3))
+    expect(driver.view.connection.problem).toMatchObject({
+      title: 'localixd 0.1.0 is older than this extension needs',
+      actions: ['install', 'logs'],
+    })
+  })
+
+  test('a missing daemon offers install, install in a terminal, and retry', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'missing', searched: ['/usr/local/bin'] })
+    expect(driver.view.connection.phase).toBe('missing')
+    expect(driver.view.connection.problem?.actions).toEqual([
+      'install',
+      'install-terminal',
+      'retry',
+    ])
+  })
+})
+
+describe('restarts', () => {
+  test('an unexpected end restarts after 1, 2, 4, 8, 16 s by one timer each, then fails', () => {
+    const driver = new Driver().ready()
+    const waits: (number | null)[] = []
+    for (let round = 0; round < 6; round += 1) {
+      const effects = driver.event({ kind: 'exited', code: 1, signal: null, stderr: 'boom' })
+      const timer = effects.find((effect) => effect.kind === 'timer')
+      waits.push(
+        timer && 'at' in timer && timer.at !== null ? (timer.at - driver.now) / 1000 : null,
+      )
+      const spawn = driver.event({ kind: 'due' }).some((effect) => effect.kind === 'spawn')
+      expect(spawn).toBe(round < 5)
+      if (round < 5) driver.event({ kind: 'spawned' })
+    }
+    expect(waits).toEqual([1, 2, 4, 8, 16, null])
+    expect(driver.view.connection.phase).toBe('failed')
+    expect(driver.view.connection.problem?.detail).toBe('boom')
+    expect(driver.view.connection.problem?.actions).toContain('retry')
+  })
+
+  test('a new process resumes every open session after its last cursor', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.open', id: SID })
+    driver.line(ANSWER_CHUNK)
+    driver.line(REPLAY_COMPLETE)
+    driver.answer('session/resume', RESUME_RESULT)
+    driver.event({ kind: 'exited', code: null, signal: 'SIGKILL', stderr: '' })
+    expect(driver.view.open[SID]?.open).toBe('opening')
+    driver.event({ kind: 'due' })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.last('_ai.localix/sessions/since')?.params).toEqual({ cursor: 'Lm2pQ7xR4vNa:12' })
+    expect(driver.last('session/resume')?.params?.['replayFrom']).toEqual({
+      type: '_ai.localix/after',
+      cursor: 'Kq3vX9mT2bLw:9',
+      tail: { turns: 20 },
+    })
+  })
+
+  test('retry with a running daemon replaces it: kill, then spawn when it ends', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(3))
+    expect(
+      driver.intent({ type: 'daemon', action: 'retry' }).map((effect) => effect.kind),
+    ).toContain('kill')
+    const after = driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    expect(after.map((effect) => effect.kind)).toContain('spawn')
+    expect(driver.view.connection.phase).toBe('starting')
+  })
+})

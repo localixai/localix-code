@@ -1,0 +1,77 @@
+/**
+ * Keeps a transcript at its end while it grows, until the person scrolls away; then a "Jump to
+ * latest" shows and the place they read stays put. Older history put on top keeps the reader's
+ * line where it was (the distance from the bottom is held across the prepend). Switching session
+ * starts at the end again.
+ */
+import type { RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+/** Within this many pixels of the end the transcript counts as at the end. */
+const PINNED_GAP = 48
+/** Beyond this the jump button shows. */
+const AWAY_GAP = 240
+
+export interface Follow {
+  readonly away: boolean
+  readonly onScroll: () => void
+  readonly jump: () => void
+}
+
+export function useFollow(
+  scroller: RefObject<HTMLElement | null>,
+  content: RefObject<HTMLElement | null>,
+  session: string,
+  firstId: string | undefined,
+): Follow {
+  const pinned = useRef(true)
+  const fromBottom = useRef(0)
+  const [away, setAway] = useState(false)
+
+  const toEnd = useCallback(() => {
+    const node = scroller.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [scroller])
+
+  const onScroll = useCallback(() => {
+    const node = scroller.current
+    if (!node) return
+    const gap = node.scrollHeight - node.scrollTop - node.clientHeight
+    pinned.current = gap < PINNED_GAP
+    fromBottom.current = node.scrollHeight - node.scrollTop
+    setAway(gap > AWAY_GAP)
+  }, [scroller])
+
+  useLayoutEffect(() => {
+    pinned.current = true
+    setAway(false)
+    toEnd()
+  }, [session, toEnd])
+
+  // Older items came in on top: keep the same distance from the bottom.
+  useLayoutEffect(() => {
+    const node = scroller.current
+    if (!node || pinned.current || fromBottom.current === 0) return
+    node.scrollTop = node.scrollHeight - fromBottom.current
+  }, [firstId, scroller])
+
+  useEffect(() => {
+    const node = content.current
+    if (!node) return undefined
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) toEnd()
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [content, toEnd])
+
+  const jump = useCallback(() => {
+    const node = scroller.current
+    if (!node) return
+    pinned.current = true
+    setAway(false)
+    node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' })
+  }, [scroller])
+
+  return { away, onScroll, jump }
+}

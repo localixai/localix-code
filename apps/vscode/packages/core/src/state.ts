@@ -1,0 +1,250 @@
+/**
+ * The core's whole state: the view state (kept only by applying the ops it posts), the JSON-RPC
+ * peer and its framing, the connection's own facts, and per open session what the view does not
+ * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
+ */
+import type {
+  AskId,
+  AskKind,
+  BackgroundKind,
+  ItemId,
+  PromptKey,
+  PromptPart,
+  Route,
+  SessionId,
+  ToolBody,
+  ViewId,
+  ViewState,
+} from '@localix-acp/contracts'
+import type { PatchFile } from '@localix-acp/patch'
+import type { FrameBuffer, Peer, RequestId } from '@localix-acp/rpc'
+
+import type { CoreConfig } from './api.ts'
+
+/** The first prompt a new session is to send (`session.new` with a prompt). */
+export interface Launch {
+  readonly key: PromptKey
+  readonly parts: readonly PromptPart[]
+}
+
+/** What a request was sent for: its answer is handled by the entry for its kind. */
+export type Tag =
+  | { readonly kind: 'initialize' }
+  | { readonly kind: 'list'; readonly page: number }
+  | { readonly kind: 'since' }
+  | { readonly kind: 'usage' }
+  | { readonly kind: 'watch' }
+  | {
+      readonly kind: 'new'
+      readonly view: ViewId | null
+      readonly cwd: string
+      /** The first prompt to send once it is made, and answer the page with `launch`. */
+      readonly launch: Launch | null
+    }
+  | { readonly kind: 'resume'; readonly session: SessionId }
+  | { readonly kind: 'history'; readonly session: SessionId }
+  | { readonly kind: 'prompt'; readonly session: SessionId; readonly key: PromptKey }
+  | { readonly kind: 'option'; readonly session: SessionId }
+  | { readonly kind: 'delete'; readonly session: SessionId }
+  | { readonly kind: 'rename'; readonly session: SessionId }
+  | { readonly kind: 'cancelTool'; readonly session: SessionId }
+  | { readonly kind: 'cancelTerminal'; readonly session: SessionId }
+  /** A chat not open here, resumed only to read its newest turns for a held prompt. */
+  | { readonly kind: 'peek'; readonly chat: SessionId }
+  /** That chat closed again once read. */
+  | { readonly kind: 'unpeek'; readonly chat: SessionId }
+  /** The new chat's options (`session/options`), the `fetch`-th asked: only the last counts. */
+  | { readonly kind: 'draft'; readonly fetch: number }
+
+export type TerminalBody = Extract<ToolBody, { kind: 'terminal' }>
+
+/** What the core keeps of an open session beside its view. */
+export interface Live {
+  readonly cwd: string
+  /** The last `ai.localix/cursor` folded: a respawned daemon resumes after it. */
+  readonly cursor: string | null
+  /** The cursor when the last turn ended or the replay completed: what is persisted. */
+  readonly turnCursor: string | null
+  /** Where older history is read (`ai.localix/history` `older`). */
+  readonly older: string | null
+  /** A `session/resume` was sent on this connection. */
+  readonly resumed: boolean
+  /** A message's id → the optimistic item its echo confirmed: its content is already shown. */
+  readonly echoes: Readonly<Record<string, ItemId>>
+  /** Prompts sent and not yet echoed. */
+  readonly sent: readonly PromptKey[]
+  /** A prompt was sent and its turn has not ended. */
+  readonly inFlight: boolean
+  /** The person cancelled the running turn: the queue waits. */
+  readonly cancelled: boolean
+  /** A terminal's id → the tool item showing it. */
+  readonly terminals: Readonly<Record<string, ItemId>>
+  /** Terminals heard of before a tool showed them. */
+  readonly orphans: Readonly<Record<string, TerminalBody>>
+  /** Each tool's patch per file, `tool \0 path`, for the diff view. */
+  readonly patches: Readonly<Record<string, PatchFile>>
+  readonly planId: string | null
+  /** Subagents launched in the session, by their launching tool call's id (`ai.localix/subagent`). */
+  readonly marks: Readonly<Record<string, SubagentMark>>
+  /** The work the agent keeps running after its turn, as the last `state_update` listed it. */
+  readonly background: readonly WorkRef[]
+  /** Terminals the harness lets be stopped alone (`capabilities.cancel`), by id. */
+  readonly stoppable: Readonly<Record<string, boolean>>
+  /** A prompt shown and waiting for the chats it hands over to be read, before it is sent. */
+  readonly held: Held | null
+}
+
+/** Part `index` of the prompt `key` held in `session`, waiting for a chat's text. */
+export interface Hole {
+  readonly session: SessionId
+  readonly key: PromptKey
+  readonly index: number
+}
+
+/** A chat resumed only to be read: who waits for it, its replay so far, what it is doing. */
+export interface Peek {
+  readonly holes: readonly Hole[]
+  readonly updates: readonly Readonly<Record<string, unknown>>[]
+  /** `replay_complete` came: the holes are filled. */
+  readonly replayed: boolean
+  /** `session/resume` answered: it can be closed. */
+  readonly answered: boolean
+  /** A turn runs or waits in it: it is left open. */
+  readonly busy: boolean
+}
+
+/** What the harness said of a subagent: its name, where it runs, who launched it, its report. */
+export interface SubagentMark {
+  readonly name: string | null
+  readonly background: boolean
+  readonly parent: string | null
+  readonly report: string | null
+  readonly startedAt: number | null
+}
+
+/** One piece of background work as ACP lists it: its kind and its id. */
+export interface WorkRef {
+  readonly kind: BackgroundKind
+  readonly id: string
+}
+
+/** A held prompt: its parts as they fill, and how many reads it still waits for. */
+interface Held {
+  readonly key: PromptKey
+  readonly parts: readonly PromptPart[]
+  readonly waiting: number
+}
+
+/** A question the daemon put to this client, by the id it gave the ask. */
+export interface AskRef {
+  readonly session: SessionId
+  readonly rpc: RequestId
+  readonly kind: AskKind
+  readonly elicitation: string | null
+}
+
+export interface Conn {
+  /** Restarts tried since the daemon last answered `initialize`. */
+  readonly attempts: number
+  /** A `timer` is armed to start it again. */
+  readonly restarting: boolean
+  /** `initialize` was answered on this process. */
+  readonly greeted: boolean
+  /** A process runs (spawned and not ended). */
+  readonly alive: boolean
+  /** The core killed it to start a new one: its end is expected, the new one starts at once. */
+  readonly replacing: boolean
+  /** The session list's cursor, for `sessions/since` after a restart. */
+  readonly listCursor: string | null
+}
+
+/** Some tools' changes to one file: the tools as asked, put in order when used. */
+export interface FileChange {
+  readonly session: SessionId
+  readonly path: string
+  readonly tools: readonly ItemId[]
+}
+
+/** What a file is read for, by the number of its `read`. */
+export type FileRead =
+  /** The tools' change to the file in the diff view. */
+  | ({ readonly kind: 'diff' } & FileChange)
+  /** Putting the file back as before the first of the tools. */
+  | ({ readonly kind: 'undo' } & FileChange)
+  /** One file of a review of several tools' changes. */
+  | { readonly kind: 'review'; readonly review: number; readonly index: number }
+
+/** One tool's change to a file, and whether it has landed. */
+export interface Step {
+  readonly tool: ItemId
+  readonly patch: PatchFile
+  readonly done: boolean
+}
+
+/** Several tools' changes shown in one diff editor, waiting for the files they read. */
+export interface Review {
+  readonly title: string
+  /** Per file, its tools' changes in the order they were made. */
+  readonly files: readonly { readonly path: string; readonly steps: readonly Step[] }[]
+  /** The file's text now, by its index in `files`, as the reads come back. */
+  readonly texts: Readonly<Record<number, string>>
+  readonly waiting: number
+}
+
+export interface CoreState {
+  readonly view: ViewState
+  readonly config: CoreConfig
+  readonly peer: Peer<Tag>
+  readonly buffer: FrameBuffer
+  readonly conn: Conn
+  readonly live: Readonly<Record<SessionId, Live>>
+  readonly asks: Readonly<Record<AskId, AskRef>>
+  readonly routes: Readonly<Record<ViewId, Route>>
+  readonly views: readonly ViewId[]
+  readonly reads: Readonly<Record<number, FileRead>>
+  readonly reviews: Readonly<Record<number, Review>>
+  /** The new chat's options: the last `session/options` asked, and what the person chose. */
+  readonly draft: {
+    readonly fetch: number
+    readonly chosen: Readonly<Record<string, string | boolean>>
+  }
+  /** Chats resumed only to be read for a held prompt, by id. */
+  readonly peeks: Readonly<Record<SessionId, Peek>>
+  /** Undos written, waiting for their `written`. */
+  readonly writes: Readonly<Record<number, FileChange>>
+  /** The next number for an id the core makes (a notice's, a file read's, a review's). */
+  readonly seq: number
+  /** What the last `status` and `persist` effects said, to send them only on a change. */
+  readonly said: { readonly status: string; readonly persist: string }
+}
+
+export function newLive(cwd: string): Live {
+  return {
+    cwd,
+    cursor: null,
+    turnCursor: null,
+    older: null,
+    resumed: false,
+    echoes: {},
+    sent: [],
+    inFlight: false,
+    cancelled: false,
+    terminals: {},
+    orphans: {},
+    patches: {},
+    planId: null,
+    marks: {},
+    background: [],
+    stoppable: {},
+    held: null,
+  }
+}
+
+/** The record without `key`. */
+export function without<K extends PropertyKey, V>(
+  record: Readonly<Record<K, V>>,
+  key: K,
+): Readonly<Record<K, V>> {
+  const { [key]: _gone, ...rest } = record
+  return rest as Readonly<Record<K, V>>
+}

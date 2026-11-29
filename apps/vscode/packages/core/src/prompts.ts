@@ -1,0 +1,112 @@
+/**
+ * Prompts: shown at once as the person sent them (echo `sent`), sent with their key as the
+ * idempotency key, confirmed when the daemon echoes the key back. While a turn runs a prompt
+ * waits in the session's queue and is sent when the turn ends; the person may take one out.
+ * A cancel is the `session/cancel` notification and nothing else.
+ */
+import type { A } from '@localix-acp/acp'
+import type {
+  CoreIntent,
+  PromptKey,
+  PromptPart,
+  SessionId,
+  TurnState,
+} from '@localix-acp/contracts'
+import { itemId } from '@localix-acp/contracts'
+import type { RpcError } from '@localix-acp/rpc'
+
+import { blocksOf } from './content.ts'
+import { askChat, filledNow } from './handover.ts'
+import { refused } from './errors.ts'
+import type { Tx } from './tx.ts'
+import { call, liveOf, log, meta, own, put, setLive, tell } from './tx.ts'
+import { obj, str } from './wire.ts'
+
+/** Turn states during which a new prompt waits. */
+const BUSY: { readonly [K in TurnState]: boolean } = { idle: false, running: true, waiting: true }
+
+/** The prompt goes to the daemon, its parts complete. */
+export function transmit(
+  tx: Tx,
+  session: SessionId,
+  key: PromptKey,
+  parts: readonly PromptPart[],
+): void {
+  const [first, ...rest] = blocksOf(parts)
+  if (!first) return log(tx, 'warn', 'an empty prompt was not sent')
+  const params: A.PromptRequest = {
+    sessionId: session,
+    prompt: [first, ...rest],
+    idempotencyKey: key,
+  }
+  call(tx, 'session/prompt', params, { kind: 'prompt', session, key })
+}
+
+/**
+ * The prompt shown at once and the turn taken; a chat it hands over (a `session` part) is read
+ * first: from this core when that chat is open, else from the daemon, the prompt held meanwhile.
+ */
+function send(tx: Tx, session: SessionId, key: PromptKey, parts: readonly PromptPart[]): void {
+  if (parts.length === 0) return log(tx, 'warn', 'an empty prompt was not sent')
+  const now = parts.map((part) => filledNow(tx, part))
+  put(tx, session, {
+    kind: 'user',
+    id: own(itemId, key),
+    parts,
+    at: tx.now,
+    echo: 'sent',
+    subagent: null,
+  })
+  setLive(tx, session, (live) => ({ inFlight: true, sent: [...live.sent, key] }))
+  parts.forEach((part, index) => now[index] ?? askChat(tx, { session, key, index }, part))
+  const waiting = now.filter((part) => part === null).length
+  const held = parts.map((part, index) => now[index] ?? part)
+  if (waiting > 0) return setLive(tx, session, () => ({ held: { key, parts: held, waiting } }))
+  transmit(tx, session, key, held)
+}
+
+export function onPrompt(tx: Tx, intent: Extract<CoreIntent, { type: 'prompt' }>): void {
+  const view = tx.state.view.open[intent.session]
+  const live = liveOf(tx, intent.session)
+  if (!view || !live) return log(tx, 'warn', `a prompt for ${intent.session}, which is not open`)
+  if (live.inFlight || BUSY[view.turn.state]) {
+    return meta(tx, intent.session, {
+      queue: [...view.queue, { key: intent.key, parts: intent.parts }],
+    })
+  }
+  send(tx, intent.session, intent.key, intent.parts)
+}
+
+/** The first queued prompt sent, when the turn has ended and the person did not cancel it. */
+export function sendNext(tx: Tx, session: SessionId): void {
+  const view = tx.state.view.open[session]
+  const [next, ...rest] = view?.queue ?? []
+  if (!next) return
+  meta(tx, session, { queue: rest })
+  send(tx, session, next.key, next.parts)
+}
+
+export function onCancel(tx: Tx, session: SessionId): void {
+  if (!tx.state.view.open[session]) return
+  setLive(tx, session, () => ({ cancelled: true }))
+  tell(tx, 'session/cancel', { sessionId: session })
+}
+
+export function onQueueRemove(tx: Tx, session: SessionId, key: PromptKey): void {
+  const view = tx.state.view.open[session]
+  if (!view) return
+  meta(tx, session, { queue: view.queue.filter((queued) => queued.key !== key) })
+}
+
+/** The daemon took the prompt: its message id is mapped to the item shown, for the echo. */
+export function onPromptResult(tx: Tx, session: SessionId, key: PromptKey, result: unknown): void {
+  const messageId = str(obj(result), 'messageId')
+  if (messageId === null) return
+  const target = own(itemId, key)
+  setLive(tx, session, (live) => ({ echoes: { ...live.echoes, [messageId]: target } }))
+}
+
+export function onPromptFailed(tx: Tx, session: SessionId, error: RpcError): void {
+  setLive(tx, session, () => ({ inFlight: false }))
+  refused(tx, 'The prompt was not sent', session, error)
+}

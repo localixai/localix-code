@@ -1,0 +1,179 @@
+/**
+ * The conversation of one session: its rows in a scroller that follows the end while the agent
+ * writes (`use-follow.ts`), "Load earlier messages" at the top while older history can be read
+ * (and by itself when the top scrolls into view), "Jump to latest" when the person reads above,
+ * and the turn's line at the foot. Rows that arrive after the screen opened rise in; rows that
+ * were there, or came with the history's replay, do not. A finished turn that changed files ends
+ * with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
+ * the harness, when it ended, its tokens). Each row skips layout and paint while
+ * off screen (`content-visibility`), so a long session stays fast. A chain's line opens the
+ * Activity panel over it (`activity/`). Only the session's own items are here; a subagent's
+ * open in its layer (`subagents/`).
+ */
+import type { ItemId, SessionView } from '@localix-acp/contracts'
+import { AnimatePresence, motion } from 'motion/react'
+import { Fragment, useEffect, useMemo, useRef } from 'react'
+
+import { Icon } from '../icons/icon.tsx'
+import type { Row } from '../lib/rows.ts'
+import { toRows } from '../lib/rows.ts'
+import { RUNNING } from '../lib/session-facts.ts'
+import { mainItems } from '../lib/subagents.ts'
+import { chainFace } from '../lib/tool-face.ts'
+import type { TurnChanges } from '../lib/turn-changes.ts'
+import { turnChanges } from '../lib/turn-changes.ts'
+import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { MOTION } from '../motion/transitions.ts'
+import { ActivityProvider, useActivityHost } from './activity/activity-context.tsx'
+import { ActivityPanel } from './activity/activity-panel.tsx'
+import { RowView } from './row-view.tsx'
+import { SubagentLayer } from './subagents/subagent-layer.tsx'
+import { useSubagents } from './subagents/subagents-context.tsx'
+import { useSessionScope } from './session-context.tsx'
+import { TurnFooter } from './turn-footer.tsx'
+import { TurnLine } from './turn-line.tsx'
+import { TurnSummary } from './turn-summary.tsx'
+import { useFollow } from './use-follow.ts'
+
+/** Whether the last row already shows the agent at work, so the working line would repeat it. */
+function lastShowsWork(rows: readonly Row[], asked: ReadonlySet<ItemId>, cwd: string): boolean {
+  const last = rows.at(-1)
+  if (!last) return false
+  if ('steps' in last) return chainFace(last.steps, asked, cwd).live
+  return 'streaming' in last.item && last.item.streaming
+}
+
+/** Ids present when the screen opened or while history replayed: they do not rise in. */
+function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
+  const settled = useRef<{ id: string; ids: Set<ItemId> } | null>(null)
+  if (settled.current?.id !== session.id) {
+    settled.current = { id: session.id, ids: new Set(session.items.map((item) => item.id)) }
+  }
+  const replaying = session.open !== 'live'
+  if (replaying) for (const item of session.items) settled.current.ids.add(item.id)
+  return settled.current.ids
+}
+
+/** Where the last turn's summary goes: after every row. */
+const END = 'end'
+
+/** Each finished turn's changes by the row they are drawn before (the next message, or the end). */
+function summariesByPlace(items: SessionView['items'], running: boolean) {
+  const byPlace = new Map<string, TurnChanges>()
+  for (const turn of turnChanges(items, running)) byPlace.set(turn.before ?? END, turn)
+  return byPlace
+}
+
+function placed(changes: TurnChanges | undefined) {
+  return changes ? (
+    <div className="lx-row">
+      <TurnSummary changes={changes} />
+    </div>
+  ) : null
+}
+
+function Older({ session }: { readonly session: SessionView }) {
+  const scope = useSessionScope()
+  const sentinel = useRef<HTMLDivElement>(null)
+  const more = session.history === 'more'
+  useEffect(() => {
+    const node = sentinel.current
+    if (!node || !more) return undefined
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        scope.post({ type: 'history.older', session: scope.id })
+      }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [more, scope])
+  if (session.history === 'complete') return null
+  return (
+    <div ref={sentinel} className="lx-older">
+      {more ? (
+        <button
+          type="button"
+          className="lx-link-button"
+          onClick={() => scope.post({ type: 'history.older', session: scope.id })}
+        >
+          Load earlier messages
+        </button>
+      ) : (
+        <ShimmerText>Loading earlier messages</ShimmerText>
+      )}
+    </div>
+  )
+}
+
+function Jump({ away, jump }: { readonly away: boolean; readonly jump: () => void }) {
+  return (
+    <AnimatePresence>
+      {away ? (
+        <motion.button
+          type="button"
+          className="lx-jump"
+          onClick={jump}
+          initial={{ opacity: 0, y: 6, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 4, scale: 0.98 }}
+          transition={MOTION.item}
+        >
+          <Icon name="arrow-up" size={12} className="lx-jump-icon" />
+          Jump to latest
+        </motion.button>
+      ) : null}
+    </AnimatePresence>
+  )
+}
+
+export function Transcript(props: { readonly session: SessionView; readonly icon: string | null }) {
+  const { session, icon } = props
+  const scope = useSessionScope()
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const items = useMemo(() => mainItems(session.items), [session.items])
+  const rows = useMemo(() => toRows(items), [items])
+  const subagents = useSubagents()
+  const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
+  const settled = useSettledIds(session)
+  const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
+  const running = RUNNING[session.turn.state]
+  const changes = useMemo(() => summariesByPlace(items, running), [items, running])
+  const working = running && !lastShowsWork(rows, scope.asked, session.cwd)
+  const empty = rows.length === 0 && session.open === 'live' && !running
+  const activity = useActivityHost()
+  const shown = activity.shown ? rows.find((row) => row.id === activity.shown) : undefined
+  return (
+    <ActivityProvider value={activity.control}>
+      <div className="lx-transcript">
+        <div ref={scroller} className="lx-scroller" onScroll={follow.onScroll}>
+          <div ref={content} className="lx-log" aria-busy={running}>
+            <Older session={session} />
+            {empty ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
+            {rows.map((row) => (
+              <Fragment key={row.id}>
+                {placed(changes.get(row.id))}
+                <RowView row={row} fresh={!settled.has(row.id)} />
+              </Fragment>
+            ))}
+            {placed(changes.get(END))}
+            <TurnLine turn={session.turn} working={working} />
+            <TurnFooter
+              state={session.turn.state}
+              since={session.turn.since}
+              icon={icon}
+              name={session.harness?.name ?? ''}
+              tokens={session.usage?.lastTurn ?? null}
+              said={rows.length > 0}
+            />
+          </div>
+        </div>
+        <Jump away={follow.away} jump={follow.jump} />
+        {opened ? <SubagentLayer key={opened.id} subagent={opened} /> : null}
+        {shown && 'steps' in shown ? (
+          <ActivityPanel steps={shown.steps} close={activity.close} />
+        ) : null}
+      </div>
+    </ActivityProvider>
+  )
+}

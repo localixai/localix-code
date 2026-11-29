@@ -1,0 +1,112 @@
+# Localix ACP Client
+
+Your coding agents in the editor. Localix talks to `localixd`, the Localix daemon on your
+machine, which puts every agent you added (Claude Code, Codex, any ACP agent) behind one
+endpoint. The extension gives them one chat in the sidebar or an editor tab, with the session
+list, history, permissions and plan usage the daemon keeps.
+
+It works in VS Code 1.96 and later and in editors built on it.
+
+## What you need
+
+`localixd`, the local daemon, on the same machine (macOS or Linux). On first run, when none is
+found, the extension downloads it from dl.localix.ai and installs it: the release's `SHA256SUMS`
+must carry the release key's signature (checked with `ssh-keygen`), the build must match its
+hash and print its version before anything is placed. It goes to `~/.localixd/bin` with a link
+at `~/.local/bin/localixd`, as the install script places it. The extension looks for a newer release at start, when the window comes to the front (at most
+every six hours) and when the daemon starts with another version; it installs it beside the old
+one and restarts the daemon when no turn is running. A daemon that speaks an older protocol than
+the extension is updated at once; a newer one asks you to update the extension. It only ever replaces a daemon it installed (under `~/.localixd/bin`).
+
+A daemon installed with `npm install -g localixd` is updated through npm; `npx localixd` runs
+it without installing when the download is not possible. To find `node`, `npm` and `npx` from
+an editor opened from the Dock, the extension reads your login shell's `PATH` once a run (the one
+command it runs through a shell, `$SHELL -lc 'printf %s "$PATH"'`).
+
+`localix.autoInstall` turns this off: the chat then shows an Install button, and a newer release
+is offered with an Update button. To install it yourself:
+
+```sh
+curl -fsSL https://dl.localix.ai/install.sh | sh
+```
+
+Then add an agent to the daemon (`localixd harnesses` lists what it found). The extension never
+starts an agent itself: it starts `localixd acp` and speaks the Agent Client Protocol to it over
+standard input and output. When `localixd serve` is already running, `acp` joins it, so the
+editor, the terminal and other clients share the same sessions.
+
+## Features
+
+- A chat in the activity bar, and as many chats in editor tabs as you like
+  (**Localix: Open Chat in Editor**, or the button on a session).
+- Every session the daemon knows, from any agent and any folder, with its history.
+- Permission questions and agent questions answered in the chat. When one waits and no chat
+  shows its session, a notification takes you there.
+- `@` to attach context: open editors, the selection, problems, a terminal's last command and
+  its output, a repository's changes, recent files; typing searches files, folders, symbols and
+  chats. Kind rows open levels you browse with a breadcrumb: Files & Folders (folder by folder),
+  Symbols, Git (working and staged changes, the branch against its base, the last 50 commits,
+  changed files), Terminals, Problems, Chats, and GitHub issues and pull requests.
+  **Add Context…** opens the same levels in the editor's own picker, with images from disk.
+- Context is read when you send: a selection as its current text, problems as
+  `file:line:col` lines, a terminal's last command (needs shell integration), a repository's
+  diff through the built-in git extension.
+- The focused editor and its selection are offered as context (`localix.implicitContext`).
+- Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
+  the terminal, the Source Control title and the Problems view. The light bulb offers
+  **Fix with Localix** on problems and **Ask Localix about This** on a selection.
+- Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
+  or the terminal (typed, not run).
+- Attach files and images (up to 5 MB each).
+- An agent's file edits open in the editor's diff view, a turn's in one multi-file diff, and
+  the files agents changed in open sessions are marked in the explorer.
+- The status bar shows the daemon's state, sessions running, questions waiting and the fullest
+  plan window. A click opens the chat.
+- A turn ends only when you cancel it. Closing a tab or the editor does not stop an agent.
+
+## Commands
+
+| Command                              | What it does                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| Localix: New Chat                    | Opens the chat on a new session                                              |
+| Localix: Open Chat in Editor         | Opens a chat in an editor tab                                                |
+| Localix: Add Selection to Chat       | Puts the selected lines into the composer                                    |
+| Localix: Add File to Chat            | Puts the file or folder into the composer                                    |
+| Localix: Add Terminal Output to Chat | Puts the terminal's last command and its output into the composer            |
+| Localix: Add Changes to Chat         | Puts a repository's changes (and staged changes) into the composer           |
+| Localix: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
+| Localix: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
+| Localix: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
+| Localix: Restart Daemon              | Stops `localixd acp` and starts it again                                     |
+| Localix: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
+| Localix: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
+| Localix: Open Daemon Settings        | The settings below                                                           |
+
+## Settings
+
+| Setting                       | Default | What it does                                                                                                                                         |
+| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localix.daemonPath`          | empty   | Path to `localixd`. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`.                                             |
+| `localix.enterSends`          | `true`  | Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends.                                                                            |
+| `localix.showThoughts`        | `false` | Keep an agent's thoughts open while they stream.                                                                                                     |
+| `localix.implicitContext`     | `true`  | Offer the focused editor (its selection, else the file) as context with each prompt.                                                                 |
+| `localix.favoriteModels`      | `[]`    | Models starred in the model picker.                                                                                                                  |
+| `localix.location`            | `right` | Where the chat view goes: `right` (Secondary Side Bar), `left` (Primary Side Bar) or `panel`. It moves when this changes; a view you drag stays put. |
+| `localix.openInEditorOnStart` | `false` | Open the chat as an editor tab beside the current one on start, instead of the view.                                                                 |
+| `localix.autoInstall`         | `true`  | Download and install `localixd` when it is missing or out of date, each download checked by its signature.                                           |
+
+## Privacy
+
+The extension sends nothing anywhere except to the `localixd` process it starts on your
+machine, with these exceptions. It downloads `localixd` from dl.localix.ai when it is missing
+(with `localix.autoInstall` off, only after you press Install), and reads dl.localix.ai's
+`latest` at start and when the window comes to the front (at most every six hours) to see whether a newer one exists; no identifier is sent.
+And one you start yourself: when you open GitHub in the `@` list, it uses
+the editor's own GitHub sign-in to read issues and pull requests from api.github.com. The token
+stays in the editor, is never logged and never reaches an agent; only the text of an issue or
+pull request you attach does. It has no telemetry and no account. What reaches an agent's provider is up to the agent
+and the daemon you configured; the extension adds nothing to it.
+
+## License
+
+MIT

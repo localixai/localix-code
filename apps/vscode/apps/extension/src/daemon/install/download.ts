@@ -1,0 +1,71 @@
+/**
+ * A release file downloaded as `install.sh`'s curl line does (`--proto =https --proto-redir
+ * =https`): https only, redirects followed only to https (a few at most), a size cap read as the
+ * bytes arrive, a deadline, and the person's cancel.
+ */
+import { parseVersion, RELEASES } from './release.ts'
+import { InstallError } from './run-install.ts'
+
+const MAX_REDIRECTS = 5
+const TIMEOUT_MS = 120_000
+
+async function readCapped(response: Response, url: string, maxBytes: number): Promise<Uint8Array> {
+  const reader = response.body?.getReader()
+  if (reader === undefined) return new Uint8Array()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    size += next.value.byteLength
+    if (size > maxBytes) {
+      await reader.cancel()
+      throw new InstallError(`${url} is larger than ${Math.round(maxBytes / 1048576)} MiB`)
+    }
+    chunks.push(next.value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return out
+}
+
+export async function download(
+  url: string,
+  maxBytes: number,
+  cancel: AbortSignal,
+): Promise<Uint8Array> {
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(TIMEOUT_MS)])
+  let at = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (!at.startsWith('https://')) throw new InstallError(`${at} is not https: refused`)
+    let response: Response
+    try {
+      response = await fetch(at, {
+        redirect: 'manual',
+        signal,
+        headers: { 'User-Agent': 'localix-acp-client' },
+      })
+    } catch (error) {
+      if (cancel.aborted) throw new InstallError('cancelled: nothing was installed')
+      throw new InstallError(
+        `could not download ${at}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+    const location = response.headers.get('location')
+    if (response.status >= 300 && response.status < 400 && location !== null) {
+      at = new URL(location, at).toString()
+      continue
+    }
+    if (!response.ok) throw new InstallError(`could not download ${at}: ${response.status}`)
+    return readCapped(response, at, maxBytes)
+  }
+  throw new InstallError(`${url} redirects too many times`)
+}
+
+/** The latest release's version, or null when dl.localix.ai does not say. */
+export async function latestRelease(): Promise<string | null> {
+  const response = await fetch(`${RELEASES}/latest`, { signal: AbortSignal.timeout(15_000) })
+  return response.ok ? parseVersion(await response.text()) : null
+}

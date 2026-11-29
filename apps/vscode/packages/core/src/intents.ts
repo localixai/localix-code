@@ -1,0 +1,75 @@
+/**
+ * A page's intents, each by its entry in a registry typed over the intent union. The ones the
+ * host serves itself (`ready`, which it passes as `view.opened`; mentions, links, attaching and
+ * picking context; opening or revealing a file; a code block's actions; the editor's own pickers; copying; popping a
+ * session out; the daemon's actions but retry) reach the core only to be logged.
+ */
+import type { CoreIntent, ViewId } from '@localix-acp/contracts'
+
+import { onAnswer } from './asks.ts'
+import { onRetry } from './connection.ts'
+import { onChangesOpen } from './changes.ts'
+import { onDiffOpen } from './diff.ts'
+import { onDraftOption } from './draft.ts'
+import { openSession, requestOlder } from './open.ts'
+import { onOptionIntent } from './options.ts'
+import { onCancel, onPrompt, onQueueRemove } from './prompts.ts'
+import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
+import type { Tx } from './tx.ts'
+import { log } from './tx.ts'
+import { onChangeUndo } from './undo.ts'
+import { onRoute } from './views.ts'
+
+type Intents = {
+  readonly [K in CoreIntent['type']]: (
+    tx: Tx,
+    view: ViewId,
+    intent: Extract<CoreIntent, { type: K }>,
+  ) => void
+}
+
+const hosts = (tx: Tx, _view: ViewId, intent: CoreIntent) =>
+  log(tx, 'debug', `the intent '${intent.type}' is the host's to serve`)
+
+const INTENTS: Intents = {
+  ready: hosts,
+  route: (tx, view, intent) => onRoute(tx, view, intent.route),
+  'session.new': (tx, view, intent) => onNew(tx, view, intent),
+  'session.open': (tx, _view, intent) => openSession(tx, intent.id, null),
+  'session.delete': (tx, _view, intent) => onDelete(tx, intent.id),
+  'session.rename': (tx, _view, intent) => onRename(tx, intent.id, intent.title),
+  'session.pop': hosts,
+  'chat.pop': hosts,
+  prompt: (tx, _view, intent) => onPrompt(tx, intent),
+  cancel: (tx, _view, intent) => onCancel(tx, intent.session),
+  'queue.remove': (tx, _view, intent) => onQueueRemove(tx, intent.session, intent.key),
+  answer: (tx, _view, intent) => onAnswer(tx, intent),
+  option: (tx, _view, intent) => onOptionIntent(tx, intent),
+  'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
+  'terminal.cancel': (tx, _view, intent) => onTerminalCancel(tx, intent.session, intent.terminal),
+  'diff.open': (tx, _view, intent) => onDiffOpen(tx, intent),
+  'changes.open': (tx, _view, intent) => onChangesOpen(tx, intent),
+  'change.undo': (tx, _view, intent) => onChangeUndo(tx, intent),
+  'file.open': hosts,
+  'file.reveal': hosts,
+  'history.older': (tx, _view, intent) => requestOlder(tx, intent.session),
+  mentions: hosts,
+  links: hosts,
+  attach: hosts,
+  'context.pick': hosts,
+  'code.insert': hosts,
+  'code.file': hosts,
+  'code.terminal': hosts,
+  pick: hosts,
+  'model.favorite': hosts,
+  'problems.fix': hosts,
+  'changes.review': hosts,
+  'draft.option': (tx, _view, intent) => onDraftOption(tx, intent),
+  daemon: (tx, view, intent) => (intent.action === 'retry' ? onRetry(tx) : hosts(tx, view, intent)),
+  copy: hosts,
+}
+
+export function onIntent(tx: Tx, view: ViewId, intent: CoreIntent): void {
+  const handle = INTENTS[intent.type] as (tx: Tx, view: ViewId, intent: CoreIntent) => void
+  handle(tx, view, intent)
+}

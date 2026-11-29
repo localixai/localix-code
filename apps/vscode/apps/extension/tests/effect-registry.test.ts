@@ -1,0 +1,111 @@
+/**
+ * Every effect the core can return is carried out: one sample of each kind in `EFFECT_KINDS`
+ * reaches the port that owns it, through the typed table and `runEffect`, and a `read` always
+ * answers with a `file` event, null for a file that is not there; a `write` with `written`.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import { sessionId, viewId } from '@localix-acp/contracts'
+import type { Effect, EffectKind, HostEvent } from '@localix-acp/core'
+import { EFFECT_KINDS } from '@localix-acp/core'
+
+import type { EffectPorts } from '../src/effect-handlers.ts'
+import { effectHandlers } from '../src/effect-handlers.ts'
+import { runEffect } from '../src/effect-registry.ts'
+
+const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K }> } = {
+  spawn: { kind: 'spawn' },
+  kill: { kind: 'kill' },
+  send: { kind: 'send', line: '{"jsonrpc":"2.0"}' },
+  post: { kind: 'post', view: viewId('sidebar'), message: { type: 'focus' } },
+  timer: { kind: 'timer', at: 42 },
+  read: { kind: 'read', request: 7, path: '/no/such/file/anywhere' },
+  diff: { kind: 'diff', path: '/w/a.ts', title: 'Edit', before: 'a', after: 'b' },
+  changes: {
+    kind: 'changes',
+    title: 'Turn',
+    files: [{ path: '/w/a.ts', before: 'a', after: 'b' }],
+  },
+  write: { kind: 'write', request: 9, path: '/w/a.ts', expected: 'b', text: 'a' },
+  notify: { kind: 'notify', level: 'warning', text: 'A question waits', session: sessionId('s1') },
+  status: {
+    kind: 'status',
+    status: { phase: 'ready', running: 1, waiting: 0, background: 0, limit: null, plans: [] },
+  },
+  persist: { kind: 'persist', persisted: { routes: {}, open: [] } },
+  log: { kind: 'log', level: 'info', text: 'hello' },
+}
+
+function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEvent[] } {
+  const calls: string[] = []
+  const events: HostEvent[] = []
+  const mark = (name: string) => () => {
+    calls.push(name)
+  }
+  const ports: EffectPorts = {
+    feed: (event) => {
+      events.push(event)
+    },
+    daemon: {
+      start: async () => mark('spawn')(),
+      stop: async () => mark('kill')(),
+      send: mark('send'),
+    },
+    post: mark('post'),
+    timer: mark('timer'),
+    diff: async () => mark('diff')(),
+    changes: async () => mark('changes')(),
+    write: async () => {
+      mark('write')()
+      return true
+    },
+    notify: mark('notify'),
+    status: mark('status'),
+    persist: mark('persist'),
+    log: { debug: mark('log'), info: mark('log'), warn: mark('log'), error: mark('log') },
+  }
+  return { ports, calls, events }
+}
+
+describe('effect table', () => {
+  test('a sample for every kind the core declares', () => {
+    expect(Object.keys(SAMPLES).toSorted()).toEqual([...EFFECT_KINDS].toSorted())
+  })
+
+  for (const kind of EFFECT_KINDS) {
+    test(`${kind} reaches its port`, async () => {
+      const { ports, calls, events } = recordingPorts()
+      runEffect(effectHandlers(ports), SAMPLES[kind])
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(kind === 'read' ? events.map((event) => event.kind) : calls).toEqual([
+        kind === 'read' ? 'file' : kind,
+      ])
+    })
+  }
+
+  test('a write answers written with its request number, not ok when it threw', async () => {
+    const { ports, events } = recordingPorts()
+    runEffect(effectHandlers(ports), SAMPLES.write)
+    runEffect(
+      effectHandlers({
+        ...ports,
+        write: async () => {
+          throw new Error('gone')
+        },
+      }),
+      { ...SAMPLES.write, request: 10 },
+    )
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(events).toEqual([
+      { kind: 'written', request: 9, ok: true },
+      { kind: 'written', request: 10, ok: false },
+    ])
+  })
+
+  test('a read of a missing file answers null with its request number', async () => {
+    const { ports, events } = recordingPorts()
+    runEffect(effectHandlers(ports), SAMPLES.read)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(events).toEqual([{ kind: 'file', request: 7, text: null }])
+  })
+})
