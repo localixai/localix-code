@@ -41,6 +41,7 @@ const site: SiteConfig = {
     action: { label: 'Download', href: '/#start' },
   },
   maker: { label: 'Localix Lab', href: 'https://localix.ai' },
+  support: { label: 'Buy us a coffee', href: 'https://buymeacoffee.com/localix' },
   footer: {
     note: 'Localix Terminal is MIT-licensed and open source.',
     links: [
