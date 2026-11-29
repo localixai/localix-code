@@ -93,9 +93,10 @@ function Tags({
   )
 }
 
-/** Sends `/compact` as a prompt, when the agent offers that command; null otherwise. */
+/** Sends `/compact` as a prompt, when the agent offers that command and there is a chat to compact. */
 function useCompact(session: SessionView): (() => void) | null {
   const host = useHost()
+  if (session.items.length === 0) return null
   if (!session.commands.some((command) => command.name === 'compact')) return null
   return () => {
     const key = promptKey(crypto.randomUUID())

@@ -38,7 +38,7 @@ export function modelHandlers(context: FakeContext): Handlers {
       const harness = harnessId(harnessOf(intent.value) ?? '') ?? draft.harness
       const options = optionsFor(intent.value, true)
       context.ops([
-        { op: 'draft', draft: { harness, options, loading: false } },
+        { op: 'draft', draft: { harness, options, commands: [], loading: false } },
         { op: 'settings', settings: settingsWith(state.settings, intent.value) },
       ])
     },

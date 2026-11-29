@@ -20,7 +20,10 @@ const select = (id: string, category: string | null): OptionView =>
   }) as unknown as OptionView
 
 const state = (options: readonly OptionView[]): ViewState =>
-  ({ draft: { harness: null, options, loading: false }, open: {} }) as unknown as ViewState
+  ({
+    draft: { harness: null, options, commands: [], loading: false },
+    open: {},
+  }) as unknown as ViewState
 
 describe('model lists', () => {
   test('recents: most recent first, no repeats, at most 8', () => {

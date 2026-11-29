@@ -4,7 +4,7 @@
  * Which session a webview shows is its route (`Route`), its own.
  */
 import type { HarnessId, SessionId } from './brand.ts'
-import type { OptionView, SessionRow, SessionView } from './session.ts'
+import type { CommandView, OptionView, SessionRow, SessionView } from './session.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -114,6 +114,8 @@ export interface SettingsView {
 export interface DraftView {
   readonly harness: HarnessId | null
   readonly options: readonly OptionView[]
+  /** The commands a new chat would offer, as `session/options` said them; empty when it did not. */
+  readonly commands: readonly CommandView[]
   readonly loading: boolean
 }
 

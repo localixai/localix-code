@@ -93,7 +93,12 @@ export function listState(now: number): ViewState {
     sessions: rows(now),
     listing: 'complete',
     limits: planLimits(now),
-    draft: { harness: HARNESSES[0]?.id ?? null, options: DRAFT_OPTIONS, loading: false },
+    draft: {
+      harness: HARNESSES[0]?.id ?? null,
+      options: DRAFT_OPTIONS,
+      commands: [],
+      loading: false,
+    },
     settings: {
       ...EMPTY_STATE.settings,
       favoriteModels: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],

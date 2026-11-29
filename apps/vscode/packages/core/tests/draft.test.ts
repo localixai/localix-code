@@ -1,7 +1,8 @@
 /**
  * The new chat's options: asked of the daemon (`session/options`) once it is ready and a folder
  * is open; a model of another harness asks again for that harness and keeps the model; a new
- * session starts in the draft's harness with its values; a refusal leaves an empty draft.
+ * session starts in the draft's harness with its values; the commands it says come with them;
+ * a refusal leaves an empty draft.
  */
 import { describe, expect, test } from 'bun:test'
 
@@ -74,6 +75,23 @@ describe('the new chat’s options', () => {
     expect(values(driver)).toEqual({ model: 'claude-acp/fast', mode: 'ask' })
   })
 
+  test('the commands the daemon says come with the options, and go when it says none', () => {
+    const driver = drafted()
+    const commands = [
+      { name: 'review', description: 'Review the changes', input: { hint: 'what to look at' } },
+      { name: 'compact', description: 'Compact the chat' },
+    ]
+    driver.answer('session/options', {
+      ...optionsFor('claude-acp', 'claude-acp/fast', []),
+      availableCommands: commands,
+    })
+    expect(driver.view.draft.commands.map((command) => command.name)).toEqual(['review', 'compact'])
+    expect(driver.view.draft.commands[0]?.hint).toBe('what to look at')
+    driver.intent({ type: 'draft.option', option: 'model', value: 'codex-acp/default' })
+    driver.answer('session/options', optionsFor('codex-acp', 'codex-acp/default', []))
+    expect(driver.view.draft.commands).toEqual([])
+  })
+
   test('a model of another harness asks for that harness and keeps the model', () => {
     const driver = drafted()
     driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
@@ -117,7 +135,7 @@ describe('the new chat’s options', () => {
   test('a refusal leaves an empty draft, not loading', () => {
     const driver = drafted()
     driver.fail('session/options', -32603, 'Internal error', { harness: 'claude-acp' })
-    expect(driver.view.draft).toEqual({ harness: null, options: [], loading: false })
+    expect(driver.view.draft).toEqual({ harness: null, options: [], commands: [], loading: false })
     expect(
       driver.of('log').some((effect) => 'text' in effect && effect.text.includes('options')),
     ).toBe(true)

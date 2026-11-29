@@ -6,7 +6,7 @@ import type { ViewState } from '@localix-acp/contracts'
 
 export const EMPTY_STATE: ViewState = {
   connection: { phase: 'starting', daemon: null, problem: null, harnesses: [], denied: [] },
-  draft: { harness: null, options: [], loading: false },
+  draft: { harness: null, options: [], commands: [], loading: false },
   sessions: [],
   listing: 'loading',
   open: {},

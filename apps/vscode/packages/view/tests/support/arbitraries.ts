@@ -16,6 +16,7 @@ const ids = ['a', 'b', 'c', 'd'].map((raw) => must(itemId(raw)))
 const session = fc.constantFrom(...sessions)
 const id = fc.constantFrom(...ids)
 const text = fc.string({ maxLength: 4 })
+const COMPACT = { name: 'compact', description: 'Compact the chat', hint: null, skill: false }
 
 /** Whose an item is: the session's own, or a subagent's. */
 const subagent = fc.constantFrom(null, 'a')
@@ -132,6 +133,7 @@ export const op: fc.Arbitrary<ViewOp> = fc.oneof(
     draft: {
       harness: null,
       options: [{ kind: 'boolean', id: 'fast', name: 'Fast', category: null, value: loading }],
+      commands: loading ? [] : [COMPACT],
       loading,
     },
   })),

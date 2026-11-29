@@ -5,6 +5,15 @@ Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- A new chat offers the agent's commands in `/` before it starts: the ones localixd says for the
+  folder (`session/options`), or those of a chat already open with the same agent.
+
+### Fixed
+
+- The compact control no longer shows on a chat with nothing in it.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

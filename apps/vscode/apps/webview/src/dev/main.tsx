@@ -57,7 +57,7 @@ store.receive({ type: 'ops', ops: [{ op: 'snapshot', state: chosen.state }] })
 const startModel = query.get('model')
 if (startModel) {
   const harness = harnessId(harnessOf(startModel) ?? '')
-  const draft = { harness, options: optionsFor(startModel, true), loading: false }
+  const draft = { harness, options: optionsFor(startModel, true), commands: [], loading: false }
   store.receive({ type: 'ops', ops: [{ op: 'draft', draft }] })
 }
 if (query.get('icons') !== 'off') store.receive({ type: 'icons', theme: FAKE_ICONS })

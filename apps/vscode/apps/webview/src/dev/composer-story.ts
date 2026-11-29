@@ -75,7 +75,10 @@ export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> 
   composer: (now) => composerStory(now, null),
   'composer-chips': (now) => composerStory(now, CHIPS),
   'draft-loading': (now) => ({
-    state: { ...listState(now), draft: { harness: null, options: [], loading: true } },
+    state: {
+      ...listState(now),
+      draft: { harness: null, options: [], commands: [], loading: true },
+    },
     route: { kind: 'home' },
     beats: [],
   }),

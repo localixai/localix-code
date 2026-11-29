@@ -17,7 +17,7 @@ import { harnessId } from '@localix-acp/contracts'
 import type { RpcError } from '@localix-acp/rpc'
 
 import { describe } from './errors.ts'
-import { optionsOf, typedOf, withValue } from './options.ts'
+import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { nextSeq } from './reads.ts'
 import { harnessOf } from './session-meta.ts'
 import type { Tx } from './tx.ts'
@@ -73,13 +73,19 @@ export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
   })
   const model = modelOf(options)
   const harness = harnessOf(answer)?.id ?? groupOf(model, model?.value ?? '')
-  setDraft(tx, { harness: harness ?? tx.state.view.draft.harness, options, loading: false })
+  const commands = commandsOf(list(answer, 'availableCommands'))
+  setDraft(tx, {
+    harness: harness ?? tx.state.view.draft.harness,
+    options,
+    commands,
+    loading: false,
+  })
 }
 
 export function onDraftFailed(tx: Tx, fetch: number, error: RpcError): void {
   if (fetch !== tx.state.draft.fetch) return
   log(tx, 'warn', `the new chat's options could not be read: ${describe(error)}`)
-  setDraft(tx, { options: [], loading: false })
+  setDraft(tx, { options: [], commands: [], loading: false })
 }
 
 /** The person chose a value: kept, and a model of another harness asks for that harness. */

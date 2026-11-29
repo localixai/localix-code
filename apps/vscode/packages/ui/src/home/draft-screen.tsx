@@ -7,6 +7,7 @@
  * line says it is starting, or why it failed with a Retry. While the daemon starts, placeholders.
  */
 import type {
+  CommandView,
   HarnessView,
   Intent,
   OptionView,
@@ -23,6 +24,7 @@ import { SkeletonBar } from '../controls/skeleton.tsx'
 import { Dock } from '../dock/dock.tsx'
 import type { Draft, UiHost } from '../host.tsx'
 import { HostProvider, useHost } from '../host.tsx'
+import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { folderName } from '../lib/paths.ts'
@@ -37,7 +39,7 @@ const DRAFT = sessionId('draft')
 /** The draft as a session the dock can draw; `opening` while its first prompt waits, so it cannot send. */
 function draftView(
   harness: HarnessView | null,
-  options: readonly OptionView[],
+  offer: { readonly options: readonly OptionView[]; readonly commands: readonly CommandView[] },
   cwd: string,
   waiting: boolean,
 ): SessionView | null {
@@ -51,8 +53,8 @@ function draftView(
     turn: { state: 'idle', since: null, stopReason: null },
     items: [],
     asks: [],
-    options,
-    commands: [],
+    options: offer.options,
+    commands: offer.commands,
     plan: [],
     usage: null,
     history: 'complete',
@@ -149,6 +151,21 @@ function Body(props: BodyProps) {
   )
 }
 
+/** The draft as a session, with the options and commands a new chat in `cwd` would start with. */
+function useDraftView(
+  state: ViewState,
+  harness: HarnessView | null,
+  cwd: string,
+  waiting: boolean,
+): SessionView | null {
+  const options = state.draft.options
+  const commands = draftCommands(state, harness?.id ?? null, cwd)
+  return useMemo(
+    () => draftView(harness, { options, commands }, cwd, waiting),
+    [harness, options, commands, cwd, waiting],
+  )
+}
+
 export function DraftScreen({ state }: { readonly state: ViewState }) {
   const host = useHost()
   const [folder, setFolder] = useState<string | null>(null)
@@ -158,12 +175,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const first = useFirstPrompt(DRAFT ?? 'draft', { harness: null, cwd })
   const { host: draftHost, empty } = useDraftHost(first.send)
   const slot = useComposerSlot()
-  const waiting = first.waiting !== null
-  const options = state.draft.options
-  const view = useMemo(
-    () => draftView(harness, options, cwd ?? '', waiting),
-    [harness, options, cwd, waiting],
-  )
+  const view = useDraftView(state, harness, cwd ?? '', first.waiting !== null)
   const starting = state.connection.phase === 'starting'
   useEffect(() => {
     if (!starting) host.signal({ type: 'focus' })

@@ -148,7 +148,7 @@ describe('optionTarget', () => {
   test('no session: the new chat draft, answered as draft.option', () => {
     const state = {
       ...EMPTY_STATE,
-      draft: { harness: null, options: [model, fast], loading: false },
+      draft: { harness: null, options: [model, fast], commands: [], loading: false },
     }
     const target = optionTarget(state, null)
     expect(target?.options).toEqual([model, fast])
