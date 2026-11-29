@@ -15,6 +15,7 @@
 mod event;
 mod journal;
 mod leads;
+mod permits;
 mod refused;
 mod resumes;
 mod sources;
@@ -214,11 +215,13 @@ impl Desk {
         }
     }
 
-    /// Tab `key` closed: what was asked on it goes.
+    /// Tab `key` closed: what was asked on it goes, a permission held in it among them.
     fn tab_gone(&self, key: &str) {
         let mut asks = crate::lock(&self.asks);
         asks.remove(&Subject::Tab(key.to_string()));
         asks.remove(&Subject::Terminal(key.to_string()));
+        drop(asks);
+        self.permits_gone(key);
     }
 
     /// The center gathered again and, if it changed, shown.
@@ -374,6 +377,9 @@ impl Desk {
                 }
             }
             Do::Resume { key } => self.resume_again(&key),
+            Do::Permit { request, choice } => {
+                self.permits.answer(request, choice);
+            }
             Do::Dismiss => self.mark(&[id], journal::Mark::Dismissed),
         }
         self.paint_center();

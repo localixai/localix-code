@@ -184,7 +184,7 @@ pub(super) fn choose(
     items: &[&str],
     marked: Option<usize>,
 ) -> Option<usize> {
-    show(view, at, &super::choice::items(items, marked))
+    show(view, at, &super::choice::items(items, marked), false)
 }
 
 /// The person picks from `entries` in the system's menu at `at` of `view` (menu.rs): the place of
@@ -194,8 +194,9 @@ pub(super) fn show(
     view: &wry::WebView,
     at: (f64, f64),
     entries: &[super::choice::Entry],
+    above: bool,
 ) -> Option<usize> {
-    super::menu::show(view, at, entries)
+    super::menu::show(view, at, entries, above)
 }
 
 /// Elsewhere GTK's menu, at the pointer (the click that asked for it is under it).
@@ -204,6 +205,7 @@ pub(super) fn show(
     view: &wry::WebView,
     _at: (f64, f64),
     entries: &[super::choice::Entry],
+    _above: bool,
 ) -> Option<usize> {
     super::menu_gtk::show(view, entries)
 }

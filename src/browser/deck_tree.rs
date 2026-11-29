@@ -85,7 +85,7 @@ impl Deck {
         at: (f64, f64),
         entries: &[super::super::choice::Entry],
     ) -> Option<usize> {
-        super::super::platform::show(self.side.as_ref()?, at, entries)
+        super::super::platform::show(self.side.as_ref()?, at, entries, false)
     }
 
     /// The terminal of the session this window shows, by its key: the tab shown when it is

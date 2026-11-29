@@ -27,9 +27,27 @@ pub(super) struct Beside {
     pub(super) person: bool,
 }
 
+/// The names of the kinds that draw themselves whose tabs are documents (`About::document`),
+/// as each desk was made with them: the ledger knows a pane of one only by its kind's name.
+static DOCUMENT_KINDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+
+/// The kinds of `kinds` whose tabs are documents are known as such from now on.
+pub(super) fn know_documents(kinds: &[std::sync::Arc<dyn crate::kind::Kind>]) {
+    let mut known = crate::lock(&DOCUMENT_KINDS);
+    for about in kinds.iter().map(|kind| kind.about()) {
+        if about.document && !known.contains(&about.id) {
+            known.push(about.id);
+        }
+    }
+}
+
 /// Whether a pane of `kind` is a document: what a session holds, and no tab of the side.
 pub(super) fn document(kind: Kind) -> bool {
-    matches!(kind, Kind::Page | Kind::File)
+    match kind {
+        Kind::Page | Kind::File => true,
+        Kind::Made(name) => crate::lock(&DOCUMENT_KINDS).contains(&name),
+        Kind::Terminal | Kind::Board => false,
+    }
 }
 
 /// Whether pane `pane` is of a kind `wanted` takes.

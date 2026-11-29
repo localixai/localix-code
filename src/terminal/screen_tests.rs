@@ -217,12 +217,31 @@ fn a_report_past_the_most_is_dropped_never_read_cut_short() {
 }
 
 #[test]
-fn each_query_is_owed_an_answer_once() {
+fn each_query_is_answered_once() {
+    let reply = REPLY;
     let mut screen = blank(40, 120);
     screen.feed(b"\x1b]7501;?\x1b\\\x1b]75");
     screen.feed(b"01;?\x07");
-    assert_eq!(screen.status_asked(), 2);
-    assert_eq!(screen.status_asked(), 0, "answered, it is owed no more");
+    assert_eq!(screen.replies(), [reply, reply].concat());
+    assert!(screen.replies().is_empty(), "answered, it is owed no more");
+}
+
+#[test]
+fn a_status_query_is_answered_in_its_place_among_the_cores_answers() {
+    // A program asks which states the terminal reads and then for its device attributes in one
+    // write, and takes the attributes' answer as the end of the answers it waits for: the status
+    // answer must come before it, or the program decides the terminal reads none.
+    let reply = REPLY;
+    let mut screen = blank(40, 120);
+    screen.feed(b"\x1b[6n\x1b]7501;?\x07\x1b[c");
+    let replies = screen.replies();
+    let at = |needle: &[u8]| replies.windows(needle.len()).position(|w| w == needle);
+    let (cursor, status, attributes) = (at(b"\x1b[1;1R"), at(reply), at(b"\x1b[?"));
+    assert!(
+        cursor.is_some() && status.is_some() && attributes.is_some(),
+        "{replies:?}"
+    );
+    assert!(cursor < status && status < attributes, "{replies:?}");
 }
 
 #[test]

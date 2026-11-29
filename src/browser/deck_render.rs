@@ -279,6 +279,7 @@ impl Deck {
     fn say_turn(&self, shared: &Shared, nav: &wry::WebView) {
         let (acting, waiting) = shared.turn.now();
         let turn = strip::Turn::of(acting, self.commenting, waiting);
+        let turn = turn.or_sent(shared.turn.last_sent());
         self.say((Part::Nav, nav), "turn", &strip::turn(turn));
         let starts = strip::starts(&agents::listed());
         self.say((Part::Nav, nav), "starts", &starts);

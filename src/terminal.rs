@@ -23,6 +23,8 @@ pub use marks::Ended;
 pub use pty::look_for_commands_on;
 pub use room::most as room;
 pub use session::{DEFAULT_WAIT, Session, Until, View};
+/// A program's words as the person is shown them (OSC 7501's, a hook's).
+pub(crate) use status::plain as plain_words;
 pub use status::{Asks, Doing, Status};
 
 /// The grid a terminal panel shows: a terminal session is this size.

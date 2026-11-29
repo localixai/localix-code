@@ -204,7 +204,7 @@ fn the_agent_asks_the_person_on_a_tab_once_and_their_done_reaches_it_as_a_note()
     // Done: the agent hears it with its next call, and the ask goes.
     desk.center_do(event.n, 0);
     assert!(shown(&desk).is_empty());
-    let said = desk.said(&mine.owner).unwrap();
+    let said = desk.said(&mine.owner, None).unwrap();
     assert!(
         said.contains("The person did what you asked on t1: Type the code from the SMS"),
         "{said}"

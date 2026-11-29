@@ -38,24 +38,41 @@ function svgPath(d, grid = 16, size = 0) {
 
 // A menu is the system's own (the window shows it, panel.rs): its entries, each with what it
 // does, shown at a place of the page; the window hands the place of the one picked back to
-// `chosen`. An entry is `{label, run}`, with `marked` checked and `off` shown and not picked; a
-// submenu is `{label, items}`, a line `{line}`.
+// `chosen`. An entry is `{label, run}`, with `marked` checked, `off` shown and not picked,
+// `detail` a second line under it, and `here` the one the menu opens over (a pop-up button's
+// chosen item); a submenu is `{label, items}`, a group's heading `{head}`, a line `{line}`.
 let offered = [];
-function systemMenu(x, y, entries) {
+function systemMenu(x, y, entries, above) {
   offered = [];
   const items = (list) => list.filter(Boolean).map((entry) => {
     if (entry.line) return { line: true };
+    if (entry.head) return { head: entry.head };
     if (entry.items) return { label: entry.label, items: items(entry.items) };
     offered.push(entry.run || (() => {}));
-    return { label: entry.label, marked: !!entry.marked, off: !!entry.off };
+    const item = { label: entry.label, marked: !!entry.marked, off: !!entry.off };
+    if (entry.detail) item.detail = entry.detail;
+    if (entry.here) item.here = true;
+    return item;
   });
   const said = items(entries);
-  post("m " + Math.round(x) + " " + Math.round(y) + " " + JSON.stringify(said));
+  post((above ? "a " : "m ") + Math.round(x) + " " + Math.round(y) + " " + JSON.stringify(said));
 }
 // The same menu under `anchor`, its left edge on the anchor's.
 function menuUnder(anchor, entries) {
   const box = anchor.getBoundingClientRect();
   systemMenu(box.left, box.bottom + 4, entries);
+}
+// The menu of a pop-up button: opened over `anchor`, its `here` item on the anchor's own place,
+// as the system's pop-up buttons open; with none marked, from the anchor's top left.
+function menuOver(anchor, entries) {
+  const box = anchor.getBoundingClientRect();
+  systemMenu(box.left, box.top, entries);
+}
+// The menu of a button low in the page (a composer's): whole, above it, its foot 4 pt over the
+// button's top and its left edge on the button's.
+function menuAbove(anchor, entries) {
+  const box = anchor.getBoundingClientRect();
+  systemMenu(box.left, box.top - 4, entries, true);
 }
 // What an entry's `run` answers as text goes back to the window (a terminal's Copy).
 window.chosen = (place) => {

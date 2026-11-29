@@ -35,6 +35,9 @@ pub struct About {
     pub closed: &'static str,
     /// The keys that open it until the person sets their own (`cmd+shift+e`), or none.
     pub keys: &'static str,
+    /// Its tabs are documents, as pages are: each opened is a new one, and joins the session it
+    /// was opened from (`desk/beside.rs`). Else the project has one tab of it, a tab of its own.
+    pub document: bool,
 }
 
 impl About {
@@ -53,6 +56,8 @@ impl About {
 pub trait Tab: Send + Sync {
     /// Its key: `m1`.
     fn key(&self) -> &str;
+    /// The folder of its project: where what it starts works.
+    fn folder(&self) -> &std::path::Path;
     /// Run `frame`, a script, in its page. Nothing is run where no window shows.
     fn paint(&self, frame: &str);
     /// Open `url` in a page of the person's, beside it.

@@ -96,6 +96,10 @@ impl Tab for Seen {
         "p1"
     }
 
+    fn folder(&self) -> &Path {
+        Path::new("/")
+    }
+
     fn paint(&self, frame: &str) {
         crate::lock(&self.painted).push(frame.to_string());
     }

@@ -42,7 +42,7 @@ const fn method(
 }
 
 /// Every method, in the order `api/describe` lists them.
-pub(super) const METHODS: [Method; 11] = [
+pub(super) const METHODS: [Method; 12] = [
     method(
         "window/call",
         "One call of the window tool: open, interact, screenshot, close, show, list. `args` is the \
@@ -80,6 +80,16 @@ pub(super) const METHODS: [Method; 11] = [
         ack_params,
         false,
         m::acknowledge,
+    ),
+    method(
+        "permission/ask",
+        "A permission a coding agent in one of the window's terminals asks the person for (`llxterm \
+         hook permission`), held in the Event Center until it is answered: the person's \
+         `choice`, or `undecided` once the agent goes on in its terminal, the terminal goes or \
+         this connection drops.",
+        super::permit::params,
+        true,
+        super::permit::ask,
     ),
     method(
         "events/subscribe",

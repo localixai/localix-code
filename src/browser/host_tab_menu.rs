@@ -50,6 +50,8 @@ fn entries(groups: &[Vec<Item>], shown: bool) -> Vec<Entry> {
                 key: (item.shortcut())
                     .filter(|_| shown || *item != Item::Close)
                     .and_then(crate::browser::shortcuts::keys_of),
+                detail: None,
+                here: false,
             }
         }));
     }
@@ -260,7 +262,7 @@ impl On<'_> {
     /// Panel `id`'s menu of `items`, at `at` of it, and the pick handed to its page: the page's
     /// `chosen(place)` runs, and the text it answers, if any, is copied. So the page says what
     /// its menu does, and the window knows no panel's items.
-    pub(super) fn panel_menu(&mut self, id: u32, at: (u32, u32), items: &[Entry]) {
+    pub(super) fn panel_menu(&mut self, id: u32, at: (u32, u32), items: &[Entry], above: bool) {
         let Some(page) = (self.deck.as_ref())
             .and_then(|deck| deck.term(id))
             .and_then(|open| open.face.page())
@@ -268,7 +270,7 @@ impl On<'_> {
             return;
         };
         let at = (f64::from(at.0), f64::from(at.1));
-        let Some(place) = platform::show(page, at, items) else {
+        let Some(place) = platform::show(page, at, items, above) else {
             return;
         };
         let script = format!("window.chosen ? window.chosen({place}) : null");

@@ -10,13 +10,28 @@ use crate::wire::{Next, read_frame};
 
 /// A subscriber: its end of the socket to read notifications from, and its outbox in the hub.
 fn subscriber(hub: &Hub, conn: u64, owner: &str, events: &[&str]) -> BufReader<UnixStream> {
+    subscriber_in(hub, conn, (owner, None), events)
+}
+
+/// A subscriber of `owner`'s that runs in terminal `terminal` of the app's.
+fn subscriber_in(
+    hub: &Hub,
+    conn: u64,
+    (owner, terminal): (&str, Option<&str>),
+    events: &[&str],
+) -> BufReader<UnixStream> {
     let (server, client) = UnixStream::pair().unwrap();
     client
         .set_read_timeout(Some(Duration::from_millis(300)))
         .unwrap();
     let out = Outbox::spawn(server, "test-write").unwrap();
     let events: Vec<String> = events.iter().map(ToString::to_string).collect();
-    hub.subscribe(conn, out, owner.to_string(), &events);
+    hub.subscribe(
+        conn,
+        out,
+        (owner.to_string(), terminal.map(String::from)),
+        &events,
+    );
     BufReader::new(client)
 }
 
@@ -38,12 +53,12 @@ fn an_event_reaches_the_subscribers_of_its_owner_only() {
     let mut mine = subscriber(&hub, 1, "me", &["comment/added", "app/quitting"]);
     let mut other = subscriber(&hub, 3, "you", &["comment/added", "app/quitting"]);
     let mut not_asked = subscriber(&hub, 4, "me", &["tab/closed"]);
-    hub.publish("comment/added", Some("me"), json!({"text": "hi"}));
+    hub.publish("comment/added", Some("me"), None, json!({"text": "hi"}));
     assert_eq!(next(&mut mine).as_deref(), Some("comment/added"));
     assert_eq!(next(&mut other), None);
     assert_eq!(next(&mut not_asked), None);
     // An event of no owner (the app quitting) reaches every subscriber to it.
-    hub.publish("app/quitting", None, json!({}));
+    hub.publish("app/quitting", None, None, json!({}));
     assert_eq!(next(&mut mine).as_deref(), Some("app/quitting"));
     assert_eq!(next(&mut other).as_deref(), Some("app/quitting"));
     assert_eq!(next(&mut not_asked), None);
@@ -81,7 +96,29 @@ fn a_tab_that_changed_is_told_to_its_owner_only() {
     let hub = Hub::default();
     let mut own = subscriber(&hub, 1, "7", &["tab/changed"]);
     let mut worker = subscriber(&hub, 2, "7/tests", &["tab/changed"]);
-    hub.publish("tab/changed", Some("7/tests"), json!({"tab": "t2"}));
+    hub.publish("tab/changed", Some("7/tests"), None, json!({"tab": "t2"}));
     assert_eq!(next(&mut worker).as_deref(), Some("tab/changed"));
     assert_eq!(next(&mut own), None);
+}
+
+#[test]
+fn a_comment_reaches_the_session_in_the_terminal_its_tab_was_opened_from() {
+    let hub = Hub::default();
+    // The agent's session of project A runs in t1; the tab it opened is B's.
+    let mut session = subscriber_in(&hub, 1, ("a", Some("t1")), &["comment/added"]);
+    let mut owner = subscriber(&hub, 2, "b", &["comment/added"]);
+    let mut elsewhere = subscriber_in(&hub, 3, ("a", Some("t9")), &["comment/added"]);
+    assert!(hub.listening("comment/added", "b", Some("t1")));
+    hub.publish(
+        "comment/added",
+        Some("b"),
+        Some("t1"),
+        json!({"text": "hi"}),
+    );
+    assert_eq!(next(&mut session).as_deref(), Some("comment/added"));
+    assert_eq!(next(&mut owner).as_deref(), Some("comment/added"));
+    assert_eq!(next(&mut elsewhere), None);
+    // No one of the owner's and no one in the terminal: kept for a call.
+    assert!(!hub.listening("comment/added", "c", Some("t5")));
+    assert!(!hub.listening("comment/added", "c", None));
 }

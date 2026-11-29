@@ -1,5 +1,6 @@
 //! Who asked to be told what. A connection subscribes to events (all of an owner's, or every
-//! owner's) and the hub writes each notification to the ones it concerns. Writing never waits:
+//! owner's, and those of the tabs opened from the terminal it runs in) and the hub writes each
+//! notification to the ones it concerns. Writing never waits:
 //! a connection whose queue is full misses the notification, and a comment it missed is told
 //! again when it subscribes (comments are kept until acknowledged).
 
@@ -27,6 +28,9 @@ struct Subscription {
     /// Only this owner's events, its project's (the board), and the ones of no owner (the app
     /// quitting).
     owner: String,
+    /// The terminal of the app's the subscriber runs in (`t3`), when it runs in one: it is told
+    /// too of the tabs a call from that terminal opened as another owner's.
+    terminal: Option<String>,
     events: BTreeSet<String>,
 }
 
@@ -36,10 +40,22 @@ pub(super) struct Hub {
 }
 
 impl Hub {
-    /// Connection `conn` is told of `events`, replacing what it asked before.
-    pub(super) fn subscribe(&self, conn: u64, out: Outbox, owner: String, events: &[String]) {
+    /// Connection `conn`, of `owner`'s in `terminal`, is told of `events`, replacing what it
+    /// asked before.
+    pub(super) fn subscribe(
+        &self,
+        conn: u64,
+        out: Outbox,
+        (owner, terminal): (String, Option<String>),
+        events: &[String],
+    ) {
         let events = events.iter().cloned().collect();
-        let sub = Subscription { out, owner, events };
+        let sub = Subscription {
+            out,
+            owner,
+            terminal,
+            events,
+        };
         crate::lock(&self.subscriptions).insert(conn, sub);
     }
 
@@ -102,11 +118,23 @@ impl Hub {
     }
 }
 
+impl Subscription {
+    /// Whether an event for `owner` (none: everyone), about a tab opened from terminal `from`,
+    /// is this subscriber's.
+    fn concerned(&self, owner: Option<&str>, from: Option<&str>) -> bool {
+        let in_terminal = from.is_some() && self.terminal.as_deref() == from;
+        owner.is_none_or(|theirs| self.owner == theirs) || in_terminal
+    }
+}
+
 impl Events for Hub {
-    fn publish(&self, event: &str, owner: Option<&str>, params: Value) {
-        self.told(event, params, |sub| {
-            owner.is_none_or(|theirs| sub.owner == theirs)
-        });
+    fn publish(&self, event: &str, owner: Option<&str>, from: Option<&str>, params: Value) {
+        self.told(event, params, |sub| sub.concerned(owner, from));
+    }
+
+    fn listening(&self, event: &str, owner: &str, from: Option<&str>) -> bool {
+        (crate::lock(&self.subscriptions).values())
+            .any(|sub| sub.events.contains(event) && sub.concerned(Some(owner), from))
     }
 
     fn publish_project(&self, event: &str, project: ProjectId, params: Value) {

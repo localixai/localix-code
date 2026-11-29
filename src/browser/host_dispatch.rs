@@ -66,7 +66,7 @@ impl On<'_> {
             Cmd::Paint(id) => self.paint(id),
             Cmd::TermProbe(id, probe, reply) => drop(reply.send(self.term_probe(id, probe))),
             Cmd::TermShot(id, reply) => self.term_shot(id, reply),
-            Cmd::PanelMenu(id, at, items) => self.panel_menu(id, at, &items),
+            Cmd::PanelMenu(id, at, items, above) => self.panel_menu(id, at, &items, above),
             Cmd::PanelLink(id, url) => term::in_tab(shared, id, url),
             Cmd::TermLink(id, url) => self.term_link(id, url),
             Cmd::CommandEnded(id, code, took) => self.command_ended(id, code, took),

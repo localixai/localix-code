@@ -8,13 +8,17 @@ use crate::browser::Heard;
 struct Told(Mutex<Vec<(String, Option<String>, Value)>>);
 
 impl Events for Told {
-    fn publish(&self, event: &str, owner: Option<&str>, params: Value) {
+    fn publish(&self, event: &str, owner: Option<&str>, _from: Option<&str>, params: Value) {
         crate::lock(&self.0).push((event.to_string(), owner.map(String::from), params));
     }
 
     fn publish_project(&self, event: &str, project: ProjectId, params: Value) {
         let to = format!("project {project}");
         crate::lock(&self.0).push((event.to_string(), Some(to), params));
+    }
+
+    fn listening(&self, _event: &str, _owner: &str, _from: Option<&str>) -> bool {
+        false
     }
 }
 
@@ -29,12 +33,12 @@ fn what_the_person_sent_reaches_the_owner_of_the_tab_once() {
     )
     .unwrap();
     crate::lock(&desk.registry).hear("t1", None, "this button is wrong", true);
-    let said = desk.said(&mine.owner).unwrap();
+    let said = desk.said(&mine.owner, None).unwrap();
     assert!(
         said.contains("this button is wrong") && said.contains("untrusted"),
         "{said}"
     );
-    assert!(desk.said(&mine.owner).is_none());
+    assert!(desk.said(&mine.owner, None).is_none());
     desk.shutdown();
 }
 
@@ -57,7 +61,7 @@ fn a_comment_is_announced_kept_until_acknowledged_and_a_closed_tab_is_announced(
     desk.window(&me, &open).unwrap();
 
     desk.person_says("t1", "this button is wrong");
-    let said = desk.pending(&mine.owner);
+    let said = desk.pending(&mine.owner, None);
     assert_eq!(said.len(), 1);
     // The relay tells it from the feed, on a thread of its own.
     assert!(desk.feed.settled(std::time::Duration::from_secs(5)));
@@ -76,10 +80,10 @@ fn a_comment_is_announced_kept_until_acknowledged_and_a_closed_tab_is_announced(
         assert_eq!(note["id"], said[0].id);
     }
     // Told is not delivered: it stays until a call carries it, or it is acknowledged.
-    assert_eq!(desk.pending(&mine.owner).len(), 1);
-    desk.acknowledge(&mine.owner, &[said[0].id]);
-    assert!(desk.pending(&mine.owner).is_empty());
-    assert!(desk.said(&mine.owner).is_none());
+    assert_eq!(desk.pending(&mine.owner, None).len(), 1);
+    desk.acknowledge(&mine.owner, None, &[said[0].id]);
+    assert!(desk.pending(&mine.owner, None).is_empty());
+    assert!(desk.said(&mine.owner, None).is_none());
 
     desk.window(&me, &json!({"action": "close", "tab": "t1"}))
         .unwrap();
@@ -113,10 +117,10 @@ fn closing_a_tab_the_person_opened_is_news_to_no_agent() {
     };
     desk.window(&theirs, &open).unwrap();
     desk.heard("t2", Heard::Closed("closed"));
-    assert_eq!(desk.said(&mine.owner), None);
+    assert_eq!(desk.said(&mine.owner, None), None);
     desk.heard("t1", Heard::Closed("closed"));
     assert!(
-        desk.said(&mine.owner)
+        desk.said(&mine.owner, None)
             .is_some_and(|said| said.contains("closed"))
     );
     desk.shutdown();

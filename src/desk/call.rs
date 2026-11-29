@@ -148,7 +148,7 @@ impl Desk {
         Ok(Answered {
             text: self.vault.mask(plain(text.trim()).trim()),
             said: (!call.peek)
-                .then(|| self.said(call.owner))
+                .then(|| self.said(call.owner, call.from))
                 .flatten()
                 .map(|said| self.vault.mask(&plain(&said))),
             shot: out.shot,

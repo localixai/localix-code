@@ -1,5 +1,6 @@
-//! A project's tab of a kind that draws itself (`crate::kind`): one tab of each kind in a
-//! project, opened the first time it is asked for and shown after. The desk gives it a key, a
+//! A tab of a kind that draws itself (`crate::kind`): one tab of each kind in a project, opened
+//! the first time it is asked for and shown after; or, for a kind whose tabs are documents
+//! (`About::document`), a new one each time, in the session it was opened from. The desk gives it a key, a
 //! pane of the ledger and a panel of the window, and hands the kind what an agent calls and
 //! what the person does in its page; what the tab holds and does is the kind's alone.
 
@@ -32,6 +33,8 @@ struct Held {
     key: String,
     /// The key of its project, as the window groups tabs.
     group: String,
+    /// Its project's folder.
+    folder: std::path::PathBuf,
     panel: Mutex<Option<Arc<Panel>>>,
     desk: Weak<Desk>,
 }
@@ -39,6 +42,10 @@ struct Held {
 impl crate::kind::Tab for Held {
     fn key(&self) -> &str {
         &self.key
+    }
+
+    fn folder(&self) -> &std::path::Path {
+        &self.folder
     }
 
     fn paint(&self, frame: &str) {
@@ -65,18 +72,20 @@ pub(super) struct Kept {
     held: Arc<Held>,
 }
 
-/// The kinds of tab that draw themselves, as they were listed when the desk was made, and each
-/// project's tab of one, by the kind's name, while it is open.
+/// The kinds of tab that draw themselves, as they were listed when the desk was made, and the
+/// tabs of them open: a project's one of a kind by the kind's name, a document by its own key.
 pub(super) struct Tabs {
     pub(super) kinds: Vec<Arc<dyn Kind>>,
-    held: Mutex<HashMap<(ProjectId, &'static str), Kept>>,
+    held: Mutex<HashMap<(ProjectId, String), Kept>>,
     next: AtomicU32,
 }
 
 impl Tabs {
     pub(super) fn new() -> Self {
+        let kinds = crate::kind::all();
+        super::beside::know_documents(&kinds);
         Self {
-            kinds: crate::kind::all(),
+            kinds,
             held: Mutex::default(),
             next: AtomicU32::new(1),
         }
@@ -97,8 +106,9 @@ impl Desk {
             .ok_or_else(|| format!("there is no kind of tab `{}`", about.id))
     }
 
-    /// A call on the project's tab of kind `about`: opened when there is none. With a field of
-    /// the kind's own, the kind answers it; with none, the tab is shown and read.
+    /// A call on the project's tab of kind `about`: opened when there is none (of a document
+    /// kind, always a new one). With a field of the kind's own, the kind answers it; with none,
+    /// the tab is shown and read.
     pub(super) fn made(
         &self,
         call: &Call,
@@ -108,14 +118,20 @@ impl Desk {
         let (at, kind) = self.kind_of(about)?;
         let held = {
             let mut made = crate::lock(&self.made.held);
-            match made.get(&(call.project.id, about.id)) {
+            let one = (call.project.id, about.id.to_string());
+            match made.get(&one).filter(|_| !about.document) {
                 Some(kept) => Arc::clone(&kept.held),
                 None => {
                     let held = self.new_made(call, at, &kind)?;
                     let kept = Kept {
                         held: Arc::clone(&held),
                     };
-                    made.insert((call.project.id, about.id), kept);
+                    let by = if about.document {
+                        (call.project.id, held.key.clone())
+                    } else {
+                        one
+                    };
+                    made.insert(by, kept);
                     held
                 }
             }
@@ -171,6 +187,7 @@ impl Desk {
         let held = Arc::new(Held {
             key,
             group: crate::projects::key(call.project.id),
+            folder: call.project.path.clone(),
             panel: Mutex::default(),
             desk: Weak::clone(&self.me),
         });
@@ -248,7 +265,12 @@ impl Desk {
         let super::actions::Kind::Made(about) = tab.kind else {
             return false;
         };
-        (crate::lock(&self.made.held).get(&(project, about.id)))
+        let by = if about.document {
+            tab.key.clone()
+        } else {
+            about.id.to_string()
+        };
+        (crate::lock(&self.made.held).get(&(project, by)))
             .is_some_and(|kept| kept.held.key == tab.key)
     }
 

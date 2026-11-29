@@ -9,6 +9,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     // The person's own setup for their coding agents: their login shell's PATH and variables,
     // their programs run within a deadline, and their agents' configuration files.
     ("agents", &["fds"]),
+    // The chat: a kind of tab that speaks the Agent Client Protocol to localixd.
+    ("acp", &["kind", "page"]),
     ("bundle", &[]),
     ("fds", &[]),
     ("fetch", &[]),
@@ -80,8 +82,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "cli",
         &[
-            "board", "browser", "bundle", "catalog", "client", "follow", "kind", "mcp", "out",
-            "paths", "secrets", "server", "short", "shots",
+            "acp", "board", "browser", "bundle", "catalog", "client", "follow", "kind", "mcp",
+            "out", "paths", "secrets", "server", "short", "shots",
         ],
     ),
     ("mcp", &["client", "out"]),

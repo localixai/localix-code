@@ -80,7 +80,7 @@ pub(in super::super) enum Cmd {
     /// A picture of a terminal as its view draws it, drawn by the window (term_view.rs).
     TermShot(u32, SyncSender<Result<Shot, String>>),
     /// A panel's menu, where the person right-clicked in it (`m` of its page).
-    PanelMenu(u32, (u32, u32), Vec<super::super::choice::Entry>),
+    PanelMenu(u32, (u32, u32), Vec<super::super::choice::Entry>, bool),
     /// An address the person opened from a panel's text (`o` of its page).
     PanelLink(u32, String),
     /// A web address the person Command-clicked in a terminal: opened where Settings says, or

@@ -20,6 +20,7 @@ pub static ECHO: About = About {
     instead: "An echo is told with `say`.",
     closed: "The person closed the echo's tab.",
     keys: "cmd+alt+e",
+    document: false,
 };
 
 /// What the echo heard, in order: `loaded`, `call …`, `posted …`.

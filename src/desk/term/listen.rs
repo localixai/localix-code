@@ -2,8 +2,9 @@
 //! news for the Event Center; the title it sets, under the tab's name; the program in front, the
 //! tab's mark, and the coding agent it is, kept for the terminal (agent_resume.rs); and what the
 //! program says of its state (OSC 7501), news for the Event Center and, while it is at work, a
-//! still ring on the tab's icon; and each command the person typed in it that ended, which the
-//! window tells them of when they were not looking.
+//! still ring on the tab's icon, and what lets go of a permission held in it (desk/permits.rs);
+//! and each command the person typed in it that ended, which the window tells them of when they
+//! were not looking.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -24,6 +25,10 @@ impl Desk {
                 &crate::feed::Entity::Terminal { id },
                 crate::feed::Op::Upserted,
             );
+            // A permission asked in it waits for nobody now.
+            if let Some(desk) = me.upgrade() {
+                desk.permits_gone(&format!("t{id}"));
+            }
             let me = Weak::clone(&me);
             let closed = std::thread::Builder::new()
                 .name("desk-terminal-ended".into())
@@ -104,9 +109,14 @@ impl Desk {
     /// the Event Center, which reads them again, told once until it has (a program that flips
     /// its state cannot flood the feed); the tab is marked at work while the record that wants
     /// the person most is one at work (what waits for them is the center's dot), told to the
-    /// window only when that mark changes.
+    /// window only when that mark changes. A permission held in it is let go of once its
+    /// program no longer waits.
     fn listen_status(&self, id: u32, session: &Arc<Session>) {
-        let (feed, browser) = (self.feed.clone(), self.browser.clone());
+        let (feed, browser, me) = (
+            self.feed.clone(),
+            self.browser.clone(),
+            Weak::clone(&self.me),
+        );
         let weak = Arc::downgrade(session);
         let marked = std::sync::Mutex::new(None::<Option<Working>>);
         session.on_status(move || {
@@ -118,6 +128,9 @@ impl Desk {
                     &crate::feed::Entity::Terminal { id },
                     crate::feed::Op::Upserted,
                 );
+            }
+            if let Some(desk) = me.upgrade() {
+                desk.permit_status(id, &session);
             }
             let Some(browser) = &browser else {
                 return;

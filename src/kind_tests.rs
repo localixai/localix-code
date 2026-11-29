@@ -64,5 +64,6 @@ const fn copied() -> About {
         instead: ECHO.instead,
         closed: ECHO.closed,
         keys: ECHO.keys,
+        document: false,
     }
 }

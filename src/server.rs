@@ -8,6 +8,7 @@ mod conn;
 mod hub;
 mod idem;
 mod methods;
+mod permit;
 #[cfg(feature = "test-server")]
 mod probes;
 mod said;
@@ -105,7 +106,7 @@ impl Shared {
         use crate::desk::Events as _;
         self.stopping.store(true, Ordering::SeqCst);
         self.hub
-            .publish("app/quitting", None, serde_json::json!({}));
+            .publish("app/quitting", None, None, serde_json::json!({}));
         // Written to every subscriber before the process ends, not left in their queues.
         self.hub.flush();
         // The accept loop wakes on a connection of its own, sees the flag and ends.

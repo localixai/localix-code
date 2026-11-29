@@ -46,8 +46,12 @@ field, op and rule); a test of the app's holds each call they show to that guide
   - a worker whose run ends with its card still in Doing is sent word once to hand it in, release
     it or block it; if it ends so again, Claude hears which card;
   - a line above the prompt: tabs, who has which card, how many wait for your review or are blocked;
-  - when the session ends, closes the tabs the project opened, only while
-    the app runs;
+  - when the session ends, closes the tabs the project opened, only while the app runs; `/clear`,
+    `/resume` and `/branch` end only the conversation, so the tabs, the watcher and the line stay;
+  - finds the project, and its board, as the nearest folder with `.git` above the session's,
+    without running a program and without holding the session's start on it;
+  - takes back its line in the Event Center as soon as you stop Claude (Esc, Ctrl+C), not at the
+    next turn;
   - in a terminal of Localix Terminal (`TERM_PROGRAM=llxterm`), tells Claude that a page you ask for
     ("open google") opens as a tab of the window, not in another browser it has the tools of (Claude
     in Chrome, a built-in browser pane), unless you name that browser.
@@ -56,12 +60,18 @@ field, op and rule); a test of the app's holds each call they show to that guide
     opens again (Settings, Terminal, Resume agents);
   - in a terminal that reads program status (`LLXTERM_PROGRAM_STATUS=1`, and not inside tmux or
     screen, whose own terminal hears Claude Code's report), leaves the line that Claude asks you
-    a question to the terminal;
+    a question or for a permission to the terminal;
 
-  All of it is the mod's own events (`agent.spawn`, `turn.start`, `turn.complete`, `tool.call`, `session.end`),
-  none a classic hook or the prompt's content: an organization's security default keeps those out
-  of reach of the plugins a person installs. The window as the browser is one row the mod adds
+  All of it is the mod's own events (`agent.spawn`, `turn.start`, `turn.complete`, `tool.call`,
+  `session.stop`, `session.end`), none a classic hook or the prompt's content: an organization's
+  security default keeps those out of reach of the plugins a person installs. The window as the browser is one row the mod adds
   to the conversation when the session starts, which Claude reads and you do not see.
+
+- **A permission hook** (`hooks/permission.sh`, Claude Code's `PermissionRequest`): in a terminal
+  of the app it hands the request to `llxterm hook permission`, which answers it or leaves it to
+  Claude Code's own dialog; anywhere else, or with an app that has no such command, it decides
+  nothing. It never refuses a call by failing. As a settings hook, an organization's security
+  default may keep it from running; Claude Code then asks as it always does.
 
 Two sessions in one project share its tabs; use `--as NAME` to keep them apart.
 
@@ -69,5 +79,5 @@ Two sessions in one project share its tabs; use `--as NAME` to keep them apart.
 
 `claude --plugin-dir plugins/claude-code` runs Claude Code with this plugin;
 `claude plugin validate plugins/claude-code` checks it.
-`bun test plugins/claude-code/hooks` runs the hooks' tests (`register.spec.ts`, against a mocked
-host).
+`bun test plugins/claude-code/hooks` runs the hooks' tests (`register.spec.ts`, against the mocked
+host in `host.mock.ts`, and `permission.spec.ts`, on the machine's `sh`).

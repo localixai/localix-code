@@ -26,6 +26,8 @@ impl On<'_> {
             off: false,
             icon: Some(icons::of_kind(kind)),
             key: crate::browser::shortcuts::keys_of(id),
+            detail: None,
+            here: false,
         };
         let item = |label: String, off: bool, icon: Option<&'static str>| Entry::Item {
             label,
@@ -33,6 +35,8 @@ impl On<'_> {
             off,
             icon,
             key: None,
+            detail: None,
+            here: false,
         };
         let agents = (AGENTS.iter().zip(&found))
             .map(|(agent, command)| match command {

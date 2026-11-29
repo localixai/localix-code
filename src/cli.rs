@@ -1,10 +1,12 @@
 //! The command line, a client of the app: `llxterm window`, the short commands (`click e12 + wait
-//! Saved`, verbs.rs), `guide [topic]`, `status`, `quit`, `mcp`, `open`, `secret`. Exit codes: 0 done, 1 the call failed (the output says why), 3 the app could
+//! Saved`, verbs.rs), `guide [topic]`, `status`, `quit`, `mcp`, `open`, `secret`, and `hook
+//! permission`, a coding agent's hook (hook.rs). Exit codes: 0 done, 1 the call failed (the output says why), 3 the app could
 //! not be reached or the arguments are wrong. `serve` is the app's own launch, not the person's.
 
 mod app;
 mod call;
 mod former;
+mod hook;
 mod secret;
 mod verbs;
 
@@ -47,6 +49,9 @@ const HELP_ADMIN: &str = "  llxterm status                        what the app h
                                          with DIR, a folder, on it as a project (`llxterm open .`)
   llxterm secret NAME < FILE            save a secret (a password) a call types as {{secret:NAME}}, never shown
   llxterm secret [--forget NAME]        list the secrets saved | forget one
+  llxterm hook permission               Claude Code's PermissionRequest hook: the request (stdin)
+                                         waits in the Event Center for your answer; prints the
+                                         decision, `{}` when there is none (never starts the app)
   llxterm --version
 
 Tabs, the board and history belong to a project: a folder (the nearest one with a .git around the
@@ -104,6 +109,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
         Some("status") => call::admin("app/status", UNREACHABLE),
         Some("quit") => call::admin("app/quit", OK),
         Some("secret") => secret::run(&rest),
+        Some("hook") => hook::run(&rest),
         Some("mcp") => crate::mcp::run(&rest),
         // With nothing or a folder, the app; anything else is a page (verbs.rs).
         Some("open") => match rest.as_slice() {
@@ -176,10 +182,16 @@ struct Listed {
 
 /// The kinds of tab that draw themselves, listed once: the app opens them before the window and
 /// the desk are made, which both read the list and name no kind; the guide reads what each says.
-static KINDS: [Listed; 1] = [Listed {
-    about: &crate::catalog::kind::ABOUT,
-    open: |data| Ok(crate::catalog::kind::Store::open(data)?),
-}];
+static KINDS: [Listed; 2] = [
+    Listed {
+        about: &crate::acp::ABOUT,
+        open: |_| Ok(crate::acp::Agents::open(crate::browser::commands_path)),
+    },
+    Listed {
+        about: &crate::catalog::kind::ABOUT,
+        open: |data| Ok(crate::catalog::kind::Store::open(data)?),
+    },
+];
 
 fn list_kinds() {
     let data = crate::paths::data();

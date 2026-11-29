@@ -247,13 +247,17 @@ normal tests in CI.
   notice at least once, re-reads the owner for what it needs, and reconciles from the owners after a
   notice it could not handle. Notices of what does not outlive a run (a pane, a terminal) are passed
   over after a restart. The entity kinds are one enum every consumer matches whole. Its consumers:
-  `desk/relay.rs` tells subscribers (`comment/added`; `tab/changed` and `tab/closed` to the
-  tab's owner; `board/changed`, with the board as it is now, to every agent of its project)
+  `desk/relay.rs` tells subscribers (`comment/added` to the tab's owner and to the subscribers
+  in the terminal an agent's call opened the tab from, whatever project that call named, so a
+  session that went into another repository still hears of its pages; `tab/changed` and
+  `tab/closed` to the tab's owner; `board/changed`, with the board as it is now, to every agent of its project)
   through the server's hub; `desk/center.rs` is the Event Center; `desk/board_file.rs` writes boards out.
 - **`desk/center.rs`, `desk/center/`** are the Event Center: what waits for the person, gathered from
   its sources (`event.rs`: what an event is and how it is shown; `sources.rs`: the agent's asks, a
   card in Review or blocked; `terminals.rs`: a program that ended, its notes, what it says of
-  its state, and a command the person typed that ended unseen) whenever the feed says something changed, kept in its journal (`journal.rs`:
+  its state, and a command the person typed that ended unseen; `permits.rs`: a permission a
+  coding agent's hook holds in a terminal, `desk/permits.rs`, its line in the place of the
+  program's own, with Allow, Always and Deny) whenever the feed says something changed, kept in its journal (`journal.rs`:
   `center_events`, open and settled, with the person's marks), and shown under the strip's bell with
   buttons that take the person's own paths. An event says how it is shown (its section, tone, and
   each button's role), so the window holds no table of kinds. Where an event leads is said by the
@@ -273,7 +277,11 @@ normal tests in CI.
   (`wire/pipe.rs`: a connection's one writer thread and its bounded queue). The methods
   (`server/api.rs`, one table that the dispatch, `api/describe` and every adapter read: name, summary,
   params as JSON Schema, whether it is work): `window/call`, `window/said`, `window/end`,
-  `window/present`, `comment/ack`, `events/subscribe`, `events/unsubscribe`, `api/describe` (every
+  `window/present`, `comment/ack`, `permission/ask` (a coding agent's permission request from
+  one of the window's terminals, `llxterm hook permission`, held on its thread, `server/permit.rs`,
+  until the person answers it in the Event Center, or `undecided` once the program goes on, the
+  terminal goes or the connection drops: `desk/permits.rs`, by events, no timer),
+  `events/subscribe`, `events/unsubscribe`, `api/describe` (every
   method, the events, and the window tool's description and schema), `ping`, `app/status`,
   `app/quit`. Work runs on a thread of its own (answers come by id), a request with an
   `idempotencyKey` is done once (`server/idem.rs`, kept server-wide: the retry arrives on a new
@@ -325,6 +333,10 @@ normal tests in CI.
   (a project's one tab of each kind: its key, its pane, its panel, a thread for what its page
   posts) read that list and name no kind. A new kind is a module that implements `Kind` and one
   line in the list.
+- **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`) whose page is an Agent Client
+  Protocol client (`acp/page.js`). Each open chat has its own `localixd acp` child, started in
+  its project's folder (`acp/pipe.rs`): only JSON crosses, one message a line, and what
+  localixd says reaches the page as data. It knows no window and no desk.
 - **`catalog.rs`, `catalog/`** are the Store. `model.rs` is its vocabulary, which names no
   source and no agent (`Listing`, `Recipe`, `Need`, `Plan`). A `Source` (`source.rs`,
   `source/`) reads one place listings come from into batches, resuming from the mark it left;
@@ -397,10 +409,11 @@ normal tests in CI.
   is `copy.rs`, since Claude Code writes into a plugin folder it loads and the bundle is
   sealed), and not where its managed settings refuse plugin folders or cannot be read
   (`managed.rs`: the server's cached settings, the configuration profile, the managed files,
-  ranked and combined as Claude Code does); Gemini CLI's `GEMINI_CLI_SYSTEM_DEFAULTS_PATH` and
-  OpenCode's `OPENCODE_CONFIG` name a file of the app's that declares the MCP server by its
-  bare command (`layers.rs`), a variable the person set left as it is. Codex, GitHub Copilot
-  CLI and Hermes have no such variable: they find `llxterm` on the `PATH`. The server hands
+  ranked and combined as Claude Code does); OpenCode's `OPENCODE_CONFIG` names a file of the
+  app's that declares the MCP server by its bare command (`layers.rs`), a variable the person
+  set left as it is. Codex, Gemini CLI (whose system settings and defaults variables take only
+  a file root owns), GitHub Copilot CLI and Hermes have no such variable: they find `llxterm`
+  on the `PATH`. The server hands
   both to the desk as it starts (`Desk::tell_terminals`), so the desk names no agent.
 - **`paths.rs`** is where the server lives: its lock and socket at one fixed place per user
   (`llxterm-<uid>` in the user's temporary directory), its files in the home (`LLXTERM_HOME`, which

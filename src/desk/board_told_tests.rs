@@ -120,14 +120,14 @@ fn quiet_news_of_the_board_waits_for_a_call_and_is_not_told_again_to_who_subscri
     // and subscribes is not woken with it as if it had just been said.
     desk.person_on_board(mine.project.id, r#"{"op": "add", "title": "Header"}"#);
     desk.tell_board(mine.project.id);
-    assert!(desk.pending(&mine.owner).is_empty());
+    assert!(desk.pending(&mine.owner, None).is_empty());
     // What wants acting on now is told again to who subscribes, until it is taken.
     desk.person_on_board(
         mine.project.id,
         r#"{"op": "comment", "card": "c1", "text": "Make it sticky"}"#,
     );
     desk.tell_board(mine.project.id);
-    let again = desk.pending(&mine.owner);
+    let again = desk.pending(&mine.owner, None);
     assert_eq!(again.len(), 1, "{again:?}");
     assert!(again[0].text.contains("Make it sticky"), "{again:?}");
     // The next call carries both, the quiet news with it.
@@ -137,7 +137,7 @@ fn quiet_news_of_the_board_waits_for_a_call_and_is_not_told_again_to_who_subscri
         said.contains("added c1 \"Header\"") && said.contains("Make it sticky"),
         "{said}"
     );
-    assert!(desk.pending(&mine.owner).is_empty());
+    assert!(desk.pending(&mine.owner, None).is_empty());
 }
 
 #[test]

@@ -192,6 +192,13 @@ impl Browser {
         }
     }
 
+    /// The comments the person just sent on a tab came to `sent`: the browser's toolbar says
+    /// so, quietly, until the next turn (`turn.rs`).
+    pub fn sent(&self, sent: crate::browser::Sent) {
+        self.shared.turn.sent(sent);
+        let _ = self.proxy.send_event(Cmd::Strip);
+    }
+
     /// Terminal `key`'s program says it is at work (none: it is not): its tab is marked so.
     pub fn working(&self, key: &str, working: Option<crate::browser::Working>) {
         let mut marked = crate::lock(&self.shared.working);

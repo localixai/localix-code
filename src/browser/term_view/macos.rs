@@ -2,12 +2,13 @@
 //! `text.rs`), the canvas the shared painter draws rows, the cursor, the scrollbar and an input
 //! method's text with (`painter.rs`); and the view in the window that shows them (`view.rs`,
 //! what it keeps `state.rs`), with its layers (`layers.rs`), keys and pointer (`events.rs`,
-//! `keymap.rs`), its grid held while its pane's edge is moved (`hold.rs`), its links (`links.rs`), its scrollbar (`bar.rs`), its input method (`ime.rs`),
+//! `keymap.rs`), its grid held while its pane's edge is moved (`hold.rs`), its links (`links.rs`), what is dropped on it (`drop.rs`), its scrollbar (`bar.rs`), its input method (`ime.rs`),
 //! VoiceOver (`access.rs`) and the picture an agent is given (`shot.rs`).
 
 mod access;
 mod bar;
 mod canvas;
+mod drop;
 mod events;
 mod fonts;
 mod hold;

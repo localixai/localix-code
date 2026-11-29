@@ -80,9 +80,14 @@ impl Desk {
             Some("down") => Side::Down,
             Some(other) => return Err(format!("`side` is right or down, not `{other}`")),
         };
-        if matches!(kind, Kind::Board | Kind::Made(_)) {
+        let own_tab = match kind {
+            Kind::Board => true,
+            Kind::Made(about) => !about.document,
+            Kind::Web | Kind::Term | Kind::File => false,
+        };
+        if own_tab {
             return Err(format!(
-                "`beside` is for a terminal, a page or a file: a {} has a tab of its own",
+                "`beside` is for a terminal, a page, a file or a chat: a {} has a tab of its own",
                 kind.name()
             ));
         }

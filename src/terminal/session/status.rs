@@ -1,17 +1,13 @@
-//! What a session's program says of its state (`terminal/status.rs`), on the session's side: its
-//! query answered through the terminal whether or not a page shows it, whoever listens told of
+//! What a session's program says of its state (`terminal/status.rs`), on the session's side (its
+//! query is answered by the screen, in its place among the core's answers): whoever listens told of
 //! each change, its lines read and their news told once until read, and its records let go as
 //! the program goes (it ends, or the shell comes back in front of it) and as the person types in
 //! the terminal.
 
 use std::sync::Arc;
 
-use super::super::status::{REPLY, Status};
-use super::{Input, Session, Shared};
-
-/// The most answers one read of output is given, as for the cursor's query: a program that asks
-/// again and again in one breath is not reading what it is told.
-const MOST_REPLIES: usize = 8;
+use super::super::status::Status;
+use super::{Session, Shared};
 
 impl Session {
     /// What the program says of its state: its root record first, then its parts'. Plain words
@@ -42,15 +38,6 @@ impl Session {
         let mut state = self.shared.lock();
         state.on_status = Some(Arc::new(heard));
         state.statused = state.screen.status().changes();
-    }
-}
-
-/// The program's `asked` queries answered: written to the terminal before anything the page
-/// answers (its reply to a device attributes query comes through the window), which is the order
-/// a program that asks waits for.
-pub(super) fn answer(input: &Input, asked: usize) {
-    for _ in 0..asked.min(MOST_REPLIES) {
-        input.queue(REPLY);
     }
 }
 

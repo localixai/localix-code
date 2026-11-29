@@ -110,7 +110,7 @@ fn beside_names_a_pane_of_the_project_and_side_goes_with_it() {
         ),
         (
             json!({"action": "open", "kind": "board", "beside": "t1"}),
-            "`beside` is for a terminal, a page or a file",
+            "`beside` is for a terminal, a page, a file or a chat",
         ),
     ];
     for (asked, said) in refused {

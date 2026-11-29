@@ -1,6 +1,8 @@
 //! The terminals' events, while their tab is open: a program that ended, what a program asks to
 //! tell the person (OSC 9, OSC 777), what it says of its state (OSC 7501), and a command the
-//! person typed that ended while they were not looking, and a bell its program rang meanwhile.
+//! person typed that ended while they were not looking, and a bell its program rang meanwhile;
+//! and the permissions a coding agent's hook holds in it (`permits.rs`), each a line in the place
+//! of the program's own that it waits for approval.
 //! Of that, a bell, a program that waits for the person, one that failed and such a command want
 //! them; one that is done is listed quietly; one at work or at rest is no event. Its words are the program's, shown as its title is.
 
@@ -10,6 +12,7 @@ use std::time::Duration;
 use super::sources::Source;
 use super::{Do, Event, Kind, Leads, Subject};
 use crate::desk::Desk;
+use crate::desk::permits::Waiting;
 use crate::terminal::{Asks, Doing, Ended, Status};
 
 /// The terminals with something for the person.
@@ -28,10 +31,13 @@ struct Had {
     unseen: Option<(u32, Ended)>,
     /// A bell its program rang unseen, by its number.
     bell: Option<u32>,
+    /// The permissions held in it for the person.
+    permits: Vec<Waiting>,
 }
 
 impl Source for Terminals {
     fn gather(&self, desk: &Desk) -> Vec<Event> {
+        let (waiting, covered) = (desk.permits.waiting(), desk.permits.covered());
         // The sessions' lock is let go before the asks' and the registry's are taken.
         let had: Vec<Had> = (crate::lock(&desk.sessions).iter())
             .map(|(id, session)| Had {
@@ -43,6 +49,10 @@ impl Source for Terminals {
                 said: session.status_lines(),
                 unseen: session.unseen_command(),
                 bell: session.unseen_bell(),
+                permits: (waiting.iter())
+                    .filter(|waiting| waiting.pane == format!("t{id}"))
+                    .cloned()
+                    .collect(),
             })
             .filter(|had| {
                 had.ended
@@ -50,6 +60,7 @@ impl Source for Terminals {
                     || !had.said.is_empty()
                     || had.unseen.is_some()
                     || had.bell.is_some()
+                    || !had.permits.is_empty()
             })
             .collect();
         // Where the agent in a terminal waits with words of its own (a long turn's last line),
@@ -111,11 +122,14 @@ impl Source for Terminals {
                     .button("Close", Do::Close { key: key.clone() });
                 events.push(event);
             }
+            let permits = had.permits.iter();
+            events.extend(permits.map(|waiting| super::permits::line(waiting, &group, title)));
             let tab = Tab {
                 key: &key,
                 group: &group,
                 title,
                 worded: worded.contains(&key),
+                permitted: covered.contains(&key),
             };
             events.extend(had.said.iter().filter_map(|status| tab.said(status)));
         }
@@ -131,6 +145,9 @@ struct Tab<'a> {
     title: &'a str,
     /// Its agent waits with words of its own.
     worded: bool,
+    /// A coding agent's hook holds its permission here, or the person just answered it: that
+    /// is the permission's line, not the program's.
+    permitted: bool,
 }
 
 impl Tab<'_> {
@@ -141,6 +158,10 @@ impl Tab<'_> {
     /// terminal's, never the program's words, so a program cannot speak as the app: the name it
     /// gives itself is in the detail.
     fn said(&self, status: &Status) -> Option<Event> {
+        if self.permitted && status.state == Doing::Blocked && status.asks == Some(Asks::Permission)
+        {
+            return None;
+        }
         let (kind, said) = match status.state {
             Doing::Blocked => (
                 Kind::Waiting,

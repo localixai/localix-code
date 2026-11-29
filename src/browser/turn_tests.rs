@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use super::{Turn, refused};
+use super::{Sent, Turn, refused};
 
 #[test]
 fn an_action_goes_at_once_while_the_person_is_not_commenting() {
@@ -78,4 +78,39 @@ fn the_strip_knows_when_the_agent_acts() {
     assert_eq!(turn.now(), (true, 0));
     turn.acting(false);
     assert_eq!(turn.now(), (false, 0));
+}
+
+#[test]
+fn what_became_of_a_send_shows_until_the_next_turn() {
+    let turn = Turn::default();
+    assert_eq!(turn.last_sent(), None);
+    turn.sent(Sent::Heard);
+    assert_eq!(turn.last_sent(), Some(Sent::Heard));
+    // One tab of the batch kept is the batch kept: not all of it is with a session.
+    turn.sent(Sent::Kept);
+    turn.sent(Sent::Heard);
+    assert_eq!(turn.last_sent(), Some(Sent::Kept));
+    // Send ends commenting: what it became of stays.
+    turn.commenting(false);
+    assert_eq!(turn.last_sent(), Some(Sent::Kept));
+    // The agent acting, or the person commenting again, is the next turn.
+    turn.acting(true);
+    assert_eq!(turn.last_sent(), None);
+    turn.acting(false);
+    turn.sent(Sent::Heard);
+    turn.commenting(true);
+    assert_eq!(turn.last_sent(), None);
+}
+
+#[test]
+fn the_strip_says_where_the_comments_sent_went_while_no_other_turn_shows() {
+    use super::super::strip::{Turn as Line, turn};
+    assert_eq!(Line::Idle.or_sent(Some(Sent::Heard)), Line::Heard);
+    assert_eq!(Line::Idle.or_sent(Some(Sent::Kept)), Line::Kept);
+    assert_eq!(Line::Idle.or_sent(None), Line::Idle);
+    // The agent at work on a page, or the person commenting, is what the line says then.
+    assert_eq!(Line::Acting.or_sent(Some(Sent::Kept)), Line::Acting);
+    assert_eq!(Line::Paused.or_sent(Some(Sent::Heard)), Line::Paused);
+    assert_eq!(turn(Line::Heard), r#"A("heard")"#);
+    assert_eq!(turn(Line::Kept), r#"A("kept")"#);
 }

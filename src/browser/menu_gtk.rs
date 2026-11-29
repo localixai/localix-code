@@ -115,6 +115,11 @@ fn fill(menu: &gtk::Menu, entries: &[Entry], picked: &Arc<AtomicUsize>, next: &m
     for entry in entries {
         match entry {
             Entry::Line { .. } => menu.append(&gtk::SeparatorMenuItem::new()),
+            Entry::Head { head } => {
+                let heading = gtk::MenuItem::with_label(head);
+                heading.set_sensitive(false);
+                menu.append(&heading);
+            }
             Entry::Sub { label, items } => {
                 let sub = gtk::Menu::new();
                 fill(&sub, items, picked, next);

@@ -48,11 +48,11 @@ fn what_the_person_says_of_a_card_goes_to_the_worker_that_runs_it_while_it_runs(
     );
     desk.person_on_board(mine.project.id, r#"{"op": "add", "title": "Header"}"#);
     desk.tell_board(mine.project.id);
-    let told = desk.pending(&worker.owner);
+    let told = desk.pending(&worker.owner, None);
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].text.contains("Make it sticky") && !told[0].text.contains("Header"));
-    assert!(desk.pending(&mine.owner).is_empty());
-    let said = desk.said(&mine.owner).unwrap_or_default();
+    assert!(desk.pending(&mine.owner, None).is_empty());
+    let said = desk.said(&mine.owner, None).unwrap_or_default();
     assert!(
         said.contains("Header") && !said.contains("Make it sticky"),
         "{said}"
@@ -66,7 +66,7 @@ fn what_the_person_says_of_a_card_goes_to_the_worker_that_runs_it_while_it_runs(
         r#"{"op": "comment", "card": "c1", "text": "And the footer"}"#,
     );
     desk.tell_board(mine.project.id);
-    let told = desk.pending(&mine.owner);
+    let told = desk.pending(&mine.owner, None);
     assert!(
         told.len() == 1 && told[0].text.contains("And the footer"),
         "{told:?}"

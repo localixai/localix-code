@@ -66,6 +66,7 @@ fn the_menu_copies_only_a_selection_and_clears_only_the_main_screen() {
                 Entry::Item { label, .. } => label.clone(),
                 Entry::Line { .. } => "-".into(),
                 Entry::Sub { label, .. } => label.clone(),
+                Entry::Head { head } => head.clone(),
             })
             .collect()
     };

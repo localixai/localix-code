@@ -128,13 +128,11 @@ fn take_in(shared: &Shared, input: &Input, chunk: &[u8]) {
     state.version += 1;
     state.changed_at = Instant::now();
     let replies = state.screen.replies();
-    let status_asked = state.screen.status_asked();
     drop(state);
-    // The core's answers, written after the lock is let go of.
+    // The answers to the program's queries, in their order, written after the lock is let go of.
     if !replies.is_empty() {
         input.queue(&replies);
     }
-    super::status::answer(input, status_asked);
 }
 
 /// A frame a program held past its second let go of, as the program would have: whoever

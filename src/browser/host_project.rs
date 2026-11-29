@@ -26,6 +26,8 @@ impl On<'_> {
             off,
             icon,
             key: None,
+            detail: None,
+            here: false,
         };
         let mut entries = vec![
             item(
@@ -92,6 +94,8 @@ impl On<'_> {
                     off: false,
                     icon: Some(mark.map_or_else(|| icons::of_kind(key.kind()), |agent| agent.mark)),
                     key: None,
+                    detail: None,
+                    here: false,
                 }
             })
             .collect();

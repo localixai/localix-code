@@ -1,108 +1,10 @@
-//! Hook regressions against a small host mock; no installed Claude session or desk is needed.
-//! Run by `bun test`: the file is a `.spec.ts` so that `claude plugin test`, which takes every
-//! `.test.ts` for its own kit, leaves it alone.
+//! Hook regressions against the mock host (`host.mock.ts`). Run by `bun test`: the file is a
+//! `.spec.ts` so that `claude plugin test`, which takes every `.test.ts` for its own kit, leaves it
+//! alone.
 
-import { expect, mock, test } from 'bun:test'
+import { expect, test } from 'bun:test'
 
-mock.module('claude-code', () => ({
-  atom: (_key: unknown, value: unknown) => ({ value }),
-  read: async (_api: unknown, atom: { value: unknown }) => atom.value,
-  update: async (_api: unknown, atom: { value: unknown }, change: (value: unknown) => unknown) => {
-    atom.value = change(atom.value)
-  },
-}))
-
-// Bun compiles the hooks' JSX to React's runtime, which only the host provides: the line is never
-// drawn here, so an element is nothing.
-const runtime = () => ({ jsx: () => null, jsxs: () => null, jsxDEV: () => null, Fragment: 'fragment' })
-mock.module('react/jsx-dev-runtime', runtime)
-mock.module('react/jsx-runtime', runtime)
-
-const { register } = await import('./register')
-
-type Ran = { exitCode: number; stdout: string }
-/** How the mock host answers one `$.process.run`; a rejection is a program that failed. */
-type Runner = (argv: string[], timeoutMs: number) => Promise<Ran>
-
-/** What the desk answers a call. */
-const answer = (_argv: string[]): Ran => ({ exitCode: 0, stdout: 'No tabs open.' })
-
-/** What the watcher prints, by default: the app runs. */
-const RUNNING = [{ app: 'llxterm 0.2.0 (pid 7)', window: 'open', terminals: '1', tabs: ['t1 zsh'] }]
-
-/** A session on a mock host whose programs answer as `runner` says and whose watcher prints
- * `watched` (one JSON line each, handed over in pieces) before it ends; the host grants the
- * watcher's pauses `sleeps` times, then refuses. Its hooks, once started. */
-async function session(
-  runner: Runner,
-  vars: Record<string, string> = {},
-  watched: unknown[] = RUNNING,
-  sleeps = 0,
-  sessionId: () => string = () => 'sess-1',
-) {
-  const calls: { argv: string[]; timeoutMs: number }[] = []
-  const spawned: string[][] = []
-  const timers: number[] = []
-  const paused: number[] = []
-  const submitted: string[] = []
-  const appended: { message: { type: string; content: { type: string; text: string }[] } }[] = []
-  type Handler = (api: unknown, event: unknown, next: (event: unknown) => Promise<unknown>) => Promise<unknown>
-  const hooks = new Map<string, Handler>()
-  const on = (event: string, filterOrHandler: unknown, handler?: Handler) => {
-    hooks.set(event, handler ?? filterOrHandler as Handler)
-    return { catch: () => undefined }
-  }
-  let followed!: () => void
-  const following = new Promise<void>(resolve => { followed = resolve })
-  const api = {
-    env: { get: async (name: string) => vars[name] ?? (name === 'HOME' ? '/home/test' : undefined) },
-    session: {
-      id: async () => sessionId(),
-      cwd: async () => '/work/project/nested',
-      append: async (row: (typeof appended)[number]) => { appended.push(row) },
-    },
-    fs: { read: async () => '{"cards":[]}' },
-    ui: { status: () => undefined, toast: () => undefined },
-    command: { register: async () => undefined },
-    prompt: { submit: async ({ text }: { text: string }) => { submitted.push(text) } },
-    agent: { list: async () => [] },
-    clock: {
-      every: (ms: number) => { timers.push(ms) },
-      sleep: async (ms: number) => {
-        paused.push(ms)
-        if (paused.length > sleeps) {
-          followed()
-          throw new Error('the mock host ended')
-        }
-      },
-    },
-    process: {
-      run: async (argv: string[], init: { timeoutMs: number }) => {
-        if (argv[0] === 'git') return { exitCode: 0, stdout: '/work/project\n' }
-        calls.push({ argv, timeoutMs: init.timeoutMs })
-        return runner(argv, init.timeoutMs)
-      },
-      spawn: ({ argv }: { argv: string[] }) => ({
-        async *[Symbol.asyncIterator]() {
-          spawned.push(argv)
-          const text = watched.map(line => `${JSON.stringify(line)}\n`).join('')
-          // In pieces that cut lines apart, as a pipe hands them over.
-          for (let at = 0; at < text.length; at += 7) yield { stream: 'stdout', text: text.slice(at, at + 7) }
-        },
-      }),
-    },
-  }
-  register(on as never, {} as never)
-  const next = async (event: unknown) => event
-  await hooks.get('session.start')!(api, {}, next)
-  await following
-  const hook = (name: string, event: unknown) => hooks.get(name)!(api, event, next)
-  return { calls, spawned, timers, paused, submitted, appended, hook }
-}
-
-/** A program that started and hangs: the host kills it once its time is out, and rejects. */
-const hung = (timeoutMs: number) =>
-  new Promise<Ran>((_, reject) => setTimeout(() => reject(new Error('timed out')), timeoutMs))
+import { answer, hung, resetAtoms, RUNNING, session } from './host.mock'
 
 test('turn notifications stay in the session project, including taking the ask back', async () => {
   const { calls, hook } = await session(async argv => answer(argv))
@@ -271,4 +173,88 @@ test('outside a terminal of the app the session is told to nobody', async () => 
   const { calls, hook } = await session(async argv => answer(argv))
   await hook('turn.start', {})
   expect(toldSessions(calls)).toEqual([])
+})
+
+test('the project is the nearest folder with .git above the session, found with no program run', async () => {
+  const { calls, read } = await session(async argv => answer(argv))
+  expect(calls.some(call => call.argv[0] === 'git')).toBe(false)
+  expect(read).toEqual(['/work/project/.localix/board.json'])
+  // Outside any git project the session's own folder is the project.
+  const loose = await session(async argv => answer(argv), {}, RUNNING, 0, undefined, async () => false)
+  expect(loose.read).toEqual(['/work/project/nested/.localix/board.json'])
+})
+
+test('the start waits for no search of the project: a slow disk holds neither the start nor the watcher', async () => {
+  const slow = () => new Promise<boolean>(() => undefined)
+  const { spawned } = await session(async argv => answer(argv), {}, RUNNING, 0, undefined, slow)
+  expect(spawned).toHaveLength(1)
+})
+
+test('the session ending closes its tabs, and /clear, /resume or /branch keeps them', async () => {
+  const ends = (calls: { argv: string[] }[], from: number) =>
+    calls.slice(from).filter(call => call.argv.at(-1) === '--end')
+  for (const reason of ['prompt_input_exit', 'logout', 'other']) {
+    const { calls, hook } = await session(async argv => answer(argv))
+    const before = calls.length
+    await hook('session.end', { reason, sessionId: 'sess-1' })
+    expect(ends(calls, before)).toHaveLength(1)
+  }
+  // `/branch` ends the session with `resume` too.
+  for (const reason of ['clear', 'resume']) {
+    const { calls, hook } = await session(async argv => answer(argv))
+    const before = calls.length
+    await hook('turn.complete', { durationMs: 31_000, answer: 'The cart is fixed' })
+    await hook('session.end', { reason, sessionId: 'sess-1' })
+    // No tab closes, and the line that waited for the person goes with the conversation.
+    expect(ends(calls, before)).toEqual([])
+    expect(asked(calls, before)).toEqual(['Claude finished: The cart is fixed', ''])
+  }
+})
+
+test('after /clear the line above the prompt and the terminal follow the session that goes on', async () => {
+  let id = 'sess-1'
+  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PANE: 't3' }, RUNNING, 0, () => id)
+  await hook('session.end', { reason: 'clear', sessionId: 'sess-1' })
+  // The host resets every value the line is drawn from and goes on under another id, with no
+  // `session.start`: the app still runs, and the line and `/tabs` still say so.
+  resetAtoms()
+  id = 'sess-2'
+  const tabs = (await hook('command.run', {})) as { text: string }
+  expect(tabs.text).toContain('llxterm 0.2.0 (pid 7) · window open')
+  expect(tabs.text).toContain('  t1 zsh')
+  // The terminal hears the new conversation at its first turn.
+  await hook('turn.start', {})
+  expect(toldSessions(calls)).toEqual(['sess-1', 'sess-2'])
+  // A long turn after it still says so: the watcher and its state went on.
+  const before = calls.length
+  await hook('turn.complete', { durationMs: 31_000, answer: 'Done' })
+  expect(asked(calls, before)).toEqual(['Claude finished: Done'])
+})
+
+/** A question the agent asks, left open: the person never answers it. */
+const unanswered = () => new Promise<unknown>(() => undefined)
+
+test('the person stopping Claude takes back its line at once, not at the next turn', async () => {
+  const question = { tool: 'AskUserQuestion', questions: [{ question: 'Which database?' }] }
+  // Esc or Ctrl+C: the stop is heard before the turn ends.
+  const stopped = await session(async argv => answer(argv))
+  let before = stopped.calls.length
+  void stopped.hook('tool.call', question, unanswered)
+  await stopped.hook('session.stop', { isTurnRunning: true })
+  expect(asked(stopped.calls, before)).toEqual(['Claude asks: Which database?', ''])
+  // Where the stop is not heard, the turn that ends interrupted takes it back.
+  const aborted = await session(async argv => answer(argv))
+  before = aborted.calls.length
+  void aborted.hook('tool.call', question, unanswered)
+  await aborted.hook('turn.complete', { durationMs: 40_000, answer: 'half', reason: 'aborted', isAborted: true })
+  expect(asked(aborted.calls, before)).toEqual(['Claude asks: Which database?', ''])
+})
+
+test('where the terminal reads program status, the plugin adds no line for a question or a permission', async () => {
+  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PROGRAM_STATUS: '1' })
+  const before = calls.length
+  void hook('tool.call', { tool: 'AskUserQuestion', questions: [{ question: 'Which database?' }] }, unanswered)
+  await hook('session.stop', { isTurnRunning: true })
+  await hook('turn.complete', { durationMs: 40_000, answer: 'half', reason: 'aborted', isAborted: true })
+  expect(asked(calls, before)).toEqual([])
 })

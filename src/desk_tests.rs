@@ -9,6 +9,8 @@ use super::*;
 mod events;
 #[path = "desk/plugin_tests.rs"]
 mod plugin;
+#[path = "desk/said_tests.rs"]
+mod said;
 use crate::testing::Scratch;
 
 /// A caller of `desk`: an agent (`agent`; none: the project's own) of the project at `cwd`.

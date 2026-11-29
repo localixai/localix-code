@@ -11,6 +11,7 @@
 mod acts;
 mod boxes;
 mod draw;
+mod dropped;
 mod layout;
 mod overlay;
 mod rows;

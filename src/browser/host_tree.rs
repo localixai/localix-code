@@ -94,6 +94,8 @@ fn entries(groups: &[Vec<Item>], terminal: bool) -> Vec<Entry> {
             off: *item == Item::Give && !terminal,
             icon: None,
             key: None,
+            detail: None,
+            here: false,
         }));
     }
     entries

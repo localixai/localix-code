@@ -2,14 +2,15 @@
 //! redraws, wide characters, the lines a box is drawn with, a resize that wraps lines again), by
 //! the terminal core, for what agents read. The core gets the output whole and answers a program's
 //! queries itself; the session reads beside it what the core has no callback for
-//! (`screen/safe.rs`: the title, a shell's marks, notes, the program's state). While a program
+//! (`screen/safe.rs`: the title, a shell's marks, notes, the program's state), and answers a
+//! status query (OSC 7501) in its place among the core's answers, the order a program waits for. While a program
 //! holds a frame back as it draws it (synchronized output), the core keeps the frame's bytes
 //! and its screen is the frame before: what agents read is what the view shows.
 
 use super::core::{Core, Refused};
 use super::marks::Marks;
 use super::notes::Notes;
-use super::status::Records;
+use super::status::{REPLY, Records};
 use crate::surface::CellPixels;
 
 mod safe;
@@ -20,9 +21,15 @@ use safe::Safe;
 /// encoding, and the cursor shown.
 const RIGHTED: &[u8] = b"\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?25h";
 
+/// The most status queries answered in one read: a program that is not reading may ask a
+/// thousand times a second.
+const MOST_ANSWERS: usize = 8;
+
 pub(super) struct Screen {
     safe: Safe,
     core: Core,
+    /// The answers owed so far, in the order their queries came, the core's with the status ones.
+    answers: Vec<u8>,
 }
 
 impl Screen {
@@ -34,6 +41,7 @@ impl Screen {
         Ok(Self {
             safe: Safe::default(),
             core: Core::new(rows, columns)?,
+            answers: Vec::new(),
         })
     }
 
@@ -42,8 +50,22 @@ impl Screen {
     /// the prompt would take clicks as typing; whether it was.
     pub(super) fn feed(&mut self, bytes: &[u8]) -> bool {
         let ended = self.safe.marks.ended().0;
-        self.safe.read(bytes);
-        self.core.feed(bytes);
+        let asked = self.safe.read(bytes);
+        // The core is fed up to the end of each status query, and the query answered there: what
+        // the core answered before it goes first, and an attributes query after it goes after.
+        let mut rest = bytes;
+        let mut fed = 0;
+        for (n, end) in asked.into_iter().enumerate() {
+            let (before, after) = rest.split_at(end.saturating_sub(fed).min(rest.len()));
+            self.core.feed(before);
+            if n < MOST_ANSWERS {
+                let core = self.core.replies();
+                self.answers.extend_from_slice(&core);
+                self.answers.extend_from_slice(REPLY);
+            }
+            (rest, fed) = (after, end);
+        }
+        self.core.feed(rest);
         let left_on = !self.core.cursor_visible() || self.core.mouse_tracking();
         let marks = &self.safe.marks;
         if marks.ended().0 == ended || marks.running().is_some() || !left_on {
@@ -100,12 +122,6 @@ impl Screen {
         &mut self.safe.status
     }
 
-    /// How many times the program asked which states the terminal reads since this was last
-    /// asked: the session owes each an answer.
-    pub(super) fn status_asked(&mut self) -> usize {
-        std::mem::take(&mut self.safe.asked)
-    }
-
     /// Whether the program asked to be told where a paste starts and ends.
     pub(super) fn bracketed_paste(&self) -> bool {
         self.core.bracketed_paste()
@@ -140,9 +156,11 @@ impl Screen {
         }
     }
 
-    /// What the core answered the program's queries with since this was last asked.
+    /// What the program's queries are answered with since this was last asked, in their order.
     pub(super) fn replies(&mut self) -> Vec<u8> {
-        self.core.replies()
+        let mut all = std::mem::take(&mut self.answers);
+        all.extend_from_slice(&self.core.replies());
+        all
     }
 }
 

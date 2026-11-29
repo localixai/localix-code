@@ -37,6 +37,7 @@ mod lifecycle;
 mod list;
 mod made;
 mod open;
+mod permits;
 mod registry;
 mod relay;
 mod restore;
@@ -55,7 +56,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use crate::browser::{Browser, Page};
+use crate::browser::{Browser, Page, Sent};
 use crate::feed::{Entity, Op};
 use crate::projects::{Project, ProjectId};
 use crate::served::Served;
@@ -67,6 +68,7 @@ use call::plain;
 pub use call::{Answered, Call, Failure, Output};
 pub use center::agent_of;
 pub use events::{Events, Quiet, said_block};
+pub use permits::{Choice, Permission};
 use registry::Registry;
 pub use registry::Said;
 
@@ -98,6 +100,8 @@ pub struct Desk {
     painting: Mutex<()>,
     /// What the agent asked the person to do, by tab, for the Event Center.
     asks: Mutex<HashMap<center::Subject, center::Ask>>,
+    /// The permissions coding agents in the terminals wait for the person's answer to.
+    permits: permits::Permits,
     /// Each web tab's page as the caller last read it whole.
     seen: Mutex<HashMap<u32, Arc<Mutex<changes::Seen>>>>,
     /// One lock per web tab: work in one never waits on another's.
@@ -175,6 +179,7 @@ impl Desk {
                 center: Mutex::default(),
                 painting: Mutex::new(()),
                 asks: Mutex::default(),
+                permits: permits::Permits::default(),
                 seen: Mutex::default(),
                 locks: Mutex::default(),
                 tabs_change: Mutex::new(()),
@@ -231,39 +236,45 @@ impl Desk {
         crate::terminal::keep_shell_files_in(folder);
     }
 
-    /// What the person sent from the window to `owner`'s tabs since it was last asked, taken.
-    pub fn said(&self, owner: &str) -> Option<String> {
-        let said = crate::lock(&self.registry).take_said(owner);
+    /// What the person sent from the window to `owner`'s tabs since it was last asked, taken;
+    /// with them, what they sent about the tabs a call from `terminal` (the caller's) opened.
+    pub fn said(&self, owner: &str, terminal: Option<&str>) -> Option<String> {
+        let said = crate::lock(&self.registry).take_said(owner, terminal);
         let notes: Vec<String> = said.into_iter().map(|said| said.text).collect();
         (!notes.is_empty()).then(|| said_block(&notes))
     }
 
-    /// What the person sent to `owner` to act on now that was not delivered yet, left as it
-    /// is: told again to whoever subscribes, until acknowledged. Quiet news waits for a call.
-    pub fn pending(&self, owner: &str) -> Vec<Said> {
-        crate::lock(&self.registry).pending(owner)
+    /// What the person sent to `owner`, or about a tab a call from `terminal` opened, to act
+    /// on now that was not delivered yet, left as it is: told again to whoever subscribes,
+    /// until acknowledged. Quiet news waits for a call.
+    pub fn pending(&self, owner: &str, terminal: Option<&str>) -> Vec<Said> {
+        crate::lock(&self.registry).pending(owner, terminal)
     }
 
-    /// `owner` has the notes `ids` name.
-    pub fn acknowledge(&self, owner: &str, ids: &[u64]) {
-        crate::lock(&self.registry).acknowledge(owner, ids);
+    /// `owner`, in `terminal`, has the notes `ids` name.
+    pub fn acknowledge(&self, owner: &str, terminal: Option<&str>, ids: &[u64]) {
+        crate::lock(&self.registry).acknowledge(owner, terminal, ids);
     }
 
     /// Kept `words` for the owner of tab `key`; with `told`, the notice that tells those who
-    /// subscribed, recorded under the registry's lock with the note it announces.
-    fn hear(&self, key: &str, words: &str, told: bool) {
-        self.hear_for(key, None, words, told);
+    /// subscribed, recorded under the registry's lock with the note it announces. What became
+    /// of them: none when the tab is no one's.
+    fn hear(&self, key: &str, words: &str, told: bool) -> Option<Sent> {
+        self.hear_for(key, None, words, told)
     }
 
     /// `hear`, for `to` when the words are for another agent of the tab's project.
-    fn hear_for(&self, key: &str, to: Option<&str>, words: &str, told: bool) {
+    fn hear_for(&self, key: &str, to: Option<&str>, words: &str, told: bool) -> Option<Sent> {
         let mut registry = crate::lock(&self.registry);
-        if let Some((owner, said)) = registry.hear(key, to, words, told)
-            && told
-        {
+        let (owner, said) = registry.hear(key, to, words, told)?;
+        // Whoever listens is asked as the note is kept: the relay tells them right after.
+        let listening =
+            told && (self.events).listening("comment/added", &owner, said.from.as_deref());
+        if told {
             let said = Entity::Said { owner, id: said.id };
             self.feed.record(&said, Op::Upserted);
         }
+        Some(if listening { Sent::Heard } else { Sent::Kept })
     }
 
     /// Tab `key`, whose was `owner`, is gone: closed in the ledger too.
@@ -283,13 +294,14 @@ impl Desk {
     /// The person sends `words` about tab `key`, as they would from the window: for tests, which
     /// have no window to send from.
     #[cfg(feature = "test-server")]
-    pub fn person_says(&self, key: &str, words: &str) {
-        self.kept(key, words);
+    pub fn person_says(&self, key: &str, words: &str) -> Option<Sent> {
+        self.kept(key, words)
     }
 
-    /// `words` kept for the owner of tab `key`, and told to those who subscribed.
-    fn kept(&self, key: &str, words: &str) {
-        self.hear(key, words, true);
+    /// `words` kept for the owner of tab `key`, and told to those who subscribed: whether a
+    /// session that listens has them, or they wait for the agent's next call.
+    fn kept(&self, key: &str, words: &str) -> Option<Sent> {
+        self.hear(key, words, true)
     }
 
     /// The pages the window no longer has (the person closed it, or the tab) forgotten as a

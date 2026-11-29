@@ -89,24 +89,97 @@ pub(super) fn modifiers(chord: &super::shortcuts::Chord, shift: bool) -> usize {
 
 /// Show `entries` as a menu at `at` of `view` (its points, from its top left) and wait for the
 /// person: the place of the item picked among the menu's items, or none when they dismissed it.
-pub(super) fn show(view: &WebView, at: (f64, f64), entries: &[Entry]) -> Option<usize> {
+/// `above`: the menu's foot is on `at` (a pop-up button low in the page opens up, whole).
+pub(super) fn show(
+    view: &WebView,
+    at: (f64, f64),
+    entries: &[Entry],
+    above: bool,
+) -> Option<usize> {
     let view = view.webview();
     // A WKWebView's coordinates run downwards, as the page's do.
-    show_in(&view, at, entries)
+    show_at(&view, at, entries, above)
 }
 
 /// `show` over any view of the window (`view`, an NSView), at `at` of it in its own points.
 pub(super) fn show_in(view: &AnyObject, at: (f64, f64), entries: &[Entry]) -> Option<usize> {
+    show_at(view, at, entries, false)
+}
+
+/// The menu of `entries` popped up over `view` (its points run downwards): from `at` down, or
+/// with its foot on `at` when `above`.
+fn show_at(view: &AnyObject, at: (f64, f64), entries: &[Entry], above: bool) -> Option<usize> {
     let target = picker()?;
     let menu = filled(entries, target, &mut 0)?;
     PICKED.store(-1, Ordering::SeqCst);
-    let point = CGPoint { x: at.0, y: at.1 };
+    let mut point = CGPoint { x: at.0, y: at.1 };
+    if above {
+        // SAFETY: a menu answers the size it is drawn at (an NSSize) once it holds its items.
+        let size: super::capture::CGSize = unsafe { msg_send![&*menu, size] };
+        point.y -= size.height;
+    }
+    // The item the menu opens over, as a pop-up button's menu opens over its chosen item.
+    let over: *mut AnyObject =
+        match super::choice::here(entries).and_then(|at| isize::try_from(at).ok()) {
+            // SAFETY: a menu answers its own level's item of a tag, or nil.
+            Some(tag) => unsafe { msg_send![&*menu, itemWithTag: tag] },
+            None => std::ptr::null_mut(),
+        };
     // The menu runs until the person picks or dismisses it; the window keeps drawing meanwhile.
-    // SAFETY: a menu pops up over a view, at a point of it, with no item placed under it.
+    // SAFETY: a menu pops up over a view, at a point of it, with `over` (one of its items, or
+    // nil) placed there.
     let _: Bool = unsafe {
-        msg_send![&*menu, popUpMenuPositioningItem: std::ptr::null::<AnyObject>(), atLocation: point, inView: view]
+        msg_send![&*menu, popUpMenuPositioningItem: over.cast_const(), atLocation: point, inView: view]
     };
     usize::try_from(PICKED.load(Ordering::SeqCst)).ok()
+}
+
+/// `head` as the heading of the group under it: the system's section header (macOS 14), else an
+/// item that cannot be picked.
+fn heading(menu: &AnyObject, head: &str) {
+    let Some(title) = super::appkit::string(head) else {
+        return;
+    };
+    // SAFETY: a class answers whether it responds to a class method.
+    let has: Bool =
+        unsafe { msg_send![class!(NSMenuItem), respondsToSelector: sel!(sectionHeaderWithTitle:)] };
+    let item: *mut AnyObject = if has.as_bool() {
+        // SAFETY: NSMenuItem answers an autoreleased section header of a title (macOS 14).
+        unsafe { msg_send![class!(NSMenuItem), sectionHeaderWithTitle: &*title] }
+    } else {
+        let Some(none) = super::appkit::string("") else {
+            return;
+        };
+        // SAFETY: a menu adds an item of a title, no action and no key, and answers it.
+        let item: *mut AnyObject = unsafe {
+            msg_send![menu, addItemWithTitle: &*title, action: None::<Sel>, keyEquivalent: &*none]
+        };
+        // SAFETY: the menu keeps the item it answered.
+        if let Some(item) = unsafe { item.as_ref() } {
+            // SAFETY: an NSMenuItem takes a BOOL: whether it can be picked.
+            let _: () = unsafe { msg_send![item, setEnabled: Bool::NO] };
+        }
+        return;
+    };
+    // SAFETY: the header is alive, autoreleased.
+    if let Some(item) = unsafe { item.as_ref() } {
+        // SAFETY: a menu adds an NSMenuItem and keeps it.
+        let _: () = unsafe { msg_send![menu, addItem: item] };
+    }
+}
+
+/// `detail` as `item`'s second line, where the system shows one (macOS 14).
+fn subtitle(item: &AnyObject, detail: &str) {
+    // SAFETY: an object answers whether it responds to a selector.
+    let has: Bool = unsafe { msg_send![item, respondsToSelector: sel!(setSubtitle:)] };
+    if !has.as_bool() {
+        return;
+    }
+    let Some(text) = super::appkit::string(detail) else {
+        return;
+    };
+    // SAFETY: an NSMenuItem takes its subtitle (an NSString) and keeps it.
+    let _: () = unsafe { msg_send![item, setSubtitle: &*text] };
 }
 
 /// `item` shows `chord` at its right, as the system shows an item's keys.
@@ -139,12 +212,14 @@ fn filled(entries: &[Entry], target: &AnyObject, next: &mut isize) -> Option<Ret
                     let _: () = unsafe { msg_send![&*menu, addItem: line] };
                 }
             }
+            Entry::Head { head } => heading(&menu, head),
             Entry::Item {
                 label,
                 marked,
                 off,
                 icon,
                 key,
+                detail,
                 ..
             } => {
                 let Some(title) = super::appkit::string(label) else {
@@ -165,6 +240,9 @@ fn filled(entries: &[Entry], target: &AnyObject, next: &mut isize) -> Option<Ret
                     let _: () = unsafe { msg_send![item, setEnabled: Bool::new(!off)] };
                     if let Some(chord) = key.as_deref().and_then(super::shortcuts::Chord::parse) {
                         shortcut(item, &chord);
+                    }
+                    if let Some(detail) = detail.as_deref() {
+                        subtitle(item, detail);
                     }
                     if let Some(picture) = icon.and_then(picture) {
                         // SAFETY: an NSMenuItem takes an NSImage and keeps it.

@@ -28,16 +28,22 @@ pub struct Said {
     /// It was told to those who subscribed, as something to act on now; quiet news (a card
     /// added, a tab closed) waits for the owner's next call instead.
     pub told: bool,
+    /// The terminal the tab was opened from (`t3`): the session there takes it too.
+    pub from: Option<String>,
 }
 
 #[derive(Default)]
 pub(super) struct Registry {
     /// Tab key (`w1`, `t2`) to owner.
     tabs: HashMap<String, String>,
+    /// Tab key to the terminal of the app's the agent's call that opened it came from: its
+    /// session hears of the tab whatever project the call named (a `cd` into another
+    /// repository names that one's), since its watcher runs in the same terminal.
+    openers: HashMap<String, String>,
     /// The tabs the person opened themselves (their own, or theirs opened again): closing one
     /// is news to no agent.
     persons: std::collections::HashSet<String>,
-    said: HashMap<String, Vec<Said>>,
+    said: BTreeMap<String, Vec<Said>>,
     next_said: u64,
     owners: HashMap<String, Known>,
     /// Tab keys in the order they were last worked in, the latest last: where a step that
@@ -75,9 +81,14 @@ impl Registry {
         Some((&known.project, known.agent.as_deref()))
     }
 
-    /// Tab `key` is `owner`'s; the person's own when `person`.
-    pub(super) fn own(&mut self, key: &str, owner: &str, person: bool) {
+    /// Tab `key` is `owner`'s, opened by a call from terminal `from`; the person's own when
+    /// `person`.
+    pub(super) fn own(&mut self, key: &str, owner: &str, person: bool, from: Option<&str>) {
         self.tabs.insert(key.to_string(), owner.to_string());
+        match from.filter(|_| !person) {
+            Some(from) => self.openers.insert(key.to_string(), from.to_string()),
+            None => self.openers.remove(key),
+        };
         if person {
             self.persons.insert(key.to_string());
         } else {
@@ -88,6 +99,7 @@ impl Registry {
 
     pub(super) fn release(&mut self, key: &str) {
         self.tabs.remove(key);
+        self.openers.remove(key);
         self.persons.remove(key);
         self.used.retain(|used| used != key);
     }
@@ -167,6 +179,10 @@ impl Registry {
             tab: key.to_string(),
             text: words.to_string(),
             told,
+            // Words for another agent (a card's worker) are its alone.
+            from: (to.is_none())
+                .then(|| self.openers.get(key).cloned())
+                .flatten(),
         };
         let kept = self.said.entry(owner.clone()).or_default();
         kept.push(said.clone());
@@ -176,17 +192,33 @@ impl Registry {
         Some((owner, said))
     }
 
-    /// Everything not yet delivered to `owner`, taken: delivering it is taking it.
-    pub(super) fn take_said(&mut self, owner: &str) -> Vec<Said> {
-        self.said.remove(owner).unwrap_or_default()
+    /// Everything not yet delivered to `owner` in `terminal`, taken: delivering it is taking
+    /// it. Its own, and what was said of the tabs opened from its terminal as another's.
+    pub(super) fn take_said(&mut self, owner: &str, terminal: Option<&str>) -> Vec<Said> {
+        let mut taken = self.said.remove(owner).unwrap_or_default();
+        for kept in self.said.values_mut() {
+            let (from, left): (Vec<Said>, Vec<Said>) =
+                kept.drain(..).partition(|said| opened_in(said, terminal));
+            *kept = left;
+            taken.extend(from);
+        }
+        self.said.retain(|_, kept| !kept.is_empty());
+        taken.sort_by_key(|said| said.id);
+        taken
     }
 
-    /// What `owner` was told and has not been given yet, left where it is. Quiet news is not
-    /// among it: told again to one who subscribes, it would wake a session that has just
-    /// started with what the person did before it.
-    pub(super) fn pending(&self, owner: &str) -> Vec<Said> {
-        let kept = self.said.get(owner).into_iter().flatten();
-        kept.filter(|said| said.told).cloned().collect()
+    /// What `owner` in `terminal` was told and has not been given yet, left where it is. Quiet
+    /// news is not among it: told again to one who subscribes, it would wake a session that has
+    /// just started with what the person did before it.
+    pub(super) fn pending(&self, owner: &str, terminal: Option<&str>) -> Vec<Said> {
+        let kept = self.said.iter().flat_map(|(whose, kept)| {
+            let own = whose == owner;
+            kept.iter()
+                .filter(move |said| own || opened_in(said, terminal))
+        });
+        let mut pending: Vec<Said> = kept.filter(|said| said.told).cloned().collect();
+        pending.sort_by_key(|said| said.id);
+        pending
     }
 
     /// `owner`'s note `id`, while it has not been given yet.
@@ -196,10 +228,11 @@ impl Registry {
             .cloned()
     }
 
-    /// `owner` has what `ids` name: they are not kept any more.
-    pub(super) fn acknowledge(&mut self, owner: &str, ids: &[u64]) {
-        if let Some(kept) = self.said.get_mut(owner) {
-            kept.retain(|said| !ids.contains(&said.id));
+    /// `owner` in `terminal` has what `ids` name: they are not kept any more.
+    pub(super) fn acknowledge(&mut self, owner: &str, terminal: Option<&str>, ids: &[u64]) {
+        for (whose, kept) in &mut self.said {
+            let own = whose == owner;
+            kept.retain(|said| !(ids.contains(&said.id) && (own || opened_in(said, terminal))));
         }
     }
 
@@ -220,4 +253,9 @@ impl Registry {
             .filter(|known| known.project.id == id && known.agent.is_none())
             .find_map(|known| known.vars.clone())
     }
+}
+
+/// Whether `said` is about a tab opened from `terminal`: the session there takes it too.
+fn opened_in(said: &Said, terminal: Option<&str>) -> bool {
+    terminal.is_some() && said.from.as_deref() == terminal
 }

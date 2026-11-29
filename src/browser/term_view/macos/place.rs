@@ -13,7 +13,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use tao::dpi::LogicalSize;
 
 use super::view::{State, TermView};
-use super::{access, events, ns, pointer};
+use super::{access, drop, events, ns, pointer};
 use crate::surface::Surface;
 
 impl TermView {
@@ -45,6 +45,7 @@ impl TermView {
         // SAFETY: an NSView takes whether it clips what it draws to its bounds, a BOOL.
         let _: () = unsafe { msg_send![&*view, setClipsToBounds: Bool::YES] };
         pointer::track(&view);
+        drop::register(&view);
         let content: *mut AnyObject = native.ns_view().cast();
         // SAFETY: the window's content view, alive with the window.
         if let Some(content) = unsafe { content.as_ref() } {

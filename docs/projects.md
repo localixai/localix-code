@@ -78,7 +78,10 @@ change_events, change_cursors                          -- the feed, as now
   `LLXTERM_PROJECT`, else `root_of(cwd)` (`client::Caller`). The plugin passes its session's
   folder with every call it runs (`--project`), wherever its hooks run.
 - `llxterm open [path]`: the app, showing the project of `path` (as `code .` opens a folder).
-- A note (`comment/added`) carries the project's path and the agent's name.
+- A note (`comment/added`) carries the project's path and the agent's name. It reaches the
+  tab's owner and, as well, the session in the terminal of the app's that the opening call came
+  from (its watcher is known by its process's lineage): a session's Bash that went into another
+  repository opens tabs as that one's, and its watcher subscribes as the session's folder's.
 - The protocol's version moved on: a client of the owner string is told it speaks another.
 
 ## The window

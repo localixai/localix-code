@@ -10,7 +10,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/across.js"),
     include_str!("page.js")
 );
-const SCRIPT_SHA384: &str = "cFhyHAJuyLNkoU1uC1YHv/h6VuB1Bi4Gzr00G0uyCWKR6O7iGOWD+LP/rVQ1UK7D";
+const SCRIPT_SHA384: &str = "s0BkMcePchWubSMgF0sDKdCjTexEa2R72NspL5/7r5s0P8JFNywLLeD4a2Bo0iiB";
 
 /// The page, titled `title`.
 pub(super) fn page(title: &str) -> String {

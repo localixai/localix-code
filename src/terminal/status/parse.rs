@@ -143,9 +143,18 @@ fn words(encoded: &str, (encoded_most, most): (usize, usize)) -> Option<String> 
     if text.len() > most || text.chars().any(char::is_control) {
         return None;
     }
-    // What would turn the line around or hide in it (bidi controls, zero widths) is taken out.
-    let shown: String = text.chars().filter(|ch| !hidden(*ch)).collect();
-    Some(shown.split_whitespace().collect::<Vec<_>>().join(" "))
+    Some(plain(&text))
+}
+
+/// A program's `text` as plain words on one line, as the person is shown them: a control
+/// character is a space, what would turn the line around or hide in it (bidi controls, zero
+/// widths) is taken out, and spaces are single.
+pub(crate) fn plain(text: &str) -> String {
+    let shown: String = (text.chars())
+        .filter(|ch| !hidden(*ch))
+        .map(|ch| if ch.is_control() { ' ' } else { ch })
+        .collect();
+    shown.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn hidden(ch: char) -> bool {

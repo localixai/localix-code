@@ -179,7 +179,11 @@ fn named() -> Vec<(Cmd, Route, Drawn)> {
             Drawn::Itself,
         ),
         (Cmd::Unpanel(3), pane("t3"), Drawn::Settles),
-        (Cmd::PanelMenu(3, (1, 2), vec![]), pane("t3"), Drawn::Itself),
+        (
+            Cmd::PanelMenu(3, (1, 2), vec![], false),
+            pane("t3"),
+            Drawn::Itself,
+        ),
         (Cmd::Unanswered(4, 9), pane("w4"), Drawn::Itself),
         (Cmd::Titled(2, "zsh".into()), pane("t2"), Drawn::Told),
         (

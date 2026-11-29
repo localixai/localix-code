@@ -1,4 +1,5 @@
-//! The board as the plugin reads it: its cards from the project's `.localix/board.json`, the line
+//! The board as the plugin reads it: the project it is kept in, its cards from the project's
+//! `.localix/board.json`, the line
 //! above the prompt's summary of them, the names its workers are known by, and the words a worker
 //! that leaves its card half done is sent.
 
@@ -22,6 +23,19 @@ export const slug = (text: string) =>
 
 /** The worker a board note from the person is about: `returned c4 "Cart" (tests) to Todo: …`. */
 export const NOTE = /^The person on the board \S+ (?:returned|commented on|edited|moved|blocked|unblocked) c\d+ "(?:[^"\\]|\\.)*" \(([\w.:-]+)\)(?: |:|\n|$)/
+
+/** The project a session's folder belongs to, as the desk finds it: the nearest folder at or above
+ * `cwd` that holds `.git` (a directory, or the file of a worktree), else `cwd` itself. It only asks
+ * whether paths exist, so no program runs and nothing waits on one. */
+export async function projectRoot($: Api, cwd: string): Promise<string> {
+  const parts = cwd.split('/').filter(Boolean)
+  for (let depth = parts.length; depth >= 0; depth--) {
+    const dir = `/${parts.slice(0, depth).join('/')}`
+    const found = await $.fs.exists(`${depth ? dir : ''}/.git`).catch(() => false)
+    if (found) return dir
+  }
+  return cwd
+}
 
 /** The board's cards in `file`, or none when it has no file yet. */
 export async function cards($: Api, file: string | undefined): Promise<BoardCard[] | undefined> {

@@ -58,6 +58,8 @@ pub(super) struct Conn {
     pub(super) binary: AtomicBool,
     pub(super) ready: AtomicBool,
     pub(super) running: AtomicUsize,
+    /// The client has gone: what it waits for (a permission held for the person) is let go of.
+    pub(super) gone: AtomicBool,
     /// The process at the other end, when the system says: a call from a program of one of the
     /// window's terminals is known by it.
     pub(super) peer: Option<libc::pid_t>,
@@ -83,6 +85,7 @@ pub(super) fn serve(stream: UnixStream, shared: &Arc<Shared>) {
         binary: AtomicBool::new(false),
         ready: AtomicBool::new(false),
         running: AtomicUsize::new(0),
+        gone: AtomicBool::new(false),
         peer,
     });
     let mut input = BufReader::new(Greeting {
@@ -109,6 +112,9 @@ pub(super) fn serve(stream: UnixStream, shared: &Arc<Shared>) {
         }
     }
     shared.hub.unsubscribe(conn.id);
+    // Set before the desk is told, so a request held after this is let go of by its own thread.
+    conn.gone.store(true, Ordering::SeqCst);
+    shared.desk.connection_gone(conn.id);
 }
 
 /// A connection the app cannot take: told why in one line, not left to guess at a close.

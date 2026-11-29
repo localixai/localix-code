@@ -122,3 +122,44 @@ fn another_project_does_not_reach_the_tab() {
         .unwrap_err();
     assert!(refused.message().contains("there is no tab x1 among yours"));
 }
+
+/// A kind whose tabs are documents, as a chat's are.
+static NOTE: crate::kind::About = crate::kind::About {
+    id: "note",
+    letter: 'y',
+    document: true,
+    ..crate::kind::testing::ECHO
+};
+
+#[test]
+fn a_document_kind_opens_a_new_tab_each_time_in_the_session_beside_its_terminal() {
+    crate::kind::install(vec![Echo::of(&NOTE)]);
+    let (desk, scratch) = (desk(), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    let me = mine.call();
+    let opened = desk
+        .window(
+            &me,
+            &json!({"action": "open", "kind": "terminal", "command": "sleep 30", "yield_ms": 200}),
+        )
+        .unwrap();
+    assert!(opened.contains("t1 (terminal)"), "{opened}");
+    let open = json!({"action": "open", "kind": "note", "beside": "t1"});
+    assert!(desk.window(&me, &open).unwrap().contains("y1 (note)"));
+    assert!(desk.window(&me, &open).unwrap().contains("y2 (note)"));
+    // Both are documents of t1's session: a stack in its tab, not tabs of their own.
+    let row = |key: &str| crate::lock(&desk.ledger)[key].0;
+    let tab = (desk.feed.store())
+        .read(|db| {
+            let id = crate::layout::tab_of(db, row("t1"))?.unwrap();
+            Ok(crate::layout::tab(db, id)?.unwrap())
+        })
+        .unwrap();
+    let stacked = tab.tree.stacked();
+    assert!(
+        stacked.contains(&row("y1")) && stacked.contains(&row("y2")),
+        "{stacked:?}"
+    );
+    desk.window(&me, &json!({"action": "close", "tab": "t1"}))
+        .unwrap();
+}

@@ -22,7 +22,8 @@ app
 ```
 
 In short: project → session → its files and pages. A **session** is a terminal's tab: the
-terminal (or several, split in the tab), and on their right the documents (files and pages)
+terminal (or several, split in the tab), and on their right the documents (files, pages and
+chats)
 opened in them, one stack for the tab. Each session keeps its own, and another session never
 shows them.
 
@@ -423,7 +424,8 @@ the other end of the connection (`wire/peer.rs`), and the desk finds the termina
 that process descends from (`terminal/lineage.rs`). The agent sets nothing up and the call
 carries nothing new; a call from another terminal app has no terminal here.
 
-A file or a page is a **document**. It joins the session it was asked from, in the same change
+A file, a page or a tab of a kind that says so (`About::document`: the chat) is a
+**document**; each ask for such a kind opens a new one. It joins the session it was asked from, in the same change
 as the pane's ledger row (`desk/beside.rs`): the terminal's tab holds its documents as a stack
 (`layout/stack.rs`) on the terminal's right, one of them in sight, the terminal on the left. A
 tab of several terminals has one stack for all of them, on the right of them all: a document

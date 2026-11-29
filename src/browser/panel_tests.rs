@@ -75,16 +75,25 @@ fn a_paint_says_whether_the_window_is_still_open() {
 fn what_a_panels_page_posts_is_keys_typed_or_its_menu_asked_for() {
     assert_eq!(said("kls\r"), Some(Said::Typed("ls\r")));
     assert_eq!(said("k"), Some(Said::Typed("")));
-    let Some(Said::Menu(120, 40, items)) = said(r#"m 120 40 [{"label":"Copy"},{"line":true}]"#)
+    let Some(Said::Menu(120, 40, items, false)) =
+        said(r#"m 120 40 [{"label":"Copy"},{"line":true}]"#)
     else {
         panic!("a page's menu is read");
     };
     assert_eq!(items.len(), 2);
+    // A pop-up button low in the page asks its menu above the point, its foot on it.
+    let Some(Said::Menu(8, 600, above, true)) =
+        said(r#"a 8 600 [{"head":"Claude"},{"label":"Opus"}]"#)
+    else {
+        panic!("a menu above its button is read");
+    };
+    assert_eq!(above.len(), 2);
     // Nothing else is typed: an old page's bare keys, or a menu said wrong, go nowhere.
     assert_eq!(said("ls"), None);
     assert_eq!(said("m 1 2"), None);
     assert_eq!(said("m 1 2 3"), None);
     assert_eq!(said("m 1 2 [{\"nothing\":1}]"), None);
+    assert_eq!(said("a 1 2"), None);
 }
 
 #[test]

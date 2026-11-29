@@ -42,6 +42,7 @@ pub static ABOUT: About = About {
     instead: "The Store is acted on with `store`: {\"search\": …}, {\"show\": …} or {\"install\": …, \"agent\": …}.",
     closed: "The person closed the Store's tab.",
     keys: "cmd+shift+s",
+    document: false,
 };
 
 /// What a Store is made of: tests hand it a network, sources and agents of their own.

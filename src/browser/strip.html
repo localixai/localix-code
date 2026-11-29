@@ -399,6 +399,8 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
   html[data-part=side] :is(#sl,#gh) .t:not(.pair):is(:hover,.on),html[data-part=side] :is(#sl,#gh) .t.pair .half:is(:hover,.on){box-shadow:none;background:none}
   html[data-part=side] #sh .b svg,html[data-part=side] :is(#sl,#gh) .ic svg{width:16px;height:16px}
   html[data-part=side] :is(#sl,#gh) .ic .mk svg{width:17px;height:17px}
+  /* The working ring on a tile's corner keeps its 8 points: a glyph of the tile, it is not one. */
+  html[data-part=side] :is(#sl,#gh) .ic .ring svg{width:8px;height:8px}
   html[data-part=side] :is(#sl,#gh) .t.on .ic{background:var(--ov-3);box-shadow:var(--hair-in)}
   html[data-part=side] #sh .b:hover,html[data-part=side] :is(#sl,#gh) .t:hover .ic{color:var(--ink);background:var(--ov-2);transition:none}
   html[data-part=side] :is(#sl,#gh) .t.on:hover .ic{background:var(--ov-4)}
@@ -1946,7 +1948,7 @@ function V(events, open) {
   });
   glass();
 }
-// A row's own click opens what it is about; its one button acts on it; its x dismisses it.
+// A row's own click opens what it is about; its buttons act on it; its x dismisses it.
 function row(event, several) {
   const say = (at) => window.ipc.postMessage("event " + event.n + " " + at);
   const at = (role) => event.buttons.findIndex((button) => button.role === role);
@@ -1982,13 +1984,15 @@ function row(event, several) {
   spot.className = "tm";
   spot.append(when);
   if (at("open") >= 0) item.addEventListener("click", () => say(at("open")));
-  if (at("act") >= 0) {
+  // Each button that acts, in the event's order (a permission's Allow, Always, Deny).
+  event.buttons.forEach((act, place) => {
+    if (act.role !== "act") return;
     const button = document.createElement("button");
     button.className = "act";
-    button.textContent = event.buttons[at("act")].label;
-    button.addEventListener("click", (e) => { e.stopPropagation(); say(at("act")); });
+    button.textContent = act.label;
+    button.addEventListener("click", (e) => { e.stopPropagation(); say(place); });
     side.append(button);
-  }
+  });
   if (at("dismiss") >= 0) {
     const x = document.createElement("span");
     x.className = "x";
@@ -2018,12 +2022,16 @@ function C(on, held) {
   fit();
 }
 // Whose turn it is, said quietly in the address field: "acting" (the agent works on a page),
-// "paused" (the person comments, the agent's actions wait), "waiting" (one waits now), "" (nothing).
+// "paused" (the person comments, the agent's actions wait), "waiting" (one waits now), and after
+// Send, until the next turn, where the comments went: "heard" (a session that listens has them),
+// "kept" (they wait for the agent's next call); "" (nothing).
 function A(turn) {
   const words = {
     acting: ["Agent is working", "The agent is acting on a page"],
     paused: ["Paused while you comment", "The agent's actions wait while you comment. Send, or turn comments off, to let it go on"],
     waiting: ["Agent is waiting for you", "The agent wants to act and waits while you comment. Send, or turn comments off, to let it go on"],
+    heard: ["Sent to the agent", "An agent session that listens has the comments"],
+    kept: ["Kept for the agent", "No agent session listens: the agent gets them with its next call"],
   }[turn];
   const tn = document.getElementById("tn");
   tn.className = words ? "on" : "";

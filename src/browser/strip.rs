@@ -313,6 +313,10 @@ pub(super) enum Turn {
     Paused,
     /// The person comments, and an action of the agent's waits for them now.
     Waiting,
+    /// The comments the person sent are with an agent's session that listens.
+    Heard,
+    /// The comments the person sent wait for the agent's next call: no session listens.
+    Kept,
 }
 
 impl Turn {
@@ -325,6 +329,18 @@ impl Turn {
             (false, false, _) => Self::Idle,
         }
     }
+
+    /// This turn, or, when there is none to show, what became of the last Send.
+    pub(super) fn or_sent(self, sent: Option<super::Sent>) -> Self {
+        if self != Self::Idle {
+            return self;
+        }
+        match sent {
+            Some(super::Sent::Heard) => Self::Heard,
+            Some(super::Sent::Kept) => Self::Kept,
+            None => Self::Idle,
+        }
+    }
 }
 
 /// The call that shows whose turn it is.
@@ -334,6 +350,8 @@ pub(super) fn turn(turn: Turn) -> String {
         Turn::Acting => "acting",
         Turn::Paused => "paused",
         Turn::Waiting => "waiting",
+        Turn::Heard => "heard",
+        Turn::Kept => "kept",
     };
     format!("A({})", json!(what))
 }
@@ -343,7 +361,7 @@ pub(super) const PAGE: &str = include_str!("strip.html");
 
 /// The SHA-384 of the page's one script, its resize helper, the dialog's script and the tree's in:
 /// the page's policy runs it alone.
-const SCRIPT_SHA384: &str = "orYWItru0neY7dui5sBwqXA4KwIEhkvDZz7tTKwFRTORHGfaVnmNfThLpATvNyx1";
+const SCRIPT_SHA384: &str = "ZW4PFAgmWxVF07XhMuNXa4++vJ2Y4FfcP6a4BiFaNLgGfzaYXRoSwTjCriX/dDDH";
 
 /// The strip's page: the trusted UI's resize helper, the window's dialog (dialog.rs), the side's
 /// tree of files (tree.rs) and the toolbar's find row (its markup, words and keys shared with the

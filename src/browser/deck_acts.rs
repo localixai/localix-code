@@ -341,6 +341,6 @@ impl Deck {
         entries: &[super::super::choice::Entry],
     ) -> Option<usize> {
         let strip = self.strip.as_ref()?;
-        super::super::platform::show(strip, at, entries)
+        super::super::platform::show(strip, at, entries, false)
     }
 }

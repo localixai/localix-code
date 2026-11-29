@@ -15,6 +15,7 @@
 //! The desk knows no model: an agent of any kind drives it through the CLI, and its plugin is
 //! its own.
 
+pub mod acp;
 pub(crate) mod agents;
 pub mod board;
 pub mod browser;

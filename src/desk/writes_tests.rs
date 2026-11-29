@@ -58,7 +58,7 @@ fn what_the_window_tells_never_waits_on_the_disk_and_is_kept_after() {
     );
     // What the agent hears is in memory, at once.
     assert!(
-        desk.said(&mine.owner)
+        desk.said(&mine.owner, None)
             .is_some_and(|said| said.contains("closed"))
     );
     release.send(()).unwrap();

@@ -286,7 +286,14 @@ define colours of its own beyond its `--ground`.
 - **An item that opens more** (a window, a dialog, a question) ends with `…` (U+2026). An item that
   acts at once doesn't.
 - **Groups** are split by separators, at most about three in a context menu. Submenus go one
-  level deep.
+  level deep. A group may open with the system's section heading (`{head}`), and an item may
+  carry a second, quieter line (`detail`: one line, cut at a word).
+- **A pop-up button's menu** (a setting's value, as the chat's model and mode) is the window's
+  own menu, never a sheet, drawer or panel of the page's. In the page it opens over its button
+  with the chosen item on the button's place (`here`, the kit's `menuOver`); a button low in the
+  page (the composer's) opens it whole above itself, its foot 4 pt over the button (`menuAbove`),
+  so it never runs past the window's foot. A long list keeps one line an item: a sentence of
+  description is a second line only where the items are few (a mode's).
 - **Shortcuts** show in the menu bar's menus, never in context menus.
 - **Unavailable items** are dimmed in menu bar menus and hidden in context menus.
 - **Every action has a home in the menu bar.** A context menu or a toolbar button is a shortcut
@@ -341,6 +348,11 @@ define colours of its own beyond its `--ground`.
   in 4m 12s", "Failed with 2 after 45s" or "Ended after 1h 1m" beside it. A newer one of the
   same terminal takes its place, and it goes once the person types there. It is decided once,
   as the shell says the command ended; nothing waits on a timer.
+- **Comments sent** are said back where the browser toolbar says whose turn it is, quietly in
+  the address field ("Agent is working"): "Sent to the agent" when an agent's session that
+  listens has them, "Kept for the agent" when they wait for its next call, the why in the
+  tooltip. It stays until the next turn (the agent acting on a page, the person commenting
+  again); no timer takes it away.
 - **A question is a dialog**, the window's own (`dialog.rs`), one look for everything the app
   asks or announces: a mark that draws itself, a title, a sentence, and two buttons, or three
   for a question that offers a second act beside the one it asks about. With the window away

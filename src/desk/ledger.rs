@@ -42,7 +42,7 @@ impl Desk {
     /// Pane `key` is `call`'s now, a `kind` with `facts`: owned, and a row of its project's
     /// ledger.
     pub(super) fn own(&self, key: &str, call: &Call, kind: Kind, facts: Facts<'_>) {
-        crate::lock(&self.registry).own(key, call.owner, call.person);
+        crate::lock(&self.registry).own(key, call.owner, call.person, call.from);
         // Only a document joins a session: a terminal is one, and the board is its project's.
         let doc = super::beside::document(kind);
         let anchor = doc.then(|| self.anchor_of(call)).flatten();

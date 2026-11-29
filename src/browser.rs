@@ -108,6 +108,7 @@ pub use term_view::{
 pub use term_view::{TermPainter, term_picture};
 pub use told::{Branch, EntryDid, Leaf, Tree, TreeDid};
 pub(crate) use toolbar::owns;
+pub use turn::Sent;
 pub use viewport::Viewport;
 pub use webview::WebviewDriver;
 

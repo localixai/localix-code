@@ -52,10 +52,11 @@ pub(super) fn end(shared: &Shared, conn: &Conn, params: &Value) -> Outcome {
 }
 
 pub(super) fn said(shared: &Shared, conn: &Conn, params: &Value) -> Outcome {
-    done(
-        who(shared, conn.peer, params)
-            .map(|who| json!({"text": shared.desk.said(&who.owner).unwrap_or_default()})),
-    )
+    let terminal = terminal_of(shared, conn);
+    done(who(shared, conn.peer, params).map(|who| {
+        let said = shared.desk.said(&who.owner, terminal.as_deref());
+        json!({"text": said.unwrap_or_default()})
+    }))
 }
 
 pub(super) fn acknowledge(shared: &Shared, conn: &Conn, params: &Value) -> Outcome {
@@ -67,7 +68,10 @@ pub(super) fn acknowledge(shared: &Shared, conn: &Conn, params: &Value) -> Outco
             .flatten())
         .filter_map(Value::as_u64)
         .collect();
-        shared.desk.acknowledge(&who.owner, &ids);
+        let terminal = terminal_of(shared, conn);
+        shared
+            .desk
+            .acknowledge(&who.owner, terminal.as_deref(), &ids);
         json!({})
     }))
 }
@@ -130,6 +134,12 @@ fn who(shared: &Shared, peer: Option<libc::pid_t>, params: &Value) -> Result<Who
     })
 }
 
+/// The terminal of the app's the caller's process runs in, by its lineage: where a session's
+/// watcher and its calls meet, whatever project each names.
+fn terminal_of(shared: &Shared, conn: &Conn) -> Option<String> {
+    conn.peer.and_then(|pid| shared.desk.pane_of(pid))
+}
+
 fn text<'a>(params: &'a Value, name: &str) -> Result<&'a str, RpcError> {
     params
         .get(name)
@@ -142,6 +152,7 @@ fn text<'a>(params: &'a Value, name: &str) -> Result<&'a str, RpcError> {
 fn subscribed(shared: &Shared, conn: &Conn, params: &Value) -> Result<Value, RpcError> {
     // A subscriber is always someone's: no connection hears every project's comments.
     let owner = who(shared, conn.peer, params)?.owner;
+    let terminal = terminal_of(shared, conn);
     let wanted: Vec<String> = match params.get("events").and_then(Value::as_array) {
         Some(list) => list
             .iter()
@@ -154,11 +165,10 @@ fn subscribed(shared: &Shared, conn: &Conn, params: &Value) -> Result<Value, Rpc
         .into_iter()
         .filter(|e| EVENTS.contains(&e.as_str()))
         .collect();
-    shared
-        .hub
-        .subscribe(conn.id, conn.out.clone(), owner.clone(), &known);
+    let whose = (owner.clone(), terminal.clone());
+    (shared.hub).subscribe(conn.id, conn.out.clone(), whose, &known);
     if known.iter().any(|e| e == "comment/added") {
-        for said in shared.desk.pending(&owner) {
+        for said in shared.desk.pending(&owner, terminal.as_deref()) {
             shared
                 .hub
                 .tell(conn.id, "comment/added", shared.desk.note(&owner, &said));

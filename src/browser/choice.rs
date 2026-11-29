@@ -1,4 +1,5 @@
-//! What a menu offers, for every platform: items, lines between groups, and submenus. A page of
+//! What a menu offers, for every platform: items (with a second line of detail where the system
+//! shows one), headings of a group, lines between groups, and submenus. A page of
 //! a panel sends its own (the board's card menu, the Store's), the strip's buttons theirs; the
 //! system's menu shows them (menu.rs, menu_gtk.rs) and answers the place of the item picked.
 
@@ -28,7 +29,16 @@ pub(super) enum Entry {
         /// the keys themselves are the window's, whether or not the menu is open.
         #[serde(default)]
         key: Option<String>,
+        /// A second, quieter line under its label (macOS 14 and later; elsewhere left out).
+        #[serde(default)]
+        detail: Option<String>,
+        /// The menu opens with this item over the place it is shown at, as a pop-up button's
+        /// does with its chosen item; only an item of the menu's own level, not a submenu's.
+        #[serde(default)]
+        here: bool,
     },
+    /// The heading of the group under it: shown, never picked, and not counted as an item.
+    Head { head: String },
     /// A line between groups.
     Line { line: bool },
 }
@@ -42,6 +52,8 @@ pub(super) fn items(labels: &[&str], marked: Option<usize>) -> Vec<Entry> {
             off: false,
             icon: None,
             key: None,
+            detail: None,
+            here: false,
         })
         .collect()
 }
@@ -55,10 +67,41 @@ pub(super) fn flat(entries: &[Entry]) -> Vec<&Entry> {
         match entry {
             Entry::Sub { items, .. } => out.extend(flat(items)),
             Entry::Item { .. } => out.push(entry),
-            Entry::Line { .. } => {}
+            Entry::Head { .. } | Entry::Line { .. } => {}
         }
     }
     out
+}
+
+/// The place, among the items, of the first of the menu's own level marked `here`: the one the
+/// menu opens over.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "AppKit alone places a menu by an item")
+)]
+pub(super) fn here(entries: &[Entry]) -> Option<usize> {
+    let mut at = 0;
+    for entry in entries {
+        match entry {
+            Entry::Item { here: true, .. } => return Some(at),
+            Entry::Item { .. } => at += 1,
+            Entry::Sub { items, .. } => at += flat_len(items),
+            Entry::Head { .. } | Entry::Line { .. } => {}
+        }
+    }
+    None
+}
+
+/// How many items `entries` hold, a submenu's counted.
+fn flat_len(entries: &[Entry]) -> usize {
+    entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::Item { .. } => 1,
+            Entry::Sub { items, .. } => flat_len(items),
+            Entry::Head { .. } | Entry::Line { .. } => 0,
+        })
+        .sum()
 }
 
 #[cfg(test)]

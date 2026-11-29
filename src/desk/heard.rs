@@ -12,7 +12,16 @@ impl Desk {
     /// What the person did in the window: a comment, a closed tab, a terminal asked for.
     pub(super) fn heard(self: &Arc<Self>, key: &str, heard: Heard<'_>) {
         match heard {
-            Heard::Sent(words) | Heard::Did(words) => self.kept(key, words),
+            // What became of what the person sent is said back in the browser's toolbar: a
+            // session that listens has it, or it waits for the agent's next call.
+            Heard::Sent(words) => {
+                if let (Some(sent), Some(browser)) = (self.kept(key, words), &self.browser) {
+                    browser.sent(sent);
+                }
+            }
+            Heard::Did(words) => {
+                self.kept(key, words);
+            }
             // A tab the person closed is no news worth waking the agent for: it hears it with its
             // next call; one the person opened themselves is no news to an agent at all. A board
             // is kept; a page is gone and let go; a terminal is gone, its session still the

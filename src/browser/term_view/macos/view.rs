@@ -15,7 +15,7 @@ use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSAttributedString, NSAttributedStringKey, NSRange, NSString};
 
 pub(crate) use super::state::State;
-use super::{access, bar, events, ime, links, pointer};
+use super::{access, bar, drop, events, ime, links, pointer};
 use crate::surface::{Count, FindStep};
 
 define_class!(
@@ -187,6 +187,22 @@ define_class!(
         #[unsafe(method(selectAll:))]
         fn select_all(&self, _sender: Option<&AnyObject>) {
             events::select_all(self);
+        }
+
+        // Files or text dragged over the view, and let go (`drop.rs`).
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, info: &AnyObject) -> usize {
+            drop::offered(self, info)
+        }
+
+        #[unsafe(method(draggingUpdated:))]
+        fn dragging_updated(&self, info: &AnyObject) -> usize {
+            drop::offered(self, info)
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag(&self, info: &AnyObject) -> bool {
+            drop::taken(self, info)
         }
 
         // A frame of the display while a selection is dragged past an edge.

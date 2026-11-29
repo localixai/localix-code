@@ -45,16 +45,23 @@ pub(super) struct Safe {
     pub(super) marks: Marks,
     pub(super) notes: Notes,
     pub(super) status: Records,
-    /// The status queries not answered yet.
-    pub(super) asked: usize,
+    /// The status queries read so far: `read` tells where each one ended.
+    asked: usize,
 }
 
 impl Safe {
-    /// Reads `bytes`, the output the core is fed next.
-    pub(super) fn read(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
+    /// Reads `bytes`, the output the core is fed next; where in them each status query ended (the
+    /// offset just past it), for its answer to be written in its place among the core's.
+    pub(super) fn read(&mut self, bytes: &[u8]) -> Vec<usize> {
+        let mut ends = Vec::new();
+        for (at, &byte) in bytes.iter().enumerate() {
+            let asked = self.asked;
             self.step(byte);
+            if self.asked != asked {
+                ends.push(at + 1);
+            }
         }
+        ends
     }
 
     /// One byte of the output, and the state it leaves.
@@ -130,7 +137,7 @@ impl Safe {
         let text = String::from_utf8_lossy(&osc);
         if let Some(body) = text.strip_prefix("7501;") {
             match status::read(body).filter(|_| !self.cut) {
-                Some(Said::Query) => self.asked += 1,
+                Some(Said::Query) => self.asked = self.asked.wrapping_add(1),
                 Some(Said::Report(report)) => drop(self.status.apply(report)),
                 None => {}
             }

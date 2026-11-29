@@ -211,6 +211,22 @@ fn the_strip_keeps_the_windows_own_colours_over_every_tab() {
 }
 
 #[test]
+fn the_rail_keeps_a_working_ring_as_small_as_the_side_does() {
+    // Shut, the side sizes every glyph of a tile 16 points; the ring on a tile's corner is a
+    // glyph too, and must stay 8 points there, or it grows past the rail's edge.
+    let (_, rail) = PAGE
+        .split_once("@media (max-width:120px)")
+        .expect("the rail's rules");
+    let (rail, _) = rail
+        .split_once("\n}\n")
+        .expect("the end of the rail's rules");
+    assert!(
+        rail.contains(".ic .ring svg{width:8px;height:8px}"),
+        "the rail's 16 point glyphs reach the working ring"
+    );
+}
+
+#[test]
 fn the_strip_shows_whose_turn_it_is() {
     use super::{Turn, turn};
     assert_eq!(Turn::of(false, false, 0), Turn::Idle);

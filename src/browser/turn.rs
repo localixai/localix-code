@@ -1,6 +1,7 @@
 //! Whose turn it is on the pages: while the person comments, an agent's action that would move a
 //! page (a click, typing, keys, a load) waits for them, so nothing scrolls or navigates
-//! under the element they are pointing at. Their Send, or the comment button off, gives the turn back.
+//! under the element they are pointing at. Their Send, or the comment button off, gives the turn back,
+//! and what became of a Send is said until the next turn: the agent acting, or the person commenting.
 
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -8,6 +9,14 @@ use std::time::{Duration, Instant};
 /// What an action that waited too long answers: the person is still commenting.
 pub(super) const COMMENTING: &str = "the person is commenting on the page, so this action did not run \
      (it waited {waited} s). Their comments come with a later call or `--said`; act again after that";
+
+/// What became of the comments the person sent: an agent's session that listens has them, or
+/// they are kept for the agent's next call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Sent {
+    Heard,
+    Kept,
+}
 
 #[derive(Default)]
 pub(super) struct Turn {
@@ -23,12 +32,30 @@ struct State {
     waiting: usize,
     /// The agent is acting on a page: the strip says so.
     acting: bool,
+    /// What became of the last Send, until the next turn.
+    sent: Option<Sent>,
 }
 
 impl Turn {
     /// The agent began an action, or its action settled.
     pub(super) fn acting(&self, on: bool) {
-        crate::lock(&self.state).acting = on;
+        let mut state = crate::lock(&self.state);
+        state.acting = on;
+        if on {
+            state.sent = None;
+        }
+    }
+
+    /// A tab's comments, sent, came to `sent`. A batch is kept when any of it is: not all of
+    /// it is with a session.
+    pub(super) fn sent(&self, sent: Sent) {
+        let mut state = crate::lock(&self.state);
+        state.sent = state.sent.max(Some(sent));
+    }
+
+    /// What became of the last Send, while no turn came after it.
+    pub(super) fn last_sent(&self) -> Option<Sent> {
+        crate::lock(&self.state).sent
     }
 
     /// Whether the agent acts now, and how many of its actions wait for the person.
@@ -44,7 +71,12 @@ impl Turn {
 
     /// The person started or stopped commenting; stopping lets every waiting action go.
     pub(super) fn commenting(&self, on: bool) {
-        crate::lock(&self.state).commenting = on;
+        let mut state = crate::lock(&self.state);
+        state.commenting = on;
+        if on {
+            state.sent = None;
+        }
+        drop(state);
         self.changed.notify_all();
     }
 

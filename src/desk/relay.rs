@@ -32,7 +32,8 @@ impl Consumer for Relay {
             (Entity::Said { owner, id }, Op::Upserted) => {
                 let pending = crate::lock(&desk.registry).pending_one(owner, *id);
                 if let Some(said) = pending {
-                    (desk.events).publish("comment/added", Some(owner), desk.note(owner, &said));
+                    let (from, note) = (said.from.as_deref(), desk.note(owner, &said));
+                    (desk.events).publish("comment/added", Some(owner), from, note);
                 }
             }
             // A tab of no one's (the person's in no project's own) is told to no one. One that
@@ -49,7 +50,7 @@ impl Consumer for Relay {
                     Op::Upserted => "tab/changed",
                     Op::Deleted => "tab/closed",
                 };
-                (desk.events).publish(event, Some(owner), json!({"tab": key}));
+                (desk.events).publish(event, Some(owner), None, json!({"tab": key}));
             }
             // A board is every agent's of its project: it is told to them all, as it is now.
             (Entity::Board { project }, _) => {

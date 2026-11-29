@@ -32,8 +32,9 @@ pub(super) enum Said<'a> {
     Loaded,
     /// An http or https address the person opened from the page's text, for a tab of its own.
     Open(&'a str),
-    /// The page's menu, where the person right-clicked: its own items.
-    Menu(u32, u32, Vec<Entry>),
+    /// The page's menu at a point of it, its own items; `true` when it opens above the point
+    /// (a pop-up button low in the page: the menu's foot on its top).
+    Menu(u32, u32, Vec<Entry>, bool),
 }
 
 /// Where the person looks and types, as a finished command's notice, a program's copy and its
@@ -96,12 +97,17 @@ pub(super) fn said(body: &str) -> Option<Said<'_>> {
     if let Some(address) = body.strip_prefix("o ") {
         return web(address).then_some(Said::Open(address));
     }
-    // "m x y [items]": the page's menu, the items as `choice::Entry` reads them.
-    let mut parts = body.strip_prefix("m ")?.splitn(3, ' ');
+    // "m x y [items]": the page's menu, the items as `choice::Entry` reads them, from the point
+    // down; "a x y [items]" the same, its foot on the point.
+    let (rest, above) = match body.strip_prefix("a ") {
+        Some(rest) => (rest, true),
+        None => (body.strip_prefix("m ")?, false),
+    };
+    let mut parts = rest.splitn(3, ' ');
     let x = parts.next()?.parse().ok()?;
     let y = parts.next()?.parse().ok()?;
     let items = serde_json::from_str(parts.next()?).ok()?;
-    Some(Said::Menu(x, y, items))
+    Some(Said::Menu(x, y, items, above))
 }
 
 /// What the person types in a panel, as its page sends it.
@@ -327,8 +333,8 @@ pub(super) fn open(
             Some(Said::Open(url)) => {
                 let _ = opens.send_event(Cmd::PanelLink(id, url.to_owned()));
             }
-            Some(Said::Menu(x, y, items)) => {
-                let _ = menus.send_event(Cmd::PanelMenu(id, (x, y), items));
+            Some(Said::Menu(x, y, items, above)) => {
+                let _ = menus.send_event(Cmd::PanelMenu(id, (x, y), items, above));
             }
             None => {}
         })

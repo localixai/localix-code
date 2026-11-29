@@ -10,6 +10,7 @@ fn titles(path: &str, rel: &str, dir: bool) -> Vec<String> {
             Entry::Item { label, .. } => label.clone(),
             Entry::Line { .. } => "-".to_string(),
             Entry::Sub { label, .. } => format!("{label} >"),
+            Entry::Head { head } => format!("# {head}"),
         })
         .collect()
 }
@@ -89,7 +90,9 @@ fn a_path_is_given_only_where_a_terminal_is_in_sight_to_take_it() {
         .iter())
         .filter_map(|entry| match entry {
             Entry::Item { label, off, .. } if *off => Some(label.clone()),
-            Entry::Item { .. } | Entry::Line { .. } | Entry::Sub { .. } => None,
+            Entry::Item { .. } | Entry::Head { .. } | Entry::Line { .. } | Entry::Sub { .. } => {
+                None
+            }
         })
         .collect::<Vec<_>>()
     };

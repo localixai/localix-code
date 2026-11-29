@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Added
+
+- **A chat with your coding agents (⇧⌘K).** A tab of its own, as the board and the Store are,
+  that talks to the agents through localixd (`localixd acp`, from dl.localix.ai): the project's
+  chats in a column, newest first, a working one marked; the conversation with the agent's
+  answers set as text (headings, lists, tables, code with Copy), its thinking, the tools it ran
+  and the changes it made, each a quiet line that opens, its plan, and the tokens the session
+  has used. What the agent asks to do is asked over the composer, and answered there. The
+  session's model and mode are menus over the text; Return sends, Shift-Return makes a new
+  line, Escape stops the turn. A new chat is made as its first message goes.
+  `LLXTERM_LOCALIXD` names another localixd.
+- **The chat’s model picker groups models by agent.** Agent tabs scroll sideways above the model
+  list. The current model is checked; its reasoning level has its own button. localixd runs on the
+  login shell's `PATH` so it can find the same agents as the shell.
+- **Chats open as a session's documents.** A chat asked for from a terminal (or with the
+  session's tab in sight) joins that session's stack on the terminal's right, as a file or a
+  page does, and each ask opens a new one: a session keeps its own chats beside its pages.
+
+### Fixed
+
+- **Coding agents report their state in the terminal again.** A program that asks which states
+  the terminal reads (OSC 7501) and then for its device attributes in the same write takes the
+  attributes' answer as the end of the answers; the terminal answered the attributes first, so
+  Claude Code decided the terminal reads none and never said it was working, waiting for a
+  permission or a question, or done. The status answer is now written in its place among the
+  terminal's answers.
+- **Files dropped on a terminal are typed as their paths.** A file dragged from the Finder, a
+  screenshot's thumbnail or another app and let go over a terminal is pasted as its path, with
+  what a shell would read otherwise (spaces, quotes, brackets) escaped by a backslash and a
+  space after it; several files are one line. So an image dropped into a coding agent's prompt
+  reaches the agent, as in other terminals. Text dragged from a page or an editor is pasted as
+  it is. Before, a drop on a terminal did nothing.
+- **The working ring keeps its size on the side's rail.** With the side shut, the ring that
+  marks an agent at work grew to twice its size and crossed the rail's edge onto the terminal;
+  it is 8 points on its tile's corner again, as on the open side.
+
+- **A comment reaches the agent session that opened its page.** An agent that opened a page
+  from another repository of its session (`cd` there, then `llxterm open`) filed the page under
+  that repository, while its session listened as its own folder, so the comments sent on the
+  page reached no one. A page now also belongs to the terminal that opened it, and its comments
+  go to the session listening there. After Send, the toolbar says whether a listening session
+  has them or they wait for the agent's next call.
+- **Gemini CLI starts without a security warning.** The app no longer sets
+  `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`: Gemini CLI reads that file only when root owns it and its
+  folders, so it skipped it and warned at every start. Gemini CLI finds `llxterm` on the `PATH`,
+  as Codex does.
+- **Claude Code plugin: `/clear`, `/resume` and `/branch` keep the project's tabs.** Only ending
+  the session closes them, and the line above the prompt keeps showing the app after a clear.
+  A session starts without running `git`, and stopping Claude with Esc takes back its line in
+  the Event Center at once, not at the next turn.
+
+### Added
+
+- **Permission requests wait in the Event Center.** When Claude Code asks for a permission in a
+  terminal of the app, the request is also a row of the Event Center with the tool, its
+  description and its command, and Allow, Always (when Claude offers a rule) and Deny answer the
+  agent. The terminal's own dialog stays open; answering there still works, and the row goes.
+  The plugin hands the request to `llxterm hook permission`, which decides nothing outside a
+  terminal of the app or when the app is not running.
+
 ## 0.1.9
 
 ### Added

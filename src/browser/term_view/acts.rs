@@ -122,6 +122,8 @@ pub(crate) fn menu(selected: bool, main: bool) -> (Vec<Entry>, Vec<Picked>) {
             off: false,
             icon: None,
             key: None,
+            detail: None,
+            here: false,
         });
     }
     (entries, picks)

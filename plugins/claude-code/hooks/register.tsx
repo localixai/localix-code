@@ -7,8 +7,8 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { BoardSummary, Desk } from '../types'
-import { type Api, cards, finish, leftOver, NAMED, NOTE, ON_BOARD, slug, summary, WHO, WORKER } from './board'
+import type { BoardCard, BoardSummary, Desk } from '../types'
+import { type Api, cards, finish, leftOver, NAMED, NOTE, ON_BOARD, projectRoot, slug, summary, WHO, WORKER } from './board'
 import { follow, type Watched } from './watch'
 
 /** What a session in a terminal of the desk is told: the window the person watches is their
@@ -27,6 +27,28 @@ const desk = atom({ plugin: 'llxterm', key: 'desk' } as const, EMPTY, { shape: '
 const board = atom({ plugin: 'llxterm', key: 'board' } as const, null as BoardSummary | null, { shape: 'board-1' })
 
 const time = () => new Date().toTimeString().slice(0, 5)
+
+/** What the line above the prompt is drawn from, kept beside its atoms: `/clear`, `/resume` and
+ * `/branch` reset every atom to its default while the session, its watcher and the app go on,
+ * and no `session.start` follows, so these stand in for the atoms after it (`shown`). */
+const kept: { desk: Desk; board: BoardSummary | null } = { desk: EMPTY, board: null }
+/** The desk and the board to draw: the atoms are read, so a drawing follows each change, and
+ * what was kept is drawn once the session start has taken it from them. */
+async function shown($: Api) {
+  const d = await read($, desk)
+  const b = await read($, board)
+  return { d: kept.desk === EMPTY ? d : kept.desk, b: kept.board ?? b }
+}
+async function showDesk($: Api, change: (d: Desk) => Desk) {
+  kept.desk = change(kept.desk)
+  await update($, desk, () => kept.desk)
+}
+async function showBoard($: Api, list: BoardCard[] | undefined) {
+  kept.board = list && list.length ? summary(list) : null
+  await update($, board, () => kept.board)
+}
+/** The watcher told the board: its file, read as the session starts, is older than that. */
+let boardHeard = false
 
 /** The first line of a comment block: `The person commented (#1) on URL: words`. */
 const words = (text: string) =>
@@ -60,6 +82,8 @@ const LONG_TURN_MS = 30_000
 /** The longest line of the agent's question that the person is shown. */
 const SHOWN_MOST = 120
 
+/** Why a session ends that goes on in the same process: `/clear`, and `/resume` or `/branch`. */
+const GOES_ON = new Set<string>(['clear', 'resume'])
 /** The session ended: the watcher is not started again. */
 let ended = false
 /** The session's id its terminal was last told, and whether it runs in a terminal of the app. */
@@ -107,26 +131,27 @@ export const register: Register = (on, options) => {
       $.process.run([program, ...argv], { timeoutMs }).catch(() => undefined)
     deskRun = run
     // The session's folder names its project: every call says it (`--project`), so the desk
-    // takes the same project the session works in, wherever the hook's process runs. The
-    // project is the nearest directory with `.git` around it (the desk finds it the same way);
-    // its board, when it has one, is in `.localix/board.json` there.
+    // takes the same project the session works in, wherever the hook's process runs.
     const cwd = await $.session.cwd()
     project = ['--project', cwd]
     inTerminal = Boolean(await $.env.get('LLXTERM_PANE'))
     await tellSession($)
-    const top = await $.process.run(['git', '-C', cwd, 'rev-parse', '--show-toplevel'], { timeoutMs: 3000 }).catch(() => undefined)
-    const root = top && top.exitCode === 0 && top.stdout.trim() ? top.stdout.trim() : cwd
-    boardFile = `${root}/.localix/board.json`
+    // A reload keeps the atoms: what they hold is what is kept.
+    kept.desk = await read($, desk)
+    kept.board = await read($, board)
 
     await $.command.register({ name: 'tabs', description: "This project's tabs and the person's latest comments" })
 
-    // The board as its file holds it, once: it shows with the app not running. The app tells
-    // each change after, through the watcher.
-    const showBoard = async (list: BoardCard[] | undefined) => {
-      const brief = list && list.length ? summary(list) : null
-      await update($, board, () => brief)
-    }
-    await showBoard(await cards($, boardFile))
+    // The board's file is in the project, the nearest folder with `.git` above the session's
+    // (the desk finds it the same way). It is found and read beside the start, never ahead of
+    // it, and shows with the app not running; the app tells each change after, through the
+    // watcher, whose word is newer than the file's.
+    boardHeard = false
+    void projectRoot($, cwd).then(async root => {
+      boardFile = `${root}/.localix/board.json`
+      const list = await cards($, boardFile)
+      if (!boardHeard) await showBoard($, list)
+    }).catch(() => undefined) // the host refuses `$` once the module is gone: nothing to show then
 
     // A note the person left for a subagent's card goes to that subagent while it runs; the main
     // agent hears it too, and that it went there.
@@ -156,12 +181,13 @@ export const register: Register = (on, options) => {
         const held = deskUp
           ? { app: line.app, window: line.window ?? '-', terminals: line.terminals ?? '0', tabs: line.tabs ?? [] }
           : { app: 'not running', window: '-', terminals: '0', tabs: [] }
-        await update($, desk, d => ({ ...d, ...held }))
+        await showDesk($, d => ({ ...d, ...held }))
       } else if ('board' in line) {
-        await showBoard(Array.isArray(line.board?.cards) ? line.board.cards : undefined)
+        boardHeard = true
+        await showBoard($, Array.isArray(line.board?.cards) ? line.board.cards : undefined)
       } else if (typeof line.said === 'string' && line.said.trim()) {
         const text = line.said.trim()
-        await update($, desk, d => ({ ...d, comments: [...d.comments, { at: time(), text: words(text) }].slice(-20) }))
+        await showDesk($, d => ({ ...d, comments: [...d.comments, { at: time(), text: words(text) }].slice(-20) }))
         $.ui.toast(`Localix Terminal: ${words(text).slice(0, 80)}`)
         await tell(text)
       }
@@ -195,6 +221,9 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    // The person stopped it: they are here, so what waited for them goes (`session.stop` took
+    // it back already where it fired).
+    if (e.isAborted && !e.agentId) goesOn()
     if (e.isAborted || 'refusal' in e) return done
     if (e.agentId) {
       const worker = workers.get(e.agentId)
@@ -297,20 +326,30 @@ export const register: Register = (on, options) => {
     }
   }).catch(($, e, next) => next(e))
 
-  // The session ends: the tabs the project opened close (never a server started for it: only
-  // the app's program is run, and `--end` starts nothing).
-  on('session.end', async ($, e, next) => {
-    ended = true
-    // Its line in the Event Center is its terminal's, which stays open: it goes with the session.
+  // The person stops Claude (Esc, Ctrl+C): they are at the session, so its line goes at once,
+  // not at the next turn. Only the app's program is run, which a stop does not refuse.
+  on('session.stop', async ($, e, next) => {
     goesOn()
+    return next(e)
+  })
+
+  // The session ends: the tabs the project opened close (never a server started for it: only
+  // the app's program is run, and `--end` starts nothing). `/clear`, `/resume` and `/branch`
+  // (which reports `resume`) end only the conversation: the process goes on in the same
+  // terminal, with its tabs and its watcher.
+  on('session.end', async ($, e, next) => {
+    // Its line in the Event Center is its terminal's, which stays open: it goes with the
+    // conversation.
+    goesOn()
+    if (GOES_ON.has(e.reason)) return next(e)
+    ended = true
     if (deskRun && deskUp) await deskRun(['window', ...project, '--end'], END_MS).catch(() => undefined)
     return next(e)
   })
 
   // A short answer in the chat, not a pane: three facts do not need a column of their own.
   on('command.run', { command: 'tabs' }, async $ => {
-    const d = await read($, desk)
-    const b = await read($, board)
+    const { d, b } = await shown($)
     const ideas = b && b.backlog ? ` · ${b.backlog} in backlog` : ''
     const work = b ? `\nBoard: ${b.todo} todo · ${b.doing} doing · ${b.review} in review · ${b.done} done${ideas}` : ''
     if (d.app === 'not running') return { text: `Localix Terminal is not running.${work}` }
@@ -323,8 +362,7 @@ export const register: Register = (on, options) => {
   // A quiet line above the prompt while the app runs or the board has cards: the tabs, who
   // works on what, what waits for the person, and the last comment.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const d = await read($, desk)
-    const b = await read($, board)
+    const { d, b } = await shown($)
     const running = d.app !== 'not running'
     if (e.props.hasSurvey || (!running && !b)) return next(e)
     const { Box, Text } = $.ui.resolve(e)

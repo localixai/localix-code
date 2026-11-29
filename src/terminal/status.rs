@@ -1,6 +1,7 @@
 //! What a program says of its own state (OSC 7501, the program status protocol): at work, waiting
 //! for the person, done, stopped on an error. A coding agent reports it only to a terminal that
-//! answered its query, so the session answers it (`REPLY`) as it answers a cursor query. The
+//! answered its query, so the screen answers it (`REPLY`) in its place among the core's answers:
+//! before an attributes query that follows it, which a program takes as the end of the answers. The
 //! words are a program's and untrusted: base64 of plain text, kept as plain words for the person,
 //! never acted on. The records are the terminal's, not the screen's: the alternate screen leaves
 //! them, a reset (RIS) takes them all. What is at work goes when the program does; what is done or
@@ -13,6 +14,7 @@ mod parse;
 
 use std::collections::HashMap;
 
+pub(crate) use parse::plain;
 pub(super) use parse::{BODY_MOST, Report, Said, read};
 
 /// The terminal's answer to `OSC 7501 ; ?`: the states and kinds of asking it reads.

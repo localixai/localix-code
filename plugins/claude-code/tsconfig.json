@@ -1,5 +1,6 @@
-// The hooks module's type check, and the JSX that `bun test` compiles it with. The module runs
-// with no DOM, Node or Bun, so no ambient types are taken in. The `claude-code` module's
+// The hooks module's type check, and the JSX that `bun test` compiles it with (the specs and their
+// mock host run under Bun and are left out). The module runs with no DOM, Node or Bun, so no
+// ambient types are taken in. The `claude-code` module's
 // declarations are not in the repository: Claude Code writes them to .claude-plugin/types/ when it
 // loads the plugin from this folder (`claude --plugin-dir plugins/claude-code`).
 {
@@ -19,5 +20,5 @@
     "jsxFragmentFactory": "Fragment"
   },
   "include": [".claude-plugin/types", "hooks", "types"],
-  "exclude": ["hooks/*.spec.ts"]
+  "exclude": ["hooks/*.spec.ts", "hooks/*.mock.ts"]
 }
