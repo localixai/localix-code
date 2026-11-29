@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: localix
     timeout-minutes: 20
     permissions:
       contents: write
@@ -18,10 +18,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: bun
-        run: |
-          curl -fsSL https://bun.sh/install | bash -s "bun-v$(jq -r '.packageManager | sub("bun@"; "")' package.json)"
-          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
+      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - run: bun run check
       - name: the tag names the extension's version

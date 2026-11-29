@@ -1,5 +1,6 @@
 # CI calls the one entry point (LS-GATE-4): `bun run check`, the static gate and the tests.
-# Actions are pinned by commit and the token reads only (LS-SEC-6).
+# Actions are pinned by commit and the token reads only (LS-SEC-6). Jobs run on the lab's own
+# runners (label `localix`, one Linux server); GitHub's machines are not used for this repository.
 name: ci
 on:
   push:
@@ -9,21 +10,22 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: localix
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: bun
-        run: |
-          curl -fsSL https://bun.sh/install | bash -s "bun-v$(jq -r '.packageManager | sub("bun@"; "")' package.json)"
-          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
+      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - run: bun run check
   secrets:
     # LS-SEC-2: no secret in any commit, the whole history (a shallow clone would hide one).
-    runs-on: ubuntu-latest
+    runs-on: localix
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
