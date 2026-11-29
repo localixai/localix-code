@@ -120,6 +120,22 @@ describe('restarts', () => {
     })
   })
 
+  test('a clean end after the greeting is a handover: spawn at once, no backoff, no problem', () => {
+    const driver = new Driver().ready()
+    const effects = driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    expect(effects.map((effect) => effect.kind)).toContain('spawn')
+    expect(effects.some((effect) => effect.kind === 'timer' && effect.at !== null)).toBe(false)
+    expect(driver.view.connection).toMatchObject({ phase: 'starting', problem: null })
+  })
+
+  test('a clean end before any greeting is a failure: it backs off and cannot loop', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    const effects = driver.event({ kind: 'exited', code: 0, signal: null, stderr: '' })
+    expect(effects.map((effect) => effect.kind)).not.toContain('spawn')
+    expect(driver.view.connection.phase).toBe('stopped')
+  })
+
   test('retry with a running daemon replaces it: kill, then spawn when it ends', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })

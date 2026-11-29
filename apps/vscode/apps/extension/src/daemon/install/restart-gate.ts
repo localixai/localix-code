@@ -15,6 +15,11 @@ export class RestartGate {
     this.fire()
   }
 
+  /** How many turns run now, as the status last said. */
+  runningNow(): number {
+    return this.running
+  }
+
   want(): void {
     this.wanted = true
     this.fire()

@@ -18,6 +18,10 @@ every six hours) and when the daemon starts with another version; it installs it
 one and restarts the daemon when no turn is running. A daemon that speaks an older protocol than
 the extension is updated at once; a newer one asks you to update the extension. It only ever replaces a daemon it installed (under `~/.localixd/bin`).
 
+Every window shares one daemon (localixd 0.1.1 and later): the first start runs it in the
+background and every window joins it, so agents start once for all windows and a chat keeps
+running when its window closes. An update takes over once no chat is running.
+
 A daemon installed with `npm install -g localixd` is updated through npm; `npx localixd` runs
 it without installing when the download is not possible. To find `node`, `npm` and `npx` from
 an editor opened from the Dock, the extension reads your login shell's `PATH` once a run (the one
@@ -77,7 +81,7 @@ editor, the terminal and other clients share the same sessions.
 | Localix: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
 | Localix: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
 | Localix: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
-| Localix: Restart Daemon              | Stops `localixd acp` and starts it again                                     |
+| Localix: Restart Daemon              | Restarts the daemon every window shares; asks first while chats are running  |
 | Localix: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
 | Localix: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
 | Localix: Open Daemon Settings        | The settings below                                                           |

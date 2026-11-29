@@ -46,6 +46,7 @@ interface Parts {
   readonly hub: ViewHub
   readonly pages: ChatPages
   readonly daemon: DaemonProcess
+  readonly updates: DaemonUpdates
   readonly timer: DueTimer
   readonly log: SafeLog
   readonly feed: (event: HostEvent) => void
@@ -58,8 +59,20 @@ const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfigur
 const openSettings = () =>
   vscode.commands.executeCommand('workbench.action.openSettings', 'localix.')
 
+/** The daemon is shared by every window: restarting it stops the turns running in any of them. */
+async function restartAllowed(running: number): Promise<boolean> {
+  if (running === 0) return true
+  const chats = running === 1 ? '1 chat is' : `${running} chats are`
+  const picked = await vscode.window.showWarningMessage(
+    `${chats} running. Restarting localixd stops them, in every window.`,
+    { modal: true },
+    'Restart',
+  )
+  return picked === 'Restart'
+}
+
 function chatOf(parts: Parts): Chat {
-  const { hub, pages, daemon, timer, log, feed } = parts
+  const { hub, pages, daemon, updates, timer, log, feed } = parts
   const toVisible = async (messages: Parameters<ViewHub['postFromHost']>[1][]): Promise<void> => {
     const view = pages.visibleChat()
     await pages.revealChat(view)
@@ -71,6 +84,8 @@ function chatOf(parts: Parts): Chat {
     insert: (prompt) => toVisible([{ type: 'insert', parts: prompt }, { type: 'focus' }]),
     openInEditor: (route) => void pages.openPanel(route),
     restart: async () => {
+      if (!(await restartAllowed(updates.running()))) return
+      await daemon.stopShared()
       await daemon.stop()
       feed({ kind: 'retry' })
     },
@@ -209,7 +224,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const models = modelListsOf(context, features, log)
   chatPlacement({ context, log, pages })
   titlesOf({ context, hub, pages, features, feed })
-  const chat = chatOf({ hub, pages, daemon, timer, log, feed })
+  const chat = chatOf({ hub, pages, daemon, updates, timer, log, feed })
   const openSession = (session: SessionId | null): void =>
     void chat.reveal(session === null ? null : { kind: 'session', session })
   const handlers = effectTable(

@@ -122,6 +122,22 @@ export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>
   })
 }
 
+/**
+ * A shared daemon that ended on purpose (a new version taking over, `localixd stop`) ends every
+ * client's `acp` with code 0. After a greeting that is a handover, not a crash: connect again at
+ * once and quietly. A 0 before any greeting is a failure like any other, so it cannot loop.
+ */
+function handedOver(tx: Tx, event: Extract<HostEvent, { kind: 'exited' }>): boolean {
+  return event.code === 0 && event.signal === null && tx.state.conn.greeted
+}
+
+function reconnect(tx: Tx): void {
+  log(tx, 'info', 'localixd handed over; connecting again')
+  setConn(tx, { greeted: false, restarting: false, alive: false })
+  setConnection(tx, { phase: 'starting', problem: null })
+  effect(tx, { kind: 'spawn' })
+}
+
 export function onExited(tx: Tx, event: Extract<HostEvent, { kind: 'exited' }>): void {
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
@@ -131,6 +147,7 @@ export function onExited(tx: Tx, event: Extract<HostEvent, { kind: 'exited' }>):
     setConn(tx, { greeted: false, alive: false, replacing: false })
     return effect(tx, { kind: 'spawn' })
   }
+  if (handedOver(tx, event)) return reconnect(tx)
   const how = event.signal ? `signal ${event.signal}` : `code ${event.code ?? 'unknown'}`
   const tail = event.stderr.slice(-STDERR_TAIL)
   log(tx, 'warn', `localixd ended (${how})${tail ? `: ${tail}` : ''}`)

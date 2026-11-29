@@ -6,7 +6,7 @@
  * terminated only if it has not ended a few seconds later (one due moment, not a period).
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 
 import type { HostEvent } from '@localix-acp/core'
 
@@ -30,6 +30,8 @@ export interface DaemonDeps {
 }
 
 const STOP_GRACE_MS = 3000
+/** `localixd stop` waits up to 30 s for the shared daemon to end; a little more for the call. */
+const SHARED_STOP_MS = 35_000
 const NOTHING = (): void => undefined
 
 export class DaemonProcess {
@@ -61,6 +63,26 @@ export class DaemonProcess {
     } finally {
       this.locating = false
     }
+  }
+
+  /**
+   * Ends the shared daemon every client of this machine uses (`localixd stop`), so the next start
+   * is a fresh one. A localixd too old to share one has no `stop`: its failure is only logged, and
+   * closing this window's own process (`stop`) is then the whole restart.
+   */
+  async stopShared(): Promise<void> {
+    const found = await this.deps.locate()
+    const command = found.found ? found.path : this.fallback?.command
+    if (command === undefined) return
+    const args = found.found ? ['stop'] : [...(this.fallback?.args ?? []), 'stop']
+    const env = await childEnv()
+    await new Promise<void>((resolve) => {
+      execFile(command, args, { env, timeout: SHARED_STOP_MS }, (error, stdout) => {
+        if (error) this.deps.log.warn(`localixd stop: ${error.message}`)
+        else this.deps.log.info(stdout.trim() || 'localixd stopped')
+        resolve()
+      })
+    })
   }
 
   /** What to run while nothing is installed (null: nothing, the missing screen). */

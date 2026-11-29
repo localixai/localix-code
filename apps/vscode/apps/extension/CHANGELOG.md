@@ -10,6 +10,13 @@ Changelog, and versions follow Semantic Versioning.
 - A new chat offers the agent's commands in `/` before it starts: the ones localixd says for the
   folder (`session/options`), or those of a chat already open with the same agent.
 
+### Changed
+
+- When localixd ends on purpose after it greeted (a new version taking over, `localixd stop`),
+  the extension connects again at once and quietly instead of reporting a stop and waiting.
+- "Restart Daemon" restarts the daemon every window shares (`localixd stop`, then a new start),
+  and asks first when chats are running, since they would stop in every window.
+
 ### Fixed
 
 - The compact control no longer shows on a chat with nothing in it.

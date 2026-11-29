@@ -62,6 +62,11 @@ export class DaemonUpdates {
     this.gate.status(running)
   }
 
+  /** How many turns run now: the restart command asks before it stops them. */
+  running(): number {
+    return this.gate.runningNow()
+  }
+
   /** The daemon greeted with its version: check now if it changed, else if a check is due. */
   daemonReady(version: string): void {
     if (version === this.seen) return
