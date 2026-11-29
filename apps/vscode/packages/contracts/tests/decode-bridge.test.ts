@@ -65,12 +65,26 @@ describe('decodeHostMessage', () => {
       type: 'mentions',
       query: 3,
       partial: false,
+      crumbs: [
+        { scope: null, label: '@' },
+        { scope: 'dir:/src', label: 'src' },
+      ],
       results: [
         {
           ref: { kind: 'file', path: '/a', lines: null },
+          scope: null,
           label: 'a',
           detail: '',
           group: 'files',
+          icon: 'file',
+        },
+        {
+          ref: null,
+          scope: 'git',
+          label: 'Git',
+          detail: '',
+          group: 'kinds',
+          icon: 'git',
         },
       ],
     } as const
