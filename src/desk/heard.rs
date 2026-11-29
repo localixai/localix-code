@@ -229,8 +229,10 @@ impl Desk {
                     .and_then(|folder| folder.canonicalize().ok())
                     .filter(|folder| folder.starts_with(&call.project.path));
                 let cwd = inside.as_deref().unwrap_or(call.cwd);
-                self.person_terminal(&Call { cwd, ..call }, group, "")
+                self.work_terminal(&Call { cwd, ..call }, group, "", false)
             }
+            Asked::WorkSession => self.work_session(&call, group),
+            Asked::WorkAgent(command) => self.work_terminal(&call, group, command, false),
             Asked::Agent(command) => self.person_terminal(&call, group, command),
             Asked::Worker {
                 command,
@@ -258,6 +260,15 @@ impl Desk {
             }
             Asked::File(path) => self.person_file(&call, path),
             Asked::Text(path) => self.person_text(&call, path),
+            Asked::GitDiff(path) => {
+                let about = self
+                    .kind_named("git-diff")
+                    .ok_or("Git Diff is not available")?;
+                let data = crate::git_diff::read(&call.project.path, path);
+                self.made(&call, about, &data)
+                    .map(|_| ())
+                    .map_err(|failure| failure.message().to_string())
+            }
             Asked::Board => (self.board(&call, &json!({"op": "show"})))
                 .map(|_| ())
                 .map_err(|failure| failure.message().to_string()),

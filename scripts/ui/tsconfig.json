@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["chat/**/*.tsx", "shells/**/*.ts", "shells/**/*.tsx"]
+}

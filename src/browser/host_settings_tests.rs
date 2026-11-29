@@ -6,15 +6,14 @@ use super::*;
 fn the_page_runs_its_one_script_by_its_hash() {
     let page = page();
     let script = page
-        .split("<script>")
-        .nth(1)
-        .and_then(|s| s.split("</script>").next());
+        .split_once("<script>")
+        .and_then(|(_, s)| s.split_once("</script>").map(|(script, _)| script));
     let digest = crate::page::digest(script.unwrap_or_default());
     assert_eq!(
         SCRIPT_SHA384, digest,
         "settings.html's script changed: put its new SHA-384 here"
     );
-    assert_eq!(page.matches("<script").count(), 1, "one script runs");
+    assert_eq!(PAGE.matches("<script>").count(), 1, "one script runs");
     assert!(page.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'\"")));
     let policy = page
         .split("script-src")

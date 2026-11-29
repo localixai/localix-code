@@ -13,11 +13,14 @@ fn the_script_runs_by_its_hash() {
     assert_eq!(
         SCRIPT_SHA384,
         digest(SCRIPT),
-        "page.js changed: put its hash in page.rs"
+        "the chat bundle or kit changed: run bun run build in scripts/ui"
     );
     let page = page("desk · agent · <x>");
     assert!(page.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'")));
     assert!(!page.contains("<x>"));
+    assert!(page.contains("<body><div id=\"chat\"></div><script>"));
+    assert!(!SCRIPT.to_ascii_lowercase().contains("</script"));
+    assert!(!SCRIPT.contains("<!--"));
 }
 
 #[test]

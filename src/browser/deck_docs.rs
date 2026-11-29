@@ -20,19 +20,48 @@ impl Deck {
         self.keep_tabs(arranged.values().flat_map(|one| one.tabs.clone()).collect());
     }
 
-    /// The document in sight: the tab shown, else one beside it in a split window.
-    pub(super) fn doc_shown(&self) -> Option<Key> {
-        self.docs.as_ref()?;
+    /// The visible pane of each inner row, even when its neighbor has keyboard focus.
+    fn row_shown(&self, chats: bool) -> Option<Key> {
         let sight = self.sight();
         let stacks = crate::lock(&self.stacks);
-        session::row(&stacks, self.shown_key(), &sight).map(|row| row.0)
+        session::row(&stacks, self.shown_key(), &sight, chats).map(|row| row.0)
     }
 
-    /// How much of the top of tab `key`'s pane the documents' row takes, in points.
+    /// How much of the pane is occupied by its tab row.
     pub(super) fn docs_over(&self, key: Option<Key>) -> f64 {
-        match key.is_some() && self.doc_shown() == key {
-            true => DOCS,
-            false => 0.0,
+        let Some(key) = key else {
+            return 0.0;
+        };
+        let chats = session::chat(key);
+        if self.row_view(chats).is_some() && self.row_shown(chats) == Some(key) {
+            DOCS
+        } else {
+            0.0
+        }
+    }
+
+    /// The browser keeps its toolbar while a neighboring chat has focus.
+    pub(in super::super) fn visible_browser(&self) -> Option<Key> {
+        let key = Key::Web(self.web.as_ref()?.active_id());
+        let focused = self.shown_key();
+        (self.nav.is_some()
+            && (focused == Some(key)
+                || (focused.is_some_and(session::chat) && self.sight().contains(&key))))
+        .then_some(key)
+    }
+
+    /// Where toolbar coordinates begin, independent of the focused pane.
+    pub(in super::super) fn nav_at(&self) -> (f64, f64) {
+        let key = self.visible_browser().or_else(|| self.shown_key());
+        let (x, top) = self.pane_origin(key);
+        (x, top + self.docs_over(key))
+    }
+
+    fn row_view(&self, chats: bool) -> Option<&wry::WebView> {
+        if chats {
+            self.chats.as_ref()
+        } else {
+            self.docs.as_ref()
         }
     }
 
@@ -40,6 +69,11 @@ impl Deck {
     /// pane of the tab used last, else the neighbour that takes its share (`taker`); of
     /// documents alone, the one next to it. None leaves it to the window.
     pub(super) fn after_closed(&self, key: Key) -> Option<Key> {
+        if session::chat(key)
+            && let Some(next) = session::next(&crate::lock(&self.stacks), key)
+        {
+            return Some(next);
+        }
         let mut sight = self.sight();
         // A tab zoomed is drawn whole again without it: the taker is one of all its panes.
         if self.zoomed() == Some(true) {
@@ -66,22 +100,24 @@ impl Deck {
         (left, width, top): (f64, f64, f64),
         aside: bool,
     ) {
-        let Some(docs) = &self.docs else {
-            return;
-        };
-        let shown = self.doc_shown().filter(|_| !aside);
-        let spot = shown.map(|doc| {
-            (panes.and_then(|panes| panes.rect(&doc)))
-                .map_or((left, width, top), |rect| (rect.x, rect.width, rect.y))
-        });
-        let (x, wide, y) = spot.unwrap_or((-(left + width + 100.0), width, top));
-        platform::bound(docs, LogicalSize::new(wide, DOCS), x, y);
+        for chats in [false, true] {
+            let Some(view) = self.row_view(chats) else {
+                continue;
+            };
+            let shown = self.row_shown(chats).filter(|_| !aside);
+            let spot = shown.map(|key| {
+                panes
+                    .and_then(|panes| panes.rect(&key))
+                    .map_or((left, width, top), |rect| (rect.x, rect.width, rect.y))
+            });
+            let (x, wide, y) = spot.unwrap_or((-(left + width + 100.0), width, top));
+            platform::bound(view, LogicalSize::new(wide, DOCS), x, y);
+        }
     }
 
-    /// Where the row lies in the window, over the pane of the document in sight: what its page
-    /// says of a point is from there.
-    pub(in super::super) fn docs_at(&self) -> (f64, f64) {
-        self.pane_origin(self.doc_shown())
+    /// Where this row lies in the window, for messages with pane-local coordinates.
+    pub(in super::super) fn docs_at(&self, chats: bool) -> (f64, f64) {
+        self.pane_origin(self.row_shown(chats))
     }
     /// The documents of the row tab `key` is in, in their order, if it is a document.
     pub(in super::super) fn stack_of(&self, key: Key) -> Option<Vec<Key>> {
@@ -91,15 +127,17 @@ impl Deck {
 
     /// The row told the documents it lists and the one in sight.
     pub(super) fn tell_docs(&self) {
-        let Some(docs) = &self.docs else {
-            return;
-        };
         let sight = self.sight();
         let stacks = crate::lock(&self.stacks);
-        let row = session::row(&stacks, self.shown_key(), &sight);
-        let script = strip::docs(row.map(|(on, keys)| (on, keys.as_slice())));
-        self.say((Part::Docs, docs), "pictures", file_icons::script());
-        self.say((Part::Docs, docs), "docs", &script);
+        for chats in [false, true] {
+            let Some(view) = self.row_view(chats) else {
+                continue;
+            };
+            let row = session::row(&stacks, self.shown_key(), &sight, chats);
+            let script = strip::docs(row.map(|(on, keys)| (on, keys.as_slice())));
+            self.say((Part::Docs(chats), view), "pictures", file_icons::script());
+            self.say((Part::Docs(chats), view), "docs", &script);
+        }
     }
 
     /// The documents among `listed` that the lists leave to the row, of the project shown: each

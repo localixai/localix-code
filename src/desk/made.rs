@@ -61,6 +61,14 @@ impl crate::kind::Tab for Held {
         }
     }
 
+    fn focus_terminal(&self) {
+        if let Some(desk) = self.desk.upgrade()
+            && let Some(browser) = &desk.browser
+        {
+            browser.click(&format!("work terminal {}", self.key));
+        }
+    }
+
     fn ask(&self, question: &crate::kind::Question) -> Option<crate::kind::Given> {
         let desk = self.desk.upgrade()?;
         desk.browser.as_ref()?.ask(question)
@@ -119,10 +127,11 @@ impl Desk {
         let held = {
             let mut made = crate::lock(&self.made.held);
             let one = (call.project.id, about.id.to_string());
-            match made.get(&one).filter(|_| !about.document) {
+            let existing = made.get(&one).filter(|_| !about.document);
+            match existing {
                 Some(kept) => Arc::clone(&kept.held),
                 None => {
-                    let held = self.new_made(call, at, &kind)?;
+                    let held = self.new_made(call, at, &kind, args)?;
                     let kept = Kept {
                         held: Arc::clone(&held),
                     };
@@ -151,10 +160,10 @@ impl Desk {
         }
         if self.browser.is_some() && self.reveal(call, &held.key).is_err() {
             // The window went with the tab (the person closed its last one): it has a tab again.
-            self.own_made(&held.key, call, about);
+            self.own_made(&held.key, call, about, &kind.title_for(args));
             // The old panel let go first: it shares the new one's id.
             drop(crate::lock(&held.panel).take());
-            let panel = self.made_panel(at, &kind, &held, self.quiet(call), &call.project.name);
+            let panel = self.made_panel(at, &kind, &held, self.quiet(call), call, args);
             *crate::lock(&held.panel) = panel;
             self.reveal(call, &held.key)?;
         }
@@ -167,23 +176,29 @@ impl Desk {
     }
 
     /// Tab `key` is a pane of the call's project, of kind `about`.
-    fn own_made(&self, key: &str, call: &Call, about: &'static About) {
+    fn own_made(&self, key: &str, call: &Call, about: &'static About, title: &str) {
         let facts = super::ledger::Facts {
-            title: about.title,
+            title,
             ..super::ledger::Facts::default()
         };
         self.own(key, call, crate::ledger::Kind::Made(about.id), facts);
     }
 
     /// The call's project's tab of `kind`, new: its key, its pane, its panel where a window shows.
-    fn new_made(&self, call: &Call, at: usize, kind: &Arc<dyn Kind>) -> Result<Arc<Held>, String> {
+    fn new_made(
+        &self,
+        call: &Call,
+        at: usize,
+        kind: &Arc<dyn Kind>,
+        args: &Value,
+    ) -> Result<Arc<Held>, String> {
         let about = kind.about();
         let n = self.made.next.fetch_add(1, Ordering::SeqCst);
         if crate::browser::made(at, n).is_none() {
             return Err(format!("no more tabs of kind `{}` in this run", about.id));
         }
         let key = format!("{}{n}", about.letter);
-        self.own_made(&key, call, about);
+        self.own_made(&key, call, about, &kind.title_for(args));
         let held = Arc::new(Held {
             key,
             group: crate::projects::key(call.project.id),
@@ -191,7 +206,7 @@ impl Desk {
             panel: Mutex::default(),
             desk: Weak::clone(&self.me),
         });
-        let panel = self.made_panel(at, kind, &held, self.quiet(call), &call.project.name);
+        let panel = self.made_panel(at, kind, &held, self.quiet(call), call, args);
         *crate::lock(&held.panel) = panel;
         Ok(held)
     }
@@ -206,17 +221,18 @@ impl Desk {
         kind: &Arc<dyn Kind>,
         held: &Arc<Held>,
         aside: bool,
-        project: &str,
+        call: &Call,
+        args: &Value,
     ) -> Option<Arc<Panel>> {
         let browser = self.browser.as_ref()?;
         let n = held.key.get(1..)?.parse().ok()?;
         let id = crate::browser::made(at, n)?;
-        let title = format!("desk · {} · {project}", kind.about().id);
+        let title = format!("desk · {} · {}", kind.title_for(args), call.project.name);
         browser.group(&held.key, &held.group);
         if aside {
             browser.aside(&held.key);
         }
-        let panel = Arc::new(browser.panel(id, &title, kind.page(&title)));
+        let panel = Arc::new(browser.panel(id, &title, kind.page_for(&title, args)));
         let (to_worker, works) = std::sync::mpsc::sync_channel::<Work>(WAITING);
         let (kind, tab) = (Arc::clone(kind), Arc::downgrade(held));
         let worker = std::thread::Builder::new()

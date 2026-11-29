@@ -27,6 +27,7 @@ fn the_tabs_reach_the_page_as_data() {
             agent: None,
             marks: Marks::default(),
             of: None,
+            work: None,
         },
         Item {
             key: Key::Term(2),
@@ -36,6 +37,7 @@ fn the_tabs_reach_the_page_as_data() {
             agent: None,
             marks: Marks::default(),
             of: None,
+            work: None,
         },
     ];
     let script = script(&items, Key::Term(2), None, &none());
@@ -84,6 +86,7 @@ fn an_empty_title_reads_as_what_the_tab_is() {
         agent: None,
         marks: Marks::default(),
         of: None,
+        work: None,
     }];
     let script = script(&items, Key::Web(1), None, &none());
     assert!(script.contains("\"title\":\"New tab\""), "{script}");
@@ -98,6 +101,7 @@ fn item(key: Key, title: &str, group: &str) -> Item {
         agent: None,
         marks: Marks::default(),
         of: None,
+        work: None,
     }
 }
 
@@ -264,6 +268,7 @@ fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
         agent: None,
         marks: Marks::default(),
         of: None,
+        work: None,
     }];
     let script = script(&items, Key::Term(3), Some(true), &none());
     let data: serde_json::Value = serde_json::from_str(
@@ -291,6 +296,7 @@ fn a_shell_running_an_agent_in_front_carries_its_mark() {
         agent: Some("codex"),
         marks: Marks::default(),
         of: None,
+        work: None,
     }];
     let drawn = script(&items, Key::Term(4), Some(true), &none());
     assert!(drawn.contains(r#""agent":"codex""#), "{drawn}");

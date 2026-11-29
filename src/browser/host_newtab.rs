@@ -1,15 +1,14 @@
-//! The new-tab menu and agent picker, expressed as requests to the desk.
+//! Adding work to the active session and reaching its chat pane.
 
 use super::On;
 use crate::browser::agents::AGENTS;
 use crate::browser::choice::Entry;
-use crate::browser::{Asked, Heard, Side, icons};
+use crate::browser::strip::{Click, Key};
+use crate::browser::{Asked, Heard, icons, session};
 
 impl On<'_> {
-    /// "+": the system's menu under it, then a page, a terminal or the board of the project
-    /// shown, opened by the app as it opens the agent's (so a page opens even when the window
-    /// holds no page yet); or a terminal or an agent split beside the pane in use.
-    pub(super) fn plus(&mut self, x: u32, y: u32) {
+    /// The title bar's one Create menu adds a work session or content to the current one.
+    pub(super) fn add_work_content(&self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
             return;
         };
@@ -29,15 +28,6 @@ impl On<'_> {
             detail: None,
             here: false,
         };
-        let item = |label: String, off: bool, icon: Option<&'static str>| Entry::Item {
-            label,
-            marked: false,
-            off,
-            icon,
-            key: None,
-            detail: None,
-            here: false,
-        };
         let agents = (AGENTS.iter().zip(&found))
             .map(|(agent, command)| match command {
                 Some(_) => item(agent.name.to_string(), false, Some(agent.mark)),
@@ -48,73 +38,59 @@ impl On<'_> {
                 ),
             })
             .collect();
-        // After the board, each kind that draws itself.
-        let kinds = crate::kind::abouts();
-        let mut entries = vec![
-            keyed("New Page", "web", "new-page"),
+        let entries = [
+            keyed("New Work Session", "term", "new-work-session"),
+            Entry::Line { line: true },
             keyed("New Terminal", "term", "new-terminal"),
-            keyed("Board", "board", "board"),
+            keyed("New Page", "web", "new-page"),
+            Entry::Line { line: true },
+            Entry::Sub {
+                label: "Agent Terminals".into(),
+                items: agents,
+            },
         ];
-        entries.extend(
-            kinds
-                .iter()
-                .map(|about| keyed(about.title, about.id, about.command())),
-        );
-        entries.push(Entry::Line { line: true });
-        entries.push(Entry::Sub {
-            label: "Agents".into(),
-            items: agents,
-        });
-        // A terminal or an agent beside the pane in use, each way it splits: greyed where the
-        // new pane would not keep its least.
-        let sides = [
-            (Side::Right, "Split Right with\u{2026}"),
-            (Side::Down, "Split Down with\u{2026}"),
-        ];
-        for (side, label) in sides {
-            let fits = open.fits(side);
-            let beside = (AGENTS.iter().zip(&found)).map(|(agent, command)| {
-                let off = !fits || command.is_none();
-                item(agent.name.to_string(), off, Some(agent.mark))
-            });
-            let terminal = item("Terminal".into(), !fits, Some(icons::of_kind("term")));
-            entries.push(Entry::Sub {
-                label: label.into(),
-                items: std::iter::once(terminal).chain(beside).collect(),
-            });
-        }
-        let own = 3 + kinds.len();
-        let (agents, split) = (own + AGENTS.len(), 1 + AGENTS.len());
         let asked = match open.pick(at, &entries) {
-            Some(0) => Asked::Page(None),
+            Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
-            Some(2) => Asked::Board,
-            Some(at) if at < own => match kinds.get(at - 3) {
-                Some(about) => Asked::Kind(about.id),
+            Some(2) => Asked::Page(None),
+            Some(at) => match found.get(at - 3).copied().flatten() {
+                Some(command) => Asked::WorkAgent(command),
                 None => return,
             },
-            Some(at) if at < agents => match found.get(at - own).copied().flatten() {
-                Some(command) => Asked::Agent(command),
-                None => return,
-            },
-            Some(at) => {
-                let side = if at - agents < split {
-                    Side::Right
-                } else {
-                    Side::Down
-                };
-                let asked = match (at - agents) % split {
-                    0 => Asked::Terminal(None),
-                    agent => match found.get(agent - 1).copied().flatten() {
-                        Some(command) => Asked::Agent(command),
-                        None => return,
-                    },
-                };
-                return self.split_new(side, asked);
-            }
             None => return,
         };
         self.ask(asked);
+    }
+
+    /// Enter the conversation already in this session, or start its first chat pane.
+    pub(super) fn open_chat(&mut self) {
+        if crate::kind::named("chat").is_none() {
+            return;
+        }
+        let Some(open) = self.deck.as_ref() else {
+            return;
+        };
+        let Some(chat) = open.shown_key().and_then(|key| {
+            if session::chat(key) {
+                return Some(key);
+            }
+            open.tab_holding(&key.name())?
+                .tree
+                .visible()
+                .iter()
+                .filter_map(|key| Key::parse(key))
+                .find(|key| session::chat(*key))
+        }) else {
+            return self.ask(Asked::Kind("chat"));
+        };
+        if open.shown_key() != Some(chat) && open.zoomed() == Some(true) {
+            self.zoom();
+        }
+        if super::act(self.deck, Click::Show(chat), self.shared).is_ok()
+            && let Some(open) = self.deck.as_ref()
+        {
+            open.focus_shown();
+        }
     }
 
     /// An agent's mark where no tab is left: a terminal of the project shown that runs it, when
@@ -134,5 +110,17 @@ impl On<'_> {
         };
         let group = open.shown_project(self.shared);
         self.shared.heard(&group, Heard::Asked(asked));
+    }
+}
+
+fn item(label: String, off: bool, icon: Option<&'static str>) -> Entry {
+    Entry::Item {
+        label,
+        marked: false,
+        off,
+        icon,
+        key: None,
+        detail: None,
+        here: false,
     }
 }

@@ -8,9 +8,10 @@ use serde_json::Value;
 const SCRIPT: &str = concat!(
     include_str!("../page/kit.js"),
     include_str!("../page/across.js"),
+    include_str!("store.bundle.js"),
     include_str!("page.js")
 );
-const SCRIPT_SHA384: &str = "s0BkMcePchWubSMgF0sDKdCjTexEa2R72NspL5/7r5s0P8JFNywLLeD4a2Bo0iiB";
+const SCRIPT_SHA384: &str = include_str!("store.sha384");
 
 /// The page, titled `title`.
 pub(super) fn page(title: &str) -> String {

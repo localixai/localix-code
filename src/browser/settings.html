@@ -8,15 +8,13 @@
 /* The window's own Settings, drawn as the board is: the system's font and accent, and the frame's
    ladders of ink, fill and accent (frame.css), so light, dark and the glass all hold. */
 :root{
-  --solid:#f5f5f7;
   --warn:#b45309;
-  --ground:var(--solid);
   --ctl:24px;
   color:var(--fg);
   font:13px/16px var(--ui-font,var(--ui-sys));
   -webkit-font-smoothing:antialiased;
 }
-@media (prefers-color-scheme: dark){:root{--solid:#161618;--warn:#f0a020}}
+@media (prefers-color-scheme: dark){:root{--warn:#f0a020}}
 @media (prefers-contrast:more){:root{--warn:#8f3f06}}
 @media (prefers-contrast:more) and (prefers-color-scheme: dark){:root{--warn:#ffb340}}
 html:not([data-glass]) body{background:var(--ground)}
@@ -97,86 +95,18 @@ input[type=text],input:not([type]),input[type=search]{cursor:text}
 </style>
 </head>
 <body>
-<main>
-  <h1>Settings</h1>
-  <p class="lead">How the window looks, the keys that work it, and its updates. Changes apply at once.</p>
-
-  <h2>Appearance</h2>
-  <div class="card">
-    <div class="row"><div class="l"><b>Theme</b><small>Light, dark, or as the system is.</small></div>
-      <button class="ic gone" data-reset="theme" aria-label="Reset Theme"></button>
-      <select id="theme" aria-label="Theme"></select></div>
-    <div class="row" id="trow"><div class="l"><b>Window transparency</b><small id="tnote">How much of the desktop shows through the glass.</small></div>
-      <button class="ic gone" data-reset="transparency" aria-label="Reset Window transparency"></button>
-      <select id="transparency" aria-label="Window transparency"></select></div>
-    <div class="row"><div class="l"><b>Interface font</b><small>The tabs, the bar and these pages.</small></div>
-      <button class="ic gone" data-reset="ui_font" aria-label="Reset Interface font"></button>
-      <select id="ui_font" aria-label="Interface font"></select></div>
-    <div class="row"><div class="l"><b>Code font</b><small>Terminals; a font not installed falls back to the system's.</small></div>
-      <button class="ic gone" data-reset="code_font" aria-label="Reset Code font"></button>
-      <select id="code_font" aria-label="Code font"></select></div>
-    <div class="row"><div class="l"><b>Terminal font size</b></div>
-      <button class="ic gone" data-reset="font_size" aria-label="Reset Terminal font size"></button>
-      <div class="step"><button id="smaller" aria-label="Smaller">−</button><span id="size"></span><button id="larger" aria-label="Larger">+</button></div></div>
-    <div class="preview" aria-hidden="true"><span class="p">~/project</span> <span class="d">$</span> cargo test
-running 230 tests  <span class="p">ok</span>  0O 1lI {}[]=&gt; -&gt;</div>
-  </div>
-
-  <h2>Terminal</h2>
-  <div class="card">
-    <div class="row"><div class="l"><b>Option key as Meta</b><small>Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters.</small></div>
-      <button class="ic gone" data-reset="option_meta" aria-label="Reset Option key as Meta"></button>
-      <select id="option_meta" aria-label="Option key as Meta"></select></div>
-    <div class="row"><div class="l"><b>Ligatures</b><small>Letters the code font joins, such as -&gt; and !=, drawn joined.</small></div>
-      <button class="ic gone" data-reset="ligatures" aria-label="Reset Ligatures"></button>
-      <select id="ligatures" aria-label="Ligatures"></select></div>
-    <div class="row"><div class="l"><b>Open links</b><small>Where a link Command-clicked in a terminal opens: asked each time, in a tab of this window, or in the default browser.</small></div>
-      <button class="ic gone" data-reset="open_links" aria-label="Reset Open links"></button>
-      <select id="open_links" aria-label="Open links"></select></div>
-    <div class="row"><div class="l"><b>Resume agents</b><small>A coding agent left running in a terminal goes on in its session there when the app opens again.</small></div>
-      <button class="ic gone" data-reset="resume_agents" aria-label="Reset Resume agents"></button>
-      <select id="resume_agents" aria-label="Resume agents"></select></div>
-    <div class="row"><div class="l"><b>Finished commands</b><small>A command typed in a terminal you were not looking at says so when it ends, if it ran this long.</small></div>
-      <button class="ic gone" data-reset="command_notice" aria-label="Reset Finished commands"></button>
-      <select id="command_notice" aria-label="Finished commands"></select></div>
-  </div>
-
-  <h2>Updates</h2>
-  <div class="card">
-    <div class="row"><div class="l"><b id="u-title">Localix Terminal</b><small id="u-says" role="status"></small></div>
-      <button class="btn" id="u-notes" hidden>Release Notes</button>
-      <button class="btn" id="u-act" hidden></button></div>
-    <div id="u-bar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
-    <div class="row"><div class="l"><b>New versions</b><small>An update is installed when you restart into it, never on its own.</small></div>
-      <button class="ic gone" data-reset="updates" aria-label="Reset New versions"></button>
-      <select id="updates" aria-label="New versions"></select></div>
-  </div>
-
-  <h2>Keyboard Shortcuts</h2>
-  <label id="find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input id="q" placeholder="Search by name or keys, such as &quot;cmd d&quot;" spellcheck="false" autocomplete="off"></label>
-  <div class="card" id="keys"></div>
-  <div class="foot" id="foot"></div>
-</main>
-<div id="err" role="status"></div>
+<main><h1>Settings</h1><p class="lead">How the window looks, the keys that work it, and its updates. Changes apply at once.</p><div id="preferences"></div><h2>Keyboard Shortcuts</h2><label id="find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input id="q" placeholder="Search by name or keys, such as &quot;cmd d&quot;" spellCheck="false" autoComplete="off"/></label><div id="keys" class="card tw:min-w-0"></div><div class="foot" id="foot"></div></main><div id="err" role="status"></div>
 <script>
 "use strict";
 // The settings come as P(data) (settings.rs `page`); each change goes back as one object
 // ("k" and its JSON, as a panel's page posts what the person does), and the answer is P again.
 // A change shows at once, here, and the answer overwrites it: a change turned down snaps back.
 const post = (change) => window.ipc && window.ipc.postMessage("k" + JSON.stringify(change));
-const THEMES = [["system", "System"], ["light", "Light"], ["dark", "Dark"]];
-const LEVELS = [["off", "Off"], ["low", "Low"], ["standard", "Standard"], ["high", "High"]];
-const UPDATES = [["auto", "Download Automatically"], ["manual", "Only When I Check"]];
-const OPTIONS = [["left", "Left Option"], ["right", "Right Option"], ["both", "Both"], ["off", "Off"]];
-const RESUMES = [["on", "When the App Opens"], ["off", "Never"]];
-const LIGATURES = [["on", "On"], ["off", "Off"]];
-const LINKS = [["ask", "Ask Each Time"], ["tab", "In a Tab"], ["browser", "In Default Browser"]];
-const NOTICES = [["10s", "After 10 Seconds"], ["30s", "After 30 Seconds"], ["1m", "After 1 Minute"], ["5m", "After 5 Minutes"], ["off", "Never"]];
-const GLASSY = "How much of the desktop shows through the glass.";
-const REDUCED = "Reduced by Accessibility settings (Display > Reduce transparency).";
+/*SETTINGS_REACT*/
+const preferences = window.mountPreferences(document.getElementById("preferences"), post);
 const RESET = ["M3.5 8a4.5 4.5 0 1 0 1.4-3.3", "M3.5 3v2.2h2.2"];
 // What the page shows of the settings, ahead of the answer, and what the person was last asking.
-let data = null, cur = null, recording = null, asking = null, resetting = false;
+let data = null, recording = null, asking = null, resetting = false;
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -194,85 +124,8 @@ const icon = (paths) => {
   }
   return svg;
 };
-// A change, shown here at once and then sent.
-function change(name, value) {
-  if (!cur || cur[name] === value) return;
-  cur[name] = value;
-  show();
-  post({ [name]: value });
-}
-
-// A pop-up of exclusive choices, each a `[id, name]`: the options made again only when the list
-// is another, else the value set.
-function choices(id, list, value) {
-  const select = document.getElementById(id);
-  const ids = list.map(([key]) => key).join();
-  if (select.dataset.ids !== ids) {
-    select.dataset.ids = ids;
-    select.replaceChildren(...list.map(([key, name]) => {
-      const option = el("option", "", name);
-      option.value = key;
-      return option;
-    }));
-  }
-  select.value = value;
-}
-const fontList = (fonts) => fonts.map((font) => [font.id, font.name]);
-for (const id of ["theme", "transparency", "ui_font", "code_font", "updates", "option_meta", "ligatures", "open_links", "resume_agents", "command_notice"]) {
-  document.getElementById(id).addEventListener("change", (event) => change(id, event.target.value));
-}
-const step = (by) => cur && data && change("font_size", Math.min(data.sizes[1], Math.max(data.sizes[0], cur.font_size + by)));
-document.getElementById("smaller").addEventListener("click", () => step(-1));
-document.getElementById("larger").addEventListener("click", () => step(1));
 document.getElementById("q").addEventListener("input", drawKeys);
-// The app tells the page again when the person's look, or the system's Accessibility options, change.
-addEventListener("desk-look", () => cur && show());
-
-// The setting a reset button is for: its name in the settings, and in the defaults the page is
-// told (settings.rs `page`); the words for the default it goes back to.
-const RESETS = { theme: "theme", transparency: "transparency", ui_font: "ui_font", code_font: "code_font", font_size: "size", updates: "updates",
-  option_meta: "option_meta", ligatures: "ligatures", open_links: "open_links", resume_agents: "resume_agents", command_notice: "command_notice" };
-function defaultLabel(name) {
-  const value = data.defaults[RESETS[name]];
-  if (name === "font_size") return value + " pt";
-  const list = { theme: THEMES, transparency: LEVELS, updates: UPDATES, option_meta: OPTIONS, ligatures: LIGATURES,
-    open_links: LINKS, resume_agents: RESUMES, command_notice: NOTICES }[name];
-  if (list) return list.find(([key]) => key === value)?.[1];
-  return data[name === "ui_font" ? "ui_fonts" : "code_fonts"].find((font) => font.id === value)?.name;
-}
-for (const button of document.querySelectorAll("button[data-reset]")) {
-  const name = button.dataset.reset;
-  button.append(icon(RESET));
-  button.addEventListener("click", () => data && change(name, data.defaults[RESETS[name]]));
-}
-// The rows of choices as `cur` has them, set in place: nothing is made again, so a hover or a
-// focus is not lost, and the transitions play.
-function show() {
-  choices("theme", THEMES, cur.theme);
-  choices("transparency", LEVELS, cur.transparency);
-  // The window's glass is macOS's; and the system's Reduce Transparency wins over this setting.
-  document.getElementById("trow").hidden = !data.glass;
-  const reduced = document.documentElement.hasAttribute("data-reduced");
-  document.getElementById("transparency").disabled = reduced;
-  document.getElementById("tnote").textContent = reduced ? REDUCED : GLASSY;
-  choices("updates", UPDATES, cur.updates);
-  choices("option_meta", OPTIONS, cur.option_meta);
-  choices("ligatures", LIGATURES, cur.ligatures);
-  choices("open_links", LINKS, cur.open_links);
-  choices("resume_agents", RESUMES, cur.resume_agents);
-  choices("command_notice", NOTICES, cur.command_notice);
-  choices("ui_font", fontList(data.ui_fonts), cur.ui_font);
-  choices("code_font", fontList(data.code_fonts), cur.code_font);
-  document.getElementById("size").textContent = cur.font_size + " pt";
-  document.getElementById("smaller").disabled = cur.font_size <= data.sizes[0];
-  document.getElementById("larger").disabled = cur.font_size >= data.sizes[1];
-  for (const button of document.querySelectorAll("button[data-reset]")) {
-    const name = button.dataset.reset;
-    const same = cur[name] === data.defaults[RESETS[name]];
-    button.classList.toggle("gone", same);
-    if (!same) button.title = "Reset to " + defaultLabel(name);
-  }
-}
+addEventListener("desk-look", preferences.paint);
 
 // A chord as the person pressed it, in the settings' words (shortcuts.rs `Chord`): by the key's
 // place, not the character a layout or Option makes of it.
@@ -524,27 +377,7 @@ function drawKeys() {
 
 // The app's update (updates.rs `row`): the build that runs, how far an update is, and the one
 // act it takes now. The answer to a click comes as U again.
-function U(row) {
-  document.getElementById("u-title").textContent = row.title;
-  const says = document.getElementById("u-says");
-  says.textContent = row.says;
-  says.className = row.failed ? "failed" : "";
-  const bar = document.getElementById("u-bar");
-  bar.hidden = row.progress === null;
-  bar.setAttribute("aria-valuenow", row.progress ?? 0);
-  bar.firstElementChild.style.width = (row.progress ?? 0) + "%";
-  const act = document.getElementById("u-act");
-  act.hidden = !row.button;
-  act.textContent = row.button ?? "";
-  act.disabled = row.busy;
-  act.className = row.act === "apply" ? "btn go" : "btn";
-  act.dataset.act = row.act ?? "";
-  const notes = document.getElementById("u-notes");
-  notes.hidden = !row.notes;
-  notes.dataset.version = row.notes ?? "";
-}
-document.getElementById("u-act").addEventListener("click", (event) => post({ update: event.target.dataset.act }));
-document.getElementById("u-notes").addEventListener("click", (event) => post({ update: event.target.dataset.version }));
+function U(row) { preferences.update(row); }
 function T(text, error) {
   const toast = document.getElementById("err");
   toast.textContent = text;
@@ -569,8 +402,7 @@ T.later = () => {
 // it, an error too (the settings are then as they were kept).
 function P(next, error) {
   data = next;
-  cur = { ...data.settings };
-  show();
+  preferences.settings(next);
   drawKeys();
   if (error) T(error, true);
 }

@@ -132,7 +132,7 @@ fn find_is_three_rows_of_the_edit_menu_for_what_can_find() {
         );
         assert!(OF_FIND.contains(&does) && of_find(does) && !of_page(does));
     }
-    // Search Tabs is the side's, not a find in what is shown.
+    // Search Sessions is the side's, not a find in what is shown.
     assert!(!of_find("key find"));
     assert!(groups().contains(&"Edit"));
 }

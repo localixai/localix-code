@@ -124,6 +124,10 @@ person's accent and the system's selection and focus colours, never a site's fix
     kind's line glyph;
   - a tab's close button shows on the one in sight and on the one pointed at;
   - a hairline closes the row; the row is not there when the session has no document;
+  - the side header, centre tabs, and chat tabs share the 32 pt band. A terminal or file
+    starts right under its tabs, without an empty band or a second hairline. A browser's
+    second row holds its toolbar. Chat has only quiet conversation actions in its corner,
+    with no repeated title and no hairline beneath the actions;
   - it lies over the pages and is no titlebar: a press on its empty part moves nothing;
   - a tab dragged along it is a card (`--card`, the inner hairline) that follows the pointer
     within the row; the others slide aside as its middle passes theirs (a fade in place under
@@ -140,7 +144,7 @@ All colours are tokens in `frame.css`, the one sheet every page is dressed in. A
 define colours of its own beyond its `--ground`.
 
 - **Ink** is one ladder from the page's text colour:
-  - `--ink` is 90%, `--ink-2` 68% (60% in dark), `--ink-3` 40%;
+  - `--ink` is 90%, `--ink-2` 82% (74% in dark), `--ink-3` 68% (56% in dark);
   - a step firmer under Increase Contrast.
 
   Text up to 17 pt keeps 4.5:1 against what is behind it; aim for 7:1 for small text.
@@ -193,13 +197,21 @@ define colours of its own beyond its `--ground`.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The strip's buttons
   are 28.
 - **Rows**:
-  - side tab rows are two lines: 44 pt (a 28 pt tile with a 16 pt glyph, a 13/16 name, an
-    11/14 second line, 6 pt above and below), or 32 to 36 pt for a single line;
+  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the
+    agent or what needs attention; it does not repeat the pane kind. Other side rows are
+    44 pt for two lines or 32 to 36 pt for one;
   - menu and suggestion rows 24 pt, with 5 pt padding above and below the list;
   - a row of the side's tree of files is one line, 24 pt: a 16 pt chevron where it is a
     folder, a 16 pt picture, the name; 12 pt further in for each folder it is under. The tree
-    is under the tabs, which then take the height they need and at most half the side's; its
-    head (Files) folds it away. Only the rows in view are drawn, and a folder of more than
+    fills the sidebar body in the Files view, in place of the sessions and their search.
+    Sessions, Files, and Git are equal-width tabs with one keyboard stop. Near the
+    sidebar's minimum width, the longer label gets more room. Git groups changed
+    paths into collapsible folders. It uses the Files view's icons, keeps status at the
+    trailing edge, and opens a read-only diff when a file is selected. The diff aligns before
+    and after in a wide pane and shows one column with two line-number gutters in a narrow
+    one. Only edits carry a status tint, and raw Git headers are not shown. Tab labels
+    do not take a text cursor; only actual text fields do.
+    Settings stays at the bottom in both views. Only the rows in view are drawn, and a folder of more than
     2,000 entries ends in one quiet row that says how many more there are. A name is written
     in the row itself, in a field of the row's height (a new entry's in a row of its own at
     the head of its folder); what the app would not do is one quiet 11/14 line under the
@@ -209,6 +221,27 @@ define colours of its own beyond its `--ground`.
   - a separator is 11 pt tall with a hairline.
 - **The side** is 248 pt by default, 200 to 480 pt when dragged, and never more than half the
   window. Shut, it is a 52 pt rail.
+- **The chat composer** grows above one row of controls: permission mode at the leading
+  edge and Send at the end. The input grows less in a short window, leaving room
+  to read the conversation. The model picker starts in search; looking at another
+  agent's tab never changes the active conversation.
+- The composer sits directly on the window's material with no fill of its own. Its secondary
+  controls are quiet at rest; hover and focus change the field's border. The model picker
+  uses the same quiet, opaque surface as history, usage and setting notices. These
+  surfaces take their tint from the frame, with a hairline and no extra blur. Command
+  and file suggestions scroll inside the composer's own frame on the same glass,
+  separated from the draft by one hairline. Names and descriptions have separate lines.
+  In file suggestions, folders and files have separate glyphs; choosing a folder searches
+  inside it without closing the list.
+  A neutral row and a check mark the model.
+- A failed reply shows its reason and Retry once, in the conversation. Errors from
+  changing a session setting use a bounded notice above the composer without taking focus.
+- Conversation and composer share a reading column. The person's message uses the same
+  corner and edge as the composer, with a faint ink tint rather than a solid card.
+- **The status row** belongs to the chat, not the terminal grid. One button combines the
+  agent's mark, model and reasoning. Next to it, the usage meter opens plan and context
+  details separately. On a narrow pane the second plan window stays in those details.
+  Terminal stays at the trailing edge.
 - **Glyphs** are line pictures on a 16 pt grid: a 1.4 pt stroke with round caps and joins,
   no fill, in the ink of their control. Lines that meet are one path, never one shape laid
   over another: the ink is not opaque, so a shape painted over a second shows a brighter spot

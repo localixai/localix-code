@@ -85,9 +85,10 @@ normal tests in CI.
   another, a tab zoomed on one pane (`layout_zoom.rs`), a project or a tab shown; each change
   with its notices (`Window`, `Workspace`, `Tab`). `desk/layout_agent.rs` is the layout as the
   window tool reaches it: `open` beside a pane, and where `list` says each pane is.
-  `desk/beside.rs` is the place beside a terminal (and `desk/sessions.rs` the session of what
-  is asked from none): what an agent opens from a terminal of the
-  window lands on that terminal's right, the call known by the terminal its program descends
+  `desk/beside.rs` joins panes to a work session, and `desk/sessions.rs` finds a session when
+  no anchor was supplied. `desk/work_surface.rs` puts terminals, pages, and files in the central
+  stack and the agent in the right-hand pane. The layout keeps the session identity apart from
+  the panes. A call from a terminal is known by the terminal its program descends
   from (`terminal/lineage.rs`, the connection's process from `wire/peer.rs`), and the links
   between a pane and its terminal kept while both are open (`docs/windows.md`, Agents).
   It outlives the app, so a project opens again with the same tabs, places and splits.
@@ -172,7 +173,9 @@ normal tests in CI.
   per worker, a worker acts on its own cards, Done is the person's), the person's actions from the
   window (`person.rs`), the board as text for the agent (`text.rs`), where it is kept
   (`store.rs`: the project's row in the desk's database, written out to the project's
-  `.localix/board.json` by `desk/board_file.rs`) and its page (`page.html`, `page.js`), painted whole into a panel. `desk/board.rs` acts on a board's tab (`interact` with an `op`);
+  `.localix/board.json` by `desk/board_file.rs`). The React page (`scripts/ui/board`) takes whole
+  snapshots through `entry.jsx`, draws keyed cards and owns inspector drafts, drag placement
+  and keyboard focus. `desk/board.rs` acts on a board's tab (`interact` with an `op`);
   `desk/board_told.rs` gathers what the person does into one note, told as a comment is. A card the
   person runs by an agent (`desk/board_run.rs`) is handed to its worker and the agent started as a
   terminal of theirs, as "+" starts one.
@@ -208,6 +211,9 @@ normal tests in CI.
   is new, through the feed; `desk/files_ops.rs` does what the person asks of an entry and says
   in the tree what is refused; the side draws them (`browser/tree.rs`, `tree.js`,
   `host_tree.rs`).
+- **`git_diff.rs`, `git_diff/`** read a project-relative Git comparison through a bounded Git
+  subprocess and draw it as a read-only document kind. The desk opens it in the session, and
+  the page receives comparisons as data without access to the checkout.
 - **`editor.rs`, `editor/`** are the editor's page: a vendored editor core and one script a
   language (`vendor/`, built by `scripts/editor` from pinned packages, each run by its SHA-384),
   with the page's own script. A page loads the core and the language of its file, never the
@@ -333,10 +339,16 @@ normal tests in CI.
   (a project's one tab of each kind: its key, its pane, its panel, a thread for what its page
   posts) read that list and name no kind. A new kind is a module that implements `Kind` and one
   line in the list.
-- **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`) whose page is an Agent Client
-  Protocol client (`acp/page.js`). Each open chat has its own `localixd acp` child, started in
-  its project's folder (`acp/pipe.rs`): only JSON crosses, one message a line, and what
-  localixd says reaches the page as data. It knows no window and no desk.
+- **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`), with a React WebView built from
+  `scripts/ui/chat`. `rpc.js` pairs requests with responses; `session.js` owns the session
+  snapshot; `transcript.js` coalesces streaming entries. React draws the keyed transcript,
+  composer and panels. `entry.jsx` alone uses the native page kit. Each tab has its own
+  `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line.
+  Rust embeds the generated bundle by its CSP hash, with no network or Bun at runtime.
+- **`scripts/ui/shells/`** generates the initial markup for the app's remaining WebViews.
+  Strip, Settings, and Store mount React components where those components own the DOM;
+  window gestures, the shortcut recorder, and editor adapters keep their native messages.
+  The frame shares one compiled, prefixed Tailwind stylesheet without a global reset.
 - **`catalog.rs`, `catalog/`** are the Store. `model.rs` is its vocabulary, which names no
   source and no agent (`Listing`, `Recipe`, `Need`, `Plan`). A `Source` (`source.rs`,
   `source/`) reads one place listings come from into batches, resuming from the mark it left;

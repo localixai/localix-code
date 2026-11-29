@@ -1,0 +1,61 @@
+//! The strip WebView's stable mounts for the window, sidebar, and toolbars.
+import React from 'react'
+
+export function Strip() {
+  return <>
+<div id="head" className="tw:relative">
+  <div id="bar">
+    <div id="lead">
+    <nav id="cr" aria-label="Project and work session"></nav>
+    </div>
+    <div id="end">
+    <div className="grp">
+      <button type="button" className="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button>
+      <span className="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0" /></svg><span className="d" hidden></span></span>
+      <button type="button" className="btn plain ico b" id="mo" aria-label="More Window Actions" title="More Window Actions"
+        aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" /></svg></button>
+    </div>
+    </div>
+  </div>
+  <div id="browse">
+    <div id="nav">
+      <span className="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg></span>
+      <span className="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
+      <span className="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10" /></svg></span>
+    </div>
+    <div id="addr"><span id="ai"></span><input id="url" spellCheck={false} autoComplete="off" placeholder="Search or enter website name" /><span id="tn"></span></div>
+    <div id="tools">
+      <span className="s" id="sd" title="Send the comments to the agent"></span>
+      <span className="b" id="fs" title="Set the page size: the window"></span>
+      <span className="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z" /></svg></span>
+    </div>
+  </div>
+  <template id="find-row" />
+  <div id="blank"></div>
+  <div id="offer"><div className="card"><span className="says"></span><button className="take"></button><button className="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></button></div></div>
+  <div id="tabs"></div>
+  <div id="menu"></div>
+  <div id="sug"></div>
+</div>
+<div id="back"></div>
+<div id="side">
+  <div id="sh" className="pane-seam">
+    <div id="side-views" className="tw:min-w-0" />
+    <span className="b" id="sc" title="Hide the sidebar"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10" /></svg></span>
+  </div>
+  <div id="session-view" className="side-body" role="tabpanel" aria-labelledby="ss">
+    <label id="sk"><span id="si"></span><input id="sq" spellCheck={false} autoComplete="off" aria-label="Search sessions" placeholder="Search sessions" /></label>
+    <div id="sl" role="listbox" aria-label="Work Sessions" tabIndex={0}></div>
+  </div>
+  <div id="files-view" className="side-body" role="tabpanel" aria-labelledby="sf">
+    <div id="ft" role="tree" aria-label="Files" tabIndex={0}><div id="fr"></div></div>
+  </div>
+  <div id="git-view" className="side-body" role="tabpanel" aria-labelledby="sv-git" />
+  <div id="side-footer" className="tw:flex tw:items-center"><button type="button" className="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div>
+</div>
+<svg id="fp" aria-hidden="true"></svg>
+<div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0} title="Drag or use arrow keys to resize; Home resets"></div>
+<div id="gh"></div>
+<div id="line" role="separator" aria-orientation="vertical" aria-label="Split width" tabIndex={0} title="Drag or use arrow keys to resize; Home evens the panes"></div>
+  </>
+}

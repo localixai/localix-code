@@ -69,7 +69,15 @@ fn the_toolbar_buttons_are_clicks() {
     // The Event Center's button folds into "»" after history's, and is in its menu first.
     let both = Tool::Events.bit() | held;
     assert_eq!(click("more 700 40 ev hs"), Some(Click::More(700, 40, both)));
-    assert_eq!(Tool::ALL, [Tool::Events, Tool::History]);
+    assert_eq!(
+        Tool::ALL,
+        [Tool::Chat, Tool::Board, Tool::Events, Tool::History]
+    );
+    let workspace = Tool::Chat.bit() | Tool::Board.bit();
+    assert_eq!(
+        click("more 700 40 ch bd"),
+        Some(Click::More(700, 40, workspace))
+    );
     assert_eq!(Tool::Events.label(), "Event Center");
     assert_eq!(
         click("more 700 40 hs xx"),
@@ -177,7 +185,7 @@ fn every_shortcut_is_a_click_the_strip_knows() {
     assert_eq!(click("key tab 3"), Some(Click::Key(Keyed::Tab(3))));
     assert_eq!(click("key tab 9"), None);
     assert_eq!(click("key tab last"), Some(Click::Key(Keyed::LastTab)));
-    // Find in what is shown takes a step; `find` alone is still the side's Search Tabs.
+    // Find in what is shown takes a step; `find` alone is still the side's Search Sessions.
     for (words, step) in [
         ("key find text", Finding::Open),
         ("key find next", Finding::Next),

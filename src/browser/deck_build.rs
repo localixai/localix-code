@@ -142,10 +142,13 @@ impl Deck {
             )?],
             None => vec![],
         };
-        let docs = match &strip {
-            Some(_) => Some(strip_page(&frame.native, look, proxy.clone(), Part::Docs)?),
-            None => None,
+        let row = |chats| {
+            strip
+                .as_ref()
+                .map(|_| strip_page(&frame.native, look, proxy.clone(), Part::Docs(chats)))
+                .transpose()
         };
+        let (docs, chats) = (row(false)?, row(true)?);
         let (side_open, side_width) = {
             let kept = crate::lock(&shared.kept);
             (
@@ -162,6 +165,7 @@ impl Deck {
             nav,
             lines,
             docs,
+            chats,
             stacks: std::sync::Mutex::default(),
             tabs: std::sync::Mutex::default(),
             split: super::super::split::Split::default(),
@@ -171,6 +175,7 @@ impl Deck {
             side_open,
             side_width,
             side_now: if side_open { side_width } else { strip::RAIL },
+            minimum: std::sync::Mutex::new(placement::LEAST),
             pane,
             said: std::sync::Mutex::default(),
             held: super::said::Held::default(),
@@ -206,7 +211,15 @@ pub(super) fn strip_page(
             &format!("<html data-part=\"line\" data-line=\"{at}\""),
             1,
         ),
-        Part::Docs => page.replacen("<html", "<html data-part=\"docs\"", 1),
+        Part::Docs(chats) => page.replacen(
+            "<html",
+            if chats {
+                "<html data-part=\"docs\" data-chats"
+            } else {
+                "<html data-part=\"docs\""
+            },
+            1,
+        ),
     };
     let loaded = proxy.clone();
     let builder = own_page(WebViewBuilder::new())
@@ -243,7 +256,7 @@ fn posted(part: Part, said: String) -> Cmd {
             Some(seek) => Cmd::Seek(seek),
             None => Cmd::NavClicked(said),
         },
-        Part::Docs => Cmd::DocsClicked(said),
+        Part::Docs(chats) => Cmd::DocsClicked(chats, said),
     }
 }
 

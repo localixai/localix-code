@@ -156,7 +156,7 @@ function more(offset, keep) {
     if (offset) {
       rows = rows.concat(found.listings);
       const grid = $("list").querySelector(".grid");
-      if (grid) grid.append(...found.listings.map(card));
+      if (grid) window.storeCards.append(grid, found.listings);
       return;
     }
     rows = found.listings;
@@ -164,36 +164,22 @@ function more(offset, keep) {
     drawFound(keep);
   });
 }
-// Where the Store stands with a listing, in its button's place.
-function stand(listing) {
-  if (listing.busy) return el("span.doing", { role: "progressbar", "aria-label": "Working on " + listing.title }, el("i"));
-  if (listing.update) return el("button.btn", { text: "Update", tabindex: "-1", "data-get": true, "aria-label": "Update " + listing.title });
-  if (listing.has) return el("span.has", null, glyph(G.check), el("span", { text: "Installed" }));
-  return el("button.btn", { text: "Get", tabindex: "-1", "data-get": true, "aria-label": "Get " + listing.title });
-}
-function card(listing) {
-  const mixed = !!typed() || !!within || at === "installed" || at === "updates";
-  const meta = [listing.author, mixed && WHAT[listing.what], listing.category, listing.trust === 2 && "Community"].filter(Boolean).join(" · ");
-  return el("div.card", { role: "option", "aria-selected": String(listing.id === picked), "data-id": listing.id },
-    tile(listing),
-    el("div.w", null,
-      el("div.name", null, el("span", { text: listing.title }), sure(listing.trust)),
-      el("div.u", { text: listing.summary || listing.name }),
-      el("div.m", { text: meta })),
-    stand(listing));
-}
 function head(name, note, ...acts) {
   return el("div.head", null, el("div.w", null, el("h2", { text: name }), note ? el("p", { text: note }) : null),
     acts.some(Boolean) ? el("div.do", null, ...acts) : null);
 }
 function grid(name, listings) {
-  return el("div.grid", { role: "listbox", "aria-label": name }, ...listings.map(card));
+  const node = el("div.grid", { role: "listbox", "aria-label": name });
+  const mixed = !!typed() || !!within || at === "installed" || at === "updates";
+  window.storeCards.mount(node, listings, mixed, picked, letters, hue);
+  return node;
 }
 function put(nodes, keep, redo) {
   back();
   drawn = true;
   again = redo;
   const top = $("list").scrollTop;
+  window.storeCards.clear($("list"));
   $("list").replaceChildren(...nodes.filter(Boolean));
   $("list").scrollTop = keep ? top : 0;
 }
@@ -277,10 +263,8 @@ function drawSources(keep) {
 // The card the keys are at.
 function pick(id) {
   picked = id;
-  for (const item of $("list").querySelectorAll(".card")) {
-    item.setAttribute("aria-selected", String(item.dataset.id === id));
-    if (item.dataset.id === id) item.scrollIntoView({ block: "nearest" });
-  }
+  for (const node of document.querySelectorAll("#list .grid, #one .grid")) window.storeCards.select(node, id);
+  [...$("list").querySelectorAll(".card")].find((item) => item.dataset.id === id)?.scrollIntoView({ block: "nearest" });
 }
 // A listing's own view, in the shelf's place; `get` when it was opened to be installed.
 function open(id, get) {
@@ -309,6 +293,8 @@ function drawOne() {
   $("one").hidden = !one;
   $("list").hidden = !!one;
   back();
+  window.storeCards.clear($("one-body"));
+  if (!one) $("one-body").replaceChildren();
   if (!one) return;
   const l = one.listing;
   const meta = [l.author, WHAT[l.what], l.category].filter(Boolean).join(" · ");
@@ -420,10 +406,8 @@ const TOLD = {
   // One listing stands otherwise: its card is set right where it lies.
   row(now) {
     const listing = rows.find((row) => row.id === now.id) || (one && (one.more || []).find((row) => row.id === now.id));
+    for (const node of document.querySelectorAll("#list .grid, #one .grid")) window.storeCards.patch(node, now);
     if (listing) Object.assign(listing, now);
-    for (const item of document.querySelectorAll("#list .card, #one .card")) {
-      if (item.dataset.id === now.id && listing) item.replaceChild(stand(listing), item.lastChild);
-    }
     // What is installed, or waits to be updated, is another list once the work is done.
     if (!now.busy && (at === "installed" || at === "updates") && !typed() && !within) {
       if (one) stale = true; else load(true);

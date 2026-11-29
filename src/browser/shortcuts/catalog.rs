@@ -32,7 +32,7 @@ pub(super) const fn at(
 
 /// Every shortcut, in the order Settings lists them. The chords follow the system's browsers and
 /// editors, so the hand already knows them.
-const SHORTCUTS: [Shortcut; 32] = [
+const SHORTCUTS: &[Shortcut] = &[
     at(
         "open-folder",
         "Open Folder\u{2026}",
@@ -80,6 +80,13 @@ const SHORTCUTS: [Shortcut; 32] = [
     ),
     at("new-page", "New Page", "Tabs", "cmd+t", "key new page"),
     at(
+        "new-work-session",
+        "New Work Session",
+        "Tabs",
+        "cmd+alt+n",
+        "key new work session",
+    ),
+    at(
         "new-terminal",
         "New Terminal",
         "Tabs",
@@ -87,6 +94,13 @@ const SHORTCUTS: [Shortcut; 32] = [
         "key new terminal",
     ),
     at("board", "Board", "Tabs", "cmd+shift+b", "key new board"),
+    at(
+        "new-chat-pane",
+        "New Chat Pane",
+        "Tabs",
+        "",
+        "key new chat pane",
+    ),
     at("close-tab", "Close Tab", "Tabs", "cmd+w", "key close"),
     at(
         "reopen-tab",
@@ -95,7 +109,13 @@ const SHORTCUTS: [Shortcut; 32] = [
         "cmd+shift+t",
         "key reopen",
     ),
-    at("find-tab", "Search Tabs", "Tabs", "cmd+shift+a", "key find"),
+    at(
+        "find-tab",
+        "Search Sessions",
+        "Tabs",
+        "cmd+shift+a",
+        "key find",
+    ),
     at("split", "Split View", "Tabs", "cmd+shift+\\", "key split"),
     // Find in what is shown (a terminal's output), in the Edit menu where the system keeps it.
     at(

@@ -35,8 +35,31 @@ window.FI = (given) => {
 };
 if (document.documentElement.dataset.part === "side") {
   const ROW = 24, OVER = 8, INDENT = 12;
-  const head = document.getElementById("fh"), box = document.getElementById("ft"), sheet = document.getElementById("fr");
+  const box = document.getElementById("ft"), sheet = document.getElementById("fr");
   const say = (what) => window.ipc.postMessage("tree " + what);
+  let view = "sessions";
+  const checkout = window.mountGit(document.getElementById("git-view"), () => window.ipc.postMessage("git refresh"),
+    (path) => window.ipc.postMessage("git diff " + JSON.stringify(path)),
+    (name) => pictured(name).firstChild?.getAttribute("href") ?? null);
+  picturesCame.push(checkout.repaint);
+  window.GP = checkout.project;
+  window.Git = checkout.tell;
+  function paintView(next) {
+    view = next;
+    document.documentElement.toggleAttribute("data-files", view === "files");
+    document.documentElement.toggleAttribute("data-git", view === "git");
+    showSidebar(view);
+  }
+  function chooseView(next) {
+    paintView(next);
+    checkout.visible(next === "git");
+    say(next === "files" ? "files on" : "files off");
+  }
+  const showSidebar = window.mountSidebarViews(document.getElementById("side-views"), chooseView);
+  window.Sessions = () => {
+    paintView("sessions");
+    checkout.visible(false);
+  };
   // What the page holds: the project's key, the open folders' paths, and each one's entries.
   let model = null;
   // The rows from top to bottom, the path of the one picked, and the rows drawn by their paths.
@@ -49,7 +72,6 @@ if (document.documentElement.dataset.part === "side") {
   const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
   // Folders asked to open whose entries have not come: their disclosure turns at once.
   const opening = new Map();
-  head.querySelector(".ch").append(glyph("down"));
   const settled = (path) => {
     clearTimeout(opening.get(path));
     opening.delete(path);
@@ -224,10 +246,8 @@ if (document.documentElement.dataset.part === "side") {
   });
   // Whether the files show.
   window.FO = (shown) => {
-    document.documentElement.toggleAttribute("data-files", shown);
-    head.setAttribute("aria-expanded", String(shown));
-    titled(head, shown ? "Hide the files" : "Show the files");
-    if (shown) draw();
+    if (view !== "git") paintView(shown ? "files" : "sessions");
+    if (view === "files") draw();
   };
   // The tree as told: whole, or what changed of the one the page holds; none takes it away.
   window.TR = (told) => {
@@ -317,12 +337,6 @@ if (document.documentElement.dataset.part === "side") {
     else if ((at + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (at + 1) * ROW - box.clientHeight;
     draw();
   };
-  head.addEventListener("click", () => say("files"));
-  head.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    say("files");
-  });
   box.addEventListener("scroll", draw, { passive: true });
   new ResizeObserver(draw).observe(box);
   // A click picks an entry and opens or shuts a folder; a double click opens a file.

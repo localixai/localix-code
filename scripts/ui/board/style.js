@@ -1,10 +1,5 @@
-<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha384-{{hash}}'">
-<title>{{title}}</title>
-<style>
+//! The board’s canvas, card and inspector styles use the native frame tokens.
+export default `
 /* The board as the window's own: the system's font and accent, hairlines and capsules as the
    window's strip draws them. The frame's sheet (frame.css) has the ink, fill and accent ladders, the
    radii, the elevations and the easing; what is set here is the board's own: its grounds, its
@@ -12,7 +7,7 @@
    troughs and cards are veils over the material; elsewhere, and where the person reduces
    transparency (the app says so as data-reduced; WebKit has no media query for it), it is solid. */
 :root{
-  --solid:#f5f5f7;--raised:#ffffff;
+  --solid:var(--surface-base);--raised:var(--surface-raised);
   --gray:#8e8e93;--purple:#8e5cd9;--orange:#f08c00;--blue:#0a84ff;--green:#28a745;--red:#e5383b;
   --lift:var(--sh-hair),0 1px 2px rgba(0,0,0,.06);
   --raise:var(--sh-hair),0 2px 4px -1px rgba(0,0,0,.06),0 10px 22px -8px rgba(0,0,0,.22);
@@ -20,7 +15,6 @@
   --ground:var(--solid);
 }
 @media (prefers-color-scheme: dark){:root{
-  --solid:#1c1c1e;--raised:#2c2c2f;
   --purple:#bf8cff;--orange:#ff9f0a;--blue:#409cff;--green:#32d74b;--red:#ff5d55;
   --lift:var(--sh-hair),0 1px 2px rgba(0,0,0,.3);
   --raise:var(--sh-hair),0 2px 4px -1px rgba(0,0,0,.3),0 12px 26px -8px rgba(0,0,0,.6);
@@ -36,6 +30,7 @@ html[data-reduced]{background:var(--solid)!important;--raised:#fff}
 *{box-sizing:border-box}
 body{margin:0;height:100vh;display:flex;flex-direction:column;color:var(--fg);font:13px/16px var(--ui-font,var(--ui-sys));
   -webkit-font-smoothing:antialiased;cursor:default;user-select:none;-webkit-user-select:none;overflow:hidden}
+#board,.board-view{display:flex;flex:1;flex-direction:column;min-height:0}
 button,input,textarea{font:inherit;color:inherit}
 /* The arrow over what can be pressed, as the system's own; the caret where words are typed. */
 input,textarea,label.new{cursor:text}
@@ -45,7 +40,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:
 .card:focus-visible:not(.sel){box-shadow:var(--raise)}
 
 /* The bar: how far the board is, its name, and a field that adds a card to Backlog. */
-.bar{flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px}
+.bar{gap:8px;padding:12px 16px}
 .bar h1{margin:0;font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ring{flex:none}
 .ring circle{fill:none;stroke-width:2.2}
@@ -63,7 +58,7 @@ kbd{font:500 10px/13px var(--ui-font,var(--ui-sys));color:var(--ink-2);padding:3
 /* The columns: troughs side by side, cards lifted on them; a folded one is a slim rail. */
 main{flex:1;min-height:0;display:flex;gap:10px;padding:0 12px 12px;overflow-x:auto}
 /* With a card open, the board makes room for it rather than going under it. */
-body.inspecting main,body.inspecting .bar{margin-right:min(348px,calc(100vw - 260px))}
+.board-view.inspecting main,.board-view.inspecting .bar{margin-right:min(348px,calc(100vw - 260px))}
 .lane{flex:1 1 0;min-width:196px;display:flex;flex-direction:column;min-height:0;border-radius:var(--r-4);background:var(--ov-1);
   transition:background var(--t-out)}
 .lane.over{background:var(--acc-1);box-shadow:inset 0 0 0 1px var(--acc-3);transition:none}
@@ -193,7 +188,7 @@ aside .body>*{flex:none}
 aside .title{font-size:15px;font-weight:600;padding:6px 8px;margin:0 -8px;width:calc(100% + 16px);line-height:20px;overflow:hidden;background:transparent;box-shadow:none}
 aside .title:hover{background:var(--ov-1)}
 aside .title:focus{background:var(--raised)}
-.sec>label{display:block;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
+.sec>.section-label{display:block;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
 .box{border-radius:var(--r-3);padding:8px 10px;background:var(--ov-1);overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .box.blocked{background:color-mix(in srgb,var(--red) 12%,transparent)}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -211,23 +206,8 @@ aside .title:focus{background:var(--raised)}
 @media (prefers-reduced-motion:reduce){
   @keyframes rise{from{opacity:0}}
 }
-.card.fresh{animation:rise var(--t-move) var(--spring)}
 
 #toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);opacity:0;visibility:hidden;z-index:9;max-width:80vw;
   padding:8px 14px;border-radius:var(--r-4);background:var(--solid);box-shadow:var(--sh-pop);transition:opacity var(--t-out),visibility 0s var(--t-out)}
 #toast.on{opacity:1;visibility:visible;transition:opacity var(--t-in)}
-</style>
-</head>
-<body>
-<div class="bar">
-  <svg class="ring" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle class="track" cx="9" cy="9" r="7"/><circle class="fill" id="ring" cx="9" cy="9" r="7" stroke-dasharray="43.98" stroke-dashoffset="43.98" transform="rotate(-90 9 9)"/></svg>
-  <h1 id="h">Board</h1>
-  <span class="count" id="sub"></span>
-  <label class="new"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 2v8M2 6h8"/></svg><input id="add" data-keep="add" aria-label="New card in Backlog" placeholder="New card in Backlog"><kbd>N</kbd></label>
-</div>
-<main id="lanes"></main>
-<aside id="card" aria-hidden="true"></aside>
-<div id="toast" role="alert"></div>
-<script>{{script}}</script>
-</body>
-</html>
+`

@@ -102,7 +102,7 @@ pub(in super::super) enum Cmd {
     /// toolbar's.
     NavClicked(String),
     /// The person clicked in the documents' row: said as the strip says it, its points the row's.
-    DocsClicked(String),
+    DocsClicked(bool, String),
     /// A step of the toolbar's find row in the page shown (deck_find.rs).
     Seek(Seek),
     /// What a page found for its tab's find row.
@@ -121,6 +121,8 @@ pub(in super::super) enum Cmd {
     /// News of a project's tree of files (its key): the call that draws it in a side that
     /// shows that tree.
     Tree(String, String),
+    /// The result of an explicit, read-only Git refresh.
+    Git(String, Option<super::events::git::Status>),
     /// The app opened window `i64` (`Browser::new_window`): the window in use from now on, its
     /// deck made with the first tab it is given.
     NewWindow(i64),
@@ -210,7 +212,9 @@ impl Cmd {
             Cmd::Found(found) => web(found.tab),
             Cmd::Act(Click::Show(key) | Click::Close(key), _) => Route::Pane(key.name()),
             Cmd::Pressed(window, ..) => Route::Pressed(*window),
-            Cmd::Strip | Cmd::Arranged(..) | Cmd::Tree(..) | Cmd::Restyle => Route::All,
+            Cmd::Strip | Cmd::Arranged(..) | Cmd::Tree(..) | Cmd::Git(..) | Cmd::Restyle => {
+                Route::All
+            }
             Cmd::Eval { .. }
             | Cmd::Navigate { .. }
             | Cmd::Frame(..)
@@ -223,7 +227,7 @@ impl Cmd {
             | Cmd::Clicked(_)
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
-            | Cmd::DocsClicked(_)
+            | Cmd::DocsClicked(..)
             | Cmd::Seek(_)
             | Cmd::Noted(_)
             | Cmd::Go(_)
@@ -253,7 +257,7 @@ impl Cmd {
             | Cmd::Clicked(_)
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
-            | Cmd::DocsClicked(_)
+            | Cmd::DocsClicked(..)
             | Cmd::Close
             | Cmd::NewTab { .. }
             | Cmd::Adopt
@@ -275,6 +279,7 @@ impl Cmd {
             | Cmd::Unanswered(..)
             | Cmd::Restyle
             | Cmd::Tree(..)
+            | Cmd::Git(..)
             | Cmd::Noted(_)
             | Cmd::Seek(_)
             | Cmd::Found(_)

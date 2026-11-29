@@ -48,6 +48,29 @@ fn person(mine: &Caller) -> Call<'_> {
 }
 
 #[test]
+fn new_terminal_and_new_work_session_put_real_terminals_in_different_places() {
+    use crate::browser::Asked;
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let (desk, scratch) = (desk_on(store), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    let call = person(&mine);
+    let group = crate::projects::key(call.project.id);
+    desk.person_does(&call, &group, &Asked::WorkSession)
+        .unwrap();
+    desk.person_does(&call, &group, &Asked::Terminal(None))
+        .unwrap();
+    desk.person_does(&call, &group, &Asked::WorkSession)
+        .unwrap();
+    let first = tab_of(&desk, "t1");
+    let second = tab_of(&desk, "t3");
+    assert_eq!(keys(&desk, &first.tree.stacked()), ["t1", "t2"]);
+    assert_eq!(keys(&desk, &first.tree.visible()), ["t2"]);
+    assert_eq!(keys(&desk, &second.tree.visible()), ["t3"]);
+    assert!(first.work && second.work && first.id != second.id);
+    desk.shutdown();
+}
+
+#[test]
 fn a_new_terminal_beside_one_opens_in_its_folder_and_takes_the_keys() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
     let (desk, scratch) = (desk_on(store), Scratch::new());

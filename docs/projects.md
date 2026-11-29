@@ -89,7 +89,7 @@ change_events, change_cursors                          -- the feed, as now
 - **Switcher** in the bar, left of the address: the project's name and a chevron. Its menu: recent
   projects (a dot where an agent works or something waits for the person), Open Folder… (⌘O),
   Close Project. Switch with ⌃⌘P; the row of project pills under the bar goes.
-- **Scope**: the side and the tab row list the shown project's tabs; ⌘1…⌘9, Search Tabs, the
+- **Scope**: the side and the tab row list the shown project's tabs; ⌘1…⌘9, Search Sessions, the
   history menu, the address field's suggestions and New Terminal/Agent ("+", in the project's
   folder) are the project's. The Event Center shows every project's events, each named by its
   project.

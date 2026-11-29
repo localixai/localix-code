@@ -10,7 +10,7 @@ use super::super::strip::Key;
 use super::super::{Drawn, Side};
 use super::Deck;
 use crate::layout::Tree;
-use crate::layout::geometry::{self, Laid, Rect};
+use crate::layout::geometry::{Laid, Rect};
 
 /// Where a carried tab lands: the tree it makes of the tab shown, and the split the layout is
 /// told (the pane it goes beside, and on which side of it).
@@ -74,7 +74,7 @@ impl Deck {
     pub(in super::super) fn plan(&self, key: Key, beside: Key, side: Side) -> Option<Plan> {
         let landed = self.landed(key, (beside, side), self.split.own.as_ref())?;
         let tree = landed.tree.named(&|pane: &String| Key::parse(pane))?;
-        let laid = geometry::lay(&tree, self.pages_rect(), split::SPACING);
+        let laid = split::lay(&tree, self.pages_rect());
         Some(Plan { landed, laid })
     }
 
@@ -182,9 +182,9 @@ impl Deck {
             share: split::share_at(&tree, &divider.path, divider.at)?,
             grabbed: None,
         });
-        let start = from(&held, &tree);
         let (across, children) = tree.branch(&divider.path)?;
         let (low, high) = split::bounds(children, across, divider.at, divider.room);
+        let start = from(&held, &tree).clamp(low, high);
         held.share = (start + moved / divider.room.max(1.0)).clamp(low, high);
         held.grabbed = Some(start);
         Some(held)

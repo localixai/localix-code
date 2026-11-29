@@ -16,11 +16,11 @@ fn the_page_runs_its_one_script_by_its_hash_and_its_title_is_text() {
     assert!(!page.contains("{{"), "every place is filled");
     assert!(!SCRIPT.to_ascii_lowercase().contains("</script"));
     assert!(
-        !SCRIPT.contains("innerHTML"),
+        !include_str!("page.js").contains("innerHTML"),
         "what a listing says is set as text"
     );
     assert!(
-        !SCRIPT.contains("href"),
+        !include_str!("page.js").contains("href"),
         "an address is opened by the app, never by the page"
     );
 }

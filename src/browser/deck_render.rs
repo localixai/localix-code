@@ -146,12 +146,23 @@ impl Deck {
             (Part::Strip, Some(strip)),
             (Part::Side, self.side.as_ref()),
             (Part::Nav, self.nav.as_ref()),
-            (Part::Docs, self.docs.as_ref()),
+            (Part::Docs(false), self.docs.as_ref()),
+            (Part::Docs(true), self.chats.as_ref()),
         ];
         for (part, view) in parts {
             let Some(view) = view else { continue };
             self.say((part, view), "split", &split);
-            self.say((part, view), "drawn", &drawn);
+            if part == Part::Nav
+                && let Some(browser) = self.visible_browser().filter(|key| *key != shown)
+            {
+                self.say(
+                    (part, view),
+                    "drawn",
+                    &strip::script(&items, browser, side, &projects),
+                );
+            } else {
+                self.say((part, view), "drawn", &drawn);
+            }
         }
         self.tell_docs();
         self.tell_frame();
@@ -159,7 +170,7 @@ impl Deck {
         self.tell_menus(strip, shared);
         self.tell_dialog(strip);
         let framed = (self.web.as_ref())
-            .filter(|_| self.shown == Shown::Web)
+            .filter(|_| self.visible_browser().is_some())
             .and_then(|web| web.frame(None));
         // The page's size, comments and whose turn it is: the browser's toolbar's.
         let Some(nav) = &self.nav else {
@@ -201,6 +212,8 @@ impl Deck {
         let zoomed: std::collections::HashMap<String, usize> = (arranged.values())
             .flat_map(|arranged| session::zoomed(arranged, shown))
             .collect();
+        let work: std::collections::HashMap<&str, i64> =
+            arranged.values().flat_map(session::work_rows).collect();
         (listed.into_iter())
             .filter_map(|tab| {
                 // A document just opened is in no tab of the layout yet: it is no row meanwhile.
@@ -209,6 +222,7 @@ impl Deck {
                     .or_else(|| session::stands_for(arranged.get(&tab.group), &tab.id, shown));
                 Some(Item {
                     key: Key::parse(&tab.id)?,
+                    work: work.get(tab.id.as_str()).copied(),
                     title: tab.title,
                     detail: tab.detail,
                     agent: shared.offers.agent(&tab.id),
@@ -265,7 +279,8 @@ impl Deck {
             (Part::Strip, self.strip.as_ref()),
             (Part::Side, self.side.as_ref()),
             (Part::Nav, self.nav.as_ref()),
-            (Part::Docs, self.docs.as_ref()),
+            (Part::Docs(false), self.docs.as_ref()),
+            (Part::Docs(true), self.chats.as_ref()),
         ];
         for (part, view) in views {
             if let Some(view) = view {

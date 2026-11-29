@@ -45,7 +45,7 @@ impl Desk {
             window: Some(window),
             ..*call
         };
-        self.person_terminal(&call, group, "")
+        self.work_terminal(&call, group, "", true)
     }
 
     /// The app starts with one window: the tabs other windows had when it quit are gathered into

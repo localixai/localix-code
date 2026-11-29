@@ -51,6 +51,11 @@ impl Deck {
         let loads = LOADS.load(std::sync::atomic::Ordering::SeqCst);
         let mut trees = crate::lock(&shared.trees);
         let mut told = trees.told(window).clone();
+        // Both Files and Git use the same pictures, even if Files was never opened.
+        if self.side_open && told.pictures != Some(loads) {
+            let _ = side.evaluate_script(file_icons::script());
+            told.pictures = Some(loads);
+        }
         let Some(project) = sight else {
             if told.tree.take().is_some() {
                 let _ = side.evaluate_script(tree::NONE);
@@ -58,10 +63,6 @@ impl Deck {
             *trees.told(window) = told;
             return;
         };
-        if told.pictures != Some(loads) {
-            let _ = side.evaluate_script(file_icons::script());
-            told.pictures = Some(loads);
-        }
         let now = Some((project.clone(), loads));
         if told.tree == now {
             if let Some((of, script)) = news

@@ -32,7 +32,7 @@ body{margin:0;display:flex;flex-direction:column;color:var(--fg);font:13px/16px 
 #bar button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 /* The file's place: its text, or the document drawn from it, and over their corner the one
    button that turns between them. */
-#w{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+#w{flex:1;min-height:0;display:flex;flex-direction:column}
 #e{flex:1;min-height:0}
 /* An icon button, as the Store's: a line glyph alone, quiet until pointed at. It stands in the
    margin the text and the document both leave it, never over a line. */
@@ -99,12 +99,7 @@ html[data-inactive] #e .cm-focused>.cm-scroller>.cm-selectionLayer .cm-selection
 </style>
 </head>
 <body>
-<div id="bar" role="status" hidden><span id="said"></span></div>
-<div id="w">
-<div id="e"></div>
-<div id="p" tabindex="-1" hidden></div>
-<button id="mode" class="ico" type="button" hidden><svg class="to-edit" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-2.8L11 2.9a1.5 1.5 0 0 1 2.1 2.1L5.8 12.3 3 13zM9.8 4.1l2.1 2.1"/></svg><svg class="to-read" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button>
-</div>
+<div id="bar" role="status" hidden=""><span id="said"></span></div><div id="w" class="tw:relative"><div id="e"></div><div id="p" tabindex="-1" hidden=""></div><button id="mode" class="ico" type="button" hidden=""><svg class="to-edit" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-2.8L11 2.9a1.5 1.5 0 0 1 2.1 2.1L5.8 12.3 3 13zM9.8 4.1l2.1 2.1"></path></svg><svg class="to-read" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"></path></svg></button></div>
 {{vendored}}<script>{{glue}}</script>
 </body>
 </html>

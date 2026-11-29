@@ -13,6 +13,7 @@ fn listed(marks: Marks) -> String {
         agent: Some("claude"),
         marks,
         of: None,
+        work: None,
     }];
     script(&items, Key::Web(1), Some(true), &none())
 }

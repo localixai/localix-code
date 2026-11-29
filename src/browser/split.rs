@@ -4,13 +4,16 @@
 //! (`Own`), a divider held or let go of (`Held`), and the pane they put the keys in (`focus`).
 //! Each waits for the layout and goes once it has heard; none is a tree of the window's own.
 
+use super::strip::Key;
 use super::{Arranged, Arranging, Drawn};
-use crate::layout::geometry::Spacing;
+use crate::layout::geometry::{self, Laid, Rect, Spacing};
 
 /// The space between two panes, in points: the window's glass, as a line.
 pub(super) const GAP: f64 = 1.0;
 /// The least a pane keeps, in points, however a divider is dragged or the window sized.
 pub(super) const LEAST_POINTS: f64 = 190.0;
+/// At this width a chat keeps its model, reasoning, permissions and Send in view.
+const CHAT_LEAST: f64 = 320.0;
 /// How wide a divider is to take hold of, in points: the drawn point and four either side.
 pub(super) const LINE: f64 = 9.0;
 /// How the window lays a tab's tree out.
@@ -18,6 +21,26 @@ pub(super) const SPACING: Spacing = Spacing {
     gap: GAP,
     least: LEAST_POINTS,
 };
+
+pub(super) fn least(key: Key, across: bool) -> f64 {
+    if across && super::session::chat(key) {
+        CHAT_LEAST
+    } else {
+        LEAST_POINTS
+    }
+}
+
+fn named_least(name: &str, across: bool) -> f64 {
+    Key::parse(name).map_or(LEAST_POINTS, |key| least(key, across))
+}
+
+pub(super) fn width(tree: &Drawn) -> f64 {
+    geometry::need(tree, true, GAP, &|key, across| named_least(key, across))
+}
+
+pub(super) fn lay(tree: &crate::layout::Tree<Key>, area: Rect) -> Laid<Key> {
+    geometry::lay_with(tree, area, GAP, |key, across| least(*key, across))
+}
 
 /// What the person made of a tab before the layout heard of it: the tree they made (a pane
 /// alone: the tab made whole), and the panes the layout drew of it then (`base`), so a tell
@@ -207,8 +230,9 @@ pub(super) fn bounds(
     room: f64,
 ) -> (f64, f64) {
     let least = |child: &crate::layout::Share<String>| {
-        let span = child.tree.span(across) as f64;
-        let need = span * LEAST_POINTS + (span - 1.0) * GAP;
+        let need = geometry::need(&child.tree, across, GAP, &|key, across| {
+            named_least(key, across)
+        });
         (need / room.max(1.0)).max(crate::layout::LEAST)
     };
     let (before, after) = children.split_at(at.min(children.len()));

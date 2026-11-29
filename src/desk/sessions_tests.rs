@@ -107,3 +107,76 @@ fn documents_alone_are_one_tab_while_their_project_has_no_session() {
     assert_eq!(tabs[0].tree.stacked(), [page, file]);
     desk.shutdown();
 }
+
+#[test]
+fn work_tabs_keep_centre_selection_and_the_agent_on_the_right_after_a_terminal_closes() {
+    use super::super::beside::Beside;
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let (desk, scratch) = (desk_on(Arc::clone(&store)), Scratch::new());
+    let project = desk.project(scratch.path()).unwrap().id;
+    let [first, second, file, chat, another_chat, independent] = [
+        Kind::Terminal,
+        Kind::Terminal,
+        Kind::File,
+        Kind::Made("chat"),
+        Kind::Made("chat"),
+        Kind::Terminal,
+    ]
+    .map(|kind| pane(&desk, project, kind));
+    let (work, other) = desk
+        .feed
+        .write(|write| {
+            let place = (project, None);
+            Desk::place_work(write, first, place, 1)?;
+            Desk::place_work(write, independent, place, 1)?;
+            for row in [second, file, chat, another_chat] {
+                assert!(
+                    Desk::place_beside(
+                        write,
+                        row,
+                        Beside {
+                            anchor: first,
+                            person: true
+                        },
+                        2
+                    )?
+                    .is_some()
+                );
+            }
+            Ok((
+                layout::tab_of(write.tx(), first)?.unwrap(),
+                layout::tab_of(write.tx(), independent)?.unwrap(),
+            ))
+        })
+        .unwrap();
+    let read = |id| store.read(|db| Ok(layout::tab(db, id)?.unwrap())).unwrap();
+    assert_ne!(work, other);
+    assert!(read(work).work);
+    assert_eq!(read(work).tree.stacked(), [first, second, file]);
+    assert_eq!(read(work).tree.visible(), [file, another_chat]);
+    assert!(read(work).tree.holds(&chat));
+    assert_eq!(read(other).tree.visible(), [independent]);
+    desk.show_pane(second).unwrap();
+    desk.show_pane(chat).unwrap();
+    assert_eq!(read(work).tree.visible(), [second, chat]);
+    desk.show_pane(file).unwrap();
+    desk.show_pane(another_chat).unwrap();
+    assert_eq!(read(work).tree.visible(), [file, another_chat]);
+    assert!(desk.documents_of("t1", first).is_empty());
+    desk.feed
+        .write(|write| {
+            Desk::unplace_pane(write, first, 3)?;
+            Desk::unplace_pane(write, second, 3)
+        })
+        .unwrap();
+    assert!(read(work).work);
+    assert_eq!(read(work).tree.visible(), [file, another_chat]);
+    desk.sessions_shaped();
+    assert_eq!(read(work).tree.visible(), [file, another_chat]);
+    desk.feed
+        .write(|write| Desk::unplace_pane(write, another_chat, 4))
+        .unwrap();
+    assert_eq!(read(work).tree.visible(), [file, chat]);
+    assert_eq!(read(other).tree.visible(), [independent]);
+    desk.shutdown();
+}

@@ -83,9 +83,9 @@ use serde::{Deserialize, Serialize};
 
 pub use agents::{
     Launch as AgentLaunch, Resumed as AgentResumed, commands_path, continued as agent_continued,
-    known as installed_agents, launch as agent_launch, names_session as agent_names_session,
-    pinned as agent_pinned, resumed as agent_resumed, runs as agent_runs,
-    started_on as agent_started_on,
+    fresh_commands_path, known as installed_agents, launch as agent_launch,
+    names_session as agent_names_session, pinned as agent_pinned, resumed as agent_resumed,
+    runs as agent_runs, started_on as agent_started_on,
 };
 pub use capture::{Clip, Shot};
 pub use guard::{drawn, loadable};

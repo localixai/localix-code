@@ -124,18 +124,29 @@ impl<P: PartialEq> Laid<P> {
 
 /// Tree `tree` laid over `area`.
 pub fn lay<P: Clone + PartialEq>(tree: &Tree<P>, area: Rect, spacing: Spacing) -> Laid<P> {
+    lay_with(tree, area, spacing.gap, |_, _| spacing.least)
+}
+
+/// Lay out panes with a minimum that depends on the pane and the direction of the split.
+pub fn lay_with<P: Clone + PartialEq>(
+    tree: &Tree<P>,
+    area: Rect,
+    gap: f64,
+    least: impl Fn(&P, bool) -> f64,
+) -> Laid<P> {
     let mut laid = Laid {
         panes: vec![],
         dividers: vec![],
     };
-    lay_into(tree, area, spacing, &mut vec![], &mut laid);
+    lay_into(tree, area, gap, &least, &mut vec![], &mut laid);
     laid
 }
 
 fn lay_into<P: Clone + PartialEq>(
     tree: &Tree<P>,
     area: Rect,
-    spacing: Spacing,
+    gap: f64,
+    least: &impl Fn(&P, bool) -> f64,
     path: &mut Vec<usize>,
     laid: &mut Laid<P>,
 ) {
@@ -144,22 +155,42 @@ fn lay_into<P: Clone + PartialEq>(
             laid.panes.push((pane.clone(), area));
         }
         Tree::Branch { across, children } => {
-            let room = room_of(area, *across, children.len(), spacing.gap);
-            let parts = parts(children, area, *across, spacing);
+            let room = room_of(area, *across, children.len(), gap);
+            let parts = parts(children, area, *across, gap, least);
             for (at, (child, rect)) in children.iter().zip(parts).enumerate() {
                 if at > 0 {
-                    let start = rect.start(*across) - spacing.gap;
+                    let start = rect.start(*across) - gap;
                     laid.dividers.push(Divider {
                         path: path.clone(),
                         at,
                         across: *across,
-                        rect: area.along(*across, start, spacing.gap),
+                        rect: area.along(*across, start, gap),
                         room,
                     });
                 }
                 path.push(at);
-                lay_into(&child.tree, rect, spacing, path, laid);
+                lay_into(&child.tree, rect, gap, least, path, laid);
                 path.pop();
+            }
+        }
+    }
+}
+
+/// Space a tree needs: siblings add along their split and share the longest across it.
+pub fn need<P>(tree: &Tree<P>, across: bool, gap: f64, least: &impl Fn(&P, bool) -> f64) -> f64 {
+    match tree {
+        Tree::Leaf { pane } | Tree::Stack { shown: pane, .. } => least(pane, across),
+        Tree::Branch {
+            across: way,
+            children,
+        } => {
+            let sizes = children
+                .iter()
+                .map(|child| need(&child.tree, across, gap, least));
+            if across == *way {
+                sizes.sum::<f64>() + gap * children.len().saturating_sub(1) as f64
+            } else {
+                sizes.fold(0.0, f64::max)
             }
         }
     }
@@ -178,14 +209,12 @@ fn parts<P: Clone + PartialEq>(
     children: &[Share<P>],
     area: Rect,
     across: bool,
-    spacing: Spacing,
+    gap: f64,
+    least: &impl Fn(&P, bool) -> f64,
 ) -> Vec<Rect> {
-    let room = room_of(area, across, children.len(), spacing.gap);
+    let room = room_of(area, across, children.len(), gap);
     let needs: Vec<f64> = (children.iter())
-        .map(|child| {
-            let span = child.tree.span(across) as f64;
-            span * spacing.least + (span - 1.0) * spacing.gap
-        })
+        .map(|child| need(&child.tree, across, gap, least))
         .collect();
     let shares: Vec<f64> = children.iter().map(|child| child.share).collect();
     let shares = held(&shares, &needs, room);
@@ -199,7 +228,7 @@ fn parts<P: Clone + PartialEq>(
         } else {
             (room * sum).round().clamp(from, room)
         };
-        let start = area.start(across) + from + spacing.gap * at as f64;
+        let start = area.start(across) + from + gap * at as f64;
         out.push(area.along(across, start, end - from));
         from = end;
     }

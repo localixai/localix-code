@@ -21,6 +21,8 @@ pub(super) type Rgb = [u8; 3];
 
 /// The stylesheet a panel's page is dressed in: its ground, painted once, for each look.
 pub(super) const CSS: &str = include_str!("frame.css");
+/// Compiled, namespaced utilities for the app's own WebViews. No reset is applied.
+const UTILITIES: &str = include_str!("utilities.css");
 /// The system's grounds, when a page has none of its own.
 #[cfg(any(target_os = "macos", test))]
 pub(super) const DARK: Rgb = [0x07, 0x07, 0x07];
@@ -175,7 +177,12 @@ pub(super) fn dress(page: &str, look: Look) -> String {
 
 /// `dress`, with whether transparency is reduced given.
 fn dressed_as(page: &str, look: Look, reduced: bool) -> String {
-    let page = page.replacen("<head>", &format!("<head><style>{CSS}</style>"), 1);
+    let (tabs, tools) = (super::strip::DOCS, super::strip::NAV);
+    let page = page.replacen(
+        "<head>",
+        &format!("<head><style>{CSS}{UTILITIES}:root{{--pane-tabs:{tabs}px;--pane-tools:{tools}px}}</style>"),
+        1,
+    );
     let page = match look {
         Look::Glass => page.replacen("<html", "<html data-glass", 1),
         Look::Opaque | Look::Hidden => page,

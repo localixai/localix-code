@@ -21,18 +21,30 @@ function rowInView(row, item) {
 // moves it as it is. As the row is laid out or its room changes, it stands where `left` says
 // (a row drawn again keeps its place) and what `lit` selects stays in view.
 function across(row, lit, left) {
+  observeAcross(row, lit, left);
+  return row;
+}
+// A component can stop observing the row when it takes the row away.
+function observeAcross(row, lit, left = 0) {
   row.classList.add("across");
-  row.addEventListener("wheel", (event) => {
+  const wheel = (event) => {
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || row.scrollWidth <= row.clientWidth) return;
     row.scrollLeft += event.deltaY;
     event.preventDefault();
-  }, { passive: false });
-  row.addEventListener("scroll", () => rowEdges(row), { passive: true });
-  new ResizeObserver(() => {
+  };
+  const scroll = () => rowEdges(row);
+  row.addEventListener("wheel", wheel, { passive: false });
+  row.addEventListener("scroll", scroll, { passive: true });
+  const observer = new ResizeObserver(() => {
     if (left) row.scrollLeft = left;
     left = 0;
     if (lit) rowInView(row, row.querySelector(lit));
     rowEdges(row);
-  }).observe(row);
-  return row;
+  });
+  observer.observe(row);
+  return () => {
+    observer.disconnect();
+    row.removeEventListener("wheel", wheel);
+    row.removeEventListener("scroll", scroll);
+  };
 }

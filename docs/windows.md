@@ -21,11 +21,29 @@ app
                                  program, its title, its agent; the key agents use (w1, t2, b1, f1)
 ```
 
-In short: project → session → its files and pages. A **session** is a terminal's tab: the
-terminal (or several, split in the tab), and on their right the documents (files, pages and
-chats)
-opened in them, one stack for the tab. Each session keeps its own, and another session never
-shows them.
+In short: project → work session → its panes. The title bar's **Create** menu starts
+**New Work Session** (⌥⌘N) with a shell and a chat, or adds a terminal, page, or agent
+terminal to the current session. Terminals and files start directly below the row; only a
+browser page has an address bar there. **Chat** (⇧⌘K) opens or focuses the current session's
+chat; **Tabs → New Chat Pane** opens an additional pane. The plus in the chat itself starts
+a fresh conversation in place, and its clock opens project chat history. The chat and centre
+switch independently, with an adjustable divider between them. Switching work sessions restores the pane
+last in focus; closing one central tab leaves the rest of the work session open. The outer
+tab's close button closes the whole session. Explicit layouts saved before work sessions
+remain as they were until the new placement controls are used.
+
+**Git** in the sidebar reads the current branch and changed entries when opened. Select a
+changed file to open a read-only unified diff in the current session, with staged and
+working tree changes shown separately. The list remains in the sidebar. The
+chat footer shows the agent's icon and reported usage windows with reset times; **Terminal** focuses a shell
+in that same session, or adds one if it has none.
+
+The expanded sidebar shows **Sessions**, **Files**, or **Git** without changing the workspace in
+view. **Search Sessions** (⇧⌘A) opens the sidebar and puts the keyboard in the sessions'
+search field, even from Files. Collapsing the sidebar keeps the session rail.
+As the window narrows beside a chat, the sidebar gives space to the panes and becomes the
+rail when the full sidebar no longer fits. It widens again without changing the saved
+sidebar preference. The window and divider keep a readable chat width.
 
 - A **window** shows one workspace at a time: the project shown. Switching the project shows
   another workspace of the same window; the others keep their tabs out of sight.
@@ -417,7 +435,11 @@ a pane or beside a tab that holds no document, the board (a tab of its own), and
 would leave a child of a branch under a tenth of it. An agent gets no resize, no equalize and no
 way between panes: those are the person's.
 
-### A session and its documents
+### Existing terminal layouts and their documents
+
+The compatibility rules below describe saved layouts that have not yet been moved to the
+work-session arrangement described above. The open and close rules for an individual pane
+still apply to requests by pane ID.
 
 A call that comes from a terminal of the window is known by it: the server reads the process at
 the other end of the connection (`wire/peer.rs`), and the desk finds the terminal whose program

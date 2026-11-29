@@ -1,0 +1,10 @@
+/* Keep the native frame's tokens and resets. Tailwind supplies scoped utility classes. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
+@source "./";
+@theme inline {
+  --color-frame-ink: var(--ink);
+  --color-frame-muted: var(--ink-2);
+  --radius-frame: var(--r-2);
+}

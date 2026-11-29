@@ -181,7 +181,7 @@ fn drawn(branch: &Branch) -> Value {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Said<'a> {
     /// The tree is shown, or put away.
-    Files,
+    Files(bool),
     /// A folder opened or shut, by its path.
     Open(&'a str),
     Shut(&'a str),
@@ -201,7 +201,7 @@ pub(super) enum Said<'a> {
     Drop(u32, u32, &'a str),
 }
 
-/// A message of the side's tree: `tree files`, `tree open src/ui`, `tree shut src`, `tree act
+/// A message of the side's tree: `tree files on`, `tree open src/ui`, `tree shut src`, `tree act
 /// src/main.rs`, `tree menu 40 212 src/main.rs`, `tree trash src/old.rs`, `tree drop 640 212
 /// src/main.rs`; and, a line break between a path and the name that follows it (no name holds
 /// one), `tree make file src⏎new.rs`, `tree name src/a.rs⏎b.rs`, `tree move src/a.rs⏎docs`.
@@ -210,7 +210,11 @@ pub(super) fn said(body: &str) -> Option<Said<'_>> {
     let rest = body.strip_prefix("tree ")?;
     let (verb, rest) = rest.split_once(' ').unwrap_or((rest, ""));
     match verb {
-        "files" if rest.is_empty() => Some(Said::Files),
+        "files" => match rest {
+            "on" => Some(Said::Files(true)),
+            "off" => Some(Said::Files(false)),
+            _ => None,
+        },
         "open" if !rest.is_empty() => Some(Said::Open(rest)),
         "shut" if !rest.is_empty() => Some(Said::Shut(rest)),
         "act" if !rest.is_empty() => Some(Said::Act(rest)),

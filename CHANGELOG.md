@@ -2,25 +2,76 @@
 
 ## Unreleased
 
+- Show Git comparisons as numbered lines with highlighted edits, side by side when space allows.
+
+- Improve the contrast of labels, placeholders and field borders in both window themes.
+
+- Distinguish folders from files in chat mentions and keep browsing after selecting a folder.
+- Open changed files from the Git tree in a read-only diff, with the Files view's icons.
+
+- Show failed replies once, inline with Retry. Keep configuration notices inside narrow panes.
+- Align chat messages with the composer and let the window material show through the message tint.
+- Unify chat menus and suggestions with the window palette, and fit long status and permission
+  messages inside narrow chats.
+
+- Group the agent mark, model and reasoning in the chat status row next to usage, leaving the
+  composer for the message, permissions and Send.
+
 ### Added
 
-- **A chat with your coding agents (⇧⌘K).** A tab of its own, as the board and the Store are,
-  that talks to the agents through localixd (`localixd acp`, from dl.localix.ai): the project's
-  chats in a column, newest first, a working one marked; the conversation with the agent's
+- **A chat with your coding agents (⇧⌘K).** The right-hand panel of a work session
+  talks to agents through localixd (`localixd acp`, from dl.localix.ai): the project's
+  chats in a searchable list, newest first, a working one marked; the conversation with the agent's
   answers set as text (headings, lists, tables, code with Copy), its thinking, the tools it ran
   and the changes it made, each a quiet line that opens, its plan, and the tokens the session
   has used. What the agent asks to do is asked over the composer, and answered there. The
   session's model and mode are menus over the text; Return sends, Shift-Return makes a new
-  line, Escape stops the turn. A new chat is made as its first message goes.
+  line, Escape stops the turn. A new chat prepares a session so the model and mode are available
+  before the first message.
   `LLXTERM_LOCALIXD` names another localixd.
 - **The chat’s model picker groups models by agent.** Agent tabs scroll sideways above the model
   list. The current model is checked; its reasoning level has its own button. localixd runs on the
   login shell's `PATH` so it can find the same agents as the shell.
-- **Chats open as a session's documents.** A chat asked for from a terminal (or with the
-  session's tab in sight) joins that session's stack on the terminal's right, as a file or a
-  page does, and each ask opens a new one: a session keeps its own chats beside its pages.
+- **Work sessions keep related panes together.** The title bar and sidebar plus buttons open a
+  separate session directly. The centre plus adds a terminal, page, or agent terminal to it.
+  Terminals, files, and pages switch in the centre; chats have a separate tab row on the right.
+  Switching work sessions restores focus, and closing a central tab leaves the others open.
 
 ### Fixed
+
+- **Chat adapts as the window narrows.** The sidebar gives way to its rail, the divider
+  preserves space for the composer, and the composer has no separate fill over the window.
+
+- **One Create menu in the title bar.** New work sessions and content share one entry point.
+  The chat uses one model and reasoning control, and the footer shows the active agent's
+  reported plan windows and reset times.
+
+- **New work sessions start with a shell and chat.** The chat footer shows reported
+  usage and takes you back to the shell. The sidebar's Git tab reads the branch and lists
+  changed entries without modifying the checkout.
+- **Find and pin models across agents.** Recent models are remembered when the agent
+  confirms a selection. Search and pinning do not switch agents or models.
+
+- **The sidebar gives sessions, files, and Git their own views.** Git groups changes into
+  collapsible folders. Switching views leaves the current
+  workspace alone. Settings stays at the bottom, and Search Sessions opens that view directly.
+- **Browsing models no longer switches agents.** The composer keeps its controls on one row,
+  and the picker filters available models without modifying the conversation.
+- **Chat keeps its controls in one corner.** The plus starts a conversation in place, the clock
+  opens its history, and the title bar's Chat button returns to the pane already open.
+- **Tool activity stays compact.** Expand a group to see its steps, then expand individual
+  results, thoughts, or raw details. Long results scroll without taking over the conversation.
+- **Terminals and files start directly below their tabs** next to a chat, without an empty
+  toolbar row or a second separator.
+- **Chat controls keep their state while the agent works.** Streaming replies preserve existing
+  transcript elements and disclosures, history keeps the search while sessions are refreshed,
+  and an answer from a disconnected link cannot replace the new session's state. Consecutive tool
+  calls and thoughts share one expandable timeline, and plans show which steps are in progress.
+- **Chat failures explain what happened.** When the agent supplies a reason, the transcript
+  and a notice above the composer show it right away. Selecting an agent in a new chat loads
+  its model list without another trip through the picker.
+- **Editing a board card stays uninterrupted by agent updates.** The inspector keeps its draft
+  and focus, and a drag or text composition gets the newest board state after it ends.
 
 - **Coding agents report their state in the terminal again.** A program that asks which states
   the terminal reads (OSC 7501) and then for its device attributes in the same write takes the

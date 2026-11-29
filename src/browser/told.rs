@@ -185,6 +185,7 @@ pub struct Arranging {
     pub docs: Vec<String>,
     pub all: Vec<String>,
     pub whole: bool,
+    pub work: Option<i64>,
 }
 
 /// A way from a pane: where a new one goes beside it, or where the keys go.
@@ -282,11 +283,17 @@ pub enum Asked {
     Page(Option<String>),
     /// A terminal of theirs, in this folder of the project, else in the project's.
     Terminal(Option<std::path::PathBuf>),
+    /// Start a separate work session rather than adding another terminal to this one.
+    WorkSession,
+    /// An agent terminal added to the current work session.
+    WorkAgent(&'static str),
     /// A file of theirs in a tab: its path. Text opens in an editor; what is not text, and a
     /// picture written as text, as a page.
     File(std::path::PathBuf),
     /// A file of theirs in an editor's tab, whatever a page would make of it: its path.
     Text(std::path::PathBuf),
+    /// A read-only comparison for a changed path of the shown project.
+    GitDiff(String),
     /// The project's board, opened or shown.
     Board,
     /// The project's tab of a kind that draws itself, by the kind's name, opened or shown.

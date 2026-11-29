@@ -284,7 +284,20 @@ impl Desk {
         (command, title, before): (&str, &str, &str),
         split: Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
     ) -> Result<String, String> {
-        let aside = split.is_some();
+        self.terminal_in(call, group, (command, title, before), (split, false))
+    }
+
+    pub(super) fn terminal_in(
+        &self,
+        call: &Call,
+        group: &str,
+        (command, title, before): (&str, &str, &str),
+        (split, work): (
+            Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
+            bool,
+        ),
+    ) -> Result<String, String> {
+        let aside = split.is_some() || (work && call.from.is_some());
         // An agent's own command, as "+" starts it, names the new session itself: its terminal
         // knows which one it runs from the start.
         let pinned = crate::browser::agent_pinned(command);
@@ -295,6 +308,7 @@ impl Desk {
             cwd: Some(call.cwd),
             command: Some(command).filter(|command| !command.is_empty()),
             split,
+            work,
             ..Facts::default()
         };
         let key = format!("t{id}");

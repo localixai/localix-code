@@ -1,0 +1,2101 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha384-{{hash}}'">
+<title>tabs</title>
+<style>
+:root{font:12px/15px var(--ui-font,var(--ui-sys));color:var(--fg);-webkit-font-smoothing:antialiased}
+:root{--card:var(--surface-raised)}
+/* The system's purple, which WebKit names no keyword for: its light and dark values. */
+:root{--purple:#af52de}
+@media (prefers-color-scheme: dark){:root{--purple:#bf5af2}}
+body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
+/* The bar is the window's own, in its theme, over whatever tab: never in a page's colours. */
+#head{z-index:2}
+/* The offer bar (offer.rs): one offer at a time, under the toolbar, at the moment it fits, with
+   the button that does it and Not Now. Its height is the window's to lay out (offer::ROW). */
+#offer{display:none;height:36px;padding:0 8px 8px;box-sizing:border-box}
+#offer.on{display:block}
+#offer .card{height:100%;display:flex;align-items:center;gap:12px;padding:0 2px 0 10px;border-radius:var(--r-3);font-size:12px;line-height:15px;background:var(--ov-1);box-shadow:var(--sh-hair)}
+#offer .says{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+@keyframes offer-in{from{opacity:0}to{opacity:1}}
+#offer.on .card{animation:offer-in var(--t-out) var(--ease)}
+#offer button{flex:none;border:0;color:inherit;font:500 12px/24px var(--ui-font,var(--ui-sys));transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+#offer button:hover,#offer button:active{transition:none}
+#offer button.take{height:24px;padding:0 10px;border-radius:var(--r-2);font-weight:600;background:var(--ov-2)}
+#offer button.take:hover{background:var(--ov-3)}
+#offer button.take:active{background:var(--ov-4)}
+#offer button.later{width:24px;height:24px;padding:0;border-radius:var(--r-2);background:none;color:var(--ink-2);display:grid;place-items:center}
+#offer button.later:hover{color:var(--ink);background:var(--ov-2)}
+#offer button.later:active{background:var(--ov-3)}
+#offer button.later svg{width:10px;height:10px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;fill:none}
+/* The bar (`strip::BAR` points, a compact titlebar's; its height and the browser's toolbar's
+   and the tabs' row's are filled in from strip.rs): beside the window's buttons, where the shown tab
+   is, as crumbs: its project (a folder), then the tab; each a button whose menu is the system's
+   (host_project.rs): every project and Open Folder, or the project's tabs. A dot on the project's
+   crumb: something happened in another one, out of sight. Then the window's own buttons. */
+#cr{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;white-space:nowrap}
+#cr .c{flex:0 1 auto;display:flex;align-items:center;gap:5px;min-width:0;height:24px;padding:0 6px;border-radius:6px;font-size:12px;line-height:15px;font-weight:400;color:var(--ink-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+#cr .c:hover{color:var(--ink);background:var(--ov-2);transition:none}
+#cr .c:active{background:var(--ov-3);transition:none}
+#cr .c .n{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#cr .c.here{flex:0 2 auto;font-size:12px;line-height:15px;font-weight:500;color:var(--fg)}
+#cr .c svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+#cr .c .mk{display:flex}
+#cr .c .mk svg{fill:currentColor;stroke:none}
+#cr .c .dn{width:9px;height:9px;stroke-width:1.6}
+#cr .c .d,#tabs .t .d{flex:none;width:6px;height:6px;border-radius:3px;background:var(--accent)}
+#cr .sep{flex:none;padding:0 1px;font-size:12px;line-height:15px;color:var(--ink-3)}
+#lead>.b{width:24px;min-width:24px;height:24px;border-radius:var(--r-2)}
+#lead>.b svg{width:14px;height:14px}
+/* The bar: the crumbs, then the window's own buttons at the end. The crumbs give way when the
+   window is narrow, and with less room still the buttons go into "»" (fit). */
+#bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;height:{{bar}}px;padding:0 8px;box-sizing:border-box}
+#lead{display:flex;align-items:center;gap:4px;min-width:0}
+/* A button fit() puts into "»" is hidden. */
+/* Back, forward and reload, bare as in Safari's toolbar. */
+#nav{flex:none;display:flex;align-items:center;gap:2px}
+#rl svg{width:15px;height:15px}
+#end{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+/* The browser's toolbar (data-part=nav): the same page in a view of its own over a page only,
+   back, forward and reload, the address field, the page's size and comments. The bar is the
+   strip's; this view shows nothing else, and the strip none of this. */
+#browse{display:none}
+/* A tab dragged: it lifts under the pointer, its place in the list held faintly, the others moving
+   aside; dragged out over the pages, the half it would go into is shown there (the line's view).
+   The card is the row itself, drawn in #gh over the page so that it keeps the row's styling. */
+#gh{position:fixed;inset:0;pointer-events:none;z-index:9}
+#sl .t.held{background:var(--ov-1)!important;box-shadow:none!important;opacity:1}
+/* The row as the card it becomes, the moment its picture is taken. */
+#sl .t.shot{background:var(--card)!important;box-shadow:var(--hair-in)!important;color:var(--fg)!important;opacity:1;transition:none!important}
+#sl .t.held>*{visibility:hidden}
+.t.lift{position:fixed;z-index:9;margin:0;pointer-events:none;border-radius:var(--r-4);opacity:1;background:var(--card);box-shadow:var(--hair-in);scale:1;will-change:transform;transition:scale var(--t-move) var(--spring),opacity var(--t-out)}
+.t.lift.up{scale:1.025;box-shadow:var(--sh-lift)}
+.t.lift.out{scale:.98}
+.t.lift.home{transition:transform var(--t-move) var(--spring-b),scale var(--t-move) var(--spring-b),opacity var(--t-out)}
+@media (prefers-reduced-motion:reduce){.t.lift.up,.t.lift.out{scale:1}}
+/* The arrow over every control and row, as the system's own; the I-beam only where words are
+   typed, the hand only over a link. The side's edge and the halves' line keep their resize
+   cursor. */
+:where(a[href]){cursor:pointer}
+:where(#url,#sq,#sk,textarea){cursor:text}
+html.dragging,html.dragging *{cursor:grabbing!important;user-select:none}
+#line{display:none}
+html[data-part=line] body>*:not(#line){display:none!important}
+html[data-part=line],html[data-part=line] body{background:transparent!important}
+html[data-part=line] #line{display:block;position:fixed;inset:0;cursor:col-resize;touch-action:none;outline:none}
+/* The line between the halves: one point, a quiet fill; hot (under the pointer, held, or the
+   keyboard's) a firmer one of the text's colour, never the accent, its width never changing. */
+html[data-part=line] #line::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - .5px);width:1px;background:var(--ov-3);transition:background-color var(--t-out) var(--ease)}
+html[data-part=line] #line:hover::after,html[data-part=line] #line.held::after,html[data-part=line] #line:focus-visible::after{background:var(--focus);transition:none}
+html[data-part=line].held,html[data-part=line].held *{cursor:col-resize!important;user-select:none}
+/* A divider between panes one above the other: the same point of fill, lying across. */
+html[data-part=line][data-way=down] #line{cursor:row-resize}
+html[data-part=line][data-way=down] #line::after{top:calc(50% - .5px);bottom:auto;left:0;right:0;width:auto;height:1px}
+html[data-part=line][data-way=down].held,html[data-part=line][data-way=down].held *{cursor:row-resize!important}
+/* The documents' row (data-part=docs): the same page in a view of its own over the documents of
+   the session shown. It is the row of tabs alone, each as wide as its name needs and no wider
+   than a tab of the side; the one in sight is lit. More than fit never narrow: the row scrolls
+   sideways with no bar of its own, and an edge with more past it fades out (`.across`). The
+   hairline under the row is the head's, so it does not fade with the tabs. */
+html[data-part=docs] body>*:not(#head),html[data-part=docs] #head>*:not(#tabs){display:none!important}
+html[data-part=docs],html[data-part=docs] body,html[data-part=docs] #head{height:100%;overflow:hidden}
+html[data-part=docs]:not([data-glass]) body{background:var(--ground)}
+html[data-part=docs] #head{box-shadow:inset 0 -.5px 0 var(--ov-3)}
+html[data-part=docs] #tabs{padding:0 8px;height:var(--pane-tabs);position:relative}
+html[data-part=docs] #tabs .t{flex:none;max-width:220px;justify-content:flex-start;padding:0 6px 0 10px}
+html[data-part=docs] #tabs .t .x{position:static}
+html[data-part=docs]:not([data-chats]) #head{display:flex;align-items:center}
+html[data-part=docs]:not([data-chats]) #tabs{flex:1;min-width:0}
+/* A document carried along the row: the card a carried tab of the side is as it lifts, over
+   the others, which move aside under it. */
+html[data-part=docs] #tabs .t.carry{z-index:1;background:var(--card);box-shadow:var(--hair-in);color:var(--fg);transition:none}
+@media (prefers-contrast:more){html[data-part=docs] #head{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+html[data-part=nav] #bar,html[data-part=nav] #tabs,html[data-part=nav] #offer,html[data-part=nav] #menu,html[data-part=nav] #back{display:none!important}
+/* Three columns, as Safari's toolbar: the address field stays in the middle whatever comes and goes beside it. */
+html[data-part=nav] #browse{display:grid;grid-template-columns:1fr minmax(120px,720px) 1fr;align-items:center;gap:8px;height:{{nav}}px;padding:0 8px;box-sizing:border-box;box-shadow:inset 0 -.5px 0 var(--ov-3)}
+@media (prefers-contrast:more){html[data-part=nav] #browse{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+html[data-part=nav]:not([data-glass]) #browse{background:var(--ground)}
+/* Find over a web page (page_find.js): the find row (frame.css `.finds`) under the address, as a
+   browser's find bar sits under its toolbar. The page is someone else's, so nothing of ours is
+   drawn in it: the toolbar grows by the row and the page starts under it (`Deck::toolbar`). */
+html:not([data-part=nav]) #find,html[data-part=nav][data-blank] #find{display:none!important}
+html[data-part=nav] #find{box-shadow:inset 0 -.5px 0 var(--ov-3)}
+html[data-part=nav]:not([data-glass]) #find{background:var(--ground)}
+@media (prefers-contrast:more){html[data-part=nav] #find{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+/* Under a terminal the row is alone across the foot of its pane, a hairline above it. */
+html[data-part=nav][data-term] #browse{display:none!important}
+html[data-part=nav][data-term] #find{box-shadow:inset 0 .5px 0 var(--ov-3)}
+@media (prefers-contrast:more){html[data-part=nav][data-term] #find{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+#browse #addr{width:100%}
+#browse #nav{justify-self:start}
+#browse #tools{justify-self:end}
+/* Every empty place says so the same way: one quiet line, centred, of what would be there; no
+   glyph, no frame, nothing to press ("+" opens what can be). */
+.empty{display:flex;align-items:center;justify-content:center;text-align:center;padding:26px 16px;box-sizing:border-box;font-size:13px;line-height:16px;color:var(--ink-2)}
+#sl .empty{flex:1}
+/* Where a tab carried in from another window would go: an empty place, as the held row's. */
+#sl .slot{flex:none;border-radius:var(--r-4);background:var(--ov-1)}
+/* A tab held: the side covers the window, clear past its column, which keeps its width. */
+#blank{display:none}
+html[data-part=nav][data-blank] #browse{display:none}
+html[data-part=nav][data-blank] #blank{position:fixed;inset:0;display:flex;overflow:hidden}
+/* No tab left, the pages' whole part offers what opens one, as a menu would: each command and
+   its key, quiet until pointed at. The keys are the person's, from Settings. */
+#blank .start{margin:auto;display:flex;flex-direction:column;gap:2px;width:248px}
+#blank .start button{font:inherit;font-size:13px;line-height:16px;color:var(--ink-2);background:none;border:0;border-radius:var(--r-2);height:28px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:24px;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+#blank .start button:hover{background:var(--ov-2);color:var(--fg);transition:none}
+#blank .start button:active{background:var(--ov-3);transition:none}
+#blank .start button:focus-visible{outline-offset:-2px}
+#blank .start kbd{font:inherit;color:var(--ink-3);font-variant-numeric:tabular-nums}
+/* Under them, the agents installed, centred under the column: each its mark alone, an icon button
+   as any other; its name is its tooltip. */
+#blank .start .agents{display:flex;justify-content:center;gap:4px;margin-top:10px}
+#blank .start .agents:empty{display:none}
+#blank .start .agents button{width:28px;justify-content:center;padding:0}
+#blank .start .agents svg{width:16px;height:16px}
+#tools{display:flex;align-items:center;gap:4px}
+/* The bar is bare: icons and words on the glass, no capsules. A button lights as the pointer
+   comes; only one that is on (comments, a page size) and the field being typed in have a ground. */
+.grp{flex:none;display:flex;align-items:center;gap:2px;height:28px}
+#tabs{display:flex;align-items:center;gap:4px;height:{{row}}px;padding:0 12px 4px;box-sizing:border-box;min-width:0;overflow:hidden}
+#tabs .t{flex:1 1 0;max-width:none;justify-content:center;position:relative;padding:0 28px;background:color-mix(in srgb,currentColor 3.5%,transparent)}
+#tabs .t .n{flex:0 1 auto}
+#tabs .t .x{position:absolute;left:5px}
+#tabs .t:hover{background:color-mix(in srgb,currentColor 6%,transparent)}
+#tabs .t.on{background:color-mix(in srgb,currentColor 11%,transparent);font-weight:500}
+/* The address field, as Safari's: the page's host while it rests, its whole address to edit. */
+#addr{position:relative;cursor:text;background:var(--ov-1);min-width:0;height:28px;border-radius:14px;display:flex;align-items:center;gap:8px;padding:0 3px 0 12px;box-sizing:border-box;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+#addr:hover{background:var(--ov-2);transition:none}
+#addr:focus-within{background:var(--ov-1);box-shadow:var(--field-on);transition:none}
+#ai{flex:none;display:grid;place-items:center;color:var(--ink-2)}
+#ai svg,.i svg,.x svg{display:block;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+#ai svg{width:13px;height:13px}
+#url{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:13px/16px var(--ui-font,var(--ui-sys));text-align:center;text-overflow:ellipsis}
+#url:focus{text-align:left}
+#url::placeholder{color:-apple-system-placeholder-text;opacity:1}
+#url::selection{background:-apple-system-selected-text-background}
+/* The open lists (the suggestions, the history menu), as the system's menus: on its menu glass
+   (pane.rs, macOS; elsewhere the ground), compact rows, the accent on the row picked. */
+#sug,#menu{position:absolute;display:none;box-sizing:border-box;padding:5px 4px;border-radius:var(--r-4);z-index:3;overflow-y:auto;font:13px/16px var(--ui-font,var(--ui-sys));box-shadow:var(--sh-pop)}
+html:not([data-glass]) #sug,html:not([data-glass]) #menu{background:var(--ground)}
+#sug{max-height:calc(100vh - 60px)}
+.q{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;border-radius:var(--r-2);white-space:nowrap}
+.q .i{width:14px;text-align:center;opacity:.6}
+.q .w{min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.q .n{flex:none;max-width:62%;overflow:hidden;text-overflow:ellipsis}
+.q .u{min-width:0;font-size:12px;line-height:15px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+/* As the system's menus: the row under the pointer or the keyboard's pick is the accent, solid,
+   with white words; the light goes out over a moment, never in. */
+.q,.v{transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.q:hover,.v:hover{background:var(--acc-2);transition:none}
+.q:active,.v:active{background:var(--acc-3);transition:none}
+.q.on,.q.on:hover,.v.sel{background:var(--acc-sel);color:var(--on-sel);transition:none}
+.q.on .i,.v.sel .i{opacity:.85}
+.q.on .u,.v.sel .u{color:inherit;opacity:.85}
+.gh{padding:6px 8px 3px;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2)}
+.b{flex:none;width:28px;min-width:28px;height:28px;padding:0;box-sizing:border-box;border-radius:var(--r-2);display:grid;place-items:center;color:var(--ink-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.b:hover{color:var(--ink);background:var(--ov-2);transition:none}
+.b:active{background:var(--ov-3);transition:none}
+.b.on{color:var(--fg);background:var(--ov-3)}
+.b.on:hover{background:var(--ov-4)}
+.b svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.t{display:flex;align-items:center;gap:7px;min-width:0;max-width:220px;height:26px;padding:0 6px 0 10px;border-radius:var(--r-3);font-size:12px;line-height:15px;color:var(--ink-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.t:hover{color:var(--ink);background:color-mix(in srgb,currentColor 6%,transparent);transition:none}
+.t.on{color:var(--fg);background:color-mix(in srgb,currentColor 10%,transparent)}
+.i{flex:none;opacity:.6}
+.i svg{width:12px;height:12px}
+/* A tab that shows a file has that file's picture, the tree's own: its colours are its own, so
+   it is neither stroked nor dimmed as a line glyph is, but in a window that is not the key one. */
+.i.pic{opacity:1}
+.i.pic svg{width:14px;height:14px;fill:initial;stroke:none}
+html[data-inactive] .i.pic{opacity:.6}
+.n{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.x{flex:none;width:20px;height:20px;border-radius:var(--r-1);display:grid;place-items:center;opacity:0;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.x svg{width:10px;height:10px;stroke-width:1.5}
+.t:hover .x,.t.on .x{opacity:.6}
+.x:hover{opacity:1!important;background:color-mix(in srgb,currentColor 14%,transparent);transition:none}
+#back{position:fixed;inset:0;display:none;z-index:1}
+#menu{right:8px;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 100px)}
+.v{padding:4px 8px;border-radius:var(--r-2)}
+.v .h{display:flex;align-items:center;gap:7px}
+.v .n{display:block}
+.v.off .n{color:var(--ink-2)}
+.v.off .i{opacity:.6}
+.v .u{display:block;margin-top:1px;padding-left:17px;font-size:11px;line-height:14px;color:var(--ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* The Event Center: its button, marked with the crumbs' dot while something new wants the person,
+   and each event with what it is, its words and its buttons. */
+#ev,:is(#sl,#gh) .ic{position:relative}
+#ev .d,:is(#sl,#gh) .ic .d{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:3px;background:var(--accent)}
+/* The dot sits on the bell's shoulder, and the bell is cut away around it: a gap of the ground,
+   whatever the ground is, where a ring of one colour would show on the glass. */
+#ev:has(.d:not([hidden])) svg{-webkit-mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px);mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px)}
+/* A tab that waits for the person, out of sight: the same dot, on its icon's corner. */
+:is(#sl,#gh) .ic .d{top:-1px;right:-1px}
+/* A terminal whose program says it is at work (OSC 7501): a still ring in the dot's place, in the
+   quiet ink, its share done firmer than the rest when it says how far. It never turns. */
+:is(#sl,#gh) .ic .ring,#tabs .t .ring{position:absolute;top:-2px;right:-2px;width:8px;height:8px;color:var(--ink-2)}
+#tabs .t .ring{position:static;flex:none}
+:is(#sl,#gh) .ic .ring svg,#tabs .t .ring svg{display:block;width:8px;height:8px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.ring .rest{stroke:var(--ink-3)}
+.ev{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;column-gap:9px;padding:5px 8px;border-radius:var(--r-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.ev.go:hover{background:var(--acc-2);transition:none}
+.ev.go:active{background:var(--acc-3);transition:none}
+.ev.go.sel,.ev.go.sel:hover{background:var(--acc-sel);color:var(--on-sel)}
+.ev.sel .u,.ev.sel .w{color:inherit;opacity:.85}
+.ev.sel .act{box-shadow:inset 0 0 0 1px currentColor}
+.ev .dot{width:7px;height:7px;border-radius:4px;background:var(--hue);opacity:.35}
+.ev.new .dot{opacity:1}
+.ev .tx{min-width:0}
+.ev .n .mk{display:inline-flex;width:12px;height:12px;margin-right:5px;vertical-align:-1.5px}
+.ev .n .mk svg{width:12px;height:12px}
+.ev .n{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .u{display:block;margin-top:1px;font-size:11px;line-height:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev .side{display:flex;align-items:center;gap:4px}
+/* The time and the × share one place: neither moves the row, the × takes the time's place under the
+   pointer or the keyboard's pick. */
+.ev .tm{display:grid;min-width:22px;justify-items:end;align-items:center}
+.ev .tm>*{grid-area:1/1}
+.ev .w{font-size:11px;line-height:14px;color:var(--ink-2);text-align:right}
+.ev .x{width:20px;height:20px;border-radius:var(--r-pill);display:grid;place-items:center;opacity:0;pointer-events:none}
+.ev:hover .x,.ev.sel .x{opacity:.55;pointer-events:auto}
+.ev:hover .w,.ev.sel .w{opacity:0}
+/* An event's button: outlined, so its words read on any ground; filled only in the blue tone. */
+.ev .act{height:20px;padding:0 8px;border:0;border-radius:var(--r-pill);font:500 11px/20px var(--ui-font,var(--ui-sys));color:inherit;background:transparent;box-shadow:inset 0 0 0 1px var(--ov-4);transition:background-color var(--t-out) var(--ease)}
+.ev .act:hover{background:var(--ov-2);transition:none}
+.ev .act:active{background:var(--ov-3);transition:none}
+.ev[data-tone=blue] .act{color:var(--on-acc);background:var(--hue);box-shadow:none}
+.ev[data-tone=blue] .act:hover{background:color-mix(in srgb,var(--hue) 88%,#fff)}
+.ev[data-tone=blue] .act:active{background:color-mix(in srgb,var(--hue) 80%,#000)}
+.ev.sel[data-tone=blue] .act{background:var(--on-acc);color:var(--accent)}
+.ev .x:hover{opacity:1;background:color-mix(in srgb,currentColor 12%,transparent)}
+.ev .x svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.evh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 4px 8px;font-weight:600}
+.evh .clr{font:inherit;font-size:11px;line-height:14px;font-weight:500;color:var(--accent);background:none;border:0;border-radius:var(--r-1);height:20px;padding:0 8px;transition:background-color var(--t-out) var(--ease)}
+.evh .clr:hover{background:var(--ov-2);transition:none}
+.evh .clr:active{background:var(--ov-3);transition:none}
+.evg{padding:8px 8px 4px;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2)}
+/* The Events list: its heading stays, only the events under it scroll. */
+#menu.evs{flex-direction:column;overflow:hidden}
+.evh{flex:none}
+.evl{flex:1;min-height:0;overflow-y:auto}
+
+.s{display:none;flex:none;height:28px;padding:0 12px;border-radius:var(--r-pill);align-items:center;font-weight:500;background:var(--ov-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.s.on{display:flex}
+.s:hover{background:var(--ov-3);transition:none}
+.s:active{background:var(--ov-4);transition:none}
+/* Whose turn, in quiet words at the end of the address field: nothing while the agent is idle. */
+#tn{display:none;flex:none;margin-right:8px;font-size:11px;line-height:14px;white-space:nowrap;color:var(--ink-2)}
+#tn.on{display:block}
+/* The keyboard reaches every button, and its focus shows as the window's quiet ring (frame.css),
+   inside the button, never for the pointer. */
+:where(.b,#cr .c,.s):focus-visible{outline-offset:-2px}
+/* The window inactive (data-inactive): the bar recedes as the system's does. Glyphs and the
+   crumbs fade, the address field keeps only its resting look, and its selection turns grey; the
+   picked rows turn grey through the tokens (frame.css). Status colours (events) stay. */
+html[data-inactive] :is(.b,#cr .c,.s,#ai) svg,html[data-inactive] #cr .c .n,html[data-inactive] #cr .sep{opacity:.6}
+html[data-inactive] #addr:focus-within{box-shadow:none}
+html[data-inactive] #url::selection{background:-apple-system-unemphasized-selected-text-background}
+/* Glass (macOS): the strip is the titlebar, its toolbar row clear of the window's buttons (a unified toolbar's: 18 to 80 points). */
+html[data-glass] #bar{padding-left:78px}
+/* Full screen has no window buttons: the crumbs start at the edge, as the rest of the bar does. */
+html[data-glass][data-full] #bar{padding-left:4px}
+/* The side (data-part=side): the same page in a view of its own down the window's left, listing
+   the shown project's tabs; the strip then has no row of them (data-side). */
+html[data-side] #tabs{display:none}
+html[data-part=side] #head,html[data-part=side] #back{display:none}
+#side{display:none}
+html[data-part=side],html[data-part=side] body{height:100%;overflow:hidden}
+html[data-part=side]:not([data-glass]) body{background:var(--ground)}
+html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100%;padding:0 8px 4px;box-sizing:border-box;box-shadow:inset -.5px 0 0 var(--ov-3)}
+@media (prefers-contrast:more){html[data-part=side] #side{box-shadow:inset -1px 0 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+/* The sidebar switches between two bodies; the sessions' search lives with its list. */
+#sh{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tabs);margin:0 -8px;padding:0 8px}
+#side-views{flex:1}
+#side-views,#side-views *{cursor:default;user-select:none;-webkit-user-select:none}
+#side-segments .btn{height:24px;padding:0 4px;font-size:12px;line-height:16px}
+#side-segments .btn[aria-selected=true]{background:var(--ov-2);color:var(--fg)}
+#side-segments .btn:active{background:var(--ov-3)}
+#side-segments .btn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media (min-width:121px) and (max-width:224px){
+  #side-segments{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}
+  #side-segments .btn{padding:0 2px}
+}
+.side-body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:4px}
+#side-footer{flex:none;min-height:28px}
+#sk{flex:none;min-width:0;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-2);box-sizing:border-box;cursor:text}
+/* Typed in, the field shows its line, as the address field does (frame.css, --field-on). */
+#sk:focus-within{box-shadow:var(--field-on)}
+html[data-inactive] #sk:focus-within{box-shadow:none}
+#si{flex:none;display:grid;color:var(--ink-2);pointer-events:none}
+#si svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+#sq{flex:1;min-width:0;height:100%;border:0;outline:0;padding:0;background:none;color:inherit;font:13px/16px var(--ui-font,var(--ui-sys))}
+#sq::placeholder{color:-apple-system-placeholder-text;opacity:1}
+#sh .b{min-width:28px;height:28px;border-radius:var(--r-2)}
+#sh .b:hover{background:var(--ov-2);color:var(--ink)}
+#sh .b:active,#sh .b.on{background:var(--ov-3)}
+#sl{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+html[data-part=side] :is(#sl,#gh) .t.work{padding:4px 8px}
+html[data-part=side] :is(#sl,#gh) .t.work .ic{background:transparent}
+html[data-part=side] :is(#sl,#gh) .t.work .u:empty{display:none}
+/* A row rests in the quiet ink, lit under the pointer, filled and framed when it is the one shown;
+   only a colour moves, and it goes out over a moment, never in. */
+:is(#sl,#gh) .t{flex:none;max-width:none;height:auto;padding:6px 8px;gap:8px;border-radius:var(--r-4)}
+#sl .t,#sl .t.pair .half{transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+#sl .t:hover,#sl .t.pair .half:hover{transition:none}
+:is(#sl,#gh) .t:not(.pair){color:var(--ink)}
+#sl .t:not(.pair):hover{background:var(--ov-1)}
+#sl .t:not(.pair):active,#sl .t.pair .half:active{background:var(--ov-3);transition:none}
+#sl .t.on:not(.pair){color:var(--fg);background:var(--ov-2);box-shadow:var(--hair-in)}
+:is(#sl,#gh) .ic{flex:none;width:28px;height:28px;border-radius:var(--r-3);display:grid;place-items:center;opacity:1;background:var(--ov-2)}
+:is(#sl,#gh) .ic svg{width:16px;height:16px}
+:is(#sl,#gh) .ic .mk{display:grid;place-items:center}
+:is(#sl,#gh) .ic .mk svg{width:16px;height:16px}
+:is(#sl,#gh) .t.on .ic{background:var(--ov-3)}
+:is(#sl,#gh) .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+:is(#sl,#gh) .n{font-size:13px;font-weight:500;line-height:16px}
+:is(#sl,#gh) .u{font-size:11px;line-height:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A tab zoomed on one pane: a quiet mark after its name, the fill glyph and how many of its panes
+   are put by; in the bar's crumb too. Its words are its tooltip and its name for VoiceOver. */
+:is(#sl,#gh) .zm,#cr .c .zm{flex:none;display:flex;align-items:center;gap:2px;font-size:11px;line-height:14px;font-weight:400;color:var(--ink-2)}
+:is(#sl,#gh) .zm svg,#cr .c .zm svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+html[data-inactive] .zm svg{opacity:.6}
+/* The close button takes its place on every row and shows only while the row is under the pointer
+   (the one shown, too), and not while a tab is carried; the text never moves for it. */
+:is(#sl,#gh) .x{width:20px;height:20px;border-radius:var(--r-1);opacity:0;transition:opacity var(--t-out) var(--ease),background-color var(--t-out) var(--ease)}
+:is(#sl,#gh) .x svg{width:12px;height:12px}
+#sl .t:not(.pair):hover .x,#sl .half:hover .x{opacity:.6}
+#sl .x:hover{opacity:1;background:var(--ov-2);transition:none}
+#sl .x:active{opacity:1;background:var(--ov-3);transition:none}
+#sl .t.on:not(:hover) .x,#sl .t.pair .half:not(:hover) .x{opacity:0}
+html.dragging #sl .x{opacity:0!important}
+/* The keyboard in the list: the arrows move a pick, Return or Space shows it. The pick is the
+   row in the keyboard's ring (frame.css, --focus), never the pointer's look nor the accent; the
+   list itself takes no ring. */
+#sl:focus-visible{outline:0}
+#sl:focus-visible [data-key][data-pick]{background:var(--ov-2);box-shadow:inset 0 0 0 2px var(--focus)}
+/* The window inactive: the side's glyphs fade with the bar's. */
+html[data-inactive] :is(#sl,#gh) .ic svg,html[data-inactive] #si{opacity:.6}
+/* A split window's two tabs: one group, each its own row as any tab's (stacked, a hairline
+   between), in a frame of their own; the one in use lit. */
+:is(#sl,#gh) .t.pair{flex-direction:column;align-items:stretch;gap:0;padding:2px;border-radius:var(--r-5);background:var(--ov-1);box-shadow:var(--hair-in)}
+:is(#sl,#gh) .t.pair .half{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 6px;border-radius:var(--r-4);color:var(--ink)}
+#sl .t.pair .half:hover{background:var(--ov-1)}
+:is(#sl,#gh) .t.pair .half.on{color:var(--fg);background:var(--ov-2);box-shadow:var(--hair-in)}
+:is(#sl,#gh) .t.pair .half:not(.on) .ic{background:var(--ov-2);box-shadow:none}
+:is(#sl,#gh) .t.pair .cut{flex:none;height:.5px;margin:1px 10px;background:var(--ov-3)}
+@media (prefers-contrast:more){:is(#sl,#gh) .t.pair .cut{height:1px}}
+#gh .t.lift{opacity:1;color:var(--fg);background:var(--card)}
+/* The side's edge: dragged, the side is wider or narrower; a double click sets it back. */
+#grip{display:none;position:fixed;top:0;right:0;bottom:0;width:7px;cursor:col-resize;z-index:4;touch-action:none;outline:none}
+html[data-part=side] #grip{display:block}
+#grip::after{content:"";position:absolute;top:0;bottom:0;right:0;width:2px;background:transparent;transition:background-color var(--t-out) var(--ease)}
+#grip:hover::after,html.resizing #grip::after,#grip:focus-visible::after{background:var(--focus);transition:none}
+html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
+/* Shut, the side is a rail: its button where it was, and each tab's picture, the one shown lit,
+   its name as the pointer rests on it. */
+@media (max-width:120px){
+  html[data-part=side] #side{padding:0 0 8px;align-items:center}
+  html[data-part=side] #sh{margin:0;padding:0;justify-content:center;width:100%}
+  html[data-part=side] :is(#sk,#grip,#side-views){display:none}
+  html[data-part=side] :is(#files-view,#git-view){display:none}
+  html[data-part=side] #session-view[hidden]{display:flex!important}
+  html[data-part=side] :is(#sl,#gh) .t.work{padding:0}
+  html[data-part=side] :is(#sl,#gh) .t.work.on .ic{background:var(--ov-3)}
+  html[data-part=side] #sl{align-items:center;width:100%;gap:4px}
+  html[data-part=side] :is(#sl,#gh) .t{padding:0;width:auto;justify-content:center;background:none}
+  html[data-part=side] :is(#sl,#gh) .t > :not(.ic){display:none}
+  html[data-part=side] #sl .empty{display:none}
+  /* One tile for all: the button and each tab the same size, a glyph the same size in each; the
+     one shown filled, the one under the pointer lit, a press sinking it. */
+  html[data-part=side] #sh .b,html[data-part=side] :is(#sl,#gh) .ic{width:32px;min-width:32px;height:32px;border-radius:var(--r-3);background:transparent;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+  /* The 52 point rail shows no frame round a tile: the tile alone is lit. */
+  html[data-part=side] :is(#sl,#gh) .t:not(.pair):is(:hover,.on),html[data-part=side] :is(#sl,#gh) .t.pair .half:is(:hover,.on){box-shadow:none;background:none}
+  html[data-part=side] #sh .b svg,html[data-part=side] :is(#sl,#gh) .ic svg{width:16px;height:16px}
+  html[data-part=side] :is(#sl,#gh) .ic .mk svg{width:17px;height:17px}
+  /* The working ring on a tile's corner keeps its 8 points: a glyph of the tile, it is not one. */
+  html[data-part=side] :is(#sl,#gh) .ic .ring svg{width:8px;height:8px}
+  html[data-part=side] :is(#sl,#gh) .t.on .ic{background:var(--ov-3);box-shadow:var(--hair-in)}
+  html[data-part=side] #sh .b:hover,html[data-part=side] :is(#sl,#gh) .t:hover .ic{color:var(--ink);background:var(--ov-2);transition:none}
+  html[data-part=side] :is(#sl,#gh) .t.on:hover .ic{background:var(--ov-4)}
+  html[data-part=side] #sh .b:active,html[data-part=side] :is(#sl,#gh) .t:active .ic{background:var(--ov-3);transition:none}
+  html[data-part=side] :is(#sl,#gh) .t.pair{flex-direction:column;gap:3px;padding:3px;border-radius:var(--r-5)}
+  html[data-part=side] :is(#sl,#gh) .t.pair .half{flex:none;padding:0;justify-content:center;background:none}
+  html[data-part=side] :is(#sl,#gh) .t.pair .half > :not(.ic),html[data-part=side] :is(#sl,#gh) .t.pair .cut{display:none}
+  html[data-part=side] :is(#sl,#gh) .t.pair .half.on .ic{background:var(--ov-3)}
+  html[data-part=side] :is(#sl,#gh) .t.pair .half:not(.on) .ic{background:transparent}
+  html[data-part=side] :is(#sl,#gh) .t.pair .half:hover .ic{color:var(--ink);background:var(--ov-2);transition:none}
+  html[data-part=side] #gh .t.lift{background:var(--card)}
+}
+/*TREE_CSS*/
+/*DIALOG_CSS*/
+</style>
+</head>
+<body>
+<!--REACT_SHELL-->
+<script type="application/json" id="marks">{}</script>
+<script type="application/json" id="kinds">[]</script>
+<script>
+"use strict";
+/*STRIP_REACT*/
+/*RESIZE_HANDLES*/
+/*ACROSS_JS*/
+/*DIALOG_JS*/
+// The strip's small pictures, drawn as the buttons are; never text characters. Built element by
+// element, as everything on the strip is: no markup is ever parsed. Lines that meet are one
+// path: the ink is not opaque, and two shapes that cross are painted twice where they do.
+const GLYPHS = {
+  web: [["path", { d: "M8 2.4a5.6 5.6 0 1 0 0 11.2a5.6 5.6 0 1 0 0 -11.2zM2.4 8h11.2M8 2.4c1.6 1.6 1.6 9.6 0 11.2M8 2.4c-1.6 1.6-1.6 9.6 0 11.2" }]],
+  term: [["path", { d: "m4 5.5 2.5 2.5L4 10.5M8.5 10.5H12" }]],
+  board: [["path", { d: "M3.9 3h8.2a1.4 1.4 0 0 1 1.4 1.4v7.2a1.4 1.4 0 0 1 -1.4 1.4h-8.2a1.4 1.4 0 0 1 -1.4 -1.4v-7.2a1.4 1.4 0 0 1 1.4 -1.4zM6.2 3v10M9.8 3v10" }]],
+  file: [["path", { d: "M4.5 2.5h4.6l2.9 2.9v7c0 .6-.5 1.1-1.1 1.1H4.5c-.6 0-1-.5-1-1.1V3.6c0-.6.4-1.1 1-1.1zM9 2.6v2.9h2.9" }]],
+  settings: [["path", { d: "M6.45 3.88L6.52 2.19A6 6 0 0 1 9.48 2.19L9.55 3.88A4.4 4.4 0 0 1 10.79 4.6L12.29 3.81A6 6 0 0 1 13.78 6.38L12.34 7.28A4.4 4.4 0 0 1 12.34 8.72L13.78 9.62A6 6 0 0 1 12.29 12.19L10.79 11.4A4.4 4.4 0 0 1 9.55 12.12L9.48 13.81A6 6 0 0 1 6.52 13.81L6.45 12.12A4.4 4.4 0 0 1 5.21 11.4L3.71 12.19A6 6 0 0 1 2.22 9.62L3.66 8.72A4.4 4.4 0 0 1 3.66 7.28L2.22 6.38A6 6 0 0 1 3.71 3.81L5.21 4.6A4.4 4.4 0 0 1 6.45 3.88z" }], ["circle", { cx: 8, cy: 8, r: 1.9 }]],
+  search: [["path", { d: "M7.2 3a4.2 4.2 0 1 0 0 8.4a4.2 4.2 0 1 0 0 -8.4zM10.3 10.3l3 3" }]],
+  close: [["path", { d: "m4.5 4.5 7 7M11.5 4.5l-7 7" }]],
+  folder: [["path", { d: "M2.5 4.6c0-.6.4-1.1 1-1.1h2.8l1.3 1.4h4.9c.6 0 1 .5 1 1.1v5.9c0 .6-.4 1.1-1 1.1h-9c-.6 0-1-.5-1-1.1z" }]],
+  down: [["path", { d: "m4.5 6.5 3.5 3.5 3.5-3.5" }]],
+  plus: [["path", { d: "M8 3.5v9M3.5 8h9" }]],
+  fill: [["path", { d: "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3" }]],
+  phone: [["rect", { x: 5, y: 2.5, width: 6, height: 11, rx: 1.4 }], ["path", { d: "M7.3 11.6h1.4" }]],
+  tablet: [["rect", { x: 3.5, y: 2.5, width: 9, height: 11, rx: 1.4 }], ["path", { d: "M7.3 11.6h1.4" }]],
+  laptop: [["rect", { x: 3.5, y: 4, width: 9, height: 6.5, rx: 1 }], ["path", { d: "M2 12.5h12" }]],
+  desktop: [["path", { d: "M3.5 3h9a1 1 0 0 1 1 1v5.5a1 1 0 0 1 -1 1h-9a1 1 0 0 1 -1 -1v-5.5a1 1 0 0 1 1 -1zM8 10.5V13M5.5 13h5" }]],
+};
+// A terminal's program at work: a still ring of 8 pt, the share it says it has done in the quiet
+// ink and the rest fainter, as two arcs that meet and never overlap; with no share told, the
+// whole ring. Nothing of it moves.
+function ring(working) {
+  const NS = "http://www.w3.org/2000/svg";
+  const holder = document.createElement("span");
+  holder.className = "ring";
+  holder.dataset.at = String(working.progress ?? "");
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 8 8");
+  const share = working.progress ?? 100;
+  const arc = (from, to, rest) => {
+    const at = (part) => [4 + 3 * Math.sin(part * 2 * Math.PI), 4 - 3 * Math.cos(part * 2 * Math.PI)].map((n) => n.toFixed(3));
+    const shape = document.createElementNS(NS, to - from >= 1 ? "circle" : "path");
+    if (to - from >= 1) for (const [key, value] of [["cx", 4], ["cy", 4], ["r", 3]]) shape.setAttribute(key, value);
+    else shape.setAttribute("d", "M" + at(from).join(" ") + "A3 3 0 " + (to - from > 0.5 ? 1 : 0) + " 1 " + at(to).join(" "));
+    if (rest) shape.setAttribute("class", "rest");
+    svg.append(shape);
+  };
+  if (share > 0) arc(0, share / 100, false);
+  if (share < 100) arc(share / 100, 1, true);
+  holder.append(svg);
+  return holder;
+}
+// What a tab's tooltip adds of its marks: what waits for the person, else its program at work;
+// and its tab's zoom.
+function marked(tab) {
+  const zoomed = tab.zoomed ? " — " + zoomedWords(tab.zoomed).toLowerCase() : "";
+  if (tab.waits) return " — waits for you" + zoomed;
+  if (!tab.working) return zoomed;
+  return (tab.working.progress === null ? " — working" : " — working, " + tab.working.progress + "%") + zoomed;
+}
+// A tab zoomed on one pane, in words: how many of its panes are put by.
+const zoomedWords = (hidden) => "Zoomed, " + hidden + (hidden === 1 ? " pane" : " panes") + " hidden";
+// A tab zoomed on one pane, as a mark: the fill glyph and the count, named for VoiceOver.
+function zoomMark(hidden) {
+  const mark = document.createElement("span");
+  mark.className = "zm";
+  mark.dataset.n = String(hidden);
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", zoomedWords(hidden));
+  mark.title = zoomedWords(hidden);
+  const count = document.createElement("span");
+  count.textContent = String(hidden);
+  mark.append(glyph("fill"), count);
+  return mark;
+}
+function glyph(name) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  for (const [tag, attrs] of GLYPHS[name]) {
+    const shape = document.createElementNS(NS, tag);
+    for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value);
+    svg.append(shape);
+  }
+  return svg;
+}
+// Draw what this part of the window shows: the side its list, the browser's toolbar the page's
+// address, the bar the projects open, where the shown tab is, and (with no side) the tabs' row.
+// Every name is set as text.
+let barSig = null;
+function S(data) {
+  RUNS.clear();
+  for (const tab of data.tabs || []) if (tab.agent) RUNS.set(tab.key, { id: tab.agent, name: tab.name });
+  const part = document.documentElement.dataset.part;
+  if (part === "side") return side(data);
+  if (part === "docs") return void (docTabs = data.tabs, drawDocs());
+  const shown = data.tabs.find((tab) => tab.key === data.shown);
+  if (part === "nav") return address(shown);
+  const sided = data.side !== null && data.side !== undefined;
+  document.documentElement.toggleAttribute("data-side", sided);
+  document.documentElement.toggleAttribute("data-side-open", data.side === true);
+  const project = data.project;
+  const places = data.places || [];
+  // With a side, the tabs are listed there, not in a row here.
+  const tabs = sided ? [] : data.tabs.filter((tab) => ours(tab, project) && !tab.of);
+  // A document of a session is shown by the session's tab.
+  const lit = shown && shown.of || data.shown;
+  const session = data.tabs.find((tab) => tab.key === lit) || shown;
+  // The same again draws nothing, as the side does not: a press that began on a crumb or a tab is
+  // not lost to a title another tab changed.
+  const now = JSON.stringify([sided, project, lit, session && [session.key, session.kind, session.agent, session.name, session.work, session.work || session.title], shown?.zoomed,
+    places.map((one) => [one.key, one.name, one.folder, one.marked]), tabs.map((tab) => [tab.key, tab.title, tab.kind, tab.waits, tab.working, tab.work])]);
+  if (now === barSig) return;
+  barSig = now;
+  crumbs(session, places, project, shown?.zoomed);
+  document.getElementById("tabs").replaceChildren(...tabs.map((tab) => tabItem(tab, lit, true)));
+  fit();
+}
+// One tab of a row of tabs: its picture, its name and its close button; `on`, the key of the one
+// lit. What waits for the person in a tab out of sight is a dot by its name.
+function tabItem(tab, on, outer = false) {
+  const item = document.createElement("div");
+  item.className = tab.key === on ? "t on" : "t";
+  item.setAttribute("role", "tab");
+  item.setAttribute("aria-selected", String(tab.key === on));
+  item.dataset.key = tab.key;
+  item.title = (outer && tab.work) || tab.title;
+  const icon = document.createElement("span");
+  icon.className = tab.picture ? "i pic" : "i";
+  icon.append(tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web"));
+  const name = document.createElement("span");
+  name.className = "n";
+  name.textContent = (outer && tab.work) || tab.title;
+  const close = document.createElement("span");
+  close.className = "x";
+  close.title = "Close";
+  close.append(glyph("close"));
+  wire(item, close, tab.key, outer);
+  item.append(icon, name, close);
+  if (tab.waits && tab.key !== on) {
+    name.after(Object.assign(document.createElement("span"), { className: "d" }));
+    item.title += marked(tab);
+  } else if (tab.working && !tab.waits) {
+    name.after(ring(tab.working));
+    item.title += marked(tab);
+  }
+  return item;
+}
+// The documents' row (data-part=docs): the documents of the session shown, in their order, the one
+// in sight lit. It is told the tabs (S) and which of them it lists (DR), and draws from both; the
+// same again draws nothing, so a press on a tab is not lost to a title another tab changed.
+let docTabs = [], docRow = null, docSig = null, docSeen = null;
+// A document is carried along the row (`docHeld`): the row is not drawn again under the pointer,
+// and what came meanwhile (`docLate`) is drawn once the document has settled.
+let docHeld = false, docLate = false;
+function DR(row) {
+  docRow = row;
+  drawDocs();
+}
+// What the row shows now: its documents, the one in sight, and all of it as one string.
+function docsNow() {
+  const keys = docRow ? docRow.keys : [];
+  const tabs = keys.map((key) => docTabs.find((tab) => tab.key === key)).filter(Boolean);
+  const on = docRow ? docRow.on : "";
+  return { keys, tabs, on, sig: JSON.stringify([on, tabs.map((tab) => [tab.key, tab.title, tab.kind, tab.waits, tab.picture])]) };
+}
+function drawDocs() {
+  if (docHeld) return void (docLate = true);
+  const { keys, tabs, on, sig } = docsNow();
+  if (sig === docSig) return;
+  docSig = sig;
+  const row = document.getElementById("tabs");
+  row.setAttribute("role", "tablist");
+  row.setAttribute("aria-label", document.documentElement.hasAttribute("data-chats") ? "Chat Tabs" : "Work Tabs");
+  row.replaceChildren(...tabs.map((tab) => tabItem(tab, on)));
+  // Another document in sight, or other documents: the one in sight is in view. A title that
+  // changed moves nothing, so the row stays where the person scrolled it.
+  const seen = JSON.stringify([on, keys]);
+  if (seen !== docSeen) rowInView(row, row.querySelector(".t.on"));
+  docSeen = seen;
+  rowEdges(row);
+}
+if (document.documentElement.dataset.part === "docs") {
+  const row = document.getElementById("tabs");
+  // More than fit scroll sideways, and the one in sight stays in view as the pane is resized.
+  across(row, ".t.on");
+  // A document carried along the row: it follows the pointer, kept within the row, and the
+  // others move aside as its middle passes theirs; let go, it settles where it is and its
+  // session keeps the order (`place KEY BEFORE|end`). A press that moves less than a few
+  // points is a click. Escape, or a drag the system ends, puts it back.
+  let drag = null, swallow = false, scrolling = false, aborted = false;
+  const tabsOf = () => [...row.querySelectorAll(".t")];
+  const others = () => tabsOf().filter((tab) => tab !== drag?.tab);
+  const keyOf = (tab) => tab?.dataset.key ?? "end";
+  // Where a tab lies in the page by the row's layout, which neither its own move under the
+  // pointer nor a slide in flight changes: a swap does not flip back and forth.
+  const place = (tab) => row.getBoundingClientRect().left + row.clientLeft + tab.offsetLeft - row.scrollLeft;
+  const over = () => {
+    const box = row.getBoundingClientRect(), tab = drag.tab, wide = tab.offsetWidth;
+    const left = Math.max(box.left + 8, Math.min(drag.at - drag.grab, box.right - 8 - wide));
+    const mid = left + wide / 2;
+    const step = () => {
+      const prev = tab.previousElementSibling, next = tab.nextElementSibling;
+      if (prev && mid < place(prev) + prev.offsetWidth / 2) return prev;
+      if (next && mid > place(next) + next.offsetWidth / 2) return next.nextElementSibling ?? false;
+      return null;
+    };
+    if (step() !== null) {
+      flip(() => {
+        for (let at = step(), n = 0; at !== null && n < 64; at = step(), n++) row.insertBefore(tab, at || null);
+      }, others, true);
+    }
+    tab.style.transform = `translateX(${left - place(tab)}px)`;
+  };
+  // The row scrolls while the document is held near an edge with more past it (28 points; at
+  // most 14 a frame), and its place is looked for again as it goes.
+  const scroll = () => {
+    scrolling = false;
+    if (!drag?.moving) return;
+    const box = row.getBoundingClientRect();
+    const back = 28 - (drag.at - box.left), on = 28 - (box.right - drag.at);
+    const speed = back > 0 ? -Math.min(14, back / 2) : on > 0 ? Math.min(14, on / 2) : 0;
+    if (!speed) return;
+    const was = row.scrollLeft;
+    row.scrollLeft += speed;
+    if (row.scrollLeft !== was) over();
+    scrolling = true;
+    requestAnimationFrame(scroll);
+  };
+  // Let go: the row is as the person left it at once, and the session is told; cancelled, the
+  // document goes back where it was and nothing is said. Then it settles into its place.
+  const land = (cancelled) => {
+    const { tab } = drag;
+    document.documentElement.classList.remove("dragging");
+    if (cancelled) {
+      if (tab.nextElementSibling !== drag.nextEl) flip(() => row.insertBefore(tab, drag.nextEl), others, true);
+    } else if (keyOf(tab.nextElementSibling) !== drag.next) {
+      window.ipc.postMessage("place " + drag.key + " " + keyOf(tab.nextElementSibling));
+      // The row is told its documents again once the layout has them so: till then, and to what
+      // is drawn late, this is their order.
+      docRow = { on: docRow ? docRow.on : "", keys: tabsOf().map(keyOf) };
+      docSig = docsNow().sig;
+    }
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      tab.classList.remove("carry");
+      tab.style.transition = tab.style.transform = "";
+      docHeld = false;
+      rowEdges(document.getElementById("tabs"));
+      if (docLate) {
+        docLate = false;
+        drawDocs();
+      }
+    };
+    if (calm()) return settle();
+    tab.style.transition = "transform var(--t-move) var(--spring-b)";
+    void tab.offsetWidth;
+    tab.style.transform = "translateX(0)";
+    tab.addEventListener("transitionend", settle, { once: true });
+    setTimeout(settle, 260);
+  };
+  // The click that would end a drag shows nothing.
+  const swallowed = () => {
+    swallow = true;
+    setTimeout(() => { swallow = false; }, 0);
+  };
+  row.addEventListener("mousedown", (event) => {
+    // Ctrl and click is the system's menu, whose end this page may never hear. One document
+    // alone has nowhere to go.
+    const tab = event.target.closest(".t");
+    if (!tab || event.button !== 0 || event.ctrlKey || event.target.closest(".x") || docHeld || tabsOf().length < 2) return;
+    drag = { tab, key: keyOf(tab), x: event.clientX, at: event.clientX, grab: event.clientX - place(tab),
+      next: keyOf(tab.nextElementSibling), nextEl: tab.nextElementSibling, moving: false };
+  });
+  // A drag the system ended without a mouse-up (a menu, another app, a gesture): no button is
+  // down, so the document goes back.
+  const abandon = () => {
+    if (drag?.moving) land(true);
+    drag = null;
+  };
+  addEventListener("mousemove", (event) => {
+    if (!drag) return;
+    if (event.buttons === 0) return abandon();
+    if (!drag.moving) {
+      if (Math.abs(event.clientX - drag.x) < 5) return;
+      drag.moving = docHeld = true;
+      drag.tab.classList.add("carry");
+      document.documentElement.classList.add("dragging");
+    }
+    // Worked out at most once a frame, from the latest pointer.
+    drag.at = event.clientX;
+    if (!drag.staged) {
+      drag.staged = true;
+      const mine = drag;
+      requestAnimationFrame(() => {
+        mine.staged = false;
+        if (drag === mine) over();
+      });
+    }
+    if (!scrolling) {
+      scrolling = true;
+      requestAnimationFrame(scroll);
+    }
+  });
+  // Escape puts the document back; the button is still down, so what follows it shows nothing.
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !drag?.moving) return;
+    event.preventDefault();
+    land(true);
+    drag = null;
+    aborted = true;
+  });
+  addEventListener("pointercancel", abandon);
+  addEventListener("mouseup", () => {
+    const was = drag;
+    drag = null;
+    if (!was?.moving) {
+      if (aborted) swallowed();
+      aborted = false;
+      return;
+    }
+    drag = was;
+    over();
+    land(false);
+    drag = null;
+    swallowed();
+  });
+  addEventListener("click", (event) => {
+    if (!swallow) return;
+    swallow = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+}
+// Whether `tab` is listed with `project` shown: it is the project's, or the window's own.
+const ours = (tab, project) => tab.group === project || tab.group === "";
+// Where the shown tab is, as crumbs: its project (a folder; a dot when another has news), then
+// the tab (its picture and name). Each opens its menu, the system's, under it (host_project.rs):
+// the projects and Open Folder, or the project's tabs.
+function crumbs(shown, places, project, zoomed) {
+  const trail = document.getElementById("cr");
+  const place = places.find((one) => one.key === project);
+  const crumb = (said, parts, title, here) => {
+    const button = document.createElement("span");
+    button.className = here ? "c here" : "c";
+    buttoned(button);
+    button.title = title;
+    const name = document.createElement("span");
+    name.className = "n";
+    name.textContent = parts.name;
+    button.append(...[parts.icon, name, parts.dot, parts.mark].filter(Boolean));
+    const down = glyph("down");
+    down.classList.add("dn");
+    button.append(down);
+    button.addEventListener("click", () => {
+      const box = button.getBoundingClientRect();
+      window.ipc.postMessage(said + " " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+    });
+    return button;
+  };
+  const news = places.some((one) => one.marked && one.key !== project);
+  const dot = news ? Object.assign(document.createElement("span"), { className: "d" }) : null;
+  const parts = [crumb("projects", { icon: glyph("folder"), name: place ? place.name : "Home", dot },
+    place ? place.folder : "Projects", !shown)];
+  if (shown) {
+    const sep = document.createElement("span");
+    sep.className = "sep";
+    sep.textContent = "/";
+    const icon = shown.work ? glyph("term") : shown.agent ? agentMark(shown.agent) : glyph(GLYPHS[shown.kind] ? shown.kind : "web");
+    const name = shown.work || shown.name || shown.title;
+    const title = name + (zoomed ? " — " + zoomedWords(zoomed).toLowerCase() : "");
+    const mark = zoomed ? zoomMark(zoomed) : null;
+    parts.push(sep, crumb("tabs", { icon, name, mark }, title, true));
+  }
+  trail.replaceChildren(...parts);
+  // The project's crumb is what the projects key (⌃⌘P) opens: its hint is told with its title.
+  parts[0].id = "pj";
+  titled(parts[0], place ? place.folder : "Projects");
+}
+// A tab's row, in the strip or the side: a click shows it, its × closes it, and its menu is the
+// system's (host_tab_menu.rs), where the person clicked.
+function wire(item, close, key, outer = false) {
+  const scope = outer ? "work " : "";
+  close.addEventListener("click", (event) => {
+    event.stopPropagation();
+    window.ipc.postMessage(scope + "close " + key);
+  });
+  item.addEventListener("click", () => window.ipc.postMessage(scope + "show " + key));
+  // The middle button closes it, as the × does (the host asks nothing more of either).
+  item.addEventListener("auxclick", (event) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    window.ipc.postMessage(scope + "close " + key);
+  });
+  item.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    window.ipc.postMessage("menu " + key + " " + Math.round(event.clientX) + " " + Math.round(event.clientY));
+  });
+}
+// The shortcuts (shortcuts.rs), as the window's settings give them (settings.rs `look`): each
+// button's hint says its key.
+let HINTS = {};
+const HINTED = { bk: "back", fw: "forward", rl: "reload", fs: "page-size", cm: "comment",
+  ev: "events", mn: "collapse", sc: "sidebar", sd: "send", sg: "settings", url: "address", sq: "find-tab",
+  pj: "projects" };
+// What opens a tab where none is left: each command with its key (shortcuts.rs, as Settings sets it).
+// The kinds of tab that draw themselves (kind.rs), given as data at load: each one's name, what
+// it is called, what it holds, its picture and the message of its command.
+const KINDS = JSON.parse(document.getElementById("kinds").textContent);
+for (const kind of KINDS) GLYPHS[kind.id] = [["path", { d: kind.glyph }]];
+const kindOf = (id) => KINDS.find((kind) => kind.id === id);
+const STARTS = [
+  ["new-work-session", "New Work Session", "key new work session"],
+  ["new-page", "New Page", "key new page"],
+  ["board", "Board", "key new board"],
+  ...KINDS.map((kind) => [kind.id, kind.title, kind.key]),
+  ["open-folder", "Open Folder\u2026", "key open folder"],
+];
+let STARTED = [];
+function titled(node, base) {
+  node.dataset.base = base;
+  const key = HINTS[HINTED[node.id]];
+  node.title = base ? (key ? base + "  " + key : base) : "";
+}
+function looked(look) {
+  HINTS = (look && look.keys) || {};
+  for (const id of Object.keys(HINTED)) {
+    const node = document.getElementById(id);
+    if (node) titled(node, node.dataset.base ?? node.title);
+  }
+  blank();
+}
+addEventListener("desk-look", (event) => looked(event.detail));
+// A shortcut's doing here (deck_acts.rs `keyed_in_strip`, `find_tab`): what a click would do.
+function K(what) {
+  if (what === "address") {
+    const field = document.getElementById("url");
+    field.focus();
+    field.select();
+  } else if (what === "find") {
+    window.Sessions?.();
+    const search = document.getElementById("sq");
+    search.focus();
+    search.select();
+  } else if (what === "projects") {
+    const box = document.getElementById("pj").getBoundingClientRect();
+    window.ipc.postMessage("projects " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+  } else if (what === "size") {
+    const box = document.getElementById("fs").getBoundingClientRect();
+    window.ipc.postMessage("frame " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+  }
+}
+// The side: the shown project's tabs, each its kind's picture, its title and what it holds (a
+// page's address, a terminal's command), filtered by what is typed in its search.
+let listed = [], listedShown = "";
+// The split tab's panes, in the order they lie (none while the window is whole); a tab being dragged in the
+// side, a press on a row that may become a drag, and whether the list waits to be drawn again until
+// the tab is let go of.
+let splitPair = null, lifting = false, pressed = false, redraw = false;
+// What the list was last drawn from: the same again draws nothing, so a hover or a click is not
+// lost to a list that did not change. A tab let go of always draws it afresh.
+let sig = null;
+// The side's rows, each kept by what it is for (a tab's key, or a split's two), so a title that
+// changes is set in the row that shows it and the row, its hover and a press on it stay.
+const rowOf = new Map();
+const listRows = () => [...document.getElementById("sl").querySelectorAll(".t")];
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const calm = () => motionPreference.matches;
+// The rows with a slide still running: only these are looked at when the next one begins.
+const sliding = new Map();
+// Rows move to their new places from where they were: each one slides, none jumps; one that comes
+// in fades up into its place. A row still sliding goes on from where it is seen. With Reduce Motion
+// a row that moved fades in its new place instead. The time and the curve are the page's tokens.
+// The rows are the side's list, or those `rowsOf` gives; `across`, they lie side by side.
+const flip = (change, rowsOf = listRows, across = false) => {
+  const at = (row) => row.getBoundingClientRect()[across ? "left" : "top"];
+  const before = new Map(rowsOf().map((row) => [row, at(row)]));
+  for (const run of sliding.values()) run.cancel();
+  sliding.clear();
+  change();
+  const moved = [];
+  for (const row of rowsOf()) {
+    const was = before.get(row);
+    const dy = was === undefined ? null : was - at(row);
+    if (dy === null || Math.abs(dy) >= .5) moved.push([row, dy]);
+  }
+  const css = getComputedStyle(document.documentElement);
+  const time = css.getPropertyValue("--t-move").trim();
+  const duration = (time.endsWith("ms") ? parseFloat(time) : parseFloat(time) * 1000) || 200;
+  const easing = css.getPropertyValue("--spring-b").trim() || css.getPropertyValue("--ease").trim() || "ease";
+  for (const [row, dy] of moved) {
+    const frames = calm() ? [{ opacity: 0 }, { opacity: 1 }]
+      : dy === null ? [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }]
+      : [{ transform: `translate${across ? "X" : "Y"}(${dy}px)` }, { transform: "none" }];
+    const run = row.animate(frames, { duration: calm() ? 150 : duration, easing });
+    sliding.set(row, run);
+    run.onfinish = run.oncancel = () => {
+      if (sliding.get(row) === run) sliding.delete(row);
+    };
+  }
+};
+function side(data) {
+  window.GP?.(data.project);
+  titled(document.getElementById("sc"), data.side ? "Hide the sidebar" : "Show the sidebar");
+  // A session's documents are tabs of the row over them: the session's tab stands for them.
+  listed = data.tabs.filter((tab) => ours(tab, data.project) && !tab.of);
+  const shown = data.tabs.find((tab) => tab.key === data.shown);
+  listedShown = shown && shown.of || data.shown;
+  drawSide();
+}
+// Under a tab's name: a page's address, what a terminal's program says it is doing (the
+// title it set), else what the tab is.
+const holds = (tab) => {
+  if (tab.kind === "board") return "Board of cards";
+  if (tab.kind === "settings") return "Appearance and shortcuts";
+  if (kindOf(tab.kind)) return kindOf(tab.kind).holds;
+  if (tab.kind === "file") return tab.detail || "File";
+  if (tab.kind === "term") return tab.detail || (tab.agent ? "Starting" : "Terminal");
+  const what = (tab.detail || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return what || "New tab";
+};
+// A coding agent's mark (agents.rs), drawn in the text's colour; the page is given them as
+// SVG at load, as MARKS. Both come as data the page reads, never as script: it runs this one alone.
+const MARKS = JSON.parse(document.getElementById("marks").textContent);
+// An empty place, said the same way everywhere: one quiet line of what would be there.
+function emptied(words) {
+  const box = document.createElement("div");
+  box.className = "empty";
+  box.textContent = words;
+  return box;
+}
+// The coding agent in front in each terminal, by the tab's key, as the tabs were last told.
+const RUNS = new Map();
+function agentMark(agent) {
+  const svg = new DOMParser().parseFromString(MARKS[agent] || "", "image/svg+xml").documentElement;
+  if (svg.nodeName !== "svg") return glyph("term");
+  const holder = document.createElement("span");
+  holder.className = "mk";
+  holder.append(document.importNode(svg, true));
+  return holder;
+}
+// The key that shows the tab at `at` of the project's (shortcuts.rs: 1 to 8 by place, the last
+// on its own), as its hint says it.
+function placeKey(at) {
+  const row = HINTS["tab-place"];
+  const key = at === listed.length - 1 && HINTS["tab-last"] ? HINTS["tab-last"]
+    : at < 8 && row ? row.replace("1\u20268", String(at + 1)) : "";
+  return key ? "  " + key : "";
+}
+// The list is drawn at most once a frame, after what asked for it: calls that come together (a
+// title set, then another) are one.
+let drawing = 0, drawingTimeout = 0;
+function drawSide() {
+  if (drawing) return;
+  drawing = requestAnimationFrame(paintSide);
+  // WebKit can suspend animation frames while a window is concealed. Still keep its list
+  // current, so it is ready when the window comes back.
+  drawingTimeout = setTimeout(paintSide, 150);
+}
+let lastTyped = "";
+function paintSide() {
+  cancelAnimationFrame(drawing);
+  clearTimeout(drawingTimeout);
+  drawing = 0;
+  drawingTimeout = 0;
+  // A tab held, or pressed on (it may be about to be held), is not drawn under: the list is drawn
+  // again once it is let go.
+  if (lifting || pressed) return void (redraw = true);
+  const typed = document.getElementById("sq").value.trim().toLowerCase();
+  // What is typed filters the list at once: frequent things don't move.
+  const typing = typed !== lastTyped;
+  lastTyped = typed;
+  const rows = listed.filter((tab) => !typed || [tab.work, tab.title, tab.name, holds(tab)].some((word) => word?.toLowerCase().includes(typed)));
+  const list = document.getElementById("sl");
+  const pair = splitPair && rows.filter((tab) => splitPair.includes(tab.key)).length === splitPair.length ? splitPair : null;
+  const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.name, tab.agent, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed]), listedShown, pair]);
+  if (now === sig) return;
+  sig = now;
+  if (!rows.length) {
+    rowOf.clear();
+    return void list.replaceChildren(typed
+      ? emptied("No Matching Sessions")
+      : emptied("No Work Sessions"));
+  }
+  const drawn = [];
+  for (const tab of rows) {
+    if (!pair || !pair.includes(tab.key)) drawn.push(kept(tab.key, () => sideRow(tab), (row) => patchRow(row, tab)));
+    else if (!drawn.some((row) => row.classList.contains("pair"))) {
+      const tabs = pair.map((key) => rows.find((tab) => tab.key === key));
+      drawn.push(kept("pair " + pair.join(" "), () => pairRow(tabs), (row) => patchPair(row, tabs)));
+    }
+  }
+  // Forget the rows no longer drawn, then put the rows in their places, in the one way rows move.
+  const wanted = new Set(drawn);
+  for (const [key, row] of rowOf) if (!wanted.has(row)) rowOf.delete(key);
+  const current = [...list.children].filter((row) => !row.classList.contains("slot"));
+  // Titles, selection and agent marks are patched in place. Only a structural change needs
+  // geometry reads and FLIP; a busy terminal must not measure every other tab on every title.
+  if (current.length === drawn.length && current.every((row, at) => row === drawn[at])) return;
+  (typing ? (change) => change() : flip)(() => {
+    for (const child of [...list.children]) if (!wanted.has(child) && !child.classList.contains("slot")) child.remove();
+    let at = list.firstElementChild;
+    for (const row of drawn) {
+      if (row === at) at = at.nextElementSibling;
+      else list.insertBefore(row, at);
+    }
+  });
+}
+// The row kept under `key`, set from what it shows now, or made.
+function kept(key, make, patch) {
+  const had = rowOf.get(key);
+  if (had) return patch(had), had;
+  const row = make();
+  rowOf.set(key, row);
+  return row;
+}
+// One tab's row in the side (`half`: one of a split's two), set in place: only what differs is
+// written, so nothing under the pointer is replaced.
+function patchRow(item, tab, half) {
+  const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  const on = tab.key === listedShown ? " on" : "";
+  const classes = (half ? "half" : "t") + (tab.work ? " work" : "") + on;
+  if (item.className !== classes) item.className = classes;
+  // What waits for the person in it (alerts.rs): its words take the second line, and out of
+  // sight its icon carries the dot the Event Center's button does.
+  const waits = tab.waits || "";
+  const title = (tab.work || (tab.agent ? tab.name + " — " + tab.title : tab.title)) + marked(tab) + placeKey(listed.indexOf(tab));
+  if (item.title !== title) item.title = title;
+  const icon = item.querySelector(".ic");
+  const look = tab.agent ? "agent " + tab.agent : tab.picture ? "file " + tab.picture : GLYPHS[tab.kind] ? tab.kind : "web";
+  if (icon.dataset.look !== look) {
+    icon.dataset.look = look;
+    icon.classList.toggle("pic", !tab.agent && !!tab.picture);
+    icon.replaceChildren(tab.agent ? agentMark(tab.agent) : tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web"));
+  }
+  const dot = icon.querySelector(":scope > .d");
+  if (waits && !on && !dot) icon.append(Object.assign(document.createElement("span"), { className: "d" }));
+  if (dot && (!waits || on)) dot.remove();
+  // Its program at work: the ring in the dot's place, while nothing waits there.
+  const had = icon.querySelector(":scope > .ring");
+  const working = tab.working && !waits ? String(tab.working.progress ?? "") : null;
+  if (had && had.dataset.at !== working) had.remove();
+  if (working !== null && (!had || had.dataset.at !== working)) icon.append(ring(tab.working));
+  set(item.querySelector(".n"), tab.work || tab.name || tab.title);
+  set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? tab.name || "" : holds(tab));
+  // Its tab zoomed on it: the mark before its close button, of the panes put by.
+  const zoom = item.querySelector(":scope > .zm");
+  const hidden = tab.zoomed ? String(tab.zoomed) : null;
+  if (zoom && zoom.dataset.n !== hidden) zoom.remove();
+  if (hidden !== null && (!zoom || zoom.dataset.n !== hidden)) item.querySelector(":scope > .x").before(zoomMark(tab.zoomed));
+}
+// One tab's row in the side.
+function sideRow(tab, half) {
+  const item = document.createElement("div");
+  item.dataset.key = tab.key;
+  const icon = document.createElement("span");
+  icon.className = "i ic";
+  const text = document.createElement("span");
+  text.className = "tx";
+  const name = document.createElement("span");
+  name.className = "n";
+  const sub = document.createElement("span");
+  sub.className = "u";
+  text.append(name, sub);
+  const close = document.createElement("span");
+  close.className = "x";
+  close.append(glyph("close"));
+  wire(item, close, tab.key, true);
+  item.append(icon, text, close);
+  patchRow(item, tab, half);
+  return item;
+}
+// A split tab's panes as one row, in the order they lie: each its own tab (a click shows it, its
+// menu is its own), a hairline between two, the one in use lit.
+function pairRow(tabs) {
+  const item = document.createElement("div");
+  tabs.forEach((tab, at) => {
+    if (at > 0) {
+      const cut = document.createElement("span");
+      cut.className = "cut";
+      item.append(cut);
+    }
+    item.append(sideRow(tab, true));
+  });
+  patchPair(item, tabs);
+  return item;
+}
+function patchPair(item, tabs) {
+  const classes = tabs.some((tab) => tab.key === listedShown) ? "t pair on" : "t pair";
+  if (item.className !== classes) item.className = classes;
+  for (const tab of tabs) patchRow(item.querySelector(`[data-key="${tab.key}"]`), tab, true);
+}
+if (document.documentElement.dataset.part === "side") {
+  const search = document.getElementById("sq");
+  for (const [id, name] of [["si", "search"], ["sg", "settings"]]) document.getElementById(id).append(glyph(name));
+  search.addEventListener("input", drawSide);
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      search.value = "";
+      drawSide();
+      search.blur();
+    } else if (event.key === "Enter") {
+      // A split's row has no key of its own: its first half does.
+      const first = document.querySelector("#sl .t");
+      const key = first?.dataset.key ?? first?.querySelector("[data-key]")?.dataset.key;
+      if (key) window.ipc.postMessage("work show " + key);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      list.focus();
+    }
+  });
+  // The list takes the keyboard: the arrows, Home and End move the pick (an attribute, which the
+  // rows' own classes never wipe), Return or Space shows the tab picked, Esc leaves.
+  const list = document.getElementById("sl");
+  const picks = () => [...list.querySelectorAll("[data-key]")];
+  const pickAt = (row) => {
+    for (const one of picks()) one.toggleAttribute("data-pick", one === row);
+    row?.scrollIntoView({ block: "nearest" });
+  };
+  list.addEventListener("focus", () => {
+    if (!list.querySelector("[data-pick]")) pickAt(list.querySelector("[data-key].on") ?? picks()[0]);
+  });
+  list.addEventListener("blur", () => pickAt(null));
+  list.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const rows = picks(), at = rows.findIndex((row) => row.hasAttribute("data-pick"));
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      pickAt(rows[Math.min(rows.length - 1, Math.max(0, to))]);
+    } else if ((event.key === "Enter" || event.key === " ") && rows[at]) {
+      event.preventDefault();
+      window.ipc.postMessage("work show " + rows[at].dataset.key);
+    } else if (event.key === "Escape") {
+      list.blur();
+    }
+  });
+  // The edge: the width follows the hand, said once a frame; let go, it is kept. Let go far
+  // enough left, the side slides shut, and opens again at the width it had.
+  const grip = document.getElementById("grip");
+  const SHUT_AT = 110;
+  let dragging = null, lastWidth = null;
+  resizeHandle(grip, {
+    start(event) {
+      dragging = { from: innerWidth, grab: innerWidth - event.clientX };
+      lastWidth = innerWidth;
+      document.documentElement.classList.add("resizing");
+    },
+    move(event) {
+      const width = Math.max(0, Math.round(event.clientX + dragging.grab));
+      if (width === lastWidth) return;
+      lastWidth = width;
+      window.ipc.postMessage("side-width " + width);
+    },
+    end(event, cancelled) {
+      const at = Math.max(0, Math.round(event.clientX + dragging.grab)), from = dragging.from;
+      dragging = null;
+      document.documentElement.classList.remove("resizing");
+      const shut = !cancelled && event.clientX < SHUT_AT;
+      window.ipc.postMessage("side-width " + (cancelled || shut ? from : at) + " done");
+      if (shut) window.ipc.postMessage("side");
+    },
+  });
+  grip.addEventListener("dblclick", () => window.ipc.postMessage("side-width usual done"));
+  grip.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+    if (!step && event.key !== "Home") return;
+    event.preventDefault();
+    const width = event.key === "Home" ? "usual" : Math.max(0, innerWidth + step * (event.shiftKey ? 64 : 16));
+    window.ipc.postMessage("side-width " + width + " done");
+  });
+  document.getElementById("sg").addEventListener("click", () => window.ipc.postMessage("key settings"));
+  document.getElementById("sc").addEventListener("click", () => window.ipc.postMessage("side"));
+}
+// A tab dragged in the side: along the list it goes where it is let go of, the others moving
+// aside as it passes; out over the pages, the half it would go into shows, and let go there it
+// opens in that half (split.rs). A press that moves less than a few points is a click.
+if (document.documentElement.dataset.part === "side") {
+  const list = document.getElementById("sl");
+  let drag = null, swallow = false, queued = false, scrolling = false, aborted = false;
+  // A row's first tab: a split's row is its two tabs.
+  const keyOf = (row) => row?.dataset.key ?? row?.querySelector("[data-key]")?.dataset.key ?? "end";
+  // A tab carried out of another window, over this list: the list opens an empty place `tall`
+  // points high where it would go (the card itself the app draws where the pointer is), and the
+  // window is told which tab it would go before. `DS()` closes it.
+  let slot = null, slotBefore = null;
+  window.DS = (y, tall) => {
+    if (y === undefined) {
+      if (slot) flip(() => slot.remove());
+      slot = slotBefore = null;
+      return;
+    }
+    // `y` is a point of this page, as the rows' boxes are.
+    const next = listRows().find((row) => {
+      const box = row.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    }) ?? null;
+    const before = next ? keyOf(next) : "end";
+    if (slot && before === slotBefore) return;
+    slotBefore = before;
+    if (!slot) {
+      slot = document.createElement("div");
+      slot.className = "slot";
+      slot.style.height = (tall || 44) + "px";
+    }
+    flip(() => list.insertBefore(slot, next));
+    window.ipc.postMessage("slot " + before);
+  };
+  // The window the tab is held in moves under the pointer (it had that tab only): the tab is out
+  // of this list till it is let go, wherever the pointer is.
+  window.TO = () => {
+    if (drag) drag.torn = true;
+  };
+  // The app has the card's picture and draws it where the pointer is, over everything: this
+  // page's own card is hidden till the tab is let go.
+  window.CH = () => shot(true);
+  // The card's picture taken (`taken`: the app draws it now) or not: the row is the empty place
+  // the tab leaves, and this page's own card follows the pointer only when the app's does not.
+  const shot = (taken) => {
+    if (!drag?.shooting) return;
+    drag.shooting = false;
+    drag.row.classList.remove("shot");
+    drag.row.classList.add("held");
+    drag.ghost.style.visibility = taken ? "hidden" : "";
+  };
+  const lift = (event) => {
+    const box = drag.row.getBoundingClientRect();
+    drag.ghost = drag.row.cloneNode(true);
+    drag.ghost.classList.remove("on", "held");
+    drag.ghost.classList.add("lift");
+    drag.ghost.style.transition = "none";
+    drag.ghost.style.visibility = "hidden";
+    Object.assign(drag.ghost.style, { left: box.left + "px", top: box.top + "px", width: box.width + "px", height: box.height + "px" });
+    drag.box = box;
+    document.getElementById("gh").append(drag.ghost);
+    // The row itself is drawn as a card where it is, and the window told the tab is held: which
+    // tab, where in the card the pointer holds it, where the card is in this page, and how tall
+    // the page's view is (its view may begin above it). The app takes the card's picture and
+    // draws it where the pointer is, over the list, the pages, other windows, unbounded by this
+    // view, and makes its window ready for the tab to land; then (`CH()`, or a moment without
+    // it) the row is the empty place it leaves.
+    drag.w = innerWidth;
+    drag.row.classList.add("shot");
+    drag.shooting = true;
+    window.ipc.postMessage("drag-start " + drag.key + " " + [drag.x - box.left, drag.y - box.top, box.left, box.top, box.width, box.height, innerHeight].map(Math.round).join(" "));
+    setTimeout(() => shot(false), 400);
+    document.documentElement.classList.add("dragging");
+    lifting = true;
+    pressed = false;
+    sig = null;
+    drag.next = keyOf(drag.row.nextElementSibling);
+    drag.nextEl = drag.row.nextElementSibling;
+  };
+  // Where the card's middle is among the rows' places: a row's place is its layout's, which a slide
+  // in flight does not move, so a swap does not flip back and forth.
+  const layoutMid = (row, room) => room.top + list.clientTop - list.scrollTop + row.offsetTop + row.offsetHeight / 2;
+  // Worked out at most once a frame, from the latest pointer (the move handler stages it): the card
+  // moves at once, and its place in the list, the app and the pages follow after the events.
+  const over = (event) => {
+    // Out over the pages, or out of the window: the window says which (past its edge the tab
+    // comes out into a window of its own, docs/windows.md).
+    const out = drag.torn || event.clientX > drag.w - 2 || event.clientX < -10 || event.clientY < -10 || event.clientY > innerHeight + 10;
+    drag.last = { clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY };
+    // The app's card follows the pointer on the screen, wherever it is.
+    window.ipc.postMessage("drag-at " + Math.round(event.screenX) + " " + Math.round(event.screenY));
+    // Along the list it moves up and down only, kept within the list.
+    const room = list.getBoundingClientRect();
+    const dy = Math.min(Math.max(event.clientY - drag.y, room.top - drag.box.top), room.bottom - drag.box.bottom);
+    // The card goes where the pointer goes (the move handler sets that); its place in the list is
+    // found from where it is along the list.
+    drag.ghost.classList.toggle("out", out);
+    if (out !== drag.out) {
+      drag.out = out;
+      if (!out) window.ipc.postMessage("drop-off");
+    }
+    if (out) {
+      // The point in this page, and on the screen (a window that moves under the pointer
+      // moves this page with it: only the screen's point stays put).
+      drag.at = [Math.round(event.clientX), Math.round(event.clientY), Math.round(event.screenX), Math.round(event.screenY)];
+      const over = () => {
+        queued = false;
+        if (drag?.out) window.ipc.postMessage("drop-over " + drag.key + " " + drag.at.join(" "));
+      };
+      // Once a frame while the page is seen; at once while it is not, as it gets no frames then
+      // (a window behind others) and the app must still hear where the tab is.
+      if (document.hidden) over();
+      else if (!queued) {
+        queued = true;
+        requestAnimationFrame(over);
+      }
+      return;
+    }
+    // Along the list: one step at a time, past a neighbour when the card's middle is past its middle.
+    const mid = drag.box.top + dy + drag.box.height / 2;
+    const step = () => {
+      const prev = drag.row.previousElementSibling, next = drag.row.nextElementSibling;
+      if (prev?.classList.contains("t") && mid < layoutMid(prev, room)) return prev;
+      if (next?.classList.contains("t") && mid > layoutMid(next, room)) return next.nextElementSibling ?? false;
+      return null;
+    };
+    if (step() === null) return;
+    flip(() => {
+      for (let at = step(), n = 0; at !== null && n < 64; at = step(), n++) list.insertBefore(drag.row, at || null);
+    });
+  };
+  // The list scrolls while the card is held near its edge (28 points; at most 14 a frame), and the
+  // card's place is looked for again as it goes.
+  const scroll = () => {
+    scrolling = false;
+    if (!drag?.moving || drag.out || !drag.last) return;
+    const room = list.getBoundingClientRect();
+    const up = 28 - (drag.last.clientY - room.top), down = 28 - (room.bottom - drag.last.clientY);
+    const speed = up > 0 ? -Math.min(14, up / 2) : down > 0 ? Math.min(14, down / 2) : 0;
+    if (!speed) return;
+    const was = list.scrollTop;
+    list.scrollTop += speed;
+    if (list.scrollTop !== was) over(drag.last);
+    scrolling = true;
+    requestAnimationFrame(scroll);
+  };
+  // Let go: over the pages the tab goes there; along the list, the card settles into its place,
+  // and only then is the list drawn again. Cancelled (Escape), or with the search filtering the
+  // list, the row goes back where it was and nothing is said.
+  const land = (event, cancelled) => {
+    const { ghost, row } = drag;
+    document.documentElement.classList.remove("dragging");
+    const done = () => {
+      ghost.remove();
+      row.classList.remove("held");
+      lifting = false;
+      sig = null;
+      if (redraw) {
+        redraw = false;
+        drawSide();
+      }
+    };
+    if (drag.out) {
+      if (cancelled) window.ipc.postMessage("drop-off");
+      else {
+        window.ipc.postMessage("drop " + drag.key + " " + [event.clientX, event.clientY, event.screenX, event.screenY].map(Math.round).join(" "));
+        window.ipc.postMessage("drag-end");
+        return done();
+      }
+    }
+    // The app's card goes; this page's settles into the tab's place, from where the pointer was.
+    window.ipc.postMessage("drag-end");
+    ghost.style.visibility = "";
+    const filtered = document.getElementById("sq").value.trim() !== "";
+    if (cancelled || filtered) {
+      if (row.nextElementSibling !== drag.nextEl) flip(() => list.insertBefore(row, drag.nextEl));
+    } else {
+      // A split's row moves both its tabs, in their order.
+      const next = keyOf(row.nextElementSibling);
+      if (next !== drag.next) for (const key of drag.keys) window.ipc.postMessage("move " + key + " " + next);
+    }
+    row.getAnimations().forEach((one) => one.cancel());
+    const to = row.getBoundingClientRect();
+    // The card followed the pointer with no transition; from here it springs to its place.
+    ghost.style.transition = "";
+    void ghost.offsetWidth;
+    ghost.classList.add("home");
+    ghost.classList.remove("up", "out");
+    ghost.style.transform = `translate(0, ${to.top - drag.box.top}px)`;
+    let settled = false;
+    const settle = () => { if (!settled) { settled = true; done(); } };
+    if (calm()) return settle();
+    ghost.addEventListener("transitionend", settle, { once: true });
+    setTimeout(settle, 260);
+  };
+  list.addEventListener("mousedown", (event) => {
+    // The tab pressed (a split's half), and the row it is in, which moves along the list. Ctrl and
+    // click is the system's menu, whose end this page may never hear.
+    const tab = event.target.closest("[data-key]");
+    if (!tab || event.button !== 0 || event.ctrlKey || event.target.closest(".x")) return;
+    const row = tab.closest(".t") ?? tab;
+    const keys = row === tab ? [tab.dataset.key] : [...row.querySelectorAll("[data-key]")].map((half) => half.dataset.key);
+    drag = { row, key: tab.dataset.key, keys, x: event.clientX, y: event.clientY, moving: false, out: false };
+    pressed = true;
+  });
+  // A drag the system ended without a mouse-up (a menu, another app, a gesture): no button is down,
+  // so the tab goes back, and the card the app drew is taken away.
+  const abandon = () => {
+    if (!drag) return;
+    if (drag.moving) land(null, true);
+    drag = null;
+    pressed = false;
+    if (redraw && !lifting) {
+      redraw = false;
+      drawSide();
+    }
+  };
+  addEventListener("mousemove", (event) => {
+    if (!drag) return;
+    if (event.buttons === 0) return abandon();
+    if (!drag.moving) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+      drag.moving = true;
+      lift(event);
+    }
+    // The card follows the pointer at once (a move the compositor makes alone); the rest once a frame.
+    drag.ghost.style.transform = `translate(${event.clientX - drag.x}px, ${event.clientY - drag.y}px)`;
+    drag.latest = { clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY };
+    if (!drag.staged) {
+      drag.staged = true;
+      const mine = drag;
+      requestAnimationFrame(() => {
+        mine.staged = false;
+        if (drag === mine) over(mine.latest);
+      });
+    }
+    if (!scrolling && !drag.out) {
+      scrolling = true;
+      requestAnimationFrame(scroll);
+    }
+  });
+  // Escape puts the tab back; the button is still down, so what follows it shows nothing.
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !drag?.moving) return;
+    event.preventDefault();
+    land(null, true);
+    drag = null;
+    aborted = true;
+  });
+  addEventListener("pointercancel", abandon);
+  addEventListener("mouseup", (event) => {
+    const was = drag;
+    drag = null;
+    pressed = false;
+    if (!was?.moving) {
+      if (aborted) {
+        aborted = false;
+        swallow = true;
+        setTimeout(() => { swallow = false; }, 0);
+      }
+      // A list that waited for a press to end is drawn now, after the click it may be.
+      if (redraw && !lifting) {
+        redraw = false;
+        drawSide();
+      }
+      return;
+    }
+    drag = was;
+    over(event);
+    land(event);
+    drag = null;
+    swallow = true;
+    setTimeout(() => { swallow = false; }, 0);
+  });
+  // The click that ends a drag shows nothing.
+  addEventListener("click", (event) => {
+    if (!swallow) return;
+    swallow = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+}
+// A divider between a split tab's panes (`data-line`: which of the tree's it is; `data-way`:
+// across, between panes side by side, or down, between panes one above the other): dragged,
+// the window lays the panes out again as it moves (by how far since it was taken hold of);
+// double-clicked, or Home on it, its branch is even again.
+if (document.documentElement.dataset.part === "line") {
+  const line = document.getElementById("line");
+  const which = document.documentElement.dataset.line;
+  const down = () => document.documentElement.dataset.way === "down";
+  const at = (event) => down() ? event.screenY : event.screenX;
+  let from = 0, moved = 0;
+  resizeHandle(line, {
+    start(event) {
+      if (event.detail === 2) {
+        window.ipc.postMessage("split-even " + which);
+        return false;
+      }
+      from = at(event);
+      moved = 0;
+      line.classList.add("held");
+      document.documentElement.classList.add("held");
+    },
+    move(event) {
+      const next = Math.round(at(event) - from);
+      if (next === moved) return;
+      moved = next;
+      window.ipc.postMessage("split-move " + which + " " + moved);
+    },
+    end(event, cancelled) {
+      line.classList.remove("held");
+      document.documentElement.classList.remove("held");
+      window.ipc.postMessage("split-move " + which + " " + (cancelled ? 0 : Math.round(at(event) - from)) + " done");
+    },
+  });
+  line.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const back = down() ? "ArrowUp" : "ArrowLeft", on = down() ? "ArrowDown" : "ArrowRight";
+    const step = event.key === back ? -1 : event.key === on ? 1 : 0;
+    if (!step && event.key !== "Home") return;
+    event.preventDefault();
+    window.ipc.postMessage(event.key === "Home" ? "split-even " + which : "split-move " + which + " " + step * (event.shiftKey ? 64 : 16) + " done");
+  });
+}
+/*TREE_JS*/
+// The pictures came: a tab that shows a file draws its own again.
+picturesCame.push(() => {
+  const part = document.documentElement.dataset.part;
+  if (part === "docs") return void (docSig = null, drawDocs());
+  if (part !== "side") return;
+  for (const icon of document.querySelectorAll("#sl .ic")) delete icon.dataset.look;
+  sig = null;
+  drawSide();
+});
+looked(window.__deskLook);
+// The strip is the window's own: no page's menu (Reload, AutoFill) but in the address field.
+document.addEventListener("contextmenu", (event) => {
+  if (event.target !== field && event.target.id !== "sq") event.preventDefault();
+});
+// The address field: the shown tab's page (a terminal's command, not to edit), and as the person
+// types, where Enter goes (the address, else a search) and the pages seen that match it.
+const field = document.getElementById("url"), sug = document.getElementById("sug");
+let here = { url: "", web: true }, seen = [], rows = [], picked = 0;
+// The whole field is the one place to click: a press anywhere in it, beside the text too, is in the text.
+document.getElementById("addr").addEventListener("mousedown", (event) => {
+  if (event.target !== field) {
+    event.preventDefault();
+    field.focus();
+  }
+});
+const host = (url) => {
+  try {
+    const at = new URL(url);
+    return /^https?:$/.test(at.protocol) ? at.host.replace(/^www\./, "") : url;
+  } catch { return url; }
+};
+const addressy = (text) => /^https?:\/\//.test(text) || (!/\s/.test(text) && /^(localhost|127\.0\.0\.1|[^.\s]+\.[^\s]+)/.test(text));
+// The pages the project showed, newest first (the toolbar's alone): what the field suggests.
+function VI(visited) {
+  seen = visited;
+}
+function address(shown) {
+  // No tab shown: the start of a new one. What is typed opens a page, as over a terminal.
+  document.documentElement.toggleAttribute("data-blank", !shown);
+  here = shown ? { url: shown.kind === "web" ? shown.detail || "" : "", web: shown.kind === "web", kind: shown.kind, title: shown.title } : { url: "", web: false, kind: "web", title: "" };
+  document.getElementById("ai").replaceChildren(glyph(GLYPHS[here.kind] ? here.kind : "web"));
+  if (document.activeElement !== field) field.value = here.web ? host(here.url) : here.title || "";
+  // The whole address, which the field shows only as its host while it rests.
+  titled(field, here.web ? here.url : "");
+}
+// The list under the field: for what is typed, or (`zero`, as the field is entered) the pages seen
+// most lately, none of them picked, so that Enter still takes what the field says.
+function suggest(zero) {
+  const typed = zero ? "" : field.value.trim(), low = typed.toLowerCase();
+  rows = [];
+  if (typed && typed !== here.url) {
+    rows.push(addressy(typed) ? { go: typed, name: typed, about: "Go to the website" } : { go: typed, name: typed, about: "Search Google", search: true });
+  }
+  const matches = seen.filter((page) => page.url !== here.url && (!low || (page.title + " " + page.url).toLowerCase().includes(low)));
+  const pages = matches.slice(0, typed ? 8 : 3).map((page) => ({ go: page.url, name: page.title || host(page.url), about: page.url }));
+  picked = zero ? -1 : 0;
+  const parts = [];
+  const row = (item, at) => {
+    const line = document.createElement("div");
+    line.className = at === picked ? "q on" : "q";
+    const icon = document.createElement("span");
+    icon.className = "i";
+    icon.append(glyph(item.search ? "search" : "web"));
+    const words = document.createElement("span");
+    words.className = "w";
+    const name = document.createElement("span");
+    name.className = "n";
+    name.textContent = item.name;
+    const about = document.createElement("span");
+    about.className = "u";
+    about.textContent = item.about;
+    words.append(name, about);
+    line.append(icon, words);
+    // The pointer picks the row it moves over (a still pointer, and WebKit's moves of a row under it
+    // when the list is drawn again, pick nothing).
+    let lx = -1, ly = -1;
+    line.addEventListener("mousemove", (event) => {
+      if (event.clientX === lx && event.clientY === ly) return;
+      lx = event.clientX;
+      ly = event.clientY;
+      if (picked !== at) {
+        picked = at;
+        mark();
+      }
+    });
+    line.addEventListener("mousedown", (event) => event.preventDefault());
+    line.addEventListener("click", () => go(item));
+    return line;
+  };
+  if (rows.length > 0) parts.push(row(rows[0], 0));
+  if (pages.length > 0) {
+    const label = document.createElement("div");
+    label.className = "gh";
+    label.textContent = "History";
+    parts.push(label);
+    for (const page of pages) {
+      rows.push(page);
+      parts.push(row(page, rows.length - 1));
+    }
+  }
+  sug.replaceChildren(...parts);
+  const box = document.getElementById("addr").getBoundingClientRect();
+  Object.assign(sug.style, { left: box.left + "px", top: box.bottom + 6 + "px", width: box.width + "px", display: parts.length ? "block" : "none" });
+  glass();
+}
+// The system's glass under the open list (pane.rs): where it is, said once each time it moves.
+let glassed = "";
+function glass() {
+  const open = [sug, document.getElementById("menu")].find(opened);
+  const box = open && open.getBoundingClientRect();
+  const said = box ? "glass " + [box.left, box.top, box.width, box.height].map(Math.round).join(" ") : "glass none";
+  if (said !== glassed) {
+    glassed = said;
+    window.ipc.postMessage(said);
+  }
+}
+addEventListener("resize", glass);
+function mark() {
+  sug.querySelectorAll(".q").forEach((line, at) => { line.className = at === picked ? "q on" : "q"; });
+}
+function go(item) {
+  window.ipc.postMessage("go " + item.go);
+  field.blur();
+}
+// Over a page its address, to edit; over a terminal, the board or the settings an empty field: what
+// is typed there opens a new page.
+field.addEventListener("focus", () => {
+  window.ipc.postMessage("typing on");
+  field.value = here.web ? here.url : "";
+  field.select();
+  suggest(true);
+});
+field.addEventListener("input", () => suggest());
+field.addEventListener("blur", () => {
+  window.ipc.postMessage("typing off");
+  sug.style.display = "none";
+  glass();
+  field.value = here.web ? host(here.url) : here.title || "";
+});
+field.addEventListener("keydown", (event) => {
+  // A key that composes a character (an input method) is the method's, not the list's.
+  if (event.isComposing) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (rows.length) {
+      const down = event.key === "ArrowDown";
+      picked = picked < 0 ? (down ? 0 : rows.length - 1) : (picked + (down ? 1 : rows.length - 1)) % rows.length;
+    }
+    mark();
+    sug.querySelector(".q.on")?.scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    const item = (picked >= 0 && rows[picked]) || (field.value.trim() && { go: field.value.trim() });
+    if (item) go(item);
+  } else if (event.key === "Escape") {
+    field.blur();
+  }
+});
+document.getElementById("rl").addEventListener("click", () => window.ipc.postMessage("reload"));
+// A menu opens under the button that opened it, its right edge on the button's, as a toolbar's
+// pop-over does; it runs down to the window's bottom at most.
+function under(menu, id) {
+  const box = document.getElementById(id).getBoundingClientRect();
+  const top = Math.round(box.bottom + 6);
+  menu.style.top = top + "px";
+  menu.style.right = Math.max(8, Math.round(innerWidth - box.right)) + "px";
+  menu.style.maxHeight = "calc(100vh - " + (top + 12) + "px)";
+}
+// The offer bar: what the app offers now (offer.rs), or null. Its words are set as text.
+function O(bar) {
+  const row = document.getElementById("offer");
+  row.className = bar ? "on" : "";
+  if (!bar) return;
+  row.querySelector(".says").textContent = row.querySelector(".says").title = bar.says;
+  const take = row.querySelector(".take");
+  take.hidden = !bar.take;
+  take.textContent = bar.take || "";
+  // Putting it off is the cross: its words are its tooltip.
+  const later = row.querySelector(".later");
+  later.hidden = !bar.later;
+  later.title = bar.later || "";
+  later.setAttribute("aria-label", bar.later || "Close");
+}
+document.querySelector("#offer .take").addEventListener("click", () => window.ipc.postMessage("offer take"));
+document.querySelector("#offer .later").addEventListener("click", () => window.ipc.postMessage("offer later"));
+// The list in the menu now, as it was drawn (the history's or the Events'), and whether a menu or
+// the suggestions are open. Drawn again only when what it lists changed, so a hover, a scroll or
+// a keyboard pick is not lost to a refresh that brought nothing new.
+let menuSig = null;
+const opened = (list) => list.style.display !== "" && list.style.display !== "none";
+const picks = (menu) => [...menu.querySelectorAll(".v,.ev.go")];
+const ident = (node) => node.dataset.at ?? node.dataset.key;
+// The keyboard's pick in the menu: one row at a time, scrolled into view when it moves.
+function choose(menu, node, scroll) {
+  menu.querySelector(".sel")?.classList.remove("sel");
+  if (!node) return;
+  node.classList.add("sel");
+  if (scroll) node.scrollIntoView({ block: "nearest" });
+}
+// Draws the menu again from `build` (the rows it makes), keeping its scroll and its pick: the same
+// row by its identity, or the place it was if the row is gone.
+function redrawn(menu, kind, now, build) {
+  const again = menuSig !== null && menuSig[0] === kind;
+  const was = again ? picks(menu).findIndex((node) => node.classList.contains("sel")) : -1;
+  const id = was >= 0 ? ident(picks(menu)[was]) : null;
+  const scroller = () => menu.querySelector(".evl") || menu;
+  const top = again ? scroller().scrollTop : 0;
+  menuSig = now;
+  build();
+  scroller().scrollTop = top;
+  if (was >= 0) {
+    const after = picks(menu);
+    choose(menu, after.find((node) => ident(node) === id) || after[Math.min(was, after.length - 1)], false);
+  }
+}
+// The history menu: the tabs the window has held, newest first, each with what became of it;
+// null closes it. Titles, pages and projects are set as text.
+const SAID = { open: "open", hidden: "closed · still running", ended: "ended", closed: "closed" };
+function M(rows) {
+  // The pane under the menu is said at once, and a frame on again, as a safety net.
+  requestAnimationFrame(glass);
+  const menu = document.getElementById("menu");
+  const open = rows !== null;
+  menu.style.display = document.getElementById("back").style.display = open ? "block" : "none";
+  menu.classList.remove("evs");
+  if (!open) {
+    menuSig = null;
+    menu.replaceChildren();
+    return glass();
+  }
+  under(menu, "mo");
+  const now = "h" + JSON.stringify(rows);
+  if (now === menuSig) return glass();
+  redrawn(menu, "h", now, () => {
+    if (rows.length === 0) return void menu.replaceChildren(emptied("No History"));
+    const several = new Set(rows.map((row) => row.group)).size > 1;
+    menu.replaceChildren(...rows.map((row) => {
+      const item = document.createElement("div");
+      item.className = row.state === "open" ? "v" : "v off";
+      item.dataset.at = row.at;
+      item.dataset.key = row.key;
+      item.dataset.state = row.state;
+      item.title = row.detail || row.title;
+      const icon = document.createElement("span");
+      icon.className = "i";
+      icon.append(glyph(GLYPHS[row.kind] ? row.kind : "web"));
+      const name = document.createElement("span");
+      name.className = "n";
+      name.textContent = row.title || row.detail || ({ term: "Terminal", board: "Board", settings: "Settings" }[row.kind] || (kindOf(row.kind) || {}).title || "New tab");
+      const head = document.createElement("span");
+      head.className = "h";
+      head.append(icon, name);
+      const about = document.createElement("span");
+      about.className = "u";
+      about.textContent = [several ? row.group || "—" : "", row.detail, SAID[row.state]].filter(Boolean).join(" · ");
+      item.append(head, about);
+      item.addEventListener("click", () => window.ipc.postMessage("visit " + row.at));
+      return item;
+    }));
+  });
+  glass();
+}
+// The keys in an open menu: Up and Down pick a row (round the ends, from the first or the last
+// when none is picked), Home and End the ends, Enter does what a click on it would, Escape closes.
+// The bar's buttons are spans: each takes the keyboard's focus, says what it is, and acts on
+// Return or Space as a button does.
+function buttoned(node) {
+  node.tabIndex = 0;
+  node.setAttribute("role", "button");
+}
+for (const node of document.querySelectorAll(":is(.b,.s):not(button)")) buttoned(node);
+document.addEventListener("keydown", (event) => {
+  const node = event.target;
+  if (!(node instanceof Element) || !node.matches(":is(.b,#cr .c,.s):not(button)")) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    node.click();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  const menu = document.getElementById("menu");
+  if (!opened(menu) || event.metaKey || event.ctrlKey || event.altKey || event.target === field) return;
+  const rows = picks(menu), at = rows.findIndex((node) => node.classList.contains("sel"));
+  const go = (to) => {
+    event.preventDefault();
+    if (rows.length) choose(menu, rows[to], true);
+  };
+  if (event.key === "ArrowDown") go(at < 0 ? 0 : (at + 1) % rows.length);
+  else if (event.key === "ArrowUp") go(at < 0 ? rows.length - 1 : (at + rows.length - 1) % rows.length);
+  else if (event.key === "Home") go(0);
+  else if (event.key === "End") go(rows.length - 1);
+  else if (event.key === "Enter" || event.key === " ") {
+    if (at < 0 || event.target.closest("button")) return;
+    event.preventDefault();
+    rows[at].click();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    window.ipc.postMessage("unmenu");
+    // Focus goes back to the button that opened the menu.
+    const events = document.getElementById("ev");
+    (menu.classList.contains("evs") && !events.hidden ? events : document.getElementById("mo")).focus();
+  }
+});
+// The Event Center: what waits for the person, newest first, under its button (the bar's end when
+// the button waits in "»"); its dot says something new wants them. While it is `open` the list is in the menu,
+// each event with its buttons, whose place is said back. Every word is set as text.
+// An event says how it is shown: its section's heading and place, its tone, and what each of its
+// buttons is for. The strip knows no kind of event of its own.
+// The system's own colours, each its light, dark and Increase Contrast value; blue is the accent.
+const TONES = { purple: "var(--purple)", blue: "var(--accent)", orange: "-apple-system-orange", red: "-apple-system-red", green: "-apple-system-green" };
+function ago(at) {
+  const s = Math.max(0, Date.now() / 1000 - at);
+  return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d";
+}
+// While the Events are open their times keep up with the clock, and nothing else is drawn again.
+setInterval(() => {
+  const menu = document.getElementById("menu");
+  if (!opened(menu) || !menu.classList.contains("evs")) return;
+  for (const item of menu.querySelectorAll(".ev")) {
+    const when = item.querySelector(".w");
+    if (when) when.textContent = ago(Number(item.dataset.when));
+  }
+}, 30000);
+function V(events, open) {
+  // The dot is for what wants the person and is new; what ended well is listed, quietly.
+  const unseen = events.filter((event) => event.unseen && event.urgent).length;
+  const bell = document.getElementById("ev");
+  bell.querySelector(".d").hidden = unseen === 0;
+  titled(bell, unseen ? "Show events: " + unseen + " new" : "Show events");
+  bell.classList.toggle("on", open);
+  if (!open) {
+    if (menuSig?.[0] === "e") menuSig = null;
+    return;
+  }
+  requestAnimationFrame(glass);
+  const menu = document.getElementById("menu");
+  // Flex, not block: the heading stays and the events under it scroll (.evs).
+  menu.style.display = "flex";
+  document.getElementById("back").style.display = "block";
+  menu.classList.add("evs");
+  under(menu, bell.hidden ? "end" : "ev");
+  const now = "e" + JSON.stringify(events);
+  if (now === menuSig) return glass();
+  redrawn(menu, "e", now, () => {
+    const head = document.createElement("div");
+    head.className = "evh";
+    const title = document.createElement("span");
+    title.textContent = "Events";
+    head.append(title);
+    if (events.length) {
+      const clear = document.createElement("button");
+      clear.className = "clr";
+      clear.textContent = "Clear All";
+      clear.title = "Dismiss every event: each comes back only when it changes";
+      clear.addEventListener("click", () => window.ipc.postMessage("clear"));
+      head.append(clear);
+    }
+    if (events.length === 0) return void menu.replaceChildren(head, emptied("No Events"));
+    const several = new Set(events.map((event) => event.group)).size > 1;
+    const list = document.createElement("div");
+    list.className = "evl";
+    // They come in their sections' order: a heading where a section begins.
+    events.forEach((event, at) => {
+      if (at === 0 || events[at - 1].rank !== event.rank) {
+        const group = document.createElement("div");
+        group.className = "evg";
+        group.textContent = event.section + " · " + events.filter((other) => other.rank === event.rank).length;
+        list.append(group);
+      }
+      list.append(row(event, several));
+    });
+    menu.replaceChildren(head, list);
+  });
+  glass();
+}
+// A row's own click opens what it is about; its buttons act on it; its x dismisses it.
+function row(event, several) {
+  const say = (at) => window.ipc.postMessage("event " + event.n + " " + at);
+  const at = (role) => event.buttons.findIndex((button) => button.role === role);
+  const item = document.createElement("div");
+  // Only a row that opens something shows the hand and lights under the pointer.
+  item.className = (event.unseen ? "ev new" : "ev") + (at("open") >= 0 ? " go" : "");
+  item.dataset.key = event.n;
+  item.dataset.when = event.at;
+  item.dataset.tone = event.tone || "";
+  item.style.setProperty("--hue", TONES[event.tone] || "-apple-system-gray");
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  const text = document.createElement("span");
+  text.className = "tx";
+  const name = document.createElement("span");
+  name.className = "n";
+  name.textContent = event.title || event.section;
+  // An event of a terminal a coding agent runs in is the agent's: its mark leads, its name says who.
+  const agent = RUNS.get(event.tab);
+  if (agent) name.prepend(agentMark(agent.id));
+  const words = document.createElement("span");
+  words.className = "u";
+  words.textContent = [event.detail, agent && agent.name, event.tab, several ? event.group : ""].filter(Boolean).join(" · ");
+  text.append(name, words);
+  item.title = event.detail;
+  const side = document.createElement("span");
+  side.className = "side";
+  const when = document.createElement("span");
+  when.className = "w";
+  when.textContent = ago(event.at);
+  // The time and the × share one place (.tm), so the row does not change as the pointer comes.
+  const spot = document.createElement("span");
+  spot.className = "tm";
+  spot.append(when);
+  if (at("open") >= 0) item.addEventListener("click", () => say(at("open")));
+  // Each button that acts, in the event's order (a permission's Allow, Always, Deny).
+  event.buttons.forEach((act, place) => {
+    if (act.role !== "act") return;
+    const button = document.createElement("button");
+    button.className = "act";
+    button.textContent = act.label;
+    button.addEventListener("click", (e) => { e.stopPropagation(); say(place); });
+    side.append(button);
+  });
+  if (at("dismiss") >= 0) {
+    const x = document.createElement("span");
+    x.className = "x";
+    x.title = event.buttons[at("dismiss")].label;
+    x.append(glyph("close"));
+    x.addEventListener("click", (e) => { e.stopPropagation(); say(at("dismiss")); });
+    spot.append(x);
+  }
+  side.append(spot);
+  item.append(dot, text, side);
+  return item;
+}
+// The split tab's panes, in the order they lie, or none (null): the side lists them as one row.
+function SP(pair) {
+  if (JSON.stringify(pair) === JSON.stringify(splitPair)) return;
+  splitPair = pair;
+  if (document.documentElement.dataset.part === "side") drawSide();
+}
+// The comment button, on while the person comments on the pages, and Send while some are held.
+function C(on, held) {
+  const comment = document.getElementById("cm");
+  comment.className = on ? "b on" : "b";
+  titled(comment, on ? "Stop commenting on the page" : "Comment on the page: click what to change");
+  const send = document.getElementById("sd");
+  send.className = held > 0 ? "s on" : "s";
+  send.textContent = "Send " + held;
+  fit();
+}
+// Whose turn it is, said quietly in the address field: "acting" (the agent works on a page),
+// "paused" (the person comments, the agent's actions wait), "waiting" (one waits now), and after
+// Send, until the next turn, where the comments went: "heard" (a session that listens has them),
+// "kept" (they wait for the agent's next call); "" (nothing).
+function A(turn) {
+  const words = {
+    acting: ["Agent is working", "The agent is acting on a page"],
+    paused: ["Paused while you comment", "The agent's actions wait while you comment. Send, or turn comments off, to let it go on"],
+    waiting: ["Agent is waiting for you", "The agent wants to act and waits while you comment. Send, or turn comments off, to let it go on"],
+    heard: ["Sent to the agent", "An agent session that listens has the comments"],
+    kept: ["Kept for the agent", "No agent session listens: the agent gets them with its next call"],
+  }[turn];
+  const tn = document.getElementById("tn");
+  tn.className = words ? "on" : "";
+  tn.textContent = words ? words[0] : "";
+  tn.title = words ? words[1] : "";
+}
+// The page's size, as its device's picture: lit while a size is set; the size itself is in its tip
+// and in the menu (null: the page fills the window).
+function F(size) {
+  const fs = document.getElementById("fs");
+  const kind = !size ? "fill" : size.width < 600 ? "phone" : size.width < 1000 ? "tablet" : size.width < 1400 ? "laptop" : "desktop";
+  fs.replaceChildren(glyph(kind));
+  fs.className = size ? "b on" : "b";
+  const shown = size && size.percent < 100 ? ", shown at " + size.percent + "% to fit the window" : "";
+  titled(fs, size ? "Set the page size: " + size.name + ", " + size.width + " × " + size.height + shown : "Set the page size: the window");
+}
+F(null);
+// "Page size": the system's menu under the button (frame.rs), the sizes to pick from.
+document.getElementById("fs").addEventListener("click", () => {
+  const box = document.getElementById("fs").getBoundingClientRect();
+  window.ipc.postMessage("frame " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+});
+// Secondary tools live in one native menu. On a narrow window even Events moves there.
+const TOOLS = ["ch", "bd", "hs"];
+const ROOM = 160;
+let fitting = 0;
+function fit() {
+  if (document.documentElement.dataset.part || fitting) return;
+  fitting = requestAnimationFrame(() => { fitting = 0; fitBar(); });
+}
+function fitBar() {
+  const lead = document.getElementById("lead");
+  const bar = document.getElementById("bar");
+  const events = document.getElementById("ev");
+  events.hidden = false;
+  events.hidden = lead.getBoundingClientRect().width < ROOM || bar.scrollWidth > bar.clientWidth;
+}
+new ResizeObserver(fit).observe(document.getElementById("bar"));
+document.getElementById("mo").addEventListener("click", () => {
+  const box = document.getElementById("mo").getBoundingClientRect();
+  const held = document.getElementById("ev").hidden ? [...TOOLS, "ev"] : TOOLS;
+  window.ipc.postMessage("more " + Math.round(box.left) + " " + Math.round(box.bottom + 4) + " " + held.join(" "));
+});
+// The strip's empty part moves the window, and a double click zooms it, as a titlebar does. The
+// documents' row lies over the pages and is no titlebar.
+for (const id of document.documentElement.dataset.part === "docs" ? [] : ["bar", "lead", "cr", "tabs", "end"]) {
+  const part = document.getElementById(id);
+  part.addEventListener("mousedown", (event) => {
+    if (event.target === part && event.button === 0 && event.detail === 1) window.ipc.postMessage("drag");
+  });
+  part.addEventListener("dblclick", (event) => {
+    if (event.target === part) window.ipc.postMessage("zoom");
+  });
+}
+for (const [id, what] of [["sd", "send"], ["cm", "comment"], ["bk", "back"], ["fw", "forward"], ["ev", "events"], ["back", "unmenu"]]) {
+  document.getElementById(id).addEventListener("click", () => window.ipc.postMessage(what));
+}
+const create = document.getElementById("nt");
+create.replaceChildren(glyph("plus"));
+create.addEventListener("click", () => {
+  const box = create.getBoundingClientRect();
+  window.ipc.postMessage("new " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+});
+// No tab left, the pages' whole part offers them (`looked` draws it again as the keys change).
+function blank() {
+  const start = document.createElement("div");
+  start.className = "start";
+  for (const [id, label, message] of STARTS) {
+    const button = document.createElement("button");
+    const words = document.createElement("span");
+    words.textContent = label;
+    button.append(words);
+    if (HINTS[id]) {
+      const key = document.createElement("kbd");
+      key.textContent = HINTS[id];
+      button.append(key);
+    }
+    button.addEventListener("click", () => window.ipc.postMessage(message));
+    start.append(button);
+  }
+  const agents = document.createElement("div");
+  agents.className = "agents";
+  for (const agent of STARTED) {
+    const button = document.createElement("button");
+    button.title = "New " + agent.name;
+    button.setAttribute("aria-label", button.title);
+    button.append(agentMark(agent.id));
+    button.addEventListener("click", () => window.ipc.postMessage("agent " + agent.id));
+    agents.append(button);
+  }
+  start.append(agents);
+  document.getElementById("blank").replaceChildren(start);
+}
+// The agents installed (agents.rs), told as they are found: their marks where no tab is left.
+function AG(agents) {
+  if (JSON.stringify(agents) === JSON.stringify(STARTED)) return;
+  STARTED = agents;
+  blank();
+}
+/*FIND_ROW_JS*/
+/*PAGE_FIND_JS*/
+</script>
+</body>
+</html>

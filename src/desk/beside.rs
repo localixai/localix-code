@@ -14,6 +14,7 @@
 //! own project, in the window it works in.
 
 use super::layout::told;
+use super::sessions::work_surface;
 use super::{Call, Desk};
 use crate::feed::{Entity, Write};
 use crate::layout::{self, Tree};
@@ -67,7 +68,7 @@ pub(super) fn takes(
     tree: &Tree,
     anchor: Row,
 ) -> Result<bool, String> {
-    if !tree.stacked().is_empty() {
+    if !tree.stacked().is_empty() || work_surface::work(db, tree)? {
         return Ok(true);
     }
     for pane in tree.panes() {
@@ -227,12 +228,17 @@ impl Desk {
             return Ok(None);
         }
         let stacked = tab.tree.stacked();
+        let as_agent = is(write.tx(), pane, work_surface::agent)?;
+        let role_based = tab.work
+            || as_agent
+            || is(write.tx(), pane, |kind| kind == Kind::Terminal)?
+            || work_surface::work(write.tx(), &tab.tree)?;
         // The document the person is in, which an agent's does not cover.
         let reading = tab.focused.filter(|focused| stacked.contains(focused));
         let mut tree = tab.tree.clone();
         let mut tab = tab;
         if before.contains(&pane) {
-            if !stacked.contains(&pane) {
+            if !stacked.contains(&pane) && !as_agent {
                 return Ok(Some(before));
             }
         } else {
@@ -243,7 +249,9 @@ impl Desk {
             };
             tab = again;
             tree = tab.tree.clone();
-            if !tree.stack(pane) {
+            if role_based {
+                tree = work_surface::insert(write.tx(), &tree, pane, as_agent, tab.focused)?;
+            } else if !tree.stack(pane) {
                 return Ok(None);
             }
         }
@@ -253,7 +261,9 @@ impl Desk {
                 Some(pane)
             }
             (false, Some(reading)) => {
-                tree.show(&reading);
+                if !as_agent {
+                    tree.show(&reading);
+                }
                 Some(reading)
             }
             (false, None) => {
@@ -263,6 +273,9 @@ impl Desk {
         };
         if tree != tab.tree || focused != tab.focused {
             layout::set_tree(write.tx(), tab.id, &tree, focused)?;
+        }
+        if role_based && !tab.work {
+            layout::mark_work(write.tx(), tab.id)?;
         }
         if person {
             layout::set_whole(write.tx(), tab.id, false)?;

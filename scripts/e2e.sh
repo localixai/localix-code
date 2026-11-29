@@ -322,6 +322,27 @@ scenes() {
   fi
   shot document
   call "{\"action\":\"close\",\"tab\":\"$doc\"}" >/dev/null
+
+  # A shell next to a chat has a shared tab line, but no empty toolbar below it.
+  press 45 'option down, command'
+  said=$(call '{"action":"list"}')
+  local shell
+  shell=$(sed -n 's/^[^ ]* (chat) \[shown\].*, \(t[0-9][0-9]*\) on its left:.*/\1/p' <<<"$said" | head -1)
+  has "the new work session starts both a shell and a chat" "$shell" "t"
+  has "the chat opens to the right of the shell" "$(grep '(chat)' <<<"$said" || true)" "$shell on its left"
+  press 40 'shift down, command'
+  has "Open Chat reuses the pane" "$(call '{"action":"list"}' | grep -c '(chat)' || true)" "1"
+  shot shell-with-chat
+  # The sidebar becomes a rail before it can squeeze the chat.
+  tell_app -e 'set size of window 1 to {600, 400}' >/dev/null
+  sleep 1
+  has "a narrow window keeps the conversation in view" "$(call '{"action":"list"}')" "$shell on its left"
+  has "a narrow window collapses the sidebar's search" "$(offered | grep -c '\"name\":\"Search sessions\"' || true)" "0"
+  tell_app -e "set size of window 1 to {$width, $height}" >/dev/null
+  sleep 1
+  has "widening restores the sidebar without a toggle" "$(offered)" '"name":"Search sessions"'
+  press 0 'shift down, command'
+  has "the sidebar exposes Search Sessions" "$(offered)" '"name":"Search sessions"'
 }
 
 project

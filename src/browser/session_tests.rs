@@ -39,6 +39,7 @@ fn arranged() -> Arranged {
             docs: keys(docs),
             all: keys(all),
             whole: false,
+            work: None,
         }
     };
     Arranged {
@@ -128,16 +129,16 @@ fn the_documents_row_lies_over_the_one_in_sight() {
     assert_eq!(stacks, [vec![file(1), file(2)], vec![Key::Web(3), file(4)]]);
     let term = Key::Term(1);
     // A split session: over its document's half, whichever is in use.
-    let row = row(&stacks, Some(term), &[term, file(2)]);
+    let row = row(&stacks, Some(term), &[term, file(2)], false);
     assert_eq!(row, Some((file(2), &stacks[0])));
-    let row = super::row(&stacks, Some(file(1)), &[term, file(1)]);
+    let row = super::row(&stacks, Some(file(1)), &[term, file(1)], false);
     assert_eq!(row.map(|row| row.0), Some(file(1)));
     // Whole: over the document shown; a terminal alone has none.
     assert_eq!(
-        super::row(&stacks, Some(Key::Web(3)), &[Key::Web(3)]).map(|row| row.0),
+        super::row(&stacks, Some(Key::Web(3)), &[Key::Web(3)], false).map(|row| row.0),
         Some(Key::Web(3))
     );
-    assert_eq!(super::row(&stacks, Some(term), &[term]), None);
+    assert_eq!(super::row(&stacks, Some(term), &[term], false), None);
     // The one next to a document closed: the one after it, else the one before.
     assert_eq!(next(&stacks, file(1)), Some(file(2)));
     assert_eq!(next(&stacks, file(4)), Some(Key::Web(3)));
@@ -166,6 +167,7 @@ fn a_session_of_two_terminals_is_one_row_by_the_terminal_in_focus() {
             focused: Some(focused.into()),
             docs: keys(&["f1"]),
             whole: false,
+            work: None,
         }],
         ..Arranged::default()
     };
@@ -198,6 +200,7 @@ fn a_tab_zoomed_is_one_row_by_its_pane_in_sight_marked_with_how_many_are_put_by(
         docs: vec![],
         all: keys(&["t5", "t6"]),
         whole: true,
+        work: None,
     });
     arranged.tabs[0].whole = true;
     arranged.tabs[0].focused = Some("t1".into());

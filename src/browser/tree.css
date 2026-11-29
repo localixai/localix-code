@@ -1,25 +1,35 @@
-/* The side's files: under the tabs, a head that shows or puts away the shown project's tree, and
-   the tree itself. Its rows are all one height, so only those in view are drawn (tree.js). The
-   rail has neither. */
-#fh,#ft{display:none}
+/* The Files view replaces the session list. The rail always shows sessions. */
+#files-view,#git-view{display:none}
+#ft{position:relative;flex:1 1 0;min-height:0;overflow-y:auto;outline:0}
 @media (min-width:121px){
-  html[data-part=side] #fh{flex:none;display:flex;align-items:center;gap:4px;height:24px;padding:0 4px;border-radius:var(--r-2);color:var(--ink-2);font-size:11px;line-height:14px;font-weight:600;cursor:default;user-select:none;outline:0;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
-  html[data-part=side][data-files] #ft{display:block;position:relative;flex:1 1 0;min-height:0;overflow-y:auto;outline:0}
-  /* With the files shown the tabs take the height they need, at most half the side's. */
-  html[data-part=side][data-files] #sl{flex:0 1 auto;max-height:50%}
+  html[data-part=side][data-files] #files-view{display:flex}
+  html[data-part=side][data-files] #session-view{display:none}
+  html[data-part=side][data-git] #git-view{display:flex}
+  html[data-part=side][data-git] :is(#session-view,#files-view){display:none}
 }
-#fh:hover{background:var(--ov-2);color:var(--ink);transition:none}
-#fh:active{background:var(--ov-3);transition:none}
-html[data-part=side] #fh:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#git-view{font-size:12px;line-height:16px}
+.git-head{min-height:28px;padding-left:8px;color:var(--ink)}
+.git-head .btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4}
+.git-list,.git-list ul{margin:0;list-style:none}
+.git-list{min-height:0;padding:0 8px}
+.git-list ul{padding:0 0 0 12px;margin-left:5px;border-left:1px solid var(--ov-2)}
+.git-folder.btn{height:24px;justify-content:flex-start;gap:4px;padding:0 4px;font-size:12px;line-height:16px}
+.git-chevron,.git-glyph{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
+.git-folder[aria-expanded=true] .git-chevron{transform:rotate(90deg)}
+.git-picture{flex:none;width:16px;height:16px}
+.git-file.btn{height:24px;justify-content:flex-start;gap:6px;padding:0 4px 0 18px;color:var(--ink);font-size:12px;line-height:16px}
+.git-file[aria-current=true]{background:var(--ov-2);color:var(--fg)}
+.git-code{min-width:18px;text-align:right;color:var(--ink-2);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
+.git-empty{margin:8px;color:var(--ink-2)}
 #fr{position:relative}
 /* A row: the folder's disclosure (a file keeps its place empty, so the pictures line up), the
    picture of its kind, and its name. It rests in the quiet ink and is lit under the pointer. */
 .fe{position:absolute;left:0;right:0;height:24px;display:flex;align-items:center;gap:4px;padding-right:8px;box-sizing:border-box;border-radius:var(--r-2);color:var(--ink);font-size:13px;line-height:16px;cursor:default;user-select:none;transition:background-color var(--t-out) var(--ease)}
 .fe:hover{background:var(--ov-1);transition:none}
 .fe:active{background:var(--ov-3);transition:none}
-:is(#fh,.fe) .ch{flex:none;width:16px;height:16px;display:grid;place-items:center;color:var(--ink-2);transition:rotate var(--t-out) var(--ease)}
-:is(#fh,.fe) .ch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-:is(#fh,.fe)[aria-expanded=false] .ch{rotate:-90deg}
+.fe .ch{flex:none;width:16px;height:16px;display:grid;place-items:center;color:var(--ink-2);transition:rotate var(--t-out) var(--ease)}
+.fe .ch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fe[aria-expanded=false] .ch{rotate:-90deg}
 .fe .fi{flex:none;width:16px;height:16px;display:grid}
 .fe .fi svg{width:16px;height:16px}
 /* The pictures, one of each, where the rows' own point at them: out of sight, and still drawn from. */

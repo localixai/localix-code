@@ -1,0 +1,22 @@
+{
+  "name": "llxterm-ui",
+  "private": true,
+  "scripts": {
+    "build": "bun build.js",
+    "test": "bun test",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@localix-ai/flowdown": "0.10.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "20.0.11",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2"
+  }
+}

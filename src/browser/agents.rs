@@ -228,6 +228,13 @@ pub fn commands_path() -> Option<OsString> {
     crate::lock(&KNOWN).as_ref().map(|known| known.path.clone())
 }
 
+/// Read the login shell's current PATH on a worker that needs to find a newly installed command.
+pub fn fresh_commands_path() -> Option<OsString> {
+    crate::agents::login_path()
+        .map(OsString::from)
+        .or_else(commands_path)
+}
+
 /// Ask the person's login shell for its `PATH`, on a thread (it may take seconds, and runs their
 /// profile): the agents are looked for on it from then on, and the window told to draw again.
 pub(super) fn learn(proxy: &EventLoopProxy<Cmd>) {

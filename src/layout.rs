@@ -6,13 +6,12 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Serialize;
 
-use crate::ledger::Row as PaneId;
-use crate::projects::ProjectId;
+use crate::{ledger::Row as PaneId, projects::ProjectId};
 
 mod nodes;
 mod tree;
 
-pub use nodes::{set_tree, set_whole, tab, tabs};
+pub use nodes::{mark_work, set_tree, set_whole, tab, tabs};
 pub use tree::{LEAST, Share, Tree, geometry};
 
 pub type WindowId = i64;
@@ -46,6 +45,8 @@ pub struct Tab {
     pub focused: Option<PaneId>,
     /// Whether it shows its pane in focus alone, the rest of what it has in sight put by.
     pub whole: bool,
+    /// This tab is a work session with role-based placement.
+    pub work: bool,
 }
 
 /// What the store said, as the layout's callers take it.

@@ -8,18 +8,15 @@ fn the_page_runs_its_one_script_by_its_hash_and_its_title_is_text() {
     let digest = crate::page::digest(SCRIPT);
     assert_eq!(
         SCRIPT_SHA384, digest,
-        "page.js changed: put its new SHA-384 here"
+        "the board bundle or kit changed: run bun run build in scripts/ui"
     );
     assert!(page.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'")));
     assert!(page.contains("default-src 'none'"));
     assert!(page.contains(&format!("<script>{SCRIPT}</script>")));
     assert!(page.contains("<title>board · &lt;b&gt;shop&lt;/b&gt;</title>"));
-    assert!(!page.contains("{{"), "every place is filled");
+    assert!(page.contains("<body><div id=\"board\"></div><script>"));
     assert!(!SCRIPT.to_ascii_lowercase().contains("</script"));
-    assert!(
-        !SCRIPT.contains("innerHTML"),
-        "what the board holds is set as text"
-    );
+    assert!(!SCRIPT.contains("<!--"));
 }
 
 #[test]

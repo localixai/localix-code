@@ -47,6 +47,8 @@ mod keys;
 mod layout;
 #[path = "deck_panes.rs"]
 mod panes;
+#[path = "deck_size.rs"]
+mod size;
 #[path = "deck_tear.rs"]
 mod tear;
 #[path = "deck_tree.rs"]
@@ -103,6 +105,7 @@ pub(super) struct Deck {
     /// The documents' row over the documents of the session shown (the strip's page again):
     /// out of sight while no document is in sight.
     docs: Option<WebView>,
+    chats: Option<WebView>,
     /// Each tab's documents, as the layout was last drawn (session.rs): what the row lists and
     /// lies over.
     stacks: std::sync::Mutex<Vec<Vec<Key>>>,
@@ -125,6 +128,8 @@ pub(super) struct Deck {
     side_width: f64,
     /// How wide the side is now, in points: `side_width` open, its rail shut.
     side_now: f64,
+    /// Last minimum sent to the native window.
+    minimum: std::sync::Mutex<tao::dpi::LogicalSize<f64>>,
     /// The glass under the strip's open list.
     pane: Option<platform::Pane>,
     /// What each part of the strip (and the page shown, none) was last told, by kind: the same
@@ -361,7 +366,7 @@ enum Part {
     /// A divider between a split tab's panes: its place among the tree's dividers.
     Line(usize),
     /// The row of a session's documents, over their pane.
-    Docs,
+    Docs(bool),
 }
 
 /// How many times a part of the strip loaded its page: one that loads again has lost what it was

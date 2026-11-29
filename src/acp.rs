@@ -1,7 +1,7 @@
 //! The chat: a kind of tab that draws itself (`crate::kind`), the window's way to a
 //! person's coding agents. It speaks the Agent Client Protocol to `localixd acp`, which puts every
 //! agent the person added (Claude Code, Codex, any ACP agent) behind one endpoint. The page is the
-//! ACP client (page.js): it lists the project's sessions, starts and opens them, sends prompts and
+//! ACP client (`scripts/ui/chat`): it lists sessions, starts and opens them, sends prompts and
 //! answers the agent's questions; the tab carries its lines to a `localixd acp` of its own, started
 //! in the project's folder (pipe.rs), and hands back what localixd says.
 
@@ -43,7 +43,7 @@ struct Link {
 /// The agent's tabs: each its own `localixd acp`, by the tab's key.
 #[derive(Clone)]
 pub struct Agents {
-    /// The person's login shell's `PATH`, once the app has learnt it: localixd is looked for there.
+    /// Reads the person's login shell's `PATH` for each connection.
     login_path: fn() -> Option<OsString>,
     links: Arc<Mutex<HashMap<String, Link>>>,
 }
@@ -77,9 +77,7 @@ impl Agents {
         let asked = std::thread::Builder::new()
             .name("chat-login-path".into())
             .spawn(move || {
-                let path = crate::agents::login_path()
-                    .map(OsString::from)
-                    .or_else(agents.login_path);
+                let path = (agents.login_path)();
                 if let Some(tab) = waiting.upgrade() {
                     agents.connect_on(&tab, &path);
                 }
@@ -147,6 +145,10 @@ impl Kind for Agents {
         // in the person's browser (a link in an answer, the place localixd is installed from).
         if body == "\"relink\"" {
             self.connect(tab);
+            return;
+        }
+        if body == "\"terminal\"" {
+            tab.focus_terminal();
             return;
         }
         if let Some(address) = web_address(body) {

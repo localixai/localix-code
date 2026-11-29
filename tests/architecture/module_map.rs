@@ -42,6 +42,7 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     ("terminal", &["fds", "surface"]),
     // An editor's page and what it is told: it knows no file but the text it is handed.
     ("editor", &["page"]),
+    ("git_diff", &["agents", "kind", "page"]),
     // The app kept up to date: it knows where the app is, and nothing of the window or the desk.
     ("update", &["bundle", "fetch", "paths"]),
     // The Store's catalogue: what is published, kept and searched, and put into the agents
@@ -64,9 +65,9 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "desk",
         &[
-            "board", "browser", "editor", "feed", "files", "kind", "layout", "ledger", "offers",
-            "projects", "secrets", "served", "short", "shots", "store", "surface", "terminal",
-            "update", "view",
+            "board", "browser", "editor", "feed", "files", "git_diff", "kind", "layout", "ledger",
+            "offers", "projects", "secrets", "served", "short", "shots", "store", "surface",
+            "terminal", "update", "view",
         ],
     ),
     // The socket: every method onto the desk, holding the window's handle; it tells the desk
@@ -82,8 +83,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "cli",
         &[
-            "acp", "board", "browser", "bundle", "catalog", "client", "follow", "kind", "mcp",
-            "out", "paths", "secrets", "server", "short", "shots",
+            "acp", "board", "browser", "bundle", "catalog", "client", "follow", "git_diff", "kind",
+            "mcp", "out", "paths", "secrets", "server", "short", "shots",
         ],
     ),
     ("mcp", &["client", "out"]),

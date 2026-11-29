@@ -94,7 +94,6 @@ pub(super) fn on_browser(
     shared: &Arc<Shared>,
     proxy: &EventLoopProxy<Cmd>,
 ) {
-    // A driver exists only once the browser opened: with none now, it was closed.
     let Some(open) = deck.as_mut() else {
         return closed(&command, shared);
     };
@@ -154,12 +153,11 @@ pub(super) fn on_browser(
             open.show(Shown::Web);
         }
         Cmd::CloseTab { id, reply } => {
-            let closed = tabs.close(id, shared);
-            let emptied = closed == Ok(false);
-            let _ = reply.send(closed);
-            if emptied {
+            let result = tabs.close(id, shared);
+            if result == Ok(false) {
                 open.end_web(&[id], shared);
             }
+            let _ = reply.send(result);
         }
         Cmd::Open { .. }
         | Cmd::Close
@@ -178,7 +176,7 @@ pub(super) fn on_browser(
         | Cmd::Clicked(_)
         | Cmd::SideClicked(_)
         | Cmd::NavClicked(_)
-        | Cmd::DocsClicked(_)
+        | Cmd::DocsClicked(..)
         | Cmd::Seek(_)
         | Cmd::Found(_)
         | Cmd::Restyle
@@ -186,6 +184,7 @@ pub(super) fn on_browser(
         | Cmd::Go(_)
         | Cmd::Arranged(..)
         | Cmd::Tree(..)
+        | Cmd::Git(..)
         | Cmd::NewWindow(_)
         | Cmd::Dressed(_)
         | Cmd::Keys(_)

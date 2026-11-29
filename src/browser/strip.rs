@@ -173,6 +173,7 @@ pub(super) struct Item {
     /// A session's document: the tab that stands for its session in the lists (session.rs).
     /// It is a tab of the documents' row, not of the side.
     pub of: Option<String>,
+    pub work: Option<i64>,
 }
 
 /// `items` with each group's together, the groups in the order they first appear.
@@ -219,6 +220,9 @@ pub(super) fn script(
             let title = if title.is_empty() { empty } else { title };
             let mut tab =
                 json!({"key": item.key.name(), "kind": kind, "title": title, "detail": item.detail});
+            if let Some(id) = item.work {
+                tab["work"] = json!(format!("Work Session {id}"));
+            }
             // A terminal that runs a coding agent shows the agent's mark and name: the one in
             // front (typed in its shell too), else the one it was opened with.
             let running = item.agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
@@ -361,7 +365,7 @@ pub(super) const PAGE: &str = include_str!("strip.html");
 
 /// The SHA-384 of the page's one script, its resize helper, the dialog's script and the tree's in:
 /// the page's policy runs it alone.
-const SCRIPT_SHA384: &str = "ZW4PFAgmWxVF07XhMuNXa4++vJ2Y4FfcP6a4BiFaNLgGfzaYXRoSwTjCriX/dDDH";
+const SCRIPT_SHA384: &str = include_str!("strip.sha384");
 
 /// The strip's page: the trusted UI's resize helper, the window's dialog (dialog.rs), the side's
 /// tree of files (tree.rs) and the toolbar's find row (its markup, words and keys shared with the
@@ -369,7 +373,8 @@ const SCRIPT_SHA384: &str = "ZW4PFAgmWxVF07XhMuNXa4++vJ2Y4FfcP6a4BiFaNLgGfzaYXRo
 /// its script), and the agents' `marks` (JSON) in it as data its script reads, never as script.
 pub(super) fn page(marks: &str) -> String {
     // Inside a script element only `</script` ends it: no `<` of the data reaches the parser.
-    PAGE.replacen("/*RESIZE_HANDLES*/", include_str!("resize.js"), 1)
+    PAGE.replacen("/*STRIP_REACT*/", include_str!("strip.bundle.js"), 1)
+        .replacen("/*RESIZE_HANDLES*/", include_str!("resize.js"), 1)
         .replacen("/*ACROSS_JS*/", include_str!("../page/across.js"), 1)
         .replacen("/*DIALOG_JS*/", include_str!("dialog.js"), 1)
         .replacen("/*DIALOG_CSS*/", include_str!("dialog.css"), 1)

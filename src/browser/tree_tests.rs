@@ -192,7 +192,9 @@ fn only_what_the_tree_lists_is_a_path_of_it() {
 
 #[test]
 fn the_pages_messages_are_read_as_what_the_person_did() {
-    assert_eq!(said("tree files"), Some(Said::Files));
+    assert_eq!(said("tree files on"), Some(Said::Files(true)));
+    assert_eq!(said("tree files off"), Some(Said::Files(false)));
+    assert_eq!(said("tree files"), None);
     assert_eq!(
         said("tree open src/my folder"),
         Some(Said::Open("src/my folder"))

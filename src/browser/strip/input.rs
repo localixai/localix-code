@@ -13,17 +13,22 @@ pub(in super::super) use seek::{Seek, Seeking};
 /// A toolbar button the strip had no room for: it waits in the "»" menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in super::super) enum Tool {
+    Chat,
+    Board,
     Events,
     History,
 }
 
 impl Tool {
     /// The buttons, in the toolbar's order (and the menu's).
-    pub(in super::super) const ALL: [Self; 2] = [Self::Events, Self::History];
+    pub(in super::super) const ALL: [Self; 4] =
+        [Self::Chat, Self::Board, Self::Events, Self::History];
 
     /// The button the strip names by its id.
     fn parse(id: &str) -> Option<Self> {
         Some(match id {
+            "ch" => Self::Chat,
+            "bd" => Self::Board,
             "ev" => Self::Events,
             "hs" => Self::History,
             _ => return None,
@@ -33,6 +38,8 @@ impl Tool {
     /// Its line in the "»" menu.
     pub(in super::super) fn label(self) -> &'static str {
         match self {
+            Self::Chat => "Open Chat",
+            Self::Board => "Open Board",
             Self::Events => "Event Center",
             Self::History => "History",
         }
@@ -41,6 +48,8 @@ impl Tool {
     /// Its bit in `Click::More`'s set.
     pub(in super::super) fn bit(self) -> u8 {
         match self {
+            Self::Chat => 4,
+            Self::Board => 8,
             Self::History => 1,
             Self::Events => 2,
         }
@@ -98,7 +107,7 @@ pub(in super::super) enum Click {
     Move(Key, Option<Key>),
     /// The person carried a document along its row: it goes before the other (none: last).
     Place(Key, Option<Key>),
-    /// "+" at these points of the strip: a new page or terminal, as the person picks.
+    /// The centre row's "+": add a page or terminal to the current work session.
     NewTab(u32, u32),
     /// The size button at these points of the strip: the page's size, as the person picks.
     Frame(u32, u32),

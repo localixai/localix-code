@@ -17,11 +17,12 @@ use crate::browser::updates;
 /// The page, as settings.html is.
 const PAGE: &str = include_str!("settings.html");
 /// The SHA-384 of the page's one script: the page's policy runs it alone.
-const SCRIPT_SHA384: &str = "15mc5K5y9ZIALfGogwCfiSaqwzbwyV4OIWVKuxiZpExjyIQqDKkO7RWnKLg9VwD5";
+const SCRIPT_SHA384: &str = include_str!("settings.sha384");
 
 /// The page, its script run by its hash.
 fn page() -> String {
-    PAGE.replacen("{{hash}}", SCRIPT_SHA384, 1)
+    PAGE.replacen("/*SETTINGS_REACT*/", include_str!("settings.bundle.js"), 1)
+        .replacen("{{hash}}", SCRIPT_SHA384, 1)
 }
 
 impl On<'_> {

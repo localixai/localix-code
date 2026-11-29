@@ -24,6 +24,42 @@ fn doc(tab: &Arranging, key: &str) -> bool {
     tab.docs.iter().any(|doc| doc == key)
 }
 
+pub(super) fn chat(key: Key) -> bool {
+    key.kind() == "chat"
+}
+
+/// Layouts using the centre stack and agent companion rather than the legacy split.
+pub(super) fn is_work(tab: &Arranging) -> bool {
+    tab.work.is_some()
+        || tab
+            .docs
+            .iter()
+            .any(|pane| Key::parse(pane).is_some_and(|key| key.kind() == "term"))
+        || tab
+            .all
+            .iter()
+            .any(|pane| Key::parse(pane).is_some_and(|key| key.kind() == "chat"))
+}
+
+/// The pane that represents each work session and its durable number.
+pub(super) fn work_rows(arranged: &Arranged) -> impl Iterator<Item = (&str, i64)> {
+    arranged.tabs.iter().filter_map(|tab| {
+        Some((
+            tab.docs.first().or_else(|| tab.all.first())?.as_str(),
+            tab.work?,
+        ))
+    })
+}
+
+/// An outer tab restores its last focused pane instead of selecting its representative.
+pub(super) fn work_focus(tabs: &[Arranging], key: Key) -> Key {
+    holding(tabs, &key.name())
+        .filter(|tab| is_work(tab))
+        .and_then(|tab| tab.focused.as_deref())
+        .and_then(Key::parse)
+        .unwrap_or(key)
+}
+
 /// The panes of `arranged` that are not listed themselves, each with the pane that stands for
 /// its tab in the side: a session's terminal in focus, else its first (the other terminals and
 /// the documents are its); of documents with no session, the one in sight (`shown`, the tab
@@ -32,6 +68,14 @@ fn doc(tab: &Arranging, key: &str) -> bool {
 pub(super) fn led(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, String> {
     let mut led = HashMap::new();
     for tab in arranged.tabs.iter().filter(|tab| !tab.docs.is_empty()) {
+        if is_work(tab) {
+            if let Some(lead) = tab.docs.first() {
+                for pane in tab.all.iter().filter(|pane| *pane != lead) {
+                    led.insert(pane.clone(), lead.clone());
+                }
+            }
+            continue;
+        }
         let focused =
             (tab.focused.as_ref()).filter(|pane| tab.all.contains(pane) && !doc(tab, pane));
         let session = focused.or_else(|| tab.all.iter().find(|pane| !doc(tab, pane)));
@@ -102,7 +146,13 @@ pub(super) fn stands_for(
     }
     let session = shown
         .and_then(|shown| tab_of(arranged, shown))
-        .and_then(|tab| tab.all.iter().find(|pane| !doc(tab, pane)));
+        .and_then(|tab| {
+            if is_work(tab) {
+                tab.docs.first().or_else(|| tab.all.first())
+            } else {
+                tab.all.iter().find(|pane| !doc(tab, pane))
+            }
+        });
     Some(session.map_or_else(|| key.to_string(), Clone::clone))
 }
 
@@ -139,7 +189,21 @@ pub(super) fn takes(tabs: &[Arranging], shown: Key, beside: Key) -> bool {
 pub(super) fn stacks<'a>(arranged: impl IntoIterator<Item = &'a Arranged>) -> Vec<Vec<Key>> {
     (arranged.into_iter())
         .flat_map(|arranged| &arranged.tabs)
-        .map(|tab| tab.docs.iter().filter_map(|doc| Key::parse(doc)).collect())
+        .flat_map(|tab| {
+            let centre: Vec<_> = tab
+                .docs
+                .iter()
+                .filter_map(|key| Key::parse(key))
+                .filter(|key| !chat(*key))
+                .collect();
+            let chats: Vec<_> = tab
+                .all
+                .iter()
+                .filter_map(|key| Key::parse(key))
+                .filter(|key| chat(*key))
+                .collect();
+            [centre, chats]
+        })
         .filter(|docs: &Vec<Key>| !docs.is_empty())
         .collect()
 }
@@ -150,9 +214,11 @@ pub(super) fn row<'a>(
     stacks: &'a [Vec<Key>],
     shown: Option<Key>,
     sight: &[Key],
+    chats: bool,
 ) -> Option<(Key, &'a Vec<Key>)> {
     (shown.into_iter())
         .chain(sight.iter().copied())
+        .filter(|key| chat(*key) == chats)
         .find_map(|key| Some((key, stacks.iter().find(|stack| stack.contains(&key))?)))
 }
 

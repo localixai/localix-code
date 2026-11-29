@@ -36,7 +36,9 @@ pub(in crate::browser) enum Keyed {
     NewWindow,
     NewPage,
     NewTerminal,
+    NewWorkSession,
     NewBoard,
+    OpenChat,
     /// The project's tab of a kind that draws itself, by the kind's name.
     NewKind(&'static str),
     /// The tab shown closes.
@@ -65,7 +67,10 @@ impl Keyed {
             "new window" => Self::NewWindow,
             "new page" => Self::NewPage,
             "new terminal" => Self::NewTerminal,
+            "new work session" => Self::NewWorkSession,
             "new board" => Self::NewBoard,
+            "open chat" | "new chat" => Self::OpenChat,
+            "new chat pane" => Self::NewKind("chat"),
             "close" => Self::Close,
             "reopen" => Self::Reopen,
             "find" => Self::Find,

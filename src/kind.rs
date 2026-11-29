@@ -62,6 +62,8 @@ pub trait Tab: Send + Sync {
     fn paint(&self, frame: &str);
     /// Open `url` in a page of the person's, beside it.
     fn browse(&self, url: &str);
+    /// Focus the shell of this tab's session, or open one when it has none.
+    fn focus_terminal(&self) {}
     /// `question` put to the person in the window's dialog, the one every question of the app is
     /// asked in: what they gave for its fields when they went on, none when they did not. It
     /// waits for them, however long: never called on a thread that must go on.
@@ -117,6 +119,16 @@ pub trait Kind: Send + Sync {
 
     /// Its page, titled `title`: one document under the panels' policy, with no outside resource.
     fn page(&self, title: &str) -> String;
+
+    /// The first page of a document opened with data already prepared by the desk.
+    fn page_for(&self, title: &str, _data: &Value) -> String {
+        self.page(title)
+    }
+
+    /// The tab's visible title when opened with data prepared by the desk.
+    fn title_for(&self, _data: &Value) -> String {
+        self.about().title.into()
+    }
 
     /// Its page loaded, at first or again: it is painted whole.
     fn loaded(&self, tab: &Arc<dyn Tab>);

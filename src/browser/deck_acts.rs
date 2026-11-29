@@ -187,7 +187,7 @@ impl Deck {
     /// The person's settings, taken by the window and its own pages (never the browser's).
     pub(crate) fn restyle(&mut self, settings: &super::super::settings::Settings) {
         let script = super::super::settings::look_script(settings);
-        let parts = [&self.strip, &self.side, &self.nav, &self.docs]
+        let parts = [&self.strip, &self.side, &self.nav, &self.docs, &self.chats]
             .into_iter()
             .flatten();
         for page in parts.chain(&self.lines) {
@@ -216,6 +216,15 @@ impl Deck {
         }
     }
 
+    /// Let the sidebar update only the project for which the Git read was made.
+    pub(in super::super) fn tell_git(&self, project: &str, status: &serde_json::Value) {
+        if let Some(view) = &self.side {
+            let project = crate::page::json(&serde_json::json!(project));
+            let status = crate::page::json(status);
+            let _ = view.evaluate_script(&format!("Git({project},{status})"));
+        }
+    }
+
     /// The side's search takes the keyboard, the side opened first when it is shut.
     pub(crate) fn find_tab(&mut self, shared: &Shared) {
         if self.side.is_none() {
@@ -223,7 +232,11 @@ impl Deck {
         }
         if !self.side_open {
             self.slide_side(shared);
+        } else if self.side_wide() == super::super::strip::RAIL {
+            self.reveal_side();
         }
+        crate::lock(&shared.kept).files = Some(false);
+        self.tell_tree(shared, None);
         if let Some(side) = &self.side {
             let _ = side.focus();
             let _ = side.evaluate_script("K(\"find\")");

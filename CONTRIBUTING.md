@@ -8,6 +8,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test                                   # unit tests, and the CLI against a server with no window
 bun test plugins/claude-code/hooks/register.spec.ts  # plugin hooks with a mocked host; Bun 1.3+
 bun test src/browser src/editor                    # UI gestures, frame cadence, motion, the editor's page
+(cd scripts/ui && bun install --frozen-lockfile && bun test && bun run build --check)
 bunx tsc -p plugins/claude-code                    # the plugin's types (see below)
 shellcheck install.sh scripts/*.sh plugins/claude-code/bin/llxterm
 cargo deny --locked check                          # advisories, licences and sources (deny.toml)
@@ -48,6 +49,11 @@ LLXTERM_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the 
   `tests/architecture.rs` in the normal `cargo test` run.
 - Display tests also check split proportions, sidebar row identity and IME input in the real
   WebView. Resize tests use a deterministic frame clock and do not need a display.
+- Edit WebView JSX in `scripts/ui`. With Bun 1.4.5, `bun run build` in that directory updates
+  static React shells, runtime bundles, their CSP digests, and the Tailwind stylesheet in
+  `src/`. The Rust build uses those checked-in assets without installing JavaScript dependencies.
+  Use `tw:` utilities alongside the shared `frame.css` tokens; do not enable Tailwind Preflight.
+  The editor and older window adapters still own their interactive DOM inside the static shells.
 - Write the test first: a bug gets a test that fails for the right reason, a feature one written from
   what a person or an agent sees.
 - Every Rust source file under `src/`, including unit tests, opens with a `//!` line and stays

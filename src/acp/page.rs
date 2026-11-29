@@ -1,7 +1,6 @@
 //! The chat's page in the window. Its one script runs by its SHA-384, so a page that was altered
 //! never runs one; the tab tells it everything as data (`A`): what localixd said, as it said it.
-//! The agent's Markdown is drawn by flowdown (`flowdown.js`, `flowdown.css`, built by
-//! `scripts/flowdown.sh`), which runs as part of that one script.
+//! The chat and its Markdown are built by `scripts/ui/build.js`; Rust owns only the shell.
 
 use std::path::Path;
 
@@ -11,22 +10,19 @@ use serde_json::{Value, json};
 pub(super) const SCRIPT: &str = concat!(
     include_str!("../page/kit.js"),
     include_str!("../page/across.js"),
-    include_str!("flowdown.js"),
-    "\n",
-    include_str!("page.js")
+    include_str!("chat.bundle.js")
 );
-pub(super) const SCRIPT_SHA384: &str =
-    "5Njo00sbxgGMBivEvbRXpEVPbXdrSw2K3EYbR0CJ0lxvZM3iuFTkGcSJwMaYUr7D";
+pub(super) const SCRIPT_SHA384: &str = include_str!("chat.sha384");
 
 /// The page, titled `title`.
 pub(super) fn page(title: &str) -> String {
-    let title = crate::page::escaped(title);
-    // The script first: the words put in after it are never read as a place for it.
-    include_str!("page.html")
-        .replacen("{{flowdown}}", include_str!("flowdown.css"), 1)
-        .replacen("{{script}}", SCRIPT, 1)
-        .replacen("{{hash}}", SCRIPT_SHA384, 1)
-        .replacen("{{title}}", &title, 1)
+    crate::page::bundled(
+        "chat",
+        title,
+        include_str!("flowdown.css"),
+        SCRIPT,
+        SCRIPT_SHA384,
+    )
 }
 
 /// The frame that tells the page `what` (`begun`, `recv`, `closed`, `failed`), with `data`: JSON

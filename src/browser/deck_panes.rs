@@ -5,11 +5,11 @@
 
 use tao::dpi::LogicalSize;
 
-use super::super::split::{self, LINE, SPACING};
+use super::super::split::{self, LINE};
 use super::super::strip::Key;
 use super::super::{Arranging, Drawn, platform};
 use super::{Deck, Part};
-use crate::layout::geometry::{self, Laid, Rect};
+use crate::layout::geometry::{Laid, Rect};
 
 /// A tree laid out in the window, its panes by their keys.
 pub(in super::super) type Panes = Laid<Key>;
@@ -68,7 +68,23 @@ impl Deck {
     ) -> Option<Panes> {
         let tree = self.tree()?.named(&|key: &String| Key::parse(key))?;
         let area = Rect::new(left, top, size.width, size.height);
-        Some(geometry::lay(&tree, area, SPACING))
+        Some(split::lay(&tree, area))
+    }
+
+    /// Enough width for the shown tree if any of its panes is a chat.
+    pub(super) fn chat_room(&self) -> Option<f64> {
+        let chat = |key| super::super::session::chat(key);
+        match self.tree() {
+            Some(tree) => tree
+                .visible()
+                .iter()
+                .any(|key| Key::parse(key).is_some_and(chat))
+                .then(|| split::width(&tree)),
+            None => self
+                .shown_key()
+                .filter(|key| chat(*key))
+                .map(|key| split::least(key, true)),
+        }
     }
 
     /// The panes laid out as the window shows them now (the tree of the tab shown, or a

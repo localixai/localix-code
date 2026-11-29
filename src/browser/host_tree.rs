@@ -130,11 +130,8 @@ impl On<'_> {
         let project = open.shown_project(self.shared);
         let listed = |path: &str| crate::lock(&self.shared.trees).listed(&project, path);
         match *said {
-            Said::Files => {
-                {
-                    let mut kept = crate::lock(&self.shared.kept);
-                    kept.files = Some(!kept.files.unwrap_or(false));
-                }
+            Said::Files(shown) => {
+                crate::lock(&self.shared.kept).files = Some(shown);
                 // Every window's side follows, this one first.
                 open.tell_tree(self.shared, None);
                 let _ = self.proxy.send_event(Cmd::Strip);

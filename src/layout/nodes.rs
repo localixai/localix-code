@@ -165,15 +165,15 @@ fn tree_of(nodes: &[Node], node: &Node) -> Option<Tree> {
 /// # Errors
 /// The store refused it.
 pub fn tab(db: &Connection, id: TabId) -> Result<Option<Tab>, String> {
-    let row: Option<(WorkspaceId, usize, bool)> = db
+    let row: Option<(WorkspaceId, usize, bool, bool)> = db
         .query_row(
-            "SELECT workspace, place, whole FROM tabs WHERE id = ?1",
+            "SELECT workspace, place, whole, work FROM tabs WHERE id = ?1",
             [id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
         .optional()
         .map_err(|why| failed(&why))?;
-    let Some((workspace, place, whole)) = row else {
+    let Some((workspace, place, whole, work)) = row else {
         return Ok(None);
     };
     let nodes = db
@@ -193,6 +193,7 @@ pub fn tab(db: &Connection, id: TabId) -> Result<Option<Tab>, String> {
         tree,
         focused,
         whole,
+        work,
     }))
 }
 
@@ -209,6 +210,16 @@ pub fn set_whole(tx: &Transaction<'_>, id: TabId, whole: bool) -> Result<(), Str
     .map_err(|why| failed(&why))
 }
 
+/// Keep the work-session policy for the lifetime of tab `id`.
+///
+/// # Errors
+/// The store refused it.
+pub fn mark_work(tx: &Transaction<'_>, id: TabId) -> Result<(), String> {
+    tx.execute("UPDATE tabs SET work = 1 WHERE id = ?1", [id])
+        .map(drop)
+        .map_err(|why| failed(&why))
+}
+
 /// Workspace `workspace`'s open tabs, in their places, each with its tree: two queries, however
 /// many tabs there are.
 ///
@@ -217,7 +228,7 @@ pub fn set_whole(tx: &Transaction<'_>, id: TabId, whole: bool) -> Result<(), Str
 pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String> {
     let places = db
         .prepare_cached(
-            "SELECT id, place, whole FROM tabs WHERE workspace = ?1 AND closed IS NULL
+            "SELECT id, place, whole, work FROM tabs WHERE workspace = ?1 AND closed IS NULL
              ORDER BY place, id",
         )
         .map_err(|why| failed(&why))?
@@ -226,6 +237,7 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
                 row.get::<_, TabId>(0)?,
                 row.get::<_, usize>(1)?,
                 row.get::<_, bool>(2)?,
+                row.get::<_, bool>(3)?,
             ))
         })
         .map_err(|why| failed(&why))?
@@ -250,7 +262,7 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
     }
     Ok(places
         .into_iter()
-        .filter_map(|(id, place, whole)| {
+        .filter_map(|(id, place, whole, work)| {
             let (tree, focused) = tree_from(nodes.get(&id)?)?;
             Some(Tab {
                 id,
@@ -259,6 +271,7 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
                 tree,
                 focused,
                 whole,
+                work,
             })
         })
         .collect())

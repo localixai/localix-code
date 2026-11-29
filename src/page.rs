@@ -19,6 +19,24 @@ pub fn escaped(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// A trusted bundle mounts into one root. The caller supplies only build-time script and styles.
+pub fn bundled(
+    root: &'static str,
+    title: &str,
+    styles: &str,
+    script: &str,
+    sha384: &str,
+) -> String {
+    let title = escaped(title);
+    format!(
+        "<!doctype html><html><head><meta charset=\"utf-8\">\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
+         style-src 'unsafe-inline'; script-src 'sha384-{sha384}'\">\
+         <title>{title}</title><style>{styles}</style></head>\
+         <body><div id=\"{root}\"></div><script>{script}</script></body></html>"
+    )
+}
+
 /// `data` as a script holds it: JSON is script as it is, but for the two line ends a script
 /// may not hold.
 pub fn json(data: &Value) -> String {

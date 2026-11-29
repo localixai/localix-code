@@ -58,6 +58,22 @@ impl On<'_> {
 
     /// The person's click. Closing the last tab leaves the window, with its start of a new tab.
     pub(super) fn clicked(&mut self, said: &str) {
+        if said == "git refresh" {
+            return self.refresh_git();
+        }
+        if let Some(path) = said.strip_prefix("git diff ")
+            && let Ok(path) = serde_json::from_str::<String>(path)
+        {
+            if let Some(open) = self.deck.as_ref() {
+                let project = open.shown_project(self.shared);
+                self.shared
+                    .heard(&project, Heard::Asked(Asked::GitDiff(path)));
+            }
+            return;
+        }
+        if self.work_clicked(said) {
+            return;
+        }
         if let Some(url) = went(said) {
             return self.go(url);
         }
@@ -72,7 +88,7 @@ impl On<'_> {
             Some(Click::Offer(take)) => return self.offer(take),
             Some(Click::Collapse) => return self.presence(Presence::Collapse),
             Some(Click::Quit) => return self.shared.heard("", Heard::Quit),
-            Some(Click::NewTab(x, y)) => return self.plus(x, y),
+            Some(Click::NewTab(x, y)) => return self.add_work_content(x, y),
             Some(Click::Projects(x, y)) => return self.project_menu(x, y),
             Some(Click::Tabs(x, y)) => return self.tabs_menu(x, y),
             // Once a frame while the edge is dragged: laid out, nothing redrawn but at the end.
@@ -205,6 +221,8 @@ impl On<'_> {
         let labels: Vec<&str> = tools.iter().map(|tool| tool.label()).collect();
         let at = (f64::from(x), f64::from(y));
         match open.choose(at, &labels, None).and_then(|at| tools.get(at)) {
+            Some(Tool::Chat) => self.clicked("key open chat"),
+            Some(Tool::Board) => self.clicked("key new board"),
             Some(Tool::Events) => self.clicked("events"),
             Some(Tool::History) => self.clicked("history"),
             None => {}

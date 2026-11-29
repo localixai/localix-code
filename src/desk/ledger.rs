@@ -36,6 +36,8 @@ pub(super) struct Facts<'a> {
     pub(super) command: Option<&'a str>,
     /// A terminal the person asked for beside a pane: that pane's row, and the side it is on.
     pub(super) split: Option<(Row, Side)>,
+    /// A terminal opened using the work tab controls, not an explicit split.
+    pub(super) work: bool,
 }
 
 impl Desk {
@@ -45,7 +47,9 @@ impl Desk {
         crate::lock(&self.registry).own(key, call.owner, call.person, call.from);
         // Only a document joins a session: a terminal is one, and the board is its project's.
         let doc = super::beside::document(kind);
-        let anchor = doc.then(|| self.anchor_of(call)).flatten();
+        let anchor = (doc || (facts.work && call.from.is_some()))
+            .then(|| self.anchor_of(call))
+            .flatten();
         // A page's first load may have made its row before the call that opened it got here
         // (`went`): of the same project it is this tab's row; of another, it never was.
         let before = crate::lock(&self.ledger).get(key).copied();
@@ -89,7 +93,7 @@ impl Desk {
             &opened,
             (call.again, window),
             (anchor, call.person),
-            facts.split,
+            (facts.split, facts.work),
         );
         // A terminal an agent put beside a pane is drawn where it went: the window is not taken.
         let quiet = facts.split.is_some() && !call.person && !doc;
@@ -114,7 +118,7 @@ impl Desk {
         opened: &Opened<'_>,
         (again, window): (Option<Row>, Option<crate::layout::WindowId>),
         (anchor, person): (Option<Beside>, bool),
-        split: Option<(Row, Side)>,
+        (split, work): (Option<(Row, Side)>, bool),
     ) -> Option<Vec<Row>> {
         if again.is_none() {
             self.begin(opened.project);
@@ -140,8 +144,12 @@ impl Desk {
                     let split = split.map(|split| Self::split_in(write, row, split, person));
                     let beside = split.transpose()?.flatten();
                     if beside.is_none() {
-                        Self::place_pane(write, row, place, now)?;
-                        if opened.kind == Kind::Terminal {
+                        if work {
+                            Self::place_work(write, row, place, now)?;
+                        } else {
+                            Self::place_pane(write, row, place, now)?;
+                        }
+                        if !work && opened.kind == Kind::Terminal {
                             Self::takes_loose(write, row, now)?;
                         }
                     }
@@ -264,7 +272,13 @@ impl Desk {
                 // A page the window opened itself (a popup) is of the window the person works in,
                 // and of the session they look at, where its link was.
                 let session = self.seen_in(project, None);
-                self.keep(key, &opened, (None, self.in_use()), (session, true), None);
+                self.keep(
+                    key,
+                    &opened,
+                    (None, self.in_use()),
+                    (session, true),
+                    (None, false),
+                );
                 let kept = crate::lock(&self.ledger).get(key).copied();
                 match kept {
                     Some(known) => known,

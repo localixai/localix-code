@@ -18,13 +18,35 @@ use super::{On, act};
 mod term;
 
 impl On<'_> {
+    fn nav_clicked(&mut self, said: &str) {
+        let Some(open) = self.deck.as_ref() else {
+            return;
+        };
+        let at = open.nav_at();
+        if let Some(key) = open
+            .visible_browser()
+            .filter(|key| Some(*key) != open.shown_key())
+        {
+            let _ = act(self.deck, Click::Show(key), self.shared);
+        }
+        self.clicked(&strip::moved(said, at));
+    }
+
+    fn row_clicked(&mut self, chats: bool, said: &str) {
+        let at = self
+            .deck
+            .as_ref()
+            .map_or((0.0, 0.0), |open| open.docs_at(chats));
+        self.clicked(&strip::moved(said, at));
+    }
+
     pub(super) fn command(&mut self, command: Cmd) {
         // How the window is drawn after it (`Drawn`).
         let drawn = command.drawn();
         let streamed = if let Cmd::Clicked(said)
         | Cmd::SideClicked(said)
         | Cmd::NavClicked(said)
-        | Cmd::DocsClicked(said) = &command
+        | Cmd::DocsClicked(_, said) = &command
         {
             Self::streamed(said) || crate::browser::tree::said(said).is_some()
         } else {
@@ -97,6 +119,11 @@ impl On<'_> {
                     open.tell_tree(self.shared, Some((&project, &news)));
                 }
             }
+            Cmd::Git(project, status) => {
+                if let Some(open) = self.deck.as_ref() {
+                    open.tell_git(&project, &serde_json::json!(status));
+                }
+            }
             // Opened by the loop before it got here (`Windows::open`).
             Cmd::NewWindow(_) => {}
             Cmd::Presence(event) => self.presence(event),
@@ -116,14 +143,8 @@ impl On<'_> {
                 let top = self.deck.as_ref().map_or(0.0, |open| open.top());
                 self.clicked(&strip::moved(&said, (0.0, top)));
             }
-            Cmd::NavClicked(said) => {
-                let at = self.deck.as_ref().map_or((0.0, 0.0), |open| open.nav_at());
-                self.clicked(&strip::moved(&said, at));
-            }
-            Cmd::DocsClicked(said) => {
-                let at = self.deck.as_ref().map_or((0.0, 0.0), |open| open.docs_at());
-                self.clicked(&strip::moved(&said, at));
-            }
+            Cmd::NavClicked(said) => self.nav_clicked(&said),
+            Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),
             Cmd::Restyle => self.restyled(),
             // Find over a page draws itself: the toolbar's row, the page under it.
             Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek, &shared.key)),

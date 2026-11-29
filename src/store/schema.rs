@@ -222,4 +222,6 @@ pub(super) const STEPS: &[&str] = &[
         tries INTEGER NOT NULL DEFAULT 0,
         at INTEGER NOT NULL
     );",
+    // 8: work tabs keep their identity even when the terminal is closed.
+    "ALTER TABLE tabs ADD COLUMN work INTEGER NOT NULL DEFAULT 0;",
 ];

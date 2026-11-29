@@ -62,7 +62,13 @@ impl Deck {
             keys.push(also);
         }
         let mut views: Vec<Moved<'_>> = (keys.iter()).flat_map(|key| self.views_of(*key)).collect();
-        views.extend(self.nav.iter().chain(&self.docs).map(Moved::Page));
+        views.extend(
+            self.nav
+                .iter()
+                .chain(&self.docs)
+                .chain(&self.chats)
+                .map(Moved::Page),
+        );
         views
     }
 

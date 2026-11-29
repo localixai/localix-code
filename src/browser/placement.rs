@@ -36,7 +36,7 @@ pub(super) struct Kept {
     pub side: Option<bool>,
     /// The side's width as the person last dragged it.
     pub side_width: Option<f64>,
-    /// The side shows the project's files under its tabs, or the person put them away.
+    /// The side shows the project's files rather than its work sessions.
     pub files: Option<bool>,
 }
 

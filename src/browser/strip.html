@@ -5,19 +5,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha384-{{hash}}'">
 <title>tabs</title>
 <style>
-:root{--ground:#f7f7f7;font:12px/15px var(--ui-font,var(--ui-sys));color:var(--fg);-webkit-font-smoothing:antialiased}
-:root{--card:rgba(252,252,253,.97)}
+:root{font:12px/15px var(--ui-font,var(--ui-sys));color:var(--fg);-webkit-font-smoothing:antialiased}
+:root{--card:var(--surface-raised)}
 /* The system's purple, which WebKit names no keyword for: its light and dark values. */
 :root{--purple:#af52de}
 @media (prefers-color-scheme: dark){:root{--purple:#bf5af2}}
-@media (prefers-color-scheme: dark){:root{--ground:#070707}}
-@media (prefers-color-scheme: dark){:root{--card:rgba(44,44,47,.97)}}
-/* Reduced transparency (data-reduced, said by the app): the card is the ground, solid. */
-html[data-reduced]{--card:#fcfcfd}
-@media (prefers-color-scheme: dark){html[data-reduced]{--card:#2c2c2f}}
 body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 /* The bar is the window's own, in its theme, over whatever tab: never in a page's colours. */
-#head{position:relative;z-index:2}
+#head{z-index:2}
 /* The offer bar (offer.rs): one offer at a time, under the toolbar, at the moment it fits, with
    the button that does it and Not Now. Its height is the window's to lay out (offer::ROW). */
 #offer{display:none;height:36px;padding:0 8px 8px;box-sizing:border-box}
@@ -52,8 +47,8 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 #cr .c .dn{width:9px;height:9px;stroke-width:1.6}
 #cr .c .d,#tabs .t .d{flex:none;width:6px;height:6px;border-radius:3px;background:var(--accent)}
 #cr .sep{flex:none;padding:0 1px;font-size:12px;line-height:15px;color:var(--ink-3)}
-#cr .b{width:24px;min-width:24px;height:24px;border-radius:6px;margin-left:2px}
-#cr .b svg{width:14px;height:14px}
+#lead>.b{width:24px;min-width:24px;height:24px;border-radius:var(--r-2)}
+#lead>.b svg{width:14px;height:14px}
 /* The bar: the crumbs, then the window's own buttons at the end. The crumbs give way when the
    window is narrow, and with less room still the buttons go into "»" (fit). */
 #bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;height:{{bar}}px;padding:0 8px;box-sizing:border-box}
@@ -108,9 +103,11 @@ html[data-part=docs] body>*:not(#head),html[data-part=docs] #head>*:not(#tabs){d
 html[data-part=docs],html[data-part=docs] body,html[data-part=docs] #head{height:100%;overflow:hidden}
 html[data-part=docs]:not([data-glass]) body{background:var(--ground)}
 html[data-part=docs] #head{box-shadow:inset 0 -.5px 0 var(--ov-3)}
-html[data-part=docs] #tabs{padding:0 8px;height:100%;position:relative}
+html[data-part=docs] #tabs{padding:0 8px;height:var(--pane-tabs);position:relative}
 html[data-part=docs] #tabs .t{flex:none;max-width:220px;justify-content:flex-start;padding:0 6px 0 10px}
 html[data-part=docs] #tabs .t .x{position:static}
+html[data-part=docs]:not([data-chats]) #head{display:flex;align-items:center}
+html[data-part=docs]:not([data-chats]) #tabs{flex:1;min-width:0}
 /* A document carried along the row: the card a carried tab of the side is as it lifts, over
    the others, which move aside under it. */
 html[data-part=docs] #tabs .t.carry{z-index:1;background:var(--card);box-shadow:var(--hair-in);color:var(--fg);transition:none}
@@ -311,12 +308,23 @@ html[data-part=side] #head,html[data-part=side] #back{display:none}
 #side{display:none}
 html[data-part=side],html[data-part=side] body{height:100%;overflow:hidden}
 html[data-part=side]:not([data-glass]) body{background:var(--ground)}
-html[data-part=side] #side{display:flex;flex-direction:column;gap:8px;height:100%;padding:4px 8px 8px;box-sizing:border-box;box-shadow:inset -.5px 0 0 var(--ov-3)}
+html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100%;padding:0 8px 4px;box-sizing:border-box;box-shadow:inset -.5px 0 0 var(--ov-3)}
 @media (prefers-contrast:more){html[data-part=side] #side{box-shadow:inset -1px 0 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
-/* The side's head: the search as a line of the column, no field drawn around it, and its two
-   buttons beside it. */
-#sh{flex:none;display:flex;align-items:center;gap:2px;height:28px}
-#sk{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:100%;padding:0 4px;border-radius:var(--r-2);box-sizing:border-box;cursor:text}
+/* The sidebar switches between two bodies; the sessions' search lives with its list. */
+#sh{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tabs);margin:0 -8px;padding:0 8px}
+#side-views{flex:1}
+#side-views,#side-views *{cursor:default;user-select:none;-webkit-user-select:none}
+#side-segments .btn{height:24px;padding:0 4px;font-size:12px;line-height:16px}
+#side-segments .btn[aria-selected=true]{background:var(--ov-2);color:var(--fg)}
+#side-segments .btn:active{background:var(--ov-3)}
+#side-segments .btn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+@media (min-width:121px) and (max-width:224px){
+  #side-segments{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}
+  #side-segments .btn{padding:0 2px}
+}
+.side-body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:4px}
+#side-footer{flex:none;min-height:28px}
+#sk{flex:none;min-width:0;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-2);box-sizing:border-box;cursor:text}
 /* Typed in, the field shows its line, as the address field does (frame.css, --field-on). */
 #sk:focus-within{box-shadow:var(--field-on)}
 html[data-inactive] #sk:focus-within{box-shadow:none}
@@ -327,7 +335,10 @@ html[data-inactive] #sk:focus-within{box-shadow:none}
 #sh .b{min-width:28px;height:28px;border-radius:var(--r-2)}
 #sh .b:hover{background:var(--ov-2);color:var(--ink)}
 #sh .b:active,#sh .b.on{background:var(--ov-3)}
-#sl{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+#sl{position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+html[data-part=side] :is(#sl,#gh) .t.work{padding:4px 8px}
+html[data-part=side] :is(#sl,#gh) .t.work .ic{background:transparent}
+html[data-part=side] :is(#sl,#gh) .t.work .u:empty{display:none}
 /* A row rests in the quiet ink, lit under the pointer, filled and framed when it is the one shown;
    only a colour moves, and it goes out over a moment, never in. */
 :is(#sl,#gh) .t{flex:none;max-width:none;height:auto;padding:6px 8px;gap:8px;border-radius:var(--r-4)}
@@ -385,9 +396,13 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 /* Shut, the side is a rail: its button where it was, and each tab's picture, the one shown lit,
    its name as the pointer rests on it. */
 @media (max-width:120px){
-  html[data-part=side] #side{padding:6px 0 8px;align-items:center}
-  html[data-part=side] #sh{padding:0;justify-content:center;width:100%}
-  html[data-part=side] #sk,html[data-part=side] #sg,html[data-part=side] #sn,html[data-part=side] #grip{display:none}
+  html[data-part=side] #side{padding:0 0 8px;align-items:center}
+  html[data-part=side] #sh{margin:0;padding:0;justify-content:center;width:100%}
+  html[data-part=side] :is(#sk,#grip,#side-views){display:none}
+  html[data-part=side] :is(#files-view,#git-view){display:none}
+  html[data-part=side] #session-view[hidden]{display:flex!important}
+  html[data-part=side] :is(#sl,#gh) .t.work{padding:0}
+  html[data-part=side] :is(#sl,#gh) .t.work.on .ic{background:var(--ov-3)}
   html[data-part=side] #sl{align-items:center;width:100%;gap:4px}
   html[data-part=side] :is(#sl,#gh) .t{padding:0;width:auto;justify-content:center;background:none}
   html[data-part=side] :is(#sl,#gh) .t > :not(.ic){display:none}
@@ -418,54 +433,12 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 </style>
 </head>
 <body>
-<div id="head">
-  <div id="bar">
-    <div id="lead">
-    <nav id="cr" aria-label="Where the tab is"></nav>
-    </div>
-    <div id="end">
-    <div class="grp">
-      <span class="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0"/></svg><span class="d" hidden></span></span>
-      <span class="b" id="hs" title="Show history"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.3"/></svg></span>
-      <span class="b" id="mo" title="Show more" hidden><svg viewBox="0 0 16 16"><path d="M4.5 4.5 8 8l-3.5 3.5M8.5 4.5 12 8l-3.5 3.5"/></svg></span>
-    </div>
-    </div>
-  </div>
-  <div id="browse">
-    <div id="nav">
-      <span class="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></span>
-      <span class="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>
-      <span class="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10"/></svg></span>
-    </div>
-    <div id="addr"><span id="ai"></span><input id="url" spellcheck="false" autocomplete="off" placeholder="Search or enter website name"><span id="tn"></span></div>
-    <div id="tools">
-      <span class="s" id="sd" title="Send the comments to the agent"></span>
-      <span class="b" id="fs" title="Set the page size: the window"></span>
-      <span class="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z"/></svg></span>
-    </div>
-  </div>
-  <!--FIND_ROW-->
-  <div id="blank"></div>
-  <div id="offer"><div class="card"><span class="says"></span><button class="take"></button><button class="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button></div></div>
-  <div id="tabs"></div>
-  <div id="menu"></div>
-  <div id="sug"></div>
-</div>
-<div id="back"></div>
-<div id="side">
-  <div id="sh"><label id="sk"><span id="si"></span><input id="sq" spellcheck="false" autocomplete="off" placeholder="Search tabs"></label><span class="b" id="sg" title="Settings"></span><span class="b" id="sn" title="New tab"></span><span class="b" id="sc" title="Hide the tabs"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10"/></svg></span></div>
-  <div id="sl" role="listbox" aria-label="Tabs" tabindex="0"></div>
-  <div id="fh" role="button" tabindex="0" aria-expanded="false" aria-controls="ft" title="Show the files"><span class="ch"></span><span>Files</span></div>
-  <div id="ft" role="tree" aria-label="Files" tabindex="0"><div id="fr"></div></div>
-</div>
-<svg id="fp" aria-hidden="true"></svg>
-<div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" title="Drag or use arrow keys to resize; Home resets"></div>
-<div id="gh"></div>
-<div id="line" role="separator" aria-orientation="vertical" aria-label="Split width" tabindex="0" title="Drag or use arrow keys to resize; Home evens the panes"></div>
+<div id="head" class="tw:relative"><div id="bar"><div id="lead"><nav id="cr" aria-label="Project and work session"></nav></div><div id="end"><div class="grp"><button type="button" class="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button><span class="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0"></path></svg><span class="d" hidden=""></span></span><button type="button" class="btn plain ico b" id="mo" aria-label="More Window Actions" title="More Window Actions" aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"></path></svg></button></div></div></div><div id="browse"><div id="nav"><span class="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></span><span class="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></span><span class="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10"></path></svg></span></div><div id="addr"><span id="ai"></span><input id="url" spellCheck="false" autoComplete="off" placeholder="Search or enter website name"/><span id="tn"></span></div><div id="tools"><span class="s" id="sd" title="Send the comments to the agent"></span><span class="b" id="fs" title="Set the page size: the window"></span><span class="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z"></path></svg></span></div></div><!--FIND_ROW--><div id="blank"></div><div id="offer"><div class="card"><span class="says"></span><button class="take"></button><button class="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></div></div><div id="tabs"></div><div id="menu"></div><div id="sug"></div></div><div id="back"></div><div id="side"><div id="sh" class="pane-seam"><div id="side-views" class="tw:min-w-0"></div><span class="b" id="sc" title="Hide the sidebar"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10"></path></svg></span></div><div id="session-view" class="side-body" role="tabpanel" aria-labelledby="ss"><label id="sk"><span id="si"></span><input id="sq" spellCheck="false" autoComplete="off" aria-label="Search sessions" placeholder="Search sessions"/></label><div id="sl" role="listbox" aria-label="Work Sessions" tabindex="0"></div></div><div id="files-view" class="side-body" role="tabpanel" aria-labelledby="sf"><div id="ft" role="tree" aria-label="Files" tabindex="0"><div id="fr"></div></div></div><div id="git-view" class="side-body" role="tabpanel" aria-labelledby="sv-git"></div><div id="side-footer" class="tw:flex tw:items-center"><button type="button" class="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div></div><svg id="fp" aria-hidden="true"></svg><div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" title="Drag or use arrow keys to resize; Home resets"></div><div id="gh"></div><div id="line" role="separator" aria-orientation="vertical" aria-label="Split width" tabindex="0" title="Drag or use arrow keys to resize; Home evens the panes"></div>
 <script type="application/json" id="marks">{}</script>
 <script type="application/json" id="kinds">[]</script>
 <script>
 "use strict";
+/*STRIP_REACT*/
 /*RESIZE_HANDLES*/
 /*ACROSS_JS*/
 /*DIALOG_JS*/
@@ -561,42 +534,44 @@ function S(data) {
   if (part === "nav") return address(shown);
   const sided = data.side !== null && data.side !== undefined;
   document.documentElement.toggleAttribute("data-side", sided);
+  document.documentElement.toggleAttribute("data-side-open", data.side === true);
   const project = data.project;
   const places = data.places || [];
   // With a side, the tabs are listed there, not in a row here.
   const tabs = sided ? [] : data.tabs.filter((tab) => ours(tab, project) && !tab.of);
   // A document of a session is shown by the session's tab.
   const lit = shown && shown.of || data.shown;
+  const session = data.tabs.find((tab) => tab.key === lit) || shown;
   // The same again draws nothing, as the side does not: a press that began on a crumb or a tab is
   // not lost to a title another tab changed.
-  const now = JSON.stringify([sided, project, data.shown, lit, shown && [shown.key, shown.kind, shown.agent, shown.name, shown.title, shown.zoomed],
-    places.map((one) => [one.key, one.name, one.folder, one.marked]), tabs.map((tab) => [tab.key, tab.title, tab.kind, tab.waits, tab.working])]);
+  const now = JSON.stringify([sided, project, lit, session && [session.key, session.kind, session.agent, session.name, session.work, session.work || session.title], shown?.zoomed,
+    places.map((one) => [one.key, one.name, one.folder, one.marked]), tabs.map((tab) => [tab.key, tab.title, tab.kind, tab.waits, tab.working, tab.work])]);
   if (now === barSig) return;
   barSig = now;
-  crumbs(shown, places, project);
-  document.getElementById("tabs").replaceChildren(...tabs.map((tab) => tabItem(tab, lit)));
+  crumbs(session, places, project, shown?.zoomed);
+  document.getElementById("tabs").replaceChildren(...tabs.map((tab) => tabItem(tab, lit, true)));
   fit();
 }
 // One tab of a row of tabs: its picture, its name and its close button; `on`, the key of the one
 // lit. What waits for the person in a tab out of sight is a dot by its name.
-function tabItem(tab, on) {
+function tabItem(tab, on, outer = false) {
   const item = document.createElement("div");
   item.className = tab.key === on ? "t on" : "t";
   item.setAttribute("role", "tab");
   item.setAttribute("aria-selected", String(tab.key === on));
   item.dataset.key = tab.key;
-  item.title = tab.title;
+  item.title = (outer && tab.work) || tab.title;
   const icon = document.createElement("span");
   icon.className = tab.picture ? "i pic" : "i";
   icon.append(tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web"));
   const name = document.createElement("span");
   name.className = "n";
-  name.textContent = tab.title;
+  name.textContent = (outer && tab.work) || tab.title;
   const close = document.createElement("span");
   close.className = "x";
   close.title = "Close";
   close.append(glyph("close"));
-  wire(item, close, tab.key);
+  wire(item, close, tab.key, outer);
   item.append(icon, name, close);
   if (tab.waits && tab.key !== on) {
     name.after(Object.assign(document.createElement("span"), { className: "d" }));
@@ -632,7 +607,7 @@ function drawDocs() {
   docSig = sig;
   const row = document.getElementById("tabs");
   row.setAttribute("role", "tablist");
-  row.setAttribute("aria-label", "Documents");
+  row.setAttribute("aria-label", document.documentElement.hasAttribute("data-chats") ? "Chat Tabs" : "Work Tabs");
   row.replaceChildren(...tabs.map((tab) => tabItem(tab, on)));
   // Another document in sight, or other documents: the one in sight is in view. A title that
   // changed moves nothing, so the row stays where the person scrolled it.
@@ -800,7 +775,7 @@ const ours = (tab, project) => tab.group === project || tab.group === "";
 // Where the shown tab is, as crumbs: its project (a folder; a dot when another has news), then
 // the tab (its picture and name). Each opens its menu, the system's, under it (host_project.rs):
 // the projects and Open Folder, or the project's tabs.
-function crumbs(shown, places, project) {
+function crumbs(shown, places, project, zoomed) {
   const trail = document.getElementById("cr");
   const place = places.find((one) => one.key === project);
   const crumb = (said, parts, title, here) => {
@@ -829,22 +804,12 @@ function crumbs(shown, places, project) {
     const sep = document.createElement("span");
     sep.className = "sep";
     sep.textContent = "/";
-    const icon = shown.agent ? agentMark(shown.agent) : glyph(GLYPHS[shown.kind] ? shown.kind : "web");
-    const title = (shown.agent ? shown.name + " — " + shown.title : shown.title) + (shown.zoomed ? " — " + zoomedWords(shown.zoomed).toLowerCase() : "");
-    const mark = shown.zoomed ? zoomMark(shown.zoomed) : null;
-    parts.push(sep, crumb("tabs", { icon, name: shown.name || shown.title, mark }, title, true));
+    const icon = shown.work ? glyph("term") : shown.agent ? agentMark(shown.agent) : glyph(GLYPHS[shown.kind] ? shown.kind : "web");
+    const name = shown.work || shown.name || shown.title;
+    const title = name + (zoomed ? " — " + zoomedWords(zoomed).toLowerCase() : "");
+    const mark = zoomed ? zoomMark(zoomed) : null;
+    parts.push(sep, crumb("tabs", { icon, name, mark }, title, true));
   }
-  // "+" ends the crumbs: a new tab of the project, its menu the system's (menu.rs) under it.
-  const add = document.createElement("span");
-  add.className = "b";
-  add.id = "nt";
-  add.append(glyph("plus"));
-  titled(add, "New tab");
-  add.addEventListener("click", () => {
-    const box = add.getBoundingClientRect();
-    window.ipc.postMessage("new " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
-  });
-  parts.push(add);
   trail.replaceChildren(...parts);
   // The project's crumb is what the projects key (⌃⌘P) opens: its hint is told with its title.
   parts[0].id = "pj";
@@ -852,17 +817,18 @@ function crumbs(shown, places, project) {
 }
 // A tab's row, in the strip or the side: a click shows it, its × closes it, and its menu is the
 // system's (host_tab_menu.rs), where the person clicked.
-function wire(item, close, key) {
+function wire(item, close, key, outer = false) {
+  const scope = outer ? "work " : "";
   close.addEventListener("click", (event) => {
     event.stopPropagation();
-    window.ipc.postMessage("close " + key);
+    window.ipc.postMessage(scope + "close " + key);
   });
-  item.addEventListener("click", () => window.ipc.postMessage("show " + key));
+  item.addEventListener("click", () => window.ipc.postMessage(scope + "show " + key));
   // The middle button closes it, as the × does (the host asks nothing more of either).
   item.addEventListener("auxclick", (event) => {
     if (event.button !== 1) return;
     event.preventDefault();
-    window.ipc.postMessage("close " + key);
+    window.ipc.postMessage(scope + "close " + key);
   });
   item.addEventListener("contextmenu", (event) => {
     event.preventDefault();
@@ -872,8 +838,8 @@ function wire(item, close, key) {
 // The shortcuts (shortcuts.rs), as the window's settings give them (settings.rs `look`): each
 // button's hint says its key.
 let HINTS = {};
-const HINTED = { bk: "back", fw: "forward", rl: "reload", fs: "page-size", cm: "comment", nt: "new-page",
-  hs: "history", ev: "events", mn: "collapse", sc: "sidebar", sd: "send", sn: "new-page", sg: "settings", url: "address", sq: "find-tab",
+const HINTED = { bk: "back", fw: "forward", rl: "reload", fs: "page-size", cm: "comment",
+  ev: "events", mn: "collapse", sc: "sidebar", sd: "send", sg: "settings", url: "address", sq: "find-tab",
   pj: "projects" };
 // What opens a tab where none is left: each command with its key (shortcuts.rs, as Settings sets it).
 // The kinds of tab that draw themselves (kind.rs), given as data at load: each one's name, what
@@ -882,8 +848,8 @@ const KINDS = JSON.parse(document.getElementById("kinds").textContent);
 for (const kind of KINDS) GLYPHS[kind.id] = [["path", { d: kind.glyph }]];
 const kindOf = (id) => KINDS.find((kind) => kind.id === id);
 const STARTS = [
+  ["new-work-session", "New Work Session", "key new work session"],
   ["new-page", "New Page", "key new page"],
-  ["new-terminal", "New Terminal", "key new terminal"],
   ["board", "Board", "key new board"],
   ...KINDS.map((kind) => [kind.id, kind.title, kind.key]),
   ["open-folder", "Open Folder\u2026", "key open folder"],
@@ -910,6 +876,7 @@ function K(what) {
     field.focus();
     field.select();
   } else if (what === "find") {
+    window.Sessions?.();
     const search = document.getElementById("sq");
     search.focus();
     search.select();
@@ -971,6 +938,7 @@ const flip = (change, rowsOf = listRows, across = false) => {
   }
 };
 function side(data) {
+  window.GP?.(data.project);
   titled(document.getElementById("sc"), data.side ? "Hide the sidebar" : "Show the sidebar");
   // A session's documents are tabs of the row over them: the session's tab stands for them.
   listed = data.tabs.filter((tab) => ours(tab, data.project) && !tab.of);
@@ -1040,7 +1008,7 @@ function paintSide() {
   // What is typed filters the list at once: frequent things don't move.
   const typing = typed !== lastTyped;
   lastTyped = typed;
-  const rows = listed.filter((tab) => !typed || (tab.title + " " + (tab.name || "") + " " + holds(tab)).toLowerCase().includes(typed));
+  const rows = listed.filter((tab) => !typed || [tab.work, tab.title, tab.name, holds(tab)].some((word) => word?.toLowerCase().includes(typed)));
   const list = document.getElementById("sl");
   const pair = splitPair && rows.filter((tab) => splitPair.includes(tab.key)).length === splitPair.length ? splitPair : null;
   const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.name, tab.agent, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed]), listedShown, pair]);
@@ -1049,8 +1017,8 @@ function paintSide() {
   if (!rows.length) {
     rowOf.clear();
     return void list.replaceChildren(typed
-      ? emptied("No Matching Tabs")
-      : emptied("No Tabs"));
+      ? emptied("No Matching Sessions")
+      : emptied("No Work Sessions"));
   }
   const drawn = [];
   for (const tab of rows) {
@@ -1089,12 +1057,12 @@ function kept(key, make, patch) {
 function patchRow(item, tab, half) {
   const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const on = tab.key === listedShown ? " on" : "";
-  const classes = (half ? "half" : "t") + on;
+  const classes = (half ? "half" : "t") + (tab.work ? " work" : "") + on;
   if (item.className !== classes) item.className = classes;
   // What waits for the person in it (alerts.rs): its words take the second line, and out of
   // sight its icon carries the dot the Event Center's button does.
   const waits = tab.waits || "";
-  const title = (tab.agent ? tab.name + " — " + tab.title : tab.title) + marked(tab) + placeKey(listed.indexOf(tab));
+  const title = (tab.work || (tab.agent ? tab.name + " — " + tab.title : tab.title)) + marked(tab) + placeKey(listed.indexOf(tab));
   if (item.title !== title) item.title = title;
   const icon = item.querySelector(".ic");
   const look = tab.agent ? "agent " + tab.agent : tab.picture ? "file " + tab.picture : GLYPHS[tab.kind] ? tab.kind : "web";
@@ -1111,8 +1079,8 @@ function patchRow(item, tab, half) {
   const working = tab.working && !waits ? String(tab.working.progress ?? "") : null;
   if (had && had.dataset.at !== working) had.remove();
   if (working !== null && (!had || had.dataset.at !== working)) icon.append(ring(tab.working));
-  set(item.querySelector(".n"), tab.name || tab.title);
-  set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : holds(tab));
+  set(item.querySelector(".n"), tab.work || tab.name || tab.title);
+  set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? tab.name || "" : holds(tab));
   // Its tab zoomed on it: the mark before its close button, of the panes put by.
   const zoom = item.querySelector(":scope > .zm");
   const hidden = tab.zoomed ? String(tab.zoomed) : null;
@@ -1135,7 +1103,7 @@ function sideRow(tab, half) {
   const close = document.createElement("span");
   close.className = "x";
   close.append(glyph("close"));
-  wire(item, close, tab.key);
+  wire(item, close, tab.key, true);
   item.append(icon, text, close);
   patchRow(item, tab, half);
   return item;
@@ -1162,7 +1130,7 @@ function patchPair(item, tabs) {
 }
 if (document.documentElement.dataset.part === "side") {
   const search = document.getElementById("sq");
-  for (const [id, name] of [["si", "search"], ["sg", "settings"], ["sn", "plus"]]) document.getElementById(id).append(glyph(name));
+  for (const [id, name] of [["si", "search"], ["sg", "settings"]]) document.getElementById(id).append(glyph(name));
   search.addEventListener("input", drawSide);
   search.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -1173,7 +1141,7 @@ if (document.documentElement.dataset.part === "side") {
       // A split's row has no key of its own: its first half does.
       const first = document.querySelector("#sl .t");
       const key = first?.dataset.key ?? first?.querySelector("[data-key]")?.dataset.key;
-      if (key) window.ipc.postMessage("show " + key);
+      if (key) window.ipc.postMessage("work show " + key);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       list.focus();
@@ -1200,7 +1168,7 @@ if (document.documentElement.dataset.part === "side") {
       pickAt(rows[Math.min(rows.length - 1, Math.max(0, to))]);
     } else if ((event.key === "Enter" || event.key === " ") && rows[at]) {
       event.preventDefault();
-      window.ipc.postMessage("show " + rows[at].dataset.key);
+      window.ipc.postMessage("work show " + rows[at].dataset.key);
     } else if (event.key === "Escape") {
       list.blur();
     }
@@ -1239,10 +1207,6 @@ if (document.documentElement.dataset.part === "side") {
     event.preventDefault();
     const width = event.key === "Home" ? "usual" : Math.max(0, innerWidth + step * (event.shiftKey ? 64 : 16));
     window.ipc.postMessage("side-width " + width + " done");
-  });
-  document.getElementById("sn").addEventListener("click", () => {
-    const box = document.getElementById("sn").getBoundingClientRect();
-    window.ipc.postMessage("new " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
   });
   document.getElementById("sg").addEventListener("click", () => window.ipc.postMessage("key settings"));
   document.getElementById("sc").addEventListener("click", () => window.ipc.postMessage("side"));
@@ -1797,13 +1761,12 @@ function M(rows) {
   const open = rows !== null;
   menu.style.display = document.getElementById("back").style.display = open ? "block" : "none";
   menu.classList.remove("evs");
-  document.getElementById("hs").className = open ? "b on" : "b";
   if (!open) {
     menuSig = null;
     menu.replaceChildren();
     return glass();
   }
-  under(menu, "hs");
+  under(menu, "mo");
   const now = "h" + JSON.stringify(rows);
   if (now === menuSig) return glass();
   redrawn(menu, "h", now, () => {
@@ -1843,10 +1806,10 @@ function buttoned(node) {
   node.tabIndex = 0;
   node.setAttribute("role", "button");
 }
-for (const node of document.querySelectorAll(".b,.s")) buttoned(node);
+for (const node of document.querySelectorAll(":is(.b,.s):not(button)")) buttoned(node);
 document.addEventListener("keydown", (event) => {
   const node = event.target;
-  if (!(node instanceof Element) || !node.matches(".b,#cr .c,.s")) return;
+  if (!(node instanceof Element) || !node.matches(":is(.b,#cr .c,.s):not(button)")) return;
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     node.click();
@@ -1872,7 +1835,8 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     window.ipc.postMessage("unmenu");
     // Focus goes back to the button that opened the menu.
-    document.getElementById(menu.classList.contains("evs") ? "ev" : "hs").focus();
+    const events = document.getElementById("ev");
+    (menu.classList.contains("evs") && !events.hidden ? events : document.getElementById("mo")).focus();
   }
 });
 // The Event Center: what waits for the person, newest first, under its button (the bar's end when
@@ -1913,7 +1877,6 @@ function V(events, open) {
   document.getElementById("back").style.display = "block";
   menu.classList.add("evs");
   under(menu, bell.hidden ? "end" : "ev");
-  document.getElementById("hs").className = "b";
   const now = "e" + JSON.stringify(events);
   if (now === menuSig) return glass();
   redrawn(menu, "e", now, () => {
@@ -2054,10 +2017,8 @@ document.getElementById("fs").addEventListener("click", () => {
   const box = document.getElementById("fs").getBoundingClientRect();
   window.ipc.postMessage("frame " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
 });
-// Buttons with no room, as Safari's: the rightmost go first into "»", whose system menu holds
-// them (strip.rs's Tool), until the crumbs have room again. Only the bar's: the browser's
-// toolbar keeps its few, and its address field gives way.
-const TOOLS = ["ev", "hs"];
+// Secondary tools live in one native menu. On a narrow window even Events moves there.
+const TOOLS = ["ch", "bd", "hs"];
 const ROOM = 160;
 let fitting = 0;
 function fit() {
@@ -2067,20 +2028,14 @@ function fit() {
 function fitBar() {
   const lead = document.getElementById("lead");
   const bar = document.getElementById("bar");
-  const more = document.getElementById("mo");
-  for (const id of TOOLS) document.getElementById(id).hidden = false;
-  more.hidden = true;
-  const tight = () => lead.getBoundingClientRect().width < ROOM || bar.scrollWidth > bar.clientWidth;
-  for (const id of [...TOOLS].reverse()) {
-    if (!tight()) break;
-    document.getElementById(id).hidden = true;
-    more.hidden = false;
-  }
+  const events = document.getElementById("ev");
+  events.hidden = false;
+  events.hidden = lead.getBoundingClientRect().width < ROOM || bar.scrollWidth > bar.clientWidth;
 }
 new ResizeObserver(fit).observe(document.getElementById("bar"));
 document.getElementById("mo").addEventListener("click", () => {
   const box = document.getElementById("mo").getBoundingClientRect();
-  const held = TOOLS.filter((id) => document.getElementById(id).hidden);
+  const held = document.getElementById("ev").hidden ? [...TOOLS, "ev"] : TOOLS;
   window.ipc.postMessage("more " + Math.round(box.left) + " " + Math.round(box.bottom + 4) + " " + held.join(" "));
 });
 // The strip's empty part moves the window, and a double click zooms it, as a titlebar does. The
@@ -2094,9 +2049,15 @@ for (const id of document.documentElement.dataset.part === "docs" ? [] : ["bar",
     if (event.target === part) window.ipc.postMessage("zoom");
   });
 }
-for (const [id, what] of [["sd", "send"], ["cm", "comment"], ["bk", "back"], ["fw", "forward"], ["hs", "history"], ["ev", "events"], ["back", "unmenu"]]) {
+for (const [id, what] of [["sd", "send"], ["cm", "comment"], ["bk", "back"], ["fw", "forward"], ["ev", "events"], ["back", "unmenu"]]) {
   document.getElementById(id).addEventListener("click", () => window.ipc.postMessage(what));
 }
+const create = document.getElementById("nt");
+create.replaceChildren(glyph("plus"));
+create.addEventListener("click", () => {
+  const box = create.getBoundingClientRect();
+  window.ipc.postMessage("new " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+});
 // No tab left, the pages' whole part offers them (`looked` draws it again as the keys change).
 function blank() {
   const start = document.createElement("div");

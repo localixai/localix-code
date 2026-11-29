@@ -28,6 +28,7 @@ fn tab(tree: Drawn, focused: &str) -> Arranging {
         focused: Some(focused.to_string()),
         docs: vec![],
         whole: false,
+        work: None,
     }
 }
 
@@ -271,6 +272,24 @@ fn a_divider_keeps_each_side_its_least_points() {
     };
     let (low, high) = bounds(&children, true, 1, 1000.0);
     assert!((low - 0.19).abs() < 1e-9 && (high - 0.81).abs() < 1e-9);
+}
+
+#[test]
+fn a_narrow_chat_keeps_the_same_width_when_the_window_or_divider_moves() {
+    crate::kind::install(vec![crate::acp::Agents::open(|| None)]);
+    let mut tree = Tree::leaf("t1".to_string());
+    assert!(tree.split(&"t1".to_string(), "c1".to_string(), true, true));
+    assert_eq!(width(&tree), 511.0);
+    assert!(tree.resize(&[], 1, 0.8));
+    let (_, children) = tree.branch(&[]).unwrap();
+    let (_, high) = bounds(children, true, 1, 600.0);
+    assert!((high * 600.0 - 280.0).abs() < 1e-9);
+    let keys = tree.named(&|key| Key::parse(key)).unwrap();
+    let chat = Key::parse("c1").unwrap();
+    for width in [511.0, 601.0] {
+        let laid = lay(&keys, Rect::new(0.0, 0.0, width, 500.0));
+        assert_eq!(laid.rect(&chat).unwrap().width, 320.0);
+    }
 }
 
 #[test]

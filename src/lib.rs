@@ -30,6 +30,7 @@ pub mod feed;
 pub mod fetch;
 pub mod files;
 pub mod follow;
+mod git_diff;
 #[cfg(feature = "test-server")]
 pub mod harness;
 pub mod kind;

@@ -8,7 +8,7 @@ use super::clicks::act;
 use crate::browser::choice::Entry;
 use crate::browser::deck::Deck;
 use crate::browser::strip::{Click, Key};
-use crate::browser::{Asked, Heard, agents, icons, platform};
+use crate::browser::{Asked, Heard, agents, icons, platform, session};
 
 impl On<'_> {
     /// The project's crumb, its menu at `(x, y)` of the strip: Open Folder… first (the one
@@ -77,20 +77,31 @@ impl On<'_> {
         };
         let shown = crate::lock(&self.shared.scope).shown().to_string();
         let listed = open.listing(self.shared);
+        let covered = open.led(self.shared, &listed);
+        let current = listed
+            .iter()
+            .find(|tab| tab.shown)
+            .map(|tab| covered.get(&tab.id).unwrap_or(&tab.id));
+        let layout = self.shared.arranged_here();
+        let space = layout.get(&shown);
         let tabs: Vec<_> = Deck::project_tabs(&listed, &shown)
+            .filter(|tab| !covered.contains_key(&tab.id))
             .filter_map(|tab| Some((Key::parse(&tab.id)?, tab)))
             .collect();
         let entries: Vec<Entry> = (tabs.iter())
             .map(|(key, tab)| {
                 let agent = self.shared.offers.agent(&tab.id);
                 let mark = agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
+                let work = space.and_then(|space| session::tab_of(space, &tab.id)?.work);
                 Entry::Item {
-                    label: if tab.title.trim().is_empty() {
+                    label: if let Some(id) = work {
+                        format!("Work Session {id}")
+                    } else if tab.title.trim().is_empty() {
                         "New Tab".into()
                     } else {
                         tab.title.clone()
                     },
-                    marked: tab.shown,
+                    marked: current == Some(&tab.id),
                     off: false,
                     icon: Some(mark.map_or_else(|| icons::of_kind(key.kind()), |agent| agent.mark)),
                     key: None,
@@ -102,10 +113,7 @@ impl On<'_> {
         let at = (f64::from(x), f64::from(y));
         let picked = open.pick(at, &entries).and_then(|at| tabs.get(at));
         if let Some(&(key, _)) = picked {
-            let _ = act(self.deck, Click::Show(key), self.shared);
-            if let Some(open) = self.deck.as_ref() {
-                open.refresh(self.shared);
-            }
+            self.clicked(&format!("work show {}", key.name()));
         }
     }
 

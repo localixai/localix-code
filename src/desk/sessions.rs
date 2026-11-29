@@ -6,15 +6,42 @@
 
 use std::sync::Arc;
 
-use super::beside::{Beside, document, is, takes};
+use super::beside::{Beside, is, takes};
 use super::layout::told;
 use super::{Call, Desk};
 use crate::feed::{Entity, Write};
-use crate::layout::{self, Share, Tree, WindowId, WorkspaceId};
+use crate::layout::{self, Tree, WindowId, WorkspaceId};
 use crate::ledger::{Kind, Row};
 use crate::projects::ProjectId;
 
+#[path = "session_migration.rs"]
+mod migration;
+
+#[path = "work_surface.rs"]
+pub(super) mod work_surface;
+
 impl Desk {
+    /// The first centre pane of a new work session.
+    pub(super) fn place_work(
+        write: &Write<'_, '_>,
+        pane: Row,
+        (project, window): (ProjectId, Option<WindowId>),
+        now: u64,
+    ) -> Result<(), String> {
+        let workspace = Self::workspace_for(write, project, now, window)?;
+        let tab = layout::open_tab(
+            write.tx(),
+            workspace,
+            &Tree::stack_of(pane),
+            Some(pane),
+            None,
+            now,
+        )?;
+        layout::mark_work(write.tx(), tab)?;
+        layout::show_tab(write.tx(), workspace, Some(tab))?;
+        told(write, &[Entity::Workspace { id: workspace }])
+    }
+
     /// Document `pane` of `project`, asked from no session (or from a tab that takes none),
     /// opened in `window` (none: the first): it joins a session of its workspace
     /// (`session_in`), as `person`'s or an agent's, and the panes that session's tab had are
@@ -39,15 +66,34 @@ impl Desk {
             }
         }
         let loose = (layout::tabs(write.tx(), workspace)?.into_iter())
-            .find(|tab| matches!(tab.tree, Tree::Stack { .. }));
+            .find(|tab| !tab.work && matches!(tab.tree, Tree::Stack { .. }));
+        let agent = is(write.tx(), pane, work_surface::agent)?;
         let Some(tab) = loose else {
+            if agent {
+                let tab = layout::open_tab(
+                    write.tx(),
+                    workspace,
+                    &Tree::leaf(pane),
+                    Some(pane),
+                    None,
+                    now,
+                )?;
+                layout::mark_work(write.tx(), tab)?;
+                told(write, &[Entity::Workspace { id: workspace }])?;
+                return Ok(None);
+            }
             let tree = Tree::stack_of(pane);
             layout::open_tab(write.tx(), workspace, &tree, None, None, now)?;
             told(write, &[Entity::Workspace { id: workspace }])?;
             return Ok(None);
         };
         let mut tree = tab.tree;
-        tree.stack(pane);
+        if agent {
+            tree = work_surface::insert(write.tx(), &tree, pane, true, tab.focused)?;
+            layout::mark_work(write.tx(), tab.id)?;
+        } else {
+            tree.stack(pane);
+        }
         layout::set_tree(write.tx(), tab.id, &tree, Some(pane))?;
         let changed = [
             Entity::Tab { id: tab.id },
@@ -103,7 +149,14 @@ impl Desk {
                 let Some(id) = layout::tab_of(db, row)? else {
                     return Ok(vec![]);
                 };
-                Ok(layout::tab(db, id)?.map_or_else(Vec::new, |tab| tab.tree.stacked()))
+                let Some(tab) = layout::tab(db, id)? else {
+                    return Ok(vec![]);
+                };
+                Ok(if tab.work || work_surface::work(db, &tab.tree)? {
+                    vec![]
+                } else {
+                    tab.tree.stacked()
+                })
             })
             .unwrap_or_default()
     }
@@ -137,7 +190,7 @@ impl Desk {
         let shaped = self.feed.write(|write| {
             for window in layout::windows(write.tx())? {
                 for space in layout::workspaces(write.tx(), window.id)? {
-                    if shape(write, space.id, space.shown)? {
+                    if migration::shape(write, space.id, space.shown)? {
                         told(write, &[Entity::Workspace { id: space.id }])?;
                     }
                     if let Some(session) = session_in(write.tx(), space.id)? {
@@ -163,7 +216,12 @@ fn session_in(
     let shown = layout::workspace(db, workspace)?.and_then(|space| space.shown);
     let mut last = None;
     for tab in layout::tabs(db, workspace)? {
-        let Some(terminal) = terminal_of(db, &tab.tree)? else {
+        let anchor = if tab.work || work_surface::work(db, &tab.tree)? {
+            tab.focused.or_else(|| tab.tree.visible().first().copied())
+        } else {
+            terminal_of(db, &tab.tree)?
+        };
+        let Some(terminal) = anchor else {
             continue;
         };
         if Some(tab.id) == shown {
@@ -199,8 +257,13 @@ fn join_loose(
 ) -> Result<bool, String> {
     let tx = write.tx();
     let loose: Vec<layout::Tab> = (layout::tabs(tx, workspace)?.into_iter())
-        .filter(|tab| matches!(tab.tree, Tree::Stack { .. }))
-        .collect();
+        .filter(|tab| !tab.work && matches!(tab.tree, Tree::Stack { .. }))
+        .filter_map(|tab| match work_surface::work(tx, &tab.tree) {
+            Ok(false) => Some(Ok(tab)),
+            Ok(true) => None,
+            Err(why) => Some(Err(why)),
+        })
+        .collect::<Result<_, _>>()?;
     let session = match layout::tab_of(tx, anchor)? {
         Some(id) => layout::tab(tx, id)?,
         None => None,
@@ -248,88 +311,6 @@ fn close_each(desk: &Arc<Desk>, keys: &[String]) {
             log::debug!("{key}, a closed session's document, did not close: {why}");
         }
     }
-}
-
-/// Workspace `workspace`'s tabs shaped as sessions keep them (`Desk::sessions_shaped`), `shown`
-/// being the tab it shows. Whether anything changed.
-fn shape(
-    write: &Write<'_, '_>,
-    workspace: WorkspaceId,
-    shown: Option<layout::TabId>,
-) -> Result<bool, String> {
-    let tx = write.tx();
-    let now = crate::board::now();
-    let mut changed = false;
-    let mut alone: Vec<(layout::TabId, Row)> = vec![];
-    for tab in layout::tabs(tx, workspace)? {
-        match &tab.tree {
-            Tree::Leaf { pane } if is(tx, *pane, document)? => alone.push((tab.id, *pane)),
-            Tree::Branch {
-                across: true,
-                children,
-            } => {
-                let [one, other] = children.as_slice() else {
-                    continue;
-                };
-                let (Tree::Leaf { pane: first }, Tree::Leaf { pane: second }) =
-                    (&one.tree, &other.tree)
-                else {
-                    continue;
-                };
-                let terminal = |pane: Row| is(tx, pane, |kind| kind == Kind::Terminal);
-                let (doc, session) = match (is(tx, *first, document)?, is(tx, *second, document)?) {
-                    (true, false) if terminal(*second)? => (one, other),
-                    (false, true) if terminal(*first)? => (other, one),
-                    _ => continue,
-                };
-                let Some(pane) = doc.tree.panes().first().copied() else {
-                    continue;
-                };
-                let stack = Share {
-                    share: doc.share,
-                    tree: Tree::stack_of(pane),
-                };
-                let children = match std::ptr::eq(doc, one) {
-                    true => vec![stack, session.clone()],
-                    false => vec![session.clone(), stack],
-                };
-                let tree = Tree::Branch {
-                    across: true,
-                    children,
-                };
-                layout::set_tree(tx, tab.id, &tree, tab.focused)?;
-                changed = true;
-            }
-            Tree::Leaf { .. } | Tree::Stack { .. } | Tree::Branch { .. } => {}
-        }
-    }
-    let Some((first, _)) = alone.first() else {
-        return Ok(changed);
-    };
-    // One tab for them all: the one shown among them stays the one in sight.
-    let kept = (alone.iter().find(|(id, _)| Some(*id) == shown)).map_or(*first, |(id, _)| *id);
-    let in_sight = alone
-        .iter()
-        .find(|(id, _)| *id == kept)
-        .map(|(_, pane)| *pane);
-    for (id, _) in &alone {
-        if *id != kept {
-            layout::close_tab(tx, *id, now)?;
-        }
-    }
-    let panes: Vec<Row> = alone.iter().map(|(_, pane)| *pane).collect();
-    let Some(in_sight) = in_sight else {
-        return Ok(changed);
-    };
-    let tree = Tree::Stack {
-        panes,
-        shown: in_sight,
-    };
-    layout::set_tree(tx, kept, &tree, Some(in_sight))?;
-    if shown.is_some_and(|shown| alone.iter().any(|(id, _)| *id == shown)) {
-        layout::show_tab(tx, workspace, Some(kept))?;
-    }
-    Ok(true)
 }
 
 #[cfg(test)]

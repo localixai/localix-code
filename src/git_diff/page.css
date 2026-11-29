@@ -1,0 +1,31 @@
+/* A selectable comparison with aligned gutters and status tints on changed lines. */
+:root{--diff-add:#24814b;--diff-remove:#a32f37;--diff-gutter:5ch}
+@media (prefers-color-scheme:dark){:root{--diff-add:#65b782;--diff-remove:#ef8787}}
+body{color:var(--fg);font:13px/18px var(--ui-font,var(--ui-sys));height:100vh;overflow:hidden}
+#git-diff{height:100%;display:flex;flex-direction:column}
+.diff-head{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px;border-bottom:1px solid var(--surface-edge)}
+.diff-head strong,.diff-head>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.diff-head strong{font-weight:600;flex-shrink:.5}
+.diff-head span,.diff-empty{color:var(--ink-2)}
+.diff-nav{display:flex;flex:none;margin-inline-start:auto}
+.diff-nav .btn{width:24px;height:24px}
+.diff-body{min-height:0;overflow:auto;flex:1}
+.diff-section + .diff-section{margin-top:12px;border-top:1px solid var(--surface-edge)}
+.diff-section h2{margin:0;display:flex;align-items:center;gap:16px;padding:6px 12px;border-bottom:1px solid var(--surface-edge);font:12px/16px var(--ui-font,var(--ui-sys));font-weight:600}
+.diff-section h2>span{display:flex;flex:1;justify-content:space-around;color:var(--ink-2);font-weight:400}
+.diff-location{padding:4px 12px;background:var(--ov-1);color:var(--ink-2);font-size:11px;line-height:16px;overflow-wrap:anywhere}
+.diff-hunk + .diff-hunk{margin-top:6px}
+.diff-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.diff-pair>.diff-cell + .diff-cell{border-inline-start:1px solid var(--surface-edge)}
+.diff-context,.diff-cell{display:grid;min-width:0;font:12px/18px var(--code-font,ui-monospace),monospace}
+.diff-context{grid-template-columns:var(--diff-gutter) minmax(0,1fr)}
+.diff-cell{grid-template-columns:var(--diff-gutter) 2ch minmax(0,1fr)}
+.diff-number{padding-inline:3px;text-align:right;color:var(--ink-3);user-select:none;-webkit-user-select:none}
+.diff-sign{text-align:center;color:var(--diff-status,var(--ink-2));user-select:none;-webkit-user-select:none}
+.diff-cell code{font:inherit;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text;padding-inline-end:8px}
+.diff-cell mark{color:inherit;border-radius:2px;background:color-mix(in srgb,var(--diff-status) 30%,transparent)}
+.added,.insertion{--diff-status:var(--diff-add)}
+.removed,.deletion{--diff-status:var(--diff-remove)}
+.diff-pair :is(.added,.removed),.diff-context:is(.insertion,.deletion){background:color-mix(in srgb,var(--diff-status) 14%,transparent)}
+.diff-cell.absent{background:var(--ov-1)}
+.diff-empty{padding:0 12px}

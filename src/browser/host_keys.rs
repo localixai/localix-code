@@ -6,6 +6,62 @@ use crate::browser::strip::{Click, Key, Keyed};
 use crate::browser::{Asked, Heard};
 
 impl On<'_> {
+    /// Outer work tabs keep their focus and close all their panes together.
+    pub(super) fn work_clicked(&mut self, said: &str) -> bool {
+        let Some((verb, key)) = said
+            .strip_prefix("work ")
+            .and_then(|rest| rest.split_once(' '))
+        else {
+            return false;
+        };
+        let Some(key) = Key::parse(key) else {
+            return false;
+        };
+        let tabs: Vec<_> = self
+            .shared
+            .arranged_here()
+            .into_values()
+            .flat_map(|space| space.tabs)
+            .collect();
+        match verb {
+            "show" => self.clicked(&format!(
+                "show {}",
+                crate::browser::session::work_focus(&tabs, key).name()
+            )),
+            "close" => {
+                let members = crate::browser::session::holding(&tabs, &key.name())
+                    .filter(|tab| crate::browser::session::is_work(tab))
+                    .map_or_else(
+                        || vec![key],
+                        |tab| tab.all.iter().filter_map(|pane| Key::parse(pane)).collect(),
+                    );
+                self.close_all(members, true);
+            }
+            "terminal" => {
+                if let Some(terminal) = crate::browser::session::holding(&tabs, &key.name())
+                    .and_then(|tab| {
+                        tab.tree
+                            .visible()
+                            .iter()
+                            .chain(tab.all.iter())
+                            .filter_map(|key| Key::parse(key))
+                            .find(|key| key.kind() == "term")
+                    })
+                {
+                    self.clicked(&format!("show {}", terminal.name()));
+                } else if let Some(open) = self.deck.as_ref()
+                    && open.shown_key() == Some(key)
+                {
+                    let group = open.shown_project(self.shared);
+                    self.shared
+                        .heard(&group, Heard::Asked(Asked::Terminal(None)));
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
     /// A shortcut's doing (shortcuts.rs) that no button of the strip does.
     pub(super) fn keyed(&mut self, keyed: Keyed) {
         let Some(open) = self.deck.as_mut() else {
@@ -43,7 +99,9 @@ impl On<'_> {
             Keyed::NewWindow => return asked(Asked::Window),
             Keyed::NewPage => return asked(Asked::Page(None)),
             Keyed::NewTerminal => return asked(Asked::Terminal(None)),
+            Keyed::NewWorkSession => return asked(Asked::WorkSession),
             Keyed::NewBoard => return asked(Asked::Board),
+            Keyed::OpenChat => return self.open_chat(),
             Keyed::NewKind(kind) => return asked(Asked::Kind(kind)),
             Keyed::Close => {
                 if let Some(key) = shown.and_then(|at| Key::parse(&listed.get(at)?.id)) {
@@ -89,7 +147,13 @@ impl On<'_> {
                 return self.close_project(&shown);
             }
         };
-        if let Some(key) = show
+        let key = show.map(|key| {
+            let arranged = self.shared.arranged_here();
+            arranged.get(&group).map_or(key, |space| {
+                crate::browser::session::work_focus(&space.tabs, key)
+            })
+        });
+        if let Some(key) = key
             && act(self.deck, Click::Show(key), self.shared).is_ok()
             && let Some(open) = self.deck.as_ref()
         {

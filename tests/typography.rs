@@ -15,13 +15,13 @@ mod scale {
         "src/browser/tree.css",
         "src/browser/strip.html",
         "src/browser/settings.html",
-        "src/board/page.html",
+        "scripts/ui/board/style.js",
     ];
 
     /// The declaration blocks of a page's own styles: the text between `{` and `}` with none inside.
     fn blocks(page: &str) -> Vec<String> {
         let text = fs::read_to_string(page).unwrap();
-        let styles = if page.ends_with(".css") {
+        let styles = if page.ends_with(".css") || page.ends_with("style.js") {
             text
         } else {
             text.split("<style>")

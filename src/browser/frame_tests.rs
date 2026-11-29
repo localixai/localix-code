@@ -105,9 +105,9 @@ fn the_dark_glass_keeps_its_words_readable_over_a_bright_desktop() {
     // The dark appearance's ink, and how much of it the main and the quiet words are.
     const INK: [f64; 3] = [230.0, 230.0, 230.0];
     const MAIN: f64 = 0.9;
-    const QUIET: f64 = 0.6;
+    const QUIET: f64 = 0.74;
     assert!(CSS.contains("--ink:color-mix(in srgb,var(--fg) 90%,transparent);"));
-    assert!(CSS.contains("--fg:#e6e6e6;\n--ink-2:color-mix(in srgb,var(--fg) 60%,transparent);"));
+    assert!(CSS.contains("--fg:#e6e6e6;\n--ink-2:color-mix(in srgb,var(--fg) 74%,transparent);"));
     let reads = |level: Level, ink: f64| {
         let (colour, alpha) = coat(true, level);
         let ground = over(colour.map(f64::from), alpha, BRIGHT);
@@ -137,6 +137,20 @@ fn the_dark_glass_keeps_its_words_readable_over_a_bright_desktop() {
 }
 
 #[test]
+fn the_light_glass_keeps_secondary_text_and_placeholders_readable() {
+    // The light material behind the chat on a darker desktop, before applying its ink.
+    let ground = [216.0, 216.0, 219.0];
+    let ink = [29.0, 29.0, 31.0];
+    for (name, strength, least) in [("ink-2", 82, 7.0), ("ink-3", 68, 4.5)] {
+        assert!(CSS.contains(&format!(
+            "--{name}:color-mix(in srgb,var(--fg) {strength}%,transparent);"
+        )));
+        let words = luminance(over(ink, f64::from(strength) / 100.0, ground));
+        assert!((luminance(ground) + 0.05) / (words + 0.05) >= least);
+    }
+}
+
+#[test]
 fn the_glass_keeps_the_chosen_level_in_every_window_state() {
     use super::super::settings::Transparency as Level;
     for chosen in [Level::Off, Level::Low, Level::Standard, Level::High] {
@@ -160,7 +174,9 @@ fn a_page_is_dressed_in_the_frames_stylesheet() {
     let glass = dressed_as(page, Look::Glass, false);
     assert!(glass.contains("<html data-glass>"), "{glass}");
     assert!(
-        glass.contains(&format!("<head><style>{CSS}</style>")),
+        glass.contains(&format!(
+            "<head><style>{CSS}{UTILITIES}:root{{--pane-tabs:32px;--pane-tools:40px}}</style>"
+        )),
         "{glass}"
     );
     let opaque = dressed_as(page, Look::Opaque, false);
@@ -197,8 +213,8 @@ fn sheets() -> [(&'static str, &'static str); 8] {
         ("dialog.css", include_str!("dialog.css")),
         ("settings.html", styles(include_str!("settings.html"))),
         (
-            "board/page.html",
-            styles(include_str!("../board/page.html")),
+            "scripts/ui/board/style.js",
+            include_str!("../../scripts/ui/board/style.js"),
         ),
         (
             "catalog/page.html",

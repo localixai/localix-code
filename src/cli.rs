@@ -182,10 +182,18 @@ struct Listed {
 
 /// The kinds of tab that draw themselves, listed once: the app opens them before the window and
 /// the desk are made, which both read the list and name no kind; the guide reads what each says.
-static KINDS: [Listed; 2] = [
+static KINDS: [Listed; 3] = [
+    Listed {
+        about: &crate::git_diff::ABOUT,
+        open: |_| Ok(std::sync::Arc::new(crate::git_diff::Diff)),
+    },
     Listed {
         about: &crate::acp::ABOUT,
-        open: |_| Ok(crate::acp::Agents::open(crate::browser::commands_path)),
+        open: |_| {
+            Ok(crate::acp::Agents::open(
+                crate::browser::fresh_commands_path,
+            ))
+        },
     },
     Listed {
         about: &crate::catalog::kind::ABOUT,

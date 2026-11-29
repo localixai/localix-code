@@ -53,7 +53,9 @@ impl Desk {
             if stacked.contains(&shown) {
                 tree.show(&shown);
             }
-            tree.order(&left);
+            if !mine.work {
+                tree.order(&left);
+            }
             if tree != mine.tree || mine.focused != Some(shown) {
                 layout::set_tree(tx, mine.id, &tree, Some(shown))?;
             }
@@ -200,12 +202,15 @@ impl Desk {
             other @ (Asked::Page(_)
             | Asked::File(_)
             | Asked::Text(_)
+            | Asked::GitDiff(_)
             | Asked::Board
             | Asked::Kind(_)
             | Asked::Worker { .. }
             | Asked::Session { .. }
             | Asked::Again(_)
             | Asked::Project
+            | Asked::WorkSession
+            | Asked::WorkAgent(_)
             | Asked::Window) => {
                 return self.person_does(call, group, other).map(|()| String::new());
             }

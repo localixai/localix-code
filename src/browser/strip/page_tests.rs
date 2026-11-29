@@ -16,15 +16,14 @@ fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
 fn the_page_runs_its_one_script_by_its_hash() {
     let page = page("{}");
     let script = page
-        .split("<script>")
-        .nth(1)
-        .and_then(|s| s.split("</script>").next());
+        .split_once("<script>")
+        .and_then(|(_, s)| s.split_once("</script>").map(|(script, _)| script));
     let digest = crate::page::digest(script.unwrap_or_default());
     assert_eq!(
         SCRIPT_SHA384, digest,
         "strip.html's script changed: put its new SHA-384 here"
     );
-    assert_eq!(page.matches("<script>").count(), 1, "one script runs");
+    assert_eq!(PAGE.matches("<script>").count(), 1, "one script runs");
     assert!(page.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'\"")));
     let policy = page
         .split("script-src")
@@ -41,7 +40,7 @@ fn the_agents_marks_reach_the_page_as_data_that_never_ends_its_element() {
     // JSON's own escape of `<`, which the script's parse reads back as it was.
     let escaped = marks.replace('<', concat!("\\", "u003c"));
     assert!(page.contains(&format!("id=\"marks\">{escaped}</script>")));
-    assert_eq!(page.matches("<script>").count(), 1);
+    assert!(!page.contains("</script><script>alert(1)"));
 }
 
 /// The height a rule of the built page gives, in its own words (`38px`).
@@ -63,8 +62,18 @@ fn the_page_draws_its_bars_as_tall_as_the_window_lays_them_out() {
     assert_eq!(rule_height(&page, "#tabs"), px(HEIGHT - BAR));
     // The documents' row is that row of tabs again, filling its own view.
     assert_eq!(DOCS, HEIGHT - BAR);
-    assert!(page.contains("\nhtml[data-part=docs] #tabs{padding:0 8px;height:100%;"));
+    assert!(page.contains("\nhtml[data-part=docs] #tabs{padding:0 8px;height:var(--pane-tabs);"));
     assert_eq!((BAR, NAV, HEIGHT), (38.0, 40.0, 70.0));
+}
+
+#[test]
+fn the_tab_row_has_no_second_separator_for_an_empty_toolbar() {
+    let styles = PAGE.split("</style>").next().unwrap_or_default();
+    assert!(styles.contains("html[data-part=docs] #head{box-shadow:inset 0 -.5px"));
+    assert!(
+        !styles.contains("html[data-part=docs] #head.padded"),
+        "the pane's own content starts below the tab row, not below an empty toolbar"
+    );
 }
 
 #[test]
@@ -85,7 +94,12 @@ fn the_side_is_held_between_its_narrowest_and_widest_and_to_half_the_window() {
 #[test]
 fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
     // Each empty place says what would be there, in one line: no glyph, no button.
-    for line in ["No Tabs", "No Matching Tabs", "No History", "No Events"] {
+    for line in [
+        "No Work Sessions",
+        "No Matching Sessions",
+        "No History",
+        "No Events",
+    ] {
         assert!(PAGE.contains(&format!("emptied(\"{line}\")")), "{line}");
     }
     assert!(!PAGE.contains("function doing(") && !PAGE.contains(".empty .g"));
@@ -94,8 +108,8 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
         .and_then(|rest| rest.split("];").next())
         .unwrap_or_default();
     for (id, words) in [
+        ("new-work-session", "key new work session"),
         ("new-page", "key new page"),
-        ("new-terminal", "key new terminal"),
         ("board", "key new board"),
         ("open-folder", "key open folder"),
     ] {
@@ -106,6 +120,15 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
     }
     // No picture and no motion of its own: the page draws nothing it does not say.
     assert!(!PAGE.contains("img-src") && !PAGE.contains("@keyframes wind"));
+}
+
+#[test]
+fn the_title_bar_owns_the_only_workbench_create_button() {
+    let page = page("{}");
+    assert!(page.contains("id=\"nt\" title=\"Create\" aria-label=\"Create\""));
+    assert!(!page.contains("id=\"sn\""));
+    assert!(!page.contains("id=\"add-work-content\""));
+    assert!(!page.contains("id=\"new-chat-tab\""));
 }
 
 #[test]
