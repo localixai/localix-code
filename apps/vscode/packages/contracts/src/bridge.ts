@@ -8,6 +8,7 @@ import type { ViewOp } from './ops.ts'
 import type { Action, Route } from './state.ts'
 import type {
   ActiveEditor,
+  ContextRef,
   Crumb,
   DraftPart,
   FileIconTheme,
@@ -15,6 +16,7 @@ import type {
   LinkHit,
   Suggestion,
 } from './context.ts'
+import type { FieldValue } from './session.ts'
 import type { PromptPart } from './transcript.ts'
 
 export const HOST_MESSAGES = [
@@ -80,10 +82,7 @@ export type AnswerKind = (typeof ANSWER_KINDS)[number]
 /** The person's answer to an `Ask`: a permission option, a form's values, or a plain reply. */
 export type Answer =
   | { readonly kind: 'option'; readonly option: string }
-  | {
-      readonly kind: 'form'
-      readonly values: Readonly<Record<string, string | number | boolean>>
-    }
+  | { readonly kind: 'form'; readonly values: Readonly<Record<string, FieldValue>> }
   | { readonly kind: 'accept' }
   | { readonly kind: 'decline' }
   | { readonly kind: 'cancel' }
@@ -104,6 +103,8 @@ export const INTENTS = [
   'prompt',
   'cancel',
   'queue.remove',
+  'queue.now',
+  'queue.resume',
   'answer',
   'option',
   'tool.cancel',
@@ -113,10 +114,14 @@ export const INTENTS = [
   'change.undo',
   'file.open',
   'file.reveal',
+  'ref.show',
+  'image.open',
+  'text.show',
   'history.older',
   'mentions',
   'links',
   'attach',
+  'attach.file',
   'context.pick',
   'code.insert',
   'code.file',
@@ -163,6 +168,10 @@ export type Intent =
     }
   | { readonly type: 'cancel'; readonly session: SessionId }
   | { readonly type: 'queue.remove'; readonly session: SessionId; readonly key: PromptKey }
+  /** Send this queued prompt next and now: the running turn is stopped for it. */
+  | { readonly type: 'queue.now'; readonly session: SessionId; readonly key: PromptKey }
+  /** Send the queue again after a stop held it. */
+  | { readonly type: 'queue.resume'; readonly session: SessionId }
   | {
       readonly type: 'answer'
       readonly session: SessionId
@@ -213,6 +222,17 @@ export type Intent =
     }
   /** Show a file or folder in the explorer. */
   | { readonly type: 'file.reveal'; readonly path: string }
+  /** Show what a chip points at where the editor keeps it: Problems, a terminal, Source Control. */
+  | { readonly type: 'ref.show'; readonly ref: ContextRef }
+  /** Open an image (base64, no `data:` prefix) in the editor's own preview. */
+  | {
+      readonly type: 'image.open'
+      readonly mime: string
+      readonly data: string
+      readonly name: string | null
+    }
+  /** Open text read-only in a tab of its own: the context a sent message carried. */
+  | { readonly type: 'text.show'; readonly title: string; readonly text: string }
   | { readonly type: 'history.older'; readonly session: SessionId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
@@ -229,6 +249,11 @@ export type Intent =
     }
   /** Pick files or images from disk; they come back as `insert`. */
   | { readonly type: 'attach' }
+  /**
+   * A file dropped from the system, which brings no path into a webview: its bytes (base64) and
+   * name, kept by the host as a file the agent can read and attached as a chip.
+   */
+  | { readonly type: 'attach.file'; readonly name: string; readonly data: string }
   /** The editor's own picker of context (files, symbols, problems, terminals, changes). */
   | { readonly type: 'context.pick' }
   /** A code block's text: at the caret of the editor in focus, into a new file, into a terminal. */

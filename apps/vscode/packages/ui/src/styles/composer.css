@@ -27,6 +27,10 @@
   color: var(--lx-field-fg);
   line-height: 1.5;
   overflow-y: auto;
+  /* The field grows with its text by itself. Measured by hand it was first set to auto, which
+     collapsed it for a moment and moved the transcript's scroll on every key while a reply
+     streamed. */
+  field-sizing: content;
 }
 
 .lx-composer-input:focus-visible {
@@ -244,6 +248,7 @@
 
 /* Chips: attached files and images. */
 .lx-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
@@ -269,6 +274,27 @@
 
 .lx-chip-main:hover {
   color: var(--lx-fg);
+}
+
+/* Every chip opens what it points at: it says so under the pointer. */
+button.lx-chip-main {
+  cursor: pointer;
+}
+
+.lx-chip:has(> button.lx-chip-main:hover) {
+  background: color-mix(in srgb, var(--lx-fg) 12%, transparent);
+}
+
+button.lx-chip-main:hover .lx-chip-name {
+  text-decoration: underline;
+  text-decoration-color: var(--lx-line-strong);
+  text-underline-offset: 2px;
+}
+
+button.lx-chip-main:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 1px;
+  border-radius: var(--lx-radius-1);
 }
 
 .lx-chip-name {
@@ -316,4 +342,32 @@
   .lx-composer-input {
     padding-inline: var(--lx-space-3);
   }
+}
+
+/* An attached image, larger, over its chip while the chip is pointed at or focused. */
+.lx-chip-preview {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: none;
+  padding: var(--lx-space-1);
+  border: 1px solid var(--lx-popover-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-popover-bg, var(--lx-bg));
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  pointer-events: none;
+}
+
+.lx-chip-preview img {
+  display: block;
+  max-width: 220px;
+  max-height: 160px;
+  border-radius: var(--lx-radius-1);
+  object-fit: contain;
+}
+
+.lx-chip-image:hover .lx-chip-preview,
+.lx-chip-image:has(.lx-chip-main:focus-visible) .lx-chip-preview {
+  display: block;
 }

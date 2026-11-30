@@ -28,7 +28,7 @@ test('the editor list and a plain list: files, folders by a trailing slash, comm
     }),
   )
   expect(paths(read)).toEqual(['file:/w/src/a.ts', 'folder:/w/docs', 'file:/w/My File.md'])
-  expect(read.unreadable).toBe(0)
+  expect(read.others).toEqual([])
 })
 
 test('resourceurls and codeeditors, as strings or serialised URIs', () => {
@@ -55,15 +55,20 @@ test('bad JSON and other schemes carry nothing', () => {
   expect(read.parts).toEqual([])
 })
 
-test('system files: images to read, the rest counted only when no URI came', () => {
+test('system files: images read here, the rest sent as bytes, only when no URI came', () => {
   const files = [
     { type: 'image/png', name: 'shot.png' },
     { type: 'application/pdf', name: 'spec.pdf' },
   ]
   const alone = readDrop(source({}, files))
-  expect([alone.images, alone.unreadable]).toEqual([[0], 1])
-  const withUris = readDrop(source({ 'text/uri-list': 'file:///w/spec.pdf' }, files))
-  expect([paths(withUris), withUris.unreadable]).toEqual([['file:/w/spec.pdf'], 0])
+  expect([alone.images, alone.others]).toEqual([[0], [1]])
+  // A drag from the editor lists its files under `Files` too: the URIs are the files.
+  const withUris = readDrop(source({ 'text/uri-list': 'file:///w/shot.png' }, files))
+  expect([paths(withUris), withUris.images, withUris.others]).toEqual([
+    ['file:/w/shot.png'],
+    [],
+    [],
+  ])
 })
 
 test('a drag is usable when it carries one of the types the composer reads', () => {

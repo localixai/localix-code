@@ -1,29 +1,40 @@
 /**
  * An elicitation's requested schema as form fields: strings (a choice when it lists its values),
- * numbers, integers and booleans, each by its entry in a registry over the property type. A
- * property of another type (a multi-select) is left out and said in the log by the caller.
+ * arrays of listed strings (several choices), numbers, integers and booleans, each by its entry
+ * in a registry over the property type. A listed value keeps its title and description. A
+ * property of another type is left out and said in the log by the caller.
  */
-import type { FormField } from '@localix-acp/contracts'
+import type { FieldChoice, FormField } from '@localix-acp/contracts'
 
 import type { Obj } from './wire.ts'
 import { bool, child, list, num, str, strings } from './wire.ts'
 
 type Base = Pick<FormField, 'name' | 'title' | 'description' | 'required'>
 
-function choicesOf(property: Obj): FormField['choices'] {
-  const named = list(property, 'oneOf').flatMap((option) => {
+/** The values a property lists: `oneOf`/`anyOf` entries with `const`, else a plain `enum`. */
+function choicesOf(property: Obj | null): FieldChoice[] {
+  const entries = [...list(property, 'oneOf'), ...list(property, 'anyOf')]
+  const named = entries.flatMap((option) => {
     const value = str(option, 'const')
-    return value === null ? [] : [{ value, label: str(option, 'title') ?? value }]
+    if (value === null) return []
+    return [
+      { value, label: str(option, 'title') ?? value, description: str(option, 'description') },
+    ]
   })
   if (named.length > 0) return named
-  return strings(property, 'enum').map((value) => ({ value, label: value }))
+  return strings(property, 'enum').map((value) => ({ value, label: value, description: null }))
 }
 
-const FIELDS: Readonly<Record<string, (property: Obj, base: Base) => FormField>> = {
+const FIELDS: Readonly<Record<string, (property: Obj, base: Base) => FormField | null>> = {
   string: (property, base) => {
     const choices = choicesOf(property)
     const type = choices.length > 0 ? 'choice' : 'string'
     return { ...base, type, choices, initial: str(property, 'default') }
+  },
+  array: (property, base) => {
+    const choices = choicesOf(child(property, 'items'))
+    if (choices.length === 0) return null
+    return { ...base, type: 'choices', choices, initial: strings(property, 'default') }
   },
   number: (property, base) => ({
     ...base,
@@ -55,17 +66,15 @@ export function fieldsOf(schema: Obj | null): { fields: FormField[]; skipped: st
     const property = child(properties, name)
     const type = str(property, 'type') ?? ''
     const make = property && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
-    if (!property || !make || raw === null) {
-      skipped.push(name)
-      continue
-    }
     const base: Base = {
       name,
       title: str(property, 'title') ?? name,
       description: str(property, 'description'),
       required: required.has(name),
     }
-    fields.push(make(property, base))
+    const field = property && make && raw !== null ? make(property, base) : null
+    if (field) fields.push(field)
+    else skipped.push(name)
   }
   return { fields, skipped }
 }

@@ -1,6 +1,7 @@
 /**
  * What the screen around a composer may ask of it: the new chat's start rows write an `@` or a
- * `/` into it, and a drop anywhere on the screen attaches to it. The screen holds the handle
+ * `/` into it, a drop anywhere on the screen attaches to it, and a queued prompt taken back to
+ * edit is put into it. The screen holds the handle
  * (`useComposerSlot`) and provides it; the composer fills it while it is mounted
  * (`useComposerHandle`). Nothing is asked when no composer is there.
  */
@@ -15,6 +16,8 @@ export interface ComposerHandle {
   readonly command: () => void
   /** Adds chips (each once) and focuses the field. */
   readonly attach: (parts: readonly DraftPart[]) => void
+  /** Puts parts back, words into the text on a line of their own, and focuses the field. */
+  readonly restore: (parts: readonly DraftPart[]) => void
 }
 
 /** The screen's handle on its composer; empty while no composer is mounted. */
@@ -37,6 +40,12 @@ export function ComposerSlot({
   return <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>
 }
 
+/** The screen's composer, as it is when called: null while none is mounted. */
+export function useComposerNow(): () => ComposerHandle | null {
+  const slot = useContext(SlotContext)
+  return () => slot?.current ?? null
+}
+
 /** The composer's side: keeps the screen's handle pointing at its latest actions. */
 export function useComposerHandle(handle: ComposerHandle): void {
   const slot = useContext(SlotContext)
@@ -48,6 +57,7 @@ export function useComposerHandle(handle: ComposerHandle): void {
       mention: () => latest.current.mention(),
       command: () => latest.current.command(),
       attach: (parts) => latest.current.attach(parts),
+      restore: (parts) => latest.current.restore(parts),
     }
     return () => {
       slot.current = null

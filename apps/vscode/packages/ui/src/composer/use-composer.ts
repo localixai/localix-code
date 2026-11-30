@@ -13,24 +13,12 @@ import type { Draft } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { withCommand, withMention } from '../lib/composer-text.ts'
 import { BUSY } from '../lib/session-facts.ts'
-import { addParts, draftParts, dropLast } from './draft-parts.ts'
+import { addParts, draftParts, dropLast, insertParts } from './draft-parts.ts'
 import { keyHandler } from './composer-keys.ts'
 import { useDraft } from './use-draft.ts'
 import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
 import { useSuggest } from './use-suggest.ts'
-
-const MAX_HEIGHT = 240
-
-/** Grows the field to its text, up to a bound, after each change. */
-function useAutoGrow(input: RefObject<HTMLTextAreaElement | null>, text: string) {
-  useLayoutEffect(() => {
-    const node = input.current
-    if (!node) return
-    node.style.height = 'auto'
-    node.style.height = `${Math.min(node.scrollHeight, MAX_HEIGHT)}px`
-  }, [input, text])
-}
 
 /** Puts the caret where an edit left it, once the field shows the edit. */
 function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
@@ -50,6 +38,23 @@ export interface ComposerOptions {
   readonly openModel: () => void
 }
 
+/** Chips added and taken off, and a prompt's parts put back, words and all. */
+function draftEdits(
+  update: (change: (draft: Draft) => Draft) => void,
+  input: RefObject<HTMLTextAreaElement | null>,
+) {
+  return {
+    attach: (more: readonly DraftPart[]) =>
+      update((now) => ({ ...now, parts: addParts(now.parts, more) })),
+    restore: (more: readonly DraftPart[]) => {
+      update((now) => insertParts(now, more))
+      input.current?.focus()
+    },
+    detach: (index: number) =>
+      update((now) => ({ ...now, parts: now.parts.filter((_, at) => at !== index) })),
+  }
+}
+
 export function useComposer(session: SessionView, options: ComposerOptions) {
   const host = useHost()
   const input = useRef<HTMLTextAreaElement>(null)
@@ -57,7 +62,6 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
   const { draft, update, clear } = useDraft(session.id, input)
   const suggest = useSuggest(session.commands)
   const implicit = useImplicit(options.implicitContext)
-  useAutoGrow(input, draft.text)
   const caret = useCaret(input, draft)
 
   const busy = BUSY[session.turn.state]
@@ -98,10 +102,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     update((now) => ({ ...now, text }))
     if (!composing) suggest.refresh(text, at)
   }
-  const attach = (more: readonly DraftPart[]) =>
-    update((now) => ({ ...now, parts: addParts(now.parts, more) }))
-  const detach = (index: number) =>
-    update((now) => ({ ...now, parts: now.parts.filter((_, at) => at !== index) }))
+  const { attach, restore, detach } = draftEdits(update, input)
   /** Writes `@` at the caret and opens the popup, from the + menu. */
   const mention = () => {
     input.current?.focus()
@@ -129,6 +130,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     onKeyDown,
     type,
     attach,
+    restore,
     detach,
     mention,
     command,

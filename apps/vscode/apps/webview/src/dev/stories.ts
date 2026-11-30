@@ -8,6 +8,7 @@ import type { Route, SessionView } from '@localix-acp/contracts'
 import { askId, promptKey } from '@localix-acp/contracts'
 import { EMPTY_STATE } from '@localix-acp/view'
 
+import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
 import { CWD, iid, listState, must, session, sid, terminal, tool, user } from './fixtures.ts'
 import { editBody, TEST_OUTPUT, turn } from './scenes.ts'
@@ -43,6 +44,7 @@ function chainItems(now: number) {
 const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...COMPOSER_STORIES,
   ...TRANSCRIPT_STORIES,
+  ...ASK_STORIES,
   list: (now) => ({ state: listState(now), route: { kind: 'home' }, beats: [] }),
   'list-empty': (now) => ({
     state: {
@@ -162,8 +164,8 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
                 type: 'choice',
                 required: true,
                 choices: [
-                  { value: 'exp', label: 'Exponential' },
-                  { value: 'linear', label: 'Linear' },
+                  { value: 'exp', label: 'Exponential', description: null },
+                  { value: 'linear', label: 'Linear', description: null },
                 ],
                 initial: 'exp',
               },
@@ -208,6 +210,38 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
             {
               key: must(promptKey('k1')),
               parts: [{ kind: 'text', text: 'Then update the README with the new options' }],
+            },
+          ],
+        },
+      ),
+    ),
+  'queue-held': (now) =>
+    sessionStory(
+      now,
+      session(
+        's1',
+        [
+          ...chainItems(now),
+          tool('run1', {
+            title: 'Run tests',
+            tool: 'execute',
+            status: 'running',
+            body: [terminal('bun test', TEST_OUTPUT.slice(0, 200), null)],
+            startedAt: now - 8000,
+            endedAt: null,
+          }),
+        ],
+        {
+          turn: { state: 'idle', since: now - 9000, stopReason: 'cancelled' },
+          queueHeld: true,
+          queue: [
+            {
+              key: must(promptKey('k1')),
+              parts: [{ kind: 'text', text: 'Then update the README with the new options' }],
+            },
+            {
+              key: must(promptKey('k2')),
+              parts: [{ kind: 'text', text: 'And add a test for the cap' }],
             },
           ],
         },

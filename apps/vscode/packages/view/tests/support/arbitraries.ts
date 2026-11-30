@@ -96,6 +96,7 @@ function view(sid: SessionView['id']): SessionView {
     usage: null,
     history: 'complete',
     queue: [],
+    queueHeld: false,
     suggestions: [],
     subagents: [],
     background: [],

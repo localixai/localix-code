@@ -2,8 +2,9 @@
  * A turn's life: `running`, `requires_action` (a question waits: `waiting`), `idle` with its stop
  * reason, and the work it keeps running after it (`work.ts`), kept when it goes idle. When a turn
  * ends, streaming items are finished, open questions withdrawn, the cursor kept for the next
- * start, and the next queued prompt sent, unless the person cancelled the turn: then the queue
- * waits for them (S22: only their cancel ends a turn).
+ * start, and the next queued prompt sent, unless the person cancelled the turn (other than to
+ * send a queued prompt now): then the queue is held until they resume it (S22: only their cancel
+ * ends a turn).
  */
 import type { Item, SessionId, TurnState } from '@localix-acp/contracts'
 
@@ -39,8 +40,18 @@ export function finalizeThoughts(tx: Tx, ctx: Pick<Ctx, 'session' | 'at' | 'suba
   }
 }
 
+/** States of a turn under way: going from one to the other is the same turn, its start kept. */
+const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
+  idle: false,
+  running: true,
+  waiting: true,
+}
+
 function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): void {
-  meta(tx, ctx.session, { turn: { state, since: ctx.at, stopReason } })
+  const now = tx.state.view.open[ctx.session]?.turn
+  const same = now !== undefined && UNDER_WAY[now.state] && UNDER_WAY[state]
+  const since = same ? (now.since ?? ctx.at) : ctx.at
+  meta(tx, ctx.session, { turn: { state, since, stopReason } })
 }
 
 /** Stop reasons after which the queue waits for the person. */
@@ -56,13 +67,17 @@ function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   tx.state = { ...tx.state, asks }
   meta(tx, ctx.session, { asks: [] })
   const live = liveOf(tx, ctx.session)
-  const held = live?.cancelled === true || HOLDS_QUEUE.includes(stopReason ?? '')
+  const halted = live?.cancelled === true || HOLDS_QUEUE.includes(stopReason ?? '')
+  const held = halted && live?.rushing !== true
   setLive(tx, ctx.session, (now) => ({
     inFlight: false,
     cancelled: false,
+    rushing: false,
     turnCursor: ctx.cursor ?? now.cursor,
   }))
-  if (!held) sendNext(tx, ctx.session)
+  if (!held) return sendNext(tx, ctx.session)
+  const queued = (tx.state.view.open[ctx.session]?.queue.length ?? 0) > 0
+  if (queued) meta(tx, ctx.session, { queueHeld: true })
 }
 
 const STATES: Readonly<Record<string, (tx: Tx, ctx: Ctx, update: Obj) => void>> = {

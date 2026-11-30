@@ -71,16 +71,26 @@
 }
 
 .lx-kbd {
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
   font-family: var(--lx-font);
   font-size: 10px;
-  line-height: 15px;
+  font-weight: 500;
+  line-height: 16px;
   text-align: center;
-  opacity: 0.75;
+  opacity: 0.85;
+}
+
+.lx-kbd {
+  display: inline-grid;
+  place-items: center;
+}
+
+.lx-kbd .lx-icon {
+  font-size: 10px;
 }
 
 .lx-icon-button {

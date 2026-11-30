@@ -1,10 +1,12 @@
 /**
  * A screen as a drop target for its composer: while a drag it can use is over any of it (the
- * transcript or the composer), an outlined overlay says so without moving anything; a drop
- * attaches what it carries through the composer's handle (`drop-data.ts` reads it, each item
- * once, the chips already there kept). The editor hands a drag to a webview only while Shift is
- * held, so the first drag that arrives with nothing usable shows a quiet hint about it, until the
- * person dismisses it (remembered); system files that are not images say how to attach them.
+ * transcript or the composer), a layer says so without moving anything (`drop-overlay.tsx`); a
+ * drop attaches what it carries through the composer's handle (`drop-data.ts` reads it, each item
+ * once, the chips already there kept). A drag of system files is taken before the editor's frame
+ * sees it (`keep`), so it drops without Shift; the editor hands a drag from its own views to a
+ * webview only while Shift is held, so the first drag that arrives with nothing usable shows a quiet hint about it, until the
+ * person dismisses it (remembered). System files that are not images go to the host as bytes and
+ * come back as file chips (`attach.file`).
  */
 import type { ReactNode } from 'react'
 import type { DragEvent } from 'react'
@@ -14,18 +16,23 @@ import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { ComposerHandle, Slot } from './composer-handle.tsx'
 import { ComposerSlot } from './composer-handle.tsx'
+import type { Landing } from './drop-overlay.tsx'
+import { DropOverlay } from './drop-overlay.tsx'
 import { readDrop, usableDrag } from './drop-data.ts'
-import { readImages } from './read-input.ts'
+import { readBase64, readImages } from './read-input.ts'
+
+/** The largest system file a drop sends to the host to keep; past it the bytes stay here. */
+const MAX_DROP_BYTES = 25 * 1024 * 1024
 
 /** The page flag that remembers the Shift hint was seen and dismissed. */
 const HINT_SEEN = 'dropShiftHint'
 
-const NOTES = ['shift', 'unreadable'] as const
+const NOTES = ['shift', 'large'] as const
 type Note = (typeof NOTES)[number]
 
 const NOTE_WORDS: { readonly [N in Note]: string } = {
-  shift: 'Hold Shift while dropping files from VS Code',
-  unreadable: 'Drop from the Explorer with Shift to attach files',
+  shift: 'Hold Shift while dragging files from VS Code',
+  large: 'Files over 25 MB are not attached',
 }
 
 export interface DropZoneProps {
@@ -36,16 +43,32 @@ export interface DropZoneProps {
 
 const types = (event: DragEvent): string[] => [...event.dataTransfer.types]
 
+/**
+ * Takes a drag the page can use for itself. The editor's frame around a webview listens on its
+ * window: a drag of files it sees there, not taken, makes it stop the page's pointer events and
+ * the drop never comes. Stopping the event here keeps it from that listener, so files from the
+ * system drop without Shift; a drag from the editor's own views still needs Shift, which the
+ * editor checks before the page sees anything.
+ */
+function keep(event: DragEvent): void {
+  event.preventDefault()
+  event.stopPropagation()
+}
+
 function useDrop(slot: DropZoneProps['slot']) {
   const host = useHost()
   const depth = useRef(0)
   const [over, setOver] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
+  const [landing, setLanding] = useState<Landing | null>(null)
+  const drops = useRef(0)
   const attach = (parts: Parameters<ComposerHandle['attach']>[0]) => {
     if (parts.length > 0) slot.current?.attach(parts)
   }
   return {
     over,
+    landing,
+    landed: () => setLanding(null),
     note,
     dismiss: () => {
       if (note === 'shift') host.writeFlag(HINT_SEEN, true)
@@ -54,12 +77,16 @@ function useDrop(slot: DropZoneProps['slot']) {
     props: {
       onDragEnter: (event: DragEvent) => {
         depth.current += 1
-        if (usableDrag(types(event))) setOver(true)
-        else if (!host.readFlag(HINT_SEEN)) setNote('shift')
+        if (!usableDrag(types(event))) {
+          if (!host.readFlag(HINT_SEEN)) setNote('shift')
+          return
+        }
+        keep(event)
+        setOver(true)
       },
       onDragOver: (event: DragEvent) => {
         if (!usableDrag(types(event))) return
-        event.preventDefault()
+        keep(event)
         event.dataTransfer.dropEffect = 'copy'
       },
       onDragLeave: () => {
@@ -70,13 +97,25 @@ function useDrop(slot: DropZoneProps['slot']) {
         event.preventDefault()
         depth.current = 0
         setOver(false)
+        const box = event.currentTarget.getBoundingClientRect()
+        drops.current += 1
+        const at = { x: event.clientX - box.left, y: event.clientY - box.top, id: drops.current }
         const data = event.dataTransfer
         const files = [...data.files]
         const read = readDrop({ types: [...data.types], getData: (t) => data.getData(t), files })
+        if (read.parts.length > 0 || read.images.length > 0) setLanding(at)
         attach(read.parts)
         const images = read.images.flatMap((index) => files[index] ?? [])
         if (images.length > 0) void readImages(images).then(attach)
-        setNote(read.unreadable > 0 ? 'unreadable' : null)
+        const others = read.others.flatMap((index) => files[index] ?? [])
+        const fit = others.filter((file) => file.size <= MAX_DROP_BYTES)
+        for (const file of fit) {
+          void readBase64(file).then((bytes) =>
+            host.post({ type: 'attach.file', name: file.name, data: bytes }),
+          )
+        }
+        if (fit.length > 0 && read.parts.length === 0 && images.length === 0) setLanding(at)
+        setNote(fit.length < others.length ? 'large' : null)
       },
     },
   }
@@ -92,11 +131,7 @@ export function DropZone({ slot, className, children }: DropZoneProps) {
         {...drop.props}
       >
         {children}
-        {drop.over ? (
-          <div className="lx-drop-overlay" aria-hidden="true">
-            <span>Drop to add to the message</span>
-          </div>
-        ) : null}
+        <DropOverlay over={drop.over} landing={drop.landing} landed={drop.landed} />
         {drop.note ? (
           <p className="lx-drop-note" role="status">
             <span>{NOTE_WORDS[drop.note]}</span>

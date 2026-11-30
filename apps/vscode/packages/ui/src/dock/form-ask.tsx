@@ -1,52 +1,59 @@
 /**
- * The agent asks the person for a few values: its message, one field per value with its title and
- * description, then Submit (once every required field has a value), Decline or Cancel.
+ * The agent asks the person for values. A form that reads as a set of questions
+ * (`question-steps.ts`) is drawn a step each (`question-ask.tsx`). Any other form is drawn whole:
+ * a field per value with its title and description, Send once every required one has a value
+ * (Enter). Escape, the close and Skip decline.
  */
-import type { Ask, SessionView } from '@localix-acp/contracts'
-import { useId, useState } from 'react'
+import type { Ask, FieldValue } from '@localix-acp/contracts'
+import { useId, useMemo, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
+import { questionSteps, sendable } from '../lib/question-steps.ts'
+import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame } from './ask-frame.tsx'
-import type { FieldValue } from './form-fields.tsx'
 import { complete, FIELDS, initialValues } from './form-fields.tsx'
+import { QuestionAsk } from './question-ask.tsx'
 
 type FormAsk = Extract<Ask, { kind: 'form' }>
+type Values = Record<string, FieldValue>
 
-export function FormAskCard({
-  ask,
-  session,
-}: {
-  readonly ask: FormAsk
-  readonly session: SessionView
-}) {
+function useAnswer({ ask, session }: AskViewProps<FormAsk>) {
   const host = useHost()
+  return {
+    send: (values: Values) =>
+      host.post({
+        type: 'answer',
+        session: session.id,
+        ask: ask.id,
+        answer: { kind: 'form', values: sendable(values) },
+      }),
+    skip: () =>
+      host.post({ type: 'answer', session: session.id, ask: ask.id, answer: { kind: 'decline' } }),
+  }
+}
+
+function WholeForm(props: AskViewProps<FormAsk>) {
+  const { ask, place } = props
+  const { send, skip } = useAnswer(props)
   const prefix = useId()
-  const [values, setValues] = useState(() => initialValues(ask.fields))
-  const reply = (kind: 'decline' | 'cancel') =>
-    host.post({ type: 'answer', session: session.id, ask: ask.id, answer: { kind } })
-  const submit = () =>
-    host.post({
-      type: 'answer',
-      session: session.id,
-      ask: ask.id,
-      answer: { kind: 'form', values },
-    })
+  const [values, setValues] = useState<Values>(() => initialValues(ask.fields))
+  const ready = complete(ask.fields, values)
   return (
     <AskFrame
-      label="Question"
-      title={ask.message}
+      place={place}
+      label="asks"
+      title={ask.message || 'A few values'}
+      onSubmit={() => (ready ? send(values) : undefined)}
+      onRefuse={skip}
+      refuseLabel="Skip"
       footer={
         <>
-          <Button look="quiet" onClick={() => reply('cancel')}>
-            Cancel
+          <Button look="quiet" hint="esc" onClick={skip}>
+            Skip
           </Button>
-          <span className="lx-ask-spacer" />
-          <Button look="quiet" onClick={() => reply('decline')}>
-            Decline
-          </Button>
-          <Button look="ink" disabled={!complete(ask.fields, values)} onClick={submit}>
-            Submit
+          <Button look="ink" hint="⏎" disabled={!ready} onClick={() => send(values)}>
+            Send
           </Button>
         </>
       }
@@ -74,4 +81,9 @@ export function FormAskCard({
       </div>
     </AskFrame>
   )
+}
+
+export function FormAskCard(props: AskViewProps<FormAsk>) {
+  const steps = useMemo(() => questionSteps(props.ask.fields), [props.ask.fields])
+  return steps ? <QuestionAsk {...props} steps={steps} /> : <WholeForm {...props} />
 }

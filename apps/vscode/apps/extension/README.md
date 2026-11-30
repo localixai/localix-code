@@ -44,8 +44,14 @@ editor, the terminal and other clients share the same sessions.
 - A chat in the activity bar, and as many chats in editor tabs as you like
   (**Localix: Open Chat in Editor**, or the button on a session).
 - Every session the daemon knows, from any agent and any folder, with its history.
-- Permission questions and agent questions answered in the chat. When one waits and no chat
-  shows its session, a notification takes you there.
+- Permission questions and agent questions answered in the composer's place, with the keyboard:
+  Enter for the main answer, Escape to refuse, numbers for options. A set of questions goes one
+  step at a time, with several answers where the agent allows them and an answer of your own.
+  When one waits and no chat shows its session, a notification takes you there.
+- Strips in the composer's top: the plan, queued prompts (Send now stops the turn for the first,
+  Edit takes one back into the field; after a stop the queue waits for Resume), the subagents of the turn as a tree
+  (what each is doing, its steps and time, Stop), and the work left running in the background.
+  A subagent opens in the chat's place, with a trail back up and its task and report.
 - `@` to attach context: open editors, the selection, problems, a terminal's last command and
   its output, a repository's changes, recent files; typing searches files, folders, symbols and
   chats. Kind rows open levels you browse with a breadcrumb: Files & Folders (folder by folder),

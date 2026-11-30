@@ -6,7 +6,7 @@
  * (the focused editor, a selection by default), `type=<text>` (typed into the composer, to see a
  * popup), `keys=<k,k>` (pressed there after it, `ArrowDown,Enter`; `Mod%2B.` holds Cmd/Ctrl,
  * `=text` types into the focused field), `open=<label>` / `menu=<label>` (press or right-press a
- * control), `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
+ * control, by its label or else its text; `a,b` presses one after the other), `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
  * `show=history` (the host's `show`), `setup=<step>` (the host setting localixd up).
  */
 // A stylesheet is imported for its effect: Vite bundles it.
@@ -106,10 +106,17 @@ if (keys) setTimeout(() => pressKeys(keys.split(',')), 900)
 // `menu=<label>` right-presses it instead (the model's recent models).
 const byLabel = (label: string) =>
   [...document.querySelectorAll('button')].find((node) =>
-    (node.getAttribute('aria-label') ?? '').toLowerCase().startsWith(label.toLowerCase()),
+    (node.getAttribute('aria-label') ?? node.textContent ?? '')
+      .trim()
+      .toLowerCase()
+      .startsWith(label.toLowerCase()),
   )
 const press = query.get('open')
-if (press) setTimeout(() => byLabel(press)?.click(), 600)
+if (press) {
+  press.split(',').forEach((label, index) => {
+    setTimeout(() => byLabel(label)?.click(), 600 + index * 400)
+  })
+}
 const menu = query.get('menu')
 if (menu) {
   setTimeout(() => {

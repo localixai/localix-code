@@ -4,8 +4,8 @@
  * of URIs), `codeeditors` (JSON, each with its `resource`), and `Files` from the system. Every
  * local URI becomes a ref, a folder when its URI ends in `/` (else a file; the host reads what it
  * is), each path once whichever types carried it. System files bring no path into a webview:
- * images are read as image parts by the caller, the rest are counted so the page can say how to
- * attach them. Pure: the data is read through `DropSource`.
+ * the caller reads images as image parts and hands the rest's bytes to the host, which keeps them
+ * as files. Pure: the data is read through `DropSource`.
  */
 import type { DraftPart } from '@localix-acp/contracts'
 
@@ -20,8 +20,8 @@ export interface DropRead {
   readonly parts: readonly DraftPart[]
   /** The indexes into `files` of the images, which the caller reads as image parts. */
   readonly images: readonly number[]
-  /** System files that are not images: a webview gets no path for them. */
-  readonly unreadable: number
+  /** The indexes into `files` of the rest: a webview gets no path for them, only their bytes. */
+  readonly others: readonly number[]
 }
 
 const URI_LISTS = ['application/vnd.code.uri-list', 'text/uri-list'] as const
@@ -120,7 +120,10 @@ export function readDrop(source: DropSource): DropRead {
   const images = source.files.flatMap((file, index) =>
     file.type.startsWith('image/') ? [index] : [],
   )
-  // A drag from the explorer also lists its files under `Files`; only count them when no URI did.
-  const unreadable = parts.length > 0 ? 0 : source.files.length - images.length
-  return { parts, images, unreadable }
+  // A drag from the explorer also lists its files under `Files`; only take them when no URI did.
+  const others =
+    parts.length > 0
+      ? []
+      : source.files.flatMap((file, index) => (file.type.startsWith('image/') ? [] : [index]))
+  return { parts, images: parts.length > 0 ? [] : images, others }
 }

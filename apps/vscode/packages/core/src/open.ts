@@ -38,6 +38,7 @@ export function freshView(id: SessionId, place: Place, open: SessionView['open']
     usage: null,
     history: 'loading',
     queue: [],
+    queueHeld: false,
     suggestions: [],
     subagents: [],
     background: [],

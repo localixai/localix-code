@@ -168,3 +168,54 @@ describe('forms and links', () => {
     expect(driver.state.asks).toEqual({})
   })
 })
+
+describe('questions of several answers', () => {
+  test('a question of several answers keeps each answer’s meaning and is answered with a list', () => {
+    const driver = opened(true)
+    driver.line({
+      jsonrpc: '2.0',
+      id: 'q-9',
+      method: 'elicitation/create',
+      params: {
+        sessionId: S,
+        mode: 'form',
+        message: 'Please answer the following questions.',
+        requestedSchema: {
+          type: 'object',
+          properties: {
+            q0: {
+              type: 'string',
+              title: 'Which one?',
+              oneOf: [{ const: 'A', title: 'A', description: 'The first' }],
+            },
+            q1: {
+              type: 'array',
+              title: 'Which ones?',
+              items: {
+                anyOf: [
+                  { const: 'B', title: 'B' },
+                  { const: 'C', title: 'C' },
+                ],
+              },
+            },
+          },
+        },
+      },
+    })
+    const ask = driver.view.open[SID]?.asks[0]
+    const fields = ask && 'fields' in ask ? ask.fields : []
+    expect(fields.map((field) => field.type)).toEqual(['choice', 'choices'])
+    expect(fields[0]?.choices[0]?.description).toBe('The first')
+    expect(fields[1]?.choices.map((choice) => choice.value)).toEqual(['B', 'C'])
+    driver.intent({
+      type: 'answer',
+      session: SID,
+      ask: must(askId('q-9')),
+      answer: { kind: 'form', values: { q0: 'A', q1: ['B', 'C'] } },
+    })
+    expect(driver.sent().at(-1)?.result).toEqual({
+      action: 'accept',
+      content: { q0: 'A', q1: ['B', 'C'] },
+    })
+  })
+})

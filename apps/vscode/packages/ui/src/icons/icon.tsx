@@ -11,6 +11,7 @@ import type { IconName } from '../lib/icon-names.ts'
 /** Ours → the codicon's name (`codicon-<name>`). */
 const CODICONS: { readonly [N in IconName]: string } = {
   'arrow-up': 'arrow-up',
+  enter: 'newline',
   back: 'arrow-left',
   check: 'check',
   'chevron-down': 'chevron-down',

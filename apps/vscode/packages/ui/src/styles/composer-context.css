@@ -202,12 +202,81 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  border: 1px dashed var(--lx-focus);
-  border-radius: var(--lx-radius-3);
-  background: color-mix(in srgb, var(--lx-bg) 82%, transparent);
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lx-bg) 84%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.lx-drop-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: color-mix(in srgb, var(--lx-fg) 45%, transparent);
+}
+
+.lx-drop-ripple {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--lx-fg) 12%, transparent),
+    color-mix(in srgb, var(--lx-fg) 5%, transparent) 45%,
+    transparent 70%
+  );
+}
+
+.lx-drop-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  text-align: center;
+}
+
+.lx-drop-tile-wrap {
+  display: grid;
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-drop-tile {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-drop-tile[data-over] {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+}
+
+.lx-drop-cloud {
+  width: 22px;
+  height: 22px;
+}
+
+.lx-drop-words {
   color: var(--lx-fg);
   font-size: var(--lx-text-md);
-  pointer-events: none;
+  font-weight: 500;
+}
+
+.lx-drop-sub {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
 }
 
 /* A quiet note about dropping, near the top, dismissible. */

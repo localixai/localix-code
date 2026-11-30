@@ -13,7 +13,7 @@ import { onDiffOpen } from './diff.ts'
 import { onDraftOption } from './draft.ts'
 import { openSession, requestOlder } from './open.ts'
 import { onOptionIntent } from './options.ts'
-import { onCancel, onPrompt, onQueueRemove } from './prompts.ts'
+import { onCancel, onPrompt, onQueueNow, onQueueRemove, onQueueResume } from './prompts.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
@@ -43,6 +43,8 @@ const INTENTS: Intents = {
   prompt: (tx, _view, intent) => onPrompt(tx, intent),
   cancel: (tx, _view, intent) => onCancel(tx, intent.session),
   'queue.remove': (tx, _view, intent) => onQueueRemove(tx, intent.session, intent.key),
+  'queue.now': (tx, _view, intent) => onQueueNow(tx, intent.session, intent.key),
+  'queue.resume': (tx, _view, intent) => onQueueResume(tx, intent.session),
   answer: (tx, _view, intent) => onAnswer(tx, intent),
   option: (tx, _view, intent) => onOptionIntent(tx, intent),
   'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
@@ -52,10 +54,14 @@ const INTENTS: Intents = {
   'change.undo': (tx, _view, intent) => onChangeUndo(tx, intent),
   'file.open': hosts,
   'file.reveal': hosts,
+  'ref.show': hosts,
+  'image.open': hosts,
+  'text.show': hosts,
   'history.older': (tx, _view, intent) => requestOlder(tx, intent.session),
   mentions: hosts,
   links: hosts,
   attach: hosts,
+  'attach.file': hosts,
   'context.pick': hosts,
   'code.insert': hosts,
   'code.file': hosts,

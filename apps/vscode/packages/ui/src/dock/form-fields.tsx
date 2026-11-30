@@ -1,12 +1,10 @@
 /**
  * One field of a form the agent asks the person to fill, drawn by its type through a registry
- * (LS-TYPE-3): a text field, a number field, a switch, or a set of choices (a row of buttons when
- * few and short, a select otherwise).
+ * (LS-TYPE-3): a text field, a number field, a switch, a set of choices (a row of buttons when
+ * few and short, a select otherwise), or boxes to tick for several choices.
  */
-import type { FieldType, FormField } from '@localix-acp/contracts'
+import type { FieldType, FieldValue, FormField } from '@localix-acp/contracts'
 import type { FC } from 'react'
-
-export type FieldValue = string | number | boolean
 
 export interface FieldProps {
   readonly field: FormField
@@ -101,12 +99,39 @@ function ChoiceField({ field, value, id, set }: FieldProps) {
   )
 }
 
+function ChoicesField({ field, value, id, set }: FieldProps) {
+  const picked: readonly string[] = Array.isArray(value) ? (value as readonly string[]) : []
+  return (
+    <div id={id} className="lx-segmented" role="group" aria-label={field.title}>
+      {field.choices.map((choice) => {
+        const on = picked.includes(choice.value)
+        return (
+          <button
+            key={choice.value}
+            type="button"
+            role="checkbox"
+            aria-checked={on}
+            className="lx-segment"
+            title={choice.description ?? undefined}
+            onClick={() =>
+              set(on ? picked.filter((one) => one !== choice.value) : [...picked, choice.value])
+            }
+          >
+            {choice.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export const FIELDS: { readonly [T in FieldType]: FC<FieldProps> } = {
   string: TextField,
   number: (props) => <NumberField {...props} whole={false} />,
   integer: (props) => <NumberField {...props} whole />,
   boolean: SwitchField,
   choice: ChoiceField,
+  choices: ChoicesField,
 }
 
 /** The values a form starts with: each field's initial value, when it has one. */
@@ -121,7 +146,9 @@ export function complete(
   fields: readonly FormField[],
   values: Readonly<Record<string, FieldValue>>,
 ): boolean {
-  return fields.every(
-    (field) => !field.required || (values[field.name] !== undefined && values[field.name] !== ''),
-  )
+  return fields.every((field) => {
+    const value = values[field.name]
+    if (!field.required) return true
+    return value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
+  })
 }

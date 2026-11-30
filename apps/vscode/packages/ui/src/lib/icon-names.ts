@@ -51,5 +51,6 @@ const ICON_NAMES = [
   'file-plus',
   'history',
   'pulse',
+  'enter',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

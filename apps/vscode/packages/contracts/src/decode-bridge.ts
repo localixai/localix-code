@@ -33,6 +33,7 @@ import {
   tagged,
 } from './decode.ts'
 import type { ViewOp } from './ops.ts'
+import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
 import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
@@ -73,15 +74,11 @@ const route = tagged<'kind', Route>('kind', {
   session: fields({ kind: literal('session'), session }),
 })
 
-const scalar: Decoder<string | number | boolean> = anyOf<string | number | boolean>([
-  string,
-  number,
-  boolean,
-])
+const fieldValue: Decoder<FieldValue> = anyOf<FieldValue>([string, number, boolean, array(string)])
 
 const answer = tagged<'kind', Answer>('kind', {
   option: fields({ kind: literal('option'), option: string }),
-  form: fields({ kind: literal('form'), values: record(scalar) }),
+  form: fields({ kind: literal('form'), values: record(fieldValue) }),
   accept: fields({ kind: literal('accept') }),
   decline: fields({ kind: literal('decline') }),
   cancel: fields({ kind: literal('cancel') }),
@@ -109,6 +106,8 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   cancel: fields({ type: literal('cancel'), session }),
   'queue.remove': fields({ type: literal('queue.remove'), session, key: branded(promptKey) }),
+  'queue.now': fields({ type: literal('queue.now'), session, key: branded(promptKey) }),
+  'queue.resume': fields({ type: literal('queue.resume'), session }),
   answer: fields({ type: literal('answer'), session, ask: branded(askId), answer }),
   option: fields({
     type: literal('option'),
@@ -137,6 +136,14 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   'file.open': fields({ type: literal('file.open'), path: string, lines, side: boolean }),
   'file.reveal': fields({ type: literal('file.reveal'), path: string }),
+  'ref.show': fields({ type: literal('ref.show'), ref }),
+  'image.open': fields({
+    type: literal('image.open'),
+    mime: string,
+    data: string,
+    name: orNull(string),
+  }),
+  'text.show': fields({ type: literal('text.show'), title: string, text: string }),
   'history.older': fields({ type: literal('history.older'), session }),
   mentions: fields({
     type: literal('mentions'),
@@ -146,6 +153,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   links: fields({ type: literal('links'), base: orNull(string), candidates: array(string) }),
   attach: fields({ type: literal('attach') }),
+  'attach.file': fields({ type: literal('attach.file'), name: string, data: string }),
   'context.pick': fields({ type: literal('context.pick') }),
   'code.insert': fields({ type: literal('code.insert'), text: string }),
   'code.file': fields({ type: literal('code.file'), text: string, language: orNull(string) }),

@@ -7,19 +7,17 @@
  * with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
  * the harness, when it ended, its tokens). Each row skips layout and paint while
  * off screen (`content-visibility`), so a long session stays fast. A chain's line opens the
- * Activity panel over it (`activity/`). Only the session's own items are here; a subagent's
- * open in its layer (`subagents/`).
+ * Activity panel over it (`activity/`). Only the session's own items are here; an opened
+ * subagent's take the chat's place (`subagents/`).
  */
 import type { ItemId, SessionView } from '@localix-acp/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
-import type { Row } from '../lib/rows.ts'
 import { toRows } from '../lib/rows.ts'
 import { RUNNING } from '../lib/session-facts.ts'
 import { mainItems } from '../lib/subagents.ts'
-import { chainFace } from '../lib/tool-face.ts'
 import type { TurnChanges } from '../lib/turn-changes.ts'
 import { turnChanges } from '../lib/turn-changes.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
@@ -34,14 +32,6 @@ import { TurnFooter } from './turn-footer.tsx'
 import { TurnLine } from './turn-line.tsx'
 import { TurnSummary } from './turn-summary.tsx'
 import { useFollow } from './use-follow.ts'
-
-/** Whether the last row already shows the agent at work, so the working line would repeat it. */
-function lastShowsWork(rows: readonly Row[], asked: ReadonlySet<ItemId>, cwd: string): boolean {
-  const last = rows.at(-1)
-  if (!last) return false
-  if ('steps' in last) return chainFace(last.steps, asked, cwd).live
-  return 'streaming' in last.item && last.item.streaming
-}
 
 /** Ids present when the screen opened or while history replayed: they do not rise in. */
 function useSettledIds(session: SessionView): ReadonlySet<ItemId> {
@@ -128,18 +118,17 @@ function Jump({ away, jump }: { readonly away: boolean; readonly jump: () => voi
 
 export function Transcript(props: { readonly session: SessionView; readonly icon: string | null }) {
   const { session, icon } = props
-  const scope = useSessionScope()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const items = useMemo(() => mainItems(session.items), [session.items])
-  const rows = useMemo(() => toRows(items), [items])
   const subagents = useSubagents()
+  const launches = useMemo(() => new Set(subagents.byId.keys()), [subagents.byId])
+  const rows = useMemo(() => toRows(items, launches), [items, launches])
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
-  const working = running && !lastShowsWork(rows, scope.asked, session.cwd)
   const empty = rows.length === 0 && session.open === 'live' && !running
   const activity = useActivityHost()
   const shown = activity.shown ? rows.find((row) => row.id === activity.shown) : undefined
@@ -157,7 +146,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
               </Fragment>
             ))}
             {placed(changes.get(END))}
-            <TurnLine turn={session.turn} working={working} />
+            <TurnLine turn={session.turn} asking={session.asks.length > 0} />
             <TurnFooter
               state={session.turn.state}
               since={session.turn.since}
@@ -169,7 +158,9 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
           </div>
         </div>
         <Jump away={follow.away} jump={follow.jump} />
-        {opened ? <SubagentLayer key={opened.id} subagent={opened} /> : null}
+        {opened ? (
+          <SubagentLayer key={opened.id} subagent={opened} turn={session.turn.state} />
+        ) : null}
         {shown && 'steps' in shown ? (
           <ActivityPanel steps={shown.steps} close={activity.close} />
         ) : null}

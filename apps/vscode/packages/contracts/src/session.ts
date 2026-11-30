@@ -28,7 +28,10 @@ export interface SessionRow {
 
 export interface TurnView {
   readonly state: TurnState
-  /** When the turn last changed state, ms since the epoch; null when unknown. */
+  /**
+   * When the turn started (kept while it goes between running and waiting), or when it ended;
+   * ms since the epoch, null when unknown.
+   */
   readonly since: number | null
   /** Why the last turn ended (`end_turn`, `cancelled`, `max_tokens`…); null while one runs. */
   readonly stopReason: string | null
@@ -40,8 +43,19 @@ export type Choice = (typeof CHOICES)[number]
 export const ASK_KINDS = ['permission', 'form', 'link'] as const
 export type AskKind = (typeof ASK_KINDS)[number]
 
-export const FIELD_TYPES = ['string', 'number', 'integer', 'boolean', 'choice'] as const
+/** `choice` takes one of its values; `choices` takes several (a multi-select). */
+export const FIELD_TYPES = ['string', 'number', 'integer', 'boolean', 'choice', 'choices'] as const
 export type FieldType = (typeof FIELD_TYPES)[number]
+
+/** One value a `choice` or `choices` field takes: its label and what it means, when said. */
+export interface FieldChoice {
+  readonly value: string
+  readonly label: string
+  readonly description: string | null
+}
+
+/** A value a form's field holds: several strings for `choices`. */
+export type FieldValue = string | number | boolean | readonly string[]
 
 export interface FormField {
   readonly name: string
@@ -49,9 +63,8 @@ export interface FormField {
   readonly description: string | null
   readonly type: FieldType
   readonly required: boolean
-  /** The values a `choice` takes, each with its label. */
-  readonly choices: readonly { readonly value: string; readonly label: string }[]
-  readonly initial: string | number | boolean | null
+  readonly choices: readonly FieldChoice[]
+  readonly initial: FieldValue | null
 }
 
 /** A question the agent put to the person, through the daemon; first answer wins. */
@@ -179,6 +192,8 @@ export interface SessionView {
   readonly usage: UsageView | null
   readonly history: HistoryState
   readonly queue: readonly QueuedPrompt[]
+  /** The queue waits for the person: the turn before it was stopped or failed. */
+  readonly queueHeld: boolean
   readonly suggestions: readonly string[]
   readonly subagents: readonly SubagentView[]
   readonly background: readonly BackgroundWork[]

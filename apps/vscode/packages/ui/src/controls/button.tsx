@@ -39,14 +39,23 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button ref={ref} type="button" className={classes} {...rest}>
       {icon ? <Icon name={icon} /> : null}
       <span className="lx-button-label">{children}</span>
-      {hint ? (
-        <kbd className="lx-kbd" aria-hidden="true">
-          {hint}
-        </kbd>
-      ) : null}
+      {hint ? <Key hint={hint} /> : null}
     </button>
   )
 })
+
+/** The glyphs a key hint draws instead of its text: the font's own arrows render unevenly. */
+const KEY_ICONS: Readonly<Record<string, IconName>> = { '⏎': 'enter' }
+
+/** A key hint: `esc`, `2`, or Enter as the editor's own glyph. */
+export function Key({ hint }: { readonly hint: string }) {
+  const icon = KEY_ICONS[hint]
+  return (
+    <kbd className="lx-kbd" aria-hidden="true">
+      {icon ? <Icon name={icon} size={10} /> : hint}
+    </kbd>
+  )
+}
 
 export interface IconButtonProps extends Native {
   readonly icon: IconName

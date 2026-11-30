@@ -42,6 +42,45 @@ describe('decodeIntent', () => {
     expect(decodeIntent(null)).toBeNull()
   })
 
+  test('takes a form answer whose value is a list of strings', () => {
+    const intent = decodeIntent({
+      type: 'answer',
+      session: 's',
+      ask: '1',
+      answer: { kind: 'form', values: { q1: ['B', 'C'], q0: 'A' } },
+    })
+    expect(intent).toMatchObject({ answer: { values: { q1: ['B', 'C'], q0: 'A' } } })
+    expect(
+      decodeIntent({
+        type: 'answer',
+        session: 's',
+        ask: '1',
+        answer: { kind: 'form', values: { q1: [1] } },
+      }),
+    ).toBeNull()
+  })
+
+  test('takes a dropped file as its name and bytes', () => {
+    expect(decodeIntent({ type: 'attach.file', name: 'a.pdf', data: 'JVBERi0=' })).toEqual({
+      type: 'attach.file',
+      name: 'a.pdf',
+      data: 'JVBERi0=',
+    })
+    expect(decodeIntent({ type: 'attach.file', name: 'a.pdf' })).toBeNull()
+  })
+
+  test('takes what a chip asks to show: a ref, an image, sent text', () => {
+    const ref = { kind: 'issue' as const, repo: 'a/b', number: 7, label: '#7' }
+    expect(decodeIntent({ type: 'ref.show', ref })).toEqual({ type: 'ref.show', ref })
+    expect(
+      decodeIntent({ type: 'image.open', mime: 'image/png', data: 'AAA', name: null }),
+    ).toMatchObject({ type: 'image.open', name: null })
+    expect(decodeIntent({ type: 'text.show', title: 'Problems', text: 'x' })).toMatchObject({
+      title: 'Problems',
+    })
+    expect(decodeIntent({ type: 'ref.show', ref: { kind: 'nothing' } })).toBeNull()
+  })
+
   test('refuses an answer of an unknown kind', () => {
     expect(
       decodeIntent({ type: 'answer', session: 's', ask: '1', answer: { kind: 'maybe' } }),

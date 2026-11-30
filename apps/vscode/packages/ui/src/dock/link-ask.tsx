@@ -1,43 +1,48 @@
 /**
  * The agent asks the person to open a page (a sign-in, a consent): its message, the address in
- * full so it can be read before it is opened, Open (which also answers yes) and Decline.
+ * full so it can be read before it is opened, Open (Enter; the editor opens the link outside and
+ * it answers yes) and Decline (Escape).
  */
-import type { Ask, SessionView } from '@localix-acp/contracts'
+import type { Ask } from '@localix-acp/contracts'
+import { useRef } from 'react'
 
-import { Button } from '../controls/button.tsx'
+import { Button, Key } from '../controls/button.tsx'
+import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
+import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame } from './ask-frame.tsx'
 
 type LinkAsk = Extract<Ask, { kind: 'link' }>
 
-export function LinkAskCard({
-  ask,
-  session,
-}: {
-  readonly ask: LinkAsk
-  readonly session: SessionView
-}) {
+export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
   const host = useHost()
+  const link = useRef<HTMLAnchorElement>(null)
   const reply = (kind: 'accept' | 'decline') =>
     host.post({ type: 'answer', session: session.id, ask: ask.id, answer: { kind } })
   return (
     <AskFrame
-      label="Open a page"
-      title={ask.message}
+      place={place}
+      label="asks to open a page"
+      title={ask.message || 'Open this page'}
+      onSubmit={() => link.current?.click()}
+      onRefuse={() => reply('decline')}
+      refuseLabel="Decline"
       footer={
         <>
-          <span className="lx-ask-spacer" />
-          <Button look="quiet" onClick={() => reply('decline')}>
+          <Button look="quiet" hint="esc" onClick={() => reply('decline')}>
             Decline
           </Button>
           <a
+            ref={link}
             className="lx-button lx-button-ink"
             href={ask.url}
             target="_blank"
             rel="noreferrer"
             onClick={() => reply('accept')}
           >
+            <Icon name="open" />
             <span className="lx-button-label">Open</span>
+            <Key hint="⏎" />
           </a>
         </>
       }

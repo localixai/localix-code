@@ -9,10 +9,19 @@ import type { Lines } from '@localix-acp/contracts'
 
 const NO_DEFAULTS = { preventDefaultContextMenuItems: true } as const
 
-/** A file or folder: its menu opens, reveals, copies the path, adds it to the chat. */
-export function fileContext(path: string, lines: Lines | null, folder: boolean): string {
+/**
+ * A file or folder: its menu opens, reveals, copies the path, adds it to the chat. `attached`:
+ * it is already in the message being written, so the menu does not offer to add it again.
+ */
+export function fileContext(
+  path: string,
+  lines: Lines | null,
+  folder: boolean,
+  attached = false,
+): string {
   const range = lines ? { line: lines.start, endLine: lines.end } : {}
-  return JSON.stringify({ webviewSection: 'file', path, ...range, folder, ...NO_DEFAULTS })
+  const mark = attached ? { attached } : {}
+  return JSON.stringify({ webviewSection: 'file', path, ...range, folder, ...mark, ...NO_DEFAULTS })
 }
 
 /** A message, the agent's or the person's: its menu copies its text. */

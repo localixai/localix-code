@@ -453,7 +453,7 @@
         },
         {
           "command": "localix.link.addToChat",
-          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file'",
+          "when": "(webviewId == 'localix.chat' || webviewId == 'localix.panel') && webviewSection == 'file' && !attached",
           "group": "2_chat@1"
         },
         {

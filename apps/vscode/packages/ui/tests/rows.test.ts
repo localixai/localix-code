@@ -52,6 +52,13 @@ test('a subagent’s calls sit under their parent', () => {
   ])
 })
 
+test('a call that launched a subagent stands alone, between the runs around it', () => {
+  const rows = toRows([tool('a'), tool('agent'), tool('b'), tool('c')], new Set(['agent']))
+  expect(
+    rows.map((row) => ('steps' in row ? chainTools(row.steps).map((t) => String(t.id)) : [])),
+  ).toEqual([['a'], ['agent'], ['b', 'c']])
+})
+
 test('a call whose parent is not here stays in the run', () => {
   expect(shape([tool('orphan', { parent: id('gone') })])).toEqual(['chain(orphan)'])
 })

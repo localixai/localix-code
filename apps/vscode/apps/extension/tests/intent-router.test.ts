@@ -38,6 +38,7 @@ describe('intent router', () => {
       { type: 'mentions', query: 1, text: 'a', scope: null },
       { type: 'links', base: null, candidates: ['a.ts'] },
       { type: 'attach' },
+      { type: 'attach.file', name: 'spec.pdf', data: 'JVBERi0=' },
       { type: 'context.pick' },
       ...(s === null || key === null
         ? []
@@ -45,6 +46,9 @@ describe('intent router', () => {
       { type: 'session.new', harness: null, cwd: null, prompt: null },
       { type: 'file.open', path: '/a', lines: { start: 3, end: 3 }, side: false },
       { type: 'file.reveal', path: '/a' },
+      { type: 'ref.show', ref: { kind: 'terminal', terminal: 'zsh' } },
+      { type: 'image.open', mime: 'image/png', data: 'AAA', name: null },
+      { type: 'text.show', title: 'Problems', text: 'a.ts:1:1 error' },
       { type: 'code.insert', text: 'x' },
       { type: 'code.file', text: 'x', language: 'ts' },
       { type: 'code.terminal', text: 'ls' },

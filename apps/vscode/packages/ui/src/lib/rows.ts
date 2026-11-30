@@ -3,7 +3,8 @@
  * one chain (a line that names the call at work, then settles to a summary), and the thoughts
  * between its calls become its steps. A thought before the run's first call stays on its own, so
  * no row ever moves into another as more arrives. A subagent's calls (`parent`) sit under the call
- * that started them instead of in the run.
+ * that started them instead of in the run, and that call stands on a row of its own, drawn as the
+ * subagent's card, so a subagent is seen without opening a run.
  *
  * Each item kind is placed by its entry in a registry typed over the union (LS-TYPE-3).
  */
@@ -34,6 +35,8 @@ interface Builder {
   /** The chain being built, while tool calls keep coming. */
   chain: Step[] | null
   readonly children: ReadonlyMap<ItemId, readonly ToolItem[]>
+  /** The calls that launched a subagent: each stands on a row of its own. */
+  readonly launches: ReadonlySet<string>
 }
 
 function close(builder: Builder): void {
@@ -66,6 +69,11 @@ const PLACE: Placers = {
   },
   tool: (builder, item) => {
     const step: Step = { kind: 'tool', tool: item, children: builder.children.get(item.id) ?? [] }
+    if (builder.launches.has(item.id)) {
+      close(builder)
+      builder.rows.push({ kind: 'chain', id: item.id, steps: [step] })
+      return
+    }
     if (builder.chain) {
       builder.chain.push(step)
       return
@@ -95,11 +103,11 @@ function nestedIds(children: ReadonlyMap<ItemId, readonly ToolItem[]>): Set<Item
   return new Set([...children.values()].flat().map((tool) => tool.id))
 }
 
-/** The rows of a transcript, in its order. */
-export function toRows(items: readonly Item[]): Row[] {
+/** The rows of a transcript, in its order; `launches`: the calls that started a subagent. */
+export function toRows(items: readonly Item[], launches: ReadonlySet<string> = new Set()): Row[] {
   const children = childrenOf(items)
   const nested = nestedIds(children)
-  const builder: Builder = { rows: [], chain: null, children }
+  const builder: Builder = { rows: [], chain: null, children, launches }
   for (const item of items) {
     if (nested.has(item.id)) continue
     const place = PLACE[item.kind] as (b: Builder, item: Item) => void

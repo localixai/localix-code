@@ -2,7 +2,7 @@
  * Keeps a transcript at its end while it grows, until the person scrolls away; then a "Jump to
  * latest" shows and the place they read stays put. Older history put on top keeps the reader's
  * line where it was (the distance from the bottom is held across the prepend). Switching session
- * starts at the end again.
+ * starts at the end again. The end is kept when the content grows and when the view shrinks.
  */
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -55,15 +55,19 @@ export function useFollow(
     node.scrollTop = node.scrollHeight - fromBottom.current
   }, [firstId, scroller])
 
+  // The content growing (a reply streaming) or the view shrinking (the composer growing a line,
+  // a strip opening) both keep a pinned transcript at its end.
   useEffect(() => {
     const node = content.current
-    if (!node) return undefined
+    const view = scroller.current
+    if (!node || !view) return undefined
     const observer = new ResizeObserver(() => {
       if (pinned.current) toEnd()
     })
     observer.observe(node)
+    observer.observe(view)
     return () => observer.disconnect()
-  }, [content, toEnd])
+  }, [content, scroller, toEnd])
 
   const jump = useCallback(() => {
     const node = scroller.current

@@ -271,6 +271,7 @@
 
 .lx-turn-time {
   color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .lx-turn-end {

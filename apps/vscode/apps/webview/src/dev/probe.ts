@@ -71,7 +71,15 @@ export function dragDev(drop: boolean): void {
     target.dispatchEvent(
       new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }),
     )
+  // The editor's frame listens on the window: a drag the page takes must not reach it.
+  let reached = 0
+  const seen = () => (reached += 1)
+  window.addEventListener('dragenter', seen)
+  window.addEventListener('dragover', seen)
   fire('dragenter')
   fire('dragover')
+  window.removeEventListener('dragenter', seen)
+  window.removeEventListener('dragover', seen)
+  document.body.dataset['dragReachedWindow'] = String(reached)
   if (drop) fire('drop')
 }

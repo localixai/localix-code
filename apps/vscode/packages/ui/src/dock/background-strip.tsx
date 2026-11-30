@@ -1,22 +1,25 @@
 /**
- * The work the agent keeps running after its turn, over the composer, a row each: its kind's
- * glyph, what it runs, the last line it printed (dim), how long it has run, and Stop where the
- * harness lets it be stopped alone. A row opens its tool call's body under it (a terminal's
- * output, live). More than two fold into one line, "3 running in background", that unfolds.
- * It stays while the turn is idle: that is what background means.
+ * The work the agent keeps running after its turn, a strip in the composer's top. Folded: what
+ * runs (the first one, with the last line it printed, dim) and how many. Unfolded, a row each:
+ * its kind's glyph, what it runs, its last line, how long it has run, and Stop where the harness
+ * lets it be stopped alone; a row opens its tool call's body under it (a terminal's output,
+ * live). A subagent in the background is listed once, in the subagents' strip, not here. It stays
+ * while the turn is idle: that is what background means.
  */
 import type { BackgroundWork, Item, SessionView } from '@localix-acp/contracts'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
-import { BACKGROUND, backgroundOf, backgroundText, stopWork } from '../lib/subagents.ts'
+import { BACKGROUND, backgroundOf, stopWork } from '../lib/subagents.ts'
 import { duration } from '../lib/time.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { useSessionScope } from '../session/session-context.tsx'
 import { ToolBody } from '../session/tools/tool-body.tsx'
+import { Strip } from './strip.tsx'
 
-/** More rows than this fold into one line. */
-const SHOWN = 2
+/** The background work this strip lists: everything but subagents. */
+const listed = (session: SessionView): BackgroundWork[] =>
+  backgroundOf(session).filter((work) => !BACKGROUND[work.kind].agent)
 
 function WorkRow(props: {
   readonly work: BackgroundWork
@@ -39,21 +42,21 @@ function WorkRow(props: {
           onClick={() => setOpen((value) => !value)}
         >
           <Icon name={BACKGROUND[work.kind].icon} size={12} />
-          <span className="lx-strip-title lx-strip-mono">{work.title}</span>
-          {work.lastLine ? <span className="lx-strip-line">{work.lastLine}</span> : null}
+          <span className="lx-strip-name lx-strip-mono">{work.title}</span>
+          <span className="lx-strip-doing lx-strip-mono">{work.lastLine ?? ''}</span>
+          {work.startedAt !== null ? (
+            <span className="lx-strip-time">{duration(now - work.startedAt)}</span>
+          ) : null}
         </button>
-        {work.startedAt !== null ? (
-          <span className="lx-strip-time">{duration(now - work.startedAt)}</span>
-        ) : null}
         {stop ? (
           <button
             type="button"
-            className="lx-ghost-button lx-subagent-stop"
+            className="lx-strip-stop"
             aria-label={`Stop ${work.title}`}
+            title={`Stop ${work.title}`}
             onClick={() => scope.post(stop)}
           >
             <Icon name="stop" size={12} />
-            Stop
           </button>
         ) : null}
       </div>
@@ -67,14 +70,29 @@ function WorkRow(props: {
 }
 
 export function BackgroundStrip({ session }: { readonly session: SessionView }) {
-  const work = backgroundOf(session)
-  const [unfolded, setUnfolded] = useState(false)
-  const list = useId()
+  const work = listed(session)
+  const [open, setOpen] = useState(false)
   const now = useClock(work.length > 0)
-  if (work.length === 0) return null
-  const folds = work.length > SHOWN
-  const rows = (
-    <ul id={list} className="lx-strip-rows">
+  const first = work[0]
+  if (!first) return null
+  return (
+    <Strip
+      label="Background work"
+      mark={<Icon name="terminal" size={12} />}
+      summary={
+        <>
+          <span className="lx-strip-name lx-strip-mono">{first.title}</span>
+          <span className="lx-strip-doing lx-strip-mono">{first.lastLine ?? ''}</span>
+        </>
+      }
+      meta={
+        <span className="lx-strip-count">
+          {work.length > 1 ? `${work.length} in background` : 'in background'}
+        </span>
+      }
+      open={open}
+      setOpen={setOpen}
+    >
       {work.map((one) => (
         <WorkRow
           key={`${one.kind}:${one.id}`}
@@ -83,24 +101,6 @@ export function BackgroundStrip({ session }: { readonly session: SessionView }) 
           now={now}
         />
       ))}
-    </ul>
-  )
-  return (
-    <section className="lx-strip" aria-label="Background work">
-      {folds ? (
-        <button
-          type="button"
-          className="lx-strip-head"
-          aria-expanded={unfolded}
-          aria-controls={list}
-          onClick={() => setUnfolded((value) => !value)}
-        >
-          <Icon name="terminal" size={12} />
-          <span className="lx-strip-title">{backgroundText(work.length)}</span>
-          <Icon name="chevron-down" size={12} className="lx-strip-chevron" />
-        </button>
-      ) : null}
-      {!folds || unfolded ? rows : null}
-    </section>
+    </Strip>
   )
 }

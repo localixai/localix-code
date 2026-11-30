@@ -59,6 +59,7 @@ function draftView(
     usage: null,
     history: 'complete',
     queue: [],
+    queueHeld: false,
     suggestions: [],
     subagents: [],
     background: [],

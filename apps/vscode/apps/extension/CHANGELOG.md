@@ -7,10 +7,60 @@ Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- A queued prompt can be sent now: the first in the queue has Send now, which stops the running
+  turn and sends it next, and the rest of the queue goes on after it. Any queued prompt can be
+  taken back into the field to edit (when what it carries has a chip to come back as).
+- After a stop the queue is held, and a line in the composer says so, with Resume; writing again
+  ends the hold too, and the queue goes after the new turn. Before, a held queue had no way to
+  go on.
+
 - A new chat offers the agent's commands in `/` before it starts: the ones localixd says for the
   folder (`session/options`), or those of a chat already open with the same agent.
 
 ### Changed
+
+- Chips in the composer behave as the editor's own chat: Backspace or Delete on a focused chip
+  takes it out (the focus moves to the next one), a right click gives the editor's menu (Open,
+  Open to the Side, Reveal in Explorer, Copy Path, Copy Relative Path), and an image chip shows
+  a larger preview while pointed at or focused, in sent messages too.
+- A subagent stands on its own card in the conversation (its name, phase, time, the step it is
+  on, Open and Stop) instead of inside a folded run of tool calls.
+- Cmd/Ctrl+Enter answers a question from anywhere in it, a text field too.
+
+- "Working" stays at the foot of the conversation for the whole turn, through a question too
+  ("Waiting for you"). It used to hide whenever a step showed work itself or the turn waited for
+  a moment, so it came and went with every tool call and moved everything under it. Its seconds
+  count from the turn's start, as plain text (`2m 33s`), instead of restarting and rolling, and
+  it has no spinner of its own: the step at work keeps the one spinner on screen.
+
+- Every chip opens what it points at, in the composer and in sent messages: files at their
+  lines (Alt: beside), folders in the explorer, problems in the Problems view, a terminal brought
+  forward, changes, a branch or a commit in Source Control, issues and pull requests on GitHub,
+  another chat in the chat. Images open in the editor's preview, and the context a sent message
+  carried opens as the very text that was sent. Chips show they are clickable on hover.
+- Typing while a reply streams no longer jolts the conversation: the field grows by itself
+  instead of being measured on every key, and a conversation at its end stays there when the
+  composer grows.
+
+- A permission question says what in a few words ("Run this command?") with the command once,
+  under it, and lists the agent's options as numbered rows: Enter takes the marked one, Escape
+  refuses. Key hints draw Enter with the editor's own glyph.
+- Dragging onto the chat shows a marching outline and a tile that lifts, and a drop ripples from
+  where it fell. Files from the Finder drop without Shift, any kind: a webview gets no path, so a
+  file that is not an image is kept as a temporary file and attached as a file chip (up to 25 MB).
+  Files from VS Code's own views (Explorer, tabs) still need Shift held, as the editor decides.
+  An image dragged from the Explorer is attached once, not twice.
+
+- A question to the person takes the composer's place instead of standing over it: who asks
+  (the agent, or the subagent whose step it is) and where it stands among those waiting, Enter
+  for the main answer and Escape to refuse. The agent's own question tool shows each question as
+  a step: its answers with what they mean, several ticked where allowed, and an answer of your
+  own. Before, several answers were left out, and a set of questions was one long form.
+- The plan, queued prompts, subagents and background work are strips in the composer's top.
+  The subagents' strip lists the turn's subagents as a tree until your next message, finished
+  ones too; a background subagent is listed there once, not again as background work.
+- A subagent opens in the chat's place, with its task first and its report last; the composer
+  shows its state and Stop, and the way back is one press in the strip, Escape or Alt+←.
 
 - When localixd ends on purpose after it greeted (a new version taking over, `localixd stop`),
   the extension connects again at once and quietly instead of reporting a stop and waiting.

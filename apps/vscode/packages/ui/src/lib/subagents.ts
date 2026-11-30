@@ -1,8 +1,8 @@
 /**
  * A session's subagents and background work as the chat words them: the main transcript (the
  * items no subagent made), one subagent's own items, where a subagent stands under the ones that
- * launched it, each phase's mark and words, how many are at work, the step one is on, and each
- * piece of background work's words and the intent that stops it. Pure: every moment is passed in.
+ * launched it, each phase's mark and words, the step one is on, and each
+ * piece of background work's glyph and the intent that stops it. Pure: every moment is passed in.
  */
 import type {
   BackgroundKind,
@@ -80,16 +80,6 @@ export function currentStep(items: readonly Item[], subagent: string): string | 
   return (working ?? calls.at(-1))?.title.trim() || null
 }
 
-/** How many are at work: `2 subagents running · 1 waiting`; empty when none is. */
-export function liveText(all: readonly SubagentView[]): string {
-  const live = all.filter((one) => PHASES[one.phase].live)
-  const waiting = live.filter((one) => PHASES[one.phase].waits).length
-  const running = live.length - waiting
-  if (running + waiting === 0) return ''
-  const head = `${running} ${running === 1 ? 'subagent' : 'subagents'} running`
-  return waiting > 0 ? `${head} · ${waiting} waiting` : head
-}
-
 /** The subagent before or after `id` in launch order, for stepping through them. */
 export function neighbour(all: readonly SubagentView[], id: string, step: -1 | 1): string | null {
   const at = all.findIndex((one) => one.id === id)
@@ -98,6 +88,8 @@ export function neighbour(all: readonly SubagentView[], id: string, step: -1 | 1
 
 interface BackgroundFace {
   readonly icon: IconName
+  /** It is a subagent: listed with the subagents, not as background work. */
+  readonly agent: boolean
   /** The intent that stops this work alone. */
   readonly stop: (work: BackgroundWork, session: SessionId) => Intent | null
 }
@@ -109,18 +101,16 @@ function cancelTool(work: BackgroundWork, session: SessionId): Intent | null {
 }
 
 export const BACKGROUND: { readonly [K in BackgroundKind]: BackgroundFace } = {
-  tool: { icon: 'tool', stop: cancelTool },
+  tool: { icon: 'tool', agent: false, stop: cancelTool },
   terminal: {
     icon: 'terminal',
+    agent: false,
     stop: (work, session) => ({ type: 'terminal.cancel', session, terminal: work.id }),
   },
-  subagent: { icon: 'sparkle', stop: cancelTool },
+  subagent: { icon: 'sparkle', agent: true, stop: cancelTool },
 }
 
 /** The intent that stops one piece of work; null when the harness does not let it. */
 export function stopWork(work: BackgroundWork, session: SessionId): Intent | null {
   return work.stoppable ? BACKGROUND[work.kind].stop(work, session) : null
 }
-
-/** The folded strip's words: `3 running in background`. */
-export const backgroundText = (count: number): string => `${count} running in background`

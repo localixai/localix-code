@@ -44,6 +44,27 @@ function newChat(
   })
 }
 
+/** The queue's intents: a prompt taken out, sent now (first), a held queue resumed. */
+function queueHandlers(context: FakeContext): Handlers {
+  const open = (id: SessionId) => context.read().open[id]
+  return {
+    'queue.remove': (intent) => {
+      const queue = open(intent.session)?.queue.filter((entry) => entry.key !== intent.key) ?? []
+      context.ops([{ op: 'session.meta', id: intent.session, meta: { queue } }])
+    },
+    'queue.now': (intent) => {
+      const queue = open(intent.session)?.queue ?? []
+      const chosen = queue.filter((entry) => entry.key === intent.key)
+      const rest = queue.filter((entry) => entry.key !== intent.key)
+      context.ops([
+        { op: 'session.meta', id: intent.session, meta: { queue: [...chosen, ...rest] } },
+      ])
+    },
+    'queue.resume': (intent) =>
+      context.ops([{ op: 'session.meta', id: intent.session, meta: { queueHeld: false } }]),
+  }
+}
+
 export function sessionHandlers(
   context: FakeContext,
   sendPrompt: (intent: Extract<Intent, { type: 'prompt' }>) => void,
@@ -51,10 +72,7 @@ export function sessionHandlers(
   let older = 0
   const open = (id: SessionId) => context.read().open[id]
   return {
-    'queue.remove': (intent) => {
-      const queue = open(intent.session)?.queue.filter((entry) => entry.key !== intent.key) ?? []
-      context.ops([{ op: 'session.meta', id: intent.session, meta: { queue } }])
-    },
+    ...queueHandlers(context),
     option: (intent) => {
       const options =
         open(intent.session)?.options.map((o) => withValue(o, intent.option, intent.value)) ?? []

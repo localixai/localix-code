@@ -1,38 +1,50 @@
 /**
  * The line at the foot of the conversation that says how the turn stands when nothing else does:
- * "Working 12s" shimmering while the agent is at work between visible steps, and, after a turn
- * that ended otherwise than done, why it ended.
+ * "Working 12s" shimmering for the whole turn ("Waiting for you" while a question is open), and, after a turn that ended otherwise than done,
+ * why it ended. It stays put while the turn runs: hidden whenever a step showed work itself, it
+ * came and went with every tool call and moved everything under it.
  */
-import type { TurnView } from '@localix-acp/contracts'
+import type { TurnState, TurnView } from '@localix-acp/contracts'
 
 import { Icon } from '../icons/icon.tsx'
 import { stopWords } from '../lib/session-facts.ts'
-import { RollingNumber } from '../motion/rolling-number.tsx'
+import { duration } from '../lib/time.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { useClock } from '../motion/use-clock.ts'
 
-function Working({ since }: { readonly since: number | null }) {
+/**
+ * The turn is under way until it ends: running, or waiting on a question. The line stays one row
+ * through both, so a state that flips with each tool call (a permission answered at once, a
+ * moment's `requires_action`) never takes it away and puts it back.
+ */
+const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
+  idle: false,
+  running: true,
+  waiting: true,
+}
+
+function Working({ since, asking }: { readonly since: number | null; readonly asking: boolean }) {
   const now = useClock(true)
-  const seconds = since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000))
+  const ms = since === null ? 0 : Math.max(0, now - since)
+  // No spinner of its own: the step at work has one, and two turning marks one over the other
+  // read as two things going on. The words shimmer instead, and the time ticks as plain text.
   return (
     <div className="lx-turn-line" role="status">
-      <span className="lx-spinner" aria-hidden="true" />
-      <ShimmerText>Working</ShimmerText>
-      {seconds >= 3 && seconds < 600 ? (
-        <RollingNumber value={seconds} suffix="s" className="lx-turn-time" />
-      ) : null}
+      <ShimmerText>{asking ? 'Waiting for you' : 'Working'}</ShimmerText>
+      {ms >= 3000 ? <span className="lx-turn-time">{duration(ms)}</span> : null}
     </div>
   )
 }
 
 export function TurnLine({
   turn,
-  working,
+  asking,
 }: {
   readonly turn: TurnView
-  readonly working: boolean
+  /** A question to the person is open, so the turn waits on them. */
+  readonly asking: boolean
 }) {
-  if (working) return <Working since={turn.since} />
+  if (UNDER_WAY[turn.state]) return <Working since={turn.since} asking={asking} />
   const words = stopWords(turn.stopReason)
   if (!words) return null
   return (

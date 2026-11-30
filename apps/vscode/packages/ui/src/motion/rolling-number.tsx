@@ -1,7 +1,7 @@
 /**
  * A number whose digits roll like an odometer when it changes: each digit is a column of 0 to 9
- * that springs to its new place, so 19 → 20 turns both columns. Used for the context share and
- * the seconds a turn has run. Screen readers read the plain value; reduced motion jumps.
+ * that springs to its new place, so 19 → 20 turns both columns. Used for the context share, which
+ * changes now and then; a count that ticks every second is plain text. Screen readers read the plain value; reduced motion jumps.
  *
  * Ported from a MIT-licensed component collection (see `packages/ui/NOTICE.md`).
  */

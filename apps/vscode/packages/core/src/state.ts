@@ -77,6 +77,8 @@ export interface Live {
   readonly inFlight: boolean
   /** The person cancelled the running turn: the queue waits. */
   readonly cancelled: boolean
+  /** The turn was stopped to send a queued prompt now: the queue goes on when it ends. */
+  readonly rushing: boolean
   /** A terminal's id → the tool item showing it. */
   readonly terminals: Readonly<Record<string, ItemId>>
   /** Terminals heard of before a tool showed them. */
@@ -229,6 +231,7 @@ export function newLive(cwd: string): Live {
     sent: [],
     inFlight: false,
     cancelled: false,
+    rushing: false,
     terminals: {},
     orphans: {},
     patches: {},

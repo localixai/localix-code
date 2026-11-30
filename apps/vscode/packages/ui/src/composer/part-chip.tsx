@@ -1,7 +1,9 @@
 /**
  * A part of a sent message as a chip, with the composer's look: a file, folder or snippet (its
  * glyph, name and lines; the full path on hover; a click opens files and snippets in the editor
- * and shows a folder in the explorer), gathered context (problems, a terminal, changes) by its label, or an image as a thumbnail.
+ * and shows a folder in the explorer), gathered context (problems, a terminal, changes) by its
+ * label, opened as the very text that was sent, or an image as a thumbnail, opened in the editor's
+ * preview.
  * Text parts are the message itself and draw no chip.
  */
 import type { Intent, PromptPart } from '@localix-acp/contracts'
@@ -11,6 +13,7 @@ import { basename } from '../lib/paths.ts'
 import { fileContext } from '../lib/vscode-context.ts'
 import type { Glyph } from './ref-face.ts'
 import { fileGlyph, linesSuffix, SOURCE_GLYPHS } from './ref-face.ts'
+import { ImagePreview } from './ref-chip.tsx'
 import { RefGlyph } from './ref-glyph.tsx'
 
 export interface PartChipProps {
@@ -96,21 +99,31 @@ const CHIPS: ChipViews = {
       open={() => post({ type: 'file.open', path: part.path, lines: part.lines, side: false })}
     />
   ),
-  context: ({ part }) => (
+  context: ({ part, post }) => (
     <Face
       glyph={SOURCE_GLYPHS[part.source]}
       label={part.label}
       suffix=""
-      title={part.label}
-      open={null}
+      title={`Show what was sent: ${part.label}`}
+      open={() => post({ type: 'text.show', title: part.label, text: part.text })}
     />
   ),
-  image: ({ part }) => {
+  image: ({ part, post }) => {
     const name = part.name ?? 'Image'
     return (
-      <span className="lx-chip lx-chip-image" title={name}>
-        <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
-        <span className="lx-chip-name">{name}</span>
+      <span className="lx-chip lx-chip-image">
+        <button
+          type="button"
+          className="lx-chip-main"
+          title={`Open ${name}`}
+          onClick={() =>
+            post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+          }
+        >
+          <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
+          <span className="lx-chip-name">{name}</span>
+        </button>
+        <ImagePreview mime={part.mime} data={part.data} />
       </span>
     )
   },

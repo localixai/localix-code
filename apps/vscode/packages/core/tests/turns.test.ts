@@ -19,6 +19,7 @@ import {
   REPLAYED_USER,
   RESUME_RESULT,
   RUNNING,
+  update,
 } from './support/fixtures.ts'
 
 const KEY = must(promptKey('5d0e9a43-1c7b-4f6e-8a21-9b3c2d4e5f60'))
@@ -191,5 +192,20 @@ describe('cancel and close', () => {
       type: 'route',
       route: { kind: 'session', session: SID },
     })
+  })
+})
+
+const state = (value: string, at: number) =>
+  update({ sessionUpdate: 'state_update', state: value }, { 'ai.localix/at': at })
+
+describe('a turn under way', () => {
+  test('going between running and waiting keeps when the turn started; its end is its own', () => {
+    const driver = opened()
+    driver.line(state('running', 1000))
+    driver.line(state('requires_action', 4000))
+    driver.line(state('running', 5000))
+    expect(driver.view.open[SID]?.turn).toMatchObject({ state: 'running', since: 1000 })
+    driver.line(state('idle', 9000))
+    expect(driver.view.open[SID]?.turn).toMatchObject({ state: 'idle', since: 9000 })
   })
 })

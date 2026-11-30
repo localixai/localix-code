@@ -5,7 +5,8 @@
  * holds it). Enter sends and Shift+Enter breaks a line, or Cmd/Ctrl+Enter sends, by the person's
  * setting. Pasted images attach; a drop anywhere on the screen attaches through the composer's
  * handle (`composer-handle.tsx`, `drop-zone.tsx`), as the new chat's start rows write through it.
- * The behaviour is `use-composer.ts`; this draws it.
+ * The frame's top holds the strips about the session's live work (`head`), and a question to the
+ * person takes the field's place (`instead`). The behaviour is `use-composer.ts`; this draws it.
  */
 import type {
   DraftPart,
@@ -15,7 +16,8 @@ import type {
   SessionView,
   SettingsView,
 } from '@localix-acp/contracts'
-import { useCallback, useId, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { entryId } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
@@ -39,6 +41,13 @@ export interface ComposerProps {
   readonly draft?: DraftSlot | undefined
   /** The new chat's folder, when the workspace has several. */
   readonly folder?: FolderSlot | undefined
+  /** Strips in the frame's top: the plan, the agents, the work in the background. */
+  readonly head?: ReactNode
+  /**
+   * What takes the field's place while it is there: a question waiting on the person. The field
+   * and its toolbar step aside; the draft stays and comes back with them.
+   */
+  readonly instead?: ReactNode
 }
 
 interface ChipsProps {
@@ -70,7 +79,7 @@ function Chips({ implicit, parts, detach, post }: ChipsProps) {
 }
 
 export function Composer(props: ComposerProps) {
-  const { session, settings, harnesses, limits, draft, folder } = props
+  const { session, settings, harnesses, limits, draft, folder, head, instead } = props
   const host = useHost()
   const prefix = useId()
   const [modelOpen, setModelOpen] = useState(false)
@@ -87,11 +96,28 @@ export function Composer(props: ComposerProps) {
       c.attach(parts)
       restore()
     },
+    restore: c.restore,
   })
+  // The field comes back when what stood in its place goes: the caret goes back into it.
+  const stood = useRef(instead !== null && instead !== undefined)
+  useEffect(() => {
+    const now = instead !== null && instead !== undefined
+    if (stood.current && !now) c.input.current?.focus({ preventScroll: true })
+    stood.current = now
+  }, [instead, c.input])
   const open = c.suggest.open
   const activeId = open && open.items.length > 0 ? entryId(prefix, c.suggest.active) : undefined
+  if (instead) {
+    return (
+      <div className="lx-composer" data-instead="">
+        {head}
+        {instead}
+      </div>
+    )
+  }
   return (
     <div className="lx-composer">
+      {head}
       {open ? (
         <SuggestPopup
           open={open}

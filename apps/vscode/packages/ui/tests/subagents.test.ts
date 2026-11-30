@@ -1,7 +1,7 @@
 /**
  * Subagents and background work in words: the main transcript and a subagent's own items, where
- * a nested subagent stands, phase marks, what is at work, the step one is on, stepping through
- * them, and each background row's stop and the folded strip's words.
+ * a nested subagent stands, phase marks, the step one is on, stepping through
+ * them, and each background row's stop.
  */
 import { expect, test } from 'bun:test'
 
@@ -9,10 +9,8 @@ import type { BackgroundWork, Item, SessionId, SubagentView } from '@localix-acp
 import { sessionId } from '@localix-acp/contracts'
 
 import {
-  backgroundText,
   currentStep,
   itemsOf,
-  liveText,
   mainItems,
   neighbour,
   PHASES,
@@ -82,16 +80,8 @@ test('the step it is on is its latest call at work, else its latest', () => {
   expect(currentStep(items, 'L2')).toBeNull()
 })
 
-test('what is at work says how many run and wait', () => {
-  const all = [
-    agent('a', { phase: 'running' }),
-    agent('b', { phase: 'running' }),
-    agent('c', { phase: 'waiting' }),
-    agent('d'),
-  ]
-  expect(liveText(all)).toBe('2 subagents running · 1 waiting')
-  expect(liveText([agent('a', { phase: 'running' })])).toBe('1 subagent running')
-  expect(liveText([agent('d')])).toBe('')
+test('stepping goes through the subagents in launch order', () => {
+  const all = [agent('a'), agent('b'), agent('c')]
   expect(neighbour(all, 'b', 1)).toBe('c')
   expect(neighbour(all, 'a', -1)).toBeNull()
 })
@@ -123,5 +113,4 @@ test('background work stops by its kind, only where the harness lets it', () => 
     tool: 'w',
   })
   expect(stopWork(work({ stoppable: false }), SESSION)).toBeNull()
-  expect(backgroundText(3)).toBe('3 running in background')
 })

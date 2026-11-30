@@ -1,7 +1,9 @@
 /**
  * Prompts: shown at once as the person sent them (echo `sent`), sent with their key as the
  * idempotency key, confirmed when the daemon echoes the key back. While a turn runs a prompt
- * waits in the session's queue and is sent when the turn ends; the person may take one out.
+ * waits in the session's queue and is sent when the turn ends; the person may take one out, or
+ * send one now (the turn is stopped for it). A stop holds the queue until the person resumes it
+ * or writes again.
  * A cancel is the `session/cancel` notification and nothing else.
  */
 import type { A } from '@localix-acp/acp'
@@ -74,6 +76,8 @@ export function onPrompt(tx: Tx, intent: Extract<CoreIntent, { type: 'prompt' }>
       queue: [...view.queue, { key: intent.key, parts: intent.parts }],
     })
   }
+  // The person went on with the chat: a queue held by a stop waits behind this turn again.
+  if (view.queueHeld) meta(tx, intent.session, { queueHeld: false })
   send(tx, intent.session, intent.key, intent.parts)
 }
 
@@ -82,8 +86,36 @@ export function sendNext(tx: Tx, session: SessionId): void {
   const view = tx.state.view.open[session]
   const [next, ...rest] = view?.queue ?? []
   if (!next) return
-  meta(tx, session, { queue: rest })
+  meta(tx, session, { queue: rest, queueHeld: false })
   send(tx, session, next.key, next.parts)
+}
+
+/** Whether a prompt would wait now: one is in flight, or the turn runs or asks. */
+function busyNow(tx: Tx, session: SessionId): boolean {
+  const view = tx.state.view.open[session]
+  return (liveOf(tx, session)?.inFlight ?? false) || (view ? BUSY[view.turn.state] : false)
+}
+
+/**
+ * A queued prompt sent now: it goes first, and the running turn is stopped for it, a stop that
+ * does not hold the queue. With no turn running it is sent at once.
+ */
+export function onQueueNow(tx: Tx, session: SessionId, key: PromptKey): void {
+  const view = tx.state.view.open[session]
+  const chosen = view?.queue.find((queued) => queued.key === key)
+  if (!view || !chosen) return
+  const rest = view.queue.filter((queued) => queued !== chosen)
+  meta(tx, session, { queue: [chosen, ...rest], queueHeld: false })
+  if (!busyNow(tx, session)) return sendNext(tx, session)
+  setLive(tx, session, () => ({ rushing: true }))
+  onCancel(tx, session)
+}
+
+/** The queue held by a stop goes on: its first prompt is sent when no turn runs. */
+export function onQueueResume(tx: Tx, session: SessionId): void {
+  if (!tx.state.view.open[session]) return
+  meta(tx, session, { queueHeld: false })
+  if (!busyNow(tx, session)) sendNext(tx, session)
 }
 
 export function onCancel(tx: Tx, session: SessionId): void {
@@ -95,7 +127,8 @@ export function onCancel(tx: Tx, session: SessionId): void {
 export function onQueueRemove(tx: Tx, session: SessionId, key: PromptKey): void {
   const view = tx.state.view.open[session]
   if (!view) return
-  meta(tx, session, { queue: view.queue.filter((queued) => queued.key !== key) })
+  const queue = view.queue.filter((queued) => queued.key !== key)
+  meta(tx, session, { queue, queueHeld: view.queueHeld && queue.length > 0 })
 }
 
 /** The daemon took the prompt: its message id is mapped to the item shown, for the echo. */

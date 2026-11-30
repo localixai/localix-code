@@ -8,6 +8,7 @@ import type { Action, DraftPart, HostMessage, ViewId } from '@localix-acp/contra
 import type { HostEvent } from '@localix-acp/core'
 import * as vscode from 'vscode'
 
+import { droppedFile } from './attach/dropped-file.ts'
 import { pickAttachments } from './attach/pick-files.ts'
 import { fixProblemsParts, reviewChangesParts } from './commands/request-parts.ts'
 import type { RepoSummary } from './context/git.ts'
@@ -17,6 +18,7 @@ import { resolveDraft } from './context/resolve-draft.ts'
 import type { Log } from './daemon/daemon-process.ts'
 import { codeToFile, codeToTerminal, insertCode } from './editor/code-block.ts'
 import { openFile, revealInExplorer } from './editor/open-file.ts'
+import { openImage, showRef, showText } from './editor/show-refs.ts'
 import type { HostIntents } from './intent-router.ts'
 import type { LinkResolver } from './links/link-resolver.ts'
 import type { MentionQueries, Search } from './mentions/queries.ts'
@@ -74,8 +76,28 @@ function daemonActions(deps: HostIntentDeps): Readonly<Record<Action, () => void
 
 function editorIntents(
   log: Log,
-): Pick<HostIntents, 'file.open' | 'file.reveal' | 'code.insert' | 'code.file' | 'code.terminal'> {
+): Pick<
+  HostIntents,
+  | 'file.open'
+  | 'file.reveal'
+  | 'ref.show'
+  | 'image.open'
+  | 'text.show'
+  | 'code.insert'
+  | 'code.file'
+  | 'code.terminal'
+> {
   return {
+    'ref.show': (_view, intent) =>
+      void Promise.resolve(showRef(intent.ref)).catch(
+        logFailure(log, `showing a ${intent.ref.kind}`),
+      ),
+    'image.open': (_view, intent) =>
+      void openImage(intent.mime, intent.data, intent.name).catch(
+        logFailure(log, 'opening an image'),
+      ),
+    'text.show': (_view, intent) =>
+      void showText(intent.title, intent.text).catch(logFailure(log, `showing ${intent.title}`)),
     'file.open': (_view, intent) =>
       void openFile(intent.path, intent.lines, intent.side).catch(
         logFailure(log, `opening ${intent.path}`),
@@ -118,6 +140,10 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
         .catch(logFailure(log, 'resolving links')),
     attach: (view) =>
       void pickAttachments().then(insert(view)).catch(logFailure(log, 'attaching files')),
+    'attach.file': (view, intent) =>
+      void droppedFile(intent.name, intent.data)
+        .then((part) => insert(view)([part]))
+        .catch(logFailure(log, `attaching ${intent.name}`)),
     'context.pick': (view) =>
       void pickContext(deps.search, log)
         .then(insert(view))
