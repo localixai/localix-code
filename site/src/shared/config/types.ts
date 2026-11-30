@@ -39,6 +39,10 @@ export type SiteConfig = {
   /** Who makes the product, and the page of everything they make: signed first in the footer,
    *  before its line, and the way there from every page. */
   maker?: NavLink;
+  /** Where a visitor can pay toward the work, a tip page: a cup in the bar, beside its links, and
+   *  the last of the footer's links. `label` is what the footer reads and what a screen reader is
+   *  told of the cup. */
+  support?: NavLink;
   /** Usage statistics: Google Analytics 4, loaded only after a visitor's yes on a small card
    *  (content/docs/analytics.md). `ga4` is the web stream's measurement id (`G-…`), `notice` the
    *  card's one sentence, `privacy` the page that says what is collected, `linker` the other
@@ -98,7 +102,9 @@ export type LandingContent = {
   hero: {
     /** The headline: an optional first word on a chip, what follows it unbroken (a comma), and
      *  the rest. */
-    title: { chip?: string; after?: string; rest: string };
+    /** `before`, then `chip` on the white chip with `after` (a comma) kept beside it, then
+     *  `rest`. Every part but `rest` is optional: a headline with no chip is `rest` alone. */
+    title: { before?: string; chip?: string; after?: string; rest: string };
     lede: string;
     /** The small line under the first action; it takes [links](/docs). */
     under: string;
