@@ -1,6 +1,5 @@
 /* The diff tab (git-diff-entry.tsx): a 36 pt header of the file and its tools, then each section's
    whole-file comparison: unchanged runs folded, change blocks tinted, changed words marked. */
-:root{--num:6ch}
 body{color:var(--fg);font:13px/16px var(--ui-font,var(--ui-sys));height:100vh;overflow:hidden}
 #git-diff{height:100%;display:flex;flex-direction:column}
 .glyph{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
@@ -16,28 +15,10 @@ html[data-inactive] :is(.glyph,.fi){opacity:.6}
 .diff-body{flex:1;min-height:0;overflow:auto;padding-bottom:16px}
 .dsec+.dsec{margin-top:12px}
 .dsec-head{margin:0;height:24px;display:flex;align-items:center;padding:0 12px;box-shadow:inset 0 -.5px 0 var(--line);color:var(--ink-2);font-size:12px;line-height:15px;font-weight:600}
-/* A line: inline, both numbers then the sign and the code; side by side, each half its own. */
-.dl{display:grid;grid-template-columns:var(--num) var(--num) 2ch minmax(0,1fr);min-width:0;font:12px/18px var(--code-font,ui-monospace),monospace}
-.dp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-.dp>.dl{grid-template-columns:var(--num) 2ch minmax(0,1fr)}
-.dp>.dl+.dl{box-shadow:inset .5px 0 0 var(--line)}
-.dn{padding-inline-end:4px;text-align:right;color:var(--ink-3);user-select:none;-webkit-user-select:none}
-.dg{text-align:center;color:var(--ink-3);user-select:none;-webkit-user-select:none}
-.dl code{font:inherit;min-width:0;padding-inline-end:12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text}
-.dl mark{color:inherit;border-radius:2px}
-.dl-add{background:var(--add)}
-.dl-add .dg{color:var(--green)}
-.dl-add mark{background:var(--add-word)}
-.dl-del{background:var(--del)}
-.dl-del .dg{color:var(--red)}
-.dl-del mark{background:var(--del-word)}
-.dl-none{background:var(--ov-1)}
-@media (prefers-contrast:more){.dl mark{text-decoration:underline}}
 /* A long unchanged run, folded: one full-width row that unfolds it, lit under the pointer. */
 .dfold{display:flex;align-items:center;width:100%;height:24px;margin:0;padding:0 12px;border:0;box-shadow:inset 0 .5px 0 var(--line),inset 0 -.5px 0 var(--line);background:transparent;color:var(--ink-2);font-family:inherit;font-size:12px;line-height:15px;text-align:left;cursor:default;transition:background-color var(--t-out) var(--ease)}
 .dfold:hover{background:var(--ov-1);transition:none}
 .dfold:active{background:var(--ov-3);transition:none}
-.dgap{height:8px;box-shadow:inset 0 .5px 0 var(--line),inset 0 -.5px 0 var(--line)}
 /* A change block: its icon buttons (Stage, Revert; Unstage) on its first line's right end while
    it is pointed at, picked with ⌥↑ ⌥↓, or holds the keyboard. They sit on the page's ground with
    a hairline, so the code under them is covered, never read through; the pick is a quiet edge

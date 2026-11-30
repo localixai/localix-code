@@ -51,6 +51,19 @@ fn a_kind_whose_keys_would_be_another_tabs_is_not_listed() {
     );
 }
 
+#[test]
+fn the_create_menu_offers_every_kind_but_the_chat_which_has_its_own_line() {
+    static CHAT: About = About {
+        id: "talk",
+        letter: 'c',
+        ..copied()
+    };
+    install(vec![Echo::companion(&CHAT), Echo::of(&ECHO)]);
+    let offered: Vec<_> = opened_from_create().iter().map(|about| about.id).collect();
+    assert_eq!(offered, ["echo"]);
+    assert_eq!(companion().map(|about| about.id), Some("talk"));
+}
+
 /// The echo's own description, for a test to change a field of.
 const fn copied() -> About {
     About {

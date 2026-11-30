@@ -150,3 +150,27 @@ fn a_page_shown_before_the_newest_kept_visits_is_suggested_no_more() {
         "{kept} kept"
     );
 }
+
+#[test]
+fn a_tab_of_a_kind_keeps_what_it_shows_and_opens_again_on_it() {
+    let store = Store::memory().unwrap();
+    let shop = project(&store, "/work/shop");
+    let chat = Opened {
+        kind: Kind::Made("chat"),
+        title: "Chat",
+        url: None,
+        ..page(shop.id, "")
+    };
+    let row = store.write(|tx| open(tx, &chat, 10)).unwrap();
+    assert_eq!(store.read(|db| get(db, row)).unwrap().unwrap().url, None);
+
+    store.write(|tx| shows(tx, row, Some("session-1"))).unwrap();
+    let left = store.read(|db| left_open(db, shop.id)).unwrap();
+    assert_eq!(left[0].url.as_deref(), Some("session-1"));
+
+    // A chat begun anew and not sent yet shows nothing to open again on.
+    store.write(|tx| shows(tx, row, None)).unwrap();
+    assert_eq!(store.read(|db| get(db, row)).unwrap().unwrap().url, None);
+    // Nothing a tab shows is a page the project visited.
+    assert!(store.read(|db| visits(db, shop.id, 10)).unwrap().is_empty());
+}

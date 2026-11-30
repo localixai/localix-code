@@ -15,7 +15,9 @@
 //! the page's frames, from the link's `begun` on.
 //!
 //! A tab's link lives while the tab does: a new one takes its place as the page loads again, and
-//! it ends as the tab closes (`Kind::closed`) or goes. localixd's `acp` ending on purpose (its
+//! it ends as the tab closes (`Kind::closed`) or goes. The chat a tab shows is kept with it (the
+//! page's `keep`), and a link begins on it (`kept`): the tab opens again on its chat after a
+//! reload or a restart, never on a new one of its own. localixd's `acp` ending on purpose (its
 //! shared daemon retired after an update, or was stopped) is linked again at once, the page told
 //! to open the chat it had; any other end is told to the page as a failure. Links are numbered in the order they began,
 //! and every frame says its link, so the page drops what an ended link said late.
@@ -185,7 +187,7 @@ impl Agents {
                 drop(replaced);
                 tab.paint(&page::frame(
                     "begun",
-                    &page::begun(tab.folder(), again),
+                    &page::begun(tab.folder(), again, tab.kept().as_deref()),
                     link,
                 ));
                 // What the desk tells a session's companion comes after, so the page has it

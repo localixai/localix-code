@@ -1,9 +1,11 @@
 /* The app's own pages' tokens, one set for all of them: the accent, ink and fill ladders (a fill
    mixes the page's text colour, so it suits light and dark), the focus (--focus, the keyboard's
    ring, and --field-on, the line of a field typed in: both of the text's colour, never the
-   accent), radii, motion and elevation. */
+   accent), radii, motion and elevation. The accent is the text's own colour, not a hue and not
+   the system's (the owner's choice, 2026-11-30): a strong control is the ink with the ground on
+   it, a pick in a list a grey fill of the ink with the text as it was. */
 :root{
---accent:#0a84ff;
+--accent:var(--fg);
 --fg:#1d1d1f;
 --surface-base:#f5f5f7;
 --surface-raised:#fff;
@@ -22,9 +24,9 @@
 --acc-2:color-mix(in srgb,var(--accent) 25%,transparent);
 --acc-3:color-mix(in srgb,var(--accent) 40%,transparent);
 --acc-4:color-mix(in srgb,var(--accent) 60%,transparent);
---acc-sel:color-mix(in srgb,var(--accent) 90%,transparent);
---on-acc:#fff;
---on-sel:#fff;
+--acc-sel:color-mix(in srgb,var(--fg) 12%,transparent);
+--on-acc:var(--surface-base);
+--on-sel:var(--fg);
 --focus:color-mix(in srgb,var(--fg) 50%,transparent);
 --field-on:inset 0 0 0 1px color-mix(in srgb,var(--fg) 36%,transparent);
 --r-1:4px;--r-2:6px;--r-3:8px;--r-4:10px;--r-5:12px;--r-pill:999px;
@@ -42,9 +44,6 @@
 --del:color-mix(in srgb,var(--red) 11%,transparent);
 --del-word:color-mix(in srgb,var(--red) 26%,transparent);
 }
-/* The system's accent, where the engine knows it: a custom property takes no fallback, so the
-   keyword is set only when it is supported. */
-@supports (color:-apple-system-control-accent){:root{--accent:-apple-system-control-accent}}
 /* Springs for what moves: a critically damped one (bounce 0) and one with a little bounce (0.15),
    each a damped spring sampled to within 0.1% of its travel and played over its settling time,
    which is the duration of its use (about a quarter of a second). An engine without linear()
@@ -72,7 +71,7 @@
 /* The window inactive (data-inactive: another window is key, said by the app, as WebKit's
    :window-inactive never restyles what it drew): the chrome recedes as the system's does. The
    accent turns the system's grey, and a selection turns grey with the normal ink on it
-   (--on-sel); words on an accent fill (--on-acc) stay white. The keyboard's ring fades, and a
+   (--on-sel); words on an accent fill (--on-acc) stay the ground's colour. The keyboard's ring fades, and a
    field typed in keeps only its resting hairline. */
 html[data-inactive]{
 --accent:-apple-system-gray;

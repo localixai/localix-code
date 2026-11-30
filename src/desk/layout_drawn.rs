@@ -95,7 +95,8 @@ impl Desk {
                     Kind::File => TabKind::File,
                     Kind::Made(name) => TabKind::Made(name),
                 },
-                detail: (tab.url.clone())
+                // A page's address; another tab's folder or file (what a chat keeps is no detail).
+                detail: (tab.url.clone().filter(|_| tab.kind == Kind::Page))
                     .or_else(|| tab.cwd.as_ref().map(|cwd| cwd.display().to_string()))
                     .unwrap_or_default(),
                 key: key_of(tab.row).filter(|_| tab.closed.is_none()),

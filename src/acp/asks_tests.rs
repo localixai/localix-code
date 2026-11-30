@@ -129,3 +129,23 @@ fn a_gathered_source_is_answered_by_the_id_it_was_asked_by() {
         serde_json::json!({"id": "a", "error": "no terminal"})
     );
 }
+
+#[test]
+fn the_chat_a_tab_shows_is_kept_and_a_new_one_keeps_none() {
+    assert_eq!(
+        read(r#"{"llx":"keep","session":"s-1"}"#),
+        Some(Ask::Keep(Some("s-1".into())))
+    );
+    assert_eq!(
+        read(r#"{"llx":"keep","session":null}"#),
+        Some(Ask::Keep(None))
+    );
+    assert_eq!(
+        read(r#"{"llx":"keep","session":""}"#),
+        Some(Ask::Other("keep \"\"".into()))
+    );
+    assert_eq!(
+        read(r#"{"llx":"keep","session":7}"#),
+        Some(Ask::Other("keep 7".into()))
+    );
+}

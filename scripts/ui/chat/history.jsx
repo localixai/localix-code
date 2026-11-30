@@ -6,11 +6,16 @@ import React, { memo } from 'react'
 import { IconButton } from '../shared/button'
 import { Icon } from './primitives'
 
-export const ChatActions = memo(function ChatActions({ disabled, fresh, history }) {
-  return <div className="chat-actions tw:flex tw:shrink-0 tw:items-center tw:justify-end" role="group" aria-label="Conversation actions">
-    <IconButton label="New Conversation" disabled={disabled} onClick={fresh}><Icon name="plus" /></IconButton>
-    <IconButton id="history" label="Chat History" aria-haspopup="menu" disabled={disabled}
-      onClick={(e) => history(e.currentTarget)}><Icon name="clock" /></IconButton>
+/** The bar over the chat: `lead` at its left (the trail of a view in place of the chat, set
+ *  over the conversation's column), the corner's two actions at its right. */
+export const ChatActions = memo(function ChatActions({ disabled, fresh, history, lead = null }) {
+  return <div className="chat-actions tw:flex tw:shrink-0 tw:items-center tw:justify-end">
+    {lead}
+    <div className="chat-tools" role="group" aria-label="Conversation actions">
+      <IconButton label="New Conversation" disabled={disabled} onClick={fresh}><Icon name="plus" /></IconButton>
+      <IconButton id="history" label="Chat History" aria-haspopup="menu" disabled={disabled}
+        onClick={(e) => history(e.currentTarget)}><Icon name="clock" /></IconButton>
+    </div>
   </div>
 })
 

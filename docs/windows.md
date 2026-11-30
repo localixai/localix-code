@@ -22,7 +22,7 @@ app
 ```
 
 In short: project → work session → its panes. The title bar's **Create** menu starts
-**New Work Session** (⌥⌘N) with a shell and a chat, or adds a terminal, page, the chat (as ⇧⌘K),
+**New Work Session** (⌥⌘N), its chat alone (a shell when no kind is a chat), or adds a terminal, page, the chat (as ⇧⌘K),
 or agent terminal to the session in sight, whichever of its panes is in use. A terminal an agent
 opens from a work session's terminal stays in that session too, out of focus. Every tab is a
 work session, so the side lists sessions and nothing else: an agent started from the window, a
@@ -77,7 +77,8 @@ sidebar preference. The window and divider keep a readable chat width.
   agents name it, across every window. A pane is in exactly one leaf of one tab. Settings is the
   window's own tab, outside the layout: it is no pane, has no key and is not kept. It opens in
   the work session in sight, as a document of its centre's stack that the window adds to its copy
-  of that session's tab each time the layout tells it (`browser/settings_in.rs`); its values are
+  of that session's tab each time the layout tells it (`browser/settings_in.rs`); a session with
+  no stack yet gets one left of its chat, which stays on the right (`Tree::stack_left_of`); its values are
   the whole app's, and opened from another session it moves there.
 - **Focus** is a pane of the tab shown: the one the keys go to, the one a split's toolbar serves.
 

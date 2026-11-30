@@ -5,6 +5,7 @@ import React, { memo, useCallback, useContext, useEffect, useLayoutEffect, useMe
 import { Markdown } from '@localix-ai/flowdown/react'
 import { highlight } from '@localix-ai/flowdown/highlight'
 import { Disclosure, Shimmer } from '../shared/motion'
+import { SubagentRow } from './subagent-view'
 import { groupActivity } from './activity'
 import { errorSummary } from './errors'
 import { Plan } from './plan'
@@ -45,10 +46,11 @@ const Entry = memo(function Entry({ entry, thinking, canRetry, retry }) {
       <Markdown html={false} highlight={highlight} caret streaming={entry.live} components={pathComponents}
         urlTransform={keepFileUrls}>{entry.text}</Markdown>
     </Live.Provider></div>
-    case 'think': return <Disclosure className="fold think" summary={<><Icon name="right" className="chev" />
-      <span>{thinking ? 'Thinking' : 'Thought'}</span></>}><div className="body">{entry.text.trim()}</div></Disclosure>
+    case 'think': return <Disclosure className="fold think" summary={<>
+      <span>{thinking ? 'Thinking' : 'Thought'}</span><Icon name="right" className="chev" /></>}><div className="body">{entry.text.trim()}</div></Disclosure>
     case 'plan': return <Plan entries={entry.entries} />
     case 'end': return <End entry={entry} canRetry={canRetry} retry={retry} />
+    case 'sub': return <div className="tool"><SubagentRow id={entry.sub} /></div>
   }
 })
 
@@ -59,7 +61,7 @@ function Working({ started }) {
     return () => clearInterval(timer)
   }, [started])
   const duration = elapsed < 60 ? `${elapsed}s` : `${Math.floor(elapsed / 60)}m ${elapsed % 60}s`
-  return <div className="working"><span className="spin" /><Shimmer>Working{elapsed >= 3 && ` · ${duration}`}</Shimmer></div>
+  return <div className="working"><Shimmer>Working{elapsed >= 3 ? ` · ${duration}` : ''}</Shimmer></div>
 }
 
 /** The transcript. It sticks to its foot while the person has not scrolled away: the log's own
@@ -97,10 +99,10 @@ export const Conversation = memo(function Conversation({ entries, busy, linked, 
       const anchor = event.target.closest?.('a[href]')
       if (anchor) { event.preventDefault(); if (/^https?:\/\//.test(anchor.href)) openLink(anchor.href) }
     }}>
-      {!entries.length && linked && !switching && !status && <Start {...start} />}
-      {groups.map((entry, index) => entry.kind === 'chain' ? <ToolChain key={entry.id} steps={entry.steps}
+      {!entries.length && start && linked && !switching && !status && <Start {...start} />}
+      {groups.map((entry, index) => entry.kind === 'chain' ? <ToolChain key={entry.id} id={entry.id} steps={entry.steps}
         running={busy && index > turn} latest={busy && entry === last}
-        askedIds={askedIds} holdPlace={track} /> : <Entry key={entry.id} entry={entry}
+        askedIds={askedIds} /> : <Entry key={entry.id} entry={entry}
         thinking={entry.kind === 'think' && entry.live && busy}
         canRetry={entry.kind === 'end' && entry.id === retryId} retry={retry} />)}
       {busy && !reportsWork && <Working started={started} />}

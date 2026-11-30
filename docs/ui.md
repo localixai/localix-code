@@ -21,7 +21,7 @@ A change is done only when it looks right in each of these states, alone and tog
 | Window       | windowed, full screen, tiled                                            |
 | Focus        | key window, inactive window (another app or window is key)              |
 | Accessibility | Reduce Transparency, Increase Contrast, Reduce Motion                  |
-| Accent       | blue, another accent, Graphite                                          |
+| Accent       | any the person chose: none reaches the window (its accent is the ink)  |
 
 Ask the person to look, or take a `llxcode window` screenshot of a tab. Compare against Finder,
 Safari or System Settings side by side when no number decides.
@@ -41,7 +41,10 @@ The window has two layers, and nothing mixes them.
 - Menus, suggestions and the Events list sit on the system's menu material (`pane.rs`), as the
   system's own menus do. Under Reduce Transparency they are solid. A notice, an inspector field
   or anything else floating is solid with a hairline. Nothing takes a CSS blur of its own over
-  the glass.
+  the glass. The bar's search and the chat's suggestions are not menus: each is one frame with
+  its field (the search's field, the composer) on the window's own ground (`--surface-base`),
+  never the menu material or a grey of its own. The window's dialog, the chat's panels and its
+  notices lie on that ground too, framed by the composer's line (`--surface-focus`).
 
 ## Glass
 
@@ -167,11 +170,13 @@ define colours of its own beyond its `--ground`.
 - **Status colours** are tokens too, each with light, dark and Increase Contrast values:
   `--green`, `--red`, `--orange`, `--blue`. A comparison's tints derive from them: `--add` and
   `--del` for a changed line, `--add-word` and `--del-word` for the changed words in it.
-- **The accent** is the system's (`-apple-system-control-accent`). It is used sparingly: the
-  selected row of a menu, the primary action. Never a focus, and never two tinted controls
-  side by side.
-  Words on an accent fill take `--on-acc`; words on a selection take `--on-sel`, which turns to
-  the normal ink when the window is inactive.
+- **The accent is the text's own colour**, never a hue and never the system's accent (the
+  owner's choice, 2026-11-30): `--accent` is `--fg`, and words on it take `--on-acc`, the
+  ground's colour, so the primary action is the ink with the ground on it in light and dark. It
+  is used sparingly: the primary action, the selected row of a list. Never a focus, and never
+  two strong controls side by side. A selection (`--acc-sel`) is a grey fill of the ink with the
+  text as it was (`--on-sel`); in an inactive window the accent is the system's grey. A native
+  menu (NSMenu) keeps the system's own highlight.
 - **Each custom colour** has a light, a dark and an Increase Contrast value. A colour without
   all three is a bug.
 - **Never colour alone.** A state also changes shape, a glyph or words.
@@ -255,7 +260,9 @@ define colours of its own beyond its `--ground`.
 - **Send** is the composer's one accent (`.btn.go`, a 28 pt square). Empty and idle it is off;
   with words it sends (Return); while the agent works and the field is empty it is Stop
   (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
-  in a strip over the composer, one line each with Edit and Remove, the first with Send Now;
+  in a strip over the composer, one line each with Edit and Remove, the first with Send Now
+  (and, with two or more waiting, Merge, which makes one message of them all: the words in order
+  with a blank line between, each file once);
   they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
   and the strip says "Paused" with Resume.
 - **The pills over the composer** say the project's Git, left over the field's corner: the
@@ -333,9 +340,58 @@ define colours of its own beyond its `--ground`.
   link to a path, a bare path with folders and an extension in the words, each with its line
   (`:12`, `:12:4`, `:3-9`, `#L3-L9`). The host is asked once the answer has settled, and only
   a path it found becomes a link; until then it reads as written, so nothing changes while
-  words stream. A link is the file's picture (14 pt), its name and its line in `--ink-2`, in
-  the text's colour, underlined under the pointer; the path from the session's folder is its
-  tooltip. A tool's locations are such links too.
+  words stream. A path found reads as the file it names, not as a link's words: a quiet chip
+  (`--ov-1`, a hairline, `--r-1`) with the file's picture (13 pt), its name and its line in
+  `--ink-2`, lighter under the pointer (`--ov-3`), monospaced when it was written as code; the
+  path from the session's folder is its tooltip. A Markdown link's own words keep a link's look.
+  A diff names its file by such a chip, its folder after it in `--ink-3`; a tool's locations
+  are chips with no ground until pointed at. A tool's row that worked on a file names it as a
+  short chip after its name: the file's picture, its folder's name and its own (`src/cart.ts`),
+  the path in its tooltip; a click opens the file and does not fold the row. A picture a tool
+  gave (a screenshot, an image it read) shows as a thumbnail on a hairline, at most 320 × 200;
+  a click opens its file when the tool named one, otherwise it grows to the column's width and
+  back. The chat's page may draw such pictures from their data (`img-src data:`) and loads
+  nothing from anywhere.
+- **Nothing in the chat turns.** A step at work keeps its kind's glyph and a band of light sweeps
+  across its name (`Shimmer`, 1.8 s a sweep), as across Working under the last reply, a subagent's
+  name at work and the plan's step in hand (a ring in the text's colour). When a chain settles,
+  its summary rises word by word out of a blur in the call's place (`BlurWords`). Reduce Motion
+  draws both still, in the quiet ink.
+- **A chain of calls is one line** in the chat: its mark, what is at work (or the summary), the
+  count while it works (2/5), how many failed and its time, and a chevron that shows while it is
+  pointed at. A press opens its steps in place of the chat (Activity), a trail at the top back to
+  it (Chat, Escape) whose arrow stands over the steps' marks; there the steps sit at the chat's
+  edge with no rail, a row never wider than the column (a long command ends in an ellipsis), and
+  every step that holds anything opens, starting under its name: a failed one, and the only call
+  of a chain, open already. A row names its file once (Read and the file's chip, not "Read
+  src/a.ts" beside it). Nothing of a chain opens inside the chat.
+- **What a step holds is drawn as what it is**, on one surface (the faintest fill on a hairline,
+  `--r-3`, at most 320 pt, scrolling inside; a wide line scrolls sideways): a file the agent read
+  is its code, coloured by flowdown's highlighter line by line, its own line numbers in a quiet
+  gutter; an edit is its patch, each line's number on its side, added and removed lines on
+  `--add` and `--del`, a gap where a hunk skips; a command is what it was for, its line after a
+  `$`, how it ended when it ended badly (Exit 1, at the right in red) and what it printed under a
+  hairline, following its end while it runs. ACP v1 has no update for a terminal, so the chat
+  asks localixd for them (`_meta["ai.localix/terminals"]`) and reads
+  `_ai.localix/session/terminal`; a localixd that does not tell them leaves a command its line
+  alone. Words a call gave back read as an answer does, smaller; plain output, and what a call
+  was asked when it gave nothing else, sit under a quiet label (Output, Input). A long text
+  shows its first 200 lines and one row for the rest.
+- **Subagents** are what the daemon says of them: ACP's own `subagent_update` and
+  `session_message` (the chat advertises `subagents`), or a harness's work it marks
+  `ai.localix/subagent`. Where one began (the moment it was said to start, or its launching call)
+  it is a row of its own, as a tool's: its state, its name, what it was asked in the quiet mono,
+  Background as a word on a hairline when it runs on, its steps, and a chevron; a click opens its
+  own work in place of the chat. What a subagent made never shows among the chat's own steps.
+  The ones still at work are lines at the top of the composer's own frame, over a hairline,
+  for as long as each says it works (a subagent outlives the turn that started it): one is a
+  line that opens its work, more fold into one line that counts and names them and opens to a
+  line each. A subagent that offers to be stopped has a Stop icon at its line's end and at
+  the end of its trail; it stops that subagent's work, never the chat's turn. Inside one, a
+  trail at the top leads back: Chat, each subagent above it,
+  then itself with its state and what it was asked; Escape goes one step up. Its work is what it
+  was sent and what it sent back, and its own steps as they happen. The composer stays the chat's while a
+  subagent's work is shown.
 - A failed reply shows its reason and Retry once, in the conversation. Errors from
   changing a session setting use a bounded notice above the composer without taking focus.
 - **The composer's status line** (an agent that could not start, localixd being installed, a
@@ -427,8 +483,8 @@ define colours of its own beyond its `--ground`.
 - **Menus open in place** from what opened them (`transform-origin` at the anchor), with no
   travel. Suggestions appear as the person types, without an entrance animation.
 - **Rows** are 24 pt with 13 pt text in a menu, 28 pt in the chat's suggestions (above). As in the system's menus, the row under the pointer is the
-  pick: the accent, solid, with white words (`--acc-sel`, `--on-sel`). The arrows move the same
-  pick. A press darkens it a step.
+  pick: a grey fill of the ink with the words as they were (`--acc-sel`, `--on-sel`). The arrows
+  move the same pick. A press darkens it a step.
 - **An item that opens more** (a window, a dialog, a question) ends with `…` (U+2026). An item that
   acts at once doesn't.
 - **Groups** are split by separators, at most about three in a context menu. Submenus go one
@@ -442,7 +498,19 @@ define colours of its own beyond its `--ground`.
   page (the composer's) opens it whole above itself, its foot 4 pt over the button (`menuAbove`),
   so it never runs past the window's foot. A long list keeps one line an item: a sentence of
   description is a second line only where the items are few (a mode's).
-- **Shortcuts** show in the menu bar's menus, never in context menus.
+- **Shortcuts** show in the menu bar's menus, never in context menus, and in the window's search
+  beside the commands it finds (below).
+- **The window's search** (⌘P, the field in the bar's centre; `scripts/ui/shells/search/`) takes
+  what is typed in that field, as the address field does, and its list drops under it drawn as a
+  menu is: the system's menu glass under it (`glass`, as the open list's), 28 pt rows with the
+  picture of each type (the side's own: a session's agent mark or file picture, a command's
+  glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
+  pick in the selection's grey. It is the one list that moves, as the owner asked (2026-11-30): the pick
+  glides from row to row, the scopes' fill slides and their counts roll, rows rise into place, the
+  list glides to its height and the field shakes once when nothing is found; under Reduce Motion
+  each is a cut. Pointing at a row moves nothing in or around it. It is the strip's open menu
+  (`search`, `unmenu`): the window under it takes no click, a press outside closes it, Escape
+  clears and then closes.
 - **Unavailable items** are dimmed in menu bar menus and hidden in context menus.
 - **Every action has a home in the menu bar.** A context menu or a toolbar button is a shortcut
   to it, never its only place.

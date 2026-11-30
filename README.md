@@ -30,14 +30,8 @@
 </p>
 
 <p align="center">
-  <a href="assets/editor-dark.png"><img src="assets/editor-dark.png" width="284" alt="A file of the project in the editor, with three more open in tabs over it"></a>
-  <a href="assets/board-dark.png"><img src="assets/board-dark.png" width="284" alt="The project's board: cards in Todo, one an agent is doing, one handed in for review"></a>
-  <a href="assets/store-dark.png"><img src="assets/store-dark.png" width="284" alt="The Store: plugins, skills and MCP servers for coding agents"></a>
-</p>
-
-<p align="center">
-  <a href="assets/git-dark.png"><img src="assets/git-dark.png" width="430" alt="Git in the side: the branch, the commit message, and the project's staged and changed files as a tree, each with its counts and status"></a>
   <a href="assets/chat-dark.png"><img src="assets/chat-dark.png" width="430" alt="A shell and a chat with a coding agent side by side: the new chat offers what to start with under the lab's mark"></a>
+  <a href="assets/git-dark.png"><img src="assets/git-dark.png" width="430" alt="Git in the side: the branch, the commit message, and the project's staged and changed files as a tree, each with its counts and status"></a>
 </p>
 
 ## Many tasks at once
@@ -53,6 +47,24 @@ Code, Codex, OpenCode and any agent of the ACP registry and sets up their adapte
 as the agent's own command line in a terminal of the session. The app has no model and no account
 of its own: the agents are the ones you already run. It is one small native program, not a web
 page in a frame, so a window with many sessions open stays light.
+
+## The chat
+
+⇧⌘K opens a chat beside the session with the agents you already have, through
+[localixd](https://localixd.localix.ai).
+
+- **It knows the session.** The file you look at, and the lines you select in it, go with the
+  next message as a chip you can leave out. `@` adds the uncommitted changes, a commit, the
+  session's terminal or any file and folder of the project; `/` lists the agent's commands.
+- **You see the work.** The agent's plan, each run of tool steps folded to one line, its
+  questions over the composer. Press the line for its steps: a command's output and how it
+  ended, a file it read as code with its line numbers, an edit as its diff. A file or a line it
+  names opens in the editor at that line.
+- **One row under the message**: the agent and its model, the reasoning, the permission mode,
+  and a ring for the context and the plan's limits.
+- **Keep typing while it works.** Return queues the message; a queued one can be edited, removed
+  or sent at once.
+- **The project's chats** are under the clock, newest first.
 
 ## In the window
 
@@ -78,6 +90,9 @@ page in a frame, so a window with many sessions open stays light.
 - **Projects**: a project is a folder. Keep several open and move between them; each one's
   sessions, tabs, history and board are its own, and it opens as you left it, even after a
   restart.
+- **One search for everything**: ⌘P, or the field in the bar's centre, finds the project's
+  sessions, the commands with their keys, the projects and the agents to start, in a list under
+  the field by type, each with its picture; Return opens the pick.
 - **Native and local**: one small Rust program, no Electron, no account and no model inside;
   nothing listens on the network: commands come over a socket of your own user, and a page opened
   from disk is served on the loopback.
@@ -86,7 +101,8 @@ page in a frame, so a window with many sessions open stays light.
 <summary>Each part in detail</summary>
 
 - **Work sessions**: the title bar's **Create** menu starts a separate session (⌥⌘N),
-  with a shell and a chat side by side, or adds content to the current session.
+  its chat alone (a terminal joins on its left when you ask for one), or adds content to the
+  current session.
   As the window narrows, the sidebar gives way to its compact rail before the chat
   loses room for its controls.
   **Sessions**, **Files**, and **Git** each use the full sidebar; **Search Sessions** switches back to sessions.
@@ -122,12 +138,17 @@ page in a frame, so a window with many sessions open stays light.
   reasoning from least to most, then the agent's other settings; a pick applies at once, and
   typing jumps to an item by name. The ring shows the context in use, or the fullest plan window
   (orange near the limit, red at it), and opens the context, the last turn, this chat, the
-  plan's windows and Compact Now when the agent offers it. Unfold the agent's tool activity one step at a time, follow its plan, and
+  plan's windows and Compact Now when the agent offers it. What runs in the background of the
+  chat (a subagent at work, a command left running, a watch) is a strip at the top of the
+  composer, a line each, which opens its work or its steps. Unfold the agent's tool activity one step at a time, follow its plan, and
   answer its questions over the composer. Over it, two quiet pills say the project's branch
   (press it to switch branches or start one) and its uncommitted changes with the lines added
   and removed (press it for the Git view). A new chat starts with the lab's mark and what to
   start with: ask about the file in the editor, review the uncommitted changes (their chip in
-  the field, with "Review these changes."), add context, commands, the chat history. Type `/`
+  the field, with "Review these changes."), add context, commands, the chat history. A chat tab
+  keeps its chat: after a reload or a restart it opens on the one it showed, and a new chat
+  joins the history with its first message (New Conversation on a chat not sent to yet only
+  takes the field, so no empty chat piles up). Type `/`
   for agent commands and `@` for context: first the uncommitted changes, the session's
   terminal and the project's commits (a level of their own), then project files and folders,
   with their pictures: → or Return opens a folder or the commits in place, with crumbs back
@@ -277,7 +298,7 @@ Agents work the window through one tool, `window`, which the app hands to each o
 <details>
 <summary>The window: tabs, shortcuts and settings</summary>
 
-The bar is one compact row, as crumbs beside the window's buttons: the project and work session at the leading edge. The project's crumb lists **Open Folder…** (⌘O), every project you used (a dot: an agent did something there), and **Close Project** (⌃⌘W); ⌃⌘P opens it. Open Folder… and the question before quitting with programs still running come down from the window as a sheet, and the pages and agents go on while it waits; with the window put away, they are an alert of their own. The work-session crumb switches sessions without listing their individual panes. At the trailing edge, Create adds a work session, or to the session in sight a terminal, a page, its chat or an agent's terminal; More holds Chat, Board and window history. The Event Center (⇧⌘E) has its own button when there is room. A page has its own toolbar over it: back, forward, reload, the address field, its size and comments. A project you come back to opens as you left it: its pages, a shell in each of its terminals' folders with the last screen above, its board. A coding agent that ran in one of those terminals goes on there: a dimmed line says "Resumed Claude Code session" (with "permissions skipped" when you had skipped them), and the command that resumes that same session is typed into the shell (Claude Code, Codex, GitHub Copilot, OpenCode; never a prompt, a one-shot run or Codex's sandbox bypass), only into the shell itself at a prompt you have not typed at, with nothing running. One that does not resume is tried once more, then waits in the Event Center with Retry; one whose session is not known, or whose shell was busy, waits there with Continue. The terminal offers the same beside its prompt, in dim words ("Retry Claude Code", "Continue Claude Code") that go as you type there; a click on them is the Event Center's click, and either takes both away. Your click types it once the shell is in front with nothing running, even in a shell that marks no prompt (fish, tmux); a second click starts nothing more. An agent that ends well at once, or one you start there yourself, takes the line away. Settings → Terminal → Resume agents turns it off. The window shows one project's tabs only: one with nothing open shows no tab, never another's, and what you type goes to the project you are in. Its history (⌘Y) lists its own closed tabs, and the address field suggests its own pages. Every tab is a work session, so the column lists work sessions and nothing else: an agent you start from the window, a session you continue from the Event Center, the Store and a file you open join the session in sight (or start one where there is none), what an agent outside the window opens goes into a session of its own and never into the one you look at, and the tabs a run before left become work sessions as the app opens. The project's work sessions are a column on the left (drag its edge to resize, drag a tab to reorder, ⌃⌘S shuts it to a rail). **Split View** (⇧⌘\, a tab's menu, or a tab dragged from the column onto the pages) makes one tab of several panes: the tab shown and the next of the project's side by side, or the tab dragged beside the pane you let it go over (on its left or its right by the half you hold it over, above or below near its upper or lower edge), where it stands while you carry it, the panes making room; a tab of panes side by side and one above the other is drawn as its tree is kept, every pane in its place. **Split Right** (⌘D) and **Split Down** (⇧⌘D) open a new terminal beside the pane in use, in the folder its shell is in (beside a page or a file: the project's), and it takes the keys; "+" → Split Right with… or Split Down with… starts an agent there instead. A split that would leave a pane too narrow is greyed in the menu. A session takes more terminals this way, and the tab keeps one row of documents for all of them, listed in the column by its terminal in use. Its panes are listed in the column as one row: a click in a pane makes it the one in use (it has the toolbar and the keys), drag any line between panes to resize, side to side or up and down, double-click it to even its panes. The Pane menu does the same from the keyboard: ⌥⌘ and an arrow moves the keys to the pane that way (of two, the one you used last), ⌥⌘] and ⌥⌘[ to the next and the one before, ⌃⌘ and an arrow moves the nearest divider that way (⇧ for a longer step), ⌃⌘= makes the tab even, ⇧⌘↩ zooms the pane in use (it fills the tab's part, the other panes put by and still running, the tab's row and its crumb marked with how many are hidden; ⇧⌘↩ again, a new split, a pane closed, a divider moved or a way to another pane draws them all again, while ⌥⌘] and ⌥⌘[ take the zoom to the next pane), ⌘W closes the pane in use (the pane you used last takes the keys; the last pane closes the tab), and Move Pane to New Tab (also in a pane's menu, and ⇧⌘\ in a tab of several panes) puts the pane in use in a tab of its own. Over a file, ⌘D and ⌥⌘↑ ⌥⌘↓ are the Pane menu's, not the editor's. Another tab picked shows alone; any of its panes picked again shows the tab as it was, as does coming back to the project or reopening the app: a work session comes back on the document or terminal you left in sight there, even when its agent opened others meanwhile (they wait behind it in its row), and nothing in it loads again. ⌘N opens another window, each with its own tabs, its own side and its own split. Drag a tab past the edge of its window and it becomes a window that follows the pointer; let go over another window's list and it goes in there. Closing a window closes its tabs. After a restart the other windows' tabs gather into the first. A terminal running a coding agent (Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode, Hermes) shows the agent's mark and, under its name, the title its session sets. "+" opens a page, a terminal, the board, or one of those agents installed on your `PATH`.
+The bar is one compact row, as crumbs beside the window's buttons: the project and work session at the leading edge. The project's crumb lists **Open Folder…** (⌘O), every project you used (a dot: an agent did something there), and **Close Project** (⌃⌘W); ⌃⌘P opens it. Open Folder… and the question before quitting with programs still running come down from the window as a sheet, and the pages and agents go on while it waits; with the window put away, they are an alert of their own. The work-session crumb switches sessions without listing their individual panes. At the trailing edge, Create adds a work session, or to the session in sight a terminal, a page, its chat, the Store or an agent's terminal; More holds Chat, Board and window history. The Event Center (⇧⌘E) has its own button when there is room. A page has its own toolbar over it: back, forward, reload, the address field, its size and comments. A project you come back to opens as you left it: its pages, a shell in each of its terminals' folders with the last screen above, its board. A coding agent that ran in one of those terminals goes on there: a dimmed line says "Resumed Claude Code session" (with "permissions skipped" when you had skipped them), and the command that resumes that same session is typed into the shell (Claude Code, Codex, GitHub Copilot, OpenCode; never a prompt, a one-shot run or Codex's sandbox bypass), only into the shell itself at a prompt you have not typed at, with nothing running. One that does not resume is tried once more, then waits in the Event Center with Retry; one whose session is not known, or whose shell was busy, waits there with Continue. The terminal offers the same beside its prompt, in dim words ("Retry Claude Code", "Continue Claude Code") that go as you type there; a click on them is the Event Center's click, and either takes both away. Your click types it once the shell is in front with nothing running, even in a shell that marks no prompt (fish, tmux); a second click starts nothing more. An agent that ends well at once, or one you start there yourself, takes the line away. Settings → Terminal → Resume agents turns it off. The window shows one project's tabs only: one with nothing open shows no tab, never another's, and what you type goes to the project you are in. Its history (⌘Y) lists its own closed tabs, and the address field suggests its own pages. Every tab is a work session, so the column lists work sessions and nothing else: an agent you start from the window, a session you continue from the Event Center, the Store and a file you open join the session in sight (or start one where there is none), what an agent outside the window opens goes into a session of its own and never into the one you look at, and the tabs a run before left become work sessions as the app opens. The project's work sessions are a column on the left (drag its edge to resize, drag a tab to reorder, ⌃⌘S shuts it to a rail). **Split View** (⇧⌘\, a tab's menu, or a tab dragged from the column onto the pages) makes one tab of several panes: the tab shown and the next of the project's side by side, or the tab dragged beside the pane you let it go over (on its left or its right by the half you hold it over, above or below near its upper or lower edge), where it stands while you carry it, the panes making room; a tab of panes side by side and one above the other is drawn as its tree is kept, every pane in its place. **Split Right** (⌘D) and **Split Down** (⇧⌘D) open a new terminal beside the pane in use, in the folder its shell is in (beside a page or a file: the project's), and it takes the keys; "+" → Split Right with… or Split Down with… starts an agent there instead. A split that would leave a pane too narrow is greyed in the menu. A session takes more terminals this way, and the tab keeps one row of documents for all of them, listed in the column by its terminal in use. Its panes are listed in the column as one row: a click in a pane makes it the one in use (it has the toolbar and the keys), drag any line between panes to resize, side to side or up and down, double-click it to even its panes. The Pane menu does the same from the keyboard: ⌥⌘ and an arrow moves the keys to the pane that way (of two, the one you used last), ⌥⌘] and ⌥⌘[ to the next and the one before, ⌃⌘ and an arrow moves the nearest divider that way (⇧ for a longer step), ⌃⌘= makes the tab even, ⇧⌘↩ zooms the pane in use (it fills the tab's part, the other panes put by and still running, the tab's row and its crumb marked with how many are hidden; ⇧⌘↩ again, a new split, a pane closed, a divider moved or a way to another pane draws them all again, while ⌥⌘] and ⌥⌘[ take the zoom to the next pane), ⌘W closes the pane in use (the pane you used last takes the keys; the last pane closes the tab), and Move Pane to New Tab (also in a pane's menu, and ⇧⌘\ in a tab of several panes) puts the pane in use in a tab of its own. Over a file, ⌘D and ⌥⌘↑ ⌥⌘↓ are the Pane menu's, not the editor's. Another tab picked shows alone; any of its panes picked again shows the tab as it was, as does coming back to the project or reopening the app: a work session comes back on the document or terminal you left in sight there, even when its agent opened others meanwhile (they wait behind it in its row), and nothing in it loads again. ⌘N opens another window, each with its own tabs, its own side and its own split. Drag a tab past the edge of its window and it becomes a window that follows the pointer; let go over another window's list and it goes in there. Closing a window closes its tabs. After a restart the other windows' tabs gather into the first. A terminal running a coding agent (Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode, Hermes) shows the agent's mark and, under its name, the title its session sets. "+" opens a page, a terminal, the board, or one of those agents installed on your `PATH`.
 
 Drag a tab from the side over the pages to split: the tab itself opens where it will land, live,
 and the panes beside it glide aside to make room, each terminal keeping its text and size until
@@ -323,7 +344,7 @@ Inside tmux the shell's command marks stay in tmux: no finished command is told 
 | ⌘T, ⌥⌘T, ⇧⌘B, ⇧⌘S | new page, terminal, board, Store | ⇧⌘M | page size |
 | ⌘N | new window | ⌘F, ⌘G, ⇧⌘G | find in a page or a terminal, the next and the previous match |
 | ⌘W, ⇧⌘T | close the tab (in a tab of several panes, the pane in use), reopen the last closed | ⇧⌘C, ⌘↩ | comment on the page, send |
-| ⇧⌘A | search the tabs | ⌘Y, ⇧⌘E | history, Event Center |
+| ⌘P, ⇧⌘A | search everything, search the sessions | ⌘Y, ⇧⌘E | history, Event Center |
 | ⌘, | Settings | ⌘M | put the window away |
 | ⌘O | open a folder as a project | ⌃⌘P, ⌃⌘W | switch project, close the project |
 | ⇧⌘\ | split view: the tab beside the next one of its project; in a tab of several panes, the pane in use to a tab of its own | ⌘D, ⇧⌘D | a new terminal right of, or under, the pane in use, in its folder |

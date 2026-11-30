@@ -208,3 +208,48 @@ fn a_kinds_tab_that_shows_a_file_opens_again_with_that_file() {
     assert_eq!(titled, ["titled src/a.rs", "titled src/a.rs"]);
     again.shutdown();
 }
+
+#[test]
+fn a_kinds_tab_opens_again_on_what_it_kept_and_a_new_one_on_nothing() {
+    let _echo = crate::kind::testing::Echo::installed();
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let scratch = Scratch::new();
+    let first = desk_on(Arc::clone(&store));
+    let mine = caller(&first, scratch.path(), None);
+    let echo_kind = &crate::kind::testing::ECHO;
+    let report = first
+        .made(&mine.call(), echo_kind, &json!({}))
+        .unwrap()
+        .report;
+    let key = report.split_whitespace().next().unwrap().to_string();
+    let (tab, _, project) = first.made_tab(&key).unwrap();
+    assert_eq!(tab.kept(), None);
+    // As a chat says the session it shows once a person sent to it.
+    tab.keep(Some("session-1"));
+    assert_eq!(tab.kept().as_deref(), Some("session-1"));
+    first.shutdown();
+    let left = store.read(|db| ledger::left_open(db, project)).unwrap();
+    assert_eq!(left[0].url.as_deref(), Some("session-1"));
+
+    // The app again: the tab is told what it kept as it opens, never a new one of its own.
+    let again = desk_on(Arc::clone(&store));
+    let mine = caller(&again, scratch.path(), None);
+    again
+        .reopen_project(&mine.call(), &crate::projects::key(project))
+        .unwrap();
+    let letter = echo_kind.letter;
+    let reopened: Vec<String> = (crate::lock(&again.ledger).keys())
+        .filter(|key| key.starts_with(letter))
+        .cloned()
+        .collect();
+    let [key] = reopened.as_slice() else {
+        panic!("one tab of the kind opened again: {reopened:?}")
+    };
+    let (tab, _, _) = again.made_tab(key).unwrap();
+    assert_eq!(tab.kept().as_deref(), Some("session-1"));
+    // A new chat not sent to yet keeps none: the next run opens it new.
+    tab.keep(None);
+    again.shutdown();
+    let left = store.read(|db| ledger::left_open(db, project)).unwrap();
+    assert_eq!(left[0].url, None);
+}

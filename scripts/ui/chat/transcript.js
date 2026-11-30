@@ -79,6 +79,11 @@ export function createTranscript(read, write) {
       if (planIndex < 0) settle()
       planIndex = put({ kind: 'plan', entries: entries || [] }, planIndex < 0 ? undefined : planIndex)
     },
+    /** A subagent began here: a row of its own where it was heard of (`id`, the chat's key). */
+    began(id) {
+      settle()
+      put({ kind: 'sub', sub: id })
+    },
     ended(label, detail, retry) {
       settle()
       put({ kind: 'end', label, detail, retry })

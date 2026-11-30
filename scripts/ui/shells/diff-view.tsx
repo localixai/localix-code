@@ -54,8 +54,8 @@ function code(text: string, marks: Mark[] | null) {
 const SIGN = { ' ': '', '-': '−', '+': '+' } as const
 const KIND = { ' ': 'dl', '-': 'dl dl-del', '+': 'dl dl-add' } as const
 
-// Inline: both numbers, the sign, the code.
-const inline = (line: Line, at: number, all: Read) =>
+// Inline: both numbers, the sign, the code. The chat's Activity draws a call's patch with it too.
+export const inline = (line: Line, at: number, all: Read) =>
   <div className={KIND[line.kind]} key={at}>
     <span className="dn">{line.old || ''}</span><span className="dn">{line.new || ''}</span>
     <span className="dg" aria-hidden="true">{SIGN[line.kind]}</span>{code(line.text, all.marks[at])}

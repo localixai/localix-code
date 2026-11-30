@@ -1,0 +1,24 @@
+/* A patch's lines as the app draws them wherever it shows one (the diff tab, the chat's Activity):
+   inline, both numbers, then the sign and the code; side by side, each half its own. Changed lines
+   carry the status tint, the words that changed a stronger one; numbers and signs are quiet and
+   never selected. A gap is where the patch skips lines. A file's own code (`.dl-code`) is the same
+   line with its one number. */
+:root{--num:6ch}
+.dl{display:grid;grid-template-columns:var(--num) var(--num) 2ch minmax(0,1fr);min-width:0;font:12px/18px var(--code-font,ui-monospace),monospace}
+.dp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.dp>.dl{grid-template-columns:var(--num) 2ch minmax(0,1fr)}
+.dp>.dl+.dl{box-shadow:inset .5px 0 0 var(--line)}
+.dn{padding-inline-end:4px;text-align:right;color:var(--ink-3);user-select:none;-webkit-user-select:none}
+.dg{text-align:center;color:var(--ink-3);user-select:none;-webkit-user-select:none}
+.dl code{font:inherit;min-width:0;padding-inline-end:12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text}
+.dl mark{color:inherit;border-radius:2px}
+.dl-add{background:var(--add)}
+.dl-add .dg{color:var(--green)}
+.dl-add mark{background:var(--add-word)}
+.dl-del{background:var(--del)}
+.dl-del .dg{color:var(--red)}
+.dl-del mark{background:var(--del-word)}
+.dl-none{background:var(--ov-1)}
+@media (prefers-contrast:more){.dl mark{text-decoration:underline}}
+.dgap{height:8px;box-shadow:inset 0 .5px 0 var(--line),inset 0 -.5px 0 var(--line)}
+.dl.dl-code{grid-template-columns:var(--num) minmax(0,1fr)}

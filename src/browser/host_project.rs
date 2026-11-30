@@ -69,6 +69,17 @@ impl On<'_> {
         }
     }
 
+    /// The project at place `at` of the switcher's list (the search's pick): it is shown, as
+    /// its row in the switcher would show it.
+    pub(super) fn project_at(&mut self, at: usize) {
+        let key = crate::lock(&self.shared.places)
+            .get(at)
+            .map(|place| place.key.clone());
+        if let Some(key) = key {
+            self.go_project(&key);
+        }
+    }
+
     /// The shown tab's crumb, its menu at `(x, y)` of the strip: the project's tabs (and the
     /// window's own), the shown one checked; the one picked is shown.
     pub(super) fn tabs_menu(&mut self, x: u32, y: u32) {

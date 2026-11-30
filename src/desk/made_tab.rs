@@ -21,6 +21,8 @@ pub(in crate::desk) struct Held {
     pub(super) folder: PathBuf,
     /// What it shows, as its kind said when it opened (`Kind::shows`).
     pub(super) shows: Option<String>,
+    /// What it shows of its own now (`Tab::keep`), from its pane when it opened again.
+    pub(super) kept: Mutex<Option<String>>,
     pub(super) panel: Mutex<Option<Arc<Panel>>>,
     pub(super) desk: Weak<Desk>,
 }
@@ -54,6 +56,17 @@ impl crate::kind::Tab for Held {
 
     fn shows(&self) -> Option<&str> {
         self.shows.as_deref()
+    }
+
+    fn keep(&self, shown: Option<&str>) {
+        *crate::lock(&self.kept) = shown.map(String::from);
+        if let Some(desk) = self.desk.upgrade() {
+            desk.keep_shown(&self.key, shown);
+        }
+    }
+
+    fn kept(&self) -> Option<String> {
+        crate::lock(&self.kept).clone()
     }
 
     fn trash(&self, path: &Path) -> Result<(), String> {

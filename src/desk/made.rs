@@ -91,6 +91,18 @@ impl Desk {
         about: &'static About,
         args: &Value,
     ) -> Result<Output, Failure> {
+        self.made_with(call, about, args, false)
+    }
+
+    /// As `made`; `session`, a new tab starts a work session of its own rather than joining the
+    /// one in sight (a new work session is its chat alone).
+    pub(super) fn made_with(
+        &self,
+        call: &Call,
+        about: &'static About,
+        args: &Value,
+        session: bool,
+    ) -> Result<Output, Failure> {
         let (at, kind) = self.kind_of(about)?;
         let held = {
             let mut made = crate::lock(&self.made.held);
@@ -108,7 +120,7 @@ impl Desk {
             match existing {
                 Some(kept) => Arc::clone(&kept.held),
                 None => {
-                    let held = self.new_made(call, at, &kind, args)?;
+                    let held = self.new_made(call, at, &kind, args, session)?;
                     let kept = Kept {
                         held: Arc::clone(&held),
                     };
@@ -137,7 +149,7 @@ impl Desk {
         }
         if self.browser.is_some() && self.reveal(call, &held.key).is_err() {
             // The window went with the tab (the person closed its last one): it has a tab again.
-            self.own_made(&held.key, call, &kind, args);
+            self.own_made(&held.key, call, &kind, args, session);
             // The old panel let go first: it shares the new one's id.
             drop(crate::lock(&held.panel).take());
             let panel = self.made_panel(at, &kind, &held, self.quiet(call), call, args);
@@ -154,11 +166,12 @@ impl Desk {
 
     /// Tab `key` is a pane of the call's project, of kind `kind` opened with `args`: its title, and
     /// the file it shows (`Kind::shows`) kept as the pane's `cwd`, so it opens again with it.
-    fn own_made(&self, key: &str, call: &Call, kind: &Arc<dyn Kind>, args: &Value) {
+    fn own_made(&self, key: &str, call: &Call, kind: &Arc<dyn Kind>, args: &Value, session: bool) {
         let (about, title, shows) = (kind.about(), kind.title_for(args), kind.shows(args));
         let facts = super::ledger::Facts {
             title: &title,
             cwd: shows.as_deref().map(std::path::Path::new),
+            work: session,
             ..super::ledger::Facts::default()
         };
         self.own(key, call, crate::ledger::Kind::Made(about.id), facts);
@@ -171,6 +184,7 @@ impl Desk {
         at: usize,
         kind: &Arc<dyn Kind>,
         args: &Value,
+        session: bool,
     ) -> Result<Arc<Held>, String> {
         let about = kind.about();
         let n = self.made.next.fetch_add(1, Ordering::SeqCst);
@@ -178,12 +192,13 @@ impl Desk {
             return Err(format!("no more tabs of kind `{}` in this run", about.id));
         }
         let key = format!("{}{n}", about.letter);
-        self.own_made(&key, call, kind, args);
+        self.own_made(&key, call, kind, args, session);
         let held = Arc::new(Held {
             key,
             group: crate::projects::key(call.project.id),
             folder: call.project.path.clone(),
             shows: kind.shows(args),
+            kept: Mutex::new(args["kept"].as_str().map(String::from)),
             panel: Mutex::default(),
             desk: Weak::clone(&self.me),
         });

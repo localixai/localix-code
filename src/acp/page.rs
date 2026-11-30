@@ -16,10 +16,13 @@ pub(super) const SCRIPT_SHA384: &str = include_str!("chat.sha384");
 
 /// The page, titled `title`.
 pub(super) fn page(title: &str) -> String {
-    crate::page::bundled(
+    crate::page::bundled_with_pictures(
         "chat",
         title,
-        include_str!("flowdown.css"),
+        concat!(
+            include_str!("flowdown.css"),
+            include_str!("../page/diff-lines.css")
+        ),
         SCRIPT,
         SCRIPT_SHA384,
     )
@@ -57,11 +60,13 @@ pub(super) fn batch(messages: &[String], link: u64) -> String {
     frame
 }
 
-/// What the page is told as its link begins: the project's folder, where its sessions are, and
-/// whether it begins in place of one that ended on purpose (the page opens the chat it had).
-pub(super) fn begun(folder: &Path, again: bool) -> String {
+/// What the page is told as its link begins: the project's folder, where its sessions are,
+/// whether it begins in place of one that ended on purpose (the page opens the chat it had), and
+/// the chat its tab kept (`kept`: the one it showed before a restart or a reload), to open on.
+pub(super) fn begun(folder: &Path, again: bool, kept: Option<&str>) -> String {
     let folder = folder.display().to_string();
-    json!({ "folder": folder, "version": env!("CARGO_PKG_VERSION"), "again": again }).to_string()
+    let version = env!("CARGO_PKG_VERSION");
+    json!({ "folder": folder, "version": version, "again": again, "kept": kept }).to_string()
 }
 
 #[cfg(test)]

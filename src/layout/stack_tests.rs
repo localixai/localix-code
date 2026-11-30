@@ -222,3 +222,31 @@ fn the_document_in_sight_is_named_and_the_halves_change_sides() {
     assert!(tree.order(&1));
     assert_eq!(tree.visible(), [1, 3]);
 }
+
+#[test]
+fn a_document_of_a_session_with_its_chat_on_the_right_goes_between_them() {
+    // A terminal (1) and the chat (9) on its right: the document stands between them, the chat
+    // stays last and keeps its width.
+    let mut tree = Tree::leaf(1);
+    assert!(tree.split(&1, 9, true, true));
+    let chat_share = |tree: &Tree| match tree {
+        Tree::Branch { children, .. } => children.last().map(|child| child.share),
+        Tree::Leaf { .. } | Tree::Stack { .. } => None,
+    };
+    let before = chat_share(&tree);
+    assert!(tree.stack_left_of(2, |pane| *pane == 9));
+    assert_eq!(tree.panes(), [1, 2, 9]);
+    assert_eq!(tree.stacked(), [2]);
+    assert_eq!(chat_share(&tree), before);
+    // The next joins that stack, wherever it is.
+    assert!(tree.stack_left_of(3, |pane| *pane == 9));
+    assert_eq!(tree.panes(), [1, 2, 3, 9]);
+    // A session that is its chat alone: the document on its left.
+    let mut chat = Tree::leaf(9);
+    assert!(chat.stack_left_of(2, |pane| *pane == 9));
+    assert_eq!(chat.panes(), [2, 9]);
+    // With no chat on the right it is the stack on the right, as ever.
+    let mut plain = Tree::leaf(1);
+    assert!(plain.stack_left_of(2, |pane| *pane == 9));
+    assert_eq!(plain.panes(), [1, 2]);
+}

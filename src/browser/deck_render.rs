@@ -276,6 +276,8 @@ impl Deck {
         } else {
             self.say((Part::Strip, strip), "menu", &strip::menu(rows.as_deref()));
         }
+        let searching = self.menu == Some(Menu::Search);
+        self.say((Part::Strip, strip), "search", &format!("SR({searching})"));
         let open = self.menu == Some(Menu::Events);
         let center = strip::center(&crate::lock(&shared.center), open);
         self.say((Part::Strip, strip), "center", &center);

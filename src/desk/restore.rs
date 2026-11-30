@@ -187,11 +187,15 @@ impl Desk {
                     .ok_or_else(|| format!("this build has no kind of tab `{name}`"))?;
                 // A tab that showed a file opens with it again; a comparison kept with none (from
                 // a run before the file was kept) has nothing to show, and is let go.
-                let args = match tab.cwd.as_deref() {
+                let mut args = match tab.cwd.as_deref() {
                     Some(path) => serde_json::json!({"path": path}),
                     None if kind.compares() => return Err("its file was not kept".into()),
                     None => serde_json::json!({}),
                 };
+                // What it showed of its own (a chat's session), to open again on.
+                if let Some(kept) = tab.url.as_deref().filter(|kept| !kept.is_empty()) {
+                    args["kept"] = kept.into();
+                }
                 (self.made(call, kind.about(), &args))
                     .map(|_| ())
                     .map_err(|failure| failure.message().to_string())

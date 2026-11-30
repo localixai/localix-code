@@ -292,3 +292,19 @@ fn the_keyboards_ring_and_a_fields_line_are_the_token_sheets() {
         }
     }
 }
+
+#[test]
+fn the_accent_is_the_text_s_own_colour_never_the_system_s_blue() {
+    // The owner's choice (2026-11-30): the window's strong control and a pick in a list are the
+    // ink, not a hue. The system's accent, whatever the person chose, never reaches a page.
+    let sheet = include_str!("frame.css");
+    assert!(!sheet.contains("-apple-system-control-accent"));
+    assert!(!sheet.contains("#0a84ff"));
+    for token in [
+        "--accent:var(--fg);",
+        "--on-acc:var(--surface-base);",
+        "--on-sel:var(--fg);",
+    ] {
+        assert!(sheet.contains(token), "{token} is not set");
+    }
+}

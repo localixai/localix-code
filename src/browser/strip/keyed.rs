@@ -47,6 +47,8 @@ pub(in crate::browser) enum Keyed {
     Reopen,
     /// The side's search takes the keyboard.
     Find,
+    /// The window's search opens, under the bar.
+    Search,
     /// Find in what is shown (a terminal's output): the find row opens, or goes a match on or
     /// back.
     FindText(Finding),
@@ -74,6 +76,7 @@ impl Keyed {
             "close" => Self::Close,
             "reopen" => Self::Reopen,
             "find" => Self::Find,
+            "search" => Self::Search,
             "find text" => Self::FindText(Finding::Open),
             "find next" => Self::FindText(Finding::Next),
             "find previous" => Self::FindText(Finding::Previous),

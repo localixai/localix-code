@@ -136,6 +136,9 @@ test('a path in a settled answer becomes a link only once the host found it, and
     const link = select('.say .path-link')
     expect(link.textContent).toBe('a.rs:12')
     expect(link.title).toBe('src/a.rs:12')
+    // Written as code, it stays monospaced; a path is a chip, not a link's words.
+    expect(link.hasAttribute('data-code')).toBe(true)
+    expect(link.hasAttribute('data-worded')).toBe(false)
     expect(document.querySelectorAll('.say .path-link')).toHaveLength(1)
     link.click()
     expect(llx(sent, 'open').at(-1)).toEqual({ llx: 'open', path: '/demo/src/a.rs', line: 12 })

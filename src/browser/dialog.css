@@ -4,9 +4,7 @@
 #dlg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.18);animation:dlg-veil var(--t-fade) var(--ease) both}
 @media (prefers-color-scheme: dark){#dlg{background:rgba(0,0,0,.34)}}
 html[data-part] #dlg{display:none}
-#dlg .card{--tone:var(--ink-2);--paper:rgba(250,250,251,.96);--line:var(--ov-2);width:min(340px,calc(100vw - 32px));max-height:min(480px,calc(100vh - 48px));display:flex;flex-direction:column;border-radius:var(--r-5);background:var(--paper);color:var(--ink);box-shadow:var(--sh-lift);font:13px/18px var(--ui-font,var(--ui-sys));overflow:hidden;animation:dlg-in .26s var(--spring) both}
-@media (prefers-color-scheme: dark){#dlg .card{--paper:rgba(30,30,32,.93)}}
-html[data-reduced] #dlg .card{--paper:var(--card)}
+#dlg .card{--tone:var(--ink-2);--paper:var(--surface-base);--line:var(--ov-2);width:min(340px,calc(100vw - 32px));max-height:min(480px,calc(100vh - 48px));display:flex;flex-direction:column;border-radius:var(--r-5);background:var(--paper);color:var(--ink);box-shadow:var(--sh-lift);font:13px/18px var(--ui-font,var(--ui-sys));overflow:hidden;animation:dlg-in .26s var(--spring) both;border:.5px solid var(--surface-focus)}
 #dlg .card[data-tone=danger]{--tone:-apple-system-red}
 /* The stage: the mark, and under it the version on its way from the one that runs. A short
    window keeps its height for the words. */

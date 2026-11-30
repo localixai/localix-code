@@ -5,7 +5,7 @@ import { Icon } from './primitives'
 
 const states = { pending: 'pending', in_progress: 'active', completed: 'done', cancelled: 'cancelled' }
 const marks = {
-  pending: <span className="ring" />, active: <span className="spin" />,
+  pending: <span className="ring" />, active: <span className="ring now" />,
   done: <Icon name="check" />, cancelled: <Icon name="cross" />,
 }
 

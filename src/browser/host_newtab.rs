@@ -8,8 +8,8 @@ use crate::browser::{Asked, Heard, icons, session};
 
 impl On<'_> {
     /// The title bar's one Create menu adds a work session or content to the current one: a
-    /// terminal, a page, its chat (reached when it has one, as Open Chat does), an agent's
-    /// terminal.
+    /// terminal, a page, its chat (reached when it has one, as Open Chat does), a tab of each kind
+    /// a person opens (the Store), an agent's terminal.
     pub(super) fn add_work_content(&mut self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
             return;
@@ -48,6 +48,12 @@ impl On<'_> {
             keyed("New Page", "web", "new-page"),
         ];
         entries.extend(companion.map(|chat| keyed(chat.title, chat.id, chat.id)));
+        let kinds = crate::kind::opened_from_create();
+        entries.extend(
+            kinds
+                .iter()
+                .map(|about| keyed(about.title, about.id, about.command())),
+        );
         entries.extend([
             Entry::Line { line: true },
             Entry::Sub {
@@ -56,13 +62,18 @@ impl On<'_> {
                 marked: false,
             },
         ]);
-        // The agents follow the entries before them, which a chat's makes one more.
-        let first_agent = 3 + usize::from(companion.is_some());
+        // The kinds follow the chat's line, when there is one, and the agents follow the kinds.
+        let first_kind = 3 + usize::from(companion.is_some());
+        let first_agent = first_kind + kinds.len();
         let asked = match open.pick(at, &entries) {
             Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
             Some(2) => Asked::Page(None),
-            Some(at) if at < first_agent => return self.open_chat(),
+            Some(at) if at < first_kind => return self.open_chat(),
+            Some(at) if at < first_agent => match kinds.get(at - first_kind) {
+                Some(about) => Asked::Kind(about.id),
+                None => return,
+            },
             Some(at) => match found.get(at - first_agent).copied().flatten() {
                 Some(command) => Asked::WorkAgent(command),
                 None => return,

@@ -405,6 +405,7 @@ pub(super) fn page(marks: &str) -> String {
             1,
         )
         .replacen("id=\"kinds\">[]<", &made::kinds(), 1)
+        .replacen("id=\"commands\">[]<", &made::commands(), 1)
 }
 
 #[cfg(test)]

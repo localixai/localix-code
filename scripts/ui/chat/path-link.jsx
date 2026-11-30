@@ -28,28 +28,55 @@ function useHit(path) {
 }
 
 /** A link to `path` (absolute, or as the host found it) at `lines`, drawn with its picture. */
-export function FileLink({ path: written, folder = false, lines = null, col = null, children }) {
+export function FileLink({ path: written, folder = false, lines = null, col = null, code = false, bare = false, children }) {
   const paths = useContext(Paths)
   const root = (paths?.folder || '').replace(/\/+$/, '')
   const path = written.startsWith('/') || !root ? written : `${root}/${written}`
   const shown = shownPath(path, root)
+  // A Markdown link's own words read as a link; a path reads as the file it names, a chip.
+  const worded = children !== undefined
   return <a className="path-link" href={fileUri(path, lines)} title={`${shown}${lineSuffix(lines)}`}
+    data-worded={worded ? '' : undefined} data-code={code ? '' : undefined} data-bare={bare ? '' : undefined}
     onClick={(event) => {
       event.preventDefault()
       paths?.reveal(path, lines?.start, col)
     }}>
-    <FileGlyph table={paths?.glyphs} name={baseName(path)} folder={folder} />
-    {children ?? <><span className="path-name">{baseName(path)}</span>
-      {lines && <span className="path-line">{lineSuffix(lines)}</span>}</>}
+    {worded ? children : <>
+      <FileGlyph table={paths?.glyphs} name={baseName(path)} folder={folder} />
+      <span className="path-name">{baseName(path)}</span>
+      {lines && <span className="path-line">{lineSuffix(lines)}</span>}
+    </>}
   </a>
 }
 
+/** A path where its row is itself a button (a tool's row): its picture, its folder's name and its
+ *  own, the whole path in the tooltip. A click opens the file and does not fold the row. */
+export function PathChip({ path: written }) {
+  const paths = useContext(Paths)
+  const root = (paths?.folder || '').replace(/\/+$/, '')
+  const path = written.startsWith('/') || !root ? written : `${root}/${written}`
+  const parts = shownPath(path, root).split('/').filter(Boolean)
+  const name = parts.at(-1) || path
+  const dir = parts.length > 1 ? parts.at(-2) : ''
+  const open = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    paths?.reveal(path)
+  }
+  return <span className="path-link path-chip" role="link" tabIndex={0} title={shownPath(path, root)}
+    onClick={open} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') open(event) }}>
+    <FileGlyph table={paths?.glyphs} name={name} />
+    {dir && <span className="path-dir">{dir}/</span>}
+    <span className="path-name">{name}</span>
+  </span>
+}
+
 /** `written` as a link once the host found it; `plain` (how it was written) until then. */
-function Found({ written, plain, label }) {
+function Found({ written, plain, label, code = false }) {
   const { path, lines, col } = splitLines(written)
   const hit = useHit(path)
   if (!hit) return plain
-  return <FileLink path={hit.path} folder={hit.kind === 'folder'} lines={lines} col={col}>{label}</FileLink>
+  return <FileLink path={hit.path} folder={hit.kind === 'folder'} lines={lines} col={col} code={code}>{label}</FileLink>
 }
 
 const textOf = (children) => {
@@ -78,7 +105,7 @@ function linked(children) {
 function Code({ node, children, ...props }) {
   const text = node?.type === 'inlineCode' ? textOf(children) : null
   const plain = <code {...props}>{children}</code>
-  return text && isPathLike(text) ? <Found written={text.trim()} plain={plain} /> : plain
+  return text && isPathLike(text) ? <Found written={text.trim()} plain={plain} code /> : plain
 }
 
 function Anchor({ node, href, children, ...props }) {

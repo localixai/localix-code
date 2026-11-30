@@ -141,6 +141,7 @@ impl On<'_> {
             }
             Keyed::Settings => return self.settings(),
             Keyed::Projects => return open.keyed_in_strip("projects"),
+            Keyed::Search => return open.keyed_in_strip("search"),
             Keyed::OpenFolder => return self.open_folder(),
             Keyed::CloseProject => {
                 let shown = crate::lock(&self.shared.scope).shown().to_string();

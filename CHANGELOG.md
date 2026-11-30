@@ -2,6 +2,90 @@
 
 ## Unreleased
 
+- The Store is in the Create menu (+) again, after New Page and Chat, with its keys (⇧⌘S); it
+  had been left out when the window was rebuilt around work sessions.
+- What runs in the background of a chat's session is a strip at the top of the composer: a
+  subagent at work, a command the agent left running, a watch or another call that goes on, as
+  localixd tells the session's state. A subagent done with its turn whose own command still runs
+  stays there until the command ends (it no longer vanishes as its launching call returns). A
+  line opens the subagent's work or the Activity of the command's steps; more than one fold into
+  "3 in background". Each chat shows its own.
+- A chat tab keeps its chat: after a reload or a restart it opens on the chat it showed, not on
+  a new one of its own (a chat that was deleted meanwhile leaves the tab on a new one, quietly).
+  A new chat is kept only once it has a message, and New Conversation on a chat not sent to yet
+  only takes the field, so loading and restarting no longer piles up empty chats in the history.
+- The chat's tool calls are drawn as what they are. In Activity every call that holds anything
+  opens: a command shows what it was for, its line, what it printed and how it ended (with a
+  localixd that tells terminals); a file the agent read is its code with its line numbers,
+  coloured; an edit is its patch with each side's numbers. A chain of one call opens on it.
+- Activity no longer breaks its column: a long command ends in an ellipsis instead of running
+  past the window, and the trail at the top lines up with the steps under it. A row names its
+  file once, and the pills over the composer start at its edge.
+
+- A new work session (⌥⌘N, the sessions' +) is its chat alone: no terminal starts with it. A
+  terminal joins it when one is asked for, on the chat's left.
+- Settings opened in a work session with its chat on the right opens left of the chat, the chat
+  staying where it was, instead of past it on the right.
+- The chat's / and @ suggestions open up out of the composer's frame over the conversation, so
+  the conversation no longer jumps as you type. A reply the agent writes on its own (after a
+  background subagent comes back) settles when its turn ends instead of keeping its caret.
+- The chat shows the subagents an agent runs (as localixd marks them): the call that launched
+  one is a row with its name, what it was asked, its steps and whether it runs in the
+  background; a click opens its own work in place of the chat, with a trail back (Escape). The
+  ones still at work are lines at the top of the composer, until each says it is done. What a
+  subagent did no longer mixes into the chat's own steps.
+- A subagent at work can be stopped from its line in the composer or the top of its work, when
+  it offers that: its work ends and the chat's turn goes on. Its own steps show in its work as
+  they happen.
+- Nothing in the chat turns any more: a step at work, Working, a subagent at work and the plan's
+  step in hand say so by a band of light over their words, and a chain's summary rises word by
+  word out of a blur as it settles.
+- A chain of calls is one line in the chat; pressed, its steps open in place of the chat
+  (Activity), with a trail back (Chat, Escape), each step opening to what it gave back there: no
+  rails, no nested Details fold of arguments and raw output.
+- A file in an answer lightens under the pointer and darkens as it is pressed, as every file chip
+  in the chat does (in a tool's row, a diff's head, the composer's attachments).
+- The bar's search field is the bar itself at rest: no line, no fill, its glass and words in the
+  quiet ink, a grey fill only under the pointer; its frame shows when it opens.
+- A chain of steps at work counts them (2/5); settled, it reads as one sentence (Read 4 files,
+  ran 2 commands) and says how many failed. A new step's name comes in softly in the last one's
+  place.
+- A tool's row, a thought's and a chain's start at the text's own left with their mark, 24 pt
+  high; the chevron comes last and shows while the row is pointed at or open. What a row opens
+  hangs from one rail under the mark, without a step inward per level.
+- The bar's search, open, and the chat's suggestions (/, @) sit on the window's own ground, one
+  frame with their field, instead of a grey menu glass.
+- The window's dialog, the chat's panels (model, mode, history) and its notices lie on the
+  window's own ground with the composer's line, no longer a grey of their own.
+- The chat's Send shows its arrow again: the chat's own reset of buttons had taken the window's
+  colour from it (on the board and the Store's page too).
+- A subagent's line in the composer stays inside it: its task is one line of plain words, cut
+  short where it ends, and its Stop shows while the line is pointed at.
+- Messages waiting in the chat's queue can be merged into one when there are two or more: the
+  first row's Merge joins their words in order and their files, and they go out as one message.
+- The bar's search is drawn as the chat's composer and its suggestions are: a field with no fill
+  and a border that firms as you point and type, rows of 28 pt with what each is in the quiet ink.
+  Moving along it is lighter: only the row that changes is drawn again.
+- A tool's row names the file it worked on as a short chip, its folder and its name with the
+  file's picture, that opens the file. A picture a tool gave (a screenshot, an image it read) is
+  shown as a thumbnail instead of `[image]`; a click opens its file, or shows it larger in place.
+- The window has no blue of its own any more: its accent is the text's colour, whatever accent
+  macOS is set to. Send and the other primary buttons are dark on light and light on dark, and the
+  row picked in a list (the search, the bar's menus, the chat's suggestions) is a grey fill.
+- A file the chat names reads as the file, not as a link: a quiet chip with its picture, its name
+  and its line, lighter under the pointer, that opens it on a click. A diff in a tool names its
+  file the same way, with its folder after it, and a tool's places are such chips too.
+- Search everything from the bar: ⌘P, or the field in its centre, takes what you type in place
+  and lists under it, on the system's menu glass, the project's sessions, every command with its
+  keys, the projects and the agents installed, by type and each with its picture, the best match
+  first as the Top Hit. A row of scopes (All, Sessions, Commands, Projects, Agents) counts what
+  each holds as you type; ↑ ↓ and Return pick, ⌥← ⌥→ change the scope, Escape clears and then
+  closes. Before anything is typed it offers the project's sessions and the commands people start
+  with.
+- A build of this tree signed ad hoc (`scripts/bundle-macos.sh` without `LLXCODE_SIGN`) has its own
+  bundle identifier, `io.github.rsaryev.localix-code.dev`, so running one no longer makes macOS
+  forget what the released app was allowed (the Documents folder, asked again and again).
+
 ## 0.3.0
 
 - Keep the chat's status line (an agent that could not start, localixd being installed) on one

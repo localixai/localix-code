@@ -1,16 +1,12 @@
 //! The one catalog of shortcuts, their default chords and page-only actions.
 
 /// A shortcut: what it is called, where Settings lists it, its chord unless the person changed
-/// it, and the strip's click it does.
+/// it, and the strip's click it does (sent by macOS's menus and by the window's search).
 pub(in super::super) struct Shortcut {
     pub id: &'static str,
     pub title: &'static str,
     pub group: &'static str,
     pub keys: &'static str,
-    #[cfg_attr(
-        all(not(target_os = "macos"), not(test)),
-        expect(dead_code, reason = "only macOS's menus send what a shortcut does")
-    )]
     pub does: &'static str,
 }
 
@@ -109,6 +105,7 @@ const SHORTCUTS: &[Shortcut] = &[
         "cmd+shift+t",
         "key reopen",
     ),
+    at("search", "Search\u{2026}", "Tabs", "cmd+p", "key search"),
     at(
         "find-tab",
         "Search Sessions",

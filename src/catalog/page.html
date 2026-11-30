@@ -22,7 +22,7 @@ html[data-reduced]{background:var(--solid)!important;--raised:#fff}
 *{box-sizing:border-box}
 body{margin:0;height:100vh;display:flex;color:var(--fg);font:13px/16px var(--ui-font,var(--ui-sys));
   -webkit-font-smoothing:antialiased;cursor:default;user-select:none;-webkit-user-select:none;overflow:hidden}
-button,input{font:inherit;color:inherit}
+:where(button:not(.btn),input){font:inherit;color:inherit}
 input{cursor:text}
 /* Selected text is marked in grey, as the rest of the page's emphasis is. */
 html ::selection{background:var(--ov-4)}

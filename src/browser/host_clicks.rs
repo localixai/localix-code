@@ -83,6 +83,7 @@ impl On<'_> {
             Some(Click::Quit) => return self.shared.heard("", Heard::Quit),
             Some(Click::NewTab(x, y)) => return self.add_work_content(x, y),
             Some(Click::Projects(x, y)) => return self.project_menu(x, y),
+            Some(Click::Project(at)) => return self.project_at(at),
             Some(Click::Tabs(x, y)) => return self.tabs_menu(x, y),
             // Once a frame while the edge is dragged: laid out, nothing redrawn but at the end.
             Some(Click::SideWidth(width, done)) => {

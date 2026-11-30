@@ -78,6 +78,47 @@ impl<P: Clone + PartialEq> Tree<P> {
         true
     }
 
+    /// Document `pane` joins as `stack` does, but a tree with no stack yet whose right-hand side
+    /// is the session's companion (every pane of its last child is `right`) gets its stack just
+    /// left of that side, out of the room of the rest: the companion stays last at its width.
+    pub fn stack_left_of(&mut self, pane: P, right: impl Fn(&P) -> bool) -> bool {
+        if self.stacked().is_empty()
+            && let Self::Branch {
+                across: true,
+                children,
+            } = self
+            && children.len() >= 2
+            && children
+                .last()
+                .is_some_and(|last| last.tree.panes().iter().all(&right))
+        {
+            let centre = children.len() - 1;
+            let room: f64 = children[..centre].iter().map(|child| child.share).sum();
+            let count = centre as f64;
+            for child in &mut children[..centre] {
+                child.share *= count / (count + 1.0);
+            }
+            children.insert(
+                centre,
+                Share {
+                    share: room / (count + 1.0),
+                    tree: Self::stack_of(pane),
+                },
+            );
+            return true;
+        }
+        // A session that is its companion alone: the stack on its left, the companion last.
+        if self.stacked().is_empty() && self.panes().iter().all(&right) {
+            let share = |tree: Self| Share { share: 0.5, tree };
+            *self = Self::Branch {
+                across: true,
+                children: vec![share(Self::stack_of(pane)), share(self.clone())],
+            };
+            return true;
+        }
+        self.stack(pane)
+    }
+
     /// The document in sight: the one its stack shows, none when it has no stack.
     pub fn doc(&self) -> Option<P> {
         match self {

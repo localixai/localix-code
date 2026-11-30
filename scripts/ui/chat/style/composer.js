@@ -13,6 +13,65 @@ export default `
 
 /* The messages that wait for the turn to end: one line each, quiet until pointed at. */
 #queue{margin-bottom:6px;padding:2px 4px;border:.5px solid var(--line);border-radius:var(--r-4)}
+/* The subagents still at work, at the top of the composer's own frame: 28 pt lines over a
+   hairline, each its state, its name, what it was asked, and the chevron that opens its work. */
+.sub-dock{display:grid;grid-template-columns:minmax(0,1fr);padding:4px 4px 3px;border-bottom:.5px solid var(--line)}
+.sub-item{display:flex;align-items:center;gap:2px;min-width:0}
+.sub-item>.sub-line{flex:1;min-width:0}
+.sub-stop.btn.ico{flex:none;width:24px;height:24px;color:var(--ink-2)}
+.sub-stop.btn.ico:hover{color:var(--fg)}
+.sub-stop svg path{fill:currentColor}
+/* A line's Stop is for pointing: it shows while its line is pointed at or holds the keyboard,
+   in a column of its own so every chevron, the count's too, stays in one column. */
+.sub-dock .sub-stop{visibility:hidden}
+.sub-dock .sub-item:is(:hover,:focus-within) .sub-stop{visibility:visible}
+.sub-dock .sub-sum{width:calc(100% - 26px)}
+/* A line with no Stop keeps its column empty, so its chevron stands under the others. */
+.sub-dock .sub-item:not(:has(.sub-stop))::after{content:'';flex:none;width:24px}
+.sub-trail>.sub-stop{margin-left:auto}
+.sub-trail .sub-time{flex:none;margin-inline-start:auto;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sub-trail .failed-count{flex:none;margin-inline-start:auto;font-size:12px;color:var(--red)}
+.sub-trail .failed-count+.sub-time{margin-inline-start:8px}
+.sub-line{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-2);background:none;
+  color:var(--ink-2);font-size:13px;line-height:16px;text-align:left;cursor:default;transition:background-color var(--t-out) var(--ease)}
+.sub-line:hover{background:var(--ov-2);color:var(--fg);transition:none}
+.sub-line:active{background:var(--ov-3)}
+.sub-line:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.sub-line .mark{flex:none;width:16px;height:16px;display:grid;place-items:center}
+/* A background line: its kind's glyph, its name, what it is (in the quiet ink), a count, and the
+   chevron at the trailing edge, whatever the line holds. Long words are cut at their end; a
+   command's are in the code font, a size under the words beside them. */
+.sub-line .sub-glyph{flex:none;display:grid;place-items:center;width:16px;height:16px;color:var(--ink-2)}
+.sub-line .sub-glyph svg{width:14px;height:14px}
+.sub-line .sub-name{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--fg);font-weight:500}
+.sub-line .sub-name .lx-shimmer{display:inline}
+.sub-line [data-code]{font-family:var(--mono);font-size:12px;font-weight:400}
+.sub-line .sub-meta{flex:none;color:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}
+.sub-line .sub-open{margin-inline-start:auto}
+/* Work that opens nothing (a call not in this chat's steps) is a line to read, not a button. */
+.sub-line:disabled{cursor:default}
+.sub-line:disabled:hover{background:none}
+.sub-line .text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-2)}
+.sub-line .text[data-code]{font-size:11px;color:var(--ink-3)}
+.sub-line .sub-steps{flex:none;color:var(--ink-2);font-size:11px;font-variant-numeric:tabular-nums}
+.sub-line .sub-open{flex:none;width:14px;height:14px;color:var(--ink-3)}
+/* A view in place of the chat (Activity, a subagent's work) names itself in the bar over the
+   chat, beside its corner's actions: Back as the bar's own quiet icon, its glyph over the steps'
+   marks (the bar's 8 pt edge and the icon's 6 pt inset taken off the column's), the place's name,
+   what it is about in the quiet ink, its facts at the right. */
+.sub-trail{flex:1;display:flex;align-items:center;gap:6px;min-width:0;height:100%;
+  margin-inline-start:calc(max(0px, (100% - var(--read) - 2 * var(--chat-inset)) / 2 + 8px) + var(--chat-inset) - 16px);
+  margin-inline-end:8px;
+  color:var(--ink-2);font-size:13px;line-height:16px}
+.sub-trail .btn.plain:not(.ico){height:24px;padding:0 6px;gap:4px;font-size:13px}
+.sub-trail .sub-sep{flex:none;width:12px;height:12px;color:var(--ink-3)}
+.sub-here{display:flex;align-items:center;gap:6px;min-width:0;color:var(--fg);font-weight:600;white-space:nowrap}
+.sub-here .mark{display:grid;place-items:center;width:14px;height:14px}
+.sub-here .mark svg{width:14px;height:14px}
+.sub-task{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px/16px var(--mono);color:var(--ink-2)}
+/* A chain's summary is a sentence, in the ui face. */
+.sub-task.sum{font:13px/16px var(--ui-font,var(--ui-sys))}
 #queue ol{margin:0;padding:0;list-style:none}
 .queued,.queue-paused{display:flex;align-items:center;gap:2px;height:28px;padding-inline-start:8px;color:var(--ink-2)}
 .queued .text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -32,7 +91,7 @@ export default `
 /* The pills over the composer (the branch, the changes): 22 pt buttons of the token radius with
    a faint tint at rest, so each reads as one thing; pointed at, the grey fill and the text colour
    as a chip's. Their row starts at the field's left, under its corner's curve. */
-.pills{display:flex;align-items:center;gap:4px;margin-bottom:6px;padding-inline:4px;min-width:0}
+.pills{display:flex;align-items:center;gap:4px;margin-bottom:6px;min-width:0}
 .pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:22px;padding:0 7px 0 5px;border:0;border-radius:var(--r-2);
   background:var(--ov-1);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
   transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
@@ -97,7 +156,8 @@ export default `
   border:0;background:transparent;outline:0;font-size:13px;line-height:20px;overflow-y:auto;
   cursor:text;user-select:text;-webkit-user-select:text}
 #input::placeholder{color:var(--ink-2);opacity:1}
-/* Send: the place's one accent. Off, a grey fill and a quiet glyph; it never grows or shrinks. */
+/* Send: the place's one strong control (.btn.go, the accent: the text's own colour). Off, a grey
+   fill and a quiet glyph; it never grows or shrinks. */
 #send{flex:none;margin-inline-start:auto;border-radius:var(--r-2)}
 #send:disabled{background:var(--ov-2);color:var(--ink-3);filter:none}
 #send[data-state=stop] svg path{fill:currentColor}
@@ -125,11 +185,15 @@ export default `
 .status .progress i{display:block;height:100%;background:var(--ink-3);transition:width .4s var(--soft)}
 @media (prefers-reduced-motion:reduce){.status .progress i{transition:none}}
 
-/* Suggestions share the field's frame and displace the transcript instead of covering it. Each
-   is one 28 pt line: its picture, its name with the part typed in bold, and what it is at the
-   right; the keyboard's and the pointer's pick is the accent, as in the system's menus. */
-.inline{max-height:min(240px,40vh);overflow-y:auto;overscroll-behavior:contain;border-bottom:.5px solid var(--line);scroll-padding:4px;
-  user-select:none;-webkit-user-select:none}
+/* Suggestions grow up out of the composer's frame, over the transcript: the frame goes on round
+   them (its border, its top corners theirs), so they read as the composer's own, and the
+   transcript never moves as they change with each letter. Each is one 28 pt line: its picture,
+   its name with the part typed in bold, and what it is at the right; the keyboard's and the
+   pointer's pick is the selection's grey, as in the system's menus. */
+.inline{position:absolute;left:-1px;right:-1px;bottom:100%;z-index:4;max-height:min(240px,40vh);overflow-y:auto;overscroll-behavior:contain;
+  scroll-padding:4px;box-sizing:border-box;border:1px solid var(--surface-focus);border-bottom:.5px solid var(--line);
+  border-radius:var(--r-4) var(--r-4) 0 0;background:var(--solid);user-select:none;-webkit-user-select:none}
+.surface:has(>.inline:not([hidden])){border-top-left-radius:0;border-top-right-radius:0;border-top-color:transparent}
 .inline[hidden]{display:none}
 .inline .items{padding:4px}
 .inline .item{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border-radius:var(--r-2);text-align:left;font-size:13px;line-height:16px;color:var(--fg)}

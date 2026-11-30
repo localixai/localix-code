@@ -5,6 +5,7 @@
 //! knows the window. Where a pane is shown (its tab) is the layout's (layout.rs).
 
 mod agents;
+mod kept;
 mod names;
 
 pub use agents::{AgentSession, agent_ended, agent_named, agent_of, agent_tried, keep_agent};
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use crate::projects::ProjectId;
+pub use kept::{keep_screen, moved, screen, shows};
 
 /// A pane's row.
 pub type Row = i64;
@@ -178,19 +180,6 @@ pub fn titled(tx: &Transaction<'_>, row: Row, title: &str) -> Result<bool, Strin
     Ok(changed > 0)
 }
 
-/// Pane `row` is at `path` now (a file moved, a terminal's shell gone to another folder), titled
-/// `title` when one is given: where it opens again from.
-///
-/// # Errors
-/// The store refused it.
-pub fn moved(tx: &Transaction<'_>, row: Row, title: Option<&str>, at: &Path) -> Result<(), String> {
-    let set = "UPDATE panes SET title = COALESCE(?2, title), cwd = ?3 WHERE id = ?1";
-    let at = at.display().to_string();
-    tx.execute(set, params![row, title, at])
-        .map(drop)
-        .map_err(|why| failed(&why))
-}
-
 /// Page `row` showed `url`, titled `title`, `now`: its address and title, and a visit of its
 /// project's when it is a web page or a file; whether that is news.
 ///
@@ -310,32 +299,6 @@ pub fn forget(tx: &Transaction<'_>, row: Row) -> Result<(), String> {
     (tx.execute("DELETE FROM panes WHERE id = ?1", [row]))
         .map(drop)
         .map_err(|why| failed(&why))
-}
-
-/// Terminal `row`'s screen, `text`, kept `now`: shown again when it is restored.
-///
-/// # Errors
-/// The store refused it.
-pub fn keep_screen(tx: &Transaction<'_>, row: Row, text: &str, now: u64) -> Result<(), String> {
-    tx.execute(
-        "INSERT INTO screens (pane, text, at) VALUES (?1, ?2, ?3)
-         ON CONFLICT (pane) DO UPDATE SET text = excluded.text, at = excluded.at",
-        params![row, text, now],
-    )
-    .map_err(|why| failed(&why))?;
-    Ok(())
-}
-
-/// The screen terminal `row` showed last, when it was kept.
-///
-/// # Errors
-/// The store could not be read.
-pub fn screen(db: &Connection, row: Row) -> Result<Option<String>, String> {
-    db.query_row("SELECT text FROM screens WHERE pane = ?1", [row], |found| {
-        found.get(0)
-    })
-    .optional()
-    .map_err(|why| failed(&why))
 }
 
 /// Pane `row`, while it is kept.

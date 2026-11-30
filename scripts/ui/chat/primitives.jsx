@@ -10,6 +10,7 @@ const paths = {
   clock: 'M8 2.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM8 5v3l2 1.5',
   send: 'M8 13V3.5M4 7.5l4-4 4 4',
   queue: 'M8 10.5V3M5 6l3-3 3 3M4 13.5h8',
+  merge: 'M4.5 2.5v3L8 9v4.5M11.5 2.5v3L8 9',
   stop: 'M5.5 5.5h5v5h-5z',
   right: 'M6 4l4 4-4 4',
   back: 'M12.5 8h-9M7 4.5L3.5 8 7 11.5',

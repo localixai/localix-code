@@ -6,10 +6,9 @@
 # the desktop around it, as it is on the screen. Run it at a Mac before a release and after a
 # change a person sees; it ends with the number of checks that failed, and fails if any did.
 #   scripts/e2e.sh [--update] [dark|light]
-# The pictures are written to target/e2e; `--update` also copies the README's (the session, the
-# editor, the board, the Store, Git and the chat, in dark: what is shown of the app is dark
-# only) to assets/,
-# to be looked at and committed.
+# The pictures are written to target/e2e; `--update` also copies the README's (the session, Git
+# and the chat, in dark: what is shown of the app is dark only) to assets/, to be looked at and
+# committed.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
 # settings in a scratch folder (LLXCODE_RUNTIME, LLXCODE_DATA, XDG_CONFIG_HOME), and only a
 # copy of the Store's index is taken from yours, so the Store is full at once. While it runs
@@ -401,7 +400,7 @@ reopening() {
 reopening
 
 if [ "$update" = 1 ]; then
-  for name in window editor board store git; do cp "$out/$name-dark.png" assets/; done
+  for name in window git; do cp "$out/$name-dark.png" assets/; done
   cp "$out/shell-with-chat-dark.png" assets/chat-dark.png
 fi
 if [ "$failed" = 0 ]; then

@@ -10,6 +10,10 @@
 # ("Developer ID Application: …"): then it is signed with that, with a secure timestamp, and a
 # signature that fails is an error, never a quiet fall back to ad hoc. Notarization is not done
 # here: it is scripts/dmg.sh.
+# An app signed ad hoc is a build of this tree, not the released app, and has its own bundle id
+# (`.dev` after the released one): macOS keeps what the person allowed an app (the Documents
+# folder, for the programs in its terminals) by its id and its signature, and a build with the
+# released id but another signature would make it forget the released app's answer each time.
 set -eu
 cd "$(dirname "$0")/.."
 binary=${1:-target/release/llxcode}
@@ -25,6 +29,9 @@ mkdir -p "$out"
 [ ! -e "$stage" ] || mv "$stage" "$out/.Localix Code.app.old.$$"
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$stage/Contents/Info.plist"
+if [ "${LLXCODE_SIGN:--}" = - ]; then
+  plutil -replace CFBundleIdentifier -string io.github.rsaryev.localix-code.dev "$stage/Contents/Info.plist"
+fi
 plutil -lint "$stage/Contents/Info.plist" >/dev/null
 cp "$binary" "$stage/Contents/MacOS/llxcode"
 chmod 0755 "$stage/Contents/MacOS/llxcode"

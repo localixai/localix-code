@@ -116,7 +116,7 @@ html[data-reduced]{background:var(--solid)!important;--raised:#fff}
 body{margin:0;height:100vh;display:flex;flex-direction:column;color:var(--fg);font:13px/16px var(--ui-font,var(--ui-sys));
   -webkit-font-smoothing:antialiased;cursor:default;user-select:none;-webkit-user-select:none;overflow:hidden}
 #board,.board-view{display:flex;flex:1;flex-direction:column;min-height:0}
-button,input,textarea{font:inherit;color:inherit}
+:where(button:not(.btn),input,textarea){font:inherit;color:inherit}
 /* The arrow over what can be pressed, as the system's own; the caret where words are typed. */
 input,textarea,label.new{cursor:text}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}

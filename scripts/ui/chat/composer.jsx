@@ -86,7 +86,7 @@ export function typed(draft, caret, mark) {
   return [`${draft.slice(0, caret)}${space}@${draft.slice(caret)}`, caret + space.length + 1]
 }
 
-function Field({ chat, commands, status, linked, switching, busy, stopping, configuring, focus, fresh,
+function Field({ chat, above, commands, status, linked, switching, busy, stopping, configuring, focus, fresh,
   queue, paused, foot, usage, context }) {
   const [draft, setDraft] = useState('')
   const input = useRef(null)
@@ -191,7 +191,7 @@ function Field({ chat, commands, status, linked, switching, busy, stopping, conf
   const [label, tip, glyph] = sendLook[state]
   const placeholder = busy ? 'Type to queue…' : fresh ? 'Ask anything — / for commands, @ for files' : 'Reply…'
   return <>
-    <Queue queue={queue} paused={paused} edit={edit} remove={chat.unqueue} sendNow={chat.sendNow}
+    <Queue queue={queue} paused={paused} edit={edit} remove={chat.unqueue} sendNow={chat.sendNow} merge={chat.mergeQueue}
       resume={chat.resume} />
     <div className="surface" id="surface" onMouseDown={(e) => {
       if (e.target === e.currentTarget || e.target.matches('.foot, .pickers')) {
@@ -200,6 +200,7 @@ function Field({ chat, commands, status, linked, switching, busy, stopping, conf
       }
     }}>
       <Status status={status} />
+      {above}
       <Suggestions menu={menu} hasCommands={!!commands.length} glyphs={context.glyphs} />
       <ContextRow refs={context.refs} implicit={context.implicit} glyphs={context.glyphs} folder={context.folder}
         reveal={chat.reveal} show={chat.show} detach={chat.detach} toggle={chat.toggleImplicit} />
@@ -219,14 +220,14 @@ function Field({ chat, commands, status, linked, switching, busy, stopping, conf
   </>
 }
 
-export const Composer = memo(function Composer({ chat, bridge, face, models, usage, asks, toast, ...field }) {
+export const Composer = memo(function Composer({ chat, bridge, face, models, usage, asks, toast, above, ...field }) {
   const { sources } = field.context
   return <div id="dock">
     {toast && <Toast title={toast.label} detail={errorSummary(toast.detail)}
       glyph={<Icon name="warn" />} dismiss={chat.dismissToast} />}
     <Permissions asks={asks} answer={chat.answer} />
     <Pills git={sources.git} count={sources.changes.count} menu={bridge.menuUnder} act={chat.git} show={chat.show} />
-    <Field chat={chat} {...field} usage={usage}
+    <Field chat={chat} {...field} usage={usage} above={above}
       foot={{ face, models, native: bridge.menu, choose: chat.choose }} />
   </div>
 })

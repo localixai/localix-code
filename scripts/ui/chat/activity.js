@@ -48,14 +48,29 @@ const kinds = {
 }
 const kindOf = (tool) => kinds[tool.kind] || ['Ran', 'tool', 'tool']
 
+/** The call's own words when they are short and do not end in its subject ("Read src/b.ts"
+ *  beside the file says it twice), else its kind's verb. */
+function titleOf(tool, subject, verb) {
+  const title = String(tool.title || '').trim()
+  const tail = title.split(' ').at(-1)
+  const repeats = !!subject && (subject.endsWith(title) || (title.includes(' ') && tail.length > 1 && subject.endsWith(tail)))
+  if (title && !repeats && title !== 'Terminal' && title.length < 48) return title
+  return verbs[verb] || verb
+}
+const verbs = { Edited: 'Edit', Deleted: 'Delete', Moved: 'Move', Searched: 'Search', Ran: 'Run', Fetched: 'Fetch' }
+
 export function callFace(tool) {
   const input = tool.rawInput || {}
-  const path = tool.locations?.[0]?.path || input.file_path || input.path
-  const subject = String(input.command || path || input.pattern || input.url || input.query || '')
+  const path = tool.locations?.[0]?.path || input.file_path || input.path || input.notebook_path
+  const command = typeof input.command === 'string' && input.command.trim() ? input.command : null
+  // A pattern, an address or a query says more than the folder it was looked for in.
+  const subject = String(command || input.pattern || input.url || input.query || path || '')
   const [verb, icon] = kindOf(tool)
-  const label = { Edited: 'Edit', Deleted: 'Delete', Moved: 'Move', Searched: 'Search', Ran: 'Run', Fetched: 'Fetch' }
-  const title = tool.title && tool.title !== subject && tool.title.length < 48 ? tool.title : label[verb] || verb
-  return { title, icon, subject }
+  // The subject is a file when nothing else (a command, a pattern) named the call.
+  const file = path && String(path) === subject ? subject : null
+  // A command says what it is for in words when the agent gave them; its line follows, quiet.
+  const said = command && typeof input.description === 'string' ? input.description.trim() : ''
+  return { title: said || titleOf(tool, subject, verb), icon, subject, file }
 }
 
 export function summaryOf(tools) {
@@ -65,9 +80,10 @@ export function summaryOf(tools) {
     const name = `${verb}|${unit}`
     counts.set(name, (counts.get(name) || 0) + 1)
   }
-  return [...counts].map(([name, count]) => {
+  // One sentence: only its first verb is capitalised.
+  return [...counts].map(([name, count], at) => {
     const [verb, unit] = name.split('|')
-    return `${verb} ${count} ${unit}${count === 1 ? '' : 's'}`
+    return `${at ? verb.toLowerCase() : verb} ${count} ${unit}${count === 1 ? '' : 's'}`
   }).join(', ')
 }
 
@@ -83,10 +99,14 @@ export function chainFace(steps, running, latest, askedIds) {
   return {
     title: live || waiting >= 0 || single ? face.title : summaryOf(calls),
     subject: live || waiting >= 0 || single ? face.subject : '',
+    file: live || waiting >= 0 || single ? face.file : null,
     icon: single ? face.icon : 'list',
     state: waiting >= 0 ? 'waiting' : live ? 'working' :
       states.includes('failed') ? 'failed' : states.includes('stopped') ? 'stopped' : 'done',
     elapsed: calls.reduce((sum, call) => sum + (call.took || 0), 0),
     live,
+    // At work, how far the chain has come; settled, how many of its steps failed.
+    progress: live && calls.length > 1 ? `${states.filter((state) => state === 'done').length}/${calls.length}` : null,
+    failed: states.filter((state) => state === 'failed').length,
   }
 }

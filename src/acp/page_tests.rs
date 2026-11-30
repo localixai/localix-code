@@ -24,9 +24,27 @@ fn the_script_runs_by_its_hash() {
 }
 
 #[test]
+fn the_chat_shows_pictures_it_was_given_and_fetches_none() {
+    // A tool's picture (a screenshot, an image it read) arrives as data in the update; the page
+    // may draw it, and still loads nothing from anywhere.
+    let page = page("chat");
+    assert!(page.contains("img-src data:;"));
+    assert!(!page.contains("img-src data: http") && !page.contains("img-src *"));
+    assert!(!crate::page::bundled("x", "x", "", "", "h").contains("img-src"));
+}
+
+#[test]
 fn a_frame_is_a_call_with_data_and_its_link() {
     assert_eq!(frame("closed", "null", 7), "A(\"closed\",null,7)");
-    assert!(begun(Path::new("/p"), false).contains("\"folder\":\"/p\""));
+    assert!(begun(Path::new("/p"), false, None).contains("\"folder\":\"/p\""));
+}
+
+#[test]
+fn a_link_begins_with_the_chat_its_tab_kept() {
+    let said: Value = serde_json::from_str(&begun(Path::new("/p"), false, Some("s-1"))).unwrap();
+    assert_eq!(said["kept"], "s-1");
+    let said: Value = serde_json::from_str(&begun(Path::new("/p"), false, None)).unwrap();
+    assert!(said["kept"].is_null());
 }
 
 #[test]

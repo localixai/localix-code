@@ -51,7 +51,7 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 #lead>.b svg{width:14px;height:14px}
 /* The bar: the crumbs, then the window's own buttons at the end. The crumbs give way when the
    window is narrow, and with less room still the buttons go into "»" (fit). */
-#bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;height:{{bar}}px;padding:0 8px;box-sizing:border-box}
+#bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:{{bar}}px;padding:0 8px;box-sizing:border-box}
 #lead{display:flex;align-items:center;gap:4px;min-width:0}
 /* A button fit() puts into "»" is hidden. */
 /* Back, forward and reload, bare as in Safari's toolbar. */
@@ -446,6 +446,7 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 <!--REACT_SHELL-->
 <script type="application/json" id="marks">{}</script>
 <script type="application/json" id="kinds">[]</script>
+<script type="application/json" id="commands">[]</script>
 <script>
 "use strict";
 /*STRIP_REACT*/
@@ -542,6 +543,7 @@ function S(data) {
   if (part === "docs") return void (docTabs = data.tabs, drawDocs());
   const shown = data.tabs.find((tab) => tab.key === data.shown);
   if (part === "nav") return address(shown);
+  search?.tell({ tabs: data.tabs, shown: data.shown, project: data.project, places: data.places || [] });
   const sided = data.side !== null && data.side !== undefined;
   document.documentElement.toggleAttribute("data-side", sided);
   document.documentElement.toggleAttribute("data-side-open", data.side === true);
@@ -857,6 +859,18 @@ const HINTED = { bk: "back", fw: "forward", rl: "reload", fs: "page-size", cm: "
 const KINDS = JSON.parse(document.getElementById("kinds").textContent);
 for (const kind of KINDS) GLYPHS[kind.id] = [["path", { d: kind.glyph }]];
 const kindOf = (id) => KINDS.find((kind) => kind.id === id);
+// The window's search, in the bar alone (search/mount.tsx): what it can find is told to it as the
+// strip is told it, and its pictures are the side's, drawn by the same code.
+const tabLook = (tab) => tab.agent ? agentMark(tab.agent) : tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web");
+const search = document.documentElement.dataset.part ? null : window.mountSearch(document.getElementById("sx"), {
+  post: (text) => window.ipc.postMessage(text),
+  glass: () => glass(),
+  look: (look) => look.tab ? tabLook(look.tab) : look.agent ? agentMark(look.agent) : glyph(GLYPHS[look.glyph] ? look.glyph : "plus"),
+  kinds: Object.fromEntries(KINDS.map((kind) => [kind.key, kind.id])),
+  commands: JSON.parse(document.getElementById("commands").textContent),
+});
+// The window says whether its open menu is the search (deck_render.rs).
+function SR(open) { search?.shown(open); }
 const STARTS = [
   ["new-work-session", "New Work Session", "key new work session"],
   ["new-page", "New Page", "key new page"],
@@ -872,6 +886,7 @@ function titled(node, base) {
 }
 function looked(look) {
   HINTS = (look && look.keys) || {};
+  search?.tell({ keys: HINTS });
   for (const id of Object.keys(HINTED)) {
     const node = document.getElementById(id);
     if (node) titled(node, node.dataset.base ?? node.title);
@@ -893,6 +908,8 @@ function K(what) {
   } else if (what === "projects") {
     const box = document.getElementById("pj").getBoundingClientRect();
     window.ipc.postMessage("projects " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
+  } else if (what === "search") {
+    search?.open();
   } else if (what === "size") {
     const box = document.getElementById("fs").getBoundingClientRect();
     window.ipc.postMessage("frame " + Math.round(box.left) + " " + Math.round(box.bottom + 4));
@@ -2148,6 +2165,7 @@ function blank() {
 }
 // The agents installed (agents.rs), told as they are found: their marks where no tab is left.
 function AG(agents) {
+  search?.tell({ agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) });
   if (JSON.stringify(agents) === JSON.stringify(STARTED)) return;
   STARTED = agents;
   blank();

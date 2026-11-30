@@ -132,6 +132,10 @@ pub(in super::super) enum Click {
     Key(Keyed),
     /// A coding agent's mark where no tab is left: a terminal that runs it (its id, agents.rs).
     Agent(&'static str),
+    /// The search opens over the window (its list needs the window, as the open menus do).
+    Search,
+    /// The project at this place of the strip's `places` (the search's pick) is shown.
+    Project(usize),
 }
 
 /// A drag's message after its name: how far (its first word), and whether the person let go
@@ -151,6 +155,12 @@ fn side(rest: Option<&str>) -> Option<Click> {
         Some("git") => Some(Click::SideGit),
         Some(_) => None,
     }
+}
+
+/// A menu asked for at a point of the strip, `x y`.
+fn pointed(at: &str, make: fn(u32, u32) -> Click) -> Option<Click> {
+    let (x, y) = at.split_once(' ')?;
+    Some(make(x.parse().ok()?, y.parse().ok()?))
 }
 
 /// The click on the mark of the agent `id`: only one the app knows.
@@ -173,6 +183,10 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
         ("events", None) => Some(Click::Events),
         ("events", Some("open")) => Some(Click::Listed),
         ("unmenu", None) => Some(Click::Unmenu),
+        ("search", None) => Some(Click::Search),
+        ("project", Some(at)) if at.bytes().all(|b| b.is_ascii_digit()) => {
+            at.parse().ok().map(Click::Project)
+        }
         ("clear", None) => Some(Click::Clear),
         ("event", Some(at)) => {
             let (event, action) = at.split_once(' ')?;
@@ -212,22 +226,10 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
                     .map(|width| Click::SideWidth(width, done)),
             }
         }
-        ("new", Some(at)) => {
-            let (x, y) = at.split_once(' ')?;
-            Some(Click::NewTab(x.parse().ok()?, y.parse().ok()?))
-        }
-        ("frame", Some(at)) => {
-            let (x, y) = at.split_once(' ')?;
-            Some(Click::Frame(x.parse().ok()?, y.parse().ok()?))
-        }
-        ("tabs", Some(at)) => {
-            let (x, y) = at.split_once(' ')?;
-            Some(Click::Tabs(x.parse().ok()?, y.parse().ok()?))
-        }
-        ("projects", Some(at)) => {
-            let (x, y) = at.split_once(' ')?;
-            Some(Click::Projects(x.parse().ok()?, y.parse().ok()?))
-        }
+        ("new", Some(at)) => pointed(at, Click::NewTab),
+        ("frame", Some(at)) => pointed(at, Click::Frame),
+        ("tabs", Some(at)) => pointed(at, Click::Tabs),
+        ("projects", Some(at)) => pointed(at, Click::Projects),
         ("more", Some(rest)) => {
             let mut parts = rest.split(' ');
             let x = parts.next()?.parse().ok()?;

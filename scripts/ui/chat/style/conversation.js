@@ -22,24 +22,28 @@ export default `
 .say .flowdown :not(pre)>code{font-size:12px;line-height:18px}
 .say .flowdown a{cursor:pointer}
 
-/* Thinking and a tool are one kind of disclosure row: 28 pt, the chevron leading and turning,
-   what it holds on a hairline rail under the chevron. */
-.fold>button,.tool :is(.tool-row,.chain-thought,.tool-details)>button,.tool-chain>button,.tool-face{display:flex;align-items:center;gap:6px;
-  width:100%;max-width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-2);background:none;text-align:left;
+/* Thinking and a tool are one kind of disclosure row, 24 pt: its mark leads at the text's own
+   left (the pointed-at fill reaches 8 pt past it each side), the chevron comes last and shows
+   while the row is pointed at, focused or open; what it opens starts under its name, with no line of its own. */
+.fold>button,.tool :is(.tool-row,.chain-thought)>button,.tool-line,.tool-face,.sub-row{display:flex;align-items:center;gap:6px;
+  width:calc(100% + 16px);max-width:none;height:24px;margin:0 -8px;padding:0 8px;border:0;border-radius:var(--r-2);background:none;text-align:left;
   color:var(--ink-2);font-size:13px;line-height:16px;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
-.fold>button:hover,.tool :is(.tool-row,.chain-thought,.tool-details)>button:hover,.tool-chain>button:hover{background:var(--ov-2);color:var(--fg);transition:none}
-.fold>button:active,.tool :is(.tool-row,.chain-thought,.tool-details)>button:active,.tool-chain>button:active{background:var(--ov-3)}
-.chev{flex:none;width:16px;height:16px;transition:transform 180ms var(--soft)}
+.fold>button:hover,.tool :is(.tool-row,.chain-thought)>button:hover,.tool-line:hover,.sub-row:hover{background:var(--ov-2);color:var(--fg);transition:none}
+.fold>button:active,.tool :is(.tool-row,.chain-thought)>button:active,.tool-line:active,.sub-row:active{background:var(--ov-3)}
+.tool-line>.chev,.lx-disclosure>button>.chev{flex:none;width:14px;height:14px;margin-inline-start:auto;color:var(--ink-3);opacity:0;
+  transition:transform 180ms var(--soft),opacity var(--t-out) var(--ease)}
+.lx-disclosure>button:is(:hover,:focus-visible)>.chev,.lx-disclosure[data-open]>button>.chev,.tool-line:is(:hover,:focus-visible)>.chev{opacity:1}
+:is(.lx-disclosure>button,.tool-line)>:is(.time,.count,.failed-count)+.chev{margin-inline-start:0}
 .lx-disclosure[data-open]>button>.chev{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.lx-disclosure>button>.chev{transition:none}}
 .think>button{font-style:italic}
-.think .body{margin:2px 0 6px 14px;padding:2px 0 2px 12px;border-left:.5px solid var(--line);color:var(--ink-2);font-size:13px;line-height:20px;font-style:italic;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
-.spin{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--ov-3);border-top-color:var(--fg);animation:turn .7s linear infinite}
-@keyframes turn{to{transform:rotate(360deg)}}
+.think .body{margin:2px 0 6px 6px;padding:2px 0 2px 12px;border-left:1px solid var(--line);color:var(--ink-2);font-size:13px;line-height:20px;font-style:italic;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .plan{padding:12px 14px;border:1px solid var(--surface-edge);border-radius:var(--r-4);background:var(--ov-1);font-size:13px;line-height:20px}
 .plan b{display:block;font-size:12px;line-height:15px;font-weight:600;color:var(--ink-2)}
 .plan-priority{display:inline-flex;margin-right:4px;color:var(--ink-2);vertical-align:-2px}
 .plan-priority svg{width:14px;height:14px}
 .ring{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ov-4)}
+.ring.now{box-shadow:inset 0 0 0 1.5px var(--fg)}
 /* A failed turn ends in the reading column, not in a second floating notice. */
 .end{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding-inline-start:12px;border-inline-start:.5px solid var(--line)}
 .end .line{display:inline-flex;align-items:center;gap:6px;max-width:100%;color:var(--ink-2);font-size:12px;line-height:15px;font-weight:600}

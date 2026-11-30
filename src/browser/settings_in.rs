@@ -6,6 +6,7 @@
 
 use std::sync::Mutex;
 
+use super::strip::Key;
 use super::{Arranged, Arranging};
 
 /// Settings' key.
@@ -77,7 +78,9 @@ fn put_in(tab: &mut Arranging) {
         return;
     }
     let shown = tab.tree.doc();
-    tab.tree.stack(KEY.to_string());
+    // Left of the session's chat on the right, never past it (the chat stays last).
+    let chat = |pane: &String| Key::parse(pane).is_some_and(super::session::chat);
+    tab.tree.stack_left_of(KEY.to_string(), chat);
     if let Some(shown) = shown {
         tab.tree.show(&shown);
     }

@@ -10,11 +10,11 @@ use super::{Deck, Menu, Shown};
 impl Deck {
     /// Show or close the tab `click` names; why not, when it is not there.
     pub(crate) fn act(&mut self, click: Click, shared: &Shared) -> Result<(), String> {
-        use Click::{Clear, Listed, Unmenu};
+        use Click::{Clear, Events, History, Listed, Search, Unmenu};
         let (key, closing) = match click {
             Click::Show(key) => (key, false),
             Click::Close(key) => (key, true),
-            Click::History | Click::Events | Listed | Unmenu | Click::Event(..) | Clear => {
+            History | Events | Listed | Unmenu | Click::Event(..) | Clear | Search => {
                 self.menu_click(click, shared);
                 return Ok(());
             }
@@ -40,6 +40,7 @@ impl Deck {
             | Click::NewTab(..)
             | Click::Frame(..)
             | Click::Projects(..)
+            | Click::Project(_)
             | Click::More(..)
             | Click::Tabs(..)
             | Click::Menu(..)
@@ -154,6 +155,8 @@ impl Deck {
             // Cleared: the list stays open, empty.
             Click::Clear => shared.heard("", Heard::Center(CenterDid::Cleared)),
             Click::Unmenu => self.menu = None,
+            // Opened, not toggled: the page closes it with `unmenu`.
+            Click::Search => self.menu = Some(Menu::Search),
             // Not a menu's.
             Click::Show(_)
             | Click::Close(_)
@@ -179,6 +182,7 @@ impl Deck {
             | Click::NewTab(..)
             | Click::Frame(..)
             | Click::Projects(..)
+            | Click::Project(_)
             | Click::More(..)
             | Click::Tabs(..)
             | Click::Menu(..)

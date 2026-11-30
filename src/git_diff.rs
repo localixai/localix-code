@@ -224,7 +224,10 @@ impl Kind for Diff {
         let page = crate::page::bundled(
             "git-diff",
             title,
-            include_str!("git_diff/page.css"),
+            concat!(
+                include_str!("page/diff-lines.css"),
+                include_str!("git_diff/page.css")
+            ),
             include_str!("git_diff/diff.bundle.js"),
             include_str!("git_diff/diff.sha384"),
         );

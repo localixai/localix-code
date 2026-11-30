@@ -155,27 +155,22 @@ fn sides(db: &Connection, tree: Tree) -> Result<(Option<Tree>, Option<Tree>, f64
 const CENTRE: f64 = 0.62;
 
 impl Desk {
-    /// A new work session starts with its own shell and its companion beside it (the chat),
-    /// when a kind is one.
+    /// A new work session is its chat alone, when a kind is the session's companion; a
+    /// terminal joins it when the person asks for one. With no such kind it is a shell.
     pub(in crate::desk) fn work_session(&self, call: &Call, group: &str) -> Result<(), String> {
         let call = Call {
             from: None,
             ..*call
         };
-        let shell = self.terminal_in(&call, group, ("", "", ""), (None, true))?;
         let companion = (self.made.kinds.iter()).find(|kind| kind.companion());
-        if let Some(chat) = companion.map(|kind| kind.about()) {
-            self.made(
-                &Call {
-                    from: Some(&shell),
-                    ..call
-                },
-                chat,
-                &serde_json::json!({}),
-            )
-            .map_err(|failure| failure.message().to_string())?;
-        }
-        Ok(())
+        let Some(chat) = companion.map(|kind| kind.about()) else {
+            return self
+                .terminal_in(&call, group, ("", "", ""), (None, true))
+                .map(drop);
+        };
+        self.made_with(&call, chat, &serde_json::json!({}), true)
+            .map(drop)
+            .map_err(|failure| failure.message().to_string())
     }
 
     /// The person named the work session pane `key` is in (empty: by its number again), kept

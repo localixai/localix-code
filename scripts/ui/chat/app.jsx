@@ -9,6 +9,10 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalSt
 import { ChatActions, historyMenu } from './history'
 import { Conversation } from './conversation'
 import { Composer } from './composer'
+import { Subagents, SubagentTrail, useLaunches } from './subagent-view'
+import { BackgroundStrip } from './background-strip'
+import { workOf } from './background'
+import { ActivitySteps, ActivityTrail, chainOf } from './activity-view'
 import { PanelHost } from './panel'
 import { activeAgent, placeOptions } from './settings'
 import { footFace } from './model-face'
@@ -19,6 +23,7 @@ import { DropLine, useDrop } from './drop'
 import { editorRef, refFace } from './prompt-blocks'
 import { reviewRequest, startItems } from './start-items'
 import { sourceRef } from './sources'
+import { Terminals } from './tool-content'
 
 export function Chat({ chat, bridge }) {
   const state = useSyncExternalStore(chat.subscribe, chat.snapshot)
@@ -63,6 +68,16 @@ export function Chat({ chat, bridge }) {
     if (id === 'commands') chat.fill({ mark: '/' })
     if (id === 'history') history(anchor)
   }, [chat, history])
+  const viewing = state.viewing && state.subs[state.viewing] ? state.viewing : null
+  const launches = useLaunches(state.entries, state.subs)
+  const subagents = useMemo(() => ({ subs: state.subs, launches, view: chat.view, busy: state.busy,
+    openActivity: chat.openActivity }), [state.subs, launches, chat, state.busy])
+  const shown = viewing ? state.subs[viewing].entries : state.entries
+  const work = useMemo(() => workOf({ session: state.session, states: state.states, subs: state.subs, launches,
+    entries: state.entries, busy: state.busy }), [state.session, state.states, state.subs, launches, state.entries, state.busy])
+  const activity = state.activity ? chainOf(shown, state.activity) : null
+  const askedIds = useMemo(() => new Set(state.asks.map((ask) => ask.toolCall?.toolCallId)), [state.asks])
+  const closeActivity = useCallback(() => chat.openActivity(null), [chat])
   const quiet = state.typed || state.refs.length > 0
   const start = useMemo(() => ({ items, quiet, run }), [items, quiet, run])
   return <PanelHost thread={state.thread} content={(kind, close) => {
@@ -73,15 +88,21 @@ export function Chat({ chat, bridge }) {
   }}>
     <ChatStyle />
     <ChatActions disabled={!state.linked || state.busy || state.switching || state.configuring}
-      fresh={chat.fresh} history={history} />
-    <Conversation entries={state.entries} busy={state.busy} linked={state.linked} switching={state.switching}
+      fresh={chat.fresh} history={history} lead={activity
+        ? <ActivityTrail chain={activity} running={state.busy} askedIds={askedIds} close={closeActivity} />
+        : viewing && <SubagentTrail subs={state.subs} viewing={viewing} launches={launches} busy={state.busy}
+          view={chat.view} stop={chat.stopSubagent} />} />
+    <Subagents.Provider value={subagents}><Terminals.Provider value={chat.terminals}>
+    {activity ? <ActivitySteps chain={activity} running={state.busy} askedIds={askedIds} /> :
+    <Conversation entries={shown} busy={state.busy} linked={state.linked} switching={state.switching}
       status={state.status} asks={state.asks} thread={state.thread} started={state.started}
-      retry={chat.retry} openLink={bridge.openLink} paths={paths} start={start} />
+      retry={chat.retry} openLink={bridge.openLink} paths={paths} start={viewing ? null : start} />}
+    </Terminals.Provider></Subagents.Provider>
     <Composer chat={chat} bridge={bridge} face={face} models={models} usage={usage} asks={state.asks}
       status={state.status} toast={state.toast} commands={state.commands} linked={state.linked}
       switching={state.switching} busy={state.busy} stopping={state.stopping} configuring={state.configuring}
       focus={state.focus} fresh={!state.session || state.unsent} queue={state.queue} paused={state.paused}
-      context={context} />
+      context={context} above={<BackgroundStrip rows={work} view={chat.view} openActivity={chat.openActivity} stop={chat.stopSubagent} />} />
     <DropLine over={over} />
   </PanelHost>
 }

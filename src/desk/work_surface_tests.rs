@@ -47,21 +47,17 @@ fn a_terminal_and_an_agent_added_from_the_sessions_chat_join_that_session() {
     let group = crate::projects::key(call.project.id);
     desk.person_does(&call, &group, &Asked::WorkSession)
         .unwrap();
-    let session = tab_of(&desk, "t1");
-    assert_eq!(
-        keys(&desk),
-        ["c1", "t1"],
-        "a session is a shell and its chat"
-    );
-    // The person is in the chat, on the session's right, as they are after talking to it.
+    let session = tab_of(&desk, "c1");
+    assert_eq!(keys(&desk), ["c1"], "a new session is its chat alone");
+    // The person is in the chat, as they are after talking to it.
     let chat = crate::lock(&desk.ledger)["c1"].0;
     desk.show_pane(chat).unwrap();
     desk.person_does(&call, &group, &Asked::WorkAgent("sleep 30"))
         .unwrap();
     desk.person_does(&call, &group, &Asked::Terminal(None))
         .unwrap();
-    assert_eq!(keys(&desk), ["c1", "t1", "t2", "t3"]);
-    for key in ["t2", "t3"] {
+    assert_eq!(keys(&desk), ["c1", "t1", "t2"]);
+    for key in ["t1", "t2"] {
         assert_eq!(
             tab_of(&desk, key).id,
             session.id,
@@ -86,14 +82,18 @@ fn what_is_added_joins_the_session_in_sight_not_the_last_one_made() {
         .unwrap();
     desk.person_does(&call, &group, &Asked::WorkSession)
         .unwrap();
-    assert_eq!(keys(&desk), ["c1", "c2", "t1", "t2"]);
-    let (first, second) = (tab_of(&desk, "t1").id, tab_of(&desk, "t2").id);
+    assert_eq!(
+        keys(&desk),
+        ["c1", "c2"],
+        "each session is a chat of its own"
+    );
+    let (first, second) = (tab_of(&desk, "c1").id, tab_of(&desk, "c2").id);
     assert_ne!(first, second);
-    // Back in the first session, by its shell, then by its chat: each addition stays there.
+    // Back in the first session, by its chat, then by a terminal added there: each addition stays.
     for (seen, added, asked) in [
-        ("t1", "t3", Asked::WorkAgent("sleep 30")),
-        ("c1", "t4", Asked::Terminal(None)),
-        ("c1", "t5", Asked::WorkAgent("sleep 30")),
+        ("c1", "t1", Asked::WorkAgent("sleep 30")),
+        ("t1", "t2", Asked::Terminal(None)),
+        ("c1", "t3", Asked::WorkAgent("sleep 30")),
     ] {
         let row = crate::lock(&desk.ledger)[seen].0;
         desk.show_pane(row).unwrap();
@@ -101,8 +101,8 @@ fn what_is_added_joins_the_session_in_sight_not_the_last_one_made() {
         assert_eq!(tab_of(&desk, added).id, first, "{added}, added from {seen}");
     }
     assert_eq!(
-        tab_of(&desk, "t2").tree.panes().len(),
-        2,
+        tab_of(&desk, "c2").tree.panes().len(),
+        1,
         "the second session is as it was"
     );
     desk.shutdown();

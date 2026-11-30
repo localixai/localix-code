@@ -8,6 +8,7 @@ export function Strip() {
     <div id="lead">
     <nav id="cr" aria-label="Project and work session"></nav>
     </div>
+    <div id="sx"></div>
     <div id="end">
     <div className="grp">
       <button type="button" className="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button>

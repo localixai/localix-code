@@ -27,10 +27,33 @@ pub fn bundled(
     script: &str,
     sha384: &str,
 ) -> String {
+    bundled_with(root, title, styles, script, sha384, "")
+}
+
+/// A bundle that may also draw pictures it holds as data (`img-src data:`), such as a tool's
+/// screenshot in the chat; it still loads nothing from anywhere.
+pub fn bundled_with_pictures(
+    root: &'static str,
+    title: &str,
+    styles: &str,
+    script: &str,
+    sha384: &str,
+) -> String {
+    bundled_with(root, title, styles, script, sha384, "img-src data:; ")
+}
+
+fn bundled_with(
+    root: &'static str,
+    title: &str,
+    styles: &str,
+    script: &str,
+    sha384: &str,
+    more: &str,
+) -> String {
     let title = escaped(title);
     format!(
         "<!doctype html><html><head><meta charset=\"utf-8\">\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
+         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; {more}\
          style-src 'unsafe-inline'; script-src 'sha384-{sha384}'\">\
          <title>{title}</title><style>{styles}</style></head>\
          <body><div id=\"{root}\"></div><script>{script}</script></body></html>"

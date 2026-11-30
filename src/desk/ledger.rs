@@ -9,6 +9,8 @@ use super::beside::Beside;
 use super::{Call, Desk};
 use crate::layout::geometry::Side;
 
+#[path = "kept.rs"]
+mod kept;
 #[path = "titles.rs"]
 mod titles;
 use crate::browser::Went;
@@ -51,10 +53,11 @@ impl Desk {
         // Every pane is of a work session. A document joins the one it is asked from; so does
         // what an agent opens from its terminal, and what the person opens but a new session
         // (into the one they look at). What goes beside a pane is in that pane's tab, and an
-        // agent's terminal from outside the window starts a session of its own.
+        // agent's terminal from outside the window starts a session of its own, as does what
+        // the person asked for as a new session (`work`), a document too (a session's chat).
         let doc = self.document(kind);
         let joins =
-            facts.split.is_none() && (doc || call.from.is_some() || (call.person && !facts.work));
+            facts.split.is_none() && (call.from.is_some() || (!facts.work && (doc || call.person)));
         let anchor = joins
             .then(|| self.anchor_of(call))
             .flatten()
@@ -306,46 +309,6 @@ impl Desk {
         });
         if let Err(why) = news {
             log::warn!("what tab {key} showed is not in the ledger: {why}");
-        }
-    }
-
-    /// Terminal `key`'s screen kept, for when it is restored.
-    fn keep_screen(&self, key: &str) {
-        let row = crate::lock(&self.ledger).get(key).map(|(row, _)| *row);
-        if let (Some(row), Some(session)) = (row, self.session_of(key)) {
-            self.keep_screen_of(key, row, &session);
-        }
-    }
-
-    /// The session of terminal `key`, while it has one.
-    pub(super) fn session_of(&self, key: &str) -> Option<std::sync::Arc<crate::terminal::Session>> {
-        let id = key
-            .strip_prefix('t')
-            .and_then(|id| id.parse::<u32>().ok())?;
-        crate::lock(&self.sessions).get(&id).cloned()
-    }
-
-    /// Terminal `key`'s screen, as `session` shows it now, kept in row `row`, and the folder its
-    /// shell is in now: where it opens again.
-    fn keep_screen_of(&self, key: &str, row: Row, session: &crate::terminal::Session) {
-        // Masked: a secret a call typed in is on the screen as typed, and no value outlives the run.
-        let (text, now) = (self.vault.mask(&session.text()), crate::board::now());
-        let folder = session.folder();
-        let kept = (self.feed.store()).write(|tx| {
-            ledger::keep_screen(tx, row, &text, now)?;
-            folder.map_or(Ok(()), |folder| ledger::moved(tx, row, None, &folder))
-        });
-        if let Err(why) = kept {
-            log::warn!("terminal {key}'s screen was not kept: {why}");
-        }
-    }
-
-    /// Every open terminal's screen kept: the app quits, and opens them again next time.
-    pub(super) fn keep_screens(&self) {
-        let keys: Vec<String> = crate::lock(&self.ledger).keys().cloned().collect();
-        for key in keys {
-            self.flush_title(&key);
-            self.keep_screen(&key);
         }
     }
 

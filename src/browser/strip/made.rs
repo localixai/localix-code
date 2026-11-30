@@ -33,6 +33,20 @@ pub(super) fn key(id: u32) -> String {
     }
 }
 
+/// The commands the window's search offers: every shortcut but the one that stands for eight
+/// (a tab by its place), each with what it does as the strip says it. Data, never script.
+pub(super) fn commands() -> String {
+    let commands: Vec<_> = (crate::browser::shortcuts::every().into_iter())
+        .filter(|shortcut| shortcut.id != "tab-place")
+        .map(|shortcut| {
+            json!({"id": shortcut.id, "title": shortcut.title, "group": shortcut.group,
+                "does": shortcut.does})
+        })
+        .collect();
+    let commands = serde_json::Value::Array(commands).to_string();
+    format!("id=\"commands\">{}<", commands.replace('<', "\\u003c"))
+}
+
 /// The kinds that draw themselves, in the place the page reads them from: data, never script.
 pub(super) fn kinds() -> String {
     let kinds: Vec<_> = (crate::kind::abouts().into_iter())
@@ -44,3 +58,7 @@ pub(super) fn kinds() -> String {
     let kinds = serde_json::Value::Array(kinds).to_string();
     format!("id=\"kinds\">{}<", kinds.replace('<', "\\u003c"))
 }
+
+#[cfg(test)]
+#[path = "search_tests.rs"]
+mod search_tests;

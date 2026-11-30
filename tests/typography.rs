@@ -10,7 +10,8 @@ mod scale {
     /// The sizes of the scale, in points (the line each takes is in the table of docs/ui.md).
     const SIZES: [u32; 6] = [10, 11, 12, 13, 15, 22];
 
-    const PAGES: [&str; 10] = [
+    const PAGES: [&str; 11] = [
+        "src/page/diff-lines.css",
         "src/browser/frame.css",
         "src/browser/tree.css",
         "src/browser/strip.html",

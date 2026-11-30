@@ -70,6 +70,13 @@ pub trait Tab: Send + Sync {
     fn shows(&self) -> Option<&str> {
         None
     }
+    /// It shows `shown` now, of its own (a chat: its session), none when nothing yet: kept with
+    /// its pane, so it opens again on it after a restart (`kept`).
+    fn keep(&self, _shown: Option<&str>) {}
+    /// What it showed as it opened again after a restart, or as `keep` last said this run.
+    fn kept(&self) -> Option<String> {
+        None
+    }
     /// The file or folder at `path` moved to the system's Trash, never deleted.
     fn trash(&self, path: &std::path::Path) -> Result<(), String> {
         Err(format!(
@@ -237,6 +244,15 @@ pub fn lettered(letter: char) -> Option<(usize, Arc<dyn Kind>)> {
 /// What each kind says of itself.
 pub fn abouts() -> Vec<&'static About> {
     all().iter().map(|kind| kind.about()).collect()
+}
+
+/// The kinds a person opens a tab of from the Create menu, in their order: not the companion
+/// (the chat has its own line there) and not a comparison (the side's Git view opens one).
+pub fn opened_from_create() -> Vec<&'static About> {
+    (all().into_iter())
+        .filter(|kind| !kind.companion() && !kind.compares())
+        .map(|kind| kind.about())
+        .collect()
 }
 
 /// What the kind whose tab is a session's companion ([`Kind::companion`]) says of itself.

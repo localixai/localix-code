@@ -88,6 +88,8 @@ pub(super) enum Menu {
     History,
     /// The Event Center.
     Events,
+    /// The window's search, under the bar.
+    Search,
 }
 
 pub(super) struct Deck {
