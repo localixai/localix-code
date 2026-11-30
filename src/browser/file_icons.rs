@@ -221,7 +221,7 @@ const KINDS: &[(&[&str], &str)] = &[
 ];
 
 /// The name of the picture of the file called `name`.
-pub(super) fn of(name: &str) -> &'static str {
+pub(crate) fn of(name: &str) -> &'static str {
     let lower = name.to_lowercase();
     if let Some((_, icon)) = NAMES.iter().find(|(whole, _)| *whole == lower) {
         return icon;
@@ -237,6 +237,13 @@ pub(super) fn of(name: &str) -> &'static str {
         .map_or(PLAIN, |(_, icon)| icon)
 }
 
+/// The picture named `name` (one [`of`] gives), as its whole SVG text: a page parses it as data.
+pub(crate) fn drawing(name: &str) -> Option<&'static str> {
+    (ICONS.iter())
+        .find(|(known, _)| *known == name)
+        .map(|(_, svg)| svg.trim())
+}
+
 /// The call that gives the side every picture, each drawing whole as text: the page reads one
 /// as a drawing the first time a row names it, and none of them as script.
 pub(super) fn script() -> &'static str {
@@ -246,6 +253,34 @@ pub(super) fn script() -> &'static str {
             .map(|(name, svg)| ((*name).to_string(), svg.trim().into()))
             .collect();
         format!("FI({})", serde_json::Value::Object(pictures))
+    })
+}
+
+/// Every picture and how a file is told to have one, as one JSON table a page looks a name up
+/// in: `file` and `folder` (and `folderOpen`) the pictures of a plain file and a folder; `names`
+/// whole names, `starts` how a name begins and `exts` extensions, each in lower case to a
+/// picture's key; `svgs` each picture's whole SVG, to be parsed as data. A page finds a file's
+/// picture as [`of`] does: its whole name, then the longest start it has, then its longest
+/// extension (none for a name that is all extension, `.zshrc`), then `file`.
+pub(crate) fn table() -> &'static str {
+    static TABLE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let map = |pairs: &mut dyn Iterator<Item = (&str, &str)>| {
+            (pairs.map(|(key, icon)| (key.to_string(), serde_json::Value::from(icon))))
+                .collect::<serde_json::Map<_, _>>()
+        };
+        let exts = &mut (KINDS.iter())
+            .flat_map(|(kinds, icon)| kinds.iter().map(move |kind| (*kind, *icon)));
+        serde_json::json!({
+            "file": PLAIN,
+            "folder": "folder",
+            "folderOpen": "folder-open",
+            "names": map(&mut NAMES.iter().copied()),
+            "starts": map(&mut STARTS.iter().copied()),
+            "exts": map(exts),
+            "svgs": map(&mut ICONS.iter().map(|(name, svg)| (*name, svg.trim()))),
+        })
+        .to_string()
     })
 }
 

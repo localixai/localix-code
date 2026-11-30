@@ -22,7 +22,7 @@ pub(super) fn of_this_app() -> Result<PathBuf, String> {
     match place.parent().is_some_and(writable) {
         true => Ok(place),
         false => Err(format!(
-            "Localix Terminal cannot replace itself in {}: you may not write there.",
+            "Localix Code cannot replace itself in {}: you may not write there.",
             place.parent().unwrap_or(&place).display()
         )),
     }
@@ -36,7 +36,7 @@ fn installed() -> Result<PathBuf, String> {
     let app = crate::bundle::app().ok_or(NOT_A_RELEASE)?;
     if !crate::bundle::in_place() {
         return Err(
-            "Move Localix Terminal to Applications first: it runs from a place that does not last."
+            "Move Localix Code to Applications first: it runs from a place that does not last."
                 .into(),
         );
     }
@@ -54,7 +54,7 @@ fn installed() -> Result<PathBuf, String> {
     let data = data
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
-    let installed = data.map(|data| data.join("llxterm/llxterm"));
+    let installed = data.map(|data| data.join("llxcode/llxcode"));
     match installed.and_then(|installed| std::fs::canonicalize(installed).ok()) {
         Some(installed) if installed == exe => Ok(exe),
         _ => Err(NOT_A_RELEASE.into()),
@@ -85,7 +85,7 @@ impl Again {
         };
         let script = format!(r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; {open}"#);
         Command::new("/bin/sh")
-            .args(["-c", &script, "llxterm-update"])
+            .args(["-c", &script, "llxcode-update"])
             .arg(std::process::id().to_string())
             .arg(&self.old)
             .arg(&self.place)
@@ -95,6 +95,6 @@ impl Again {
             .process_group(0)
             .spawn()
             .map(|_| ())
-            .map_err(|why| format!("Localix Terminal was updated; open it again ({why})."))
+            .map_err(|why| format!("Localix Code was updated; open it again ({why})."))
     }
 }

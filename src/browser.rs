@@ -88,6 +88,7 @@ pub use agents::{
     runs as agent_runs, started_on as agent_started_on,
 };
 pub use capture::{Clip, Shot};
+pub(crate) use file_icons::{drawing as file_drawing, of as file_picture, table as file_table};
 pub use guard::{drawn, loadable};
 pub use host::{
     Answers, Arranged, Arranging, Asked, Browser, CenterDid, Confirm, Drawn, Dressing, Heard,
@@ -95,7 +96,7 @@ pub use host::{
 };
 pub use notices::{Armed, Notice};
 pub use page::Page;
-pub use panel::{Loaded, Panel};
+pub use panel::{Dropped, Loaded, Panel};
 pub use platform::trash;
 pub use strip::HOME;
 pub use strip::{BOARD, FILE, Working, made};

@@ -12,11 +12,11 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{
+use llxcode::browser::{
     Browser, CarrySeen, PaneSeen, Panel, Pointing, TermAnswer, TermProbe, TermSeen,
 };
-use llxterm::surface::Surface;
-use llxterm::terminal::Session;
+use llxcode::surface::Surface;
+use llxcode::terminal::Session;
 
 use super::terminal_view::seen_in;
 

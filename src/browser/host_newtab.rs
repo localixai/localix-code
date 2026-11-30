@@ -47,6 +47,7 @@ impl On<'_> {
             Entry::Sub {
                 label: "Agent Terminals".into(),
                 items: agents,
+                marked: false,
             },
         ];
         let asked = match open.pick(at, &entries) {
@@ -64,9 +65,9 @@ impl On<'_> {
 
     /// Enter the conversation already in this session, or start its first chat pane.
     pub(super) fn open_chat(&mut self) {
-        if crate::kind::named("chat").is_none() {
+        let Some(companion) = crate::kind::companion() else {
             return;
-        }
+        };
         let Some(open) = self.deck.as_ref() else {
             return;
         };
@@ -81,7 +82,7 @@ impl On<'_> {
                 .filter_map(|key| Key::parse(key))
                 .find(|key| session::chat(*key))
         }) else {
-            return self.ask(Asked::Kind("chat"));
+            return self.ask(Asked::Kind(companion.id));
         };
         if open.shown_key() != Some(chat) && open.zoomed() == Some(true) {
             self.zoom();

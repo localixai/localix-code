@@ -166,17 +166,11 @@ const SHORTCUTS: &[Shortcut] = &[
     at(
         "settings",
         "Settings…",
-        "Localix Terminal",
+        "Localix Code",
         "cmd+,",
         "key settings",
     ),
-    at(
-        "quit",
-        "Quit Localix Terminal",
-        "Localix Terminal",
-        "cmd+q",
-        "quit",
-    ),
+    at("quit", "Quit Localix Code", "Localix Code", "cmd+q", "quit"),
 ];
 
 /// Every shortcut there is: the catalog's, after the board's the command of each kind that draws

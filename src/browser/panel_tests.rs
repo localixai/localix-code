@@ -212,3 +212,18 @@ fn a_command_that_ended_is_news_only_when_it_ran_long_and_the_person_was_not_loo
     // Exactly the setting is long enough.
     assert!(news(None, 3, Duration::from_secs(30), after, true));
 }
+
+#[test]
+fn files_let_go_over_a_page_are_said_by_path_but_the_pictures_it_reads_itself() {
+    let dir = std::env::temp_dir().join(format!("llxcode-dropped-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("shots.png")).unwrap();
+    for name in ["a.PNG", "b.webp", "c.rs", "d.svg"] {
+        std::fs::write(dir.join(name), "").unwrap();
+    }
+    let given =
+        ["a.PNG", "b.webp", "c.rs", "d.svg", "shots.png", "gone.jpg"].map(|name| dir.join(name));
+    // A folder named like a picture is a folder, and a picture that is not there is no file.
+    let said = ["c.rs", "d.svg", "shots.png", "gone.jpg"].map(|name| dir.join(name));
+    assert_eq!(dropped_paths(given.to_vec()), said.to_vec());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

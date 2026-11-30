@@ -1,68 +1,173 @@
-//! Sidebar modes are real tabs, and the Git view never reads a checkout before it is opened.
+//! Sidebar modes are real tabs; the Git view reads when seen, keeps one Tab stop in its tree, and posts what the person asks.
 import { expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
 
-test('sidebar tabs preserve focus, and Git ignores replies for another project', async () => {
+const entry = (path, status, extra = {}) =>
+  ({ path, from: null, status, picture: 'rust', added: 2, removed: 1, ...extra })
+const state = (seq, extra = {}) => ({
+  seq, repo: 'ok', branch: 'feature/x', head: 'abc1234', detached: false, upstream: 'origin/feature/x',
+  ahead: 1, behind: 0, remote: true, operation: null, lastCommit: { summary: 'Last', pushed: true },
+  branches: [{ name: 'main', current: false }, { name: 'feature/x', current: true }],
+  conflicts: [], staged: [entry('src/ui/a.rs', 'M')], changes: [entry('src/ui/a.rs', 'M'), entry('notes.md', 'U')],
+  more: 0, busy: null, error: null, ...extra,
+})
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+async function page() {
   const window = new Window({ settings: { disableJavaScriptEvaluation: false } })
+  const asset = (name) => Bun.file(new URL(`../../../src/browser/${name}`, import.meta.url)).text()
+  const [bundle, html, sheet] = await Promise.all([asset('strip.bundle.js'), asset('strip.html'), asset('tree.css')])
+  const posted = []
+  window.ipc = { postMessage: (text) => posted.push(text) }
+  window.eval(bundle)
+  const { document } = window
+  const style = document.createElement('style')
+  style.textContent = html.split('<style>')[1].split('</style>')[0] + sheet
+  document.head.append(style)
+  // A key, then a turn for what React schedules after it.
+  const press = async (node, key, more = {}) => {
+    node.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, ...more }))
+    await settle()
+  }
+  return { window, document, posted, press }
+}
+
+test('sidebar tabs keep one keyboard stop, and Git reads only once it is seen', async () => {
+  const { window, document, posted, press } = await page()
   try {
-    const asset = (name) => Bun.file(new URL(`../../../src/browser/${name}`, import.meta.url)).text()
-    const [bundle, page] = await Promise.all([asset('strip.bundle.js'), asset('strip.html')])
-    window.eval(bundle)
-    const { document } = window
-    const style = document.createElement('style')
-    style.textContent = page.split('<style>')[1].split('</style>')[0]
-    document.head.append(style)
     const tabs = document.createElement('div')
-    tabs.id = 'side-views'
     const body = document.createElement('div')
     document.body.append(tabs, body)
-    let reads = 0
-    const opened = []
-    const git = window.mountGit(body, () => reads++, (path) => opened.push(path), (name) => `#fi-${name}`)
-    git.project('a')
-    expect(reads).toBe(0)
-    const choose = (view) => {
-      show(view)
-      git.visible(view === 'git')
-    }
-    const show = window.mountSidebarViews(tabs, choose)
+    const git = window.mountGit(body, (name) => `#fi-${name}`)
+    const show = window.mountSidebarViews(tabs, (view) => { show(view); git.visible(view === 'git') })
     const [sessions, files, checkout] = tabs.querySelectorAll('[role=tab]')
     expect(window.getComputedStyle(sessions.querySelector('span')).cursor).toBe('default')
-    expect(window.getComputedStyle(sessions.querySelector('span')).userSelect).toBe('none')
     expect([sessions.tabIndex, files.tabIndex, checkout.tabIndex]).toEqual([0, -1, -1])
+    expect(posted).toEqual([])
     sessions.focus()
-    const press = (node, key) => node.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }))
-    press(sessions, 'ArrowRight')
+    await press(sessions, 'ArrowRight')
     expect(document.activeElement).toBe(files)
-    expect(files.getAttribute('aria-selected')).toBe('true')
-    press(files, 'End')
+    await press(files, 'End')
     expect(document.activeElement).toBe(checkout)
-    expect(reads).toBe(1)
-    git.tell('somewhere-else', { branch: 'wrong', changed: 0, entries: [] })
-    expect(body.textContent).toContain('Reading Git Status')
-    git.tell('a', { branch: 'main', changed: 1, entries: [{ path: 'src/ui/<img>', code: 'M', picture: 'file' }] })
-    expect(body.textContent).toContain('<img>')
-    expect(body.querySelector('img')).toBeNull()
-    expect(body.querySelector('ul').getAttribute('aria-label')).toBe('1 changed entry')
-    const folder = body.querySelector('.git-folder')
-    expect(folder.textContent).toBe('src/ui')
-    expect(folder.querySelector('use').getAttribute('href')).toBe('#fi-folder-open')
-    folder.click()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(folder.getAttribute('aria-expanded')).toBe('false')
-    expect(folder.querySelector('use').getAttribute('href')).toBe('#fi-folder')
-    expect(body.textContent).not.toContain('<img>')
-    folder.click()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    const changed = body.querySelector('.git-file')
-    expect(changed.getAttribute('aria-label')).toContain('Modified')
-    expect(changed.querySelector('use').getAttribute('href')).toBe('#fi-file')
-    changed.click()
-    expect(opened).toEqual(['src/ui/<img>'])
-    press(checkout, 'Home')
+    expect(posted).toEqual(['git refresh'])
+    // Until the first read answers the panel is empty: no line that would flicker away.
+    expect(body.textContent).toBe('')
+    // Any reply ends the first read, whatever project it is of.
+    git.tell('a', null)
+    expect(body.querySelector('.empty')?.textContent).toBe('No Project Open')
+    git.tell('a', state(1, { repo: 'none' }))
+    expect(body.querySelector('.empty')?.textContent).toBe('No Git Repository')
+    body.querySelector('.git-init').click()
+    expect(posted.at(-1)).toBe('git do {"op":"init"}')
+    await press(checkout, 'Home')
     expect(document.activeElement).toBe(sessions)
-    expect(sessions.getAttribute('aria-selected')).toBe('true')
-    expect(reads).toBe(1)
+    expect(posted.at(-1)).toBe('git hidden')
+  } finally {
+    await window.happyDOM.close()
+  }
+})
+
+test('the changes are one tree with one Tab stop, grouped, with keys that post the operations', async () => {
+  const { window, document, posted, press } = await page()
+  try {
+    const body = document.createElement('div')
+    document.body.append(body)
+    const git = window.mountGit(body, (name) => `#fi-${name}`)
+    git.visible(true)
+    git.tell('p', state(5))
+    const tree = body.querySelector('[role=tree]')
+    expect(tree.tabIndex).toBe(0)
+    expect([...body.querySelectorAll('[tabindex="0"]')]).toEqual([tree])
+    const items = () => [...tree.querySelectorAll('[role=treeitem]')]
+    expect(items().map((row) => [row.getAttribute('aria-level'), row.getAttribute('aria-label')])).toEqual([
+      ['1', 'Staged Changes, 1 file'],
+      ['2', 'src/ui, folder, 1 file, staged'],
+      ['3', 'src/ui/a.rs, Modified, staged'],
+      ['1', 'Changes, 2 files'],
+      ['2', 'src/ui, folder, 1 file, not staged'],
+      ['3', 'src/ui/a.rs, Modified, not staged'],
+      ['2', 'notes.md, Untracked, not staged'],
+    ])
+    expect(items().every((row) => [...row.querySelectorAll('button')].every((button) => button.tabIndex === -1))).toBe(true)
+    tree.focus()
+    await settle()
+    const picked = () => document.getElementById(tree.getAttribute('aria-activedescendant'))
+    expect(picked().getAttribute('aria-label')).toBe('Staged Changes, 1 file')
+    await press(tree, 'End')
+    expect(picked().getAttribute('aria-label')).toBe('notes.md, Untracked, not staged')
+    await press(tree, ' ')
+    expect(posted.at(-1)).toBe('git do {"op":"stage","paths":["notes.md"]}')
+    await press(tree, 'Backspace')
+    expect(posted.at(-1)).toBe('git do {"op":"stage","paths":["notes.md"]}')
+    // An operation unanswered keeps the others off; the next state, whatever it holds, ends it.
+    git.tell('p', state(6))
+    await press(tree, 'Backspace')
+    expect(posted.at(-1)).toBe('git do {"op":"discard","paths":["notes.md"]}')
+    git.tell('p', state(7))
+    await press(tree, 'ArrowUp')
+    await press(tree, 'ArrowUp')
+    expect(picked().getAttribute('aria-label')).toBe('src/ui, folder, 1 file, not staged')
+    await press(tree, 'ArrowLeft')
+    expect(picked().getAttribute('aria-expanded')).toBe('false')
+    expect(items()).toHaveLength(6)
+    await press(tree, 'ArrowRight')
+    await press(tree, 'ArrowRight')
+    expect(picked().getAttribute('aria-label')).toBe('src/ui/a.rs, Modified, not staged')
+    await press(tree, 'Enter')
+    expect(posted.at(-1)).toBe('git diff "src/ui/a.rs"')
+    await press(tree, 'ArrowLeft')
+    expect(picked().getAttribute('aria-label')).toBe('src/ui, folder, 1 file, not staged')
+    await press(tree, 'Home')
+    git.tell('p', state(8))
+    await press(tree, ' ')
+    expect(posted.at(-1)).toBe('git do {"op":"unstage-all"}')
+    // A state older than the one shown is dropped; the pick and the folds stay across states.
+    git.tell('p', state(4, { staged: [], changes: [] }))
+    expect(items()).toHaveLength(7)
+    git.tell('p', state(9, { staged: [] }))
+    expect(items().map((row) => row.getAttribute('aria-level'))).toEqual(['1', '2', '3', '2'])
+    expect(picked().getAttribute('aria-label')).toBe('Changes, 2 files')
+  } finally {
+    await window.happyDOM.close()
+  }
+})
+
+test('the message commits with the keyboard, empties after HEAD moves, and the menus are the system\'s', async () => {
+  const { window, document, posted, press } = await page()
+  try {
+    const body = document.createElement('div')
+    document.body.append(body)
+    const git = window.mountGit(body, () => null)
+    git.visible(true)
+    git.tell('p', state(1))
+    const field = body.querySelector('textarea')
+    const button = body.querySelector('.git-commit')
+    expect(field.getAttribute('placeholder')).toBe('Message (⌘↩ to commit on "feature/x")')
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('title')).toBe('Write a message to commit')
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
+    setter.call(field, 'Fix the thing')
+    field.dispatchEvent(new window.Event('input', { bubbles: true }))
+    expect(button.disabled).toBe(false)
+    expect(button.className).toContain('go')
+    await press(field, 'Enter', { metaKey: true })
+    expect(posted.at(-1)).toBe('git do {"op":"commit","message":"Fix the thing","amend":false,"tracked":false}')
+    git.tell('p', state(2, { busy: 'commit' }))
+    expect(button.textContent).toBe('Committing…')
+    git.tell('p', state(3, { head: 'def5678', staged: [] }))
+    await settle()
+    expect(field.value).toBe('')
+    expect(button.textContent).toBe('Commit Tracked')
+    git.tell('p', state(4, { staged: [], changes: [entry('new.md', 'U')] }))
+    expect(button.getAttribute('title')).toBe('Nothing to commit')
+    body.querySelector('.git-branch').click()
+    const [x, y, ...items] = posted.at(-1).slice(2).split(' ')
+    expect(posted.at(-1).startsWith('m ')).toBe(true)
+    expect(JSON.parse(items.join(' ')).map((item) => item.label ?? '-')).toEqual(['main', 'feature/x', '-', 'New Branch…'])
+    window.chosen(0)
+    expect(posted.at(-1)).toBe('git do {"op":"checkout","branch":"main"}')
+    expect([x, y].every((n) => !Number.isNaN(Number(n)))).toBe(true)
   } finally {
     await window.happyDOM.close()
   }

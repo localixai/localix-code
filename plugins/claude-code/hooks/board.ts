@@ -73,11 +73,11 @@ export async function leftOver($: Api, file: string | undefined, worker: string 
 }
 
 /** The plugin's worker, as a spawn names it. */
-export const WORKER = 'llxterm:worker'
+export const WORKER = 'llxcode:worker'
 /** A worker's name on the board as its task gives it: `your name on the board: cart-button`. */
 export const NAMED = /your name on the board:\s*`?([A-Za-z0-9._-]+)/i
-/** A call of the desk on the board's tab, in a shell command: `llxterm window '{… "tab": "b1" …}'`. */
-export const ON_BOARD = /\bllxterm\s+window\b[\s\S]*"tab"\s*:\s*"b\d+"/
+/** A call of the desk on the board's tab, in a shell command: `llxcode window '{… "tab": "b1" …}'`. */
+export const ON_BOARD = /\bllxcode\s+window\b[\s\S]*"tab"\s*:\s*"b\d+"/
 export const WHO = /"who"\s*:\s*"([^"]*)"/
 
 /** What a worker that stops with `named` in Doing is asked to do first. */

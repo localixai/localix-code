@@ -1,142 +1,61 @@
-//! A read-only snapshot of the project's checkout, taken off the window thread on request.
+//! The side's Git view as the window hears it: its words go to the desk for the project the
+//! window shows (the window reads no checkout), and a menu it asks for is the system's, its pick
+//! handed back to the page as every page's is (`window.chosen`).
 
-use std::{collections::BTreeMap, path::Path, time::Duration};
-
-use serde::Serialize;
-
-use super::{Cmd, On};
-
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-pub(in crate::browser) struct Status {
-    branch: String,
-    changed: usize,
-    entries: Vec<Entry>,
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize)]
-struct Entry {
-    path: String,
-    code: String,
-    picture: &'static str,
-}
-
-fn parse(text: &str, prefix: &str) -> Status {
-    let mut status = Status::default();
-    let mut records = text.split('\0');
-    while let Some(line) = records.next() {
-        if let Some(branch) = line.strip_prefix("# branch.head ") {
-            status.branch = if branch == "(detached)" {
-                "Detached HEAD".into()
-            } else {
-                branch.to_string()
-            };
-        } else if let Some(entry) = entry(line, prefix) {
-            status.changed += 1;
-            if status.entries.len() < 500 {
-                status.entries.push(entry);
-            }
-        }
-        // A rename's old path is a separate record, even outside the project prefix.
-        if line.starts_with("2 ") {
-            records.next();
-        }
-    }
-    status
-}
-
-fn entry(record: &str, prefix: &str) -> Option<Entry> {
-    let fields = match record.as_bytes().first()? {
-        b'1' => 9,
-        b'2' => 10,
-        b'u' => 11,
-        b'?' => 2,
-        _ => return None,
-    };
-    let mut parts = record.splitn(fields, ' ');
-    let kind = parts.next()?;
-    let value = parts.next()?;
-    let (path, code) = if fields == 2 {
-        (value, "?".into())
-    } else {
-        let path = parts.nth(fields - 3)?;
-        let code = if kind == "u" {
-            "U".into()
-        } else {
-            value.replace('.', "")
-        };
-        (path, code)
-    };
-    let path = path.strip_prefix(prefix)?;
-    Some(Entry {
-        path: path.into(),
-        code,
-        picture: crate::browser::file_icons::of(path.rsplit('/').next().unwrap_or(path)),
-    })
-}
-
-fn status(folder: &Path) -> Option<Status> {
-    let path = crate::agents::login_path()?;
-    let git = crate::agents::which("git", &path)?;
-    let root = folder.to_str()?;
-    let prefix = crate::agents::run(
-        &git,
-        &["-C", root, "rev-parse", "--show-prefix"],
-        &path,
-        &BTreeMap::new(),
-        Duration::from_secs(3),
-    )
-    .ok()?;
-    if !prefix.ok {
-        return None;
-    }
-    let args = [
-        "--no-optional-locks",
-        "-c",
-        "core.fsmonitor=false",
-        "-C",
-        root,
-        "status",
-        "--porcelain=v2",
-        "--branch",
-        "-z",
-        "--untracked-files=all",
-        "--",
-        ".",
-    ];
-    let got =
-        crate::agents::run(&git, &args, &path, &BTreeMap::new(), Duration::from_secs(3)).ok()?;
-    got.ok.then(|| {
-        parse(
-            &got.out,
-            prefix.out.strip_suffix('\n').unwrap_or(&prefix.out),
-        )
-    })
-}
+use super::super::super::panel::{Said, said as page_said};
+use super::super::super::platform;
+use super::super::{Asked, Heard};
+use super::On;
 
 impl On<'_> {
-    pub(super) fn refresh_git(&self) {
+    /// What the side's Git view said: `git refresh` and `git hidden` (in sight, out of it),
+    /// `git do <json>` (an operation), `git diff <json path>` (the comparison of a path); told
+    /// to the desk for the project shown. Whether it was the Git view's.
+    pub(super) fn git_said(&self, said: &str) -> bool {
+        let Some(rest) = said.strip_prefix("git ") else {
+            return false;
+        };
         let Some(open) = self.deck.as_ref() else {
-            return;
+            return true;
         };
         let project = open.shown_project(self.shared);
-        let folder = crate::lock(&self.shared.places)
-            .iter()
-            .find(|place| place.key == project)
-            .map(|place| place.folder.clone());
-        let Some(folder) = folder else {
-            open.tell_git(&project, &serde_json::Value::Null);
-            return;
+        match rest.strip_prefix("diff ") {
+            Some(path) => {
+                if let Ok(path) = serde_json::from_str::<String>(path) {
+                    (self.shared).heard(&project, Heard::Asked(Asked::GitDiff(path)));
+                }
+            }
+            None => self.shared.heard(&project, Heard::Git(rest)),
+        }
+        true
+    }
+
+    /// Project `project`'s Git state, drawn in this window's side when it shows that project:
+    /// another project's state would be a change of project to its Git view.
+    pub(super) fn git_told(&self, project: &str, state: &serde_json::Value) {
+        if let Some(open) = self.deck.as_ref()
+            && open.shown_project(self.shared) == project
+        {
+            open.tell_git(project, state);
+        }
+    }
+
+    /// A menu the side's page asked for (`m x y [items]`, `a x y [items]`): shown over the side,
+    /// and the place of the item picked handed to the page. Whether it was one.
+    pub(super) fn side_menu(&self, said: &str) -> bool {
+        if !(said.starts_with("m ") || said.starts_with("a ")) {
+            return false;
+        }
+        let Some(Said::Menu(x, y, items, above)) = page_said(said) else {
+            return false;
         };
-        let proxy = self.proxy.clone();
-        let _ = std::thread::Builder::new()
-            .name("desk-git".into())
-            .spawn(move || {
-                let found = status(&folder);
-                let _ = proxy.send_event(Cmd::Git(project, found));
-            });
+        let Some(side) = self.deck.as_ref().and_then(|open| open.side_view()) else {
+            return true;
+        };
+        let at = (f64::from(x), f64::from(y));
+        if let Some(place) = platform::show(side, at, &items, above) {
+            let _ = side.evaluate_script(&format!("window.chosen && window.chosen({place})"));
+        }
+        true
     }
 }
-
-#[cfg(test)]
-#[path = "host_git_tests.rs"]
-mod tests;

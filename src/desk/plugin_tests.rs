@@ -1,5 +1,5 @@
 //! What the Claude Code plugin reads from the desk, pinned on both sides: its watcher
-//! (`llxterm window --watch`, follow/watch.rs) reads `status` and a `list` as text, and the
+//! (`llxcode window --watch`, follow/watch.rs) reads `status` and a `list` as text, and the
 //! plugin keeps a card's columns in its own types, so a change of wording or of a column here
 //! fails these tests rather than the pane in a session.
 

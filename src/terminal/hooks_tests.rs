@@ -11,7 +11,7 @@ struct Home(PathBuf);
 impl Home {
     fn new(name: &str) -> Self {
         let home =
-            std::env::temp_dir().join(format!("llxterm-shell-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("llxcode-shell-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&home).unwrap();
         Self(home)
     }
@@ -26,7 +26,7 @@ impl Drop for Home {
 /// Where the shells of this test run keep the app's files: a folder of this process's own, so
 /// two runs of the tests at once never write over each other's.
 fn shell_files() -> PathBuf {
-    std::env::temp_dir().join(format!("llxterm-test-shell-{}", std::process::id()))
+    std::env::temp_dir().join(format!("llxcode-test-shell-{}", std::process::id()))
 }
 
 /// A zsh of the person's in `home`, whose `.zshrc` (in `zdotdir`, when it has one) names its
@@ -88,7 +88,7 @@ fn a_zsh_with_a_folder_of_its_own_keeps_it() {
         return;
     };
     session
-        .type_in("echo zdot=${ZDOTDIR:t} kept=${LLXTERM_ZDOTDIR-no}\n", &[])
+        .type_in("echo zdot=${ZDOTDIR:t} kept=${LLXCODE_ZDOTDIR-no}\n", &[])
         .unwrap();
     let until = session.wait(None, 0, DEFAULT_WAIT);
     assert!(matches!(until, Until::Finished(_)), "{until:?}");
@@ -99,7 +99,7 @@ fn a_zsh_with_a_folder_of_its_own_keeps_it() {
 #[test]
 fn a_shell_told_not_to_is_left_unmarked() {
     let home = Home::new("off");
-    let Some(session) = zsh(&home.0, None, &[("LLXTERM_SHELL_MARKS", "0")]) else {
+    let Some(session) = zsh(&home.0, None, &[("LLXCODE_SHELL_MARKS", "0")]) else {
         return;
     };
     session.type_in("echo done\n", &[]).unwrap();
@@ -215,11 +215,11 @@ fn a_bash_whose_own_prompt_command_ends_in_a_semicolon_or_is_strict_keeps_its_pr
     }
 }
 
-/// A folder of the app's command, holding an `llxterm` that says what it is given, gone with the
+/// A folder of the app's command, holding an `llxcode` that says what it is given, gone with the
 /// test.
 fn command_folder(home: &Path) -> PathBuf {
     let bin = home.join("app-bin");
-    crate::testing::echo_named(&bin, "llxterm");
+    crate::testing::echo_named(&bin, "llxcode");
     bin
 }
 
@@ -260,7 +260,7 @@ fn the_apps_command_stays_on_path_after_a_profile_sets_its_own() {
         let bin = command_folder(&home.0);
         let session = told(shell, &home.0, &bin);
         // Quoted so that the line typed does not show the word its output does.
-        session.type_in("llxterm \"our\"s\n", &[]).unwrap();
+        session.type_in("llxcode \"our\"s\n", &[]).unwrap();
         let until = session.wait(Some("ours"), 0, DEFAULT_WAIT);
         assert_eq!(until, Until::Matched, "{shell}: {}", session.snapshot());
     }

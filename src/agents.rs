@@ -12,4 +12,4 @@ mod shell;
 pub(crate) use config::{
     claude_dir, claude_json, config_file, json, opencode_server, shown, toml_value, write_over,
 };
-pub(crate) use shell::{Ran, failure, login_path, login_vars, run, which};
+pub(crate) use shell::{Ran, failure, login_path, login_vars, run, run_fed, which};

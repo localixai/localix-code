@@ -1,14 +1,20 @@
-//! A read-only Git comparison in a document panel of the current work session.
+//! A file's Git comparison in a document tab of the work session: one tab per path in a
+//! project (`Kind::shows`), told the comparison again whenever the file or the index changes
+//! (the project's one Git worker, `crate::git::Repo`, while the tab is open). What the person
+//! does in it (a change block or the whole file staged, unstaged or reverted, the file opened)
+//! goes to that worker; a revert or a discard asks first. The page receives comparisons as
+//! data and has no access to the checkout.
 
-use std::{
-    collections::BTreeMap,
-    path::{Component, Path},
-    sync::Arc,
-    time::Duration,
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex, Weak};
+
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::git::{
+    Act, Block, Checked, Drawing, Hunk, HunkAction, Listening, Picture, Repo, Section,
 };
-
-use serde_json::{Value, json};
-
 use crate::kind::{About, Kind, Said, Tab};
 
 pub(crate) static ABOUT: About = About {
@@ -25,7 +31,171 @@ pub(crate) static ABOUT: About = About {
     document: true,
 };
 
-pub(crate) struct Diff;
+/// What the diff page posts.
+#[derive(Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "kebab-case")]
+enum Posted {
+    Hunk {
+        action: HunkAction,
+        section: Section,
+        block: Block,
+    },
+    File {
+        action: FileAction,
+    },
+    Refresh,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum FileAction {
+    Stage,
+    Unstage,
+    Discard,
+    Open,
+}
+
+/// An open tab: its project's Git held while it is, and the last model it was told.
+struct Shown {
+    repo: Repo,
+    _listening: Listening,
+    told: Arc<Mutex<Option<String>>>,
+}
+
+/// The kind: how a file is pictured, and each open tab by its key.
+pub(crate) struct Diff {
+    pictures: (Picture, Drawing),
+    shown: Mutex<HashMap<String, Shown>>,
+}
+
+impl Diff {
+    pub(crate) fn new(picture: Picture, drawing: Drawing) -> Self {
+        Self {
+            pictures: (picture, drawing),
+            shown: Mutex::default(),
+        }
+    }
+
+    /// Tab `tab` is told its comparison as its project's Git changes, from now until it closes.
+    fn watch(&self, tab: &Arc<dyn Tab>) -> Option<(Repo, Arc<Mutex<Option<String>>>)> {
+        let mut shown = crate::lock(&self.shown);
+        if let Some(known) = shown.get(tab.key()) {
+            return Some((known.repo.clone(), Arc::clone(&known.told)));
+        }
+        let path = tab.shows()?.to_string();
+        let repo = Repo::open(tab.folder(), self.pictures.0);
+        let told: Arc<Mutex<Option<String>>> = Arc::default();
+        let (painted, weak, pictures) = (Arc::clone(&told), Arc::downgrade(tab), self.pictures);
+        let listening = repo.listen(move |snap| {
+            let Some(tab) = Weak::upgrade(&weak).filter(|_| snap.state.busy.is_none()) else {
+                return;
+            };
+            let from = (snap.groups.staged.iter())
+                .find(|change| change.path == path)
+                .and_then(|change| change.from.as_deref());
+            let model = crate::git::model(tab.folder(), &path, from, pictures);
+            let model = crate::page::json(&model);
+            let mut last = crate::lock(&painted);
+            if last.as_deref() != Some(model.as_str()) {
+                tab.paint(&format!("window.Diff && window.Diff({model})"));
+                *last = Some(model);
+            }
+        });
+        let kept = Shown {
+            repo: repo.clone(),
+            _listening: listening,
+            told: Arc::clone(&told),
+        };
+        shown.insert(tab.key().to_string(), kept);
+        Some((repo, told))
+    }
+
+    /// What the person did in tab `tab`'s page.
+    fn did(&self, posted: Posted, tab: &Arc<dyn Tab>) {
+        let Some((repo, told)) = self.watch(tab) else {
+            return;
+        };
+        let Some(path) = tab.shows().map(String::from) else {
+            return;
+        };
+        // The page is told the comparison again, whatever it was told before.
+        let again = {
+            let (repo, told) = (repo.clone(), Arc::clone(&told));
+            move || {
+                *crate::lock(&told) = None;
+                repo.refresh();
+            }
+        };
+        let action = match posted {
+            Posted::Refresh => return again(),
+            Posted::File { action } => action,
+            Posted::Hunk {
+                action,
+                section,
+                block,
+            } => {
+                if action == HunkAction::Revert && !asked(tab, &crate::git::asks::revert()) {
+                    return again();
+                }
+                let from = repo.last().and_then(|snap| {
+                    (snap.groups.staged.iter())
+                        .find(|change| change.path == path)
+                        .and_then(|change| change.from.clone())
+                });
+                return repo.act(Act::Hunk(Hunk {
+                    action,
+                    section,
+                    path,
+                    from,
+                    block,
+                    stale: Box::new(again),
+                }));
+            }
+        };
+        if let FileAction::Open = action {
+            return tab.open_file(&tab.folder().join(&path));
+        }
+        let Some(snap) = repo.last() else {
+            return again();
+        };
+        let paths = vec![path];
+        let op = match action {
+            FileAction::Stage => crate::git::Op::Stage { paths },
+            FileAction::Unstage => crate::git::Op::Unstage { paths },
+            FileAction::Discard | FileAction::Open => crate::git::Op::Discard { paths },
+        };
+        let checked = match crate::git::check(op, &snap) {
+            Ok(checked) => checked,
+            Err(why) => {
+                log::warn!("git: the diff tab's {action:?} was refused: {why}");
+                return again();
+            }
+        };
+        if let Checked::Discard(changes) = &checked
+            && !asked(tab, &crate::git::asks::discard(changes))
+        {
+            return again();
+        }
+        let trash_in = Arc::clone(tab);
+        repo.act(Act::Op {
+            checked,
+            trash: Arc::new(move |path: &Path| trash_in.trash(path)),
+        });
+    }
+}
+
+/// Whether the person said yes to `confirm` in the window's dialog.
+fn asked(tab: &Arc<dyn Tab>, confirm: &crate::git::Confirm) -> bool {
+    tab.ask(&crate::kind::Question {
+        title: confirm.title.clone(),
+        detail: confirm.detail.clone(),
+        yes: confirm.yes.clone(),
+        danger: confirm.danger,
+        asked: true,
+        ..crate::kind::Question::default()
+    })
+    .is_some()
+}
 
 impl Kind for Diff {
     fn about(&self) -> &'static About {
@@ -61,111 +231,37 @@ impl Kind for Diff {
             1,
         )
     }
-    fn loaded(&self, _: &Arc<dyn Tab>) {}
+    fn loaded(&self, tab: &Arc<dyn Tab>) {
+        // The page drew what it was first given: it is told the comparison as it is now.
+        if let Some((repo, told)) = self.watch(tab) {
+            *crate::lock(&told) = None;
+            repo.refresh();
+        }
+    }
     fn call(&self, _: &Value, _: &Arc<dyn Tab>) -> Result<Said, String> {
         Err(ABOUT.instead.into())
     }
-    fn posted(&self, _: &str, _: &Arc<dyn Tab>) {}
+    fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
+        match serde_json::from_str::<Posted>(body) {
+            Ok(posted) => self.did(posted, tab),
+            Err(why) => log::warn!("git: the diff tab posted what it may not: {why}"),
+        }
+    }
     fn text(&self) -> String {
         ABOUT.holds.into()
     }
     fn summary(&self) -> String {
         ABOUT.holds.into()
     }
-}
-
-fn relative(path: &Path) -> bool {
-    !path.as_os_str().is_empty()
-        && path
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)))
-}
-
-pub(crate) fn read(root: &Path, path: &str) -> Value {
-    match changes(root, path) {
-        Ok(sections) => json!({ "path": path, "sections": sections }),
-        Err(error) => json!({ "path": path, "error": error }),
+    fn closed(&self, key: &str) {
+        crate::lock(&self.shown).remove(key);
     }
-}
-
-fn changes(root: &Path, path: &str) -> Result<Vec<(&'static str, String)>, String> {
-    if !relative(Path::new(path)) {
-        return Err("This path is not inside the project.".into());
+    fn compares(&self) -> bool {
+        true
     }
-    let folder = root.to_str().ok_or("The project path is not text.")?;
-    let login = crate::agents::login_path().ok_or("Git is not available.")?;
-    let git = crate::agents::which("git", &login).ok_or("Git is not available.")?;
-    let run = |args: &[&str]| {
-        let mut all = vec![
-            "--no-optional-locks",
-            "--literal-pathspecs",
-            "-c",
-            "core.fsmonitor=false",
-            "-C",
-            folder,
-        ];
-        all.extend_from_slice(args);
-        crate::agents::run(&git, &all, &login, &BTreeMap::new(), Duration::from_secs(3))
-            .map_err(|_why| "Git did not finish reading the comparison.".to_string())
-    };
-    let mut sections = Vec::new();
-    for (name, staged) in [("Staged", true), ("Working Tree", false)] {
-        let mut args = vec![
-            "diff",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-color",
-            "--relative",
-        ];
-        if staged {
-            args.push("--cached");
-        }
-        args.extend(["--", path]);
-        let result = run(&args)?;
-        if !result.ok {
-            return Err("Git could not read the comparison for this file.".into());
-        }
-        if !result.out.is_empty() {
-            sections.push((name, result.out));
-        }
+    fn shows(&self, data: &Value) -> Option<String> {
+        data["path"].as_str().map(String::from)
     }
-    if sections.is_empty()
-        && run(&[
-            "ls-files",
-            "--others",
-            "--exclude-standard",
-            "--error-unmatch",
-            "--",
-            path,
-        ])
-        .is_ok_and(|found| found.ok && !found.out.is_empty())
-    {
-        let full = root.join(path);
-        let parent_inside = full
-            .parent()
-            .and_then(|p| p.canonicalize().ok())
-            .is_some_and(|p| p.starts_with(root));
-        if parent_inside && full.symlink_metadata().is_ok_and(|meta| !meta.is_dir()) {
-            // --no-index reports a difference with exit status 1.
-            let new = run(&[
-                "diff",
-                "--no-index",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-color",
-                "--",
-                "/dev/null",
-                path,
-            ])?;
-            if new.out.starts_with("diff --git ") {
-                sections.push(("Untracked", new.out));
-            }
-        }
-    }
-    if sections.iter().map(|(_, text)| text.len()).sum::<usize>() > 512 * 1024 {
-        return Err("This comparison is too large to show here.".into());
-    }
-    Ok(sections)
 }
 
 #[cfg(test)]

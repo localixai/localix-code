@@ -1,6 +1,14 @@
-//! Inline suggestions follow the caret and discard file results from older searches.
+//! Inline suggestions follow the caret: commands after a leading `/`, files and folders after an
+//! `@`. At the top the `@` list is its Context group (the changes, the session's terminal, the
+//! Commits level, `sources.js`) and then the project's search; a folder's entries, or the commits,
+//! are a level opened (`folder-levels.js`), with the crumbs back over it; a reply to an older word
+//! is dropped. What is picked becomes a chip of the draft, never words in it.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { IconButton } from '../shared/button'
+import { FileGlyph } from './file-glyph'
+import { COMMITS, crumbsOf, levelRows, marks, moveLevels, rowAction, rowOf } from './folder-levels'
 import { Icon } from './primitives'
+import { commitRows, sourceRows } from './sources'
 
 function token(input) {
   const before = input.value.slice(0, input.selectionStart)
@@ -14,85 +22,162 @@ function commands(query, known) {
     .sort((a, b) => Number(!a.name.toLowerCase().startsWith(query)) - Number(!b.name.toLowerCase().startsWith(query)))
     .slice(0, 50).map((c) => ({ icon: 'slash', name: `/${c.name}`, about: c.description, text: `/${c.name} ` }))
 }
-function file(f) {
-  const cut = f.path.lastIndexOf('/')
-  const inside = f.kind === 'dir'
-  return { icon: inside ? 'folder' : 'file', name: f.path.slice(cut + 1),
-    about: cut > 0 ? f.path.slice(0, cut) : '', text: `@${f.path}${inside ? '/' : ' '}`,
-    path: inside ? null : f.path, inside }
+
+const searchDelay = 80
+
+/** The `@` list's rows: at the top the sources then the search's for the word, in a level the
+ *  folder's entries or the commits narrowed by it. */
+function useFiles({ word, folder, enabled, chat, sources }) {
+  const [found, setFound] = useState(null)
+  const [listed, setListed] = useState(null)
+  useEffect(() => {
+    if (word?.kind !== '@' || !enabled || folder !== null) return
+    // A search waits for a pause in typing; a reply to an older word is dropped.
+    let active = true
+    const timer = setTimeout(() => chat.search(word.query).catch(() => []).then((files) => {
+      if (active) setFound({ word, items: files.map((f) => rowOf(f.path, f.kind)) })
+    }), searchDelay)
+    return () => { active = false; clearTimeout(timer) }
+  }, [word, folder, enabled, chat])
+  useEffect(() => {
+    if (folder === null || folder === COMMITS || !enabled) return
+    // A folder is listed once as it opens; what is typed then narrows it here.
+    let active = true
+    chat.list(folder).catch(() => []).then((entries) => { if (active) setListed({ folder, entries }) })
+    return () => { active = false }
+  }, [folder, enabled, chat])
+  if (word?.kind !== '@') return null
+  if (folder === COMMITS) return commitRows(sources, word.query)
+  if (folder !== null) return listed?.folder === folder ? levelRows(folder, listed.entries, word.query) : null
+  return found && found.word === word ? [...sourceRows(sources, word.query), ...found.items] : null
 }
 
-export function useSuggestions({ input, replace, chat, known, enabled }) {
+export function useSuggestions({ input, replace, chat, known, enabled, attach, sources }) {
   const [word, setWord] = useState(null)
-  const [found, setFound] = useState(null)
+  const [levels, setLevels] = useState([])
   const [position, setPosition] = useState(0)
-  useEffect(() => {
-    if (word?.kind !== '@' || !enabled) return
-    let active = true
-    chat.search(word.query).catch(() => []).then((files) => {
-      if (active) setFound({ word, items: files.map(file) })
-    })
-    return () => { active = false }
-  }, [word, enabled, chat])
-  const items = !enabled ? null : word?.kind === '/' ? commands(word.query.toLowerCase(), known)
-    : found && found.word === word ? found.items : null
+  const folder = word?.kind === '@' ? levels.at(-1) ?? null : null
+  const files = useFiles({ word, folder, enabled, chat, sources })
+  const items = !enabled ? null : word?.kind === '/' ? commands(word.query.toLowerCase(), known) : files
   const at = items?.length ? Math.min(position, items.length - 1) : 0
   const refresh = () => {
     const next = enabled ? token(input.current) : null
     if (next?.kind === word?.kind && next?.query === word?.query && next?.start === word?.start) return
+    // A new `@` begins at the top again; the same one typed on keeps its level.
+    if (!next || next.start !== word?.start || next.kind !== word?.kind) setLevels([])
     setPosition(0)
     setWord(next)
   }
-  const shut = () => { setWord(null); setFound(null) }
-  const pick = (i) => {
+  const shut = () => { setWord(null); setLevels([]) }
+  // The word typed after the mark, taken out of the draft (`keep` leaves the mark itself).
+  const unword = (keep) => {
+    const node = input.current
+    const cut = word.start + (keep ? 1 : 0)
+    replace(node.value.slice(0, cut) + node.value.slice(node.selectionStart), cut)
+  }
+  const move = (next) => {
+    setLevels(next)
+    setPosition(0)
+    unword(true)
+    setWord({ ...word, query: '' })
+  }
+  const pick = (i, key = 'Enter') => {
     const item = items?.[i]
     if (!item || !word) return
-    const node = input.current
-    const caret = word.start + item.text.length
-    replace(node.value.slice(0, word.start) + item.text + node.value.slice(node.selectionStart), caret)
-    if (item.path) chat.remember(item.path)
-    if (item.inside) {
-      setPosition(0)
-      setWord({ ...word, query: item.text.slice(1) })
-    } else shut()
+    if (word.kind === '/') {
+      const node = input.current
+      replace(node.value.slice(0, word.start) + item.text + node.value.slice(node.selectionStart),
+        word.start + item.text.length)
+      return shut()
+    }
+    const act = rowAction(item, key)
+    if (act === 'open') move(moveLevels(levels, { type: 'open', path: item.kind === 'commits' ? COMMITS : item.path }))
+    else if (act === 'attach') {
+      unword(false)
+      attach(item.kind === 'source' ? item.ref : { kind: item.kind === 'dir' ? 'folder' : 'file', path: item.path })
+      shut()
+    }
   }
   function key(e) {
     if (!word || e.isComposing || e.nativeEvent?.isComposing) return false
     if (e.key === 'Escape') { shut(); return true }
+    // Backspace with nothing typed after the `@` goes up a level rather than taking the mark.
+    if (e.key === 'Backspace' && word.kind === '@' && !word.query && levels.length) {
+      move(moveLevels(levels, { type: 'back' }))
+      return true
+    }
     if (!items?.length) return false
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       setPosition((at + items.length + (e.key === 'ArrowDown' ? 1 : -1)) % items.length)
-    } else if (e.key === 'Enter' || e.key === 'Tab') pick(at)
+    } else if (e.key === 'Enter' || e.key === 'Tab') pick(at, e.key)
+    else if (e.key === 'ArrowRight' && word.kind === '@' && rowAction(items[at], e.key)) pick(at, e.key)
     else return false
     return true
   }
-  return { refresh, shut, pick, key, items, at, setPosition, word }
+  const jump = (to) => move(moveLevels(levels, { type: 'jump', at: to }))
+  return { refresh, shut, pick, key, items, at, setPosition, word, levels, jump }
 }
 
-function Match({ name, query }) {
-  let matched = 0
-  const lower = query.toLowerCase()
-  return <b>{[...name].map((ch, i) =>
-    ch.toLowerCase() === lower[matched] ? (++matched, <mark key={i}>{ch}</mark>) : ch)}</b>
+/** The name with the letters the query matched in bold. */
+export function Match({ name, query }) {
+  return <span className="name">{marks(name, query).map(([text, bold], i) =>
+    bold ? <b key={i}>{text}</b> : <React.Fragment key={i}>{text}</React.Fragment>)}</span>
 }
 
-export function Suggestions({ menu, hasCommands }) {
+/** The way back from a folder opened: Back, then `@` and each folder, the last the one shown. */
+function Crumbs({ levels, jump }) {
+  const crumbs = crumbsOf(levels)
+  // A press here keeps the field's focus and its caret.
+  return <nav className="crumbs" aria-label="Folders" onMouseDown={(e) => e.preventDefault()}>
+    <IconButton label="Back" title="Go up a level" onClick={() => jump(levels.length - 2)}>
+      <Icon name="back" /></IconButton>
+    <ol>{crumbs.map((crumb, i) => <li key={crumb.at}>
+      {i > 0 && <Icon name="right" className="sep" />}
+      <button type="button" className="crumb" aria-current={i === crumbs.length - 1 ? 'location' : undefined}
+        onClick={() => jump(crumb.at)}>{crumb.label}</button>
+    </li>)}</ol>
+  </nav>
+}
+
+/** A row's picture: a command's or a source's line glyph, a file's or folder's own picture. */
+function RowPicture({ item, glyphs }) {
+  if (item.icon || item.glyph) return <Icon name={item.icon || item.glyph} />
+  return <FileGlyph table={glyphs} name={item.name} folder={item.kind === 'dir'} />
+}
+
+const context = (item) => item.kind === 'source' || item.kind === 'commits'
+
+/** The heading over a group of the `@` list's top, where it holds both groups. */
+function groupOf(items, i) {
+  if (!items.some(context) || !items.some((item) => !context(item))) return null
+  if (i === 0 && context(items[0])) return 'Context'
+  return i > 0 && context(items[i - 1]) && !context(items[i]) ? 'Files' : null
+}
+
+export function Suggestions({ menu, hasCommands, glyphs }) {
   const row = useRef(null)
-  const { items, at, word } = menu
+  const { items, at, word, levels } = menu
   useLayoutEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }) }, [at, items?.length])
   const slash = word?.kind === '/'
-  return <div className="inline" id="inline" role="listbox" aria-label={slash ? 'Commands' : 'Files'} hidden={!items}>
-    {items && <div className="items">
-      {items.map((item, i) => <div className="item" id={`opt${i}`} role="option" key={item.text}
-        aria-selected={i === at} data-active={i === at ? '' : undefined} ref={i === at ? row : null}
-        onMouseDown={(e) => { e.preventDefault(); menu.pick(i) }} onMouseMove={() => menu.setPosition(i)}>
-        <Icon name={item.icon} />
-        <span className="caption"><Match name={item.name} query={word.query} />
-          {item.about && <span className="about" title={item.about}>{item.about}</span>}</span>
-        <kbd aria-hidden="true">↵</kbd>
-      </div>)}
-      {!items.length && <p className="none">{slash ?
-        hasCommands ? 'No command matches' : 'The agent offers no commands yet' : 'No file matches'}</p>}
+  const deep = !slash && levels.length > 0
+  const commits = deep && levels.at(-1) === COMMITS
+  const label = slash ? 'Commands' : commits ? 'Commits' : items?.some(context) ? 'Context' : 'Files'
+  return <div className="inline" id="inline" role="group" aria-label={label} hidden={!items}>
+    {items && deep && <Crumbs levels={levels} jump={menu.jump} />}
+    {items && <div className="items" id="inline-list" role="listbox" aria-label={label}>
+      {items.map((item, i) => <React.Fragment key={item.id ?? item.text ?? item.path}>
+        {!deep && !slash && groupOf(items, i) && <div className="group" aria-hidden="true">{groupOf(items, i)}</div>}
+        <div className="item" id={`opt${i}`} role="option"
+          aria-selected={i === at} data-active={i === at ? '' : undefined} ref={i === at ? row : null}
+          onMouseDown={(e) => { e.preventDefault(); menu.pick(i, 'click') }} onMouseMove={() => menu.setPosition(i)}>
+          <RowPicture item={item} glyphs={glyphs} />
+          <Match name={item.name} query={word.query} />
+          {item.about && <span className="about" title={item.about}>{`‎${item.about}‎`}</span>}
+          {(item.kind === 'dir' || item.kind === 'commits') && <Icon name="right" className="open" />}
+        </div>
+      </React.Fragment>)}
+      {!items.length && <p className="none">{slash ? hasCommands ? 'No Matching Commands' : 'No Commands'
+        : commits ? 'No Matching Commits' : deep && !word.query ? 'Empty Folder' : 'No Matching Files'}</p>}
     </div>}
   </div>
 }

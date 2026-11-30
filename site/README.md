@@ -1,6 +1,6 @@
 # The site
 
-The landing page and the docs of Localix Terminal, as a folder of the product's repository. It was
+The landing page and the docs of Localix Code, as a folder of the product's repository. It was
 made from the [llx-sitekit](https://github.com/rsaryev/llx-sitekit) template (its commit
 `8e8c891`) and keeps the template's layout, so [AGENTS.md](AGENTS.md) here holds for every change
 in this folder.

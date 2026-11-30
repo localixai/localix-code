@@ -3,9 +3,12 @@
 // person left unsaved), shows a line of it (L), says when the disk changed under it (D) or the
 // file went (G), and answers a save (S). The page posts what the person did as one JSON message ("k" and it): `save` with
 // the text, `draft` with the text while it differs from the disk's, `clean` once it does not,
-// and `follow` with a link of the document to another file.
+// `follow` with a link of the document to another file, and `selection` with what is selected
+// (its lines, the columns of its ends, its text), told a moment after the person stops moving
+// it, for the chat of the session the file is in.
 // The text is the person's until they save it: nothing the disk does replaces what they typed.
 // A file the page can draw (Markdown) opens as a document to read, drawn from that same text.
+// The desk shows a place of it (L: a line, and a column of it when one is named).
 const post = (text) => window.ipc && window.ipc.postMessage(text);
 const say = (what) => post("k" + JSON.stringify(what));
 const { EditorState, Compartment, Text, Transaction, Prec } = CM.pkg["@codemirror/state"];
@@ -103,7 +106,10 @@ function started(text, told) {
       EditorView.contentAttributes.of({ "aria-label": told.name || "File" }),
       Prec.highest(keymap.of([{ key: "Mod-s", run: save }])),
       keymap.of(ours([...CM.close.closeBracketsKeymap, ...CM.commands.defaultKeymap, ...CM.search.searchKeymap, ...CM.commands.historyKeymap, CM.commands.indentWithTab])),
-      EditorView.updateListener.of((update) => { if (update.docChanged) { settle(); draw(); } }),
+      EditorView.updateListener.of((update) => {
+        if (update.docChanged) { settle(); draw(); }
+        if (update.docChanged || update.selectionSet) selecting();
+      }),
     ],
   });
 }
@@ -177,6 +183,32 @@ scroller.addEventListener("scroll", () => {
   scroller.style.setProperty("--edge", cut + view.contentDOM.offsetLeft + "px");
 }, { passive: true });
 
+// What is selected, told a moment after it stops changing and only when it changed: its lines
+// and the columns of its ends, each from 1 and both ends in it (a selection that ends at a
+// line's start ends on the line before, its newline the column past the line's text), and its
+// text while it is short enough for a chat to take. Only the cursor: all of it null.
+const SELECTED_MOST = 100 * 1024;
+let selectTimer = 0, selectedSaid = "";
+function selecting() {
+  clearTimeout(selectTimer);
+  selectTimer = setTimeout(() => {
+    const doc = view.state.doc, { from, to, empty } = view.state.selection.main;
+    let told = { t: "selection", lines: null, cols: null, text: null };
+    if (!empty) {
+      const first = doc.lineAt(from), last = doc.lineAt(to > from && doc.lineAt(to).from === to ? to - 1 : to);
+      told = {
+        t: "selection",
+        lines: { start: first.number, end: last.number },
+        cols: { start: from - first.from + 1, end: Math.max(1, to - last.from) },
+        text: to - from <= SELECTED_MOST ? doc.sliceString(from, to) : null,
+      };
+    }
+    const now = JSON.stringify(told);
+    if (now !== selectedSaid) say(told);
+    selectedSaid = now;
+  }, 150);
+}
+
 // The one stretch where `now` differs from the editor's text, as a change of it.
 function differing(now) {
   const was = view.state.doc, a = was.toString(), b = now.toString();
@@ -201,11 +233,13 @@ function conflict(words) {
   tell(words, ["Reload", () => { take(true); settle(); }], ["Keep Mine", () => {}]);
 }
 
-// Line `n` shown, the cursor at its start: a line is of the text, so the text is what shows.
-function show(n) {
+// Line `n` shown, the cursor at its column `col` (from 1), else at its start: a line is of the
+// text, so the text is what shows.
+function show(n, col) {
   if (reading) read(false);
   const line = view.state.doc.line(Math.max(1, Math.min(n, view.state.doc.lines)));
-  view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: "center" }) });
+  const at = line.from + Math.max(0, Math.min((col || 1) - 1, line.length));
+  view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
 }
 window.L = show;
 
@@ -225,7 +259,10 @@ window.O = (told) => {
   stage.toggleAttribute("data-read", draws);
   read(draws && told.draft == null && !told.line);
   if (told.draft != null && told.moved && dirty()) conflict("This file changed on disk since you edited it.");
-  if (told.line) show(told.line);
+  if (told.line) show(told.line, told.col);
+  // A file opened anew has nothing selected, whatever the one before had.
+  selectedSaid = "";
+  selecting();
   wasDirty = false;
   settle();
   attend();

@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{Browser, Pointing, TermAnswer, TermProbe, TermViews};
+use llxcode::browser::{Browser, Pointing, TermAnswer, TermProbe, TermViews};
 
 use super::terminal_view::{opened, seen_in};
 

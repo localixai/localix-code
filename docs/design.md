@@ -1,7 +1,7 @@
 # The app, protocol and updates (design)
 
-What llxterm is to an agent: one command, `llxterm window '<json>'` (or the same action as a short
-command, `llxterm click e12`, several joined by `+` into one call), that reaches the one app
+What llxcode is to an agent: one command, `llxcode window '<json>'` (or the same action as a short
+command, `llxcode click e12`, several joined by `+` into one call), that reaches the one app
 of the user, which holds the window and all its state. The desk calls no model and knows no agent:
 an integration (a plugin of the agent's host, loaded in the app's own terminals) adds what
 that host offers on top of the same command. Each part below is built test first; a live check uses a hidden window only.
@@ -9,9 +9,9 @@ that host offers on top of the same command. Each part below is built test first
 ## Layers
 
 ```text
-an agent ──shell──▶ llxterm window '<json>' ──one socket a call──▶ the app ──▶ window, tabs, PTYs
+an agent ──shell──▶ llxcode window '<json>' ──one socket a call──▶ the app ──▶ window, tabs, PTYs
                                                                      (one per user, holds
-an integration ──▶ llxterm window --watch ═══════one socket══▶      all the state)
+an integration ──▶ llxcode window --watch ═══════one socket══▶      all the state)
 ```
 
 - Every agent drives the desk the same way, from its shell: a call is a process that connects,
@@ -19,19 +19,19 @@ an integration ──▶ llxterm window --watch ═══════one socket�
 - The app is the only owner of the window, and there is one per user (below).
 - An integration keeps what its host needs: one follower of the app's events (`--watch`: the
   app, its tabs, the board and the person's comments, or `--said --follow` for the comments
-  alone), the board in brief at a session's start (`llxterm window --board`), its own
+  alone), the board in brief at a session's start (`llxcode window --board`), its own
   instructions (skills), its own model and settings. It looks at nothing now and then.
 
 ## One app per user
 
-- `serve` takes a lock at a fixed per-user path (by uid), independent of `LLXTERM_HOME` and
+- `serve` takes a lock at a fixed per-user path (by uid), independent of `LLXCODE_HOME` and
   of the build, and holds it for its life. A second `serve` exits 0, quietly, when an app of
   the same build already runs; when another build runs, it starts nothing and the client reaches
   the running app (and replaces it only through the handoff below).
 - Only the app creates a window and owns its life: open, show, hide, close, the tabs, the
   strip. No other process ever makes one.
 - Two clients starting an app at the same moment end with one.
-- `LLXTERM_HOME` only says where files go (logs, screenshots, comments). Tests get an app with no
+- `LLXCODE_HOME` only says where files go (logs, screenshots, comments). Tests get an app with no
   window that exists in test builds alone.
 
 ## The protocol (client and app)
@@ -44,7 +44,7 @@ an integration ──▶ llxterm window --watch ═══════one socket�
 - Notifications from the server, by subscription: `comment/added`, `tab/closed`,
   `app/quitting`. No polling.
 - The API describes itself (`api/describe`): every method with its params as JSON Schema, the
-  events, the window tool. The adapters (the CLI, `llxterm mcp`, a plugin) hold no list of their
+  events, the window tool. The adapters (the CLI, `llxcode mcp`, a plugin) hold no list of their
   own.
 - Binary payloads (screenshots) travel on the same connection, as a frame that announces its
   length, not as a temporary file.
@@ -63,10 +63,10 @@ an integration ──▶ llxterm window --watch ═══════one socket�
 
 One thing moves: the app. The command, the MCP server and the Claude Code plugin are its own.
 
-- **The app.** `install.sh` (or the release's `Localix-Terminal-macos.zip`) replaces it whole. A running
+- **The app.** `install.sh` (or the release's `Localix-Code-macos.zip`) replaces it whole. A running
   app is the old one until it quits; the next call starts the new one.
 - **The command, the MCP server and the plugin** reach the agents only through the app's
-  terminals' environment (`reach`): the bundle's `llxterm` first on their `PATH`, the app's copy
+  terminals' environment (`reach`): the bundle's `llxcode` first on their `PATH`, the app's copy
   of its plugin, the settings files that declare its server by the bare command. A terminal
   started after an update is told the new ones; nothing outside the app names its program.
 - **Client and server.** `initialize` compares protocol versions; a server of another protocol is

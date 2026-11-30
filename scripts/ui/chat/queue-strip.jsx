@@ -1,0 +1,28 @@
+//! The messages waiting for the agent's turn to end, one quiet row each above the composer: its
+//! first line, or the names of what it carries when it has no words.
+import React from 'react'
+import { IconButton } from '../shared/button'
+import { Icon } from './primitives'
+import { refFace } from './prompt-blocks'
+
+const lineOf = (item) => item.text.trim().split('\n')[0] ||
+  (item.refs || []).map((ref) => { const face = refFace(ref); return face.name + face.rest }).join(', ')
+
+export function Queue({ queue, paused, edit, remove, sendNow, resume }) {
+  if (!queue.length) return null
+  return <div id="queue" role="group" aria-label="Queued Messages">
+    {paused && <div className="queue-paused" role="status">
+      <span>Paused</span>
+      <button type="button" className="btn" onClick={resume}>Resume</button>
+    </div>}
+    <ol>{queue.map((item, index) => <li className="queued" key={item.id}>
+      <span className="text" title={item.text || lineOf(item)}>{lineOf(item)}</span>
+      {index === 0 && <IconButton label="Send Now" title="Send now"
+        onClick={() => sendNow(item.id)}><Icon name="send" /></IconButton>}
+      <IconButton label="Edit" title="Edit message" onClick={() => edit(item.id)}>
+        <Icon name="edit" /></IconButton>
+      <IconButton label="Remove" title="Remove from the queue" onClick={() => remove(item.id)}>
+        <Icon name="cross" /></IconButton>
+    </li>)}</ol>
+  </div>
+}

@@ -1,43 +1,87 @@
 //! The chat coordinates its React surfaces without giving them access to the host protocol.
-import React, { useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
-import { ChatActions, History } from './history'
+//! It reads the whole state once per frame; each surface is given only its own slices, and those
+//! that did not change are not drawn again (a streamed reply redraws the conversation alone).
+//! Nothing sits under the composer: model, reasoning and usage are in its foot row; the model's
+//! choices and the chats are the window's own menus (`model-menu.js`, `history.jsx`). What the
+//! draft holds besides words (files, and the sources the host tells of), the start page's rows and
+//! the paths that open are read here too.
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { ChatActions, historyMenu } from './history'
 import { Conversation } from './conversation'
 import { Composer } from './composer'
 import { PanelHost } from './panel'
-import { activeAgent, ModelControls, placeOptions } from './settings'
-import { ModelPicker } from './model-picker'
+import { activeAgent, placeOptions } from './settings'
+import { footFace } from './model-face'
+import { modelMenu } from './model-menu'
 import { UsageCard } from './usage'
-import { StatusBar } from './status-bar'
 import { ChatStyle } from './style'
-import { Toast } from '../shared/toast'
-import { errorSummary } from './errors'
-import { Icon } from './primitives'
+import { DropLine, useDrop } from './drop'
+import { editorRef, refFace } from './prompt-blocks'
+import { reviewRequest, startItems } from './start-items'
+import { sourceRef } from './sources'
 
 export function Chat({ chat, bridge }) {
   const state = useSyncExternalStore(chat.subscribe, chat.snapshot)
   const options = useMemo(() => placeOptions(state.options), [state.options])
   const harness = state.harnesses.find((h) => h.id === activeAgent(options.model)) ??
     (state.harnesses.length === 1 ? state.harnesses[0] : undefined)
-  const usage = harness ? state.usage[harness.id] : undefined
-  useLayoutEffect(() => { document.title = `desk · ${state.title}` }, [state.title])
+  const face = useMemo(() => footFace(options, { icons: state.icons, harness }), [options, state.icons, harness])
+  const plan = harness ? state.usage[harness.id] : undefined
+  const usage = useMemo(() => ({ context: state.context, totals: state.totals, usage: plan }),
+    [state.context, state.totals, plan])
+  const canSwitch = state.unsent && !state.busy
+  const compact = state.commands.some((command) => command.name === 'compact')
+  useLayoutEffect(() => { document.title = state.title }, [state.title])
+  // The menus are built as they open, from the state of that moment.
+  const models = useCallback(() => modelMenu({
+    model: options.model, settings: face.settings, effort: face.effort, harnesses: state.harnesses,
+    canSwitch, configuring: state.configuring, choose: chat.choose,
+  }), [options.model, face, state.harnesses, canSwitch, state.configuring, chat])
+  // The chats are read as the menu opens, so the corner is not drawn again for each streamed word.
+  const latest = useRef(state)
+  latest.current = state
+  const history = useCallback((anchor) => bridge.menuUnder(anchor, historyMenu(latest.current, chat.open)),
+    [bridge, chat])
+  const over = useDrop(chat, state.linked)
+  const implicit = useMemo(() => chat.implicit(), [chat, state.editor, state.skip])
+  const context = useMemo(() => ({ refs: state.refs, implicit, glyphs: state.glyphs, folder: state.folder,
+    fill: state.fill, sources: state.sources }), [state.refs, implicit, state.glyphs, state.folder, state.fill, state.sources])
+  const paths = useMemo(() => ({ exists: chat.exists, reveal: chat.reveal, show: chat.show, glyphs: state.glyphs,
+    folder: state.folder }), [chat, state.glyphs, state.folder])
+  const editorName = state.editor ? state.editor.name || refFace(editorRef(state.editor)).name : null
+  const changes = state.sources.changes.count
+  const items = useMemo(() => startItems({ editor: editorName && { name: editorName }, changes }),
+    [editorName, changes])
+  const run = useCallback((id, anchor) => {
+    if (id === 'ask') { chat.attach([editorRef(latest.current.editor)].filter(Boolean)); chat.fill({}) }
+    // The changes go as their chip, with words that ask for the review; nothing is sent yet.
+    if (id === 'review') {
+      chat.attach([sourceRef('changes', latest.current.sources)].filter(Boolean))
+      chat.fill({ text: reviewRequest })
+    }
+    if (id === 'context') chat.fill({ mark: '@' })
+    if (id === 'commands') chat.fill({ mark: '/' })
+    if (id === 'history') history(anchor)
+  }, [chat, history])
+  const quiet = state.typed || state.refs.length > 0
+  const start = useMemo(() => ({ items, quiet, run }), [items, quiet, run])
   return <PanelHost thread={state.thread} content={(kind, close) => {
-    if (kind === 'history') return <History state={state} close={close} open={chat.open} />
-    if (kind === 'model' && options.model) return <ModelPicker options={options} icons={state.icons}
-      choose={chat.choose} native={bridge.menu} close={close} bridge={bridge} canProbe={state.unsent && !state.busy}
-      configuring={state.configuring} />
-    if (kind === 'usage') return <UsageCard context={state.context} totals={state.totals} usage={usage} />
+    if (kind === 'usage') return <UsageCard {...usage} turn={state.turn}
+      refresh={plan?.state === 'ok' ? chat.refreshUsage : undefined}
+      onCompact={compact && !state.busy ? () => { close(false); void chat.prompt('/compact') } : undefined} />
     return null
   }}>
     <ChatStyle />
-    <ChatActions state={state} fresh={chat.fresh} />
-    <Conversation state={state} retry={chat.retry} openLink={bridge.openLink} />
-    <Composer state={state} options={options} chat={chat} bridge={bridge}>
-      {state.toast && <Toast title={state.toast.label} detail={errorSummary(state.toast.detail)}
-      glyph={<Icon name="warn" />} dismiss={chat.dismissToast} />}
-    </Composer>
-    <StatusBar context={state.context} totals={state.totals} usage={usage} agent={options.model ? undefined : harness}
-      model={<ModelControls options={options} icons={state.icons} agentIcon={harness?.icon}
-        native={bridge.menu} choose={chat.choose} />}
-      refresh={chat.refreshUsage} terminal={bridge.terminal} />
+    <ChatActions disabled={!state.linked || state.busy || state.switching || state.configuring}
+      fresh={chat.fresh} history={history} />
+    <Conversation entries={state.entries} busy={state.busy} linked={state.linked} switching={state.switching}
+      status={state.status} asks={state.asks} thread={state.thread} started={state.started}
+      retry={chat.retry} openLink={bridge.openLink} paths={paths} start={start} />
+    <Composer chat={chat} bridge={bridge} face={face} models={models} usage={usage} asks={state.asks}
+      status={state.status} toast={state.toast} commands={state.commands} linked={state.linked}
+      switching={state.switching} busy={state.busy} stopping={state.stopping} configuring={state.configuring}
+      focus={state.focus} fresh={!state.session || state.unsent} queue={state.queue} paused={state.paused}
+      context={context} />
+    <DropLine over={over} />
   </PanelHost>
 }

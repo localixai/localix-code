@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxterm::browser::Browser;
+use llxcode::browser::Browser;
 use serde_json::{Value, json};
 
 /// Terminals opened: more than the app held at once before it read its room from the machine.
@@ -20,18 +20,18 @@ fn until(what: &str, want: impl Fn() -> bool) {
 }
 
 pub(crate) fn scenario(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxterm-room-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-room-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -45,7 +45,7 @@ pub(crate) fn scenario(browser: &Browser) {
         runs: None,
     };
     let act = |args: Value| desk.window(&call, &args).unwrap();
-    let group = llxterm::projects::key(project.id);
+    let group = llxcode::projects::key(project.id);
     browser.go(&group);
     let open = |n: usize| {
         let command = format!("printf 'ready %s' {n}; exec sleep 120");

@@ -3,7 +3,7 @@ import type { Block, Card, LandingContent, Media } from '@/shared/config';
 // The landing's words. The design is the template's; this file is the site's. The stills are
 // the app's own window; what a terminal shows here was printed by the app, from real calls.
 const DOCS = '/docs';
-const GITHUB = 'https://github.com/localixai/localix-terminal';
+const GITHUB = 'https://github.com/localixai/localix-code';
 
 const terminal = (blocks: Block[], label: string): Media => ({ kind: 'terminal', blocks, label });
 /** The window's stills, all of one size: what each shows, in words. */
@@ -14,6 +14,8 @@ const SHOTS = {
   board: 'The project’s board: cards in Todo, one an agent is doing, one handed in for review',
   store: 'The Store: plugins, skills and MCP servers for coding agents, in one list with a search field',
   editor: 'A file of the project in the editor, three more open in tabs over it, with the project’s tree in the side',
+  git: 'Git in the side: the branch, the commit message, and the staged and changed files as a tree, each with its counts and status',
+  chat: 'A shell and a chat with a coding agent side by side: the new chat offers what to start with under the lab’s mark',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
 
@@ -78,13 +80,15 @@ const landing: LandingContent = {
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     tour: {
-      label: 'The app’s window on a project, in four stills',
+      label: 'The app’s window on a project, in six stills',
       ...SHOT,
       scenes: [
         { label: 'Sessions', src: '/shots/window.jpg', alt: SHOTS.window },
         { label: 'Board', src: '/shots/board.jpg', alt: SHOTS.board },
         { label: 'Store', src: '/shots/store.jpg', alt: SHOTS.store },
         { label: 'Editor', src: '/shots/editor.jpg', alt: SHOTS.editor },
+        { label: 'Git', src: '/shots/git.jpg', alt: SHOTS.git },
+        { label: 'Chat', src: '/shots/chat.jpg', alt: SHOTS.chat },
       ],
     },
   },

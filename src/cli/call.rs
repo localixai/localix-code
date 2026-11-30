@@ -104,7 +104,7 @@ fn board(project: &std::path::Path) -> u8 {
             OK
         }
         Err(why) => {
-            warn(&format!("llxterm: {why}"));
+            warn(&format!("llxcode: {why}"));
             FAILED
         }
     }
@@ -155,7 +155,7 @@ pub(super) fn window(args: &[String]) -> u8 {
 
 fn object(text: &str) -> Result<Value, String> {
     const WHAT: &str = "the call is the window's arguments as one JSON object, such as '{\"action\": \"list\"}'; \
-                        `llxterm window` alone says what they are";
+                        `llxcode window` alone says what they are";
     match serde_json::from_str(text) {
         Ok(args @ Value::Object(_)) => Ok(args),
         Ok(_) => Err(WHAT.into()),
@@ -192,7 +192,7 @@ fn read_up_to(input: impl Read, most: u64) -> Result<String, String> {
 pub(super) fn admin(method: &str, idle: u8) -> u8 {
     let asked = ask(Start::Never, method, &json!({}));
     if let Err(Trouble::None) = &asked {
-        say("llxterm: Localix Terminal is not running");
+        say("llxcode: Localix Code is not running");
         return idle;
     }
     printed(asked)
@@ -264,7 +264,7 @@ fn words(answer: &Answer, shots: &std::path::Path) -> String {
 }
 
 pub(super) fn usage(why: &str) -> u8 {
-    warn(&format!("llxterm: {why}"));
+    warn(&format!("llxcode: {why}"));
     UNREACHABLE
 }
 

@@ -1,11 +1,11 @@
-# A release from a tag (v0.1.0): the app, which is all there is to install. On macOS Localix Terminal.app
+# A release from a tag (v0.1.0): the app, which is all there is to install. On macOS Localix Code.app
 # (for Apple silicon, the Claude Code plugin inside), signed with the project's
-# Developer ID and notarized by Apple, as a disk image (Localix-Terminal-macos.dmg) and as the zip that
-# install.sh fetches (Localix-Terminal-macos.zip), built on GitHub's Mac runner by scripts/dmg.sh; on Linux
+# Developer ID and notarized by Apple, as a disk image (Localix-Code-macos.dmg) and as the zip that
+# install.sh fetches (Localix-Code-macos.zip), built on GitHub's Mac runner by scripts/dmg.sh; on Linux
 # the program and its licence, built on the project's own runner, whose system is Ubuntu 22.04: the
 # job checks that the program needs no newer glibc than 2.35. SHA256SUMS lists them all, and
 # install.sh checks against it; each file also carries a build provenance attestation (`gh
-# attestation verify FILE -R localixai/localix-terminal`). The notes are the CHANGELOG.md section of that
+# attestation verify FILE -R localixai/localix-code`). The notes are the CHANGELOG.md section of that
 # version.
 #
 # Releases build with one exact Rust (RUSTUP_TOOLCHAIN below), so a tag built again builds the
@@ -16,12 +16,15 @@
 # secrets belong to the `release` environment (its branches and tags: main and v*) and to the macos
 # job alone, which runs on GitHub's runner: the self-hosted runner never sees them.
 #
-# Two bridge archives go up beside them, for LLX Desk 0.1.6 (as this app was called up to then),
-# whose updater looks for its own names only: LLX-Desk-macos.zip, the same signed and notarized
-# app with its top folder named LLX Desk.app, and llx-desk-x86_64-unknown-linux-gnu.tar.gz, the
-# same program named llx-desk. Updated through them, the app takes its own names on its first run
-# (src/cli/former.rs, src/paths/former.rs). They can go, with that code, once no one updates
-# from 0.1.6 any more; nothing of this app's reads them.
+# Bridge archives go up beside them, for the apps this one was called before (Localix Terminal,
+# until 0.2.x, and LLX Desk 0.1.6), whose updaters look for their own names only. For Localix
+# Terminal: Localix-Terminal-macos.zip, the same signed and notarized app with its top folder
+# named Localix Terminal.app, and llxterm-x86_64-unknown-linux-gnu.tar.gz, the same program named
+# llxterm. For LLX Desk: LLX-Desk-macos.zip (top folder LLX Desk.app) and
+# llx-desk-x86_64-unknown-linux-gnu.tar.gz (program llx-desk). Updated through them, the app
+# takes its own names on its first run (src/cli/former.rs, src/paths/former.rs, src/bundle.rs).
+# They can go, with that code, once no one updates from those apps any more; nothing of this
+# app's reads them.
 #
 # Run by hand (workflow_dispatch) it is a dry run: the same builds, the same signing and
 # notarization, and the files stay on the run as artifacts. Only a tag publishes.
@@ -94,20 +97,23 @@ jobs:
       - run: cargo build --release --locked
       - name: No newer glibc than 2.35
         run: |
-          newest=$(objdump -T target/release/llxterm | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+          newest=$(objdump -T target/release/llxcode | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
           echo "needs $newest"
           [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -n 1)" = GLIBC_2.35 ]
-      - run: scripts/package.sh target/release/llxterm x86_64-unknown-linux-gnu
-      # The bridge archive for 0.1.6's updater (see the top): the same program, named llx-desk.
-      - name: The bridge archive for LLX Desk 0.1.6
+      - run: scripts/package.sh target/release/llxcode x86_64-unknown-linux-gnu
+      # The bridge archives for the former apps' updaters (see the top): the same program, named
+      # as each of them names it.
+      - name: The bridge archives for Localix Terminal and LLX Desk 0.1.6
         run: |
           set -eu
-          stage=$(mktemp -d)
-          cp target/release/llxterm "$stage/llx-desk"
-          chmod 0755 "$stage/llx-desk"
-          cp LICENSE "$stage/LICENSE"
-          tar -czf dist/llx-desk-x86_64-unknown-linux-gnu.tar.gz -C "$stage" llx-desk LICENSE
-          rm -rf "$stage"
+          for former in llxterm llx-desk; do
+            stage=$(mktemp -d)
+            cp target/release/llxcode "$stage/$former"
+            chmod 0755 "$stage/$former"
+            cp LICENSE "$stage/LICENSE"
+            tar -czf "dist/$former-x86_64-unknown-linux-gnu.tar.gz" -C "$stage" "$former" LICENSE
+            rm -rf "$stage"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: x86_64-unknown-linux-gnu
@@ -168,9 +174,9 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          CERTIFICATE_PATH="$RUNNER_TEMP/llxterm-signing.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/llxterm-signing.keychain-db"
-          KEYCHAIN_LIST_PATH="$RUNNER_TEMP/llxterm-keychain-search-list.txt"
+          CERTIFICATE_PATH="$RUNNER_TEMP/llxcode-signing.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/llxcode-signing.keychain-db"
+          KEYCHAIN_LIST_PATH="$RUNNER_TEMP/llxcode-keychain-search-list.txt"
           KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$KEYCHAIN_PASSWORD"
           security list-keychains -d user | tr -d '"' | sed 's/^[[:space:]]*//' > "$KEYCHAIN_LIST_PATH"
@@ -187,9 +193,9 @@ jobs:
           # Keychain paths contain no spaces; splitting the list into arguments is intended.
           # shellcheck disable=SC2046
           security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
-      - name: Build, sign and notarize Localix Terminal.app and its disk image
+      - name: Build, sign and notarize Localix Code.app and its disk image
         env:
-          LLXTERM_SIGN: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          LLXCODE_SIGN: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: scripts/dmg.sh --notarize --out dist
@@ -203,17 +209,17 @@ jobs:
           set -euo pipefail
           team="${APPLE_SIGNING_IDENTITY##*(}"
           team="${team%)}"
-          dmg=dist/Localix-Terminal-macos.dmg
+          dmg=dist/Localix-Code-macos.dmg
           mount="$RUNNER_TEMP/dmg-check"
           unzipped="$RUNNER_TEMP/zip-check"
           mkdir -p "$mount" "$unzipped"
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mount" "$dmg" >/dev/null
           trap 'hdiutil detach "$mount" >/dev/null || true' EXIT
-          ditto -x -k dist/Localix-Terminal-macos.zip "$unzipped"
+          ditto -x -k dist/Localix-Code-macos.zip "$unzipped"
           codesign --verify --strict --verbose=2 "$dmg"
-          codesign --verify --deep --strict --verbose=2 "$mount/Localix Terminal.app"
-          codesign --verify --deep --strict --verbose=2 "$unzipped/Localix Terminal.app"
-          for target in "$dmg" "$mount/Localix Terminal.app" "$unzipped/Localix Terminal.app"; do
+          codesign --verify --deep --strict --verbose=2 "$mount/Localix Code.app"
+          codesign --verify --deep --strict --verbose=2 "$unzipped/Localix Code.app"
+          for target in "$dmg" "$mount/Localix Code.app" "$unzipped/Localix Code.app"; do
             codesign -dv "$target" 2>&1 | grep -qx "TeamIdentifier=$team" ||
               { echo "$target is not signed by team $team" >&2; exit 1; }
             # Apple's CloudKit drops a hosted runner's connection now and then.
@@ -224,7 +230,7 @@ jobs:
             done
           done
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-          spctl --assess --type execute --verbose=2 "$mount/Localix Terminal.app"
+          spctl --assess --type execute --verbose=2 "$mount/Localix Code.app"
           # install.sh holds a downloaded app to the team its TEAM_ID names: the one that signs.
           pinned=$(sed -n 's/^TEAM_ID=\([A-Z0-9]*\)$/\1/p' install.sh)
           if [ -z "$pinned" ]; then
@@ -233,38 +239,46 @@ jobs:
             echo "install.sh's TEAM_ID is $pinned, but the release is signed by team $team" >&2
             exit 1
           fi
-      # The bridge archive for 0.1.6's updater (see the top): the app of the zip just verified, the
-      # same bytes, its top folder named LLX Desk.app. A bundle's name is no part of its signature
-      # or its ticket, which the checks below ask again under that name.
-      - name: The bridge archive for LLX Desk 0.1.6
+      # The bridge archives for the former apps' updaters (see the top): the app of the zip just
+      # verified, the same bytes, its top folder named as each of them names it. A bundle's name
+      # is no part of its signature or its ticket, which the checks below ask again under that
+      # name.
+      - name: The bridge archives for Localix Terminal and LLX Desk 0.1.6
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           set -euo pipefail
           team="${APPLE_SIGNING_IDENTITY##*(}"
           team="${team%)}"
-          bridge="$RUNNER_TEMP/bridge"
-          mkdir -p "$bridge"
-          ditto -x -k dist/Localix-Terminal-macos.zip "$bridge"
-          mv "$bridge/Localix Terminal.app" "$bridge/LLX Desk.app"
-          codesign --verify --deep --strict --verbose=2 "$bridge/LLX Desk.app"
-          codesign -dv "$bridge/LLX Desk.app" 2>&1 | grep -qx "TeamIdentifier=$team" ||
-            { echo "LLX Desk.app is not signed by team $team" >&2; exit 1; }
-          spctl --assess --type execute --verbose=2 "$bridge/LLX Desk.app"
-          ditto -c -k --keepParent "$bridge/LLX Desk.app" dist/LLX-Desk-macos.zip
-          [ "$(unzip -Z1 dist/LLX-Desk-macos.zip | head -n 1)" = "LLX Desk.app/" ]
+          bridge_to() {
+            former="$1"
+            zip="$2"
+            bridge="$RUNNER_TEMP/bridge-${former// /-}"
+            mkdir -p "$bridge"
+            ditto -x -k dist/Localix-Code-macos.zip "$bridge"
+            mv "$bridge/Localix Code.app" "$bridge/$former.app"
+            codesign --verify --deep --strict --verbose=2 "$bridge/$former.app"
+            codesign -dv "$bridge/$former.app" 2>&1 | grep -qx "TeamIdentifier=$team" ||
+              { echo "$former.app is not signed by team $team" >&2; exit 1; }
+            spctl --assess --type execute --verbose=2 "$bridge/$former.app"
+            ditto -c -k --keepParent "$bridge/$former.app" "dist/$zip"
+            [ "$(unzip -Z1 "dist/$zip" | head -n 1)" = "$former.app/" ]
+          }
+          bridge_to "Localix Terminal" Localix-Terminal-macos.zip
+          bridge_to "LLX Desk" LLX-Desk-macos.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apple-darwin
           path: |
-            dist/Localix-Terminal-macos.dmg
+            dist/Localix-Code-macos.dmg
+            dist/Localix-Code-macos.zip
             dist/Localix-Terminal-macos.zip
             dist/LLX-Desk-macos.zip
       - name: Remove the signing material
         if: always()
         run: |
-          KEYCHAIN_PATH="$RUNNER_TEMP/llxterm-signing.keychain-db"
-          KEYCHAIN_LIST_PATH="$RUNNER_TEMP/llxterm-keychain-search-list.txt"
+          KEYCHAIN_PATH="$RUNNER_TEMP/llxcode-signing.keychain-db"
+          KEYCHAIN_LIST_PATH="$RUNNER_TEMP/llxcode-keychain-search-list.txt"
           if [ -s "$KEYCHAIN_LIST_PATH" ]; then
             ORIGINAL_KEYCHAINS=()
             while IFS= read -r keychain; do
@@ -274,7 +288,7 @@ jobs:
           fi
           security delete-keychain "$KEYCHAIN_PATH" || true
           rm -f \
-            "$RUNNER_TEMP/llxterm-signing.p12" \
+            "$RUNNER_TEMP/llxcode-signing.p12" \
             "$RUNNER_TEMP/apple-api-key.p8" \
             "$KEYCHAIN_LIST_PATH"
 
@@ -300,8 +314,9 @@ jobs:
       - name: Every archive, and its checksum
         run: |
           cd dist
-          # The last two are the bridge archives for LLX Desk 0.1.6 (see the top).
-          files="llxterm-x86_64-unknown-linux-gnu.tar.gz Localix-Terminal-macos.zip Localix-Terminal-macos.dmg
+          # The last four are the bridge archives for the former apps (see the top).
+          files="llxcode-x86_64-unknown-linux-gnu.tar.gz Localix-Code-macos.zip Localix-Code-macos.dmg
+            llxterm-x86_64-unknown-linux-gnu.tar.gz Localix-Terminal-macos.zip
             llx-desk-x86_64-unknown-linux-gnu.tar.gz LLX-Desk-macos.zip"
           for file in $files; do
             [ -s "$file" ] || { echo "missing $file"; exit 1; }
@@ -326,8 +341,8 @@ jobs:
             echo
             echo "### Download"
             echo
-            echo "- **macOS 13+, Apple silicon:** [Localix-Terminal-macos.dmg]($base/Localix-Terminal-macos.dmg), signed and notarized. Open it and drag Localix Terminal to Applications."
-            echo "- **Linux x86_64 (glibc 2.35+):** [llxterm-x86_64-unknown-linux-gnu.tar.gz]($base/llxterm-x86_64-unknown-linux-gnu.tar.gz)"
+            echo "- **macOS 13+, Apple silicon:** [Localix-Code-macos.dmg]($base/Localix-Code-macos.dmg), signed and notarized. Open it and drag Localix Code to Applications."
+            echo "- **Linux x86_64 (glibc 2.35+):** [llxcode-x86_64-unknown-linux-gnu.tar.gz]($base/llxcode-x86_64-unknown-linux-gnu.tar.gz)"
             echo "- **Either, from a terminal:** \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh | sh\`"
             echo
             echo "Checksums are in [SHA256SUMS]($base/SHA256SUMS)."
@@ -338,10 +353,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Localix Terminal ${GITHUB_REF_NAME#v}" \
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Localix Code ${GITHUB_REF_NAME#v}" \
               --notes-file notes.md
           fi
-          gh release upload "$GITHUB_REF_NAME" dist/llxterm-*.tar.gz dist/Localix-Terminal-macos.zip \
-            dist/Localix-Terminal-macos.dmg dist/llx-desk-x86_64-unknown-linux-gnu.tar.gz \
+          gh release upload "$GITHUB_REF_NAME" dist/llxcode-*.tar.gz dist/Localix-Code-macos.zip \
+            dist/Localix-Code-macos.dmg dist/llxterm-x86_64-unknown-linux-gnu.tar.gz \
+            dist/Localix-Terminal-macos.zip dist/llx-desk-x86_64-unknown-linux-gnu.tar.gz \
             dist/LLX-Desk-macos.zip dist/SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false

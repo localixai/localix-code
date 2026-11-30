@@ -109,6 +109,24 @@ fn the_pages_messages_are_read() {
         Some(Did::Follow("docs/ui.md#colour".into()))
     );
     assert_eq!(did(r#"{"t":"follow"}"#), None);
+    let selected =
+        r#"{"t":"selection","lines":{"start":3,"end":5},"cols":{"start":2,"end":7},"text":"ab"}"#;
+    assert_eq!(
+        did(selected),
+        Some(Did::Selection(Selected {
+            lines: Some(Span { start: 3, end: 5 }),
+            cols: Some(Span { start: 2, end: 7 }),
+            text: Some("ab".into()),
+        }))
+    );
+    // Only a cursor: nothing is selected.
+    let cursor = r#"{"t":"selection","lines":null,"cols":null,"text":null}"#;
+    assert_eq!(did(cursor), Some(Did::Selection(Selected::default())));
+    // A span that ends before it starts, or starts before the first line, is no selection.
+    let backwards = r#"{"t":"selection","lines":{"start":5,"end":3},"cols":null,"text":"x"}"#;
+    assert_eq!(did(backwards), Some(Did::Selection(Selected::default())));
+    let zero = r#"{"t":"selection","lines":{"start":0,"end":1},"cols":null,"text":"x"}"#;
+    assert_eq!(did(zero), Some(Did::Selection(Selected::default())));
     assert_eq!(did(r#"{"t":"save"}"#), None);
     assert_eq!(did(r#"{"t":"other"}"#), None);
     assert_eq!(did("not json"), None);
@@ -121,7 +139,10 @@ fn a_file_is_opened_with_its_language_and_what_was_left_unsaved() {
         text: "one\n",
         draft: Some("two\n"),
         moved: true,
-        line: Some(3),
+        at: Some(At {
+            line: 3,
+            col: Some(4),
+        }),
     });
     let inside = frame
         .strip_prefix("O(")
@@ -134,10 +155,33 @@ fn a_file_is_opened_with_its_language_and_what_was_left_unsaved() {
     assert_eq!(told["draft"], "two\n");
     assert_eq!(told["moved"], true);
     assert_eq!(told["line"], 3);
+    assert_eq!(told["col"], 4);
+    assert_eq!(line(At { line: 7, col: None }), "L(7)");
+    assert_eq!(
+        line(At {
+            line: 7,
+            col: Some(2)
+        }),
+        "L(7,2)"
+    );
     assert_eq!(disk("x"), r#"D({"text":"x"})"#);
     assert_eq!(saved(Saved::Kept), r#"S({"ok":true})"#);
     assert_eq!(saved(Saved::Conflict), r#"S({"conflict":true,"ok":false})"#);
     assert_eq!(saved(Saved::Failed("no")), r#"S({"ok":false,"why":"no"})"#);
+}
+
+#[test]
+fn a_selection_past_what_a_chat_takes_keeps_its_place_and_drops_its_text() {
+    let long = "x".repeat(SELECTED_MOST + 1);
+    let posted =
+        json!({"t": "selection", "lines": {"start": 1, "end": 1}, "cols": null, "text": long});
+    let Some(Did::Selection(selected)) = did(&posted.to_string()) else {
+        panic!("no selection read");
+    };
+    assert_eq!(selected.lines, Some(Span { start: 1, end: 1 }));
+    assert_eq!(selected.text, None);
+    // The page posts it a moment after the person stops moving it, and once per change.
+    assert!(GLUE.contains("t: \"selection\""));
 }
 
 #[test]

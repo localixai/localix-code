@@ -16,7 +16,7 @@ export function Plan({ entries }) {
     id: index, state: states[status] || 'pending',
     label: <>
       {priority === 'high' && <span className="plan-priority" title="High priority">
-        <Icon name="send" grid={24} /><span className="lx-screen-reader">High priority: </span>
+        <Icon name="send" /><span className="lx-screen-reader">High priority: </span>
       </span>}
       {content}
     </>,

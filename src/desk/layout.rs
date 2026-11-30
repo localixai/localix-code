@@ -182,7 +182,7 @@ impl Desk {
     pub(super) fn split_panes(&self, shown: Row, beside: Row, side: Side) -> Result<(), String> {
         let now = crate::board::now();
         self.feed.write(|write| {
-            if Self::split_session(write, (shown, beside), side, now)? {
+            if self.split_session(write, (shown, beside), side, now)? {
                 return Ok(());
             }
             let Some(id) = layout::tab_of(write.tx(), shown)? else {

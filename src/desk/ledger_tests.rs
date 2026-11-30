@@ -175,3 +175,36 @@ fn a_project_with_nothing_left_open_opens_nothing_of_its_own() {
     assert!(crate::lock(&desk.ledger).is_empty());
     desk.shutdown();
 }
+
+#[test]
+fn a_kinds_tab_that_shows_a_file_opens_again_with_that_file() {
+    let echo = crate::kind::testing::Echo::installed();
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let scratch = Scratch::new();
+    let first = desk_on(Arc::clone(&store));
+    let mine = caller(&first, scratch.path(), None);
+    // As the side's Git opens a file's comparison: the kind given the file it shows.
+    let echo_kind = &crate::kind::testing::ECHO;
+    first
+        .made(&mine.call(), echo_kind, &json!({"path": "src/a.rs"}))
+        .unwrap();
+    let project = mine.project.id;
+    first.shutdown();
+    let left = store.read(|db| ledger::left_open(db, project)).unwrap();
+    assert_eq!(
+        left[0].cwd.as_deref(),
+        Some(std::path::Path::new("src/a.rs"))
+    );
+
+    // The app again: the tab shows the same file, never its kind's empty page.
+    let again = desk_on(Arc::clone(&store));
+    let mine = caller(&again, scratch.path(), None);
+    again
+        .reopen_project(&mine.call(), &crate::projects::key(project))
+        .unwrap();
+    let titled: Vec<String> = (echo.heard().into_iter())
+        .filter(|heard| heard.starts_with("titled"))
+        .collect();
+    assert_eq!(titled, ["titled src/a.rs", "titled src/a.rs"]);
+    again.shutdown();
+}

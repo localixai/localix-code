@@ -5,14 +5,11 @@ use std::path::Path;
 
 #[test]
 fn the_program_of_a_bundle_names_it_and_any_other_names_none() {
-    let exe = Path::new("/Applications/Localix Terminal.app/Contents/MacOS/llxterm");
-    assert_eq!(
-        of(exe),
-        Some(Path::new("/Applications/Localix Terminal.app"))
-    );
-    assert_eq!(of(Path::new("/usr/local/bin/llxterm")), None);
-    assert_eq!(of(Path::new("/x/Contents/MacOS/llxterm")), None);
-    assert_eq!(of(Path::new("llxterm")), None);
+    let exe = Path::new("/Applications/Localix Code.app/Contents/MacOS/llxcode");
+    assert_eq!(of(exe), Some(Path::new("/Applications/Localix Code.app")));
+    assert_eq!(of(Path::new("/usr/local/bin/llxcode")), None);
+    assert_eq!(of(Path::new("/x/Contents/MacOS/llxcode")), None);
+    assert_eq!(of(Path::new("llxcode")), None);
 }
 
 #[test]
@@ -32,31 +29,35 @@ fn a_run_is_the_app_for_what_the_system_adds_and_the_command_for_the_rest() {
 #[test]
 fn an_app_on_a_disk_image_or_translocated_is_not_in_place() {
     assert!(temporary(Path::new(
-        "/Volumes/Localix Terminal/Localix Terminal.app"
+        "/Volumes/Localix Code/Localix Code.app"
     )));
     assert!(temporary(Path::new(
-        "/private/var/folders/x/AppTranslocation/ABC/d/Localix Terminal.app"
+        "/private/var/folders/x/AppTranslocation/ABC/d/Localix Code.app"
     )));
-    assert!(!temporary(Path::new("/Applications/Localix Terminal.app")));
+    assert!(!temporary(Path::new("/Applications/Localix Code.app")));
     assert!(!temporary(Path::new(
-        "/Users/me/Applications/Localix Terminal.app"
+        "/Users/me/Applications/Localix Code.app"
     )));
 }
 
 #[test]
-fn a_bundle_under_llx_desks_name_takes_this_apps_where_nothing_has_it() {
+fn a_bundle_under_a_former_apps_name_takes_this_apps_where_nothing_has_it() {
     let scratch = crate::testing::Scratch::new();
-    let old = scratch.path().join("LLX Desk.app");
-    std::fs::create_dir_all(old.join("Contents/MacOS")).unwrap();
-    assert_eq!(
-        super::renamed(&old),
-        Some(scratch.path().join("Localix Terminal.app"))
-    );
+    for former in ["LLX Desk.app", "Localix Terminal.app"] {
+        let old = scratch.path().join(former);
+        std::fs::create_dir_all(old.join("Contents/MacOS")).unwrap();
+        assert_eq!(
+            super::renamed(&old),
+            Some(scratch.path().join("Localix Code.app")),
+            "{former}"
+        );
+    }
+    let old = scratch.path().join("Localix Terminal.app");
     // One that is there already is the person's: neither is moved.
-    std::fs::create_dir_all(scratch.path().join("Localix Terminal.app")).unwrap();
+    std::fs::create_dir_all(scratch.path().join("Localix Code.app")).unwrap();
     assert_eq!(super::renamed(&old), None);
     // Any other name is the person's choice, or this app's already.
-    for name in ["Localix Terminal.app", "LLX Desk 2.app", "Mine.app"] {
+    for name in ["Localix Code.app", "LLX Desk 2.app", "Mine.app"] {
         assert_eq!(super::renamed(&scratch.path().join(name)), None, "{name}");
     }
 }

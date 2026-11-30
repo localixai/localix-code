@@ -1,12 +1,12 @@
-# Localix Terminal: a zsh started in a terminal tab reads this file in place of the person's .zshenv.
+# Localix Code: a zsh started in a terminal tab reads this file in place of the person's .zshenv.
 # It puts ZDOTDIR back as it was, reads their .zshenv, and has the shell say when a command
 # starts and how it ended, and that its prompt is ready, so a wait on the terminal knows. Nothing of the person's is changed.
 # The app's command stays first on PATH: the files read after this one (macOS's /etc/zprofile,
 # which runs path_helper, and the person's) may set a PATH of their own, so it is put first
 # again at the first prompt.
-if [[ -n ${LLXTERM_ZDOTDIR+x} ]]; then
-  export ZDOTDIR=$LLXTERM_ZDOTDIR
-  unset LLXTERM_ZDOTDIR
+if [[ -n ${LLXCODE_ZDOTDIR+x} ]]; then
+  export ZDOTDIR=$LLXCODE_ZDOTDIR
+  unset LLXCODE_ZDOTDIR
 else
   unset ZDOTDIR
 fi
@@ -14,21 +14,21 @@ if [[ -r ${ZDOTDIR-$HOME}/.zshenv ]]; then
   builtin source -- ${ZDOTDIR-$HOME}/.zshenv
 fi
 if [[ -o interactive ]]; then
-  _llxterm_preexec() {
-    _llxterm_ran=1
+  _llxcode_preexec() {
+    _llxcode_ran=1
     builtin print -n '\e]133;C\a'
   }
-  _llxterm_precmd() {
+  _llxcode_precmd() {
     builtin local code=$?
-    [[ -n $_llxterm_ran ]] && builtin print -n "\e]133;D;$code\a"
-    _llxterm_ran=
+    [[ -n $_llxcode_ran ]] && builtin print -n "\e]133;D;$code\a"
+    _llxcode_ran=
     builtin print -n '\e]133;A\a'
   }
-  _llxterm_path() {
-    precmd_functions=(${precmd_functions:#_llxterm_path})
-    [[ -n ${LLXTERM_BIN-} ]] && path=("$LLXTERM_BIN" ${path:#$LLXTERM_BIN})
+  _llxcode_path() {
+    precmd_functions=(${precmd_functions:#_llxcode_path})
+    [[ -n ${LLXCODE_BIN-} ]] && path=("$LLXCODE_BIN" ${path:#$LLXCODE_BIN})
   }
   builtin typeset -ga preexec_functions precmd_functions
-  preexec_functions+=(_llxterm_preexec)
-  precmd_functions=(_llxterm_precmd $precmd_functions _llxterm_path)
+  preexec_functions+=(_llxcode_preexec)
+  precmd_functions=(_llxcode_precmd $precmd_functions _llxcode_path)
 fi

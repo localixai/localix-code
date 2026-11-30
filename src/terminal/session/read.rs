@@ -79,6 +79,12 @@ impl Session {
         self.shared.lock().screen.text().0
     }
 
+    /// The last `lines` lines of its history and its screen, as plain text: what a person
+    /// attaches of a terminal to a message (the program's own words, untrusted).
+    pub fn last_lines(&self, lines: usize) -> String {
+        self.shared.lock().screen.core().last_lines(lines)
+    }
+
     /// The screen as the model reads it, and how the program ended if it did.
     pub fn snapshot(&self) -> String {
         let state = self.shared.lock();

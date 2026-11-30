@@ -32,9 +32,12 @@ last in focus; closing one central tab leaves the rest of the work session open.
 tab's close button closes the whole session. Explicit layouts saved before work sessions
 remain as they were until the new placement controls are used.
 
-**Git** in the sidebar reads the current branch and changed entries when opened. Select a
-changed file to open a read-only unified diff in the current session, with staged and
-working tree changes shown separately. The list remains in the sidebar. The
+**Git** in the sidebar holds the project's Git while it is in sight: read when it comes into
+sight, then again 300 ms after the disk last changed under the project (Git's own busywork and
+what it ignores are passed over), and after each operation the person asks of it, one at a time
+per project. Select a changed file to open its comparison in the current session, one tab per
+path (picking it again shows that tab), with staged and working tree changes shown separately
+and told again as they change. The list remains in the sidebar. The
 chat footer shows the agent's icon and reported usage windows with reset times; **Terminal** focuses a shell
 in that same session, or adds one if it has none.
 
@@ -177,6 +180,12 @@ Consumers read the owner for what changed:
   tree's views). It is poked, then pulls: no frame carries the layout.
 - **the relay** (a reactor): tells the plugin and subscribers, as now.
 - **the Event Center** (a projector): as now; it names panes by key.
+- **the chats' context** (`chat-context`, a reactor, `desk/chat_context.rs`): once the notices
+  at hand are read, tells each open chat the file in sight in its session's centre stack (the
+  document the stack shows, when it is a file's tab; none when it shows a terminal or a page),
+  where that is not what the chat was last told. A selection made in that file is told by the
+  file's own tab as it changes, and the project's uncommitted count by its Git worker, held
+  while the chat is open.
 
 ## The window
 

@@ -19,20 +19,20 @@ fn tarball(dir: &Path, top: &str, to: &Path) {
 #[test]
 fn an_archive_that_would_write_outside_its_folder_is_not_unpacked() {
     assert_eq!(
-        inside("Localix Terminal.app/\nLocalix Terminal.app/Contents/MacOS/llxterm\n"),
+        inside("Localix Code.app/\nLocalix Code.app/Contents/MacOS/llxcode\n"),
         Ok(())
     );
-    assert_eq!(inside("llxterm\n./LICENSE\n"), Ok(()));
+    assert_eq!(inside("llxcode\n./LICENSE\n"), Ok(()));
     // A name with two dots in it is a name; a step up is not.
-    assert_eq!(inside("llxterm..old\n"), Ok(()));
+    assert_eq!(inside("llxcode..old\n"), Ok(()));
     for entry in [
         "../.zshrc",
-        "Localix Terminal.app/../../x",
+        "Localix Code.app/../../x",
         "/etc/hosts",
         "a/..",
         "..",
     ] {
-        let why = inside(&format!("llxterm\n{entry}\n")).unwrap_err();
+        let why = inside(&format!("llxcode\n{entry}\n")).unwrap_err();
         assert!(why.contains("outside"), "{entry}: {why}");
     }
 }

@@ -1,4 +1,4 @@
-//! The session's one watcher of the app (`llxterm window --watch`): it waits for the app when
+//! The session's one watcher of the app (`llxcode window --watch`): it waits for the app when
 //! none runs and ends with the session, so nothing here looks again and again. Each line is one
 //! JSON object; what the pipe hands over comes in pieces of any size, so the lines are put
 //! together again before one is read. It ends by itself only when it cannot run: started again
@@ -7,7 +7,7 @@
 import type { BoardCard } from '../types'
 import type { Api } from './board'
 
-/** A line of `llxterm window --watch`: the app and this project's tabs, the board, or a comment. */
+/** A line of `llxcode window --watch`: the app and this project's tabs, the board, or a comment. */
 export type Watched =
   | { app: string; window?: string; terminals?: string; tabs?: string[] }
   | { board: { cards?: BoardCard[] } | null }

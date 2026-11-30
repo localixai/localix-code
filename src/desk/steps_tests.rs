@@ -111,7 +111,7 @@ fn a_step_with_no_tab_and_none_of_its_kind_says_how_to_open_one() {
     let me = mine.call();
     let why = desk.call(&me, &steps(&[json!("type hi")])).err().unwrap();
     assert!(
-        why.message().contains("no terminal open") && why.message().contains("llxterm term"),
+        why.message().contains("no terminal open") && why.message().contains("llxcode term"),
         "{}",
         why.message()
     );
@@ -138,7 +138,7 @@ fn the_guide_is_an_action_of_the_tool_itself() {
     let commands = desk
         .window(&me, &json!({"action": "guide", "topic": "commands"}))
         .unwrap();
-    assert!(commands.contains("llxterm click [TAB]"), "{commands}");
+    assert!(commands.contains("llxcode click [TAB]"), "{commands}");
     let overview = desk.window(&me, &json!({"action": "guide"})).unwrap();
     assert!(overview.contains("- pages: "), "{overview}");
     let why = desk

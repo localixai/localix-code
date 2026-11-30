@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use super::beside::{document, is, takes};
+use super::beside::{is, takes};
 use super::layout::told;
 use super::{Call, Desk};
 use crate::browser::Asked;
@@ -23,6 +23,7 @@ impl Desk {
     /// terminal alone in its tab joins a tab of terminals as any split does (not one); a tab
     /// with documents takes nothing else, and does not leave them for another tab: refused.
     pub(super) fn split_session(
+        &self,
         write: &Write<'_, '_>,
         (shown, beside): (Row, Row),
         side: Side,
@@ -64,9 +65,10 @@ impl Desk {
             return Ok(true);
         }
         // Which of the two is the document, and which the session it joins.
-        let joins = if is(tx, beside, document)? && takes(tx, &mine.tree, shown)? {
+        let joins = if is(tx, beside, |kind| self.document(kind))? && takes(tx, &mine.tree, shown)?
+        {
             Some((beside, shown))
-        } else if is(tx, shown, document)? && takes(tx, &other.tree, beside)? {
+        } else if is(tx, shown, |kind| self.document(kind))? && takes(tx, &other.tree, beside)? {
             Some((shown, beside))
         } else {
             None
@@ -202,6 +204,7 @@ impl Desk {
             other @ (Asked::Page(_)
             | Asked::File(_)
             | Asked::Text(_)
+            | Asked::Spot { .. }
             | Asked::GitDiff(_)
             | Asked::Board
             | Asked::Kind(_)

@@ -4,10 +4,10 @@ relative to the caller's directory) returns once its output settles, or once `wa
 shows. The terminal is 120x40.
 
 ```sh
-llxterm term 'python3 -q' --wait '>>>'
-llxterm type t1 'sum(range(101))' --enter + wait 5050
-llxterm press t1 Ctrl-C
-llxterm window '{"action": "interact", "tab": "t1", "input": "sum(range(101))", "keys": ["Enter"], "wait_for": "5050"}'
+llxcode term 'python3 -q' --wait '>>>'
+llxcode type t1 'sum(range(101))' --enter + wait 5050
+llxcode press t1 Ctrl-C
+llxcode window '{"action": "interact", "tab": "t1", "input": "sum(range(101))", "keys": ["Enter"], "wait_for": "5050"}'
 ```
 
 In `interact`, `input` types text and `keys` presses keys after it (submit with `["Enter"]`, not

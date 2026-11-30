@@ -13,10 +13,10 @@ pub struct Caller {
 
 impl Caller {
     /// The caller in `cwd`, named `agent`: its project is the one [`project_of`] says, from
-    /// `LLXTERM_PROJECT` and the terminal's `LLXTERM_PANE_PROJECT`.
+    /// `LLXCODE_PROJECT` and the terminal's `LLXCODE_PANE_PROJECT`.
     pub fn of(cwd: &std::path::Path, agent: Option<String>) -> Self {
-        let named = std::env::var_os("LLXTERM_PROJECT");
-        let project = project_of(cwd, named, std::env::var_os("LLXTERM_PANE_PROJECT"));
+        let named = std::env::var_os("LLXCODE_PROJECT");
+        let project = project_of(cwd, named, std::env::var_os("LLXCODE_PANE_PROJECT"));
         let project = std::path::absolute(&project).unwrap_or(project);
         Self { project, agent }
     }
@@ -77,16 +77,16 @@ fn project_of(
 }
 
 /// The variables a program the desk starts gets: this process's, but those the caller's
-/// integration names its own in `LLXTERM_SCRUB` (comma-separated names; `NAME_*` names all that
+/// integration names its own in `LLXCODE_SCRUB` (comma-separated names; `NAME_*` names all that
 /// begin so), which say what session called, not what the person set.
 pub(super) fn scrubbed() -> Vec<(String, String)> {
-    let scrub = std::env::var("LLXTERM_SCRUB").unwrap_or_default();
+    let scrub = std::env::var("LLXCODE_SCRUB").unwrap_or_default();
     scrubbed_of(std::env::vars(), &scrub)
 }
 
 fn scrubbed_of(vars: impl Iterator<Item = (String, String)>, scrub: &str) -> Vec<(String, String)> {
     let named = |name: &str| {
-        name == "LLXTERM_SCRUB"
+        name == "LLXCODE_SCRUB"
             || scrub
                 .split(',')
                 .map(str::trim)

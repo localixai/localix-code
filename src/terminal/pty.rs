@@ -53,8 +53,7 @@ pub(super) fn spawn(
     let shell = vars
         .and_then(|vars| vars.iter().find(|(name, _)| name == "SHELL"))
         .map(|(_, shell)| shell.clone())
-        .or_else(|| std::env::var("SHELL").ok())
-        .unwrap_or_else(|| "sh".into());
+        .unwrap_or_else(crate::account::shell);
     // The person's shell by its name, when it is what starts.
     let shell_name = command.trim().is_empty().then(|| {
         Path::new(&shell)
@@ -74,6 +73,10 @@ pub(super) fn spawn(
         }
     };
     environment::apply(&mut program, vars, own);
+    // A shell started from an app given no `SHELL` still tells its programs which shell it is.
+    if shell_name.is_some() && !has_shell(vars) {
+        program.env("SHELL", &shell);
+    }
     match &shell_name {
         Some(name) => hooks::apply(&mut program, name, vars),
         None => {
@@ -111,6 +114,16 @@ pub(super) fn spawn(
         child,
         master: File::from(master),
     })
+}
+
+/// Whether the environment the terminal is given already names the shell.
+fn has_shell(vars: Option<&[(String, String)]>) -> bool {
+    match vars {
+        Some(vars) => vars
+            .iter()
+            .any(|(name, value)| name == "SHELL" && !value.is_empty()),
+        None => std::env::var_os("SHELL").is_some_and(|shell| !shell.is_empty()),
+    }
 }
 
 /// The new session's leader takes the terminal on stdin as its own.

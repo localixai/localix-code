@@ -10,7 +10,7 @@ Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and Hermes, started in 
 | --- | --- |
 | Claude Code | Its plugin, loaded from the app's copy of it (`CLAUDE_CODE_PLUGIN_DIRS`): skills, a worker subagent, and a mod that follows your comments. Claude Code 2.1.280 and later; the mod needs 2.1.287. |
 | OpenCode | The window tool as an MCP server, from a settings file of the app's that its own variable names (`OPENCODE_CONFIG`), merged with yours. |
-| Codex, Gemini CLI, GitHub Copilot, Hermes | `llxterm` on the terminal's `PATH`, and [`llxterm guide`](window-tool.md#the-guide) for how to use it, a topic at a time. |
+| Codex, Gemini CLI, GitHub Copilot, Hermes | `llxcode` on the terminal's `PATH`, and [`llxcode guide`](window-tool.md#the-guide) for how to use it, a topic at a time. |
 
 ## Nothing is installed
 

@@ -166,7 +166,8 @@ impl Desk {
                     "a file tab is opened with `path`: the file to edit".to_string()
                 })?;
                 let line = (super::args::number(spec, "line")).and_then(|n| u32::try_from(n).ok());
-                let key = (self.open_file(call, std::path::Path::new(path), line))
+                let at = line.map(|line| crate::editor::At { line, col: None });
+                let key = (self.open_file(call, std::path::Path::new(path), at))
                     .map_err(|not| not.why)?;
                 let out = Output::from(self.file_summary(&key));
                 return Ok((format!("{key} ({})", kind.name()), out));

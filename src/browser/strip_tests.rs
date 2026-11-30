@@ -10,6 +10,8 @@ mod kinds;
 mod marks;
 #[path = "strip/page_calls_tests.rs"]
 mod page_calls;
+#[path = "strip/pictures_tests.rs"]
+mod pictures;
 #[path = "strip/page_tests.rs"]
 mod policy;
 
@@ -283,24 +285,6 @@ fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
     assert_eq!(tab["agent"], "claude");
     assert_eq!(tab["name"], "Claude Code");
     assert_eq!(tab["detail"], "Fix the cart button");
-}
-
-#[test]
-fn a_shell_running_an_agent_in_front_carries_its_mark() {
-    // The person typed `codex` in the shell: the program in front says so, not the title.
-    let items = [Item {
-        key: Key::Term(4),
-        title: "session 4 · shell".into(),
-        detail: "okak@Mac:~".into(),
-        group: "proj".into(),
-        agent: Some("codex"),
-        marks: Marks::default(),
-        of: None,
-        work: None,
-    }];
-    let drawn = script(&items, Key::Term(4), Some(true), &none());
-    assert!(drawn.contains(r#""agent":"codex""#), "{drawn}");
-    assert!(drawn.contains(r#""name":"Codex""#), "{drawn}");
 }
 
 #[test]

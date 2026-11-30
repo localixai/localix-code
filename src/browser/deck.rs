@@ -47,6 +47,8 @@ mod keys;
 mod layout;
 #[path = "deck_panes.rs"]
 mod panes;
+#[path = "deck_side.rs"]
+mod side;
 #[path = "deck_size.rs"]
 mod size;
 #[path = "deck_tear.rs"]

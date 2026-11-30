@@ -1304,8 +1304,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
-name = "llxterm"
-version = "0.1.8"
+name = "llxcode"
+version = "0.1.9"
 dependencies = [
  "base64",
  "block2",
@@ -1334,19 +1334,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "llxterm-bench"
+name = "llxcode-bench"
 version = "0.0.0"
 dependencies = [
  "libc",
- "llxterm",
+ "llxcode",
  "serde_json",
 ]
 
 [[package]]
-name = "llxterm-quick"
+name = "llxcode-quick"
 version = "0.0.0"
 dependencies = [
- "llxterm-bench",
+ "llxcode-bench",
  "serde_json",
 ]
 

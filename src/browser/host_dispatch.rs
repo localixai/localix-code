@@ -119,11 +119,7 @@ impl On<'_> {
                     open.tell_tree(self.shared, Some((&project, &news)));
                 }
             }
-            Cmd::Git(project, status) => {
-                if let Some(open) = self.deck.as_ref() {
-                    open.tell_git(&project, &serde_json::json!(status));
-                }
-            }
+            Cmd::Git(project, state) => self.git_told(&project, &state),
             // Opened by the loop before it got here (`Windows::open`).
             Cmd::NewWindow(_) => {}
             Cmd::Presence(event) => self.presence(event),
@@ -138,7 +134,7 @@ impl On<'_> {
             Cmd::Pressed(window, x, y) => self.pressed(window, x, y),
             // The side's points are the strip's, once moved down by the strip's height: the
             // menus a click there opens are placed in the strip's view.
-            Cmd::SideClicked(said) if self.tree_said(&said) => {}
+            Cmd::SideClicked(said) if self.tree_said(&said) || self.side_menu(&said) => {}
             Cmd::SideClicked(said) => {
                 let top = self.deck.as_ref().map_or(0.0, |open| open.top());
                 self.clicked(&strip::moved(&said, (0.0, top)));

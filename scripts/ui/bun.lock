@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "llxterm-ui",
+      "name": "llxcode-ui",
       "dependencies": {
         "@localix-ai/flowdown": "0.10.0",
         "react": "19.3.1",

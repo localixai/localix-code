@@ -190,7 +190,7 @@ impl Desk {
         let shaped = self.feed.write(|write| {
             for window in layout::windows(write.tx())? {
                 for space in layout::workspaces(write.tx(), window.id)? {
-                    if migration::shape(write, space.id, space.shown)? {
+                    if migration::shape(write, (space.id, space.shown), &self.made.kinds)? {
                         told(write, &[Entity::Workspace { id: space.id }])?;
                     }
                     if let Some(session) = session_in(write.tx(), space.id)? {

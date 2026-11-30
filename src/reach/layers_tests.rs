@@ -13,8 +13,8 @@ fn each_agent_is_named_a_file_of_the_apps_that_declares_its_server_by_the_bare_c
     for (name, file) in &vars {
         let json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
-        let server = json["mcp"]["llxterm"]["command"].clone();
-        assert_eq!(server, serde_json::json!(["llxterm", "mcp"]), "{name}");
+        let server = json["mcp"]["llxcode"]["command"].clone();
+        assert_eq!(server, serde_json::json!(["llxcode", "mcp"]), "{name}");
         assert!(
             file.starts_with(&scratch.path().display().to_string()),
             "{file}"

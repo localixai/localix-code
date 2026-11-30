@@ -1,5 +1,7 @@
 //! Linux: inotify on each folder listened to, read by a thread that sleeps in the kernel until
-//! one of them changes. A watch is added as a folder is opened and removed as it is shut.
+//! one of them changes. A watch is added as a folder is opened and removed as it is shut; a
+//! watch of the whole subtree adds one to every folder under the root, and to each new one as
+//! it comes, and tells every path by its name.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
@@ -23,11 +25,15 @@ const HEARD: u32 = libc::IN_CREATE
     | libc::IN_MOVE_SELF
     | libc::IN_ONLYDIR;
 
+/// The most folders a whole subtree's watch adds: the kernel's own limit is near.
+const MOST_FOLDERS: usize = 8192;
+
 /// What the reader and `listen` share: the inotify descriptor, the folder each watch is of,
-/// and who is told.
+/// whether every path under the root is told, and who is told.
 struct Shared {
     notify: OwnedFd,
     watched: Mutex<BTreeMap<i32, PathBuf>>,
+    whole: bool,
     tell: Tell,
 }
 
@@ -39,7 +45,7 @@ pub(super) struct Stream {
 }
 
 impl Stream {
-    pub(super) fn new(_root: &Path, tell: Tell) -> io::Result<Self> {
+    pub(super) fn new(root: &Path, tell: Tell, whole: bool) -> io::Result<Self> {
         // SAFETY: a plain system call; the descriptor it returns is owned from here.
         let notify = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
         if notify < 0 {
@@ -59,8 +65,12 @@ impl Stream {
         let shared = Arc::new(Shared {
             notify,
             watched: Mutex::new(BTreeMap::new()),
+            whole,
             tell,
         });
+        if whole {
+            add_tree(&shared, &mut crate::lock(&shared.watched), root);
+        }
         let reading = Arc::clone(&shared);
         std::thread::Builder::new()
             .name("files".into())
@@ -81,13 +91,37 @@ impl Stream {
         });
         let known: BTreeSet<PathBuf> = watched.values().cloned().collect();
         for dir in dirs.difference(&known) {
-            let Ok(path) = CString::new(dir.as_os_str().as_bytes()) else {
-                continue;
-            };
-            // SAFETY: `path` is a C string that lives for the call.
-            let watch = unsafe { libc::inotify_add_watch(notify, path.as_ptr(), HEARD) };
-            if watch >= 0 {
-                watched.insert(watch, dir.clone());
+            add(&self.shared, &mut watched, dir);
+        }
+    }
+}
+
+/// A watch added to folder `dir`; whether the kernel took it.
+fn add(shared: &Shared, watched: &mut BTreeMap<i32, PathBuf>, dir: &Path) -> bool {
+    let Ok(path) = CString::new(dir.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: `path` is a C string that lives for the call.
+    let watch = unsafe { libc::inotify_add_watch(shared.notify.as_raw_fd(), path.as_ptr(), HEARD) };
+    if watch >= 0 {
+        watched.insert(watch, dir.to_path_buf());
+    }
+    watch >= 0
+}
+
+/// Watches added to `top` and every folder under it (links not followed), up to the most.
+fn add_tree(shared: &Shared, watched: &mut BTreeMap<i32, PathBuf>, top: &Path) {
+    let mut left = vec![top.to_path_buf()];
+    while let Some(dir) = left.pop() {
+        if watched.len() >= MOST_FOLDERS || !add(shared, watched, &dir) {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                left.push(entry.path());
             }
         }
     }
@@ -143,7 +177,8 @@ fn read(shared: &Shared, stopped: &OwnedFd) {
 }
 
 /// What the notices in `read` say: each is a header (the watch, what happened, a cookie, the
-/// length of a name) and that name, which is not needed: the folder is read again whole.
+/// length of a name) and that name, which only a whole subtree's watch needs: a folder listened
+/// to is read again whole.
 fn heard(shared: &Shared, mut read: &[u8]) -> Option<Change> {
     const HEADER: usize = 16;
     let mut watched = crate::lock(&shared.watched);
@@ -155,15 +190,26 @@ fn heard(shared: &Shared, mut read: &[u8]) -> Option<Change> {
                 .map_or(0, u32::from_ne_bytes)
         };
         let (watch, mask, named) = (field(0).cast_signed(), field(4), field(12));
-        read = rest
-            .get(usize::try_from(named).unwrap_or(usize::MAX)..)
-            .unwrap_or_default();
+        let named = usize::try_from(named).unwrap_or(usize::MAX);
+        let name = rest.get(..named).unwrap_or_default();
+        read = rest.get(named..).unwrap_or_default();
+        let dir = watched.get(&watch).cloned();
         if mask & libc::IN_Q_OVERFLOW != 0 {
             all = true;
-        } else if let Some(dir) = watched.get(&watch)
-            && !dirs.contains(dir)
+        } else if let Some(dir) = dir.filter(|_| shared.whole) {
+            let name = name.split(|byte| *byte == 0).next().unwrap_or_default();
+            let path = dir.join(std::ffi::OsStr::from_bytes(name));
+            // A folder that came is watched too, and all under it.
+            if mask & libc::IN_ISDIR != 0 && mask & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 {
+                add_tree(shared, &mut watched, &path);
+            }
+            if !dirs.contains(&path) {
+                dirs.push(path);
+            }
+        } else if let Some(dir) = dir
+            && !dirs.contains(&dir)
         {
-            dirs.push(dir.clone());
+            dirs.push(dir);
         }
         // The kernel let go of the watch (its folder is gone): its number may be given again.
         if mask & libc::IN_IGNORED != 0 {
@@ -172,6 +218,7 @@ fn heard(shared: &Shared, mut read: &[u8]) -> Option<Change> {
     }
     match (all, dirs.is_empty()) {
         (true, _) => Some(Change::All),
+        (false, false) if shared.whole => Some(Change::Paths(dirs)),
         (false, false) => Some(Change::Dirs(dirs)),
         (false, true) => None,
     }

@@ -10,12 +10,16 @@ use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::Value;
 
-use crate::browser::{Asked, Panel};
-use crate::kind::{About, Kind};
+use crate::browser::Panel;
+use crate::kind::{About, Kind, Told};
 use crate::projects::ProjectId;
 
 use super::actions::Tab;
 use super::{Call, Desk, Failure, Output};
+
+#[path = "made_tab.rs"]
+mod tab;
+use tab::Held;
 
 /// What the person did in a page that waits to be worked; more than a person does at once.
 const WAITING: usize = 64;
@@ -26,53 +30,8 @@ enum Work {
     Posted(String),
     /// The page loaded, at first or again.
     Loaded,
-}
-
-/// A tab as its kind holds it: the panel it paints, and the desk for what it asks.
-struct Held {
-    key: String,
-    /// The key of its project, as the window groups tabs.
-    group: String,
-    /// Its project's folder.
-    folder: std::path::PathBuf,
-    panel: Mutex<Option<Arc<Panel>>>,
-    desk: Weak<Desk>,
-}
-
-impl crate::kind::Tab for Held {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn folder(&self) -> &std::path::Path {
-        &self.folder
-    }
-
-    fn paint(&self, frame: &str) {
-        let panel = crate::lock(&self.panel).clone();
-        if let Some(panel) = panel {
-            panel.paint(frame);
-        }
-    }
-
-    fn browse(&self, url: &str) {
-        if let Some(desk) = self.desk.upgrade() {
-            desk.person_asked(&self.group, Asked::Page(Some(url.to_string())));
-        }
-    }
-
-    fn focus_terminal(&self) {
-        if let Some(desk) = self.desk.upgrade()
-            && let Some(browser) = &desk.browser
-        {
-            browser.click(&format!("work terminal {}", self.key));
-        }
-    }
-
-    fn ask(&self, question: &crate::kind::Question) -> Option<crate::kind::Given> {
-        let desk = self.desk.upgrade()?;
-        desk.browser.as_ref()?.ask(question)
-    }
+    /// The person let files go over the page: their paths.
+    Dropped(Vec<std::path::PathBuf>),
 }
 
 /// A project's tab of a kind, as the desk holds it.
@@ -91,7 +50,6 @@ pub(super) struct Tabs {
 impl Tabs {
     pub(super) fn new() -> Self {
         let kinds = crate::kind::all();
-        super::beside::know_documents(&kinds);
         Self {
             kinds,
             held: Mutex::default(),
@@ -106,6 +64,16 @@ impl Desk {
         (self.made.kinds.iter().map(|kind| kind.about())).find(|about| about.id == id)
     }
 
+    /// What the kind whose tabs compare a file with Git says of itself (`Kind::compares`).
+    pub(super) fn comparison(&self) -> Option<&'static About> {
+        (self.made.kinds.iter().find(|kind| kind.compares())).map(|kind| kind.about())
+    }
+
+    /// Whether a pane of `kind` is a document, as the desk's kinds say (`beside::document`).
+    pub(super) fn document(&self, kind: crate::ledger::Kind) -> bool {
+        super::beside::document(&self.made.kinds, kind)
+    }
+
     /// The kind `about` is of, and its place among the kinds.
     fn kind_of(&self, about: &About) -> Result<(usize, Arc<dyn Kind>), String> {
         (self.made.kinds.iter().enumerate())
@@ -115,7 +83,7 @@ impl Desk {
     }
 
     /// A call on the project's tab of kind `about`: opened when there is none (of a document
-    /// kind, always a new one). With a field of the kind's own, the kind answers it; with none,
+    /// kind, a new one, unless one open shows what this would: `Kind::shows`). With a field of the kind's own, the kind answers it; with none,
     /// the tab is shown and read.
     pub(super) fn made(
         &self,
@@ -127,7 +95,16 @@ impl Desk {
         let held = {
             let mut made = crate::lock(&self.made.held);
             let one = (call.project.id, about.id.to_string());
-            let existing = made.get(&one).filter(|_| !about.document);
+            let shows = kind.shows(args).filter(|_| about.document);
+            let existing = match &shows {
+                Some(shows) => (made.iter()).find_map(|((project, _), kept)| {
+                    let same = *project == call.project.id
+                        && kept.held.key.starts_with(about.letter)
+                        && kept.held.shows.as_ref() == Some(shows);
+                    same.then_some(kept)
+                }),
+                None => made.get(&one).filter(|_| !about.document),
+            };
             match existing {
                 Some(kept) => Arc::clone(&kept.held),
                 None => {
@@ -160,7 +137,7 @@ impl Desk {
         }
         if self.browser.is_some() && self.reveal(call, &held.key).is_err() {
             // The window went with the tab (the person closed its last one): it has a tab again.
-            self.own_made(&held.key, call, about, &kind.title_for(args));
+            self.own_made(&held.key, call, &kind, args);
             // The old panel let go first: it shares the new one's id.
             drop(crate::lock(&held.panel).take());
             let panel = self.made_panel(at, &kind, &held, self.quiet(call), call, args);
@@ -175,10 +152,13 @@ impl Desk {
         })
     }
 
-    /// Tab `key` is a pane of the call's project, of kind `about`.
-    fn own_made(&self, key: &str, call: &Call, about: &'static About, title: &str) {
+    /// Tab `key` is a pane of the call's project, of kind `kind` opened with `args`: its title, and
+    /// the file it shows (`Kind::shows`) kept as the pane's `cwd`, so it opens again with it.
+    fn own_made(&self, key: &str, call: &Call, kind: &Arc<dyn Kind>, args: &Value) {
+        let (about, title, shows) = (kind.about(), kind.title_for(args), kind.shows(args));
         let facts = super::ledger::Facts {
-            title,
+            title: &title,
+            cwd: shows.as_deref().map(std::path::Path::new),
             ..super::ledger::Facts::default()
         };
         self.own(key, call, crate::ledger::Kind::Made(about.id), facts);
@@ -198,11 +178,12 @@ impl Desk {
             return Err(format!("no more tabs of kind `{}` in this run", about.id));
         }
         let key = format!("{}{n}", about.letter);
-        self.own_made(&key, call, about, &kind.title_for(args));
+        self.own_made(&key, call, kind, args);
         let held = Arc::new(Held {
             key,
             group: crate::projects::key(call.project.id),
             folder: call.project.path.clone(),
+            shows: kind.shows(args),
             panel: Mutex::default(),
             desk: Weak::clone(&self.me),
         });
@@ -244,13 +225,19 @@ impl Desk {
                     match work {
                         Work::Posted(posted) => kind.posted(&posted, &tab),
                         Work::Loaded => kind.loaded(&tab),
+                        Work::Dropped(paths) => kind.told(&tab, &Told::Dropped(&paths)),
                     }
                 }
             });
         if let Err(why) = worker {
             log::warn!("{} takes no action from the person: {why}", held.key);
         }
-        let loaded = to_worker.clone();
+        let (loaded, dropped) = (to_worker.clone(), to_worker.clone());
+        panel.on_drop(Arc::new(move |paths| {
+            if dropped.try_send(Work::Dropped(paths)).is_err() {
+                log::warn!("files let go over a tab were dropped: too much waits");
+            }
+        }));
         panel.keyboard(Arc::new(move |posted: &str| {
             if to_worker
                 .try_send(Work::Posted(posted.to_string()))
@@ -308,12 +295,27 @@ impl Desk {
         }
     }
 
-    /// Tab `key` is no tab of a kind that draws itself any more; whether it was one.
+    /// Tab `key` is no tab of a kind that draws itself any more; whether it was one. Its kind
+    /// hears it closed, once the tabs' lock is let go, and ends what it kept for it.
     pub(super) fn forget_made(&self, key: &str) -> bool {
-        let mut made = crate::lock(&self.made.held);
-        let before = made.len();
-        made.retain(|_, kept| kept.held.key != key);
-        made.len() != before
+        let gone: Vec<Kept> = {
+            let mut made = crate::lock(&self.made.held);
+            let keys: Vec<_> = (made.iter())
+                .filter(|(_, kept)| kept.held.key == key)
+                .map(|(by, _)| by.clone())
+                .collect();
+            keys.iter().filter_map(|by| made.remove(by)).collect()
+        };
+        let Some(letter) = key.chars().next().filter(|_| !gone.is_empty()) else {
+            return false;
+        };
+        drop(gone);
+        self.forget_chat(key);
+        let kind = (self.made.kinds.iter()).find(|kind| kind.about().letter == letter);
+        if let Some(kind) = kind {
+            kind.closed(key);
+        }
+        true
     }
 }
 

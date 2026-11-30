@@ -143,7 +143,8 @@ impl Desk {
                 return;
             };
             match change {
-                Change::All => shown.stale = Stale::All,
+                // A tree's watch tells of folders; paths, from a whole subtree's, are read whole.
+                Change::All | Change::Paths(_) => shown.stale = Stale::All,
                 Change::Dirs(dirs) => {
                     for dir in dirs {
                         let rel = dir.strip_prefix(&shown.root).ok().and_then(rel_of);

@@ -1,5 +1,5 @@
 //! What is open: an owner's tabs, a line each, with what the window says of each and where it
-//! lies (`list`), and the window and every owner's tabs (`llxterm status`).
+//! lies (`list`), and the window and every owner's tabs (`llxcode status`).
 
 use std::fmt::Write as _;
 
@@ -47,7 +47,7 @@ impl Desk {
         out.trim_end().to_string()
     }
 
-    /// The window and every owner's tabs, for `llxterm status`.
+    /// The window and every owner's tabs, for `llxcode status`.
     pub fn status(&self) -> String {
         let window = match (&self.page, &self.browser) {
             (Some(page), _) if page.is_open() || self.panels_open() => "open",

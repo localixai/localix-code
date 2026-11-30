@@ -257,7 +257,11 @@ fn filled(entries: &[Entry], target: &AnyObject, next: &mut isize) -> Option<Ret
                 }
                 *next += 1;
             }
-            Entry::Sub { label, items } => {
+            Entry::Sub {
+                label,
+                items,
+                marked,
+            } => {
                 let (Some(title), Some(sub)) =
                     (super::appkit::string(label), filled(items, target, next))
                 else {
@@ -271,6 +275,12 @@ fn filled(entries: &[Entry], target: &AnyObject, next: &mut isize) -> Option<Ret
                 if let Some(item) = unsafe { item.as_ref() } {
                     // SAFETY: an NSMenuItem takes a submenu and keeps it.
                     let _: () = unsafe { msg_send![item, setSubmenu: &*sub] };
+                    if *marked {
+                        /// NSControlStateValueOn: the item's check mark.
+                        const ON: isize = 1;
+                        // SAFETY: an NSMenuItem takes an NSControlStateValue (an NSInteger).
+                        let _: () = unsafe { msg_send![item, setState: ON] };
+                    }
                 }
             }
         }

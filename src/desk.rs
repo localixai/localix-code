@@ -18,6 +18,8 @@ mod board_told;
 mod call;
 mod center;
 mod changes;
+mod chat_context;
+mod chat_sources;
 mod close;
 mod edit;
 mod edit_disk;
@@ -26,6 +28,7 @@ mod edit_moved;
 mod events;
 mod files;
 mod files_ops;
+mod git_view;
 mod heard;
 mod layout;
 mod layout_drawn;
@@ -129,8 +132,12 @@ pub struct Desk {
     ledger: Mutex<HashMap<String, (crate::ledger::Row, ProjectId)>>,
     /// The trees of files in sight in the window, each read and watched while it is (files.rs).
     trees: Mutex<HashMap<ProjectId, files::Shown>>,
+    /// The Git views in sight in the window, each its project's Git held (git_view.rs).
+    gits: Mutex<HashMap<ProjectId, git_view::Seen>>,
     /// The files edited in tabs, by their tab's key (edit.rs).
     edits: Mutex<HashMap<String, edit::Kept>>,
+    /// What each chat was told of its session (chat_context.rs).
+    chats: chat_context::Chats,
     next_file: AtomicU32,
     /// Each terminal's title writes, so a title said often is written once in a while.
     titled: Mutex<HashMap<String, ledger::Titled>>,
@@ -194,7 +201,9 @@ impl Desk {
                 writes: OnceLock::new(),
                 ledger: Mutex::default(),
                 trees: Mutex::default(),
+                gits: Mutex::default(),
                 edits: Mutex::default(),
+                chats: chat_context::Chats::default(),
                 next_file: AtomicU32::new(1),
                 titled: Mutex::default(),
                 ending: AtomicBool::new(false),
@@ -228,6 +237,7 @@ impl Desk {
         if let Err(error) = desk.feed.consume(Box::new(files)) {
             log::warn!("desk: the boards will not be written out to their projects: {error}");
         }
+        chat_context::follow(&desk);
         desk
     }
 
@@ -265,9 +275,10 @@ impl Desk {
 
     /// `hear`, for `to` when the words are for another agent of the tab's project.
     fn hear_for(&self, key: &str, to: Option<&str>, words: &str, told: bool) -> Option<Sent> {
-        let mut registry = crate::lock(&self.registry);
-        let (owner, said) = registry.hear(key, to, words, told)?;
-        // Whoever listens is asked as the note is kept: the relay tells them right after.
+        // The registry is let go before the hub is asked: no guard is held across another lock.
+        let (owner, said) = crate::lock(&self.registry).hear(key, to, words, told)?;
+        // Whoever listens is asked as the note is kept: the relay tells them right after, and one
+        // who subscribes in between is told it with the notes kept for them.
         let listening =
             told && (self.events).listening("comment/added", &owner, said.from.as_deref());
         if told {

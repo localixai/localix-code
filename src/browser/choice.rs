@@ -9,8 +9,14 @@ use serde::Deserialize;
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(untagged)]
 pub(super) enum Entry {
-    /// A submenu under `label`.
-    Sub { label: String, items: Vec<Entry> },
+    /// A submenu under `label`, checked (`marked`) when what is chosen in it is the one in use,
+    /// as the agent of a chat's model.
+    Sub {
+        label: String,
+        items: Vec<Entry>,
+        #[serde(default)]
+        marked: bool,
+    },
     /// An item: picked, the menu answers its place among the items (lines and submenus' titles
     /// not counted, a submenu's items counted where they are).
     Item {

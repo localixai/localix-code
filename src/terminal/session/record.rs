@@ -1,4 +1,4 @@
-//! A terminal's output recorded as it came, for development: with `LLXTERM_RECORD` naming a
+//! A terminal's output recorded as it came, for development: with `LLXCODE_RECORD` naming a
 //! folder, each terminal writes the program's raw output and its resizes there, before anything
 //! of it is filtered, as an asciicast v2 file (a header line, then `[seconds, "o", text]` and
 //! `[seconds, "r", "COLUMNSxROWS"]` a line each), so a recording can be fed again to an emulator
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// The variable that names the folder recordings go to.
-const RECORD: &str = "LLXTERM_RECORD";
+const RECORD: &str = "LLXCODE_RECORD";
 
 /// One terminal's recording.
 pub(super) struct Record {
@@ -26,7 +26,7 @@ pub(super) struct Record {
 }
 
 impl Record {
-    /// A recording into the folder `LLXTERM_RECORD` names, of a terminal `rows` by `columns`;
+    /// A recording into the folder `LLXCODE_RECORD` names, of a terminal `rows` by `columns`;
     /// none when the variable is not set, or the file cannot be made (which is logged).
     pub(super) fn from_env(rows: u16, columns: u16) -> Option<Self> {
         let folder = std::env::var_os(RECORD).filter(|folder| !folder.is_empty())?;

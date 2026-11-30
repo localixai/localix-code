@@ -109,7 +109,7 @@ impl Desk {
             _ => Err(format!(
                 "there is no tab {} among yours, {}: `list` names them. Tabs are kept per \
                  project, the directory with `.git` around where the call runs (or \
-                 LLXTERM_PROJECT, or `--as`): run it from the project's directory",
+                 LLXCODE_PROJECT, or `--as`): run it from the project's directory",
                 tab.key, call.owner
             )),
         };

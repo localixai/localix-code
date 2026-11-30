@@ -1,5 +1,5 @@
 {
-  "name": "llxterm-ui",
+  "name": "llxcode-ui",
   "private": true,
   "scripts": {
     "build": "bun build.js",

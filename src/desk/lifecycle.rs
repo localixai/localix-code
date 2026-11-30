@@ -26,7 +26,7 @@ impl Desk {
                 let sure = running == 0
                     || (desk.browser.as_ref()).is_some_and(|browser| {
                         browser.confirm(&Confirm {
-                            title: "Quit Localix Terminal?".into(),
+                            title: "Quit Localix Code?".into(),
                             detail: quit_detail(running),
                             yes: "Quit".into(),
                             other: None,
@@ -53,7 +53,7 @@ impl Desk {
                 let sure = running == 0
                     || (desk.browser.as_ref()).is_some_and(|browser| {
                         browser.confirm(&Confirm {
-                            title: "Restart Localix Terminal to update?".into(),
+                            title: "Restart Localix Code to update?".into(),
                             detail: update_detail(running),
                             yes: "Restart".into(),
                             other: None,

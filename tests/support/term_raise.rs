@@ -4,7 +4,7 @@
 //! the pane's edge, by the same spring, and comes down with it again: never at once, a
 //! screen's half in one frame, while the edge is still on its way.
 
-use llxterm::browser::{Browser, CarrySeen, PaneSeen, Pointing, TermAnswer, TermProbe};
+use llxcode::browser::{Browser, CarrySeen, PaneSeen, Pointing, TermAnswer, TermProbe};
 
 use super::term_drop::{at_rest, carried, lift_to, opened_in, press, running, sampled};
 use super::terminal_view::seen_in;

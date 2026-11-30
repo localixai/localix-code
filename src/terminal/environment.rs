@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// What a terminal of the app's is told about itself, over the caller's environment: the
-/// folder of the app's command, first on its `PATH` (and named `LLXTERM_BIN`, for the shell to
+/// folder of the app's command, first on its `PATH` (and named `LLXCODE_BIN`, for the shell to
 /// put back after the person's profile sets a `PATH` of its own), and variables it is given as
 /// they are. The desk says what they are; the terminal names none.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub struct Own {
 }
 
 /// The variable that names the folder of the app's command in a terminal.
-pub(super) const BIN: &str = "LLXTERM_BIN";
+pub(super) const BIN: &str = "LLXCODE_BIN";
 
 /// A PTY is not the agent's captured stdout. Programs detect this terminal's colors without
 /// inherited automation overrides, and must not mistake it for the terminal that launched a
@@ -34,7 +34,7 @@ pub(super) fn apply(program: &mut Command, vars: Option<&[(String, String)]>, ow
         .env("TERM", super::TERM)
         .env("COLORTERM", "truecolor")
         .env("CLICOLOR", "1")
-        .env("TERM_PROGRAM", "llxterm")
+        .env("TERM_PROGRAM", "llxcode")
         .env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
     if !has_locale(vars) {
         program.env("LANG", DEFAULT_LANG);

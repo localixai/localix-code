@@ -40,7 +40,7 @@ fn an_interactive_terminal_does_not_inherit_automation_color_overrides() {
     assert_eq!(
         text,
         format!(
-            "term=xterm-256color\ndepth=truecolor\nprogram=llxterm\nversion={}\n\
+            "term=xterm-256color\ndepth=truecolor\nprogram=llxcode\nversion={}\n\
              no_color=unset\nforce_color=unset\nclicolor=1\nclicolor_force=unset\nkept=kept\ntty=all",
             env!("CARGO_PKG_VERSION")
         )
@@ -51,7 +51,7 @@ fn an_interactive_terminal_does_not_inherit_automation_color_overrides() {
 fn an_inherited_server_environment_also_gets_the_terminals_capabilities() {
     let text = run(CAPABILITIES, None);
     for line in [
-        "program=llxterm",
+        "program=llxcode",
         "no_color=unset",
         "force_color=unset",
         "clicolor=1",
@@ -98,13 +98,13 @@ fn a_terminal_opened_with_an_agents_environment_says_which_terminal_it_is_itself
     let own = super::super::Own {
         bin: None,
         vars: vec![
-            ("LLXTERM_PANE".into(), "t9".into()),
-            ("LLXTERM_PANE_PROJECT".into(), "/work/shop".into()),
+            ("LLXCODE_PANE".into(), "t9".into()),
+            ("LLXCODE_PANE_PROJECT".into(), "/work/shop".into()),
         ],
     };
-    let vars = [("PATH", "/usr/bin:/bin"), ("LLXTERM_PANE", "t1")];
+    let vars = [("PATH", "/usr/bin:/bin"), ("LLXCODE_PANE", "t1")];
     let text = run_own(
-        r#"printf '%s %s' "$LLXTERM_PANE" "$LLXTERM_PANE_PROJECT""#,
+        r#"printf '%s %s' "$LLXCODE_PANE" "$LLXCODE_PANE_PROJECT""#,
         &vars,
         &own,
     );
@@ -115,14 +115,14 @@ fn a_terminal_opened_with_an_agents_environment_says_which_terminal_it_is_itself
 fn the_apps_command_is_first_on_a_terminals_path() {
     let scratch = crate::testing::Scratch::new();
     let bin = scratch.path().join("bin");
-    crate::testing::echo_named(&bin, "llxterm");
+    crate::testing::echo_named(&bin, "llxcode");
     let own = super::super::Own {
         bin: Some(bin.clone()),
         vars: Vec::new(),
     };
     let vars = [("PATH", "/usr/bin:/bin")];
     let text = run_own(
-        r#"llxterm ours; printf '%s\n%s' "$PATH" "$LLXTERM_BIN""#,
+        r#"llxcode ours; printf '%s\n%s' "$PATH" "$LLXCODE_BIN""#,
         &vars,
         &own,
     );

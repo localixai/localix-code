@@ -4,9 +4,11 @@
 //! `Updater` is the one owner of how far that is (`Stage`); the Event Center, Settings and the
 //! menu read it and ask it, and none keeps a copy. Only an app installed from a release is
 //! updated: a build of another making (from source, a package) says why not and asks nothing
-//! of the network.
+//! of the network. The same check keeps localixd, which the chats speak to, up to date in its
+//! own home (`localixd.rs`, which also installs it when a chat finds none).
 
 mod install;
+mod localixd;
 mod place;
 mod release;
 
@@ -15,6 +17,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+#[cfg(test)]
+pub(crate) use localixd::Given as DaemonGiven;
+pub use localixd::{Daemon, Found, INSTALL, Origin, Told as DaemonTold};
 pub use place::Again;
 pub use release::REPO;
 pub use release::{Release, Version};
@@ -29,6 +34,12 @@ const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
 pub fn app() -> &'static Updater {
     static APP: OnceLock<Updater> = OnceLock::new();
     APP.get_or_init(Updater::of_this_app)
+}
+
+/// localixd as this app finds, installs and keeps it: one for the process.
+pub fn localixd() -> &'static Arc<Daemon> {
+    static ONE: OnceLock<Arc<Daemon>> = OnceLock::new();
+    ONE.get_or_init(|| Arc::new(Daemon::of_this_app()))
 }
 
 /// How long the host may take to say what the latest release is.
@@ -63,6 +74,8 @@ pub struct Told {
     pub checked: Option<u64>,
     /// Why this build is not updated by the app, when it is not.
     pub unable: Option<String>,
+    /// Which localixd the chats use, and the last update of it that failed.
+    pub localixd: Option<DaemonTold>,
 }
 
 /// What an updater works with: given whole, so a test stands in for the host and the app.
@@ -77,6 +90,8 @@ pub(crate) struct Given {
     pub(crate) place: Box<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
     /// Whether what was unpacked is the app.
     pub(crate) trusted: fn(&Path) -> Result<(), String>,
+    /// localixd's keeper, checked with the app; none for a test's updater.
+    pub(crate) daemon: Option<Arc<Daemon>>,
 }
 
 struct Inner {
@@ -109,10 +124,10 @@ impl Updater {
     }
 
     /// The updater of this app, reading the project's releases. In a build for development
-    /// `LLXTERM_UPDATE_FROM` names another place that holds them; a release reads its own
+    /// `LLXCODE_UPDATE_FROM` names another place that holds them; a release reads its own
     /// alone, whatever its environment says.
     pub fn of_this_app() -> Self {
-        let from = std::env::var("LLXTERM_UPDATE_FROM").ok();
+        let from = std::env::var("LLXCODE_UPDATE_FROM").ok();
         let from = from.filter(|from| cfg!(debug_assertions) && !from.is_empty());
         Self::new(Given {
             from: from.map_or_else(From::default, |base| From::at(&base)),
@@ -121,12 +136,17 @@ impl Updater {
             dir: crate::paths::data().join("update"),
             place: Box::new(place::of_this_app),
             trusted: install::trusted,
+            daemon: Some(Arc::clone(localixd())),
         })
     }
 
     /// `changed` is called whenever what [`Updater::told`] answers changed. Given once.
     pub fn on_change(&self, changed: impl Fn() + Send + Sync + 'static) {
-        let _ = self.0.changed.set(Box::new(changed));
+        let changed: Arc<dyn Fn() + Send + Sync> = Arc::new(changed);
+        if let Some(daemon) = &self.0.given.daemon {
+            daemon.on_change(Arc::clone(&changed));
+        }
+        let _ = self.0.changed.set(Box::new(move || changed()));
     }
 
     pub fn told(&self) -> Told {
@@ -137,6 +157,7 @@ impl Updater {
             checked,
             // Not asked for here: it is known once a check ran.
             unable: (crate::lock(&self.0.place).clone()).and_then(Result::err),
+            localixd: self.0.given.daemon.as_ref().map(|daemon| daemon.told()),
         }
     }
 
@@ -187,7 +208,11 @@ impl Updater {
 
     /// Checks from here on, on a thread of its own: soon after the app starts, then every few
     /// hours, each only while `wanted` says the person wants them made for them.
-    pub fn watch(&self, wanted: impl Fn() -> bool + Send + 'static) {
+    pub fn watch(&self, wanted: impl Fn() -> bool + Send + Sync + 'static) {
+        let wanted: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(wanted);
+        if let Some(daemon) = &self.0.given.daemon {
+            daemon.wanted_when(Arc::clone(&wanted));
+        }
         let updater = self.clone();
         let watching = std::thread::Builder::new()
             .name("update-watch".into())
@@ -226,6 +251,11 @@ impl Updater {
         } else if let Some(changed) = self.0.changed.get() {
             // Why not is known from here on.
             changed();
+        }
+        // localixd is kept whether or not this build is: it is the person's, wherever the app
+        // came from.
+        if let Some(daemon) = &self.0.given.daemon {
+            daemon.update();
         }
         self.0.busy.store(false, Ordering::SeqCst);
     }
@@ -269,7 +299,7 @@ impl Updater {
         if let Err(why) = (given.trusted)(&staged) {
             let _ = std::fs::remove_dir_all(&given.dir);
             return Err(format!(
-                "Localix Terminal {} was fetched, but {why}",
+                "Localix Code {} was fetched, but {why}",
                 release.version
             ));
         }
@@ -286,7 +316,7 @@ impl Updater {
         let place = self.placed()?;
         if self.0.applying.swap(true, Ordering::SeqCst) {
             return Err(format!(
-                "Localix Terminal {} is being installed.",
+                "Localix Code {} is being installed.",
                 release.version
             ));
         }
@@ -296,7 +326,7 @@ impl Updater {
             self.0.applying.store(false, Ordering::SeqCst);
             self.set(Stage::Failed {
                 why: format!(
-                    "Localix Terminal {} could not be put in place.",
+                    "Localix Code {} could not be put in place.",
                     release.version
                 ),
             });

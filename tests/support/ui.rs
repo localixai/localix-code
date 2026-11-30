@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use llxterm::browser::{Arranged, Arranging, Asked, Browser, Drawn, Heard, Side};
-use llxterm::layout::Tree;
+use llxcode::browser::{Arranged, Arranging, Asked, Browser, Drawn, Heard, Side};
+use llxcode::layout::Tree;
 
 #[track_caller]
 fn wait(mut ready: impl FnMut() -> bool) {
@@ -268,7 +268,7 @@ fn opened(
     id: u32,
     tree: &mut Drawn,
     (beside, side): (&str, Side),
-) -> llxterm::browser::Panel {
+) -> llxcode::browser::Panel {
     let page = "<html><body style='margin:0'>A pane of keys</body></html>";
     let key = format!("t{id}");
     browser.group(&key, "ui");
@@ -341,18 +341,18 @@ pub(crate) fn keys(browser: &Browser) {
 }
 
 fn board(browser: &Browser) {
-    let mut state = llxterm::board::Board::default();
+    let mut state = llxcode::board::Board::default();
     state.add("First", "", None, "person").unwrap();
     browser.group("b72", "ui");
     let panel = browser.panel(
-        llxterm::browser::BOARD + 72,
+        llxcode::browser::BOARD + 72,
         "UI",
-        llxterm::board::page("UI"),
+        llxcode::board::page("UI"),
     );
     browser.go("ui");
     browser.act("b72", false).unwrap();
     wait(|| browser.peek(&panel, "typeof B") == Ok(json!("function")));
-    panel.paint(&llxterm::board::frame(&state, "b72", "UI", 1, &json!([])));
+    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 1, &json!([])));
     wait(|| {
         browser
             .peek(&panel, "document.querySelectorAll('.card').length === 1")
@@ -374,7 +374,7 @@ fn board(browser: &Browser) {
         )
         .unwrap();
     state.cards[0].title = "Changed elsewhere".to_string();
-    panel.paint(&llxterm::board::frame(&state, "b72", "UI", 2, &json!([])));
+    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 2, &json!([])));
     wait(|| browser.peek(&panel, "board.now === 2").unwrap() == json!(true));
     assert_eq!(
         browser
@@ -411,7 +411,7 @@ fn board(browser: &Browser) {
             "window.__same = document.querySelector('.card'); true",
         )
         .unwrap();
-    panel.paint(&llxterm::board::frame(&state, "b72", "UI", 3, &json!([])));
+    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 3, &json!([])));
     wait(|| browser.peek(&panel, "board.now === 3").unwrap() == json!(true));
     assert_eq!(
         browser

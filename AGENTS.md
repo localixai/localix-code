@@ -1,4 +1,4 @@
-# Working on llxterm
+# Working on llxcode
 
 How every agent works in this repository. These rules hold for every change, small or large.
 
@@ -56,7 +56,8 @@ The window is a calm macOS tool, not a web app. Every control earns its place by
   case. A menu that the button opens says so with `aria-haspopup`.
 - **An empty place is one quiet line** of what would be there, no glyph, frame, picture or
   motion; only the window with no tab offers its first commands with their keys, and under them
-  the marks of the agents installed ([docs/ui.md](docs/ui.md), Words).
+  the marks of the agents installed, and a new chat offers what to start with under the lab's
+  mark ([docs/ui.md](docs/ui.md), Words).
 - **One look per kind of control**: a new button reuses an existing class (`.fold`, `.quick`,
   `.btn.plain.ico`, `.btn.go`) rather than a variant of its own.
 
@@ -108,12 +109,12 @@ build, not after the first screenshot.
 Look at it yourself before saying it is done. A visible change that was never seen on the
 screen is not finished, and the person should not be the first to see it.
 
-- **Capture the window.** Bring the app to the front (`open -a ~/Applications/"Localix Terminal.app"`),
+- **Capture the window.** Bring the app to the front (`open -a ~/Applications/"Localix Code.app"`),
   read the window's place from System Events, and `screencapture -x -R x,y,w,h` it to the
   scratch directory. If another app is in front, the capture shows that app: check which process
-  is frontmost, and read the picture before trusting it. `llxterm window screenshot` captures a
+  is frontmost, and read the picture before trusting it. `llxcode window screenshot` captures a
   tab's page, not the window's own parts.
-- **Measure what a picture cannot settle.** `agent-desktop snapshot --app "Localix Terminal" -i
+- **Measure what a picture cannot settle.** `agent-desktop snapshot --app "Localix Code" -i
   --compact --include-bounds` gives each control's name, role and rectangle: use it to check
   that a thing is centred, aligned, the size meant, and named for assistive tools. Its own
   `screenshot` does not work on this machine; its `click` does.
@@ -165,18 +166,18 @@ One pass, and the person has nothing to send back for a detail that could have b
 
 ## Running a build on this machine
 
-The app is the server, in `~/Applications/Localix Terminal.app`; its terminals have its `llxterm`
+The app is the server, in `~/Applications/Localix Code.app`; its terminals have its `llxcode`
 first on their `PATH`. Outside them, call the bundle's program:
-`~/Applications/"Localix Terminal.app"/Contents/MacOS/llxterm`.
+`~/Applications/"Localix Code.app"/Contents/MacOS/llxcode`.
 
 1. Build and bundle: `cargo build --release && scripts/bundle-macos.sh`.
-2. Replace the bundle whole. `ditto` it to `Localix Terminal.app.new`, then move that over the old one.
+2. Replace the bundle whole. `ditto` it to `Localix Code.app.new`, then move that over the old one.
    Never copy over the binary.
-3. Restart: run `llxterm quit`, wait until the old process is gone (`pgrep -f "Localix
-   Terminal.app/Contents/MacOS"`; an `open` sent sooner fails with error -600), then
-   `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open -g -a ~/Applications/"Localix Terminal.app" --args serve`.
+3. Restart: run `llxcode quit`, wait until the old process is gone (`pgrep -f "Localix
+   Code.app/Contents/MacOS"`; an `open` sent sooner fails with error -600), then
+   `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open -g -a ~/Applications/"Localix Code.app" --args serve`.
    The bare environment matters: an app opened from an agent's shell hands that session's
    variables to every terminal the person opens in it. Under `serve` the window opens when the
-   app is brought forward: `open -a ~/Applications/"Localix Terminal.app"`.
-4. Check that `llxterm status` names the new build. Another session may start an older app after
+   app is brought forward: `open -a ~/Applications/"Localix Code.app"`.
+4. Check that `llxcode status` names the new build. Another session may start an older app after
    the quit. If it does, open the new one again: it takes over.

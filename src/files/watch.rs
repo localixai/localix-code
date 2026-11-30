@@ -1,7 +1,9 @@
 //! A folder's changes heard from the system as they happen: the kernel's own notices (FSEvents
 //! on macOS, inotify on Linux), never a timer that looks again. Nothing runs while nothing
 //! changes. Only the folders listened to are told of, each once however many of its entries
-//! changed together; what the system could not keep count of is told as everything.
+//! changed together; what the system could not keep count of is told as everything. A watch of
+//! a whole subtree ([`Watch::subtree`]) tells instead of every path under the root that changed,
+//! file or folder, for one who needs to know which (a project's Git view).
 
 use std::collections::BTreeSet;
 use std::io;
@@ -19,6 +21,9 @@ mod system;
 pub enum Change {
     /// An entry came, went or was renamed in each of these folders, all of them listened to.
     Dirs(Vec<PathBuf>),
+    /// These files and folders under the root came, went, were renamed or written (a watch of
+    /// the whole subtree).
+    Paths(Vec<PathBuf>),
     /// The system lost count (too much at once, the root moved): every folder is read again.
     All,
 }
@@ -35,7 +40,16 @@ impl Watch {
     /// The folders under `root` (its real path) watched, `heard` told of each change in one
     /// that is listened to; none is until [`Watch::listen`] names them.
     pub fn new(root: &Path, heard: impl Fn(Change) + Send + Sync + 'static) -> io::Result<Self> {
-        system::Stream::new(root, Box::new(heard)).map(Self)
+        system::Stream::new(root, Box::new(heard), false).map(Self)
+    }
+
+    /// Everything under `root` (its real path) watched, `heard` told of each path that
+    /// changed; nothing is listened to by name.
+    pub fn subtree(
+        root: &Path,
+        heard: impl Fn(Change) + Send + Sync + 'static,
+    ) -> io::Result<Self> {
+        system::Stream::new(root, Box::new(heard), true).map(Self)
     }
 
     /// The folders listened to from now on are `dirs`, and no other.

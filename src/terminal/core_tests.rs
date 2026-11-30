@@ -204,3 +204,23 @@ fn a_character_of_several_codepoints_takes_the_columns_unicode_gives_it() {
     core.feed("\x1b[?2027l\r\n\u{1F469}\u{200D}\u{1F4BB}x".as_bytes());
     assert_eq!(core.cursor(), (2, 6), "widths of old, asked for");
 }
+
+#[test]
+fn the_last_lines_are_read_from_the_history_and_the_screen_together() {
+    let mut core = core(4, 20);
+    for n in 1..=12 {
+        core.feed(format!("line {n}\r\n").as_bytes());
+    }
+    core.feed(b"$ ");
+    assert_eq!(core.last_lines(3), "line 11\nline 12\n$");
+    // More than there are: all of it, the history first.
+    assert!(core.last_lines(100).starts_with("line 1\nline 2\n"));
+    assert_eq!(core.last_lines(0), "");
+}
+
+#[test]
+fn the_last_lines_leave_out_the_blank_rows_under_the_prompt() {
+    let mut core = core(10, 20);
+    core.feed(b"one\r\ntwo\r\n$ ");
+    assert_eq!(core.last_lines(300), "one\ntwo\n$");
+}

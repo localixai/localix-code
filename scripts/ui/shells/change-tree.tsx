@@ -1,90 +1,122 @@
-//! Changes grouped by directory, with single-child directory chains compacted.
-import React, { useMemo, useState } from 'react'
+//! The Git view's changes as one tree with one Tab stop: groups, folders and files, keys and row actions.
+import React, { useEffect } from 'react'
+import { Glyph, type GlyphName } from './git-glyphs'
+import { LETTERS, basename, spoken, type Row } from './git-model'
 
-export type Entry = { path: string; code: string; picture?: string }
-type Folder = { name: string; key: string; folders: Map<string, Folder>; files: Entry[] }
-const folder = (name: string, key: string): Folder => ({ name, key, folders: new Map(), files: [] })
-const states: Record<string, string> = {
-  '?': 'Untracked', M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', C: 'Copied', U: 'Unmerged', T: 'Type changed',
-}
-const describe = (code: string) => [...code].map((letter) => states[letter] ?? letter).join(', ')
-const basename = (path: string) => path.replace(/\/$/, '').split('/').at(-1)
+// What a row asks of the view: its diff, its file opened, or an operation on what it stands for.
+export type Ask = 'diff' | 'open' | 'stage' | 'unstage' | 'discard' | 'toggle'
 
-function arrange(entries: Entry[]) {
-  const root = folder('', '')
-  for (const entry of entries) {
-    let at = root
-    for (const name of entry.path.replace(/\/$/, '').split('/').slice(0, -1)) {
-      let next = at.folders.get(name)
-      if (!next) {
-        next = folder(name, `${at.key}/${name}`)
-        at.folders.set(name, next)
-      }
-      at = next
-    }
-    at.files.push(entry)
+type Action = { ask: Ask; name: string; glyph: GlyphName }
+const OPEN: Action = { ask: 'open', name: 'Open File', glyph: 'open' }
+const STAGE: Action = { ask: 'stage', name: 'Stage Changes', glyph: 'plus' }
+const UNSTAGE: Action = { ask: 'unstage', name: 'Unstage Changes', glyph: 'minus' }
+const DISCARD: Action = { ask: 'discard', name: 'Discard Changes', glyph: 'discard' }
+
+// The icon buttons a row offers when pointed at or picked, in their order at the trailing edge.
+export function actions(row: Row): Action[] {
+  if (row.kind === 'group') {
+    if (row.group === 'staged') return [{ ...UNSTAGE, name: 'Unstage All' }]
+    if (row.group === 'changes') return [{ ...DISCARD, name: 'Discard All' }, { ...STAGE, name: 'Stage All' }]
+    return []
   }
-  return root
+  const own = row.group === 'staged' ? [UNSTAGE] : row.group === 'changes' ? [DISCARD, STAGE] : [STAGE]
+  return row.kind === 'file' ? [OPEN, ...own] : own
 }
 
-function Rows({ node, closed, toggle, openDiff, selected, picture }: {
-  node: Folder; closed: Set<string>; toggle: (key: string) => void
-  openDiff: (path: string) => void; selected: string | null; picture: (name: string) => string | null
+// What Space does on a row (stage or unstage), and what ⌫ does (discard, in Changes alone).
+export const spaced = (row: Row): Ask | null => actions(row).find((one) => one.ask === 'stage' || one.ask === 'unstage')?.ask ?? null
+export const erased = (row: Row): Ask | null => actions(row).some((one) => one.ask === 'discard') ? 'discard' : null
+
+const rowId = (at: number) => `git-row-${at}`
+
+const Counts = ({ added, removed }: { added: number | null; removed: number | null }) =>
+  added === null && removed === null ? null
+    : <span className="gr-count" aria-hidden="true">{`+${added ?? 0} −${removed ?? 0}`}</span>
+
+function TreeRow({ row, at, picked, list, busy, picture }: {
+  row: Row; at: number; picked: boolean; list: boolean; busy: boolean
+  picture: (name: string) => string | null
 }) {
-  return <>
-    {[...node.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).map((first) => {
-      let last = first, label = first.name
-      while (!last.files.length && last.folders.size === 1) {
-        const child = last.folders.values().next().value
-        if (!child) break
-        last = child
-        label += `/${last.name}`
-      }
-      const open = !closed.has(first.key)
-      const icon = picture(open ? 'folder-open' : 'folder')
-      return <li key={first.key}>
-        <button type="button" className="btn plain git-folder tw:w-full tw:min-w-0" aria-expanded={open}
-          title={label} onClick={() => toggle(first.key)}>
-          <svg className="git-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
-          {icon ? <svg className="git-picture" viewBox="0 0 16 16" aria-hidden="true"><use href={icon} /></svg>
-            : <svg className="git-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4L8 6h5.5v6.5h-11z" /></svg>}
-          <span className="tw:truncate">{label}</span>
-        </button>
-        {open && <ul><Rows node={last} closed={closed} toggle={toggle} openDiff={openDiff} selected={selected} picture={picture} /></ul>}
-      </li>
-    })}
-    {[...node.files].sort((a, b) => a.path.localeCompare(b.path)).map(({ path, code, picture: name }) => {
-      const icon = name ? picture(name) : null
-      return <li key={path}>
-        <button type="button" className="btn plain git-file tw:w-full tw:min-w-0" title={`${path} — ${describe(code)}`}
-          aria-label={`View diff for ${path}: ${describe(code)}`} aria-current={selected === path ? 'true' : undefined}
-          onClick={() => openDiff(path)}>
-          {icon ? <svg className="git-picture" viewBox="0 0 16 16" aria-hidden="true"><use href={icon} /></svg>
-            : <svg className="git-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4zM9 2.5v3h3" /></svg>}
-          <span className="tw:truncate">{basename(path)}</span>
-          <span className="git-code tw:ml-auto tw:shrink-0" aria-hidden="true">{code}</span>
-        </button>
-      </li>
-    })}
-  </>
+  const folded = row.kind !== 'file'
+  const icon = row.kind === 'folder' ? picture(row.open ? 'folder-open' : 'folder')
+    : row.kind === 'file' && row.entry.picture ? picture(row.entry.picture) : null
+  const own = actions(row)
+  return <div id={rowId(at)} className={`gr gr-${row.kind}`} role="treeitem" aria-level={row.depth}
+    aria-expanded={folded ? row.open : undefined} aria-selected={picked} aria-label={spoken(row)}
+    data-key={row.key} data-pick={picked ? '' : undefined} style={{ paddingLeft: 4 + (row.depth - 1) * 12 }}>
+    <span className="ch">{folded && <Glyph name="down" />}</span>
+    {row.kind !== 'group' && <span className="fi">{icon ? <svg viewBox="0 0 16 16" aria-hidden="true"><use href={icon} /></svg>
+      : <Glyph name="open" className="glyph" />}</span>}
+    {row.kind === 'group' ? <span className="gr-name gr-title">{row.title}</span>
+      : row.kind === 'folder' ? <span className="gr-name">{row.label}</span>
+        : <span className="gr-name" data-gone={row.entry.status === 'D' ? '' : undefined}>{basename(row.entry.path)}</span>}
+    {row.kind === 'file' && list && row.folder && <span className="gr-dir"><span dir="ltr">{row.folder}</span></span>}
+    <span className="gr-end">
+      {row.kind === 'group' ? <span className="gr-count" aria-hidden="true">{row.count}</span>
+        : row.kind === 'file' ? <Counts added={row.entry.added} removed={row.entry.removed} /> : null}
+    </span>
+    {!!own.length && <span className="gr-acts">{own.map(({ ask, name, glyph }) =>
+      <button key={ask} type="button" className="btn plain ico" tabIndex={-1} data-ask={ask}
+        disabled={busy && ask !== 'open'} aria-label={name} title={name}><Glyph name={glyph} /></button>)}</span>}
+    {row.kind === 'file' && <span className="gr-letter" aria-hidden="true"
+      style={{ color: `var(--${LETTERS[row.entry.status]?.colour ?? 'ink-2'})` }}>{row.entry.status}</span>}
+  </div>
 }
 
-export function ChangeTree({ entries, changed, diff, picture }: {
-  entries: Entry[]; changed: number; diff: (path: string) => void; picture: (name: string) => string | null
+// One tree: the rows, the pick (the keyboard's place), and what the person asks of a row.
+export function ChangeTree({ rows, pick, setPick, ask, list, busy, more, picture }: {
+  rows: Row[]; pick: string | null; setPick: (key: string | null) => void
+  ask: (what: Ask, row: Row) => void; list: boolean; busy: boolean; more: number
+  picture: (name: string) => string | null
 }) {
-  const [closed, setClosed] = useState(new Set<string>())
-  const [selected, setSelected] = useState<string | null>(null)
-  const node = useMemo(() => arrange(entries), [entries])
-  function toggle(key: string) {
-    setClosed((previous) => {
-      const next = new Set(previous)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
+  const at = pick === null ? -1 : rows.findIndex((row) => row.key === pick)
+  useEffect(() => {
+    if (at >= 0) document.getElementById(rowId(at))?.scrollIntoView?.({ block: 'nearest' })
+  }, [at])
+  function clicked(event: React.MouseEvent) {
+    const target = event.target as Element
+    const key = target.closest<HTMLElement>('.gr')?.dataset.key
+    const row = rows.find((one) => one.key === key)
+    if (!row) return
+    setPick(row.key)
+    const button = target.closest<HTMLButtonElement>('button[data-ask]')
+    if (button) return void (button.disabled || ask(button.dataset.ask as Ask, row))
+    ask(row.kind === 'file' ? 'diff' : 'toggle', row)
   }
-  return <ul aria-label={`${changed} changed ${changed === 1 ? 'entry' : 'entries'}`} className="git-list tw:overflow-y-auto">
-    <Rows node={node} closed={closed} toggle={toggle} selected={selected} picture={picture}
-      openDiff={(path) => { setSelected(path); diff(path) }} />
-    {entries.length < changed && <li className="git-empty">And {changed - entries.length} more</li>}
-  </ul>
+  function keyed(event: React.KeyboardEvent) {
+    if (event.ctrlKey || event.altKey || (event.metaKey && event.key !== 'Backspace')) return
+    const row = rows[at]
+    const parent = () => rows.findLastIndex((one, place) => place < at && one.depth < row.depth)
+    let to = -2
+    if (event.key === 'ArrowDown') to = Math.min(rows.length - 1, at + 1)
+    else if (event.key === 'ArrowUp') to = at < 0 ? 0 : Math.max(0, at - 1)
+    else if (event.key === 'Home') to = 0
+    else if (event.key === 'End') to = rows.length - 1
+    else if (!row) return
+    else if (event.key === 'ArrowRight') {
+      if (row.kind === 'file') return
+      if (row.open) to = rows[at + 1]?.depth > row.depth ? at + 1 : at
+      else ask('toggle', row), to = at
+    } else if (event.key === 'ArrowLeft') {
+      if (row.kind !== 'file' && row.open) ask('toggle', row), to = at
+      else to = parent()
+    } else if (event.key === 'Enter') ask(row.kind === 'file' ? 'diff' : 'toggle', row), to = at
+    else if (event.key === ' ') {
+      const what = spaced(row)
+      if (what && !busy) ask(what, row)
+      to = at
+    } else if (event.key === 'Backspace' || event.key === 'Delete') {
+      if (erased(row) && !busy) ask('discard', row)
+      to = at
+    } else return
+    event.preventDefault()
+    if (to >= 0 && rows[to]) setPick(rows[to].key)
+  }
+  return <div className="git-tree" role="tree" aria-label="Changes" aria-multiselectable={false} tabIndex={0}
+    aria-activedescendant={at >= 0 ? rowId(at) : undefined} onClick={clicked} onKeyDown={keyed}
+    onFocus={() => { if (at < 0 && rows.length) setPick(rows[0].key) }}>
+    {rows.map((row, place) => <TreeRow key={row.key} row={row} at={place} picked={place === at} list={list}
+      busy={busy} picture={picture} />)}
+    {more > 0 && <div className="gr gr-more" role="none">{`${more.toLocaleString('en-US')} more`}</div>}
+  </div>
 }

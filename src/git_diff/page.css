@@ -1,31 +1,51 @@
-/* A selectable comparison with aligned gutters and status tints on changed lines. */
-:root{--diff-add:#24814b;--diff-remove:#a32f37;--diff-gutter:5ch}
-@media (prefers-color-scheme:dark){:root{--diff-add:#65b782;--diff-remove:#ef8787}}
-body{color:var(--fg);font:13px/18px var(--ui-font,var(--ui-sys));height:100vh;overflow:hidden}
+/* The diff tab (git-diff-entry.tsx): a 36 pt header of the file and its tools, then each section's
+   whole-file comparison: unchanged runs folded, change blocks tinted, changed words marked. */
+:root{--num:6ch}
+body{color:var(--fg);font:13px/16px var(--ui-font,var(--ui-sys));height:100vh;overflow:hidden}
 #git-diff{height:100%;display:flex;flex-direction:column}
-.diff-head{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px;border-bottom:1px solid var(--surface-edge)}
-.diff-head strong,.diff-head>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.diff-head strong{font-weight:600;flex-shrink:.5}
-.diff-head span,.diff-empty{color:var(--ink-2)}
-.diff-nav{display:flex;flex:none;margin-inline-start:auto}
-.diff-nav .btn{width:24px;height:24px}
-.diff-body{min-height:0;overflow:auto;flex:1}
-.diff-section + .diff-section{margin-top:12px;border-top:1px solid var(--surface-edge)}
-.diff-section h2{margin:0;display:flex;align-items:center;gap:16px;padding:6px 12px;border-bottom:1px solid var(--surface-edge);font:12px/16px var(--ui-font,var(--ui-sys));font-weight:600}
-.diff-section h2>span{display:flex;flex:1;justify-content:space-around;color:var(--ink-2);font-weight:400}
-.diff-location{padding:4px 12px;background:var(--ov-1);color:var(--ink-2);font-size:11px;line-height:16px;overflow-wrap:anywhere}
-.diff-hunk + .diff-hunk{margin-top:6px}
-.diff-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.diff-pair>.diff-cell + .diff-cell{border-inline-start:1px solid var(--surface-edge)}
-.diff-context,.diff-cell{display:grid;min-width:0;font:12px/18px var(--code-font,ui-monospace),monospace}
-.diff-context{grid-template-columns:var(--diff-gutter) minmax(0,1fr)}
-.diff-cell{grid-template-columns:var(--diff-gutter) 2ch minmax(0,1fr)}
-.diff-number{padding-inline:3px;text-align:right;color:var(--ink-3);user-select:none;-webkit-user-select:none}
-.diff-sign{text-align:center;color:var(--diff-status,var(--ink-2));user-select:none;-webkit-user-select:none}
-.diff-cell code{font:inherit;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text;padding-inline-end:8px}
-.diff-cell mark{color:inherit;border-radius:2px;background:color-mix(in srgb,var(--diff-status) 30%,transparent)}
-.added,.insertion{--diff-status:var(--diff-add)}
-.removed,.deletion{--diff-status:var(--diff-remove)}
-.diff-pair :is(.added,.removed),.diff-context:is(.insertion,.deletion){background:color-mix(in srgb,var(--diff-status) 14%,transparent)}
-.diff-cell.absent{background:var(--ov-1)}
-.diff-empty{padding:0 12px}
+.glyph{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+html[data-inactive] :is(.glyph,.fi){opacity:.6}
+.diff-head{flex:none;display:flex;align-items:center;gap:8px;height:var(--pane-tools);padding:0 8px 0 12px;box-sizing:border-box;cursor:default;user-select:none;-webkit-user-select:none}
+.diff-head .fi{flex:none;width:16px;height:16px;display:grid;color:var(--ink-2)}
+.diff-head .fi svg{width:16px;height:16px}
+.diff-name{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;line-height:16px;font-weight:700}
+.diff-where{flex:1 1 0;min-width:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap;overflow:hidden}
+.diff-folder{min-width:0;overflow:hidden;color:var(--ink-2);font-size:12px;line-height:15px}
+.diff-count{flex:none;color:var(--ink-2);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
+.diff-tools{flex:none;display:flex}
+.diff-body{flex:1;min-height:0;overflow:auto;padding-bottom:16px}
+.dsec+.dsec{margin-top:12px}
+.dsec-head{margin:0;height:24px;display:flex;align-items:center;padding:0 12px;box-shadow:inset 0 -.5px 0 var(--line);color:var(--ink-2);font-size:12px;line-height:15px;font-weight:600}
+/* A line: inline, both numbers then the sign and the code; side by side, each half its own. */
+.dl{display:grid;grid-template-columns:var(--num) var(--num) 2ch minmax(0,1fr);min-width:0;font:12px/18px var(--code-font,ui-monospace),monospace}
+.dp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.dp>.dl{grid-template-columns:var(--num) 2ch minmax(0,1fr)}
+.dp>.dl+.dl{box-shadow:inset .5px 0 0 var(--line)}
+.dn{padding-inline-end:4px;text-align:right;color:var(--ink-3);user-select:none;-webkit-user-select:none}
+.dg{text-align:center;color:var(--ink-3);user-select:none;-webkit-user-select:none}
+.dl code{font:inherit;min-width:0;padding-inline-end:12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;user-select:text;-webkit-user-select:text}
+.dl mark{color:inherit;border-radius:2px}
+.dl-add{background:var(--add)}
+.dl-add .dg{color:var(--green)}
+.dl-add mark{background:var(--add-word)}
+.dl-del{background:var(--del)}
+.dl-del .dg{color:var(--red)}
+.dl-del mark{background:var(--del-word)}
+.dl-none{background:var(--ov-1)}
+@media (prefers-contrast:more){.dl mark{text-decoration:underline}}
+/* A long unchanged run, folded: one full-width row that unfolds it, lit under the pointer. */
+.dfold{display:flex;align-items:center;width:100%;height:24px;margin:0;padding:0 12px;border:0;box-shadow:inset 0 .5px 0 var(--line),inset 0 -.5px 0 var(--line);background:transparent;color:var(--ink-2);font-family:inherit;font-size:12px;line-height:15px;text-align:left;cursor:default;transition:background-color var(--t-out) var(--ease)}
+.dfold:hover{background:var(--ov-1);transition:none}
+.dfold:active{background:var(--ov-3);transition:none}
+.dgap{height:8px;box-shadow:inset 0 .5px 0 var(--line),inset 0 -.5px 0 var(--line)}
+/* A change block: its icon buttons (Stage, Revert; Unstage) on its first line's right end while
+   it is pointed at, picked with ⌥↑ ⌥↓, or holds the keyboard. They sit on the page's ground with
+   a hairline, so the code under them is covered, never read through; the pick is a quiet edge
+   at the block's left, never the accent. */
+.db{position:relative}
+.db[data-pick]{box-shadow:inset 2px 0 0 var(--ink-2)}
+.db-acts{position:absolute;top:0;right:6px;display:flex;gap:0;height:18px;align-items:center;padding:0 1px;visibility:hidden;border-radius:var(--r-1);background:var(--ground);box-shadow:var(--sh-hair)}
+.db:hover .db-acts,.db[data-pick] .db-acts,.db-acts:focus-within{visibility:visible}
+.db-acts .btn.ico{width:20px;height:16px;padding:0;border-radius:3px}
+.db-acts .glyph{width:14px;height:14px}
+.diff-empty{margin:0;padding:12px;color:var(--ink-2);font-size:12px;line-height:15px}

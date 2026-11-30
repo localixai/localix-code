@@ -35,8 +35,10 @@ pub(super) struct Kept {
     /// How the disk last wrote the file's text: a file that went is written so again.
     pub(super) shape: Shape,
     pub(super) unsaved: bool,
-    /// The line to show as the page loads, once.
-    pub(super) line: Option<u32>,
+    /// The place to show as the page loads, once.
+    pub(super) at: Option<editor::At>,
+    /// What the person has selected in the page, as it last said (none as it loads).
+    pub(super) selected: editor::Selected,
     pub(super) panel: Option<Arc<Panel>>,
     /// The file's folder, heard while the tab is open.
     pub(super) watch: Option<Watch>,

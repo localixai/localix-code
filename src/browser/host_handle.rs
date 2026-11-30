@@ -271,6 +271,12 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Tree(project.to_string(), news));
     }
 
+    /// Project `project`'s Git state (its key), as the side's Git view takes it: drawn in the
+    /// sides that show that project.
+    pub fn git(&self, project: &str, state: Value) {
+        let _ = self.proxy.send_event(Cmd::Git(project.to_string(), state));
+    }
+
     /// What the person asked of entry `path` of project `project`'s tree (its key) was not
     /// done: `why` is said under it, in the sides that show the tree.
     pub fn tree_refused(&self, project: &str, path: &str, why: &str) {

@@ -18,13 +18,13 @@ wezterm=$(grep -o 'wezterm?rev=[0-9a-f]*' Cargo.lock | head -1 | cut -d= -f2 | c
 {
     echo "# The latest run"
     echo
-    echo "$(date +%Y-%m-%d), llxterm $commit, on $machine ($system), $(rustc --version | cut -d' ' -f1-2)," \
+    echo "$(date +%Y-%m-%d), llxcode $commit, on $machine ($system), $(rustc --version | cut -d' ' -f1-2)," \
         "every core built with opt-level 3, fat LTO and one codegen unit."
     echo
     echo "| engine | what it is | version |"
     echo "|---|---|---:|"
-    echo "| llxterm | this tree's core: libghostty-vt behind \`llxterm::terminal::Core\`, fed | ghostty-vt-sys $(locked ghostty-vt-sys) |"
-    echo "| llxterm, framed | the same, and a view's frame (\`Render::frame\`) after every read, as the app takes one each time it wakes | |"
+    echo "| llxcode | this tree's core: libghostty-vt behind \`llxcode::terminal::Core\`, fed | ghostty-vt-sys $(locked ghostty-vt-sys) |"
+    echo "| llxcode, framed | the same, and a view's frame (\`Render::frame\`) after every read, as the app takes one each time it wakes | |"
     echo "| alacritty_terminal | alacritty's core with its \`vte\` parser | $(locked alacritty_terminal) |"
     echo "| wezterm-term | wezterm's core, from its repository | $wezterm |"
     echo "| rio-vt | rio's core without its renderer and window | $(locked rio-vt) |"

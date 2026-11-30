@@ -3,7 +3,7 @@
 //! characters, a full-screen program, a pager's colours) at 2× in the default font, dark and
 //! light, each within 0.5% of its pixels and a colour difference of 3 (CIE76) of the one kept;
 //! and the terminal's own ground left clear, so the window's glass shows through.
-//! `LLXTERM_BLESS=1` writes the pictures anew, to be looked at before they are kept.
+//! `LLXCODE_BLESS=1` writes the pictures anew, to be looked at before they are kept.
 
 #![cfg(target_os = "macos")]
 // Clippy 1.100 reads a test crate's helpers as test code, where clippy.toml lets a test unwrap,
@@ -24,9 +24,9 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use cast::{Cast, Event};
-use llxterm::browser::{Picture, TermLook, term_picture};
-use llxterm::surface::{CellPixels, Frame};
-use llxterm::terminal::{Core, Render};
+use llxcode::browser::{Picture, TermLook, term_picture};
+use llxcode::surface::{CellPixels, Frame};
+use llxcode::terminal::{Core, Render};
 
 fn fixture(dir: &str, name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -116,12 +116,12 @@ fn styles(look: &TermLook) -> Frame {
     let mut frame = frame_of(&core);
     frame.rows[12].selected = Some((0, 3));
     frame.matches = vec![
-        llxterm::surface::Span {
+        llxcode::surface::Span {
             y: 12,
             from: 9,
             to: 14,
         },
-        llxterm::surface::Span {
+        llxcode::surface::Span {
             y: 12,
             from: 24,
             to: 29,
@@ -168,7 +168,7 @@ fn delta(a: &[u8], b: &[u8]) -> f64 {
     colour.max((f64::from(a[3]) - f64::from(b[3])).abs() * 100.0 / 255.0)
 }
 
-/// `picture` held to the one kept as `name`, or kept anew under `LLXTERM_BLESS=1`.
+/// `picture` held to the one kept as `name`, or kept anew under `LLXCODE_BLESS=1`.
 fn holds(name: &str, picture: &Picture) {
     let path = fixture("view/macos", &format!("{name}.png"));
     let drawn = png::Pixels {
@@ -176,7 +176,7 @@ fn holds(name: &str, picture: &Picture) {
         height: picture.height,
         rgba: picture.rgba.clone(),
     };
-    if std::env::var_os("LLXTERM_BLESS").is_some() {
+    if std::env::var_os("LLXCODE_BLESS").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         png::write(&path, &drawn);
         return;
@@ -198,7 +198,7 @@ fn holds(name: &str, picture: &Picture) {
     .count();
     assert!(
         off * 200 <= pixels,
-        "{name}: {off} of {pixels} pixels differ (LLXTERM_BLESS=1 to keep anew)"
+        "{name}: {off} of {pixels} pixels differ (LLXCODE_BLESS=1 to keep anew)"
     );
 }
 

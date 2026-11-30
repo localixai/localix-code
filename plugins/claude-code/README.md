@@ -1,13 +1,13 @@
-# Localix Terminal for Claude Code
+# Localix Code for Claude Code
 
-Claude opens real pages and terminals in the Localix Terminal window you watch, beside the
+Claude opens real pages and terminals in the Localix Code window you watch, beside the
 terminal it runs in, and plans its work as cards on the project's board there. It reads a page
 as an outline with a ref for each control, and clicks and fills by those refs. The app knows no
 model; this plugin is Claude Code's side of it.
 
 ## Where it runs
 
-The plugin is part of **Localix Terminal** (https://github.com/localixai/localix-terminal#install)
+The plugin is part of **Localix Code** (https://github.com/localixai/localix-code#install)
 and is never installed: Claude Code 2.1.280 and later, started in a terminal of the app, loads it
 from the app's copy of it (`CLAUDE_CODE_PLUGIN_DIRS`), of the app's version; its mod needs
 2.1.287. Elsewhere Claude Code knows nothing of it. The plugin reaches the app through the
@@ -16,7 +16,7 @@ app's own program, which those terminals put first on the `PATH`.
 **Hold Claude to its board card** (`finish_cards`, off by default): Claude stopping with its own
 card still in Doing is asked once to finish it first.
 
-The skills allow `llxterm window` and `llxterm guide` calls while they are in use; allow them for the session (or in your
+The skills allow `llxcode window` and `llxcode guide` calls while they are in use; allow them for the session (or in your
 settings) so calls do not each ask.
 
 ## What it adds
@@ -26,15 +26,15 @@ settings) so calls do not each ask.
 - **Skill `board`** (the model's): when to plan work on the board and hand cards to subagents, and
   its most common calls. It loads with the board's open cards, none when there are none.
 
-Both are short stubs of the app's guide, `llxterm guide [topic]`, which has the rest (every
+Both are short stubs of the app's guide, `llxcode guide [topic]`, which has the rest (every
 field, op and rule); a test of the app's holds each call they show to that guide.
-- **Agent `llxterm:worker`**: a subagent that takes one card, does it, and hands it in for your
+- **Agent `llxcode:worker`**: a subagent that takes one card, does it, and hands it in for your
   review (or blocks it with what it needs). Start several for cards that touch different files.
-- **Commands**: `/tabs` (this project's tabs and your latest comments, in the chat), `/llxterm:end`
-  (close this project's tabs), `/llxterm:stop` (quit Localix Terminal).
+- **Commands**: `/tabs` (this project's tabs and your latest comments, in the chat), `/llxcode:end`
+  (close this project's tabs), `/llxcode:stop` (quit Localix Code).
 - **A mod** (`hooks/register.tsx`, with the board's reading in `board.ts` and the watcher in
   `watch.ts`):
-  - follows the app through one `llxterm window --watch`, which prints a line as the app comes
+  - follows the app through one `llxcode window --watch`, which prints a line as the app comes
     or goes, a tab opens, changes or closes, the board changes or you comment: nothing is asked
     again and again;
   - sends the comments you send from the window and what you do on the board to Claude as
@@ -52,13 +52,13 @@ field, op and rule); a test of the app's holds each call they show to that guide
     without running a program and without holding the session's start on it;
   - takes back its line in the Event Center as soon as you stop Claude (Esc, Ctrl+C), not at the
     next turn;
-  - in a terminal of Localix Terminal (`TERM_PROGRAM=llxterm`), tells Claude that a page you ask for
+  - in a terminal of Localix Code (`TERM_PROGRAM=llxcode`), tells Claude that a page you ask for
     ("open google") opens as a tab of the window, not in another browser it has the tools of (Claude
     in Chrome, a built-in browser pane), unless you name that browser.
   - in a terminal of the app, tells it the session's id as the session starts and again when
     `/clear` or `/resume` gives it another, so the terminal resumes that session after the app
     opens again (Settings, Terminal, Resume agents);
-  - in a terminal that reads program status (`LLXTERM_PROGRAM_STATUS=1`, and not inside tmux or
+  - in a terminal that reads program status (`LLXCODE_PROGRAM_STATUS=1`, and not inside tmux or
     screen, whose own terminal hears Claude Code's report), leaves the line that Claude asks you
     a question or for a permission to the terminal;
 
@@ -68,7 +68,7 @@ field, op and rule); a test of the app's holds each call they show to that guide
   to the conversation when the session starts, which Claude reads and you do not see.
 
 - **A permission hook** (`hooks/permission.sh`, Claude Code's `PermissionRequest`): in a terminal
-  of the app it hands the request to `llxterm hook permission`, which answers it or leaves it to
+  of the app it hands the request to `llxcode hook permission`, which answers it or leaves it to
   Claude Code's own dialog; anywhere else, or with an app that has no such command, it decides
   nothing. It never refuses a call by failing. As a settings hook, an organization's security
   default may keep it from running; Claude Code then asks as it always does.

@@ -181,7 +181,7 @@ fn a_file_the_person_picks_joins_the_session_they_look_at_and_is_the_pane_in_use
     let (desk, scratch) = sources();
     let mine = caller(&desk, scratch.path(), None);
     let pick = |name: &str| {
-        desk.person_file(&person(&mine), &scratch.path().join(name))
+        desk.person_file(&person(&mine), &scratch.path().join(name), None)
             .unwrap();
     };
     open(&desk, &mine.call());
@@ -254,7 +254,7 @@ fn what_is_asked_from_no_session_joins_a_session_of_its_project() {
     file(&desk, &astray, "a.rs");
     assert_eq!(panes(&desk, &theirs), [["t2"]]);
     assert_eq!(docs(&desk, &mine), [vec!["f1", "f2", "f3"], vec!["f4"]]);
-    let not = desk.person_file(&person(&mine), &other.path().join("d.rs"));
+    let not = desk.person_file(&person(&mine), &other.path().join("d.rs"), None);
     assert!(not.is_err(), "{not:?}");
     desk.shutdown();
 }

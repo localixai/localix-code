@@ -46,7 +46,7 @@ impl Desk {
     pub(super) fn own(&self, key: &str, call: &Call, kind: Kind, facts: Facts<'_>) {
         crate::lock(&self.registry).own(key, call.owner, call.person, call.from);
         // Only a document joins a session: a terminal is one, and the board is its project's.
-        let doc = super::beside::document(kind);
+        let doc = self.document(kind);
         let anchor = (doc || (facts.work && call.from.is_some()))
             .then(|| self.anchor_of(call))
             .flatten();
@@ -137,7 +137,7 @@ impl Desk {
                 None => None,
             };
             let place = (opened.project, window);
-            let beside = match (beside, super::beside::document(opened.kind)) {
+            let beside = match (beside, self.document(opened.kind)) {
                 (Some(joined), _) => Some(joined),
                 (None, true) => Self::place_loose(write, row, place, person, now)?,
                 (None, false) => {

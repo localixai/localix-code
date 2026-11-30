@@ -1,8 +1,16 @@
-//! The composer owns the draft and selection; the ACP session only receives submitted text.
-import React, { useLayoutEffect, useRef, useState } from 'react'
+//! The composer owns the draft's words and selection; the session keeps its refs (`context.js`)
+//! and receives both as a message. It is the pane's foot: the queue over it, then its frame with
+//! the suggestions, the chips of the draft's context, the field and the foot row (`+`, mode,
+//! model, tags, the usage ring and Send, `foot.jsx`).
+import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Toast } from '../shared/toast'
+import { errorSummary } from './errors'
+import { Foot } from './foot'
 import { Action, Icon } from './primitives'
-import { ModeControls } from './settings'
+import { ContextRow } from './context-row'
+import { Queue } from './queue-strip'
 import { Suggestions, useSuggestions } from './suggestions'
+import { UsageButton } from './usage'
 
 const permissionOrder = ['reject_once', 'reject_always', 'allow_always', 'allow_once']
 
@@ -30,6 +38,7 @@ function Status({ status }) {
       <span className="words"><b>{status.words}</b>
         {status.code && <> <code>{status.code}</code></>}
         {status.detail && <span> {status.detail}</span>}
+        {status.command && <span> Or in a terminal: <code>{status.command}</code></span>}
       </span>
       <span className="acts">{status.actions?.map(([label, icon, run]) =>
         <Action key={label} label={label} icon={icon} run={run} />)}</span>
@@ -37,92 +46,169 @@ function Status({ status }) {
   </div></div>
 }
 
-function Field({ state, chat, children }) {
+/** What Send does now: nothing (off), send, queue behind the working agent, or stop it. */
+export function sendState({ busy, stopping, blocked, text }) {
+  if (blocked || stopping) return 'off'
+  if (busy) return text ? 'queue' : 'stop'
+  return text ? 'send' : 'off'
+}
+const sendLook = {
+  off: ['Send', 'Send', 'send'], send: ['Send', 'Send (Return)', 'send'],
+  queue: ['Queue', 'Queue (Return)', 'queue'], stop: ['Stop', 'Stop (Esc)', 'stop'],
+}
+
+function fit(node) {
+  node.style.height = '0'
+  node.style.height = `${node.scrollHeight}px`
+}
+
+/** The draft with `mark` (`@` or `/`) typed for the "+" menu: `@` at the caret, a space before
+ *  it after a word; `/` at the start, where commands are read. The new draft and its caret. */
+export function typed(draft, caret, mark) {
+  if (mark === '/') return draft.startsWith('/') ? [draft, 1] : [`/${draft}`, 1]
+  const space = caret > 0 && !/\s/.test(draft[caret - 1]) ? ' ' : ''
+  return [`${draft.slice(0, caret)}${space}@${draft.slice(caret)}`, caret + space.length + 1]
+}
+
+function Field({ chat, commands, status, linked, switching, busy, stopping, configuring, focus, fresh,
+  queue, paused, foot, usage, context }) {
   const [draft, setDraft] = useState('')
   const input = useRef(null)
-  const fit = useRef(null)
+  const chip = useRef(null)
   const selection = useRef(null)
-  const focus = useRef(state.focus)
-  const disabled = !state.linked || state.switching
+  const reread = useRef(false)
+  const focused = useRef(focus)
+  const disabled = !linked || switching
   const menu = useSuggestions({
-    input, chat, known: state.commands, enabled: !disabled,
+    input, chat, known: commands, enabled: !disabled, sources: context.sources,
     replace(text, caret) { selection.current = caret; setDraft(text) },
+    attach(ref) {
+      chat.attach([ref.kind === 'context' ? ref : { ...ref, path: `${context.folder.replace(/\/+$/, '')}/${ref.path}` }])
+    },
   })
+  // The "+" menu types a mark into the field and opens its list, as typing it would.
+  const insert = (mark) => {
+    const node = input.current
+    const [text, caret] = typed(node.value, node.selectionStart ?? node.value.length, mark)
+    selection.current = caret
+    reread.current = true
+    setDraft(text)
+    node.focus()
+  }
+  // The field is as tall as its text, from two lines up to its greatest height (the style's
+  // min and max), then it scrolls; a new width wraps the text again.
   useLayoutEffect(() => {
     const node = input.current
     if (selection.current !== null) {
       node.setSelectionRange(selection.current, selection.current)
       selection.current = null
     }
-    fit.current?.()
+    fit(node)
+    if (reread.current) { reread.current = false; menu.refresh() }
   }, [draft])
   useLayoutEffect(() => {
     const node = input.current
-    fit.current = () => {
-      node.style.height = '44px'
-      node.style.height = `${Math.min(Math.max(node.scrollHeight - 12, 44), 176)}px`
-    }
-    fit.current()
+    let width = node.clientWidth
     const observer = new ResizeObserver(([entry]) => {
       if (entry.contentRect.width === width) return
       width = entry.contentRect.width
-      fit.current()
+      fit(node)
     })
-    let width = node.clientWidth
     observer.observe(node)
-    return () => { observer.disconnect(); fit.current = null }
+    return () => observer.disconnect()
   }, [])
   useLayoutEffect(() => {
-    if (focus.current !== state.focus) {
-      focus.current = state.focus
+    if (focused.current !== focus) {
+      focused.current = focus
       input.current.focus()
     }
-  }, [state.focus])
+  }, [focus])
+  // The start page and a drop put something in the field (a mark that opens its list, or words)
+  // and give it the keys.
+  const filled = useRef(context.fill?.n)
+  useLayoutEffect(() => {
+    const fill = context.fill
+    if (!fill || filled.current === fill.n) return
+    filled.current = fill.n
+    if (fill.mark) return insert(fill.mark)
+    if (fill.text) {
+      // The words go after what is there, the caret at their end.
+      const now = input.current.value
+      const text = now.trim() ? `${now}\n${fill.text}` : fill.text
+      selection.current = text.length
+      setDraft(text)
+    }
+    input.current.focus()
+  }, [context.fill])
+  useEffect(() => { chat.typed(!!draft.trim()) }, [draft, chat])
+  const text = !!draft.trim() || context.refs.length > 0
+  const state = sendState({ busy, stopping, blocked: disabled || configuring, text })
   const submit = () => {
-    if (disabled || state.configuring) return
-    if (state.busy) return chat.stop()
-    if (!draft.trim()) return
+    if (state === 'stop') return chat.stop()
+    if (state === 'off') return
     menu.shut()
     setDraft('')
-    chat.prompt(draft)
+    const refs = chat.take()
+    if (state === 'queue') chat.enqueue(draft, refs)
+    else chat.prompt({ text: draft, refs })
   }
   function key(e) {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
-    if (menu.key(e)) e.preventDefault()
+    if (e.metaKey && e.key === '.' && chip.current) {
+      // ⌘. opens the model's menu from its chip; the field keeps the focus behind it.
+      e.preventDefault()
+      menu.shut()
+      foot.native(chip.current, foot.models())
+    } else if (menu.key(e)) e.preventDefault()
     else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!state.busy) submit()
-    } else if (e.key === 'Escape' && state.busy) { e.preventDefault(); chat.stop() }
+      if (state !== 'stop') submit()
+    } else if (e.key === 'Escape' && state === 'stop') { e.preventDefault(); chat.stop() }
   }
-  const label = state.busy ? 'Stop' : 'Send'
-  return <div className="surface" id="surface" onMouseDown={(e) => {
-    if (e.target === e.currentTarget || e.target.classList.contains('actions')) {
-      e.preventDefault()
-      input.current.focus()
-    }
-  }}>
-    <Status status={state.status} />
-    <Suggestions menu={menu} hasCommands={!!state.commands.length} />
-    <textarea id="input" ref={input} rows={1} value={draft} placeholder={state.session && !state.unsent ? 'Reply…' : 'Ask anything'}
-      aria-label="Message" aria-autocomplete="list" aria-controls="inline"
-      aria-activedescendant={menu.items?.length ? `opt${menu.at}` : undefined} disabled={disabled}
-      onChange={(e) => { setDraft(e.target.value); if (!e.nativeEvent.isComposing) menu.refresh() }}
-      onClick={menu.refresh} onSelect={menu.refresh} onCompositionEnd={menu.refresh} onBlur={menu.shut} onKeyDown={key} />
-    <div className="actions">{children}
-      <button id="send" type="button" title={label} aria-label={label} onClick={submit}
-        data-stop={state.busy ? '' : undefined} disabled={disabled || state.configuring || (!state.busy && !draft.trim())}>
-        <Icon name={state.busy ? 'stop' : 'send'} grid={24} />
-      </button>
+  const edit = (id) => {
+    const back = chat.unqueue(id)
+    if (!back) return
+    if (back.text.trim()) setDraft((now) => now.trim() ? `${now}\n${back.text}` : back.text)
+    chat.attach(back.refs)
+    input.current.focus()
+  }
+  const [label, tip, glyph] = sendLook[state]
+  const placeholder = busy ? 'Type to queue…' : fresh ? 'Ask anything — / for commands, @ for files' : 'Reply…'
+  return <>
+    <Queue queue={queue} paused={paused} edit={edit} remove={chat.unqueue} sendNow={chat.sendNow}
+      resume={chat.resume} />
+    <div className="surface" id="surface" onMouseDown={(e) => {
+      if (e.target === e.currentTarget || e.target.matches('.foot, .pickers')) {
+        e.preventDefault()
+        input.current.focus()
+      }
+    }}>
+      <Status status={status} />
+      <Suggestions menu={menu} hasCommands={!!commands.length} glyphs={context.glyphs} />
+      <ContextRow refs={context.refs} implicit={context.implicit} glyphs={context.glyphs} folder={context.folder}
+        reveal={chat.reveal} show={chat.show} detach={chat.detach} toggle={chat.toggleImplicit} />
+      <textarea id="input" ref={input} rows={2} value={draft} placeholder={placeholder}
+        aria-label="Message" aria-autocomplete="list" aria-controls="inline-list"
+        aria-activedescendant={menu.items?.length ? `opt${menu.at}` : undefined} disabled={disabled}
+        onChange={(e) => { setDraft(e.target.value); if (!e.nativeEvent.isComposing) menu.refresh() }}
+        onClick={menu.refresh} onSelect={menu.refresh} onCompositionEnd={menu.refresh} onBlur={menu.shut} onKeyDown={key} />
+      <Foot {...foot} chip={chip} insert={insert} disabled={disabled}>
+        <UsageButton {...usage} />
+        <button id="send" className="btn go ico" type="button" title={tip} aria-label={label} onClick={submit}
+          data-state={state} disabled={state === 'off'}>
+          <Icon name={glyph} />
+        </button>
+      </Foot>
     </div>
-  </div>
+  </>
 }
 
-export function Composer({ state, chat, options, bridge, children }) {
+export const Composer = memo(function Composer({ chat, bridge, face, models, usage, asks, toast, ...field }) {
   return <div id="dock">
-    {children}
-    <Permissions asks={state.asks} answer={chat.answer} />
-    <Field state={state} chat={chat}>
-      <ModeControls options={options} native={bridge.menu} choose={chat.choose} />
-    </Field>
+    {toast && <Toast title={toast.label} detail={errorSummary(toast.detail)}
+      glyph={<Icon name="warn" />} dismiss={chat.dismissToast} />}
+    <Permissions asks={asks} answer={chat.answer} />
+    <Field chat={chat} {...field} usage={usage}
+      foot={{ face, models, native: bridge.menu, choose: chat.choose }} />
   </div>
-}
+})

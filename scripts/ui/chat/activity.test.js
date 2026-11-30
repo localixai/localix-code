@@ -24,3 +24,13 @@ test('an incomplete call is stopped in a settled turn, or waiting on its own app
   expect(toolState(tool(2).tool, true, false)).toBe('working')
   expect(toolState(tool(2, 'completed').tool, false, false)).toBe('done')
 })
+
+test('a chain whose steps did not change is the same object, so it is not drawn again', () => {
+  const steps = [tool(2, 'completed'), { ...thought, id: 3 }, tool(4)]
+  const first = groupActivity([...steps, reply])
+  const streamed = groupActivity([...steps, { ...reply, text: 'Here is the result, and more.' }], first)
+  expect(streamed[0]).toBe(first[0])
+  const grown = groupActivity([...steps, tool(8)], streamed)
+  expect(grown[0]).not.toBe(first[0])
+  expect(grown[0].steps.map((step) => step.id)).toEqual([2, 3, 4, 8])
+})

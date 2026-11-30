@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use llxterm::browser::{Browser, Edit, Pointing, TermAnswer, TermProbe};
+use llxcode::browser::{Browser, Edit, Pointing, TermAnswer, TermProbe};
 
 use super::pasteboard::{Saved, pasted};
 use super::terminal_view::{COMMAND, opened, seen_in};

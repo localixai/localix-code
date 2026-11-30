@@ -167,7 +167,7 @@ impl View {
 }
 
 /// The name each terminal's drawing area is given, by which a window's are counted.
-pub(super) const NAME: &str = "llxterm-terminal";
+pub(super) const NAME: &str = "llxcode-terminal";
 
 impl super::view::TermView {
     /// How many terminal views are in `native`'s box.

@@ -1,65 +1,9 @@
-//! The release bundle runs against the same page kit and ACP frames as the embedded WebView.
+//! The chat page sends, renders streamed Markdown and activity, and keeps its history.
 import { expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
-
-const source = (path) => Bun.file(new URL(path, import.meta.url)).text()
-
-async function page(use) {
-  const window = new Window({ settings: {
-    disableJavaScriptEvaluation: false, disableCSSFileLoading: true, disableJavaScriptFileLoading: true,
-  } })
-  const document = window.document
-  const errors = []
-  window.addEventListener('error', (event) => errors.push(event.error ?? event.message))
-  const sent = []
-  const actions = []
-  window.ipc = { postMessage(text) {
-    if (text.startsWith('k{')) sent.push(JSON.parse(text.slice(1)))
-    actions.push(text)
-  } }
-  const flush = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 12))
-    if (errors.length) throw errors[0]
-  }
-  function reply(method, result) {
-    const request = sent.findLast((message) => message.method === method)
-    expect(request).toBeDefined()
-    window.A('recv', { id: request.id, result })
-  }
-  function fail(method, error) {
-    const request = sent.findLast((message) => message.method === method)
-    expect(request).toBeDefined()
-    window.A('recv', { id: request.id, error })
-  }
-  function update(sessionUpdate, body = {}, sessionId = 'fresh') {
-    window.A('recv', { method: 'session/update', params: { sessionId, update: { sessionUpdate, ...body } } })
-  }
-  const select = (selector) => {
-    const element = document.querySelector(selector)
-    expect(element, selector).not.toBeNull()
-    return element
-  }
-  const type = (node, value) => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value').set.call(node, value)
-    node.setSelectionRange(value.length, value.length)
-    node.dispatchEvent(new window.Event('input', { bubbles: true }))
-  }
-  const key = (node, value) => node.dispatchEvent(new window.KeyboardEvent('keydown',
-    { key: value, bubbles: true, cancelable: true }))
-  try {
-    document.body.innerHTML = '<div id="chat"></div>'
-    const scripts = await Promise.all(['../../../src/page/kit.js', '../../../src/page/across.js',
-      '../../../src/acp/chat.bundle.js'].map(source))
-    window.eval(scripts.join(''))
-    await flush()
-    await use({ window, document, sent, actions, flush, reply, fail, update, select, type, key })
-  } finally {
-    await window.happyDOM.close()
-  }
-}
+import { page } from './test-page'
 
 test('the chat sends commands and files, renders streamed Markdown, and answers permissions', async () => {
-  await page(async ({ window, sent, actions, flush, reply, update, select, type, key }) => {
+  await page(async ({ window, document, sent, actions, flush, reply, update, select, type, key }) => {
     expect(actions[0]).toBe('r 0 0')
     expect(select('#send').disabled).toBe(true)
     window.A('begun', { folder: '/demo', version: 'test' })
@@ -70,10 +14,15 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
       options: [{ value: 'old', name: 'Old' }, { value: 'new', name: 'New' }],
     }] })
     await flush()
-    select('#model .model').click()
-    await flush()
-    expect(select('#model-values .row[aria-pressed=true]').textContent).toBe('Old')
-    select('#model-values .row[aria-pressed=false]').click()
+    // The model chip opens the window's menu above it: the models, the one in use checked.
+    select('.pickers .chip.model').click()
+    const asked = actions.at(-1)
+    expect(asked.startsWith('a ')).toBe(true)
+    const rows = JSON.parse(asked.slice(asked.indexOf('[')))
+    expect(rows.map((row) => row.label)).toEqual(['Model: Old'])
+    expect(rows[0].items.map((row) => [row.label, row.marked])).toEqual([['Old', true], ['New', false]])
+    // A submenu's items are counted in place: New is the second item.
+    window.chosen(1)
     expect(sent.at(-1)).toMatchObject({
       method: 'session/set_config_option', params: { value: 'new' },
     })
@@ -90,33 +39,44 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     await flush()
     expect(input.value).toBe('/review ')
     type(input, '/review @re')
-    await flush()
+    await flush(100)
     reply('_ai.localix/files/search', { matches: [
       { path: 'reports', kind: 'dir' }, { path: 'readme.md', kind: 'file' },
     ] })
     await flush()
     expect(select('#inline').getAttribute('aria-label')).toBe('Files')
-    expect(select('#inline [aria-selected=true] .caption b').textContent).toBe('reports')
+    expect(select('#inline [aria-selected=true] .name').textContent).toBe('reports')
+    expect(select('#inline [aria-selected=true] .name b').textContent).toBe('re')
     const folder = select('#inline #opt0 svg path').getAttribute('d')
     const documentIcon = select('#inline #opt1 svg path').getAttribute('d')
     expect(folder).not.toBe(documentIcon)
-    key(input, 'Tab')
+    // → opens the folder as a level of its own; the crumbs lead back.
+    key(input, 'ArrowRight')
     await flush()
-    expect(input.value).toBe('/review @reports/')
-    expect(sent.at(-1)).toMatchObject({ method: '_ai.localix/files/search', params: { query: 'reports/' } })
-    type(input, '/review @re')
+    expect(input.value).toBe('/review @')
+    expect(sent.at(-1)).toMatchObject({ method: '_ai.localix/files/list', params: { root: '/demo', path: 'reports' } })
+    reply('_ai.localix/files/list', { entries: [{ name: 'q1.md', kind: 'file' }], truncated: false })
     await flush()
+    expect([...document.querySelectorAll('#inline .crumb')].map((crumb) => crumb.textContent)).toEqual(['@', 'reports'])
+    expect(select('#inline [aria-selected=true] .name').textContent).toBe('q1.md')
+    // Backspace with nothing typed after the @ goes back up; a file picked is a chip, not words.
+    key(input, 'Backspace')
+    await flush(100)
     reply('_ai.localix/files/search', { matches: [{ path: 'readme.md', kind: 'file' }] })
     await flush()
+    expect(document.querySelector('#inline .crumbs')).toBeNull()
     key(input, 'Tab')
     await flush()
-    expect(input.value).toBe('/review @readme.md ')
+    expect(input.value).toBe('/review ')
+    expect(select('#surface .refs .ref-name').textContent).toBe('readme.md')
     key(input, 'Enter')
     await flush()
     expect(sent.at(-1)).toMatchObject({ method: 'session/prompt', params: { prompt: [
-      { type: 'text', text: '/review @readme.md ' },
-      { type: 'resource_link', uri: 'file:///demo/readme.md' },
+      { type: 'text', text: '/review ' },
+      { type: 'resource_link', name: 'readme.md', uri: 'file:///demo/readme.md' },
     ] } })
+    expect(select('#log .you .refs .ref-name').textContent).toBe('readme.md')
+    expect(select('#surface .refs').hidden).toBe(true)
     const draft = select('#log .you')
     update('agent_message_chunk', { content: { type: 'text', text: '## Heading\n\n' } })
     update('agent_message_chunk', { content: { type: 'text', text: '**Bold**' } })
@@ -174,92 +134,15 @@ test('a failed reply exposes its cause once in the transcript and offers one ret
   })
 })
 
-test('browsing agents does not change the model; an explicit switch loads an unlisted agent', async () => {
-  await page(async ({ window, document, sent, flush, reply, select, type, key }) => {
-    const claude = { group: 'alpha', name: 'Alpha', options: [{ value: 'alpha/one', name: 'Alpha One' }] }
-    const beta = { group: 'beta', name: 'Beta', options: [{ value: 'beta', name: 'Beta' }] }
-    const option = (currentValue, options) => ({ id: 'model', category: 'model', currentValue, options })
-    window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
-    await flush()
-    reply('session/new', { sessionId: 'fresh', configOptions: [option('alpha/one', [claude, beta])] })
-    await flush()
-    select('#model .model').click()
-    await flush()
-    const picker = select('.model-picker')
-    const betaTab = [...picker.querySelectorAll('[role=tab]')].find((tab) => tab.textContent.includes('Beta'))
-    betaTab.click()
-    await flush()
-    expect(sent.some((call) => call.method === 'session/set_config_option')).toBe(false)
-    select('#model-values .row').click()
-    await flush()
-    expect(sent.at(-1)).toMatchObject({ method: 'session/set_config_option', params: { value: 'beta' } })
-    expect(picker.textContent).toContain('Loading models')
-    const ready = { ...beta, options: [{ value: 'beta/fast', name: 'Fast' }, { value: 'beta/smart', name: 'Smart' }] }
-    reply('session/set_config_option', { configOptions: [option('beta/fast', [ready, claude])] })
-    await flush()
-    expect(select('.model-picker')).toBe(picker)
-    expect(select('.model-picker [aria-selected=true]')).toBe(betaTab)
-    expect(select('#model-values').textContent).toContain('Smart')
-    const search = select('[aria-label="Search models"]')
-    expect(document.activeElement).toBe(search)
-    type(search, 'nothing here')
-    await flush()
-    expect(select('#model-values .none').textContent).toBe('No matching models')
-    type(search, 'smart')
-    await flush()
-    expect(picker.querySelectorAll('#model-values .row')).toHaveLength(1)
-    key(search, 'Enter')
-    await flush()
-    expect(document.querySelector('.model-picker')).toBeNull()
-    expect(sent.at(-1).params.value).toBe('beta/smart')
-  })
-})
-
-test('model search crosses agents, pinning changes no model, and confirmed choices become recent', async () => {
-  await page(async ({ window, document, sent, flush, reply, select, type, key }) => {
-    const option = { id: 'model', category: 'model', currentValue: 'a/one', options: [
-      { group: 'a', name: 'Alpha', options: [{ value: 'a/one', name: 'Alpha One' }, { value: 'a/two', name: 'Alpha Two' }] },
-      { group: 'b', name: 'Beta', options: [{ value: 'b/deep', name: 'Deep', description: 'Long tasks' }] },
-    ] }
-    window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
-    await flush()
-    reply('session/new', { sessionId: 'fresh', configOptions: [option] })
-    await flush()
-    select('#model .model').click()
-    await flush()
-    const search = select('[aria-label="Search models"]')
-    type(search, 'beta long')
-    await flush()
-    expect(select('.model-choice').textContent).toContain('Deep')
-    select('[aria-label="Pin Deep"]').click()
-    await flush()
-    expect(sent.some(({ method }) => method === 'session/set_config_option')).toBe(false)
-    key(search, 'Escape')
-    await flush()
-    expect(document.querySelector('.model-picker')).not.toBeNull()
-    expect(select('#model-values').textContent).toContain('Pinned')
-    expect(select('[aria-label="Unpin Deep"]').getAttribute('aria-pressed')).toBe('true')
-    type(search, 'alpha two')
-    await flush()
-    key(search, 'Enter')
-    await flush()
-    expect(sent.at(-1).params.value).toBe('a/two')
-    reply('session/set_config_option', { configOptions: [{ ...option, currentValue: 'a/two' }] })
-    await flush()
-    select('#model .model').click()
-    await flush()
-    expect(select('#model-values').textContent).toContain('Recent')
-    expect(select('.model-choice[aria-pressed=true]').textContent).toContain('Alpha Two')
-  })
-})
-
-test('the chat footer only shows usage when known and routes back to its shell', async () => {
-  await page(async ({ window, actions, flush, reply, update, select }) => {
+test('nothing sits under the composer; the corner has New Conversation and History, and the usage shows when known', async () => {
+  await page(async ({ window, document, actions, flush, reply, update, select }) => {
+    expect(document.querySelector('.chat-footer, footer')).toBeNull()
+    // Only the drop's outline follows it: a layer over the page, of no row's height.
+    expect(select('#dock').nextElementSibling?.className).toBe('drop-line')
+    expect(select('#dock').nextElementSibling?.nextElementSibling).toBeNull()
     expect(select('#usage').hidden).toBe(true)
-    select('.terminal-jump').click()
-    expect(actions.at(-1)).toBe('k"terminal"')
+    expect([...select('.chat-actions').children].map((button) => button.getAttribute('aria-label')))
+      .toEqual(['New Conversation', 'Chat History'])
     window.A('begun', { folder: '/demo', version: 'test' })
     reply('initialize', {})
     await flush()
@@ -270,50 +153,7 @@ test('the chat footer only shows usage when known and routes back to its shell',
     expect(select('#usage').textContent).toBe('23%')
     select('#usage').click()
     await flush()
-    expect(select('.panel.card').textContent).toContain('Context 23% full')
-  })
-})
-
-test('the footer groups model and reasoning beside the usage for that agent', async () => {
-  await page(async ({ window, sent, flush, reply, select }) => {
-    const model = { id: 'model', category: 'model', currentValue: 'alpha/fast',
-      options: [{ group: 'alpha', name: 'Alpha', options: [{ value: 'alpha/fast', name: 'Fast' }] }] }
-    const effort = { id: 'effort', category: 'thought_level', currentValue: 'high',
-      options: [{ value: 'low', name: 'Low' }, { value: 'high', name: 'High' }] }
-    window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', { _meta: { 'ai.localix/daemon': { harnesses: [{
-      id: 'alpha', name: 'Alpha', icon: '<svg viewBox="0 0 16 16"><path d="M1 1h9" /></svg>',
-    }] } } })
-    await flush()
-    reply('session/new', { sessionId: 'fresh', configOptions: [model, effort] })
-    await flush()
-    const bar = select('.chat-footer')
-    expect(select('#model').parentElement === bar).toBe(true)
-    expect(select('#model .model').textContent).toBe('FastHigh')
-    expect(select('#model .model svg path').getAttribute('d')).toBe('M1 1h9')
-    expect(!!window.document.querySelector('.usage-agent')).toBe(false)
-    expect(!!window.document.querySelector('#surface #model')).toBe(false)
-    expect(bar.querySelector('#usage').previousElementSibling.id).toBe('model')
-    const future = new Date(Date.now() + 3_600_000).toISOString()
-    reply('_ai.localix/usage/list', { usage: [{ harness: 'alpha', state: 'ok', checkedAt: new Date().toISOString(),
-      windows: [{ id: 'five_hour', label: '5-hour limit', usedPercent: 12, resetsAt: future },
-        { id: 'weekly', label: 'Weekly limit', usedPercent: 23, resetsAt: future }] }] })
-    await flush()
-    expect(select('#usage').textContent).toContain('12%')
-    expect(select('#usage').textContent).toContain('23%')
-    select('.usage-refresh').click()
-    expect(sent.at(-1).method).toBe('_ai.localix/usage/refresh')
-    reply('_ai.localix/usage/refresh', { usage: [] })
-    select('#model .model').click()
-    await flush()
-    select('.reasoning-toggle').click()
-    await flush()
-    select('.reasoning-choice[aria-pressed=false]').click()
-    expect(sent.at(-1).params).toMatchObject({ configId: 'effort', value: 'low' })
-    reply('session/set_config_option', { configOptions: [model, { ...effort, currentValue: 'low' }] })
-    await flush()
-    expect(select('#model .model').textContent).toBe('FastLow')
-    expect(select('.reasoning-choice[aria-pressed=true]').textContent).toBe('Low')
+    expect(select('.panel.card').textContent).toContain('23% · 230 / 1K tokens')
   })
 })
 
@@ -348,11 +188,17 @@ test('a growing chain retains its disclosure and the plan marks the actual activ
   })
 })
 
-test('history stays searchable during a refresh and a missing daemon offers reconnect actions', async () => {
-  await page(async ({ window, actions, flush, reply, select, type, key }) => {
-    window.A('failed', { missing: true })
+test("history is the window's menu of the chats, and localixd being installed or failing to install says so with a retry", async () => {
+  await page(async ({ window, actions, flush, reply, select }) => {
+    window.A('installing', { version: '0.1.0' })
     await flush()
-    expect(select('#status code').textContent).toBe('localixd')
+    expect(select('#status b').textContent).toBe('Installing localixd 0.1.0…')
+    const command = 'curl -fsSL https://dl.localix.ai/install.sh | sh'
+    window.A('failed', { missing: true, why: 'the host was out of reach', command })
+    await flush()
+    expect(select('#status b').textContent).toBe('localixd could not be installed.')
+    expect(select('#status .words').textContent).toContain('the host was out of reach')
+    expect(select('#status code').textContent).toBe(command)
     select('#status .act:last-child').click()
     expect(actions.at(-1)).toBe('k"relink"')
     window.A('begun', { folder: '/demo', version: 'test' })
@@ -361,22 +207,22 @@ test('history stays searchable during a refresh and a missing daemon offers reco
     reply('session/list', { sessions: [{ sessionId: 'saved', title: 'Saved' }] })
     reply('session/new', { sessionId: 'fresh' })
     await flush()
-    select('#history').click()
-    await flush()
-    const input = select('.panel input')
-    type(input, 'saved')
     window.A('recv', { method: '_ai.localix/sessions/changed', params: {
       session: { sessionId: 'another', cwd: '/demo', title: 'Other chat' },
     } })
     await flush()
-    expect(select('.panel input')).toBe(input)
-    expect(input.value).toBe('saved')
-    expect(select('.panel .row .n').textContent).toBe('Saved')
-    key(input, 'Enter')
+    select('#history').click()
+    // The window's menu, under the button: the chats as its rows, and no panel of the page's.
+    const asked = actions.at(-1)
+    expect(asked.startsWith('m ')).toBe(true)
+    const rows = JSON.parse(asked.slice(asked.indexOf('[')))
+    expect(rows.map((row) => row.label).sort()).toEqual(['Other chat', 'Saved'])
+    expect(window.document.querySelector('.panel')).toBeNull()
+    window.chosen(rows.findIndex((row) => row.label === 'Saved'))
     await flush()
     reply('session/load', {})
     await flush()
-    expect(window.document.title).toBe('desk · Saved')
+    expect(window.document.title).toBe('Saved')
   })
 })
 
@@ -390,13 +236,10 @@ test('the corner actions start a fresh conversation without opening another pane
     await flush()
     reply('session/new', { sessionId: 'first' })
     await flush()
-    expect(select('.empty-chat').textContent).toBe('No messages yet')
-    select('#history').click()
-    await flush()
-    expect(select('.panel')).toBeDefined()
+    expect([...document.querySelectorAll('.start-row .label')].map((row) => row.textContent))
+      .toEqual(['Add Context…', 'Commands', 'Chat History'])
     add.click()
     await flush()
-    expect(document.querySelector('.panel')).toBeNull()
     expect(sent.filter((call) => call.method === 'session/new')).toHaveLength(2)
     expect(add.disabled).toBe(true)
     reply('session/new', { sessionId: 'next' })
@@ -472,5 +315,9 @@ test('a long tool run keeps one row until opened and mounts none of the unused o
     select('.tool-row > button').click()
     await flush()
     expect(document.querySelectorAll('.tool-raw')).toHaveLength(1)
+    expect(document.querySelectorAll('.tool-raw pre > div')).toHaveLength(200)
+    select('.tool-raw .tool-more').click()
+    await flush()
+    expect(document.querySelectorAll('.tool-raw pre > div')).toHaveLength(801)
   })
 })

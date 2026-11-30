@@ -234,7 +234,7 @@ fn initialize(shared: &Shared, conn: &Conn, params: &Value) -> Outcome {
     let result = json!({
         "protocolVersion": PROTOCOL,
         "serverInfo": {
-            "name": "llxterm",
+            "name": "llxcode",
             "version": env!("CARGO_PKG_VERSION"),
             "build": shared.build,
             "pid": std::process::id(),

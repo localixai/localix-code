@@ -31,6 +31,6 @@ export type BoardCard = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'llxterm': { desk: Shaped<Desk>; board: Shaped<BoardSummary | null> }
+    'llxcode': { desk: Shaped<Desk>; board: Shaped<BoardSummary | null> }
   }
 }

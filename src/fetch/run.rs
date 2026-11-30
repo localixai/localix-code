@@ -14,7 +14,18 @@ pub fn within(command: Command, most: Duration, while_running: &dyn Fn()) -> Res
 /// [`within`], what the command says written to `out` (a file: a pipe nobody reads would
 /// hold a long answer back).
 pub fn within_into(
+    command: Command,
+    out: Stdio,
+    most: Duration,
+    while_running: &dyn Fn(),
+) -> Result<(), String> {
+    within_from(command, Stdio::null(), out, most, while_running)
+}
+
+/// [`within_into`], the command reading `input` (a file: what a signature's check reads).
+pub fn within_from(
     mut command: Command,
+    input: Stdio,
     out: Stdio,
     most: Duration,
     while_running: &dyn Fn(),
@@ -22,7 +33,7 @@ pub fn within_into(
     let name = command.get_program().to_string_lossy().into_owned();
     let name = name.rsplit('/').next().unwrap_or(&name).to_string();
     let mut child = command
-        .stdin(Stdio::null())
+        .stdin(input)
         .stdout(out)
         .stderr(Stdio::piped())
         .spawn()

@@ -26,7 +26,7 @@ pub struct About {
     pub glyph: &'static str,
     /// The fields the tool takes on its tab, each with its JSON Schema.
     pub fields: &'static [(&'static str, &'static str)],
-    /// Its topic of the guide (`llxterm guide <id>`): its first sentence is its line in the
+    /// Its topic of the guide (`llxcode guide <id>`): its first sentence is its line in the
     /// tool's description.
     pub guide: &'static str,
     /// How it is acted on, said after a field it does not take.
@@ -62,12 +62,55 @@ pub trait Tab: Send + Sync {
     fn paint(&self, frame: &str);
     /// Open `url` in a page of the person's, beside it.
     fn browse(&self, url: &str);
-    /// Focus the shell of this tab's session, or open one when it has none.
-    fn focus_terminal(&self) {}
     /// `question` put to the person in the window's dialog, the one every question of the app is
     /// asked in: what they gave for its fields when they went on, none when they did not. It
     /// waits for them, however long: never called on a thread that must go on.
     fn ask(&self, question: &Question) -> Option<Given>;
+    /// What it shows, as its kind said when it opened ([`Kind::shows`]).
+    fn shows(&self) -> Option<&str> {
+        None
+    }
+    /// The file or folder at `path` moved to the system's Trash, never deleted.
+    fn trash(&self, path: &std::path::Path) -> Result<(), String> {
+        Err(format!(
+            "{} cannot be moved to the Trash from here",
+            path.display()
+        ))
+    }
+    /// The file at `path` of its project opened as the person opens one from the Files view.
+    fn open_file(&self, _path: &std::path::Path) {}
+    /// What the person followed in its page: a file opened as `open_file` does, at line `line`
+    /// and column `col` (from 1) when they are named; a folder shown in the side's Files view.
+    fn open_at(&self, _path: &std::path::Path, _line: Option<u32>, _col: Option<u32>) {}
+    /// Its page is ready for what the desk tells a session's companion ([`Told`]): told it all
+    /// now, and what changes from now on, until the tab closes.
+    fn ready(&self) {}
+    /// What `source` of its session holds now, for a message its page sends. It reads Git or a
+    /// terminal: never called on the window's thread.
+    fn gather(&self, _source: &Source) -> Result<Gathered, String> {
+        Err("this tab attaches no source".into())
+    }
+    /// What a source's chip leads to, brought in front: the side's Git view of its project, or
+    /// its session's terminal.
+    fn show(&self, _what: Shown) {}
+}
+
+/// What the desk tells a session's companion ([`Kind::companion`]) of its session and its
+/// project, as it changes, through [`Kind::told`].
+#[derive(Debug, Clone, Copy)]
+pub enum Told<'a> {
+    /// The file in sight in its session, `{path, name, lines, cols, text}` (`lines` and `cols`
+    /// each `{start, end}` from 1, both ends in it), or null when no file is.
+    Editor(&'a Value),
+    /// What it can attach of its session besides files, as one JSON object: `changes`
+    /// (`{count, folder}`: how many files Git holds uncommitted, and the project folder's
+    /// name), `terminal` (`{title}` of the session's terminal, or null) and `commits` (the
+    /// project's newest, each `{sha, subject, when}`).
+    Sources(&'a Value),
+    /// The pictures of files as one table its page looks a name up in, JSON.
+    Icons(&'a str),
+    /// The files and folders the person let go over its page, by their whole paths.
+    Dropped(&'a [std::path::PathBuf]),
 }
 
 /// What the person gave for a question's fields, by each field's name.
@@ -144,6 +187,33 @@ pub trait Kind: Send + Sync {
 
     /// It in a few words, for a list of tabs.
     fn summary(&self) -> String;
+
+    /// Its tab `key` closed, by the person or a call: what the kind keeps for that tab (a
+    /// program it started, a thread that reads it) ends now.
+    fn closed(&self, _key: &str) {}
+
+    /// Its tab is a session's companion: the pane that sits on the right of the session's
+    /// centre stack (the chat), rather than a document in that stack. At most one kind is.
+    fn companion(&self) -> bool {
+        false
+    }
+
+    /// What the desk tells its tab of the session it is the companion of, as it changes.
+    fn told(&self, _tab: &Arc<dyn Tab>, _told: &Told<'_>) {}
+
+    /// Its tabs compare a file of the project with Git: the side's Git view opens one for a
+    /// path it picks. At most one kind does.
+    fn compares(&self) -> bool {
+        false
+    }
+
+    /// What a document tab opened with `data` shows, when opening one with the same again shows
+    /// the tab open rather than a new one (a comparison: its file's path). None: each opening is
+    /// a new tab. The desk keeps it with the tab, and the tab opens again after a restart with
+    /// `{"path": <it>}`.
+    fn shows(&self, _data: &Value) -> Option<String> {
+        None
+    }
 }
 
 /// The kinds of this process, in the order they are listed everywhere.
@@ -164,6 +234,13 @@ pub fn lettered(letter: char) -> Option<(usize, Arc<dyn Kind>)> {
 /// What each kind says of itself.
 pub fn abouts() -> Vec<&'static About> {
     all().iter().map(|kind| kind.about()).collect()
+}
+
+/// What the kind whose tab is a session's companion ([`Kind::companion`]) says of itself.
+pub fn companion() -> Option<&'static About> {
+    (all().into_iter())
+        .find(|kind| kind.companion())
+        .map(|kind| kind.about())
 }
 
 /// The letters of the keys of the tabs the window has without any kind listed: a page, a
@@ -197,6 +274,9 @@ fn distinct(kinds: Vec<Arc<dyn Kind>>) -> Vec<Arc<dyn Kind>> {
         })
         .collect()
 }
+
+mod sources;
+pub use sources::{Gathered, Shown, Source};
 
 /// The kinds as the running app holds them (listed once), and under test (each thread its own).
 #[cfg(not(test))]

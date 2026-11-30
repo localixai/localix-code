@@ -44,10 +44,11 @@ export function Strip() {
     <span className="b" id="sc" title="Hide the sidebar"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10" /></svg></span>
   </div>
   <div id="session-view" className="side-body" role="tabpanel" aria-labelledby="ss">
-    <label id="sk"><span id="si"></span><input id="sq" spellCheck={false} autoComplete="off" aria-label="Search sessions" placeholder="Search sessions" /></label>
+    <div className="side-band pane-seam"><label id="sk"><span id="si"></span><input id="sq" spellCheck={false} autoComplete="off" aria-label="Search sessions" placeholder="Search sessions" /></label></div>
     <div id="sl" role="listbox" aria-label="Work Sessions" tabIndex={0}></div>
   </div>
   <div id="files-view" className="side-body" role="tabpanel" aria-labelledby="sf">
+    <div id="fh" className="side-band pane-seam"><span id="fhn"></span><button type="button" className="btn plain ico b" id="fhm" aria-label="Folder Actions" title="Folder actions" aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" /></svg></button></div>
     <div id="ft" role="tree" aria-label="Files" tabIndex={0}><div id="fr"></div></div>
   </div>
   <div id="git-view" className="side-body" role="tabpanel" aria-labelledby="sv-git" />

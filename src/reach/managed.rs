@@ -139,7 +139,7 @@ fn profile(paths: &[PathBuf]) -> Read {
 fn converted(path: &Path) -> Option<Value> {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let out = std::env::temp_dir().join(format!("llxterm-profile-{}-{n}.json", std::process::id()));
+    let out = std::env::temp_dir().join(format!("llxcode-profile-{}-{n}.json", std::process::id()));
     let mut plutil = std::process::Command::new("plutil");
     plutil
         .args(["-convert", "json", "-o"])

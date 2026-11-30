@@ -26,6 +26,19 @@ fn pane(desk: &Desk, project: crate::projects::ProjectId, kind: Kind) -> i64 {
         .unwrap()
 }
 
+/// The kind of the chat beside a session: a document kind whose tab is the session's companion.
+static CHAT: crate::kind::About = crate::kind::About {
+    id: "chat",
+    letter: 'c',
+    document: true,
+    ..crate::kind::testing::ECHO
+};
+
+/// The chat's kind listed as this thread's.
+fn chat_listed() {
+    crate::kind::install(vec![crate::kind::testing::Echo::companion(&CHAT)]);
+}
+
 #[test]
 fn the_tabs_of_a_run_before_are_shaped_as_sessions_keep_them() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
@@ -109,8 +122,36 @@ fn documents_alone_are_one_tab_while_their_project_has_no_session() {
 }
 
 #[test]
+fn a_tab_with_a_chat_is_a_work_tab_even_where_it_was_never_marked_one() {
+    chat_listed();
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let (desk, scratch) = (desk_on(Arc::clone(&store)), Scratch::new());
+    let project = desk.project(scratch.path()).unwrap().id;
+    let [chat, page] = [Kind::Made("chat"), Kind::Page].map(|kind| pane(&desk, project, kind));
+    let space = store
+        .write(|tx| {
+            let window = layout::open_window(tx, 1)?;
+            let space = layout::workspace_of(tx, window, project, 1)?;
+            layout::open_tab(tx, space, &Tree::leaf(chat), None, None, 1)?;
+            layout::open_tab(tx, space, &Tree::leaf(page), None, None, 1)?;
+            Ok(space)
+        })
+        .unwrap();
+
+    desk.sessions_shaped();
+    let tabs = store.read(|db| layout::tabs(db, space)).unwrap();
+    // The chat is no loose document to gather with the page into a stack: it stays in sight,
+    // a session the page joins.
+    assert_eq!(tabs.len(), 1, "{tabs:?}");
+    assert_eq!(tabs[0].tree.stacked(), [page]);
+    assert_eq!(tabs[0].tree.visible(), [chat, page]);
+    desk.shutdown();
+}
+
+#[test]
 fn work_tabs_keep_centre_selection_and_the_agent_on_the_right_after_a_terminal_closes() {
     use super::super::beside::Beside;
+    chat_listed();
     let store = Arc::new(crate::store::Store::memory().unwrap());
     let (desk, scratch) = (desk_on(Arc::clone(&store)), Scratch::new());
     let project = desk.project(scratch.path()).unwrap().id;

@@ -58,17 +58,7 @@ impl On<'_> {
 
     /// The person's click. Closing the last tab leaves the window, with its start of a new tab.
     pub(super) fn clicked(&mut self, said: &str) {
-        if said == "git refresh" {
-            return self.refresh_git();
-        }
-        if let Some(path) = said.strip_prefix("git diff ")
-            && let Ok(path) = serde_json::from_str::<String>(path)
-        {
-            if let Some(open) = self.deck.as_ref() {
-                let project = open.shown_project(self.shared);
-                self.shared
-                    .heard(&project, Heard::Asked(Asked::GitDiff(path)));
-            }
+        if self.git_said(said) {
             return;
         }
         if self.work_clicked(said) {

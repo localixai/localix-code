@@ -26,13 +26,13 @@ export function StepFlow({ steps, label, mark }) {
 
 export const stepFlowStyles = `
 .lx-step-progress{display:flex;gap:5px;margin:8px 0}
-.lx-step-progress>div{flex:1;min-width:0;height:3px;border-radius:2px;overflow:hidden;background:var(--ov-3)}
+.lx-step-progress>div{flex:1;min-width:0;height:3px;border-radius:var(--r-pill);overflow:hidden;background:var(--ov-3)}
 .lx-step-progress span{display:block;height:100%;transform:scaleX(var(--step-fill));transform-origin:left;
   background:var(--ink-2);transition:transform 240ms var(--soft,var(--ease))}
 .lx-step-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .lx-step-list>li{display:flex;gap:8px;align-items:flex-start;padding:3px 6px;border-radius:var(--r-2)}
 .lx-step-list>li[data-state=active]{background:var(--ov-2);font-weight:500}
-.lx-step-list>li:is([data-state=done],[data-state=cancelled]) .lx-step-label{color:var(--ink-3);text-decoration:line-through}
+.lx-step-list>li:is([data-state=done],[data-state=cancelled]) .lx-step-label{color:var(--ink-2);text-decoration:line-through}
 .lx-step-label{min-width:0;overflow-wrap:anywhere}
 .lx-step-mark{flex:none;display:grid;place-items:center;width:16px;height:18px;color:var(--ink-2)}
 .lx-step-mark svg{width:13px;height:13px}

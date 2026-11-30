@@ -142,7 +142,7 @@ fn each_verb_that_reads_or_shows_is_one_window_action() {
     // Every verb of the table has a case above, or is `do`, which is steps of them.
     for verb in VERBS.iter().map(|verb| verb.name()) {
         assert!(
-            verb == "do" || help().contains(&format!("llxterm {verb}")),
+            verb == "do" || help().contains(&format!("llxcode {verb}")),
             "{verb}"
         );
     }
@@ -250,7 +250,7 @@ fn a_usage_error_says_the_commands_synopsis() {
         "{why}"
     );
     let why = parsed(&["click"]).unwrap_err();
-    assert!(why.contains("llxterm click [TAB] REF"), "{why}");
+    assert!(why.contains("llxcode click [TAB] REF"), "{why}");
     let why = parsed(&["fill", "e4"]).unwrap_err();
     assert!(why.contains("e4 has no text"), "{why}");
     let why = parsed(&["click", "e1", "--bogus"]).unwrap_err();
@@ -272,5 +272,5 @@ fn the_guide_topic_shows_every_verb_from_the_one_table() {
     for verb in &VERBS {
         assert!(topic.contains(verb.synopsis()), "{}", verb.synopsis());
     }
-    assert!(topic.contains("llxterm do - <<'EOF'"), "{topic}");
+    assert!(topic.contains("llxcode do - <<'EOF'"), "{topic}");
 }

@@ -87,7 +87,7 @@ html[data-part=line],html[data-part=line] body{background:transparent!important}
 html[data-part=line] #line{display:block;position:fixed;inset:0;cursor:col-resize;touch-action:none;outline:none}
 /* The line between the halves: one point, a quiet fill; hot (under the pointer, held, or the
    keyboard's) a firmer one of the text's colour, never the accent, its width never changing. */
-html[data-part=line] #line::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - .5px);width:1px;background:var(--ov-3);transition:background-color var(--t-out) var(--ease)}
+html[data-part=line] #line::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - .5px);width:1px;background:var(--line);transition:background-color var(--t-out) var(--ease)}
 html[data-part=line] #line:hover::after,html[data-part=line] #line.held::after,html[data-part=line] #line:focus-visible::after{background:var(--focus);transition:none}
 html[data-part=line].held,html[data-part=line].held *{cursor:col-resize!important;user-select:none}
 /* A divider between panes one above the other: the same point of fill, lying across. */
@@ -99,12 +99,16 @@ html[data-part=line][data-way=down].held,html[data-part=line][data-way=down].hel
    than a tab of the side; the one in sight is lit. More than fit never narrow: the row scrolls
    sideways with no bar of its own, and an edge with more past it fades out (`.across`). The
    hairline under the row is the head's, so it does not fade with the tabs. */
-html[data-part=docs] body>*:not(#head),html[data-part=docs] #head>*:not(#tabs){display:none!important}
+/* The documents' row shows only its tabs; the files' pictures (#fp, no size) stay drawn, since a
+   picture's gradients in a hidden drawing paint nothing. */
+html[data-part=docs] body>*:not(#head):not(#fp),html[data-part=docs] #head>*:not(#tabs){display:none!important}
 html[data-part=docs],html[data-part=docs] body,html[data-part=docs] #head{height:100%;overflow:hidden}
 html[data-part=docs]:not([data-glass]) body{background:var(--ground)}
-html[data-part=docs] #head{box-shadow:inset 0 -.5px 0 var(--ov-3)}
+html[data-part=docs] #head{box-shadow:inset 0 -.5px 0 var(--line)}
 html[data-part=docs] #tabs{padding:0 8px;height:var(--pane-tabs);position:relative}
-html[data-part=docs] #tabs .t{flex:none;max-width:220px;justify-content:flex-start;padding:0 6px 0 10px}
+html[data-part=docs] #tabs .t{flex:none;max-width:220px;justify-content:flex-start;padding:0 6px 0 10px;background:none}
+html[data-part=docs] #tabs .t:hover{background:var(--ov-1)}
+html[data-part=docs] #tabs .t.on{background:var(--ov-2);font-weight:inherit}
 html[data-part=docs] #tabs .t .x{position:static}
 html[data-part=docs]:not([data-chats]) #head{display:flex;align-items:center}
 html[data-part=docs]:not([data-chats]) #tabs{flex:1;min-width:0}
@@ -114,19 +118,19 @@ html[data-part=docs] #tabs .t.carry{z-index:1;background:var(--card);box-shadow:
 @media (prefers-contrast:more){html[data-part=docs] #head{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 html[data-part=nav] #bar,html[data-part=nav] #tabs,html[data-part=nav] #offer,html[data-part=nav] #menu,html[data-part=nav] #back{display:none!important}
 /* Three columns, as Safari's toolbar: the address field stays in the middle whatever comes and goes beside it. */
-html[data-part=nav] #browse{display:grid;grid-template-columns:1fr minmax(120px,720px) 1fr;align-items:center;gap:8px;height:{{nav}}px;padding:0 8px;box-sizing:border-box;box-shadow:inset 0 -.5px 0 var(--ov-3)}
+html[data-part=nav] #browse{display:grid;grid-template-columns:1fr minmax(120px,720px) 1fr;align-items:center;gap:8px;height:{{nav}}px;padding:0 8px;box-sizing:border-box;box-shadow:inset 0 -.5px 0 var(--line)}
 @media (prefers-contrast:more){html[data-part=nav] #browse{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 html[data-part=nav]:not([data-glass]) #browse{background:var(--ground)}
 /* Find over a web page (page_find.js): the find row (frame.css `.finds`) under the address, as a
    browser's find bar sits under its toolbar. The page is someone else's, so nothing of ours is
    drawn in it: the toolbar grows by the row and the page starts under it (`Deck::toolbar`). */
 html:not([data-part=nav]) #find,html[data-part=nav][data-blank] #find{display:none!important}
-html[data-part=nav] #find{box-shadow:inset 0 -.5px 0 var(--ov-3)}
+html[data-part=nav] #find{box-shadow:inset 0 -.5px 0 var(--line)}
 html[data-part=nav]:not([data-glass]) #find{background:var(--ground)}
 @media (prefers-contrast:more){html[data-part=nav] #find{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 /* Under a terminal the row is alone across the foot of its pane, a hairline above it. */
 html[data-part=nav][data-term] #browse{display:none!important}
-html[data-part=nav][data-term] #find{box-shadow:inset 0 .5px 0 var(--ov-3)}
+html[data-part=nav][data-term] #find{box-shadow:inset 0 .5px 0 var(--line)}
 @media (prefers-contrast:more){html[data-part=nav][data-term] #find{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 #browse #addr{width:100%}
 #browse #nav{justify-self:start}
@@ -308,7 +312,7 @@ html[data-part=side] #head,html[data-part=side] #back{display:none}
 #side{display:none}
 html[data-part=side],html[data-part=side] body{height:100%;overflow:hidden}
 html[data-part=side]:not([data-glass]) body{background:var(--ground)}
-html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100%;padding:0 8px 4px;box-sizing:border-box;box-shadow:inset -.5px 0 0 var(--ov-3)}
+html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100%;padding:0 8px 4px;box-sizing:border-box;box-shadow:inset -.5px 0 0 var(--line)}
 @media (prefers-contrast:more){html[data-part=side] #side{box-shadow:inset -1px 0 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 /* The sidebar switches between two bodies; the sessions' search lives with its list. */
 #sh{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tabs);margin:0 -8px;padding:0 8px}
@@ -323,6 +327,13 @@ html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100
   #side-segments .btn{padding:0 2px}
 }
 .side-body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:4px}
+/* The band under the side's tabs, the first row of each view (the sessions' search, the project's
+   folder, the branch): as tall as every pane's second row (--pane-tools, a page's tools, the diff's
+   header, the chat's actions) and closed by the same hairline from edge to edge, so one line runs
+   across the window under the tabs and under the tools. */
+.side-band{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tools);margin:-4px -8px 0;padding:0 8px;box-sizing:border-box}
+.side-band>#sk{flex:1}
+#fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;user-select:none;-webkit-user-select:none}
 #side-footer{flex:none;min-height:28px}
 #sk{flex:none;min-width:0;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-2);box-sizing:border-box;cursor:text}
 /* Typed in, the field shows its line, as the address field does (frame.css, --field-on). */
@@ -384,7 +395,7 @@ html[data-inactive] :is(#sl,#gh) .ic svg,html[data-inactive] #si{opacity:.6}
 #sl .t.pair .half:hover{background:var(--ov-1)}
 :is(#sl,#gh) .t.pair .half.on{color:var(--fg);background:var(--ov-2);box-shadow:var(--hair-in)}
 :is(#sl,#gh) .t.pair .half:not(.on) .ic{background:var(--ov-2);box-shadow:none}
-:is(#sl,#gh) .t.pair .cut{flex:none;height:.5px;margin:1px 10px;background:var(--ov-3)}
+:is(#sl,#gh) .t.pair .cut{flex:none;height:.5px;margin:1px 10px;background:var(--line)}
 @media (prefers-contrast:more){:is(#sl,#gh) .t.pair .cut{height:1px}}
 #gh .t.lift{opacity:1;color:var(--fg);background:var(--card)}
 /* The side's edge: dragged, the side is wider or narrower; a double click sets it back. */
@@ -398,7 +409,7 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 @media (max-width:120px){
   html[data-part=side] #side{padding:0 0 8px;align-items:center}
   html[data-part=side] #sh{margin:0;padding:0;justify-content:center;width:100%}
-  html[data-part=side] :is(#sk,#grip,#side-views){display:none}
+  html[data-part=side] :is(.side-band,#grip,#side-views){display:none}
   html[data-part=side] :is(#files-view,#git-view){display:none}
   html[data-part=side] #session-view[hidden]{display:flex!important}
   html[data-part=side] :is(#sl,#gh) .t.work{padding:0}
@@ -433,7 +444,7 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 </style>
 </head>
 <body>
-<div id="head" class="tw:relative"><div id="bar"><div id="lead"><nav id="cr" aria-label="Project and work session"></nav></div><div id="end"><div class="grp"><button type="button" class="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button><span class="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0"></path></svg><span class="d" hidden=""></span></span><button type="button" class="btn plain ico b" id="mo" aria-label="More Window Actions" title="More Window Actions" aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"></path></svg></button></div></div></div><div id="browse"><div id="nav"><span class="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></span><span class="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></span><span class="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10"></path></svg></span></div><div id="addr"><span id="ai"></span><input id="url" spellCheck="false" autoComplete="off" placeholder="Search or enter website name"/><span id="tn"></span></div><div id="tools"><span class="s" id="sd" title="Send the comments to the agent"></span><span class="b" id="fs" title="Set the page size: the window"></span><span class="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z"></path></svg></span></div></div><!--FIND_ROW--><div id="blank"></div><div id="offer"><div class="card"><span class="says"></span><button class="take"></button><button class="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></div></div><div id="tabs"></div><div id="menu"></div><div id="sug"></div></div><div id="back"></div><div id="side"><div id="sh" class="pane-seam"><div id="side-views" class="tw:min-w-0"></div><span class="b" id="sc" title="Hide the sidebar"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10"></path></svg></span></div><div id="session-view" class="side-body" role="tabpanel" aria-labelledby="ss"><label id="sk"><span id="si"></span><input id="sq" spellCheck="false" autoComplete="off" aria-label="Search sessions" placeholder="Search sessions"/></label><div id="sl" role="listbox" aria-label="Work Sessions" tabindex="0"></div></div><div id="files-view" class="side-body" role="tabpanel" aria-labelledby="sf"><div id="ft" role="tree" aria-label="Files" tabindex="0"><div id="fr"></div></div></div><div id="git-view" class="side-body" role="tabpanel" aria-labelledby="sv-git"></div><div id="side-footer" class="tw:flex tw:items-center"><button type="button" class="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div></div><svg id="fp" aria-hidden="true"></svg><div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" title="Drag or use arrow keys to resize; Home resets"></div><div id="gh"></div><div id="line" role="separator" aria-orientation="vertical" aria-label="Split width" tabindex="0" title="Drag or use arrow keys to resize; Home evens the panes"></div>
+<div id="head" class="tw:relative"><div id="bar"><div id="lead"><nav id="cr" aria-label="Project and work session"></nav></div><div id="end"><div class="grp"><button type="button" class="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button><span class="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0"></path></svg><span class="d" hidden=""></span></span><button type="button" class="btn plain ico b" id="mo" aria-label="More Window Actions" title="More Window Actions" aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"></path></svg></button></div></div></div><div id="browse"><div id="nav"><span class="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"></path></svg></span><span class="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></span><span class="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10"></path></svg></span></div><div id="addr"><span id="ai"></span><input id="url" spellCheck="false" autoComplete="off" placeholder="Search or enter website name"/><span id="tn"></span></div><div id="tools"><span class="s" id="sd" title="Send the comments to the agent"></span><span class="b" id="fs" title="Set the page size: the window"></span><span class="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z"></path></svg></span></div></div><!--FIND_ROW--><div id="blank"></div><div id="offer"><div class="card"><span class="says"></span><button class="take"></button><button class="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"></path></svg></button></div></div><div id="tabs"></div><div id="menu"></div><div id="sug"></div></div><div id="back"></div><div id="side"><div id="sh" class="pane-seam"><div id="side-views" class="tw:min-w-0"></div><span class="b" id="sc" title="Hide the sidebar"><svg viewBox="0 0 16 16"><path d="M4.5 3h7a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-7a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zM6.5 3v10"></path></svg></span></div><div id="session-view" class="side-body" role="tabpanel" aria-labelledby="ss"><div class="side-band pane-seam"><label id="sk"><span id="si"></span><input id="sq" spellCheck="false" autoComplete="off" aria-label="Search sessions" placeholder="Search sessions"/></label></div><div id="sl" role="listbox" aria-label="Work Sessions" tabindex="0"></div></div><div id="files-view" class="side-body" role="tabpanel" aria-labelledby="sf"><div id="fh" class="side-band pane-seam"><span id="fhn"></span><button type="button" class="btn plain ico b" id="fhm" aria-label="Folder Actions" title="Folder actions" aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"></path></svg></button></div><div id="ft" role="tree" aria-label="Files" tabindex="0"><div id="fr"></div></div></div><div id="git-view" class="side-body" role="tabpanel" aria-labelledby="sv-git"></div><div id="side-footer" class="tw:flex tw:items-center"><button type="button" class="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div></div><svg id="fp" aria-hidden="true"></svg><div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabindex="0" title="Drag or use arrow keys to resize; Home resets"></div><div id="gh"></div><div id="line" role="separator" aria-orientation="vertical" aria-label="Split width" tabindex="0" title="Drag or use arrow keys to resize; Home evens the panes"></div>
 <script type="application/json" id="marks">{}</script>
 <script type="application/json" id="kinds">[]</script>
 <script>

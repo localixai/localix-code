@@ -1,13 +1,13 @@
 //! OpenCode in the app's terminals: it reads one more config file named by a variable of its
 //! own (`OPENCODE_CONFIG`, ranked over the person's global config and under the project's), a
 //! layer merged with the person's by server name, so their own servers stay, and that file names
-//! the app's MCP server by the bare command (`llxterm mcp`), which is on the PATH of the app's
+//! the app's MCP server by the bare command (`llxcode mcp`), which is on the PATH of the app's
 //! terminals alone. A variable the person set is left as it is.
 //!
 //! Gemini CLI is named no file: its only variables for a settings file of another's
 //! (`GEMINI_CLI_SYSTEM_SETTINGS_PATH`, `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`) take one whose folders
 //! root owns and no one else may write, and it skips any other with a warning at every start.
-//! Like Codex, it finds `llxterm` on the PATH.
+//! Like Codex, it finds `llxcode` on the PATH.
 
 use std::path::Path;
 
@@ -21,7 +21,7 @@ struct Layer {
 const LAYERS: [Layer; 1] = [Layer {
     variable: "OPENCODE_CONFIG",
     file: "opencode/opencode.json",
-    contents: r#"{"mcp": {"llxterm": {"type": "local", "command": ["llxterm", "mcp"], "enabled": true}}}
+    contents: r#"{"mcp": {"llxcode": {"type": "local", "command": ["llxcode", "mcp"], "enabled": true}}}
 "#,
 }];
 

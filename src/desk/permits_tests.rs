@@ -16,6 +16,7 @@ fn asked(pane: &str, by: u64) -> Permission {
         input: json!({"command": "npm test", "description": "Run the tests"}),
         always: true,
         by,
+        from: None,
     }
 }
 
@@ -87,6 +88,23 @@ fn two_asked_in_one_terminal_wait_side_by_side_and_are_answered_apart() {
     assert!(held(&one));
     assert!(permits.answer(first, Choice::Allow));
     assert_eq!(heard(&one), Some(Choice::Allow));
+}
+
+#[test]
+fn the_program_going_on_after_an_answer_keeps_the_one_beside_it_until_it_waits_again() {
+    let permits = Permits::default();
+    let (first, one) = permits.ask(&asked("t3", 1));
+    let (_, two) = permits.ask(&asked("t3", 2));
+    permits.status("t3", true);
+    assert!(permits.answer(first, Choice::Allow));
+    assert_eq!(heard(&one), Some(Choice::Allow));
+    // The program goes on from the answer: that says nothing of the other question yet.
+    assert!(permits.status("t3", false).is_empty());
+    assert!(held(&two));
+    // It waits again, for the second, and goes on from that: the second is past.
+    assert!(permits.status("t3", true).is_empty());
+    assert_eq!(permits.status("t3", false), ["t3"]);
+    assert_eq!(heard(&two), None);
 }
 
 #[test]

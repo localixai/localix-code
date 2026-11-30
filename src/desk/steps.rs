@@ -171,8 +171,8 @@ impl Desk {
         };
         let last = crate::lock(&self.registry).last_used(call.owner, letter);
         let key = last.ok_or_else(|| match letter {
-            Some('w') => "you have no page open: `llxterm open URL` opens one".to_string(),
-            Some(_) => "you have no terminal open: `llxterm term [CMD]` opens one".to_string(),
+            Some('w') => "you have no page open: `llxcode open URL` opens one".to_string(),
+            Some(_) => "you have no terminal open: `llxcode term [CMD]` opens one".to_string(),
             None => "you have no tab open: `open` one first".to_string(),
         })?;
         let mut step = step.clone();

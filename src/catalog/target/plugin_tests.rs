@@ -10,6 +10,7 @@ fn ran(ok: bool, out: &str) -> Ran {
     Ran {
         ok,
         out: out.into(),
+        err: String::new(),
     }
 }
 

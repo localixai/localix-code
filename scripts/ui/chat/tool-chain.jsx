@@ -1,6 +1,6 @@
 //! A tool chain names the current call, then settles to a summary without replacing its trigger.
-import React, { memo, useRef, useState } from 'react'
-import { BlurWords, Disclosure, Shimmer } from '../shared/motion'
+import React, { memo, useState } from 'react'
+import { Disclosure, Shimmer } from '../shared/motion'
 import { callFace, chainFace, toolState } from './activity'
 import { Icon } from './primitives'
 import { hasToolBody, ToolBody } from './tool-content'
@@ -10,9 +10,12 @@ const states = {
   done: ['Completed', null], failed: ['Failed', 'cross'], stopped: ['Stopped', 'stop'],
 }
 
+// One disclosure row for thoughts and tools: the chevron leads (an empty slot of its size on a row
+// that holds nothing more), then the mark, the name, what it is about and its time.
 function ToolFace({ face, title, foldable }) {
   const [label, mark] = states[face.state]
   return <>
+    {foldable ? <Icon name="right" className="chev" /> : <span className="chev" aria-hidden="true" />}
     <span className={`mark tool-mark ${face.state}`} title={label}>
       {face.state === 'working' ? <span className="spin" /> : <Icon name={mark || face.icon} />}
       <span className="lx-screen-reader">{label}: </span>
@@ -21,7 +24,6 @@ function ToolFace({ face, title, foldable }) {
     {face.subject && face.subject !== face.title &&
       <span className="about" title={face.subject}>{face.subject.split('\n')[0]}</span>}
     {face.elapsed >= 200 && <span className="time">{(face.elapsed / 1000).toFixed(1)}s</span>}
-    {foldable && <Icon name="right" className="chev" />}
   </>
 }
 
@@ -46,8 +48,8 @@ function Steps({ steps, running, askedIds }) {
     <ol className="chain-steps" aria-label="Activity steps">
       {steps.slice(hidden).map((step) => <li key={step.id}>
         {step.kind === 'tool' ? <ToolStep tool={step.tool} running={running} askedIds={askedIds} /> :
-          <Disclosure className="chain-thought" defer summary={<><Icon name="tool" />
-            <span className="what">Thought</span><Icon name="right" className="chev" /></>}>
+          <Disclosure className="chain-thought" defer summary={<><Icon name="right" className="chev" />
+            <span className="mark"><Icon name="tool" /></span><span className="what">Thought</span></>}>
             <p className="tool-thought">{step.text.trim()}</p>
           </Disclosure>}
       </li>)}
@@ -55,14 +57,11 @@ function Steps({ steps, running, askedIds }) {
   </>
 }
 
-export function ToolChain({ steps, running, latest, askedIds, holdPlace }) {
+export const ToolChain = memo(function ToolChain({ steps, running, latest, askedIds, holdPlace }) {
   const face = chainFace(steps, running, latest, askedIds)
-  const wasLive = useRef(face.live)
-  if (face.live) wasLive.current = true
   const single = steps.length === 1 && steps[0].tool
   const foldable = !single || hasToolBody(single, face.subject)
-  const title = face.live ? <Shimmer key={face.title}>{face.title}</Shimmer> :
-    <BlurWords key={face.title} text={face.title} animate={wasLive.current} />
+  const title = face.live ? <Shimmer key={face.title}>{face.title}</Shimmer> : face.title
   const summary = <ToolFace face={face} title={title} foldable={foldable} />
   if (!foldable) return <div className="tool tool-face">{summary}</div>
   return <Disclosure className="tool tool-chain" summary={summary} defer
@@ -70,4 +69,4 @@ export function ToolChain({ steps, running, latest, askedIds, holdPlace }) {
     {single ? <ToolBody tool={single} subject={face.subject} /> :
       <Steps steps={steps} running={running} askedIds={askedIds} />}
   </Disclosure>
-}
+})

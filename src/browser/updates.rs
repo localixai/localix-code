@@ -1,9 +1,10 @@
 //! The app's update as the window words it: the row of Settings, and the offer under the strip
-//! once one is ready. Pure: `update.rs` owns how far an update is, and nothing here keeps it.
+//! once one is ready, and which localixd the chats use. Pure: `update.rs` owns how far an
+//! update is, and nothing here keeps it.
 
 use serde::Serialize;
 
-use crate::update::{Stage, Told};
+use crate::update::{DaemonTold, Stage, Told};
 
 /// The ids of the offers of an update: this, then its version.
 pub(super) const OF_UPDATE: &str = "update:";
@@ -33,7 +34,7 @@ pub(super) enum Act {
 /// The row of Settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(super) struct Row {
-    /// The build that runs: `Localix Terminal 0.1.5`.
+    /// The build that runs: `Localix Code 0.1.5`.
     pub(super) title: String,
     pub(super) says: String,
     /// How much of a download is there, in hundredths; none when nothing is fetched, or its
@@ -47,6 +48,11 @@ pub(super) struct Row {
     pub(super) button: Option<&'static str>,
     /// The version whose notes can be read, once a newer one is known.
     pub(super) notes: Option<String>,
+    /// Which localixd the chats use and where it is from, or why its update did not go
+    /// through; none before a chat used one.
+    pub(super) localixd: Option<String>,
+    /// That line says a failure.
+    pub(super) localixd_failed: bool,
 }
 
 /// How long ago `then` was, as of `now` (seconds of the epoch), in words.
@@ -67,7 +73,7 @@ fn ago(then: u64, now: u64) -> String {
 pub(super) fn row(told: &Told, now: u64) -> Row {
     let version = told.current.split('+').next().unwrap_or(&told.current);
     let mut row = Row {
-        title: format!("Localix Terminal {version}"),
+        title: format!("Localix Code {version}"),
         says: String::new(),
         progress: None,
         busy: false,
@@ -75,7 +81,12 @@ pub(super) fn row(told: &Told, now: u64) -> Row {
         act: Some(Act::Check),
         button: Some("Check Now"),
         notes: None,
+        localixd: None,
+        localixd_failed: false,
     };
+    if let Some(daemon) = &told.localixd {
+        (row.localixd, row.localixd_failed) = daemon_line(daemon);
+    }
     if let Some(why) = &told.unable {
         row.says.clone_from(why);
         (row.act, row.button) = (None, None);
@@ -117,6 +128,18 @@ pub(super) fn row(told: &Told, now: u64) -> Row {
     row
 }
 
+/// The line of which localixd the chats use: a failed update first, as it waits for the person.
+fn daemon_line(told: &DaemonTold) -> (Option<String>, bool) {
+    if let Some(why) = &told.failed {
+        return (Some(why.clone()), true);
+    }
+    let line = told.used.as_ref().map(|used| match used.version {
+        Some(version) => format!("localixd {version}, {}.", used.from.words()),
+        None => format!("localixd, {}.", used.from.words()),
+    });
+    (line, false)
+}
+
 /// The offer for what the updater tells: its id (of the version, so one put off is offered
 /// again with the next) and its words. Only an update that is ready is offered.
 pub(super) fn offer(told: &Told) -> Option<(String, String)> {
@@ -125,7 +148,7 @@ pub(super) fn offer(told: &Told) -> Option<(String, String)> {
     };
     Some((
         format!("{OF_UPDATE}{}", release.version),
-        format!("Localix Terminal {} is ready to install.", release.version),
+        format!("Localix Code {} is ready to install.", release.version),
     ))
 }
 
@@ -142,7 +165,7 @@ pub(super) fn announcement(told: &Told) -> Option<(String, super::dialog::Dialog
         mark: "app",
         tone: "accent",
         versions: Some((told.current.clone(), release.version.to_string())),
-        title: format!("Localix Terminal {} is ready", release.version),
+        title: format!("Localix Code {} is ready", release.version),
         detail: format!(
             "You have {}. Restarting installs the update; if a terminal still runs a program, \
              you are asked first.",

@@ -16,7 +16,7 @@
           "differs": null,
           "instructionsPerByte": 72.10519827356421,
           "mbps": 347.43425701595254,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -26,7 +26,7 @@
           "differs": null,
           "instructionsPerByte": 214.77863894527485,
           "mbps": 127.01318067608192,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -83,7 +83,7 @@
           "differs": null,
           "instructionsPerByte": 48.50766647579197,
           "mbps": 369.2904446963278,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -93,7 +93,7 @@
           "differs": null,
           "instructionsPerByte": 454.9845203760724,
           "mbps": 60.41726294981159,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -150,7 +150,7 @@
           "differs": null,
           "instructionsPerByte": 28.77701314809925,
           "mbps": 619.3505950458908,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -160,7 +160,7 @@
           "differs": null,
           "instructionsPerByte": 186.4980372323844,
           "mbps": 96.81798209210145,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -217,7 +217,7 @@
           "differs": null,
           "instructionsPerByte": 63.268133103847504,
           "mbps": 251.8617783182212,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -227,7 +227,7 @@
           "differs": null,
           "instructionsPerByte": 217.6751126050949,
           "mbps": 101.93212135979212,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -284,7 +284,7 @@
           "differs": null,
           "instructionsPerByte": 61.56539897753348,
           "mbps": 244.98389509351983,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -294,7 +294,7 @@
           "differs": null,
           "instructionsPerByte": 242.79951032566495,
           "mbps": 83.00011385429683,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -351,7 +351,7 @@
           "differs": null,
           "instructionsPerByte": 33.5939599151373,
           "mbps": 680.42694980431,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -361,7 +361,7 @@
           "differs": null,
           "instructionsPerByte": 163.90161642738687,
           "mbps": 178.14913065154215,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -418,7 +418,7 @@
           "differs": null,
           "instructionsPerByte": 30.350671788426265,
           "mbps": 659.5651191693983,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -428,7 +428,7 @@
           "differs": null,
           "instructionsPerByte": 213.60443245608508,
           "mbps": 122.05240131154508,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -485,7 +485,7 @@
           "differs": null,
           "instructionsPerByte": 82.48048437580246,
           "mbps": 287.19409117316957,
-          "name": "llxterm",
+          "name": "llxcode",
           "ours": true,
           "panicked": null,
           "sameScreen": true
@@ -495,7 +495,7 @@
           "differs": null,
           "instructionsPerByte": 234.42820458682615,
           "mbps": 114.90863208550658,
-          "name": "llxterm, framed",
+          "name": "llxcode, framed",
           "ours": true,
           "panicked": null,
           "sameScreen": true

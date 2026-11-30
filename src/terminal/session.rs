@@ -64,7 +64,7 @@ struct State {
     /// (`Records::changes`) it was last called for.
     on_status: Option<Arc<dyn Fn() + Send + Sync>>,
     statused: u64,
-    /// The program's output and the resizes, recorded as they come when `LLXTERM_RECORD` says
+    /// The program's output and the resizes, recorded as they come when `LLXCODE_RECORD` says
     /// where (development only, `record.rs`).
     record: Option<record::Record>,
     /// What the session keeps for its view (`surface.rs`).

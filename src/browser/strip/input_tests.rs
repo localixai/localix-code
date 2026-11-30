@@ -141,6 +141,8 @@ fn the_event_center_opens_closes_and_says_which_button_of_which_event() {
 #[test]
 fn the_side_says_what_the_strip_says_its_menus_placed_below_the_strip() {
     assert_eq!(click("side"), Some(Click::Side));
+    assert_eq!(click("side git"), Some(Click::SideGit));
+    assert_eq!(click("side files"), None);
     assert_eq!(click("side-width 260"), Some(Click::SideWidth(260, false)));
     assert_eq!(
         click("side-width 300 done"),

@@ -72,3 +72,15 @@ fn a_heading_a_detail_and_the_item_the_menu_opens_over() {
         "an item of a submenu is not the one the menu opens over"
     );
 }
+
+#[test]
+fn a_submenu_may_be_checked_as_the_one_its_choice_is_under() {
+    let entries: Vec<Entry> = serde_json::from_str(
+        r#"[{"label":"Claude","marked":true,"items":[{"label":"Opus","marked":true}]},
+            {"label":"Codex","items":[{"label":"GPT"}]}]"#,
+    )
+    .unwrap();
+    assert!(matches!(&entries[0], Entry::Sub { marked: true, .. }));
+    assert!(matches!(&entries[1], Entry::Sub { marked: false, .. }));
+    assert_eq!(flat(&entries).len(), 2);
+}

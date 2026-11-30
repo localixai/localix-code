@@ -11,8 +11,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{Asked, Browser, Heard, Pointing, TermAnswer, TermProbe};
-use llxterm::surface::Surface;
+use llxcode::browser::{Asked, Browser, Heard, Pointing, TermAnswer, TermProbe};
+use llxcode::surface::Surface;
 use serde_json::{Value, json};
 
 use super::terminal_view::{COMMAND, opened, seen_in};
@@ -96,7 +96,7 @@ fn secure_input(browser: &Browser) {
         browser.term_probe(SECRET, TermProbe::Focus(true)),
         Some(TermAnswer::Done)
     );
-    let asks = |seen: &llxterm::browser::TermSeen| seen.rows.iter().any(|row| row.contains("pw:"));
+    let asks = |seen: &llxcode::browser::TermSeen| seen.rows.iter().any(|row| row.contains("pw:"));
     seen_in(browser, SECRET, |seen| seen.secure && asks(seen));
     seen_in(browser, SECRET, |seen| {
         !seen.secure && seen.rows.iter().any(|row| row.contains("pw: back"))
@@ -245,7 +245,7 @@ fn told(browser: &Browser) {
 
     use super::pasteboard::{Saved, pasted};
     use super::terminal_view::{press_in, read};
-    let probe = format!("llxterm display test {}", std::process::id());
+    let probe = format!("llxcode display test {}", std::process::id());
     let _kept = Saved::now(&probe);
     assert!(
         !super::panel::active(),

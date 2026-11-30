@@ -1,4 +1,7 @@
 //! The visible transcript: stable entries, coalesced chunks, and updates that retain their place.
+//! The person's message keeps its refs (files, folders, pictures) as parts beside its words.
+import { refOf, uniqueRefs } from './prompt-blocks'
+
 export function textOf(content) {
   if (!content) return ''
   if (Array.isArray(content)) return content.map(textOf).join('')
@@ -35,16 +38,27 @@ export function createTranscript(read, write) {
       tools.clear()
     },
     settle,
-    turn(text) {
+    turn(text, parts = []) {
       settle()
       planIndex = -1
-      return put({ kind: 'turn', text })
+      return put({ kind: 'turn', text, parts })
     },
     stream(kind, content) {
+      // A chat opened again tells the person's refs as blocks of their message: they are parts.
+      const ref = kind === 'you' && !Array.isArray(content) && refOf(content)
+      if (ref) {
+        const prior = read()[streamIndex]
+        if (prior?.kind === 'you') put({ ...prior, parts: uniqueRefs([...(prior.parts || []), ref]) }, streamIndex)
+        else {
+          settle()
+          streamIndex = put({ kind, live: true, text: '', parts: [ref] })
+        }
+        return
+      }
       const text = textOf(content)
       if (!text) return
       const prior = read()[streamIndex]
-      if (prior?.kind === kind) put({ kind, live: true, text: prior.text + text }, streamIndex)
+      if (prior?.kind === kind) put({ ...prior, live: true, text: prior.text + text }, streamIndex)
       else {
         settle()
         streamIndex = put({ kind, live: true, text })
@@ -82,4 +96,14 @@ export function countTokens(current, usage) {
     if (typeof usage[key] === 'number') sum[key] = (sum[key] || 0) + usage[key]
   }
   return sum
+}
+
+/** The newest reading of each agent's plan usage, keyed by the agent. */
+export function mergeUsage(current, readings) {
+  const usage = { ...current }
+  for (const reading of readings) {
+    if (typeof reading.harness !== 'string' || !Array.isArray(reading.windows)) continue
+    if (!usage[reading.harness] || reading.checkedAt >= usage[reading.harness].checkedAt) usage[reading.harness] = reading
+  }
+  return usage
 }

@@ -50,6 +50,10 @@ impl Deck {
                 self.slide_side(shared);
                 return Ok(());
             }
+            Click::SideGit => {
+                self.show_git(shared);
+                return Ok(());
+            }
             // The host's: laid out without a refresh while the edge is dragged.
             Click::SideWidth(..)
             | Click::SplitMove(..)
@@ -170,6 +174,7 @@ impl Deck {
             | Click::Reload
             | Click::Outside
             | Click::Side
+            | Click::SideGit
             | Click::SideWidth(..)
             | Click::NewTab(..)
             | Click::Frame(..)
@@ -222,24 +227,6 @@ impl Deck {
             let project = crate::page::json(&serde_json::json!(project));
             let status = crate::page::json(status);
             let _ = view.evaluate_script(&format!("Git({project},{status})"));
-        }
-    }
-
-    /// The side's search takes the keyboard, the side opened first when it is shut.
-    pub(crate) fn find_tab(&mut self, shared: &Shared) {
-        if self.side.is_none() {
-            return;
-        }
-        if !self.side_open {
-            self.slide_side(shared);
-        } else if self.side_wide() == super::super::strip::RAIL {
-            self.reveal_side();
-        }
-        crate::lock(&shared.kept).files = Some(false);
-        self.tell_tree(shared, None);
-        if let Some(side) = &self.side {
-            let _ = side.focus();
-            let _ = side.evaluate_script("K(\"find\")");
         }
     }
 

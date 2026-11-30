@@ -25,16 +25,43 @@ pub(super) fn page(title: &str) -> String {
     )
 }
 
-/// The frame that tells the page `what` (`begun`, `recv`, `closed`, `failed`), with `data`: JSON
-/// already, checked where it was read.
-pub(super) fn frame(what: &str, data: &str) -> String {
+/// The frame that tells the page `what` (`installing`, `begun`, `closed`, `failed`) of link
+/// `link`, with `data`: JSON already, checked where it was read. Links are numbered in the order
+/// they began, so the page drops what a link it no longer has said late.
+pub(super) fn frame(what: &str, data: &str, link: u64) -> String {
+    format!("A({},{data},{link})", Value::from(what))
+}
+
+/// The frame that tells the page `what` the window knows apart from any link (`editor`,
+/// `sources`, `icons`, `dropped`, `exists`, `context`), with `data`: JSON already. It names no link, so
+/// the page takes it whichever link it has.
+pub(super) fn told(what: &str, data: &str) -> String {
     format!("A({},{data})", Value::from(what))
 }
 
-/// What the page is told as its link begins: the project's folder, where its sessions are.
-pub(super) fn begun(folder: &Path) -> String {
-    json!({ "folder": folder.display().to_string(), "version": env!("CARGO_PKG_VERSION") })
-        .to_string()
+/// The frame that hands the page the messages of link `link` that one read brought, in order:
+/// each JSON already, checked where it was read, and passed as it was written.
+pub(super) fn batch(messages: &[String], link: u64) -> String {
+    let length: usize = messages.iter().map(|message| message.len() + 1).sum();
+    let mut frame = String::with_capacity(length + 32);
+    frame.push_str("A(\"batch\",[");
+    for (at, message) in messages.iter().enumerate() {
+        if at > 0 {
+            frame.push(',');
+        }
+        frame.push_str(message);
+    }
+    frame.push_str("],");
+    frame.push_str(&link.to_string());
+    frame.push(')');
+    frame
+}
+
+/// What the page is told as its link begins: the project's folder, where its sessions are, and
+/// whether it begins in place of one that ended on purpose (the page opens the chat it had).
+pub(super) fn begun(folder: &Path, again: bool) -> String {
+    let folder = folder.display().to_string();
+    json!({ "folder": folder, "version": env!("CARGO_PKG_VERSION"), "again": again }).to_string()
 }
 
 #[cfg(test)]

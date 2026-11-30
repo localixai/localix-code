@@ -1,12 +1,12 @@
-//! Where this program lives as an app: inside `Localix Terminal.app` (macOS, scripts/bundle-macos.sh)
+//! Where this program lives as an app: inside `Localix Code.app` (macOS, scripts/bundle-macos.sh)
 //! it is the app itself, with its name, its icon and its Dock place, and LaunchServices starts
 //! it; anywhere else (a build, a package on Linux) it is a plain program, started as one. The
 //! layers ask here, never guess from paths of their own.
 
 use std::path::{Path, PathBuf};
 
-/// The app bundle this program is in (`…/Localix Terminal.app`), its path resolved through links (the
-/// `llxterm` command is a link into the bundle); none for a program outside one.
+/// The app bundle this program is in (`…/Localix Code.app`), its path resolved through links (the
+/// `llxcode` command is a link into the bundle); none for a program outside one.
 pub fn app() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
@@ -37,7 +37,7 @@ fn temporary(app: &Path) -> bool {
 }
 
 /// Whether this run is the app opened (the Finder, the Dock, LaunchServices): the program run
-/// by its own path in the bundle, not through the `llxterm` link, given nothing but what the
+/// by its own path in the bundle, not through the `llxcode` link, given nothing but what the
 /// system adds (`-psn_…` from older macOS, `-ApplePersistenceIgnoreState YES` when it comes
 /// back). Run through the link with nothing, it is the command, and says how to use it.
 pub fn opened(args: &[String]) -> bool {
@@ -53,18 +53,22 @@ fn adds_only_options(args: &[String]) -> bool {
     })
 }
 
-/// The name LLX Desk 0.1.6 gave its bundle. Its updater put this app in that bundle's place,
-/// under that name, and the app takes its own once (`renamed`). It can go with the bridge
-/// archives of release.yml.
-const FORMER: &str = "LLX Desk.app";
+/// The names the former apps gave their bundles: Localix Terminal's, and LLX Desk 0.1.6's.
+const FORMER: [&str; 2] = ["Localix Terminal.app", "LLX Desk.app"];
 /// The bundle's name, as releases make it.
-const NAME: &str = "Localix Terminal.app";
+const NAME: &str = "Localix Code.app";
 
-/// Where `app` goes when it is a bundle under 0.1.6's name: beside it, under this app's, when
-/// nothing is there yet. None for any other bundle, and where a `Localix Terminal.app` is
-/// already: the person's, which is left alone.
+/// Where `app` goes when it is a bundle under a former app's name (`Localix Terminal.app`,
+/// `LLX Desk.app`): beside it, under this app's, when nothing is there yet. A former app's
+/// updater put this app in that bundle's place, under that name, and the app takes its own
+/// once. None for any other bundle, and where a `Localix Code.app` is already: the person's,
+/// which is left alone. It can go with the bridge archives of release.yml.
 pub fn renamed(app: &Path) -> Option<PathBuf> {
-    let to = (app.file_name()? == FORMER).then(|| app.with_file_name(NAME))?;
+    let name = app.file_name()?;
+    let to = FORMER
+        .iter()
+        .any(|former| name == *former)
+        .then(|| app.with_file_name(NAME))?;
     std::fs::symlink_metadata(&to).is_err().then_some(to)
 }
 

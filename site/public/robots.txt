@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /kit
 Disallow: /og-card.html
-Sitemap: https://terminal.localix.ai/sitemap.xml
+Sitemap: https://code.localix.ai/sitemap.xml

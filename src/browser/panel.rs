@@ -116,6 +116,24 @@ pub(super) type Typed = Arc<dyn Fn(&str) + Send + Sync>;
 /// What hears that a panel's page has loaded: it has drawn nothing yet, and is painted whole.
 pub type Loaded = Arc<dyn Fn() + Send + Sync>;
 
+/// What hears the files the person let go over a panel's page, from the Finder or another app:
+/// their paths. The page is handed the drop as well, as a page is.
+pub type Dropped = Arc<dyn Fn(Vec<std::path::PathBuf>) + Send + Sync>;
+
+/// The pictures a page reads itself from a drop, as files it is handed: not said as paths.
+const READ_BY_THE_PAGE: &[&str] = &["png", "jpg", "jpeg", "gif", "webp"];
+
+/// Of `paths` let go over a page, those it is not handed to read itself (`READ_BY_THE_PAGE`).
+fn dropped_paths(paths: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    let read = |path: &std::path::Path| {
+        let ext = path
+            .extension()
+            .map(|ext| ext.to_string_lossy().to_lowercase());
+        path.is_file() && ext.is_some_and(|ext| READ_BY_THE_PAGE.contains(&ext.as_str()))
+    };
+    paths.into_iter().filter(|path| !read(path)).collect()
+}
+
 /// A panel's unrun frames are kept to this size; past it the older go. Each frame a caller
 /// paints draws its page whole, so the newest is all the page needs.
 const PENDING_MAX: usize = 8 << 20;
@@ -127,6 +145,7 @@ pub(super) struct Slot {
     frames: Mutex<String>,
     typed: Mutex<Option<Typed>>,
     loaded: Mutex<Option<Loaded>>,
+    dropped: Mutex<Option<Dropped>>,
     queued: AtomicBool,
     pub(super) alive: AtomicBool,
 }
@@ -204,6 +223,11 @@ impl Panel {
     /// Tell `loaded` each time the page loads.
     pub fn on_load(&self, loaded: Loaded) {
         *crate::lock(&self.slot.loaded) = Some(loaded);
+    }
+
+    /// Hand the paths of files let go over the panel's page to `dropped`: until then none are.
+    pub fn on_drop(&self, dropped: Dropped) {
+        *crate::lock(&self.slot.dropped) = Some(dropped);
     }
 
     /// Hand what the person types in the panel to `typed`: until then it goes nowhere.
@@ -303,7 +327,7 @@ pub(super) fn open(
         }
     };
     let titles = proxy.clone();
-    let keys = Arc::clone(&slot);
+    let (keys, drops) = (Arc::clone(&slot), Arc::clone(&slot));
     let menus = proxy.clone();
     let opens = proxy.clone();
     let webview = own_page(WebViewBuilder::new())
@@ -337,6 +361,18 @@ pub(super) fn open(
                 let _ = menus.send_event(Cmd::PanelMenu(id, (x, y), items, above));
             }
             None => {}
+        })
+        // WebKit hands a page the files let go over it, never their paths: those go to its
+        // caller, while the page still has the drop (and reads a picture from it).
+        .with_drag_drop_handler(move |event| {
+            if let wry::DragDropEvent::Drop { paths, .. } = event {
+                let dropped = crate::lock(&drops.dropped).clone();
+                let paths = dropped_paths(paths);
+                if let (Some(dropped), false) = (dropped, paths.is_empty()) {
+                    dropped(paths);
+                }
+            }
+            false
         })
         .with_document_title_changed_handler(move |title| {
             let _ = titles.send_event(Cmd::Titled(id, title));

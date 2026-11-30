@@ -18,7 +18,7 @@ fn a_terminal_runs_an_agent_by_its_program_and_says_when_it_changes() {
 fn asked() -> Bar {
     Bar {
         id: "update:0.2.0".to_string(),
-        says: "Localix Terminal 0.2.0 is ready to install.".to_string(),
+        says: "Localix Code 0.2.0 is ready to install.".to_string(),
         take: Some("Restart to Update".to_string()),
         later: Some("Not Now".to_string()),
     }

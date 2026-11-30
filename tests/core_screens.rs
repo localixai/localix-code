@@ -1,7 +1,7 @@
 //! The terminal core on recordings of real sessions (`tests/fixtures/terminal/*.cast`, made with
-//! `LLXTERM_RECORD`): each recording is fed to the core, and the core's last screen (its size,
+//! `LLXCODE_RECORD`): each recording is fed to the core, and the core's last screen (its size,
 //! cursor, which screen, how much history and the text in view) must be the one kept beside it
-//! (`*.screen`). `LLXTERM_WRITE_SCREENS=1` writes them anew, to be read before they are kept.
+//! (`*.screen`). `LLXCODE_WRITE_SCREENS=1` writes them anew, to be read before they are kept.
 //!
 //! The core is fed the raw recording. In the app the session's filter decides what reaches the
 //! core (no string sequence but a shell's marks does), so this holds the emulator to what it
@@ -21,8 +21,8 @@ mod cast;
 use std::path::{Path, PathBuf};
 
 use cast::{Cast, Event};
-use llxterm::surface::CellPixels;
-use llxterm::terminal::Core;
+use llxcode::surface::CellPixels;
+use llxcode::terminal::Core;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/terminal")
@@ -73,7 +73,7 @@ fn screen_file(core: &Core) -> String {
 /// recording.
 #[test]
 fn the_cores_last_screen_of_each_recording_is_as_kept() {
-    let write = std::env::var_os("LLXTERM_WRITE_SCREENS").is_some_and(|v| v == "1");
+    let write = std::env::var_os("LLXCODE_WRITE_SCREENS").is_some_and(|v| v == "1");
     let mut broken = vec![];
     for path in recordings() {
         let screen = screen_file(&played(&Cast::read(&path)));

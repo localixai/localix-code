@@ -175,13 +175,16 @@ impl On<'_> {
                 let Some((at, dir)) = listed(path) else {
                     return;
                 };
-                // Let go over a terminal, its path is typed there; a file let go over any
-                // other pane opens, as one picked in the tree does.
+                // Let go over a terminal, its path is typed there; over a session's companion
+                // (the chat), it is what the chat holds; a file let go over any other pane
+                // opens, as one picked in the tree does.
                 let over = open.pane_under(f64::from(x), f64::from(y) + open.top());
-                match over.filter(|pane| pane.kind() == "term") {
-                    Some(terminal) => {
-                        let terminal = &terminal.name();
-                        self.entry(&project, EntryDid::Given { path, terminal });
+                let companion = crate::kind::companion().map(|about| about.id);
+                let takes = |kind: &str| kind == "term" || Some(kind) == companion;
+                match over.filter(|pane| takes(pane.kind())) {
+                    Some(given) => {
+                        let pane = &given.name();
+                        self.entry(&project, EntryDid::Given { path, pane });
                     }
                     None if over.is_some() && !dir => {
                         (self.shared).heard(&project, Heard::Asked(Asked::File(at)));
@@ -223,8 +226,8 @@ impl On<'_> {
             Item::Rename => open.tell_side(&tree::writes(project, path, None)),
             Item::Trash => self.entry(project, EntryDid::Trashed(path)),
             Item::Give => {
-                if let Some(terminal) = &terminal {
-                    self.entry(project, EntryDid::Given { path, terminal });
+                if let Some(pane) = &terminal {
+                    self.entry(project, EntryDid::Given { path, pane });
                 }
             }
             Item::OpenTab => (self.shared).heard(project, Heard::Asked(Asked::File(at))),

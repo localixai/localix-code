@@ -35,7 +35,7 @@ pub(in crate::desk) fn stand_in(bin: &Path, exit: Option<u8>) {
             ),
         ),
     };
-    let shared = std::env::temp_dir().join(format!("llxterm-stand-ins-{}", std::process::id()));
+    let shared = std::env::temp_dir().join(format!("llxcode-stand-ins-{}", std::process::id()));
     let program = shared.join(name);
     {
         let _one = crate::lock(&WRITING);
@@ -56,7 +56,7 @@ pub(in crate::desk) fn shell_vars(home: &Path, bin: &Path) -> Option<Vec<(String
         .into_iter()
         .find(|shell| Path::new(shell).exists())?;
     crate::terminal::keep_shell_files_in(
-        std::env::temp_dir().join(format!("llxterm-test-shell-{}", std::process::id())),
+        std::env::temp_dir().join(format!("llxcode-test-shell-{}", std::process::id())),
     );
     std::fs::create_dir_all(home).unwrap();
     std::fs::write(home.join(".zshrc"), "PS1='ready> '\n").unwrap();

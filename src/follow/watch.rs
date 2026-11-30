@@ -1,7 +1,7 @@
 //! `window --watch`: what a plugin's line above the prompt shows, kept true by the app's events
 //! alone. Each change is one JSON object on a line of its own:
 //!
-//! - `{"app": "llxterm 0.2.0 (pid 7)", "window": "open", "terminals": "2", "tabs": ["t1 …"]}`
+//! - `{"app": "llxcode 0.2.0 (pid 7)", "window": "open", "terminals": "2", "tabs": ["t1 …"]}`
 //!   as the app is reached, and again when one of the caller's tabs opens, changes or closes
 //!   (only when what it says changed);
 //! - `{"app": "not running"}` when there is none, or it went;
@@ -51,7 +51,7 @@ fn once(last: &mut String, line: &Value) {
     }
 }
 
-/// The app as `llxterm status` says it, and the caller's tabs as a look for a pane lists them
+/// The app as `llxcode status` says it, and the caller's tabs as a look for a pane lists them
 /// (`peek`: what the person sent stays for the agent's own call).
 fn desk(client: &Client, caller: &Caller) -> Value {
     let status = client.request("app/status", json!({}));

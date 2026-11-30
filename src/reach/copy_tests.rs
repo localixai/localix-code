@@ -7,9 +7,9 @@ use crate::testing::Scratch;
 /// A plugin at `scratch/source`, its manifest saying `version`, with a program, a link and what
 /// a copy leaves out.
 fn plugin(scratch: &Scratch, version: &str) -> std::path::PathBuf {
-    let manifest = format!(r#"{{"name": "llxterm", "version": "{version}"}}"#);
+    let manifest = format!(r#"{{"name": "llxcode", "version": "{version}"}}"#);
     scratch.file("source/.claude-plugin/plugin.json", manifest);
-    let program = scratch.file("source/bin/llxterm", "#!/bin/sh\n");
+    let program = scratch.file("source/bin/llxcode", "#!/bin/sh\n");
     let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
     std::fs::set_permissions(&program, executable).unwrap();
     scratch.file("source/node_modules/x/index.js", "x");
@@ -30,7 +30,7 @@ fn the_plugin_is_copied_whole_once_per_version_and_other_versions_go() {
     assert_eq!(copy, under.join("1.0.0"));
     assert!(copy.join(".claude-plugin/plugin.json").is_file());
     let mode = std::os::unix::fs::PermissionsExt::mode(
-        &std::fs::metadata(copy.join("bin/llxterm"))
+        &std::fs::metadata(copy.join("bin/llxcode"))
             .unwrap()
             .permissions(),
     );
@@ -61,7 +61,7 @@ fn a_copy_cut_short_is_never_used_and_a_copy_asked_again_is_made_again() {
     let source = plugin(&scratch, "1.0.0");
     let under = scratch.path().join("claude-code");
     // A copy left half made by a run that ended: its name is a draft's, never the version's.
-    scratch.file("claude-code/.1.0.0.99999/bin/llxterm", "half");
+    scratch.file("claude-code/.1.0.0.99999/bin/llxcode", "half");
     let copy = kept(&source, &under, "1.0.0", false).unwrap();
     assert!(copy.join(".claude-plugin/plugin.json").is_file());
     // A folder of the version without a manifest is not a copy.

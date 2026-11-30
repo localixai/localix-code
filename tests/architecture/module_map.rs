@@ -8,9 +8,12 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     // Foundations: nothing of the crate.
     // The person's own setup for their coding agents: their login shell's PATH and variables,
     // their programs run within a deadline, and their agents' configuration files.
-    ("agents", &["fds"]),
-    // The chat: a kind of tab that speaks the Agent Client Protocol to localixd.
-    ("acp", &["kind", "page"]),
+    // The person's account as the system keeps it: their login shell.
+    ("account", &[]),
+    ("agents", &["account", "fds"]),
+    // The chat: a kind of tab that speaks the Agent Client Protocol to localixd, which the
+    // updater finds, installs and keeps up to date.
+    ("acp", &["kind", "page", "update"]),
     ("bundle", &[]),
     ("fds", &[]),
     ("fetch", &[]),
@@ -39,10 +42,12 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     // What the app's terminals are told for the agents run in them: where the program is, and
     // the app's own data folder for what it names, and a system tool run within a deadline.
     ("reach", &["bundle", "fetch", "paths"]),
-    ("terminal", &["fds", "surface"]),
+    ("terminal", &["account", "fds", "surface"]),
     // An editor's page and what it is told: it knows no file but the text it is handed.
     ("editor", &["page"]),
-    ("git_diff", &["agents", "kind", "page"]),
+    // A project's Git: read, changed and watched; it knows no window and no desk.
+    ("git", &["agents", "files"]),
+    ("git_diff", &["git", "kind", "page"]),
     // The app kept up to date: it knows where the app is, and nothing of the window or the desk.
     ("update", &["bundle", "fetch", "paths"]),
     // The Store's catalogue: what is published, kept and searched, and put into the agents
@@ -65,9 +70,9 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "desk",
         &[
-            "board", "browser", "editor", "feed", "files", "git_diff", "kind", "layout", "ledger",
-            "offers", "projects", "secrets", "served", "short", "shots", "store", "surface",
-            "terminal", "update", "view",
+            "board", "browser", "editor", "feed", "files", "git", "git_diff", "kind", "layout",
+            "ledger", "offers", "projects", "secrets", "served", "short", "shots", "store",
+            "surface", "terminal", "update", "view",
         ],
     ),
     // The socket: every method onto the desk, holding the window's handle; it tells the desk

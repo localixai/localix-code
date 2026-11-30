@@ -1,7 +1,7 @@
-//! Session controls group ACP options by category and send native menu requests through the kit.
+//! Session options grouped by category: the slots the composer's foot shows (mode, model,
+//! reasoning), the rest as the model picker's settings, and the agent's mark drawn safely.
 import React, { useMemo } from 'react'
 import { Icon } from './primitives'
-import { usePanel } from './panel'
 
 export function groups(option) {
   const grouped = option.options.filter((v) => Array.isArray(v.options))
@@ -19,17 +19,22 @@ export function activeAgent(model) {
   return model ? current(model)?.group.id || '' : ''
 }
 export const nameOf = (v) => v.name || v.value
-const loose = (v) => v?._meta?.['ai.localix/approvals'] === false
+/** A mode that asks for no approvals: full access, which the chip marks in the warning colour. */
+export const isLoose = (v) => v?._meta?.['ai.localix/approvals'] === false
 const short = (text) => text?.length > 64 ? `${text.slice(0, 64).replace(/\s+\S*$/, '')}…` : text
+/** A switch the agent offers (`type: "boolean"`), as against a select of values. */
+export const isSwitch = (option) => typeof option.currentValue === 'boolean'
 
 export function placeOptions(list) {
   const out = { model: null, effort: null, mode: null, tune: [], more: [] }
   const slots = { model: 'model', thought_level: 'effort', mode: 'mode' }
   for (const option of list) {
-    if (!Array.isArray(option.options) || typeof option.currentValue !== 'string') continue
-    const slot = slots[option.category]
+    const select = Array.isArray(option.options) && typeof option.currentValue === 'string'
+    if (!select && !isSwitch(option)) continue
+    const slot = select ? slots[option.category] : undefined
     if (slot && !out[slot]) out[slot] = option
-    else (option.category === 'model_config' || slot === 'model' || slot === 'effort' ? out.tune : out.more).push(option)
+    else (option.category === 'model_config' || slots[option.category] === 'model' ||
+      slots[option.category] === 'effort' ? out.tune : out.more).push(option)
   }
   return out
 }
@@ -59,7 +64,8 @@ export function Harness({ svg }) {
   return <span className="harness">{mark || <Icon name="tool" />}</span>
 }
 
-function items(option, choose) {
+/** A select's values as the window's menu entries, each with its one-line description. */
+export function items(option, choose) {
   return groups(option).flatMap((g) => g.values.map((v) => ({
     label: nameOf(v),
     detail: v.description !== nameOf(v) ? short(v.description) : undefined,
@@ -67,50 +73,6 @@ function items(option, choose) {
     run: () => { if (v.value !== option.currentValue) choose(option.id, v.value) },
   })))
 }
-export const submenu = (option, choose) => ({
-  label: `${option.name || option.id}: ${current(option)?.value.name || option.currentValue}`,
-  items: items(option, choose),
-})
 
-function Chip({ kind, label, icon, bare, children, run }) {
-  return <button type="button" className={`chip ${kind}`} title={label} aria-label={label}
-    aria-haspopup="menu" onClick={(e) => run(e.currentTarget)}>
-    {icon && <Icon name={icon} />}{children}{!bare && <Icon name="down" className="chev" />}
-  </button>
-}
-
-export function ModeControls({ options, native, choose }) {
-  const { mode, more } = options
-  const active = mode && current(mode)?.value
-  const unsafe = loose(active)
-  const label = active?.name || mode?.currentValue
-  return <div id="pills" role="group" aria-label="Session Settings">
-    {mode && <Chip kind={`mode${unsafe ? ' loose' : ''}`} label={`${mode.name}: ${label}`}
-      icon={unsafe ? 'shieldOff' : 'shield'} run={(el) => native(el, items(mode, choose))}>
-      <span className="label">{label}</span>
-    </Chip>}
-    {!!more.length && <Chip kind="icon" label="Session Options" icon="sliders" bare
-      run={(el) => native(el, more.map((option) => submenu(option, choose)))} />}
-  </div>
-}
-
-export function ModelControls({ options, icons, agentIcon, native, choose }) {
-  const panel = usePanel()
-  const { model, effort } = options
-  const now = model && current(model)
-  const name = now?.value.name || model?.currentValue
-  const think = effort && (current(effort)?.value.name || effort.currentValue)
-  const label = `Model: ${[now?.group.name, name].filter(Boolean).join(' · ')}${think ? `, reasoning: ${think}` : ''}`
-  if (!model && !effort) return null
-  return <div id="model">
-    {model && <button type="button" className="chip model" title={label} aria-label={label}
-      aria-haspopup="dialog" aria-expanded={panel.kind === 'model'}
-      onClick={(e) => panel.toggle('model', e.currentTarget)}>
-      <Harness svg={icons[now?.group.id] || agentIcon} /><span className="name">{name}</span>
-      {think && <span className="reasoning-label">{think}</span>}
-      <Icon name="rise" className="chev" />
-    </button>}
-    {!model && effort && <Chip kind="effort" label={`${effort.name || 'Reasoning'}: ${think}`}
-      run={(el) => native(el, items(effort, choose))}><span className="label">{think}</span></Chip>}
-  </div>
-}
+/** The levels an option offers, or none: a model that reports no levels has no reasoning control. */
+export const levelsOf = (option) => option && !isSwitch(option) ? groups(option).flatMap((group) => group.values) : []

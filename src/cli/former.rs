@@ -1,13 +1,14 @@
-//! The first thing a run does after LLX Desk 0.1.6, before anything opens the database or the
-//! settings: on macOS the app that 0.1.6's updater left as `LLX Desk.app` takes its own name
-//! and is opened from there, and 0.1.6's files are carried to this app's names
-//! (`paths::carry_over`). An LLX Desk that still serves is stopped first when the app starts
-//! (opened, or `serve`), as a server of another build is (`app.rs`): its data must not move
-//! under it. A command run beside it carries nothing, and leaves it running.
+//! The first thing a run does after a former app (Localix Terminal, LLX Desk 0.1.6), before
+//! anything opens the database or the settings: on macOS the app that its updater left as
+//! `Localix Terminal.app` or `LLX Desk.app` takes its own name and is opened from there, and its
+//! files are carried to this app's names (`paths::carry_over`). A former app that still serves
+//! is stopped first when the app starts (opened, or `serve`), as a server of another build is
+//! (`app.rs`): its data must not move under it. A command run beside it carries nothing, and
+//! leaves it running.
 
 use std::time::{Duration, Instant};
 
-/// What 0.1.6 left put right, for a run of `args` (`app`: the program opened as the app). An
+/// What a former app left put right, for a run of `args` (`app`: the program opened as the app). An
 /// exit code when this run is done: the app was opened again under its new name.
 pub(super) fn begin(args: &[String], app: bool) -> Option<u8> {
     let first = args.first().map(String::as_str);
@@ -16,7 +17,9 @@ pub(super) fn begin(args: &[String], app: bool) -> Option<u8> {
         first,
         None | Some("help" | "-h" | "--help" | "-V" | "--version")
     );
-    if !launch && asks_only {
+    // An app apart from the person's (its own runtime directory) leaves theirs running and their
+    // files where they are.
+    if (!launch && asks_only) || crate::paths::apart() {
         return None;
     }
     let mut said = vec![];
@@ -25,11 +28,11 @@ pub(super) fn begin(args: &[String], app: bool) -> Option<u8> {
         noted(&said);
         return Some(code);
     }
-    if let Some(pid) = crate::paths::former_server() {
+    while let Some((pid, app)) = crate::paths::former_server() {
         if !launch {
             return None;
         }
-        if !stopped(pid, &mut said) {
+        if !stopped(pid, app, &mut said) {
             noted(&said);
             return None;
         }
@@ -47,26 +50,29 @@ fn noted(said: &[String]) {
     }
 }
 
-/// LLX Desk's server (process `pid`) stopped, and its lock let go within a few seconds;
-/// whether it was.
-fn stopped(pid: libc::pid_t, said: &mut Vec<String>) -> bool {
+/// The server of the former app `app` (process `pid`) stopped, and its lock let go within a few
+/// seconds; whether it was.
+fn stopped(pid: libc::pid_t, app: &str, said: &mut Vec<String>) -> bool {
     said.push(format!(
-        "LLX Desk serves (process {pid}): stopped, so that its data comes to this app"
+        "{app} serves (process {pid}): stopped, so that its data comes to this app"
     ));
-    // SAFETY: a signal to the process that wrote LLX Desk's lock, in this user's own directory.
+    // SAFETY: a signal to the process that wrote the former app's lock, in this user's own
+    // directory.
     let _ = unsafe { libc::kill(pid, libc::SIGTERM) };
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
-        if crate::paths::former_server().is_none() {
+        if crate::paths::former_server().is_none_or(|(held, _)| held != pid) {
             return true;
         }
         crate::backoff(Duration::from_millis(50));
     }
-    said.push("LLX Desk did not stop: its data stays where it is until it has quit".into());
+    said.push(format!(
+        "{app} did not stop: its data stays where it is until it has quit"
+    ));
     false
 }
 
-/// The app, when it is a release under 0.1.6's name in a place that lasts, renamed
+/// The app, when it is a release under a former app's name in a place that lasts, renamed
 /// `Localix Terminal.app` beside where it is and opened again from there with what this run was
 /// given; an exit code once that one opened. One that does not open is renamed back, and this
 /// run goes on as it was.

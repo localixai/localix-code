@@ -42,7 +42,7 @@ fn a_picture_written_as_text_is_looked_at_and_its_text_is_the_second_way() {
     let edited = || crate::lock(&desk.edits).len();
     // Picked, it is a page's to draw (which no window is there to open here), never an
     // editor's tab.
-    desk.person_file(&person, &scratch.path().join("art/mark.svg"))
+    desk.person_file(&person, &scratch.path().join("art/mark.svg"), None)
         .unwrap();
     assert_eq!(edited(), 0);
     // Asked for as text, it is edited as any text.
@@ -50,7 +50,7 @@ fn a_picture_written_as_text_is_looked_at_and_its_text_is_the_second_way() {
         .unwrap();
     assert_eq!(edited(), 1);
     // Markup a page renders is written far more than looked at: an editor first.
-    desk.person_file(&person, &scratch.path().join("site/index.html"))
+    desk.person_file(&person, &scratch.path().join("site/index.html"), None)
         .unwrap();
     assert_eq!(edited(), 2);
 }

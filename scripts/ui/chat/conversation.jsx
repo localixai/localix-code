@@ -1,5 +1,7 @@
-//! Keyed transcript entries keep a settled message in place while the next message streams.
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+//! Keyed transcript entries keep a settled message in place while the next message streams. The
+//! person's message shows its parts as chips; paths in an answer open where they point
+//! (`path-link.jsx`). A new chat with nothing in it shows its start page (`start.jsx`).
+import React, { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Markdown } from '@localix-ai/flowdown/react'
 import { highlight } from '@localix-ai/flowdown/highlight'
 import { Disclosure, Shimmer } from '../shared/motion'
@@ -8,6 +10,9 @@ import { errorSummary } from './errors'
 import { Plan } from './plan'
 import { Action, Icon } from './primitives'
 import { ToolChain } from './tool-chain'
+import { PartRow } from './context-row'
+import { Live, Paths, keepFileUrls, pathComponents } from './path-link'
+import { Start } from './start'
 
 function End({ entry, canRetry, retry }) {
   const summary = entry.detail && errorSummary(entry.detail)
@@ -22,13 +27,24 @@ function End({ entry, canRetry, retry }) {
   </div>
 }
 
+/** The person's message: its words, then its parts. */
+function You({ entry }) {
+  const paths = useContext(Paths)
+  const parts = entry.parts || []
+  return <div className="you">{entry.text.trim() ? entry.text : null}
+    {parts.length > 0 && <PartRow parts={parts} glyphs={paths?.glyphs} folder={paths?.folder}
+      reveal={paths ? paths.reveal : () => {}} show={paths?.show} />}
+  </div>
+}
+
 const Entry = memo(function Entry({ entry, thinking, canRetry, retry }) {
   switch (entry.kind) {
-    case 'turn': return <div className="turn"><div className="you">{entry.text}</div></div>
-    case 'you': return <div className="you">{entry.text}</div>
-    case 'say': return <div className="say">
-      <Markdown html={false} highlight={highlight} caret streaming={entry.live}>{entry.text}</Markdown>
-    </div>
+    case 'turn': return <div className="turn"><You entry={entry} /></div>
+    case 'you': return <You entry={entry} />
+    case 'say': return <div className="say"><Live.Provider value={!!entry.live}>
+      <Markdown html={false} highlight={highlight} caret streaming={entry.live} components={pathComponents}
+        urlTransform={keepFileUrls}>{entry.text}</Markdown>
+    </Live.Provider></div>
     case 'think': return <Disclosure className="fold think" summary={<><Icon name="right" className="chev" />
       <span>{thinking ? 'Thinking' : 'Thought'}</span></>}><div className="body">{entry.text.trim()}</div></Disclosure>
     case 'plan': return <Plan entries={entry.entries} />
@@ -46,37 +62,48 @@ function Working({ started }) {
   return <div className="working"><span className="spin" /><Shimmer>Working{elapsed >= 3 && ` · ${duration}`}</Shimmer></div>
 }
 
-export function Conversation({ state, retry, openLink }) {
+/** The transcript. It sticks to its foot while the person has not scrolled away: the log's own
+ *  size changes say when, at most once a frame, and nothing reads the layout per chunk. */
+export const Conversation = memo(function Conversation({ entries, busy, linked, switching, status, asks, thread,
+  started, retry, openLink, paths, start }) {
   const scroller = useRef(null)
+  const log = useRef(null)
   const follow = useRef(true)
-  const track = () => {
+  const grouped = useRef([])
+  const track = useCallback(() => {
     const box = scroller.current
     follow.current = box.scrollHeight - box.scrollTop - box.clientHeight < 160
-  }
-  useLayoutEffect(() => { follow.current = true }, [state.thread])
+  }, [])
   useLayoutEffect(() => {
+    follow.current = true
+    scroller.current.scrollTop = scroller.current.scrollHeight
+  }, [thread])
+  useEffect(() => {
     const box = scroller.current
-    if (follow.current) box.scrollTop = box.scrollHeight
-  }, [state.entries, state.busy, state.asks, state.status, state.switching])
-  const groups = useMemo(() => groupActivity(state.entries), [state.entries])
-  const askedIds = useMemo(() => new Set(state.asks.map((ask) => ask.toolCall?.toolCallId)), [state.asks])
+    const observer = new ResizeObserver(() => { if (follow.current) box.scrollTop = box.scrollHeight })
+    observer.observe(log.current)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+  const groups = useMemo(() => (grouped.current = groupActivity(entries, grouped.current)), [entries])
+  const askedIds = useMemo(() => new Set(asks.map((ask) => ask.toolCall?.toolCallId)), [asks])
   const turn = groups.findLastIndex((entry) => entry.kind === 'turn' || entry.kind === 'you')
   const last = groups.at(-1)
   const reportsWork = last?.kind === 'chain' || (last?.kind === 'think' && last.live)
-  const retryId = !state.busy && state.linked && state.entries.at(-1)?.id
-  return <div id="scroll" ref={scroller} onScroll={track}>
-    <section id="log" aria-live="polite" onClick={(event) => {
+  const retryId = !busy && linked && entries.at(-1)?.id
+  // A log is read out as it settles: while a reply streams it is busy, and nothing is announced.
+  return <Paths.Provider value={paths}><div id="scroll" ref={scroller} onScroll={track}>
+    <section id="log" ref={log} role="log" aria-label="Conversation" aria-busy={busy} onClick={(event) => {
       const anchor = event.target.closest?.('a[href]')
       if (anchor) { event.preventDefault(); if (/^https?:\/\//.test(anchor.href)) openLink(anchor.href) }
     }}>
-      {!state.entries.length && state.linked && !state.switching && !state.status &&
-        <p className="empty-chat">No messages yet</p>}
+      {!entries.length && linked && !switching && !status && <Start {...start} />}
       {groups.map((entry, index) => entry.kind === 'chain' ? <ToolChain key={entry.id} steps={entry.steps}
-        running={state.busy && index > turn} latest={state.busy && entry === last}
+        running={busy && index > turn} latest={busy && entry === last}
         askedIds={askedIds} holdPlace={track} /> : <Entry key={entry.id} entry={entry}
-        thinking={entry.kind === 'think' && entry.live && state.busy}
+        thinking={entry.kind === 'think' && entry.live && busy}
         canRetry={entry.kind === 'end' && entry.id === retryId} retry={retry} />)}
-      {state.busy && !reportsWork && <Working started={state.started} />}
+      {busy && !reportsWork && <Working started={started} />}
     </section>
-  </div>
-}
+  </div></Paths.Provider>
+})

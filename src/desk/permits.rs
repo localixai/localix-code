@@ -1,5 +1,5 @@
 //! The permissions a coding agent in one of the window's terminals asks the person for (Claude
-//! Code's `PermissionRequest` hook, through `llxterm hook permission`), held while the agent's
+//! Code's `PermissionRequest` hook, through `llxcode hook permission`), held while the agent's
 //! own dialog is open in that terminal. Each waits for the person's answer from the Event
 //! Center, and is let go of, undecided, as soon as it is settled another way: the program in the
 //! terminal no longer waits (its OSC 7501 records leave `blocked` after it was seen there), the
@@ -54,6 +54,9 @@ pub struct Permission {
     pub always: bool,
     /// The connection it came on.
     pub by: u64,
+    /// The process that asked, as the connection's peer is known: it must run in `pane`, so
+    /// nothing outside a terminal holds a question in it.
+    pub from: Option<libc::pid_t>,
 }
 
 /// A permission waiting, as the Event Center shows it.
@@ -119,6 +122,11 @@ impl Permits {
                 return false;
             };
             let held = inner.held.remove(at);
+            // The program goes on from this answer: that says nothing of the others asked in
+            // its terminal, which are past only once it is seen waiting again and goes on.
+            (inner.held.iter_mut())
+                .filter(|other| other.shown.pane == held.shown.pane)
+                .for_each(|other| other.blocked = false);
             inner.answered.insert(held.shown.pane.clone());
             held
         };
@@ -219,9 +227,13 @@ pub(super) fn words(tool: &str, input: &Value) -> String {
 impl Desk {
     /// `permission` held for the person, its answer to come on the receiver (a disconnect is
     /// undecided); none when its pane is no open terminal of the window, which nobody could
-    /// answer it in.
+    /// answer it in, or the process that asked runs in no terminal or another one than it names.
     pub fn ask_permission(&self, permission: &Permission) -> Option<Receiver<Choice>> {
         let id = terminal_id(&permission.pane)?;
+        let own = permission.from.and_then(|pid| self.pane_of(pid));
+        if own.as_deref() != Some(permission.pane.as_str()) {
+            return None;
+        }
         let session = crate::lock(&self.sessions).get(&id).cloned()?;
         crate::lock(&self.registry).owner_named(&permission.pane)?;
         if session.ended() {

@@ -12,7 +12,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-pub use run::{within, within_into};
+pub use run::{within, within_from, within_into};
 pub use unpack::{inside, listed, untar};
 
 /// How often a download's progress is told.
@@ -69,7 +69,7 @@ fn curl(url: &str, file: &Path, most: Duration) -> Command {
         .args(["--proto", protocol, "--proto-redir", protocol])
         .args(["--retry", "2", "--connect-timeout", "20"])
         .args(["--max-time", &most.as_secs().max(1).to_string()])
-        .args(["--user-agent", "llxterm"])
+        .args(["--user-agent", "llxcode"])
         .arg("--output")
         .arg(file)
         .arg(url);

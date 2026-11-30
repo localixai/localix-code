@@ -1,10 +1,10 @@
-//! llxterm: Localix Terminal, the terminal for you and your coding agents. Terminal sessions
+//! llxcode: Localix Code, the terminal for you and your coding agents. Terminal sessions
 //! that belong to a project, beside a browser, a board and a Store that agents use too. Sessions
 //! in a PTY, painted into tabs of the window; pages on the system's WebView (WKWebView on macOS,
 //! WebKitGTK on Linux), each driven through a probe script; a bar and a side that list the tabs of one project at a time, kept as one layout of
 //! windows, workspaces and tabs; on macOS a small preview in a screen corner. The app is the
-//! server (`llxterm open`, or the bundle; `llxterm serve` is its launch out of sight, as a call
-//! starts it): an agent calls it from its shell, `llxterm window '<json>'`, over a unix socket,
+//! server (`llxcode open`, or the bundle; `llxcode serve` is its launch out of sight, as a call
+//! starts it): an agent calls it from its shell, `llxcode window '<json>'`, over a unix socket,
 //! and the app keeps each caller's tabs apart, within the project they work in.
 //!
 //! The layers, from the window up: [`browser`] (the window and its pages), [`terminal`]
@@ -15,6 +15,7 @@
 //! The desk knows no model: an agent of any kind drives it through the CLI, and its plugin is
 //! its own.
 
+pub mod account;
 pub mod acp;
 pub(crate) mod agents;
 pub mod board;
@@ -30,6 +31,7 @@ pub mod feed;
 pub mod fetch;
 pub mod files;
 pub mod follow;
+mod git;
 mod git_diff;
 #[cfg(feature = "test-server")]
 pub mod harness;

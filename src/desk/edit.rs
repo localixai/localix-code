@@ -32,15 +32,15 @@ pub(super) enum Work {
 }
 
 impl Desk {
-    /// The file at `asked` (from the caller's directory) in an editor's tab, at `line` when one
-    /// is named: its tab's key. Only a file of the caller's project, as it really is: no `..`
+    /// The file at `asked` (from the caller's directory) in an editor's tab, at place `at` when
+    /// one is named: its tab's key. Only a file of the caller's project, as it really is: no `..`
     /// or link leads out of it. A file has one tab in a project, whoever asks: asked for again
     /// it is shown.
     pub(super) fn open_file(
         &self,
         call: &Call,
         asked: &Path,
-        line: Option<u32>,
+        at: Option<editor::At>,
     ) -> Result<String, NotOpened> {
         let path = (call.cwd.join(asked).canonicalize())
             .map_err(|why| not_opened(asked, &Unread::from(why)))?;
@@ -51,9 +51,9 @@ impl Desk {
             .find(|(_, kept)| kept.path == path && kept.project == call.project.id);
         if let Some((key, kept)) = open {
             let key = key.clone();
-            match (line, &kept.panel) {
-                (Some(line), Some(panel)) => drop(panel.paint(&editor::line(line))),
-                _ => kept.line = line.or(kept.line),
+            match (at, &kept.panel) {
+                (Some(at), Some(panel)) => drop(panel.paint(&editor::line(at))),
+                _ => kept.at = at.or(kept.at),
             }
             drop(edits);
             if let Err(why) = self.reveal(call, &key) {
@@ -70,7 +70,8 @@ impl Desk {
             shape: held.shape,
             held: Some(held),
             unsaved: false,
-            line,
+            at,
+            selected: editor::Selected::default(),
             panel: None,
             watch: None,
             work: None,
@@ -156,14 +157,17 @@ impl Desk {
     /// `work` done on file `key`'s tab: the frames its page is told, painted where a window
     /// shows it.
     pub(super) fn file_work(&self, key: &str, work: Work) -> Vec<String> {
-        let mut followed = None;
+        let (mut followed, mut selected) = (None, false);
         let mut edits = crate::lock(&self.edits);
         let Some(kept) = edits.get_mut(key) else {
             return vec![];
         };
         let frames = match work {
             Work::Disk => kept.disk(),
-            Work::Loaded => self.file_told(kept),
+            Work::Loaded => {
+                selected = !std::mem::take(&mut kept.selected).eq(&editor::Selected::default());
+                self.file_told(kept)
+            }
             Work::Posted(posted) => match editor::did(&posted) {
                 Some(Did::Save(mine)) => {
                     let frames = kept.save(mine);
@@ -187,6 +191,11 @@ impl Desk {
                     followed = Some(href);
                     vec![]
                 }
+                Some(Did::Selection(now)) => {
+                    selected = kept.selected != now;
+                    kept.selected = now;
+                    vec![]
+                }
                 None => vec![],
             },
         };
@@ -201,6 +210,10 @@ impl Desk {
         if let Some(href) = followed {
             self.file_followed(key, &href);
         }
+        // The chat of the session the file is in sees what is selected in it.
+        if selected {
+            self.tell_chats();
+        }
         frames
     }
 
@@ -213,7 +226,7 @@ impl Desk {
             .inspect_err(|why| log::warn!("a file's unsaved text was not read: {why}"))
             .ok()
             .flatten();
-        let (name, line) = (kept.name(), kept.line.take());
+        let (name, at) = (kept.name(), kept.at.take());
         let opened = editor::Opened {
             name: &name,
             text: kept.text(),
@@ -221,7 +234,7 @@ impl Desk {
             moved: (draft.as_ref()).is_some_and(|draft| {
                 (kept.held.as_ref()).is_none_or(|held| draft.moved(&held.stamp))
             }),
-            line,
+            at,
         };
         let mut frames = vec![editor::opened(&opened)];
         if kept.held.is_none() {

@@ -1,4 +1,4 @@
-//! The command line, a client of the app: `llxterm window`, the short commands (`click e12 + wait
+//! The command line, a client of the app: `llxcode window`, the short commands (`click e12 + wait
 //! Saved`, verbs.rs), `guide [topic]`, `status`, `quit`, `mcp`, `open`, `secret`, and `hook
 //! permission`, a coding agent's hook (hook.rs). Exit codes: 0 done, 1 the call failed (the output says why), 3 the app could
 //! not be reached or the arguments are wrong. `serve` is the app's own launch, not the person's.
@@ -18,50 +18,50 @@ const OK: u8 = 0;
 const FAILED: u8 = 1;
 const UNREACHABLE: u8 = 3;
 
-const HELP: &str = "llxterm: the command of Localix Terminal, the terminal for you and your coding agents
+const HELP: &str = "llxcode: the command of Localix Code, the terminal for you and your coding agents
 
 Usage:
-  llxterm window '<json>' [--as NAME] [--project DIR]   one call: open, interact, screenshot,
+  llxcode window '<json>' [--as NAME] [--project DIR]   one call: open, interact, screenshot,
                                          close, show, list, steps, guide
-  llxterm window '<json>' --peek        as above, a look for a pane: what the person sent stays for your
+  llxcode window '<json>' --peek        as above, a look for a pane: what the person sent stays for your
                                          own next call
-  llxterm window                        how to call it: the actions and their arguments (JSON Schema)
-  llxterm guide [TOPIC]                 how to use the window tool, a topic at a time: with none,
+  llxcode window                        how to call it: the actions and their arguments (JSON Schema)
+  llxcode guide [TOPIC]                 how to use the window tool, a topic at a time: with none,
                                          the overview and the list of topics
-  llxterm window --end [--as NAME]      close the caller's tabs
-  llxterm window --said [--as NAME]     print what the person sent from the window since last asked
-  llxterm window --board                the project's open cards, for an agent starting work (read
+  llxcode window --end [--as NAME]      close the caller's tabs
+  llxcode window --said [--as NAME]     print what the person sent from the window since last asked
+  llxcode window --board                the project's open cards, for an agent starting work (read
                                          from its file: the app need not run); nothing when none is open
-  llxterm window --said --follow [--json]   keep waiting, and print each comment as it comes (for a
+  llxcode window --said --follow [--json]   keep waiting, and print each comment as it comes (for a
                                          monitor); --json: each one a JSON string on one line
-  llxterm window --watch                the app, this project's tabs and board, and the person's
+  llxcode window --watch                the app, this project's tabs and board, and the person's
                                          comments: a JSON line for each change, as it comes
 
 Short commands, each one action of `window`; ` + ` joins several into one call, and a step that
-misses (a ref gone, text that never showed) stops the rest and exits 1 (`llxterm guide commands`):
+misses (a ref gone, text that never showed) stops the rest and exits 1 (`llxcode guide commands`):
 ";
 
-const HELP_ADMIN: &str = "  llxterm status                        what the app holds (exit 3 when it is not running)
-  llxterm quit                          quit the app: its tabs and terminals end
-  llxterm mcp [--as NAME]               the window tool as an MCP server on stdio, for an agent
+const HELP_ADMIN: &str = "  llxcode status                        what the app holds (exit 3 when it is not running)
+  llxcode quit                          quit the app: its tabs and terminals end
+  llxcode mcp [--as NAME]               the window tool as an MCP server on stdio, for an agent
                                          in a terminal of the app's whose host speaks MCP
-  llxterm open [DIR]                    the app: the window to you (the app's icon does the same);
-                                         with DIR, a folder, on it as a project (`llxterm open .`)
-  llxterm secret NAME < FILE            save a secret (a password) a call types as {{secret:NAME}}, never shown
-  llxterm secret [--forget NAME]        list the secrets saved | forget one
-  llxterm hook permission               Claude Code's PermissionRequest hook: the request (stdin)
+  llxcode open [DIR]                    the app: the window to you (the app's icon does the same);
+                                         with DIR, a folder, on it as a project (`llxcode open .`)
+  llxcode secret NAME < FILE            save a secret (a password) a call types as {{secret:NAME}}, never shown
+  llxcode secret [--forget NAME]        list the secrets saved | forget one
+  llxcode hook permission               Claude Code's PermissionRequest hook: the request (stdin)
                                          waits in the Event Center for your answer; prints the
                                          decision, `{}` when there is none (never starts the app)
-  llxterm --version
+  llxcode --version
 
 Tabs, the board and history belong to a project: a folder (the nearest one with a .git around the
-current directory; --project DIR or LLXTERM_PROJECT names another). --as NAME is an agent of it
+current directory; --project DIR or LLXCODE_PROJECT names another). --as NAME is an agent of it
 with tabs of its own.
 Give the JSON as the argument, or `-` to read it from stdin.
 A call starts the app, out of sight, when it is not running.
-In a terminal of the app's, `llxterm` is on the PATH, LLXTERM_PANE names the terminal (t3) and
-LLXTERM_PANE_PROJECT its project's folder, which a call from a folder in it with no repository of its own takes.
-Environment: LLXTERM_PROJECT (the project, when not the one around the current directory); LLXTERM_HOME (where its log, screenshots and comments go).
+In a terminal of the app's, `llxcode` is on the PATH, LLXCODE_PANE names the terminal (t3) and
+LLXCODE_PANE_PROJECT its project's folder, which a call from a folder in it with no repository of its own takes.
+Environment: LLXCODE_PROJECT (the project, when not the one around the current directory); LLXCODE_HOME (where its log, screenshots and comments go).
 Exit codes: 0 done, 1 the call failed (or a short command's step missed), 3 the app could not be
 reached or the arguments are wrong.";
 
@@ -76,7 +76,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
     if let Some(code) = former::begin(&args, opened) {
         return ExitCode::from(code);
     }
-    // Opened as Localix Terminal.app: the app itself, not the CLI's help.
+    // Opened as Localix Code.app: the app itself, not the CLI's help.
     if opened {
         return ExitCode::from(app::run());
     }
@@ -90,7 +90,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
             OK
         }
         Some("-V" | "--version") => {
-            say(concat!("llxterm ", env!("CARGO_PKG_VERSION")));
+            say(concat!("llxcode ", env!("CARGO_PKG_VERSION")));
             OK
         }
         Some("window") => call::window(&rest),
@@ -127,7 +127,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
         Some(other) => {
             let why = crate::short::steps(&whole, &mut || Err(String::new())).err();
             let why = why.unwrap_or_else(|| format!("no command `{other}`"));
-            warn(&format!("llxterm: {why}\n\n{}", help()));
+            warn(&format!("llxcode: {why}\n\n{}", help()));
             UNREACHABLE
         }
     };
@@ -185,7 +185,12 @@ struct Listed {
 static KINDS: [Listed; 3] = [
     Listed {
         about: &crate::git_diff::ABOUT,
-        open: |_| Ok(std::sync::Arc::new(crate::git_diff::Diff)),
+        open: |_| {
+            Ok(std::sync::Arc::new(crate::git_diff::Diff::new(
+                crate::browser::file_picture,
+                crate::browser::file_drawing,
+            )))
+        },
     },
     Listed {
         about: &crate::acp::ABOUT,
@@ -235,10 +240,10 @@ fn guide(topic: Option<&str>) -> u8 {
 /// loop owns this thread and the server runs beside it; the process ends with the code it
 /// returns.
 pub(super) fn serving(bound: crate::server::Bound, serve: Serving) -> u8 {
-    // A test build never opens a window; `LLXTERM_NO_WINDOW` asks for the same in any.
+    // A test build never opens a window; `LLXCODE_NO_WINDOW` asks for the same in any.
     let windowless = serve.windowless
         || cfg!(feature = "test-server")
-        || std::env::var_os("LLXTERM_NO_WINDOW").is_some_and(|v| !v.is_empty());
+        || std::env::var_os("LLXCODE_NO_WINDOW").is_some_and(|v| !v.is_empty());
     list_kinds();
     let begin = crate::server::Begin {
         headless: serve.headless,

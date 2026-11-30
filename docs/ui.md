@@ -23,7 +23,7 @@ A change is done only when it looks right in each of these states, alone and tog
 | Accessibility | Reduce Transparency, Increase Contrast, Reduce Motion                  |
 | Accent       | blue, another accent, Graphite                                          |
 
-Ask the person to look, or take a `llxterm window` screenshot of a tab. Compare against Finder,
+Ask the person to look, or take a `llxcode window` screenshot of a tab. Compare against Finder,
 Safari or System Settings side by side when no number decides.
 
 ## Layers
@@ -59,7 +59,9 @@ one neutral coat over it (an `NSBox` fill). The chrome pages are clear over it.
   desktop is a mid grey, so the dark coat covers 85% (Low), 70% (Standard) and 40% (High): over
   such a desktop the quiet ink (`--ink-2`) keeps 4.5 to 1 at Standard and Low, and at High the
   main ink keeps 4.5 to 1 and the quiet one 3 to 1 (WCAG 2, 1.4.3 and 1.4.11). The light
-  material is the system's sidebar, nearly opaque by itself: its coat is 35%, 10% and none.
+  material over a dark desktop is a mid grey (about `#d4d4d4`), a dim window that washes out
+  every ink and tint, so its coat is 80%, 60% and 30%: at Standard the ground lands near the
+  system's light window grey (about `#e7e7e8`).
 - **A terminal's colours are read on the window's ground**: a program picks them for a dark
   terminal or a light one, not for this window, so each is darkened or lightened until it
   keeps 4.5 to 1 with the ground (half of that for dim text).
@@ -124,10 +126,14 @@ person's accent and the system's selection and focus colours, never a site's fix
     kind's line glyph;
   - a tab's close button shows on the one in sight and on the one pointed at;
   - a hairline closes the row; the row is not there when the session has no document;
-  - the side header, centre tabs, and chat tabs share the 32 pt band. A terminal or file
-    starts right under its tabs, without an empty band or a second hairline. A browser's
-    second row holds its toolbar. Chat has only quiet conversation actions in its corner,
-    with no repeated title and no hairline beneath the actions;
+  - the side header, centre tabs, and chat tabs share the 32 pt band (`--pane-tabs`). A
+    terminal or file starts right under its tabs, without an empty band or a second hairline.
+    Every other pane's second row is one height, `--pane-tools` (a browser's toolbar, 40 pt),
+    closed by the same hairline (`.pane-seam`), so a second line runs straight across the
+    window: the side's first row (the sessions' search; the project's folder with its menu,
+    "⋯"; the branch), a diff's header, and the chat's corner of quiet conversation actions;
+  - a tab that shows a file (an editor's, a page named for a file, a diff) has that file's
+    picture from the tree, in its colours;
   - it lies over the pages and is no titlebar: a press on its empty part moves nothing;
   - a tab dragged along it is a card (`--card`, the inner hairline) that follows the pointer
     within the row; the others slide aside as its middle passes theirs (a fade in place under
@@ -144,11 +150,20 @@ All colours are tokens in `frame.css`, the one sheet every page is dressed in. A
 define colours of its own beyond its `--ground`.
 
 - **Ink** is one ladder from the page's text colour:
-  - `--ink` is 90%, `--ink-2` 82% (74% in dark), `--ink-3` 68% (56% in dark);
+  - `--ink` is 90%, `--ink-2` 82% (78% in dark), `--ink-3` 68% (62% in dark), of `--fg`
+    (`#1d1d1f` in light, `#ececec` in dark);
+  - `--ink-3` is for marks and numbers beside words (a line number, a shortcut), never for
+    words that are read;
   - a step firmer under Increase Contrast.
 
   Text up to 17 pt keeps 4.5:1 against what is behind it; aim for 7:1 for small text.
 - **Fills** mix `currentColor`, so one rule suits light and dark: `--ov-1` 5% to `--ov-4` 20%.
+- **Lines**: every separator, seam and divider is `--line` (the text's colour at 20% in light,
+  16% in dark, 45% under Increase Contrast, fainter in an inactive window), 0.5 pt, or
+  `.pane-seam` for a pane's header. No page draws a separator of another colour or weight.
+- **Status colours** are tokens too, each with light, dark and Increase Contrast values:
+  `--green`, `--red`, `--orange`, `--blue`. A comparison's tints derive from them: `--add` and
+  `--del` for a changed line, `--add-word` and `--del-word` for the changed words in it.
 - **The accent** is the system's (`-apple-system-control-accent`). It is used sparingly: the
   selected row of a menu, the primary action. Never a focus, and never two tinted controls
   side by side.
@@ -221,27 +236,109 @@ define colours of its own beyond its `--ground`.
   - a separator is 11 pt tall with a hairline.
 - **The side** is 248 pt by default, 200 to 480 pt when dragged, and never more than half the
   window. Shut, it is a 52 pt rail.
-- **The chat composer** grows above one row of controls: permission mode at the leading
-  edge and Send at the end. The input grows less in a short window, leaving room
-  to read the conversation. The model picker starts in search; looking at another
-  agent's tab never changes the active conversation.
-- The composer sits directly on the window's material with no fill of its own. Its secondary
-  controls are quiet at rest; hover and focus change the field's border. The model picker
-  uses the same quiet, opaque surface as history, usage and setting notices. These
-  surfaces take their tint from the frame, with a hairline and no extra blur. Command
-  and file suggestions scroll inside the composer's own frame on the same glass,
-  separated from the draft by one hairline. Names and descriptions have separate lines.
-  In file suggestions, folders and files have separate glyphs; choosing a folder searches
-  inside it without closing the list.
-  A neutral row and a check mark the model.
+- **The chat composer** is the pane's foot; nothing sits under it. Its frame holds the field and,
+  under it, the **foot row**, 28 pt: "+" (the window's menu: Mention a File types `@`, Use a
+  Command types `/`), the mode chip (its glyph and name; full access marks the glyph alone in
+  `--orange`), the model chip (the agent's mark, 16 pt, the model's short name, the reasoning
+  level in `--ink-2`, one down chevron), a quiet tag for each boolean setting that is on (a
+  press opens the model's menu), then the usage ring and Send at the trailing end. The row
+  never wraps and nothing reaches under Send: each chip is measured in each of its forms in a
+  hidden copy of the row, and when room runs out the tags go first (the rightmost first), then
+  the model drops its reasoning word, then the mode shows its glyph alone; past that, the
+  model's name is cut at its end, its mark kept. No other label is cut. The field starts two lines tall and grows to `min(200px, 35vh)`,
+  then scrolls; in a short window it grows less, leaving room to read the conversation. Its
+  placeholder says what it takes: "Ask anything — / for commands, @ for files" in a new chat,
+  "Reply…" in one under way, "Type to queue…" while the agent works.
+- **Send** is the composer's one accent (`.btn.go`, a 28 pt square). Empty and idle it is off;
+  with words it sends (Return); while the agent works and the field is empty it is Stop
+  (Escape, said in its tooltip), and with words it queues them (Return). Queued messages wait
+  in a strip over the composer, one line each with Edit and Remove, the first with Send Now;
+  they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
+  and the strip says "Paused" with Resume.
+- The composer sits directly on the window's material with no fill of its own. Its chips are
+  quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--r-2`, no fill; `--ov-2`
+  pointed at and while their menu is open. Hover and focus change the field's border. The mode
+  chip opens the window's menu, each mode with its one-line description as its `detail`.
+- **The model's menu** is the window's own menu (`menuAbove`), opened by the model chip, a tag
+  or ⌘. in the field, so it has the window's glass, keys and type-to-select and nothing of the
+  page's. It is kept short, a line for each thing to choose: first the agents, each a submenu
+  of its models, the agent in use and its model checked (an agent localixd lists by itself
+  alone is one item that moves the chat there; models with no agent are one submenu, "Model:
+  Opus 5.5"); once the chat has begun, another agent's submenu opens with the heading "In a New
+  Chat" over its models, off. Then the reasoning ("Effort: High"), a submenu of its levels least
+  to most whatever order the agent lists them in; then each boolean setting, checked when on,
+  and each other choice as a submenu named with its value ("Agent: Default"). A list of more
+  than 12 models from several providers (`Google/…`) is a submenu a provider, each named
+  without it. A pick applies at once. No description and no second line. A model with no
+  levels has no reasoning anywhere, and a "Default" level is not written on the chip.
+- Command and file suggestions scroll inside the composer's own frame on the same glass,
+  separated from the draft by one hairline, at most `min(240px, 40vh)` tall. A row is one
+  28 pt line: its picture (16 pt: a command's or a source's line glyph, a file's or folder's
+  picture as the side's tree draws it), the name with the matched letters in bold, then its
+  description or folder at the trailing side in Subhead and `--ink-2`, a folder cut at its
+  start so its last names show; a folder's row ends in a right chevron. The `@` list's top is
+  two groups, each under its name in Subhead, semibold and `--ink-2` (as a menu's section
+  heading), drawn only while both have rows: Context (Changes with the project folder's name,
+  when anything is uncommitted; Terminal with its title, when the session has one; Commits,
+  ending in a chevron, when there are any), then Files, the project's search; what is typed
+  narrows both. A folder, and Commits, is a level: Return, → or a click opens it in place
+  (Commits by Tab too), listing its entries narrowed by what is typed after the `@` (a commit
+  by its subject, its short name at the trailing side, or by its name); over them the crumbs,
+  28 pt under a hairline: Back (a 24 pt icon button), then `@` and each level opened in
+  Callout (a folder's name, "Commits"), each a way back to its level, the last in `--fg` and
+  semibold; Backspace with nothing typed after the `@` goes up one. Return or Tab on a file, a
+  source or a commit, or Tab on a folder, attaches it as a chip and takes the `@` and its word
+  out of the draft.
+- **The draft's context** is a row of chips between the suggestions and the field, 8 pt over
+  the field's text and on its left edge; it is not there while it holds nothing. It is the
+  sideways row (`.across`) and never wraps. A chip is 24 pt, `--r-2`, the inner hairline and
+  no fill at rest, `--ov-2` pointed at: a 20 pt place for its picture (14 pt), the name in
+  Callout and medium weight, then the rest in `--ink-2` (`:12-20`, a folder's `/`), at most
+  240 pt with the name cut at its end; the path from the session's folder is its tooltip, and
+  a press opens it (a file in the session's editor at its line, a folder in Files). Pointed
+  at or reached by the keyboard, its act takes the picture's place as a 20 pt icon button:
+  Remove (×). The editor's file, or its selection, is a chip of its own, first and taken by
+  default ("From the editor" in its tooltip); its act is Leave Out (the crossed eye). Left
+  out, the crossed eye stays in its picture's place and its name turns `--ink-2`, until the
+  editor's file or selection changes or the message goes; Include takes it back. A chip
+  attached for the same file and lines stands in for it. Send works with chips and no words.
+- **A source of the session is a chip too**: the uncommitted changes ("Changes", then the
+  project folder's name), the session's terminal ("Terminal", then its title) and a commit (its
+  short name, then its subject), each with its line glyph (14 pt) in the picture's place and the
+  rest in `--ink-2` after a space. Its tooltip says what a press does ("Show the uncommitted
+  changes of app"): the changes and a commit show the side's Git view (the side opened first),
+  the terminal is brought in front with the keys. What it holds is read as the message goes,
+  never when it is attached, so the agent has it as it is then; one the app could not read
+  keeps the message from going, and the failed turn says which and why, with Retry.
+- **Anything let go over the chat** (files and folders from the Finder or the side's tree)
+  becomes chips; a picture goes with the message as itself. While a drag the chat takes is
+  over it, a 2 pt line of `--focus` runs round the page 4 pt in, `--r-4`, over everything and
+  moving nothing; it fades in and out over `--t-fade`.
+- **A sent message shows its parts** as the same chips under its words, without acts; a press
+  opens the file or shows what a source names, as in the field. A chat opened again reads them
+  back from what was sent.
+- **Paths in an answer open where they point**: inline code that reads as a path, a Markdown
+  link to a path, a bare path with folders and an extension in the words, each with its line
+  (`:12`, `:12:4`, `:3-9`, `#L3-L9`). The host is asked once the answer has settled, and only
+  a path it found becomes a link; until then it reads as written, so nothing changes while
+  words stream. A link is the file's picture (14 pt), its name and its line in `--ink-2`, in
+  the text's colour, underlined under the pointer; the path from the session's folder is its
+  tooltip. A tool's locations are such links too.
 - A failed reply shows its reason and Retry once, in the conversation. Errors from
   changing a session setting use a bounded notice above the composer without taking focus.
 - Conversation and composer share a reading column. The person's message uses the same
   corner and edge as the composer, with a faint ink tint rather than a solid card.
-- **The status row** belongs to the chat, not the terminal grid. One button combines the
-  agent's mark, model and reasoning. Next to it, the usage meter opens plan and context
-  details separately. On a narrow pane the second plan window stays in those details.
-  Terminal stays at the trailing edge.
+- **The usage ring** sits by Send: 14 pt, the share of the context in use in figures beside it
+  (tabular), or with no context figure the fullest plan window on a dashed track; `--ink-2`,
+  `--orange` from 75%, `--red` from 90%. Pointed at or reached by the keyboard it opens its
+  card, and a click keeps it open: the context (`69% · 176K / 256K tokens`), the last turn, this
+  chat's totals, the plan's windows with their resets and Refresh, and Compact Now when the
+  agent offers `/compact`.
+- **The chat's corner** has New Conversation and History, both icon buttons. History is the
+  window's menu under its button: the project's chats newest first, up to 30, one item each
+  with its title and, as its second line, the agent and when it changed ("Working" while it
+  answers); the one shown is checked, "No History" when there is none. The session's shell is
+  reached from the sidebar and the tabs, not from the chat.
 - **Glyphs** are line pictures on a 16 pt grid: a 1.4 pt stroke with round caps and joins,
   no fill, in the ink of their control. Lines that meet are one path, never one shape laid
   over another: the ink is not opaque, so a shape painted over a second shows a brighter spot
@@ -313,16 +410,18 @@ define colours of its own beyond its `--ground`.
 
 - **Menus open in place** from what opened them (`transform-origin` at the anchor), with no
   travel. Suggestions appear as the person types, without an entrance animation.
-- **Rows** are 24 pt with 13 pt text. As in the system's menus, the row under the pointer is the
+- **Rows** are 24 pt with 13 pt text in a menu, 28 pt in the chat's suggestions (above). As in the system's menus, the row under the pointer is the
   pick: the accent, solid, with white words (`--acc-sel`, `--on-sel`). The arrows move the same
   pick. A press darkens it a step.
 - **An item that opens more** (a window, a dialog, a question) ends with `…` (U+2026). An item that
   acts at once doesn't.
 - **Groups** are split by separators, at most about three in a context menu. Submenus go one
-  level deep. A group may open with the system's section heading (`{head}`), and an item may
-  carry a second, quieter line (`detail`: one line, cut at a word).
-- **A pop-up button's menu** (a setting's value, as the chat's model and mode) is the window's
-  own menu, never a sheet, drawer or panel of the page's. In the page it opens over its button
+  level deep, except where a choice is grouped twice (the chat's agents, then a provider's models). A
+  submenu may be checked as the one its choice is under (`marked`). A group may open with the
+  system's section heading (`{head}`), and an item may carry a second, quieter line (`detail`:
+  one line, cut at a word).
+- **A pop-up button's menu** (a setting's value, as the chat's mode) is the window's
+  own menu (the chat's model and its history too), never a sheet, drawer or panel of the page's. In the page it opens over its button
   with the chosen item on the button's place (`here`, the kit's `menuOver`); a button low in the
   page (the composer's) opens it whole above itself, its foot 4 pt over the button (`menuAbove`),
   so it never runs past the window's foot. A long list keeps one line an item: a sentence of
@@ -391,7 +490,7 @@ define colours of its own beyond its `--ground`.
   for a question that offers a second act beside the one it asks about. With the window away
   (put away, in the Dock) a question is the system's alert in front instead, with the same
   buttons.
-  - the title asks about the act, with the app's or the thing's name ("Quit Localix Terminal?");
+  - the title asks about the act, with the app's or the thing's name ("Quit Localix Code?");
   - the detail says what is lost or ended, in one or two sentences, and nothing else;
   - the default button names the act (Quit, Restart, Close), never OK or Yes, and is the
     dialog's one accent; the other is quiet, second, and Esc;
@@ -444,11 +543,23 @@ define colours of its own beyond its `--ground`.
 - **A file no page shows is such a place too** (an archive, a program, picked in the tree or
   answered by an address): "No Preview for" and the file's name, in a document titled with
   that name. The app downloads nothing and opens no other app unasked.
-- **The one exception is the window with no tab to show**: none left, or the project shown has
+- **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
   offers what opens a tab, as a menu does: New Page, New Terminal, Board, Open Folder…, each with
   its key as Settings sets it, quiet until pointed at. Under them, the coding agents installed:
   each its mark alone, an icon button whose name is its tooltip, which starts it in a terminal.
+- **The second is a new chat with nothing in it.** Its conversation offers what to start with:
+  the lab's mark (the product's file, as it is, 64 pt), and 20 pt under it a column of 248 pt
+  of 28 pt rows, each a 16 pt glyph in `--ink-2`, its words and, at the trailing side in
+  `--ink-3`, the key that does the same (`@`, `/`); quiet until pointed at, as the window's.
+  Only the rows that apply, in this order: Ask About and the editor's file (attaches it), Review
+  and the count of uncommitted changes (attaches the Changes chip and types "Review these
+  changes." after what the draft holds, the caret at its end; nothing is sent), Add Context…
+  (types `@`), Commands (types `/`), Chat History (the history's menu, under the row). Each
+  that fills the composer gives it the keys. ↑ and ↓ move between them and
+  Return presses one. While the draft holds words or chips they step back to half strength
+  and leave the Tab order. It sits in the middle of the reading column, and goes with the
+  first message.
 
 ## Motion
 

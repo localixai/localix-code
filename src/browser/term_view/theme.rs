@@ -22,7 +22,7 @@ const LIGHT: [u32; 16] = [
 /// against (it is never painted: the window's glass shows through) and the cursor, light and
 /// dark.
 pub(crate) const FG_LIGHT: Rgb = Rgb::hex(0x1d1d1f);
-pub(crate) const FG_DARK: Rgb = Rgb::hex(0xe6e6e6);
+pub(crate) const FG_DARK: Rgb = Rgb::hex(0xececec);
 const BG_LIGHT: Rgb = Rgb::hex(0xffffff);
 const BG_DARK: Rgb = Rgb::hex(0x1e1e1e);
 /// The accent of the token sheet (`--accent`), where the system names none.

@@ -11,8 +11,8 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{Browser, Pointing, TermAnswer, TermProbe, TermSeen};
-use llxterm::layout::Tree;
+use llxcode::browser::{Browser, Pointing, TermAnswer, TermProbe, TermSeen};
+use llxcode::layout::Tree;
 
 use super::term_split::{arranged_in, opened_in};
 use super::terminal_view::seen_in;
@@ -138,7 +138,7 @@ fn once(went: &[Went; 2]) -> bool {
 }
 
 pub(crate) fn scenario(browser: &Browser) {
-    let dir = std::env::temp_dir().join(format!("llxterm-drag-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("llxcode-drag-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let counts = [dir.join("left"), dir.join("right")];
     let left_command = counting("printf 'pane 914\\nsecond line\\n'", &counts[0]);

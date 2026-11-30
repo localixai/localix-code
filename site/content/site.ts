@@ -2,26 +2,26 @@ import type { SiteConfig } from '@/shared/config';
 
 // What the site knows about itself: the product's name, where the site is published, the
 // repository, the builds a reader downloads.
-const GITHUB = 'https://github.com/localixai/localix-terminal';
+const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
   'Terminal sessions that belong to a project and come back as you left them. Claude Code, Codex or any CLI agent runs in them, with your browser and board.';
 
 const site: SiteConfig = {
-  name: 'Localix Terminal',
-  title: 'Localix Terminal: the terminal for you and your coding agents',
+  name: 'Localix Code',
+  title: 'Localix Code: the terminal for you and your coding agents',
   description: DESCRIPTION,
-  url: 'https://terminal.localix.ai',
+  url: 'https://code.localix.ai',
   github: GITHUB,
   // The site is a folder of the product's repository, not a repository of its own.
   sourceDir: 'site',
   // The app's builds: the landing offers the one for the reader's system, macOS's otherwise.
   downloads: [
-    { os: 'macos', label: 'Download for macOS', href: `${RELEASE}/Localix-Terminal-macos.dmg`, note: 'Apple Silicon, macOS 13 or later', also: 'Also for macOS' },
+    { os: 'macos', label: 'Download for macOS', href: `${RELEASE}/Localix-Code-macos.dmg`, note: 'Apple Silicon, macOS 13 or later', also: 'Also for macOS' },
     {
       os: 'linux',
       label: 'Download for Linux',
-      href: `${RELEASE}/llxterm-x86_64-unknown-linux-gnu.tar.gz`,
+      href: `${RELEASE}/llxcode-x86_64-unknown-linux-gnu.tar.gz`,
       note: 'x86_64, with WebKitGTK 4.1',
       also: 'Also for Linux',
     },
@@ -30,7 +30,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Terminal, the terminal for you and your coding agents: the app’s window on a project, with Claude Code in a terminal and the page it works on beside it',
+    alt: 'Localix Code, the terminal for you and your coding agents: the app’s window on a project, with Claude Code in a terminal and the page it works on beside it',
   },
   bar: {
     links: [
@@ -42,7 +42,7 @@ const site: SiteConfig = {
   },
   maker: { label: 'Localix Lab', href: 'https://localix.ai' },
   footer: {
-    note: 'Localix Terminal is MIT-licensed and open source.',
+    note: 'Localix Code is MIT-licensed and open source.',
     links: [
       { label: 'Docs', href: '/docs' },
       { label: 'GitHub', href: GITHUB },
@@ -65,7 +65,7 @@ const site: SiteConfig = {
   },
   // IndexNow: the lab's one key, on every site (lab-seo indexnow announces their pages).
   indexnow: '11254c49281269eef603b4537b75fb4c',
-  llms: '> Localix Terminal is an open source terminal for a person and their coding agents: its sessions belong to a project and come back as they were left, and Claude Code, Codex or any CLI agent runs in them as it ships and uses the same browser, board and Store the person does.',
+  llms: '> Localix Code is an open source terminal for a person and their coding agents: its sessions belong to a project and come back as they were left, and Claude Code, Codex or any CLI agent runs in them as it ships and uses the same browser, board and Store the person does.',
 };
 
 export default site;

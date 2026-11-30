@@ -6,7 +6,7 @@
 //! Of that, a bell, a program that waits for the person, one that failed and such a command want
 //! them; one that is done is listed quietly; one at work or at rest is no event. Its words are the program's, shown as its title is.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use super::sources::Source;
@@ -37,7 +37,14 @@ struct Had {
 
 impl Source for Terminals {
     fn gather(&self, desk: &Desk) -> Vec<Event> {
-        let (waiting, covered) = (desk.permits.waiting(), desk.permits.covered());
+        let covered = desk.permits.covered();
+        // The permissions held, by their terminal's number.
+        let mut waiting: HashMap<u32, Vec<Waiting>> = HashMap::new();
+        for permit in desk.permits.waiting() {
+            if let Some(id) = permit.pane.strip_prefix('t').and_then(|id| id.parse().ok()) {
+                waiting.entry(id).or_default().push(permit);
+            }
+        }
         // The sessions' lock is let go before the asks' and the registry's are taken.
         let had: Vec<Had> = (crate::lock(&desk.sessions).iter())
             .map(|(id, session)| Had {
@@ -49,10 +56,7 @@ impl Source for Terminals {
                 said: session.status_lines(),
                 unseen: session.unseen_command(),
                 bell: session.unseen_bell(),
-                permits: (waiting.iter())
-                    .filter(|waiting| waiting.pane == format!("t{id}"))
-                    .cloned()
-                    .collect(),
+                permits: waiting.remove(id).unwrap_or_default(),
             })
             .filter(|had| {
                 had.ended

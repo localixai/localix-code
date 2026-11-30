@@ -120,7 +120,8 @@ fn fill(menu: &gtk::Menu, entries: &[Entry], picked: &Arc<AtomicUsize>, next: &m
                 heading.set_sensitive(false);
                 menu.append(&heading);
             }
-            Entry::Sub { label, items } => {
+            // A checked submenu is not marked here: GTK draws no check beside a submenu's title.
+            Entry::Sub { label, items, .. } => {
                 let sub = gtk::Menu::new();
                 fill(&sub, items, picked, next);
                 let opens = gtk::MenuItem::with_label(label);

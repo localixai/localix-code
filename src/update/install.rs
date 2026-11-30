@@ -31,7 +31,7 @@ const ARCHIVE_MOST: Duration = Duration::from_secs(30 * 60);
 const TOOL_MOST: Duration = Duration::from_secs(5 * 60);
 
 /// The SHA-256 of `file`, as hex.
-fn sha256(file: &Path) -> Result<String, String> {
+pub(super) fn sha256(file: &Path) -> Result<String, String> {
     let failed = |why: std::io::Error| format!("{}: {why}", file.display());
     let mut file_read = std::fs::File::open(file).map_err(failed)?;
     let mut hasher = Sha256::new();
@@ -63,8 +63,8 @@ fn run(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
 /// What the archive `name` unpacks to: the app (a zip), or the program (a tarball).
 pub(super) fn unpacked(name: &str) -> &'static str {
     match name.ends_with(".zip") {
-        true => "Localix Terminal.app",
-        false => "llxterm",
+        true => "Localix Code.app",
+        false => "llxcode",
     }
 }
 
@@ -127,7 +127,7 @@ pub(super) fn stage(
     }
 }
 
-/// Whether `app` is Localix Terminal as its releases are: signed by the team's Developer ID, the
+/// Whether `app` is Localix Code as its releases are: signed by the team's Developer ID, the
 /// signature whole, and notarized by Apple (macOS). The checksum comes from where the archive
 /// does; this is what says whose app it is.
 #[cfg(target_os = "macos")]
@@ -150,7 +150,7 @@ pub(super) fn trusted(app: &Path) -> Result<(), String> {
             ];
             run("/usr/sbin/spctl", &assess)
         })
-        .map_err(|why| format!("it is not signed and notarized as Localix Terminal is ({why})"))
+        .map_err(|why| format!("it is not signed and notarized as Localix Code is ({why})"))
 }
 
 /// Elsewhere a release is a program and its checksum: it is one that can be run.

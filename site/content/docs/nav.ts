@@ -4,9 +4,9 @@ import type { DocsConfig } from '@/shared/config';
 // a group, or is named under `unlisted` with why: a file in neither fails the build.
 const docs: DocsConfig = {
   index: {
-    title: 'Localix Terminal docs',
+    title: 'Localix Code docs',
     description:
-      'How to install Localix Terminal, connect your coding agents and work in it: sessions, the browser, the board, the Store, and what agents do there.',
+      'How to install Localix Code, connect your coding agents and work in it: sessions, the browser, the board, the Store, and what agents do there.',
   },
   groups: [
     {

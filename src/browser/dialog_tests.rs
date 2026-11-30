@@ -19,7 +19,7 @@ fn about(title: &str) -> Dialog {
 
 #[test]
 fn a_question_is_a_dialog_with_its_act_and_cancel_that_takes_the_keys() {
-    let dialog = about("Quit Localix Terminal?");
+    let dialog = about("Quit Localix Code?");
     assert_eq!(
         (dialog.yes.as_str(), dialog.no.as_str(), dialog.asked),
         ("Quit", "Cancel", true)
@@ -31,7 +31,7 @@ fn a_question_is_a_dialog_with_its_act_and_cancel_that_takes_the_keys() {
     let drawn = script(Some(&dialog));
     assert!(drawn.starts_with("DLG({"), "{drawn}");
     assert!(
-        drawn.contains("\"title\":\"Quit Localix Terminal?\""),
+        drawn.contains("\"title\":\"Quit Localix Code?\""),
         "{drawn}"
     );
     assert!(!drawn.contains("ask:"), "its id is not the page's: {drawn}");
@@ -47,12 +47,12 @@ fn dialogs_are_shown_one_at_a_time_and_one_asked_again_is_not_shown_twice() {
             as super::Done
     };
     let mut stage = Stage::default();
-    stage.ask(about("Quit Localix Terminal?"), hear("first"));
-    stage.ask(about("Restart Localix Terminal to update?"), hear("other"));
-    stage.ask(about("Quit Localix Terminal?"), hear("again"));
+    stage.ask(about("Quit Localix Code?"), hear("first"));
+    stage.ask(about("Restart Localix Code to update?"), hear("other"));
+    stage.ask(about("Quit Localix Code?"), hear("again"));
     assert_eq!(stage.up.len(), 2, "the same question joins the one up");
     let shown = stage.up.front().map(|(dialog, _)| dialog.title.clone());
-    assert_eq!(shown.as_deref(), Some("Quit Localix Terminal?"));
+    assert_eq!(shown.as_deref(), Some("Quit Localix Code?"));
     for done in stage.answered() {
         done(Answer::Yes, &Given::new());
     }
@@ -71,7 +71,7 @@ fn dialogs_are_shown_one_at_a_time_and_one_asked_again_is_not_shown_twice() {
 fn a_releases_notes_are_read_as_headings_points_and_sentences_in_plain_words() {
     let read = notes(
         "The window asks in its own dialog.\n\n### Added\n\n- **Dialogs**: one look, see\n  \
-         [the rules](docs/ui.md).\n- `llxterm open` runs on its own.\n\n## Fixed\n* A tab.",
+         [the rules](docs/ui.md).\n- `llxcode open` runs on its own.\n\n## Fixed\n* A tab.",
     );
     assert_eq!(
         read,
@@ -79,7 +79,7 @@ fn a_releases_notes_are_read_as_headings_points_and_sentences_in_plain_words() {
             Note::Text("The window asks in its own dialog.".into()),
             Note::Head("Added".into()),
             Note::Item("Dialogs: one look, see the rules.".into()),
-            Note::Item("llxterm open runs on its own.".into()),
+            Note::Item("llxcode open runs on its own.".into()),
             Note::Head("Fixed".into()),
             Note::Item("A tab.".into()),
         ]

@@ -6,8 +6,13 @@ use crate::layout::{Share, Tree};
 use crate::ledger::{self, Kind, Row};
 use crate::store::Connection;
 
+/// Whether a pane of `kind` is a session's companion, the agent on the right: a tab of the kind
+/// that says it is one (`crate::kind::Kind::companion`).
 pub(in crate::desk) fn agent(kind: Kind) -> bool {
-    kind == Kind::Made("chat")
+    match kind {
+        Kind::Made(name) => crate::kind::companion().is_some_and(|about| about.id == name),
+        Kind::Page | Kind::File | Kind::Terminal | Kind::Board => false,
+    }
 }
 
 /// A centre stack belongs to a work tab when it holds a terminal or has a companion.
@@ -107,14 +112,16 @@ pub(in crate::desk) fn insert(
 }
 
 impl Desk {
-    /// A new work session starts with its own shell and a chat beside it, when available.
+    /// A new work session starts with its own shell and its companion beside it (the chat),
+    /// when a kind is one.
     pub(in crate::desk) fn work_session(&self, call: &Call, group: &str) -> Result<(), String> {
         let call = Call {
             from: None,
             ..*call
         };
         let shell = self.terminal_in(&call, group, ("", "", ""), (None, true))?;
-        if let Some(chat) = self.kind_named("chat") {
+        let companion = (self.made.kinds.iter()).find(|kind| kind.companion());
+        if let Some(chat) = companion.map(|kind| kind.about()) {
             self.made(
                 &Call {
                     from: Some(&shell),

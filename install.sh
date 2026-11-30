@@ -1,19 +1,19 @@
 #!/bin/sh
-# Installs Localix Terminal, the app, which is all there is to install:
-#   curl -fsSL https://raw.githubusercontent.com/localixai/localix-terminal/main/install.sh | sh
-# macOS: Localix Terminal.app into ~/Applications. Linux: the program into ~/.local/share/llxterm.
-# Nothing else is put anywhere: `llxterm` and the agents' plugin are in the app's own terminals.
-# LLXTERM_VERSION=0.1.0 picks a release. The download's checksum is verified against the
+# Installs Localix Code, the app, which is all there is to install:
+#   curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
+# macOS: Localix Code.app into ~/Applications. Linux: the program into ~/.local/share/llxcode.
+# Nothing else is put anywhere: `llxcode` and the agents' plugin are in the app's own terminals.
+# LLXCODE_VERSION=0.1.0 picks a release. The download's checksum is verified against the
 # release's SHA256SUMS before anything is written.
 set -eu
 
-REPO=localixai/localix-terminal
+REPO=localixai/localix-code
 # The Apple Developer team that signs the Mac app (ten letters and digits). When set, the app must
 # carry a Developer ID certificate of this team, not only a valid signature; empty, any signed app
 # Apple notarized passes. The release workflow checks that it names the team that signs releases.
 TEAM_ID=64V3JT9A64
 
-say() { printf 'llxterm: %s\n' "$*" >&2; }
+say() { printf 'llxcode: %s\n' "$*" >&2; }
 
 fetch() {
   if command -v curl >/dev/null 2>&1; then
@@ -42,17 +42,17 @@ main() {
   fi
 
   case "$(uname -s)/$arch" in
-    Darwin/arm64) archive=Localix-Terminal-macos.zip ;;
-    Linux/x86_64) archive=llxterm-x86_64-unknown-linux-gnu.tar.gz ;;
+    Darwin/arm64) archive=Localix-Code-macos.zip ;;
+    Linux/x86_64) archive=llxcode-x86_64-unknown-linux-gnu.tar.gz ;;
     *)
       say "there is no release build for $(uname -s) $arch; build it from source:"
-      say "  cargo install --locked --git https://github.com/$REPO && llxterm open"
+      say "  cargo install --locked --git https://github.com/$REPO && llxcode open"
       exit 1
       ;;
   esac
 
-  if [ -n "${LLXTERM_VERSION:-}" ]; then
-    url=https://github.com/$REPO/releases/download/v${LLXTERM_VERSION#v}
+  if [ -n "${LLXCODE_VERSION:-}" ]; then
+    url=https://github.com/$REPO/releases/download/v${LLXCODE_VERSION#v}
   else
     url=https://github.com/$REPO/releases/latest/download
   fi
@@ -80,38 +80,38 @@ main() {
       # A running app is the old one until it quits; the new one replaces it whole.
       ditto -x -k "$tmp/$archive" "$tmp/app"
       # The checksum comes from the same place as the zip: the signature and Apple's notarization
-      # are what say it is Localix Terminal. Nothing is moved until both hold.
-      if ! signed "$tmp/app/Localix Terminal.app" ||
-        ! spctl --assess --type execute "$tmp/app/Localix Terminal.app"; then
+      # are what say it is Localix Code. Nothing is moved until both hold.
+      if ! signed "$tmp/app/Localix Code.app" ||
+        ! spctl --assess --type execute "$tmp/app/Localix Code.app"; then
         say "the app is not signed and notarized as it should be; nothing was installed"
         exit 1
       fi
       mkdir -p "$HOME/Applications"
-      rm -rf "$HOME/Applications/Localix Terminal.app.old"
-      [ ! -e "$HOME/Applications/Localix Terminal.app" ] || mv "$HOME/Applications/Localix Terminal.app" "$HOME/Applications/Localix Terminal.app.old"
+      rm -rf "$HOME/Applications/Localix Code.app.old"
+      [ ! -e "$HOME/Applications/Localix Code.app" ] || mv "$HOME/Applications/Localix Code.app" "$HOME/Applications/Localix Code.app.old"
       # If the new one cannot be put in place, the old one comes back.
-      mv "$tmp/app/Localix Terminal.app" "$HOME/Applications/Localix Terminal.app" || {
-        [ ! -e "$HOME/Applications/Localix Terminal.app.old" ] || mv "$HOME/Applications/Localix Terminal.app.old" "$HOME/Applications/Localix Terminal.app"
+      mv "$tmp/app/Localix Code.app" "$HOME/Applications/Localix Code.app" || {
+        [ ! -e "$HOME/Applications/Localix Code.app.old" ] || mv "$HOME/Applications/Localix Code.app.old" "$HOME/Applications/Localix Code.app"
         say "could not install the app"
         exit 1
       }
-      rm -rf "$HOME/Applications/Localix Terminal.app.old"
-      program="$HOME/Applications/Localix Terminal.app/Contents/MacOS/llxterm"
+      rm -rf "$HOME/Applications/Localix Code.app.old"
+      program="$HOME/Applications/Localix Code.app/Contents/MacOS/llxcode"
       ;;
     *)
       tar -xzf "$tmp/$archive" -C "$tmp"
-      dir=${XDG_DATA_HOME:-$HOME/.local/share}/llxterm
+      dir=${XDG_DATA_HOME:-$HOME/.local/share}/llxcode
       mkdir -p "$dir"
-      mv -f "$tmp/llxterm" "$dir/llxterm"
-      chmod 0755 "$dir/llxterm"
-      program="$dir/llxterm"
+      mv -f "$tmp/llxcode" "$dir/llxcode"
+      chmod 0755 "$dir/llxcode"
+      program="$dir/llxcode"
       if command -v ldd >/dev/null 2>&1 && ldd "$program" 2>/dev/null | grep -q 'not found'; then
         say "pages need WebKitGTK 4.1 and GTK 3; on Debian and Ubuntu: sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0"
       fi
       ;;
   esac
 
-  say "installed $("$program" --version). Open Localix Terminal (or run \`\"$program\" open\`): your coding agents reach it from its own terminals."
+  say "installed $("$program" --version). Open Localix Code (or run \`\"$program\" open\`): your coding agents reach it from its own terminals."
 }
 
 main "$@"

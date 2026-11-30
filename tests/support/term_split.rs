@@ -6,10 +6,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{Arranged, Arranging, Browser, Drawn, Panel};
-use llxterm::layout::Tree;
-use llxterm::surface::Surface;
-use llxterm::terminal::Session;
+use llxcode::browser::{Arranged, Arranging, Browser, Drawn, Panel};
+use llxcode::layout::Tree;
+use llxcode::surface::Surface;
+use llxcode::terminal::Session;
 
 use super::terminal_view::seen_in;
 

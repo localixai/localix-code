@@ -96,6 +96,36 @@ impl Core {
         format(self.plain, &all)
     }
 
+    /// The last `lines` lines of the history and the screen together, as plain text a row a line,
+    /// with each row's trailing spaces and the blank rows under the last one written left out:
+    /// what a person reads back of a terminal, to hand an agent.
+    pub fn last_lines(&self, lines: usize) -> String {
+        let total: usize = self.get(vt::TerminalData::TOTAL_ROWS);
+        // The screen's blank rows at the end are read too, then left out.
+        let wanted = lines.saturating_add(usize::from(self.size().0));
+        let (first, last) = (total.saturating_sub(wanted), total.saturating_sub(1));
+        let (Ok(first), Ok(last)) = (u32::try_from(first), u32::try_from(last)) else {
+            return String::new();
+        };
+        let (Some(start), Some(end)) = (
+            self.screen_cell(first, 0),
+            self.screen_cell(last, self.size().1.saturating_sub(1)),
+        ) else {
+            return String::new();
+        };
+        let read = vt::Selection {
+            start,
+            end,
+            rectangle: false,
+        };
+        let text = format(self.plain, &read);
+        let mut rows: Vec<&str> = text.split('\n').map(str::trim_end).collect();
+        while rows.last().is_some_and(|row| row.is_empty()) {
+            rows.pop();
+        }
+        rows[rows.len().saturating_sub(lines)..].join("\n")
+    }
+
     /// The cell at `row` and `column` of the rows in view, from 0.
     pub(super) fn cell(&self, row: u16, column: u16) -> Option<vt::GridRef> {
         self.grid_ref(vt::PointTag::ACTIVE, u32::from(row), column)

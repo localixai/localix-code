@@ -115,6 +115,7 @@ impl Desk {
             Heard::Asked(asked) => self.person_asked(key, asked),
             Heard::Center(did) => self.person_on_center(did),
             Heard::Tree(did) => self.person_on_tree(key, did),
+            Heard::Git(said) => self.person_on_git(key, said),
             Heard::Unattended { code, took } => self.unattended(key, Some((code, took))),
             Heard::Rang => self.unattended(key, None),
         }
@@ -258,13 +259,21 @@ impl Desk {
                     None => Err(format!("{} is no folder of it", folder.display())),
                 }
             }
-            Asked::File(path) => self.person_file(&call, path),
+            Asked::File(path) => self.person_file(&call, path, None),
+            Asked::Spot { path, line, col } => {
+                let at = crate::editor::At {
+                    line: *line,
+                    col: *col,
+                };
+                self.person_file(&call, path, Some(at))
+            }
             Asked::Text(path) => self.person_text(&call, path),
+            // A comparison's tab, by the role its kind says it has: one per path.
             Asked::GitDiff(path) => {
-                let about = self
-                    .kind_named("git-diff")
-                    .ok_or("Git Diff is not available")?;
-                let data = crate::git_diff::read(&call.project.path, path);
+                let about = self.comparison().ok_or("no kind compares files")?;
+                let pictures: (crate::git::Picture, crate::git::Drawing) =
+                    (crate::browser::file_picture, crate::browser::file_drawing);
+                let data = crate::git::model(&call.project.path, path, None, pictures);
                 self.made(&call, about, &data)
                     .map(|_| ())
                     .map_err(|failure| failure.message().to_string())

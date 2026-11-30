@@ -1,18 +1,18 @@
 # Architecture
 
-llxterm is one crate: a library and the `llxterm` binary, which is the app. The app is the server:
+llxcode is one crate: a library and the `llxcode` binary, which is the app. The app is the server:
 it owns the window, the terminals, the board and the database, and serves one API on a unix socket.
-Everything else is a thin face of that API with nothing of its own: the CLI, `llxterm mcp`, and the
+Everything else is a thin face of that API with nothing of its own: the CLI, `llxcode mcp`, and the
 Claude Code plugin (which runs the CLI). The desk knows no model and no agent. This file maps the
 modules; `docs/architecture.md` is the architecture they follow (owners, the change feed, consumers,
 the store) and how to add to it.
 
 ```text
-llxterm window '<json>'   llxterm mcp   plugin hooks      the adapters (cli.rs, mcp.rs), via client.rs
+llxcode window '<json>'   llxcode mcp   plugin hooks      the adapters (cli.rs, mcp.rs), via client.rs
         \                  |              /
          JSON-RPC 2.0 lines over a unix socket (wire.rs); server/api.rs is every method, once
         v                  v             v
-Localix Terminal.app                  the server (server.rs): lock, socket, one thread per connection;
+Localix Code.app                  the server (server.rs): lock, socket, one thread per connection;
         |                     started by the first call through LaunchServices (bundle.rs)
         v
 desk/                         the window tool's actions over a project's tabs; the app's life
@@ -33,10 +33,10 @@ Public paths stay stable through re-exports; implementation modules stay private
 | Application flows | `desk/board_ops.rs` applies worker operations; `restore.rs` reopens ledger rows; `layout_moves.rs` mutates tab placement; `layout_drawn.rs` projects the kept layout into browser keys. |
 | Page reads and actions | `desk/web_read.rs` labels untrusted snapshots and slices UTF-16 text; `web_controls.rs` finds a control by its ref or its exact name and acts on it; `web_wait.rs` waits in the page for text; `web.rs` orchestrates a call. |
 | Native UI | `browser/host_commands.rs` is the event-loop protocol; `host_events.rs` handles native events; `host_dispatch.rs` carries out commands (a terminal view's, `host_dispatch_term.rs`, a link the person Command-clicked in one among them, opened where `term_links.rs` says: Settings › Terminal › Open links, or the person's answer to the window's dialog); `host_keys.rs`, `host_newtab.rs` and `host_panes.rs` (the Pane menu) adapt user actions. |
-| Deck and tabs | `deck_build.rs` constructs views; `deck_layout.rs` places them; `deck_panes.rs` lays a split tab's tree out and holds its dividers' views; `deck_drop.rs` works out what a carried tab's landing beside each pane and side lays out, and drags dividers; `deck_preview.rs` lays the window out as a carried tab's landing would while the tab stands there: the tab's own view where it would land and the panes beside it making room, the views themselves, each terminal keeping its grid until the drop, and nothing told to the layout. `glide.rs` (the geometry; `glide_macos.rs` plays it, `glide_other.rs` elsewhere moves nothing) draws each view a layout moved from where it stood to where it stands, by Core Animation springs added to the view's own layer and played by the system: the view is laid out once, with no timer and no frame callback of the app's. `motion.rs` holds the timings, the token sheet's. What a carried tab's pointer means is `carry.rs` (one state for the gesture, from the side's words) and `carry_zones.rs` (where it lands, from the panes as they lay, with a margin so the target never flips), carried out by the loop in `host_carry.rs`; `deck_keys.rs` is the keyboard on the panes (a way to a pane, a divider's step, even, whether the pane in use is zoomed, which pane takes the keys); `deck_render.rs` sends state as data. `tabs_transfer.rs` moves existing views and `tabs_layout.rs` sizes them. |
+| Deck and tabs | `deck_build.rs` constructs views; `deck_layout.rs` places them; `deck_panes.rs` lays a split tab's tree out and holds its dividers' views; `deck_drop.rs` works out what a carried tab's landing beside each pane and side lays out, and drags dividers; `deck_preview.rs` lays the window out as a carried tab's landing would while the tab stands there: the tab's own view where it would land and the panes beside it making room, the views themselves, each terminal keeping its grid until the drop, and nothing told to the layout. `glide.rs` (the geometry; `glide_macos.rs` plays it, `glide_other.rs` elsewhere moves nothing) draws each view a layout moved from where it stood to where it stands, by Core Animation springs added to the view's own layer and played by the system: the view is laid out once, with no timer and no frame callback of the app's. `motion.rs` holds the timings, the token sheet's. What a carried tab's pointer means is `carry.rs` (one state for the gesture, from the side's words) and `carry_zones.rs` (where it lands, from the panes as they lay, with a margin so the target never flips), carried out by the loop in `host_carry.rs`; `deck_side.rs` brings a place of the side to the person, the side opened first (its search, its Git view); `deck_keys.rs` is the keyboard on the panes (a way to a pane, a divider's step, even, whether the pane in use is zoomed, which pane takes the keys); `deck_render.rs` sends state as data. `tabs_transfer.rs` moves existing views and `tabs_layout.rs` sizes them. |
 | Terminal view | `browser/term_view.rs` draws a terminal from its `surface::Frame`; what every platform shares is beside it: `theme.rs` (a terminal's colours, light and dark: the text colour of the window's tokens in `frame.css`, and its own palette), `layout.rs` (a row as fills, runs of text pinned to columns and lines), `overlay.rs` (the cursor and its blinking, the line under a program that ended, the scrollbar), `boxes.rs` (box drawing and blocks as lines), `draw.rs` (a row, the cursor and the scrollbar as strokes of a platform's `Pen`), `painter.rs` (each row's picture kept by what it shows, `rows.rs`; a whole frame's picture, for an agent's `screenshot` and `tests/view_pixels.rs`; the platform's canvas is its `Backend`), `acts.rs` (what the person's keys, pointer, wheel, menu and the settings mean, the same on every platform), `spoken.rs` (each row's text kept by its id, and what VoiceOver is told of new output). On macOS: `macos/canvas.rs`, `fonts.rs` and `text.rs` (Core Text into a transparent, premultiplied bitmap; `tests/view_bench.rs` its speed), `macos/shot.rs`, and the view in the window: `macos/view.rs` (an NSView of its own, placed in its window by `place.rs` and taken out of it with all that calls it as its tab lets it go, a layer per row in view by the row's id, and the cursor's, an input method's, the ended line's and the scrollbar's over them; what it keeps, `state.rs`), `paint.rs` (sized from its pane by the window's layout alone, drawn on the session's change, nothing out of sight, and out of sight once seen its grid kept; the look from the settings, the system's accent, Increase Contrast and Reduce Transparency), `layers.rs` (the cursor's blinking a Core Animation animation, no timer of the app's), `hold.rs` (the grid kept while a divider of its split or its window's edge is held, the rows clipped to the pane and raised to keep the cursor's row in view, the grid told once as it is let go: held while the window's layout says a divider is (`Face::hold` from `deck_layout.rs`) or AppKit says the window is in a live resize, both asked anew each time, so no lost message can leave a grid held), `events.rs` (keys, focus, secure input), `pointer.rs` (selection, mouse reports, the wheel, its menu; a display link only while a selection is dragged past an edge), `links.rs` (the link under the pointer while ⌘ is held, and ⌘-click), `bar.rs` (the scrollbar's fade, pointing and drag), `ime.rs` (NSTextInputClient), `keymap.rs`, `access.rs` (NSAccessibility: a text area of the screen's lines for VoiceOver, new output read out), `ns.rs` (the AppKit messages it sends) and `probe.rs`, `probe_more.rs` (what display checks do to it, `Browser::term_probe`; a window's terminal views counted, `TermProbe::Views`). On Linux: `linux/canvas.rs`, `fonts.rs` and `text.rs` (Pango into a Cairo image surface, fonts through fontconfig), and the view: `linux/view.rs` (a GTK drawing area of its own in the window's box, shown as its tab is, destroyed with its handlers and its timeout as the tab lets it go; to AT-SPI a terminal by role and name, not yet its text; what it keeps, `state.rs`), `paint.rs` (the pictures laid over the solid ground in the draw signal), `events.rs` (keys through GTK's input method, focus), `keymap.rs` (GDK's hardware codes and modifiers), `pointer.rs` (selection, mouse reports, the wheel, its menu; a frame clock callback only while a selection is dragged past an edge), `hover.rs` (links under Super, the scrollbar), `blink.rs` (one timeout of half a period, only while the cursor blinks) and `probe.rs` (checks and the agent's picture). A panel's view is a page or this view (`browser/panel/face.rs`); on other systems `term_view/blank.rs` stands in. |
 | Platform and scripts | `browser/platform.rs` is the platform facade; `platform_views.rs` handles native view behavior; `webview_scripts.rs` waits for scripts across navigation. |
-| Terminal and storage | `terminal/session.rs` owns lifecycle; `terminal/room.rs` says how many terminals the machine has room for (its memory and open-file limit, docs/windows.md), which `desk/term/room.rs` holds the desk to, refusing one more rather than ending one that runs; `session/input.rs` (a call's text and keys made into bytes, and the screen as it was before them, which a later wait counts from), `output.rs`, `read.rs` and `wait.rs` own input, output, what is read of the screen, and waits (the reader's one deadline: while a program holds its frame back, its wait for output ends when the hold's second does, so the hold is let go of and the view told with nothing more written; there is none while no frame is held); `session/told.rs` tells whoever listens of the program's notes and of each command the shell ended (and whether the person's own keys typed it), and keeps one of theirs that ended unseen, and a bell its program rang unseen, until they type. `terminal/screen.rs` is a session's screen: the program's output through its filter (`screen/safe.rs`) into the terminal core, what a command left on put right when the shell says it ended, and while a program holds a frame back (synchronized output) the frame before, the one the view shows. `terminal/core.rs` is the terminal core: libghostty-vt, linked statically through its raw bindings (`ghostty-vt-sys`), behind one handle that is fed output, resized (the lines wrapped again) and read for the modes a program set, its history held to about 10,000 rows; `core/frames.rs` is a frame a program holds back (synchronized output): its bytes kept unwritten from its begin until it lets go, a begin or a release a read cut in two kept whole for the next, so the terminal holds the frame before for the view and agents alike, with nothing read or copied for them, and the frame written whole as it ends, or let go of after a second, on a resize or past 8 MiB (a query inside it is answered then); `core/text.rs` reads the rows in view as text and as text to look in by the core's own formatter, `core/effects.rs` what the core does on its own (its replies to a program's queries, its name for XTVERSION, its terminfo name, the `TERM` of `terminal.rs` its programs are given, and its size: the grid and the cell in pixels the view's last resize gave, zero before one), and `core/marks.rs` what a shell said of its commands (OSC 133: the last step, whether the cursor is at a prompt, and whether a cell is prompt, input or output); `core/render.rs` makes a view's frame from the core's render state (the first half of an update under the terminal's lock, the rest after; a change of the cursor, the colours or the modes alone is a frame too, as the library's dirt covers rows only, and the cursor's row always carries its cells); `core/cell.rs` reads each changed cell of it, a plain one from its raw value alone by the places `core/cell_bits.rs` reads once from the library's type manifest, `core/style.rs` reads a cell's look as the view's, `core/keys.rs` and `core/mouse.rs` encode keys (the keyboard protocol, Option as Alt per side, Shift+Enter a line feed until a program asks for the protocol), the pointer, focus reports and pastes as the program asked, `core/select.rs` selects by the core's gestures and copies, `core/find.rs` finds case folded for every script over the core's text, `core/links.rs` reads the link at a cell (one a program gave, OSC 8, or an http or https address in its logical line), `core/clip.rs` records a program's copy (OSC 52, plain text of at most a mebibyte; a read is never answered) and its bell for the window to decide on, `core/scroll.rs` scrolls the view, and `core/handles.rs` holds their encoders; these are the only files that name the crate (`tests/core_screens.rs` holds the core's last screen of each recorded session to the one kept). `session/surface.rs` is a session as its view draws and acts on it (`surface::Surface`); a frame a program holds back is drawn once it is in the core, whole. `session/record.rs` records a terminal's raw output and resizes as asciicast v2 when `LLXTERM_RECORD` names a folder (development only). `terminal/marks.rs` counts the prompts a shell says it shows and the commands it says it started and ended, `terminal/hooks.rs` has the person's zsh or bash say so, `terminal/notes.rs` keeps what a program asks to tell the person, for the Event Center, and `terminal/status.rs` what a program says of its state (OSC 7501: its grammar in `status/parse.rs`, its records, and in `status/lines.rs` the line each has for the person, kept in place until they type in the terminal), whose query `session/status.rs` answers through the terminal. `store.rs` manages connections; `store/schema.rs` contains unchanged, append-only SQL steps. |
+| Terminal and storage | `terminal/session.rs` owns lifecycle; `terminal/room.rs` says how many terminals the machine has room for (its memory and open-file limit, docs/windows.md), which `desk/term/room.rs` holds the desk to, refusing one more rather than ending one that runs; `session/input.rs` (a call's text and keys made into bytes, and the screen as it was before them, which a later wait counts from), `output.rs`, `read.rs` and `wait.rs` own input, output, what is read of the screen, and waits (the reader's one deadline: while a program holds its frame back, its wait for output ends when the hold's second does, so the hold is let go of and the view told with nothing more written; there is none while no frame is held); `session/told.rs` tells whoever listens of the program's notes and of each command the shell ended (and whether the person's own keys typed it), and keeps one of theirs that ended unseen, and a bell its program rang unseen, until they type. `terminal/screen.rs` is a session's screen: the program's output through its filter (`screen/safe.rs`) into the terminal core, what a command left on put right when the shell says it ended, and while a program holds a frame back (synchronized output) the frame before, the one the view shows. `terminal/core.rs` is the terminal core: libghostty-vt, linked statically through its raw bindings (`ghostty-vt-sys`), behind one handle that is fed output, resized (the lines wrapped again) and read for the modes a program set, its history held to about 10,000 rows; `core/frames.rs` is a frame a program holds back (synchronized output): its bytes kept unwritten from its begin until it lets go, a begin or a release a read cut in two kept whole for the next, so the terminal holds the frame before for the view and agents alike, with nothing read or copied for them, and the frame written whole as it ends, or let go of after a second, on a resize or past 8 MiB (a query inside it is answered then); `core/text.rs` reads the rows in view as text and as text to look in by the core's own formatter, and the last lines of history and screen a chat attaches (`Session::last_lines`), `core/effects.rs` what the core does on its own (its replies to a program's queries, its name for XTVERSION, its terminfo name, the `TERM` of `terminal.rs` its programs are given, and its size: the grid and the cell in pixels the view's last resize gave, zero before one), and `core/marks.rs` what a shell said of its commands (OSC 133: the last step, whether the cursor is at a prompt, and whether a cell is prompt, input or output); `core/render.rs` makes a view's frame from the core's render state (the first half of an update under the terminal's lock, the rest after; a change of the cursor, the colours or the modes alone is a frame too, as the library's dirt covers rows only, and the cursor's row always carries its cells); `core/cell.rs` reads each changed cell of it, a plain one from its raw value alone by the places `core/cell_bits.rs` reads once from the library's type manifest, `core/style.rs` reads a cell's look as the view's, `core/keys.rs` and `core/mouse.rs` encode keys (the keyboard protocol, Option as Alt per side, Shift+Enter a line feed until a program asks for the protocol), the pointer, focus reports and pastes as the program asked, `core/select.rs` selects by the core's gestures and copies, `core/find.rs` finds case folded for every script over the core's text, `core/links.rs` reads the link at a cell (one a program gave, OSC 8, or an http or https address in its logical line), `core/clip.rs` records a program's copy (OSC 52, plain text of at most a mebibyte; a read is never answered) and its bell for the window to decide on, `core/scroll.rs` scrolls the view, and `core/handles.rs` holds their encoders; these are the only files that name the crate (`tests/core_screens.rs` holds the core's last screen of each recorded session to the one kept). `session/surface.rs` is a session as its view draws and acts on it (`surface::Surface`); a frame a program holds back is drawn once it is in the core, whole. `session/record.rs` records a terminal's raw output and resizes as asciicast v2 when `LLXCODE_RECORD` names a folder (development only). `terminal/marks.rs` counts the prompts a shell says it shows and the commands it says it started and ended, `terminal/hooks.rs` has the person's zsh or bash say so, `terminal/notes.rs` keeps what a program asks to tell the person, for the Event Center, and `terminal/status.rs` what a program says of its state (OSC 7501: its grammar in `status/parse.rs`, its records, and in `status/lines.rs` the line each has for the person, kept in place until they type in the terminal), whose query `session/status.rs` answers through the terminal. `store.rs` manages connections; `store/schema.rs` contains unchanged, append-only SQL steps. |
 
 ### Rules the tests check
 
@@ -123,7 +123,7 @@ normal tests in CI.
   shown in a tab of the window's own (`host_settings.rs`, `settings.html`). Every shortcut
   (`shortcuts.rs`) is a click the strip already knows, fired by the app's hidden menu
   (`app_menu.rs`, macOS), so a key, a menu item and a button never do different things. The app
-  is a regular Mac app inside its bundle (`platform::dock`): Dock icon, menu bar (Localix Terminal, Edit,
+  is a regular Mac app inside its bundle (`platform::dock`): Dock icon, menu bar (Localix Code, Edit,
   and a menu for each group of shortcuts), and nothing it does for an agent activates it; only the
   person's own acts do (`appkit::activate`). What the person does to the app itself reaches the desk
   as `Heard`: `Quit` (⌘Q, the Dock's Quit and logging out, through `applicationShouldTerminate:`;
@@ -194,26 +194,42 @@ normal tests in CI.
   key window of the app in use, or it ran less than Settings → Terminal says): when not, the
   window tells the desk (`Heard::Unattended`), which keeps it in the session for the Event
   Center. A terminal starts with the caller's environment, but for the variables its integration names
-  its own in `LLXTERM_SCRUB` (the Claude Code plugin's launcher lists Claude Code's session
+  its own in `LLXCODE_SCRUB` (the Claude Code plugin's launcher lists Claude Code's session
   variables), so the core knows no agent's names. Over that environment a terminal is told what it is
-  (`terminal::Own`, set by `desk/term/env.rs`): `LLXTERM_PANE` (its key, `t3`),
-  `LLXTERM_PANE_PROJECT` (its project's folder), the folder of the app's command first on its
-  `PATH` (named `LLXTERM_BIN`, which the shell's files put first again after the person's
+  (`terminal::Own`, set by `desk/term/env.rs`): `LLXCODE_PANE` (its key, `t3`),
+  `LLXCODE_PANE_PROJECT` (its project's folder), the folder of the app's command first on its
+  `PATH` (named `LLXCODE_BIN`, which the shell's files put first again after the person's
   profile sets a `PATH`), and the variables the server hands the desk (`reach`). A call names
-  its terminal by `LLXTERM_PANE` in the environment it sends, else by its lineage, so a program
+  its terminal by `LLXCODE_PANE` in the environment it sends, else by its lineage, so a program
   in tmux, whose lineage is lost, is still known (`Desk::pane_named`).
 - **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
   heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,
-  no timer), the folders a person left open (`kept.rs`), one file as an editor holds it with a
+  no timer: the folders listened to, or every path of a whole subtree for the Git view), the folders a person left open (`kept.rs`), one file as an editor holds it with a
   stamp of what the disk held (`text.rs`), what was left unsaved (`drafts.rs`), and an entry
   made, named or moved without ever writing over another (`ops.rs`). They know nothing of the
   window. `desk/files.rs` reads and watches the trees in sight and tells the window only what
   is new, through the feed; `desk/files_ops.rs` does what the person asks of an entry and says
   in the tree what is refused; the side draws them (`browser/tree.rs`, `tree.js`,
   `host_tree.rs`).
-- **`git_diff.rs`, `git_diff/`** read a project-relative Git comparison through a bounded Git
-  subprocess and draw it as a read-only document kind. The desk opens it in the session, and
-  the page receives comparisons as data without access to the checkout.
+- **`git.rs`, `git/`** are a project's Git, knowing no window and no desk. Pure: the status read
+  into conflicts, staged and changes (`status.rs`), their line counts (`numstat.rs`), the newest
+  commits a snapshot keeps (`log.rs`), the state the
+  side is told (`state.rs`), an operation from a page's words checked against the last snapshot
+  and the commands it runs (`op.rs`), what is asked first (`asks.rs`), a failure in the person's
+  words (`failure.rs`), one change block as a patch of its own, applied only where the page saw
+  it (`hunk.rs`), and which changes on disk matter (`filter.rs`). Thin: Git on the login shell's
+  PATH within a deadline (`run.rs`, through `agents::run_fed`), a snapshot read (`read.rs`), a
+  file's comparison (`diff.rs`), what a chat attaches of the changes or a commit, cut at 200 KB
+  (`gather.rs`, the cut pure), an operation done (`act.rs`), and one worker per project
+  (`repo.rs`): operations in order, a read after each and as the disk changes (one at a time,
+  300 ms after the last change heard), each snapshot numbered and told to whoever holds the
+  project's `Repo`. The side holds it while its Git view is in sight (`desk/git_view.rs`, which
+  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open.
+- **`git_diff.rs`, `git_diff/`** are a file's comparison as a document kind, one tab per path
+  (`Kind::shows`), found by its role (`Kind::compares`) so the desk names no kind; it is told
+  the comparison again on each snapshot of its project, and sends what the person does in it
+  (a change block or the file staged, unstaged or reverted) to the project's worker. The page
+  receives comparisons as data without access to the checkout.
 - **`editor.rs`, `editor/`** are the editor's page: a vendored editor core and one script a
   language (`vendor/`, built by `scripts/editor` from pinned packages, each run by its SHA-384),
   with the page's own script. A page loads the core and the language of its file, never the
@@ -232,7 +248,7 @@ normal tests in CI.
   text out. Its arguments are checked against its schema (`args.rs`) before anything is done: a field
   it does not know, or one a tab does not take, is refused with what it takes. Its guide
   (`args/guide.rs`, a topic a file in `args/guide/`, and each kind's `About::guide`) is the one
-  text of how an agent uses it, printed a topic at a time (`llxterm guide [topic]`, or the tool's
+  text of how an agent uses it, printed a topic at a time (`llxcode guide [topic]`, or the tool's
   `guide` action through MCP; the `commands` topic is the short commands' table); the tool's
   description is built from it (the overview's lead and a line a topic), and the Claude Code
   plugin's skills are stubs whose calls a test finds in it. A page is acted on by
@@ -284,9 +300,10 @@ normal tests in CI.
   (`server/api.rs`, one table that the dispatch, `api/describe` and every adapter read: name, summary,
   params as JSON Schema, whether it is work): `window/call`, `window/said`, `window/end`,
   `window/present`, `comment/ack`, `permission/ask` (a coding agent's permission request from
-  one of the window's terminals, `llxterm hook permission`, held on its thread, `server/permit.rs`,
+  one of the window's terminals, `llxcode hook permission`, held on its thread, `server/permit.rs`,
   until the person answers it in the Event Center, or `undecided` once the program goes on, the
-  terminal goes or the connection drops: `desk/permits.rs`, by events, no timer),
+  terminal goes or the connection drops: `desk/permits.rs`, by events, no timer; held only when
+  the caller's process descends from the terminal it names, else `undecided` at once),
   `events/subscribe`, `events/unsubscribe`, `api/describe` (every
   method, the events, and the window tool's description and schema), `ping`, `app/status`,
   `app/quit`. Work runs on a thread of its own (answers come by id), a request with an
@@ -297,8 +314,8 @@ normal tests in CI.
   `board/changed`, `app/quitting`.
   `client.rs` and `client/link.rs` are the other end: `client::ask` is the one request every adapter
   makes, with the caller (`client/params.rs`: its project, from `--project DIR`,
-  `LLXTERM_PROJECT`, the repository around its folder, else the project of the terminal it runs
-  in (`LLXTERM_PANE_PROJECT`) when its folder is in that project's, else its folder; and its
+  `LLXCODE_PROJECT`, the repository around its folder, else the project of the terminal it runs
+  in (`LLXCODE_PANE_PROJECT`) when its folder is in that project's, else its folder; and its
   agent, `--as NAME`); when nothing listens it starts the
   server: the app through LaunchServices, in the
   background, when this program is the app's (`bundle.rs`), else this program as `serve`. The CLI,
@@ -307,28 +324,28 @@ normal tests in CI.
   the answers, `mcp/era.rs` tells a host that opens with `initialize` from one that names its
   revision in every request and words a result for each, `mcp/running.rs` holds the calls being
   worked, so one the agent cancels is not answered and one it follows hears that it still runs)
-  are its clients; `llxterm window --board` reads a project's board from its
+  are its clients; `llxcode window --board` reads a project's board from its
   file and starts nothing. The followers (`follow.rs`: `--said --follow`, and `--watch`,
   `follow/watch.rs`, the Claude Code plugin's one source of what its line above the prompt
   shows) are subscriptions that never start the app: one waits for the app's socket through the
   files' watch of its folder, and ends as its parent does (`follow/wake.rs`: kqueue's
   `NOTE_EXIT`, a pidfd), looking now and then only where the system cannot say.
-- **`short.rs`, `short/`** are the short commands (`llxterm click e12 + wait Saved`): one table
+- **`short.rs`, `short/`** are the short commands (`llxcode click e12 + wait Saved`): one table
   of verbs, each one `window` action, which builds a step's JSON (`build.rs`) and is printed as
   `--help`, as the guide's `commands` topic and in every usage error; `words.rs` cuts a command
   line into steps at each lone `+` and splits a step written as a string as a shell does, with
   no substitution. It uses nothing of the crate: the CLI sends what it builds (`cli/verbs.rs`, a
   `steps` call, exit 1 when a step missed), and the desk reads a step given as a string through
   it (`desk/steps.rs`), so MCP's `steps` and the command line are one grammar.
-- **`cli/app.rs`** is the program opened as the app (Localix Terminal.app from the Finder or the Dock;
-  `llxterm open` with nothing or a folder elsewhere; with anything else it opens a page, a short command): it is the server with its window brought to the person at once. On macOS `llxterm open` asks the system to open the bundle, as the
-  Dock does, and returns once it has (`cli/app.rs`); the app is not that terminal's. `llxterm
+- **`cli/app.rs`** is the program opened as the app (Localix Code.app from the Finder or the Dock;
+  `llxcode open` with nothing or a folder elsewhere; with anything else it opens a page, a short command): it is the server with its window brought to the person at once. On macOS `llxcode open` asks the system to open the bundle, as the
+  Dock does, and returns once it has (`cli/app.rs`); the app is not that terminal's. `llxcode
   open DIR` brings the window on that folder as a project
   (`window/present` with `go`). `scripts/bundle-macos.sh` builds the bundle (Info.plist, icon and
   entitlements in `packaging/macos`, the Claude Code plugin in `Contents/Resources/claude-code`);
   `scripts/dmg.sh` makes the release files from it, the disk image and the zip (notarized with
   `--notarize`, as the release workflow does). The app is for Apple Silicon only.
-  `packaging/homebrew/llxterm.rb` is the cask a tap takes, filled in per release.
+  `packaging/homebrew/llxcode.rb` is the cask a tap takes, filled in per release.
 - **`kind.rs`** is the port of a kind of tab that draws itself: a page of its own in a panel,
   painted by frames, acted on by `window` calls and by what the person does in its page. A kind
   says all the window and the desk need of it in one description (`About`: its name, the letter
@@ -337,13 +354,41 @@ normal tests in CI.
   starts, and the guide reads what each says of itself without opening it; the strip, the "+"
   menu, the shortcut table, the tool's schema, the ledger (`Kind::Made`) and `desk/made.rs`
   (a project's one tab of each kind: its key, its pane, its panel, a thread for what its page
-  posts) read that list and name no kind. A new kind is a module that implements `Kind` and one
-  line in the list.
+  posts) read that list and name no kind. A kind hears its tab closed (`Kind::closed`), and
+  says whether its tab is a session's companion (`Kind::companion`: the chat, on the right of
+  the centre stack), which the desk's work sessions and the window's layout read instead of a
+  name. A new kind is a module that implements `Kind` and one line in the list.
 - **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`), with a React WebView built from
   `scripts/ui/chat`. `rpc.js` pairs requests with responses; `session.js` owns the session
   snapshot; `transcript.js` coalesces streaming entries. React draws the keyed transcript,
   composer and panels. `entry.jsx` alone uses the native page kit. Each tab has its own
-  `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line.
+  `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line,
+  checked once and passed as written. A reader thread reads bytes (what is no text is replaced,
+  a line past 16 MiB dropped) and hands every message one read brought to the page in one
+  call; a writer thread takes the page's messages from a bounded queue, so no sender waits on
+  localixd. Which localixd a link starts is the updater's (`update::Daemon`), asked as each
+  link starts on the link's own thread; while it installs one the page is told `installing`,
+  and a failure is `failed` with `missing`, the reason and the command for a terminal. The child ends as its output ends, as its tab loads again (a new link takes its
+  place) and as its tab closes. Links are numbered as they begin and every frame names its
+  link, so the page drops what an ended one says late.
+  The page's own asks, a JSON object with an `llx` field, are the window's and never reach
+  localixd (`acp/asks.rs`): `open` (a file at its line and column, a folder in the side's
+  Files view, through `kind::Tab::open_at`), `exists` (which paths an answer names are on
+  the disk, read on a thread of its own), `context` (what a source the person attached holds
+  as the message goes, `kind::Tab::gather` on a thread of its own: the project's changes or
+  a commit through `git/gather.rs`, the session's terminal's last lines) and `show` (what a
+  source's chip leads to, `kind::Tab::show`: the side's Git view through the strip's
+  `side git` click, `deck_side.rs`, or the session's terminal). The sources are
+  `kind::Source` (`kind/sources.rs`). After `begun` the tab says it is ready
+  (`kind::Tab::ready`), and the desk tells it, through `Kind::told`, what a session's
+  companion shows beside its conversation: the pictures of files (`browser/file_icons.rs`'s
+  one table), the file in sight in its session with what the editor's page says is selected
+  in it, the sources it can attach (the project's uncommitted count and newest commits, the
+  session's terminal by its title: `desk/chat_sources.rs`), and files let go over its page (a
+  Files entry, or the Finder's through the panel's drop handler). `desk/chat_context.rs`
+  keeps each chat told as these change: a consumer of the feed for the layout and the
+  ledger's titles, the file's tab for its selection, the project's Git worker for its
+  snapshots; no timer. `desk/made_tab.rs` is a kind's tab as the kind sees it.
   Rust embeds the generated bundle by its CSP hash, with no network or Bun at runtime.
 - **`scripts/ui/shells/`** generates the initial markup for the app's remaining WebViews.
   Strip, Settings, and Store mount React components where those components own the DOM;
@@ -383,7 +428,20 @@ normal tests in CI.
   then swaps it with the app in place (the old one moved aside, back if the swap fails);
   `place.rs` says where the app is and starts it again once this process ended. Only an app
   installed from a release is replaced. The restart itself is the desk's (`lifecycle.rs`), as a
-  quit is: it asks first when programs run.
+  quit is: it asks first when programs run. `localixd.rs` (`Daemon`) is the one owner of which
+  localixd the chats use: `localixd/find.rs` looks for it (`LLXCODE_LOCALIXD`, the login shell's
+  PATH, `~/.local/bin`, the newest `~/.localixd/bin/localixd-<version>`; a copy older than the
+  one the chat needs passed over, its `--version` read once per file and modification time),
+  and `localixd/fetched.rs` installs a release as localixd's own install.sh does (the checksums'
+  SSH signature held to the release key by the system's `ssh-keygen`, the executable to its
+  checksum, `--version` run, moved whole into `~/.localixd/bin`, one copy before kept), with
+  this module's fetch and checksum. It installs when a chat finds none (one install at a time,
+  shared), and the app's check (`check_now`, at its moments and under its setting) brings a
+  copy in `~/.localixd/bin` up to date; a copy elsewhere is the person's and never changed.
+- **`account.rs`** is the person's account as the system keeps it: the shell they log in with,
+  from `SHELL` when the app was given one, else from the user database. A terminal and the login
+  shell `agents` asks both open this one, so an app started with a bare environment (the Finder,
+  `serve` under `env -i`) still opens the person's own shell.
 - **`agents.rs`, `agents/`** are what the app knows of the person's own setup for their coding
   agents, which the Store installs into on the person's yes and the window looks for agents by:
   their login shell's PATH and the variables that move an agent's folder, a program of theirs
@@ -413,7 +471,7 @@ normal tests in CI.
   question is the system's alert (`appkit/sheet.rs`).
 - **`reach.rs`, `reach/`** are how what runs in the app's terminals reaches the app, through
   their environment alone: nothing is written into an agent's settings or the person's home.
-  `command_dir` is the folder whose `llxterm` is this program (the bundle's
+  `command_dir` is the folder whose `llxcode` is this program (the bundle's
   `Contents/Resources/bin`, one link to the program; a build's own folder). `variables` are
   each agent's own way to add a layer to its settings without replacing the person's, read
   anew for each terminal: Claude Code's `CLAUDE_CODE_PLUGIN_DIRS` names the app's copy of its
@@ -424,19 +482,21 @@ normal tests in CI.
   ranked and combined as Claude Code does); OpenCode's `OPENCODE_CONFIG` names a file of the
   app's that declares the MCP server by its bare command (`layers.rs`), a variable the person
   set left as it is. Codex, Gemini CLI (whose system settings and defaults variables take only
-  a file root owns), GitHub Copilot CLI and Hermes have no such variable: they find `llxterm`
+  a file root owns), GitHub Copilot CLI and Hermes have no such variable: they find `llxcode`
   on the `PATH`. The server hands
   both to the desk as it starts (`Desk::tell_terminals`), so the desk names no agent.
 - **`paths.rs`** is where the server lives: its lock and socket at one fixed place per user
-  (`llxterm-<uid>` in the user's temporary directory), its files in the home (`LLXTERM_HOME`, which
+  (`llxcode-<uid>` in the user's temporary directory), its files in the home (`LLXCODE_HOME`, which
   moves nothing else). A test build (feature `test-server`, turned on only by the crate's own dev-dependency)
-  takes the place from `LLXTERM_TEST_DIR` and never opens a window; `harness.rs` is its test support.
-- **`cli/former.rs`, `paths/former.rs`, `bundle.rs`** carry LLX Desk 0.1.6 over, first in a run and
-  before anything opens the database or the settings: on macOS an `LLX Desk.app` is renamed
-  `Localix Terminal.app` and opened again from there; an LLX Desk that still serves is stopped
-  when the app starts; its data folder, database and settings are renamed this app's, all of a
-  move or none of it, and logged. `LLX_DESK_DATA` and `LLX_DESK_HOME` are read where the new
-  variables are not set. All of it goes with release.yml's bridge archives.
+  takes the place from `LLXCODE_TEST_DIR` and never opens a window; `harness.rs` is its test support.
+- **`cli/former.rs`, `paths/former.rs`, `bundle.rs`** carry the former apps over (`FORMERS`:
+  Localix Terminal, then LLX Desk 0.1.6), first in a run and before anything opens the database
+  or the settings: on macOS a `Localix Terminal.app` or an `LLX Desk.app` is renamed
+  `Localix Code.app` and opened again from there; a former app that still serves is stopped
+  when the app starts; its data folder, database and settings (`llxterm`, `llx-desk`) are
+  renamed this app's (`llxcode`), all of a move or none of it, and logged. `LLX_DESK_DATA` and
+  `LLX_DESK_HOME` are read where the new variables are not set. All of it goes with release.yml's
+  bridge archives.
 
 ## Rules
 
@@ -453,5 +513,5 @@ normal tests in CI.
   adapter holds no list of its own.
 - Every file opens with a `//!` that says what it is, and holds at most 300 lines of working code.
 - Unit tests sit beside the code (`x.rs` ends with `#[path = "x_tests.rs"] mod tests;`). Tests that
-  open a real window run only with `LLXTERM_DISPLAY_TESTS=1`; `tests/server.rs` drives the binary
+  open a real window run only with `LLXCODE_DISPLAY_TESTS=1`; `tests/server.rs` drives the binary
   against an app of its own with no window (a test build, in a directory of the test's own).

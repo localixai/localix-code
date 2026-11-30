@@ -13,7 +13,7 @@ mod managed;
 
 use std::path::{Path, PathBuf};
 
-/// The folder whose `llxterm` is this program: the bundle's `Contents/Resources/bin` (one link
+/// The folder whose `llxcode` is this program: the bundle's `Contents/Resources/bin` (one link
 /// to the program, so nothing else of the bundle is on the PATH), else the program's own folder
 /// (a build).
 pub fn command_dir() -> Option<PathBuf> {

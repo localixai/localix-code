@@ -323,7 +323,7 @@ mod clicks;
 #[path = "host_dialog.rs"]
 mod dialogs;
 #[path = "host_git.rs"]
-pub(super) mod git;
+mod git;
 #[path = "host_offer.rs"]
 mod offer_bar;
 #[path = "host_project.rs"]

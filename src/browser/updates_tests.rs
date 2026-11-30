@@ -1,7 +1,7 @@
 //! Tests of `browser::updates`: what the person reads of each stage of an update.
 
 use super::*;
-use crate::update::{Release, Version};
+use crate::update::{DaemonTold, Found, Origin, Release, Version};
 
 fn release() -> Release {
     Release {
@@ -17,6 +17,7 @@ fn told(stage: Stage) -> Told {
         stage,
         checked: None,
         unable: None,
+        localixd: None,
     }
 }
 
@@ -25,7 +26,7 @@ const NOW: u64 = 1_800_000_000;
 #[test]
 fn the_row_names_the_build_and_says_how_far_an_update_is() {
     let idle = row(&told(Stage::Idle), NOW);
-    assert_eq!(idle.title, "Localix Terminal 0.1.5");
+    assert_eq!(idle.title, "Localix Code 0.1.5");
     assert_eq!(
         (idle.says.as_str(), idle.button),
         ("Not checked yet.", Some("Check Now"))
@@ -136,7 +137,7 @@ fn only_an_update_that_is_ready_is_offered_under_its_version() {
         offer(&ready),
         Some((
             "update:0.2.0".into(),
-            "Localix Terminal 0.2.0 is ready to install.".into()
+            "Localix Code 0.2.0 is ready to install.".into()
         ))
     );
     let fetching = Stage::Fetching {
@@ -154,7 +155,7 @@ fn only_an_update_that_is_ready_is_offered_under_its_version() {
     }
     assert_eq!(
         notes("0.2.0"),
-        "https://github.com/localixai/localix-terminal/releases/tag/v0.2.0"
+        "https://github.com/localixai/localix-code/releases/tag/v0.2.0"
     );
 }
 
@@ -171,6 +172,7 @@ fn an_update_that_is_ready_is_announced_with_both_versions_and_what_is_new() {
         },
         checked: None,
         unable: None,
+        localixd: None,
     };
     let (offered, dialog) = announcement(&told).expect("an announcement");
     assert_eq!(offered, "update:0.2.0", "Later puts this offer off");
@@ -195,5 +197,47 @@ fn an_update_that_is_ready_is_announced_with_both_versions_and_what_is_new() {
     assert!(
         announcement(&idle).is_none(),
         "nothing ready: nothing announced"
+    );
+}
+
+#[test]
+fn the_row_says_which_localixd_the_chats_use_and_a_failed_update_of_it() {
+    assert_eq!(row(&told(Stage::Idle), NOW).localixd, None);
+    let used = |version, from| Found {
+        program: "/somewhere/localixd".into(),
+        version,
+        from,
+    };
+    let with = |used: Option<Found>, failed: Option<&str>| {
+        let mut told = told(Stage::Idle);
+        told.localixd = Some(DaemonTold {
+            used,
+            failed: failed.map(String::from),
+        });
+        row(&told, NOW)
+    };
+    let kept = with(Some(used(Some(Version(0, 1, 0)), Origin::Kept)), None);
+    assert_eq!(
+        (kept.localixd.as_deref(), kept.localixd_failed),
+        (
+            Some("localixd 0.1.0, kept up to date by Localix Code."),
+            false
+        )
+    );
+    let own = with(Some(used(None, Origin::Named)), None);
+    assert_eq!(
+        own.localixd.as_deref(),
+        Some("localixd, from LLXCODE_LOCALIXD.")
+    );
+    let failed = with(
+        Some(used(Some(Version(0, 1, 0)), Origin::Path)),
+        Some("localixd 0.1.1 could not be installed: no network"),
+    );
+    assert_eq!(
+        (failed.localixd.as_deref(), failed.localixd_failed),
+        (
+            Some("localixd 0.1.1 could not be installed: no network"),
+            true
+        )
     );
 }

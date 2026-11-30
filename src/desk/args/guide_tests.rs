@@ -18,7 +18,7 @@ const TOPICS: [&str; 8] = [
     "person",
 ];
 
-/// Every topic's text, as `llxterm guide <topic>` prints it.
+/// Every topic's text, as `llxcode guide <topic>` prints it.
 fn whole() -> String {
     TOPICS
         .iter()
@@ -27,7 +27,7 @@ fn whole() -> String {
         .join("\n")
 }
 
-/// The calls a text shows, `llxterm window '{…}'`, each from the command to its closing quote.
+/// The calls a text shows, `llxcode window '{…}'`, each from the command to its closing quote.
 fn calls(text: &str) -> Vec<String> {
     (text.split(COMMAND).skip(1))
         .filter(|after| after.starts_with('{'))
@@ -36,14 +36,14 @@ fn calls(text: &str) -> Vec<String> {
         .collect()
 }
 
-const COMMAND: &str = "llxterm window '";
+const COMMAND: &str = "llxcode window '";
 
 /// The short commands a text shows in its examples: each line of a `sh` block that runs a verb
-/// of the table, as the words after `llxterm`.
+/// of the table, as the words after `llxcode`.
 fn short_calls(text: &str) -> Vec<(String, Vec<String>)> {
     let fenced = text.split("```").skip(1).step_by(2);
     (fenced.flat_map(str::lines).map(str::trim))
-        .filter_map(|line| Some((line, line.strip_prefix("llxterm ")?)))
+        .filter_map(|line| Some((line, line.strip_prefix("llxcode ")?)))
         .filter(|(_, rest)| {
             let verb = rest.split_whitespace().next().unwrap_or_default();
             crate::short::VERBS.iter().any(|known| known.name() == verb)
@@ -130,7 +130,7 @@ fn the_description_is_the_overviews_lead_and_a_line_a_topic() {
         let line = format!("- {topic}: {}", first.lines().next().unwrap_or_default());
         assert!(said.contains(&line), "{said}\nhas no {line}");
     }
-    assert!(said.contains("llxterm guide <topic>"), "{said}");
+    assert!(said.contains("llxcode guide <topic>"), "{said}");
     // It is the short form: the rest is a topic away.
     assert!(said.len() <= 2560, "{} bytes", said.len());
 }
@@ -143,7 +143,7 @@ fn the_plugins_skills_are_stubs_of_the_guide() {
         let stub = body(&file);
         assert!(stub.len() <= 1024, "{skill}: {} bytes", stub.len());
         assert!(
-            file.contains("Bash(llxterm guide:*)"),
+            file.contains("Bash(llxcode guide:*)"),
             "{skill} may not run the guide"
         );
         let shown = calls(stub);
@@ -160,7 +160,7 @@ fn the_plugins_skills_are_stubs_of_the_guide() {
             assert!(text.contains(&line), "{skill}: the guide has no {line}");
         }
         // Each topic a stub sends to is one the guide has.
-        for after in stub.split("llxterm guide ").skip(1) {
+        for after in stub.split("llxcode guide ").skip(1) {
             let topic: String = after.chars().take_while(char::is_ascii_lowercase).collect();
             assert!(
                 TOPICS.contains(&topic.as_str()),
@@ -181,15 +181,15 @@ fn the_window_skill_may_run_each_short_command_and_nothing_else_of_the_app() {
         .find_map(|line| line.strip_prefix("allowed-tools: "))
         .unwrap_or_default();
     for verb in &crate::short::VERBS {
-        let rule = format!("Bash(llxterm {}:*)", verb.name());
+        let rule = format!("Bash(llxcode {}:*)", verb.name());
         assert!(
             allowed.contains(&rule),
             "the window skill may not run {rule}"
         );
     }
     // The whole command would also let a skill quit the app or forget a secret.
-    assert!(!allowed.contains("Bash(llxterm:*)"), "{allowed}");
+    assert!(!allowed.contains("Bash(llxcode:*)"), "{allowed}");
     for never in ["quit", "secret"] {
-        assert!(!allowed.contains(&format!("llxterm {never}")), "{allowed}");
+        assert!(!allowed.contains(&format!("llxcode {never}")), "{allowed}");
     }
 }

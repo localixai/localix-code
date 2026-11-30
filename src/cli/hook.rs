@@ -1,4 +1,4 @@
-//! `llxterm hook permission`: Claude Code's `PermissionRequest` hook, which the plugin runs while
+//! `llxcode hook permission`: Claude Code's `PermissionRequest` hook, which the plugin runs while
 //! the agent's own dialog is open in the terminal. It hands the request to the app
 //! (`permission/ask`), which holds it in the Event Center until the person answers there or it is
 //! settled another way, and prints the person's decision as the hook's output. It never starts
@@ -19,7 +19,7 @@ use crate::out::say;
 const MOST: u64 = 1 << 20;
 
 /// What the agent is told when the person says no.
-const DENIED: &str = "The person denied this in Localix Terminal's Event Center.";
+const DENIED: &str = "The person denied this in Localix Code's Event Center.";
 
 /// Tools whose permission carries an answer of its own (a question's choices, a plan's approval):
 /// a bare allow would answer nothing, so the terminal's dialog takes them.
@@ -28,9 +28,9 @@ const ANSWERED_THERE: &[&str] = &["AskUserQuestion", "ExitPlanMode"];
 /// `hook permission`: the decision printed, or `{}`; always 0 but for a wrong command line.
 pub(super) fn run(args: &[String]) -> u8 {
     if !matches!(args, [what] if what == "permission") {
-        return usage("hook takes one event: `llxterm hook permission`");
+        return usage("hook takes one event: `llxcode hook permission`");
     }
-    let pane = std::env::var("LLXTERM_PANE").ok();
+    let pane = std::env::var("LLXCODE_PANE").ok();
     let mut input = String::new();
     // Read only in a terminal of the app's: elsewhere nothing is asked, and nothing waits.
     if pane.as_deref().is_some_and(|pane| !pane.is_empty()) {

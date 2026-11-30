@@ -125,7 +125,7 @@ fn a_program_asking_for_the_cursor_is_answered_with_no_view() {
 fn a_program_asking_which_terminal_it_is_in_is_told_with_no_view() {
     // XTVERSION: the reply is a device control string; its escapes are shown as `E` here.
     let version = env!("CARGO_PKG_VERSION");
-    let reply = format!("EP>|llxterm {version}E\\");
+    let reply = format!("EP>|llxcode {version}E\\");
     let session = start(&format!(
         r#"sh -c 'stty raw -echo; printf "\033[>q"; dd bs=1 count={} 2>/dev/null | tr "\033" E; printf "|end"; sleep 20'"#,
         reply.len()

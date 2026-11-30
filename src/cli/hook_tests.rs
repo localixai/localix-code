@@ -73,7 +73,7 @@ fn allow_always_and_deny_are_the_hooks_decisions() {
     );
     assert_eq!(
         *decision(&answered("deny").0),
-        json!({"behavior": "deny", "message": "The person denied this in Localix Terminal's Event Center."})
+        json!({"behavior": "deny", "message": "The person denied this in Localix Code's Event Center."})
     );
 }
 

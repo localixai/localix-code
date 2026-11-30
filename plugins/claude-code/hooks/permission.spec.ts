@@ -16,26 +16,26 @@ function permission(vars: Record<string, string>, input = '{"tool_name":"Bash"}'
   return { stdout: ran.stdout.toString(), exitCode: ran.exitCode }
 }
 
-/** A folder holding a stand-in `llxterm` whose body is `script`. */
+/** A folder holding a stand-in `llxcode` whose body is `script`. */
 function app(script: string) {
-  const bin = mkdtempSync(join(tmpdir(), 'llxterm-hook-'))
-  writeFileSync(join(bin, 'llxterm'), `#!/bin/sh\n${script}\n`)
-  chmodSync(join(bin, 'llxterm'), 0o755)
+  const bin = mkdtempSync(join(tmpdir(), 'llxcode-hook-'))
+  writeFileSync(join(bin, 'llxcode'), `#!/bin/sh\n${script}\n`)
+  chmodSync(join(bin, 'llxcode'), 0o755)
   return bin
 }
 
 test('outside a terminal of the app the hook decides nothing', () => {
   expect(permission({})).toEqual({ stdout: '{}\n', exitCode: 0 })
   // A folder without the program, or with one that cannot run, is the same.
-  const bin = mkdtempSync(join(tmpdir(), 'llxterm-hook-'))
-  expect(permission({ LLXTERM_BIN: bin })).toEqual({ stdout: '{}\n', exitCode: 0 })
-  writeFileSync(join(bin, 'llxterm'), 'not a program')
-  expect(permission({ LLXTERM_BIN: bin })).toEqual({ stdout: '{}\n', exitCode: 0 })
+  const bin = mkdtempSync(join(tmpdir(), 'llxcode-hook-'))
+  expect(permission({ LLXCODE_BIN: bin })).toEqual({ stdout: '{}\n', exitCode: 0 })
+  writeFileSync(join(bin, 'llxcode'), 'not a program')
+  expect(permission({ LLXCODE_BIN: bin })).toEqual({ stdout: '{}\n', exitCode: 0 })
 })
 
 test("in a terminal of the app its program is handed the request and its answer is the hook's", () => {
   const bin = app('printf \'%s|\' "$@"; cat')
-  expect(permission({ LLXTERM_BIN: bin }, '{"tool_name":"Edit"}')).toEqual({
+  expect(permission({ LLXCODE_BIN: bin }, '{"tool_name":"Edit"}')).toEqual({
     stdout: 'hook|permission|{"tool_name":"Edit"}',
     exitCode: 0,
   })
@@ -44,7 +44,7 @@ test("in a terminal of the app its program is handed the request and its answer 
 test('an app that fails or is too old for the hook never denies the call by its exit code', () => {
   // An older app answers an unknown command with 3; 2 would be a refusal to Claude Code.
   for (const code of [2, 3]) {
-    expect(permission({ LLXTERM_BIN: app(`echo "no command" >&2; exit ${code}`) })).toEqual({ stdout: '', exitCode: 0 })
+    expect(permission({ LLXCODE_BIN: app(`echo "no command" >&2; exit ${code}`) })).toEqual({ stdout: '', exitCode: 0 })
   }
 })
 

@@ -23,13 +23,13 @@ struct Told {
 static TOLD: OnceLock<Told> = OnceLock::new();
 
 /// Which terminal a program runs in (`t3`), and the folder of that terminal's project. Not
-/// `LLXTERM_PROJECT`, which names a caller's project whatever its folder: an agent that goes
+/// `LLXCODE_PROJECT`, which names a caller's project whatever its folder: an agent that goes
 /// into another repository calls as that one.
-const PANE: &str = "LLXTERM_PANE";
-const PANE_PROJECT: &str = "LLXTERM_PANE_PROJECT";
+const PANE: &str = "LLXCODE_PANE";
+const PANE_PROJECT: &str = "LLXCODE_PANE_PROJECT";
 /// The terminal reads what a program says of its state (OSC 7501): an agent's integration that
 /// would say the same in words of its own leaves it to the terminal.
-const PROGRAM_STATUS: &str = "LLXTERM_PROGRAM_STATUS";
+const PROGRAM_STATUS: &str = "LLXCODE_PROGRAM_STATUS";
 
 impl Desk {
     /// The terminals to come get the app's command from `bin` first on their `PATH`, and what

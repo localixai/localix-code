@@ -9,9 +9,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxterm::browser::{Browser, TermAnswer, TermProbe, TermSeen};
-use llxterm::surface::Surface;
-use llxterm::terminal::Session;
+use llxcode::browser::{Browser, TermAnswer, TermProbe, TermSeen};
+use llxcode::surface::Surface;
+use llxcode::terminal::Session;
 
 #[cfg(target_os = "macos")]
 /// The panel's id: apart from the desk's terminals, which count from 1.
@@ -130,7 +130,7 @@ fn last(session: &Session, want: &[&str]) -> Vec<String> {
 
 #[cfg(target_os = "macos")]
 pub(crate) fn scenario(browser: &Browser) {
-    use llxterm::surface::OptionMeta;
+    use llxcode::surface::OptionMeta;
 
     // Each byte the program reads, in hex on a line of its own; nothing echoed. A key typed
     // before `stty` runs is echoed by the terminal's own line discipline, and the program's hex

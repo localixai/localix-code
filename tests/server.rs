@@ -3,10 +3,10 @@
 
 use std::path::Path;
 
-use llxterm::harness::Home;
+use llxcode::harness::Home;
 
 fn home(name: &str) -> Home {
-    Home::new(env!("CARGO_BIN_EXE_llxterm"), name)
+    Home::new(env!("CARGO_BIN_EXE_llxcode"), name)
 }
 
 #[test]
@@ -14,7 +14,7 @@ fn help_and_the_tool_description_need_no_server() {
     let home = home("help");
     let tmp = Path::new("/tmp");
     let help = home.run(tmp, &[]);
-    assert!(String::from_utf8_lossy(&help.stdout).contains("llxterm window"));
+    assert!(String::from_utf8_lossy(&help.stdout).contains("llxcode window"));
     let describe = home.run(tmp, &["window"]);
     let text = String::from_utf8_lossy(&describe.stdout);
     assert!(
@@ -48,10 +48,10 @@ fn a_terminal_has_the_apps_command_and_says_which_terminal_and_project_it_is() {
     let project = home.dir().join("shop");
     std::fs::create_dir_all(project.join(".git")).unwrap();
     // The terminal's PATH has this build's program first.
-    let command = r#"printf 'is=%s:%s:%s.' "$LLXTERM_PANE" "$LLXTERM_PANE_PROJECT" "$(command -v llxterm)"; sleep 20"#;
+    let command = r#"printf 'is=%s:%s:%s.' "$LLXCODE_PANE" "$LLXCODE_PANE_PROJECT" "$(command -v llxcode)"; sleep 20"#;
     let open = serde_json::json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "."});
     let (ok, text) = home.window(&project, &open.to_string());
-    let program = std::fs::canonicalize(env!("CARGO_BIN_EXE_llxterm")).unwrap();
+    let program = std::fs::canonicalize(env!("CARGO_BIN_EXE_llxcode")).unwrap();
     let project = std::fs::canonicalize(&project).unwrap();
     assert!(ok, "{text}");
     let said: String = text.split_whitespace().collect();
@@ -67,7 +67,7 @@ fn the_board_in_brief_is_read_from_its_file_with_no_server() {
     let empty = home.run(&project, &["window", "--board"]);
     assert!(empty.status.success() && empty.stdout.is_empty());
 
-    let mut board = llxterm::board::Board::default();
+    let mut board = llxcode::board::Board::default();
     board
         .add(
             "Cart button",
@@ -223,7 +223,7 @@ fn the_home_places_files_only_and_the_socket_stays_where_every_client_finds_it()
         std::path::PathBuf::from(format!("/tmp/ldk-{}-files-elsewhere", std::process::id()));
     std::fs::create_dir_all(&other).unwrap();
     let mut call = home.command(Path::new("/tmp"), &["window", r#"{"action":"list"}"#]);
-    let out = Home::finish(call.env("LLXTERM_HOME", &other));
+    let out = Home::finish(call.env("LLXCODE_HOME", &other));
     assert!(out.status.success(), "{out:?}");
     assert!(home.socket().exists(), "the socket moved with the home");
     assert!(!other.join("desk.sock").exists());
@@ -238,8 +238,8 @@ fn a_test_build_without_its_directory_reaches_nothing() {
     let home = home("unset");
     let mut call = home.command(Path::new("/tmp"), &["window", r#"{"action":"list"}"#]);
     let out = Home::finish(
-        call.env_remove("LLXTERM_TEST_DIR")
-            .env_remove("LLXTERM_HOME"),
+        call.env_remove("LLXCODE_TEST_DIR")
+            .env_remove("LLXCODE_HOME"),
     );
     assert_eq!(out.status.code(), Some(3), "{out:?}");
     assert!(!Path::new("/nonexistent").exists());
@@ -249,10 +249,10 @@ fn a_test_build_without_its_directory_reaches_nothing() {
 fn a_server_of_another_build_is_reached_and_a_second_serve_starts_nothing() {
     let home = home("builds");
     let tmp = Path::new("/tmp");
-    home.start(&[("LLXTERM_BUILD", "build-a")]);
+    home.start(&[("LLXCODE_BUILD", "build-a")]);
     let pid = home.pid().unwrap();
     let mut again = home.command(tmp, &["serve"]);
-    let again = Home::finish(again.env("LLXTERM_BUILD", "build-b"));
+    let again = Home::finish(again.env("LLXCODE_BUILD", "build-b"));
     assert_eq!(again.status.code(), Some(0));
     assert!(
         again.stdout.is_empty() && again.stderr.is_empty(),
@@ -320,7 +320,7 @@ fn status_says_when_the_app_is_not_running_and_quit_is_answered_before_it_ends()
     let none = home.run(tmp, &["status"]);
     let said =
         String::from_utf8_lossy(&none.stdout).to_string() + &String::from_utf8_lossy(&none.stderr);
-    assert!(said.contains("Localix Terminal is not running"), "{said}");
+    assert!(said.contains("Localix Code is not running"), "{said}");
     // Exit 3: a script tells "not running" from an answer.
     assert_eq!(none.status.code(), Some(3));
     // Nothing to quit is done.
@@ -488,7 +488,7 @@ fn watch_prints_the_state_then_each_change_and_waits_for_an_app_that_is_gone() {
     };
     let state = next("of the app", &|line| line["app"].is_string());
     assert!(
-        state["app"].as_str().unwrap().starts_with("llxterm "),
+        state["app"].as_str().unwrap().starts_with("llxcode "),
         "{state}"
     );
     assert!(has_tab(&state, "t1"), "{state}");
@@ -522,7 +522,7 @@ fn watch_prints_the_state_then_each_change_and_waits_for_an_app_that_is_gone() {
     next("of the app back", &|line| {
         line["app"]
             .as_str()
-            .is_some_and(|app| app.starts_with("llxterm "))
+            .is_some_and(|app| app.starts_with("llxcode "))
     });
     watch.kill().unwrap();
     watch.wait().unwrap();
@@ -569,7 +569,7 @@ fn a_secret_saved_once_is_typed_into_a_terminal_and_no_answer_shows_it() {
 
     let missing = r#"{"action":"interact","tab":"t1","input":"{{secret:NOPE}}\n"}"#;
     let (ok, text) = home.window(tmp, missing);
-    assert!(!ok && text.contains("llxterm secret NOPE < FILE"), "{text}");
+    assert!(!ok && text.contains("llxcode secret NOPE < FILE"), "{text}");
     let _ = home.run(tmp, &["window", "--end"]);
 }
 

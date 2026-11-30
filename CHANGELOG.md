@@ -1,6 +1,106 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- Rename the app from Localix Terminal to Localix Code: the app is `Localix Code.app` (bundle
+  identifier `io.github.rsaryev.localix-code`), the command `llxcode` (no alias for `llxterm`), the
+  variables `LLXCODE_*`, the Claude Code plugin and its MCP server `llxcode`, the repository
+  `localixai/localix-code` and the site `code.localix.ai`. An app updated from Localix Terminal
+  takes the new name on its first start and carries over the data folder, the database and the
+  settings (`llxterm` to `llxcode`), stopping a Localix Terminal that still serves first; the
+  releases carry bridge archives under the old names for the updaters of Localix Terminal and
+  LLX Desk. Things kept in the old app's WebView storage (the chat's remembered models) start
+  afresh, and macOS asks again for the permissions the old identifier held.
+- Follow localixd 0.1.1's shared daemon: a copy in `~/.localixd/bin` is started through a link
+  (`~/.localixd/bin/localixd`, or the installer's `~/.local/bin/localixd`), and an update points
+  both at the new version, so the daemon steps down once no turn is in flight. A chat whose
+  `localixd acp` ends on purpose (exit 0: an update, `localixd stop`) links again at once and
+  opens the conversation it had; any other end says "localixd stopped unexpectedly." with
+  Reconnect. A chat opening looks for a newer localixd, at most hourly and only when Settings →
+  Updates makes updates for you.
+- Give every tab that shows a file its file's picture: the documents' row hid the drawings the
+  pictures come from, so a file's tab showed an empty place, and a diff tab had none.
+- Line up every pane's second row: the side's first row (the sessions' search, the project's
+  folder with its menu, the branch), the diff's header and the chat's actions are as tall as a
+  page's toolbar, each closed by the same hairline, so one line runs across the window.
+- Open a diff tab again after a restart with the file it showed, rather than an empty one.
+- Attach the session's sources to a message as chips, as files are: the project's uncommitted
+  changes ("Changes" and the folder), the session's terminal ("Terminal" and its title) and a
+  commit (its short name and subject). Review N Changes now puts the Changes chip in the field
+  with "Review these changes." and the caret after it, and sends nothing. The `@` list opens
+  with a Context group (Changes, Terminal, Commits) over the files; Commits is a level of its
+  own with crumbs back to `@`. What a source holds is read from the app as the message goes (a
+  diff with the untracked files, `git show --stat --patch`, the terminal's last 300 lines of
+  history and screen; each at most 200 KB, cut at a line with a note), never on the window's
+  thread, and sent as an ACP `resource` at a `localix-context://` address that reads back into
+  the same chip when a chat opens again. A source that cannot be read keeps the message from
+  going and says why. A press on the Changes or a commit chip shows the side's Git view (the
+  side opened first), on the Terminal chip brings the session's terminal in front.
+- Start a new chat from a page of its own instead of "No Messages": the lab's mark, then only
+  the rows that apply (Ask About the editor's file, Review N Changes, Add Context…, Commands,
+  Chat History), each with its key, moved with ↑ ↓ and pressed with Return.
+- Attach context to a message as chips over the field: files, folders, lines and pictures, each
+  opening where it points. The editor's file or selection is a chip of its own, taken unless
+  left out with its eye. The `@` list shows the files' and folders' pictures with the matched
+  letters in bold, opens a folder in place with crumbs back up (Backspace goes up), and puts a
+  file picked in as a chip instead of `@path` words. Files dropped anywhere over the chat
+  become chips, under a line round the page while they are carried.
+- Send a message's context as ACP blocks: a file as a link with its lines (`name:3-9`,
+  `#L3-L9`), a folder as a link ending in `/`, a selection with its text as a resource, a
+  picture inline. A sent message, and one read back when a chat opens, shows them as chips.
+- Make paths in an answer open: inline code that reads as a path, a Markdown link to one and a
+  bare path in the words, with their lines, become links (picture, name, line) once the app
+  found them on disk, and only after the answer settled; a tool's locations too.
+- Tell the chat what it shows beside its conversation: the file in sight in its session's
+  centre with the lines selected in it (posted by the editor 150 ms after the selection stops
+  changing), the project's uncommitted count from its Git, and the pictures of files. A path
+  the chat names opens in an editor tab at its line and column, a folder in the Files view, and
+  which of the paths an answer names are on the disk is answered off the window's thread; none
+  of these asks ever reaches localixd. An entry of Files let go over the chat, and files from
+  the Finder, are given to it by path.
+- Rebuild the chat's composer around one row under the message: "+" (mention a file, use a
+  command), the mode, the model with its reasoning, a tag for each setting that is on, the
+  usage ring and Send. The row folds to a narrow pane without wrapping. The model, a tag or ⌘.
+  opens the model's menu, the window's own: the agents, each opening its models, then the
+  reasoning least to most and each setting, applied at once. The chat's history is the
+  window's menu too, under the clock. The usage card adds the last turn and Compact Now, and is
+  of the window's material.
+- Remove the chat's status row under the composer and its Terminal button.
+- Open the person's own shell in a terminal when the app was started without `SHELL` (the
+  Finder, or `serve` under a bare environment): the shell their account names, never `sh`.
+- Leave the Git view empty while its first read runs, and say "No Changes", "No Git
+  Repository" or "Git Is Not Installed" as the side's other views do, centred.
+
+- Install localixd when a chat opens and finds none: the latest release, checked against its
+  signature and checksum, into `~/.localixd/bin`, with "Installing localixd 0.1.0…" in the chat
+  meanwhile, and on a failure the reason, Retry and the terminal command. A localixd older than
+  0.1.0 is passed over. The app's update check also keeps a localixd in `~/.localixd/bin` up to
+  date, and Settings → Updates says which localixd the chats use.
+- Work with Git from the sidebar: stage, unstage and discard files or folders, commit, amend,
+  undo the last commit, switch and create branches, fetch, pull and push, with the branch's
+  distance from its upstream, merge conflicts and Git's errors in plain words. The view follows
+  the disk as it changes, and discarded untracked files go to the Trash.
+- Stage, unstage or revert one change block from a file's comparison; picking a file whose
+  comparison is open shows that tab.
+
+- Queue messages typed while the agent works: they wait over the composer, can be edited,
+  removed or sent now, and go in order as each turn ends; Stop pauses them. Send shows whether
+  it sends, stops or queues, and Escape stops only an empty draft.
+- Pick models from a searchable list with the agents as a column of marks, one line a model and
+  the arrow keys; reasoning is a row of levels at the picker's foot, in order from least to most.
+  Context in use is a ring that turns orange and red near the limit.
+- Keep the chat smooth while it streams: one update a frame, long tool output cut at 200 lines
+  with Show All, and file suggestions read after a pause in typing.
+- Make the light window brighter and the dark one's secondary text firmer; every separator,
+  status colour and comparison tint comes from one set of tokens with Increase Contrast values.
+
+- End a chat's localixd as its tab closes, keep reading its output past bytes that are no text,
+  and drop what an ended link still says. Sending to a localixd that reads nothing never holds
+  the chat.
+- Hold a coding agent's permission request only in the terminal its hook runs in, and keep a
+  second request of the same terminal waiting when the person answers the first.
+- Keep the person's splits when a terminal joins a tab made before work sessions, and keep a
+  chat's tab its own when tabs of an earlier run are reshaped.
 
 - Show Git comparisons as numbered lines with highlighted edits, side by side when space allows.
 
@@ -28,7 +128,7 @@
   session's model and mode are menus over the text; Return sends, Shift-Return makes a new
   line, Escape stops the turn. A new chat prepares a session so the model and mode are available
   before the first message.
-  `LLXTERM_LOCALIXD` names another localixd.
+  `LLXCODE_LOCALIXD` names another localixd.
 - **The chat’s model picker groups models by agent.** Agent tabs scroll sideways above the model
   list. The current model is checked; its reasoning level has its own button. localixd runs on the
   login shell's `PATH` so it can find the same agents as the shell.
@@ -90,14 +190,14 @@
   it is 8 points on its tile's corner again, as on the open side.
 
 - **A comment reaches the agent session that opened its page.** An agent that opened a page
-  from another repository of its session (`cd` there, then `llxterm open`) filed the page under
+  from another repository of its session (`cd` there, then `llxcode open`) filed the page under
   that repository, while its session listened as its own folder, so the comments sent on the
   page reached no one. A page now also belongs to the terminal that opened it, and its comments
   go to the session listening there. After Send, the toolbar says whether a listening session
   has them or they wait for the agent's next call.
 - **Gemini CLI starts without a security warning.** The app no longer sets
   `GEMINI_CLI_SYSTEM_DEFAULTS_PATH`: Gemini CLI reads that file only when root owns it and its
-  folders, so it skipped it and warned at every start. Gemini CLI finds `llxterm` on the `PATH`,
+  folders, so it skipped it and warned at every start. Gemini CLI finds `llxcode` on the `PATH`,
   as Codex does.
 - **Claude Code plugin: `/clear`, `/resume` and `/branch` keep the project's tabs.** Only ending
   the session closes them, and the line above the prompt keeps showing the app after a clear.
@@ -110,7 +210,7 @@
   terminal of the app, the request is also a row of the Event Center with the tool, its
   description and its command, and Allow, Always (when Claude offers a rule) and Deny answer the
   agent. The terminal's own dialog stays open; answering there still works, and the row goes.
-  The plugin hands the request to `llxterm hook permission`, which decides nothing outside a
+  The plugin hands the request to `llxcode hook permission`, which decides nothing outside a
   terminal of the app or when the app is not running.
 
 ## 0.1.9

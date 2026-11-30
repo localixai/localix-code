@@ -81,6 +81,9 @@ pub enum Heard<'a> {
     WindowClosed(i64),
     /// What they did in the tree of files of the project this key names.
     Tree(TreeDid<'a>),
+    /// What the side's Git view said of the project this key names, after `git ` (`refresh`,
+    /// `hidden`, `do <json>`): the desk reads it.
+    Git(&'a str),
     /// A command they typed in this key's terminal ended, after `took`, with `code` when the
     /// shell said one, while they were not looking at it (`panel::unattended`): news for them.
     Unattended {
@@ -123,8 +126,9 @@ pub enum EntryDid<'a> {
     Moved { path: &'a str, into: &'a str },
     /// They moved the entry at `path` to the Trash.
     Trashed(&'a str),
-    /// They gave the entry at `path` to terminal `terminal` (its key): its path is typed there.
-    Given { path: &'a str, terminal: &'a str },
+    /// They gave the entry at `path` to pane `pane` (its key): a terminal has its path typed
+    /// in, a session's companion (the chat) takes it as what it holds.
+    Given { path: &'a str, pane: &'a str },
 }
 
 /// News of a project's tree of files, as the window draws it: its folder, every folder open
@@ -292,7 +296,15 @@ pub enum Asked {
     File(std::path::PathBuf),
     /// A file of theirs in an editor's tab, whatever a page would make of it: its path.
     Text(std::path::PathBuf),
-    /// A read-only comparison for a changed path of the shown project.
+    /// A file of theirs at a line of it, and a column of that when one is named (from 1): a
+    /// place a chat named that they followed. Opened as `File` is, the editor there.
+    Spot {
+        path: std::path::PathBuf,
+        line: u32,
+        col: Option<u32>,
+    },
+    /// The comparison of a changed path of the shown project: the tab of that path, opened
+    /// when none is.
     GitDiff(String),
     /// The project's board, opened or shown.
     Board,

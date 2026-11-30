@@ -10,10 +10,10 @@ bun test plugins/claude-code/hooks/register.spec.ts  # plugin hooks with a mocke
 bun test src/browser src/editor                    # UI gestures, frame cadence, motion, the editor's page
 (cd scripts/ui && bun install --frozen-lockfile && bun test && bun run build --check)
 bunx tsc -p plugins/claude-code                    # the plugin's types (see below)
-shellcheck install.sh scripts/*.sh plugins/claude-code/bin/llxterm
+shellcheck install.sh scripts/*.sh plugins/claude-code/bin/llxcode
 cargo deny --locked check                          # advisories, licences and sources (deny.toml)
-LLXTERM_DISPLAY_TESTS=1 cargo test --test browser   # real windows: needs a display, and shows some
-LLXTERM_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the scenes whose names hold the word
+LLXCODE_DISPLAY_TESTS=1 cargo test --test browser   # real windows: needs a display, and shows some
+LLXCODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the scenes whose names hold the word
 ```
 
 - The plugin's type check needs the `claude-code` module's declarations, which Claude Code writes
@@ -22,14 +22,14 @@ LLXTERM_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the 
   this check; run it before you change the hooks.
 
 - `cargo test` builds a test build (the `test-server` feature, turned on only by the crate's own
-  dev-dependency): its server never opens a window and keeps its lock and socket in `LLXTERM_TEST_DIR`,
+  dev-dependency): its server never opens a window and keeps its lock and socket in `LLXCODE_TEST_DIR`,
   so tests never reach your own server. Do not run a test build's binary by hand without that variable.
-- `LLXTERM_RECORD=DIR` (set where the app or `serve` starts) records each terminal's raw output and
+- `LLXCODE_RECORD=DIR` (set where the app or `serve` starts) records each terminal's raw output and
   resizes into `DIR` as asciicast v2, one file per terminal, readable by you alone. It is for
   development: a recording holds whatever the programs wrote, secrets too. The recordings in
   `tests/fixtures/terminal/` were made so, in a scratch home with nothing of anyone's, and read by
   hand before they were kept; `tests/core_screens.rs` feeds each to the terminal core and holds
-  its last screen to the one kept beside it, `*.screen` (`LLXTERM_WRITE_SCREENS=1` writes them
+  its last screen to the one kept beside it, `*.screen` (`LLXCODE_WRITE_SCREENS=1` writes them
   anew, to be read before they are committed).
 - `bench/` measures the terminal core against the cores other terminals are built on: how fast
   each takes in a program's output, what it holds, and whether each ends on the same screen
@@ -75,9 +75,9 @@ LLXTERM_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the 
 3. Commit, then `git tag v0.2.0 && git push origin main v0.2.0`. The Release workflow first checks that
    the tag is on main and that CI passed for it. Then it builds Linux on the project's server and the
    Mac app on GitHub's Mac runner, signed and notarized with the project's Developer ID: one disk image
-   (`Localix-Terminal-macos.dmg`) and one zip (`Localix-Terminal-macos.zip`, which `install.sh` fetches), for Apple
+   (`Localix-Code-macos.dmg`) and one zip (`Localix-Code-macos.zip`, which `install.sh` fetches), for Apple
    Silicon only. It publishes them with the Linux archive and `SHA256SUMS`, each with a build
-   provenance attestation (`gh attestation verify FILE -R localixai/localix-terminal`).
+   provenance attestation (`gh attestation verify FILE -R localixai/localix-code`).
 
 Releases build with the exact Rust that `RUSTUP_TOOLCHAIN` names in `release.yml`; move it to a
 newer stable once CI passed on it. `TEAM_ID` in `install.sh` is the Apple team that signs the app:

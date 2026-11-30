@@ -85,3 +85,57 @@ fn the_page_is_given_every_picture_whole_as_data() {
         );
     }
 }
+
+/// A file's picture as a page finds it in [`table`]: its whole name, then the longest start of
+/// it the table names, then its longest extension (a name that is all extension has none),
+/// then the plain file's.
+fn looked_up(table: &serde_json::Value, name: &str) -> String {
+    let lower = name.to_lowercase();
+    let held = |map: &str, key: &str| table[map][key].as_str().map(str::to_string);
+    let starts = table["starts"].as_object().unwrap();
+    let start = (starts
+        .keys()
+        .filter(|start| lower.starts_with(start.as_str())))
+    .max_by_key(|start| start.len());
+    let mut dots = (lower.char_indices().skip(1)).filter(|(_, letter)| *letter == '.');
+    let ext = dots.find_map(|(at, _)| held("exts", lower.get(at + 1..)?));
+    (held("names", &lower))
+        .or_else(|| start.and_then(|start| held("starts", start)))
+        .or(ext)
+        .unwrap_or_else(|| table["file"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn a_page_finds_every_files_picture_in_the_table_as_the_side_does() {
+    let table: serde_json::Value = serde_json::from_str(table()).unwrap();
+    for name in [
+        "main.rs",
+        "App.TSX",
+        "Dockerfile",
+        "Dockerfile.dev",
+        "package.json",
+        "data.json",
+        "tsconfig.build.json",
+        ".env.local",
+        ".gitignore",
+        "archive.tar.gz",
+        "README.md",
+        "Cargo.lock",
+        "notes",
+        ".zshrc",
+        "weird.xyz",
+        "vite.config.ts",
+        "x.d.ts",
+    ] {
+        assert_eq!(looked_up(&table, name), of(name), "{name}");
+    }
+    assert_eq!(table["folder"], "folder");
+    assert_eq!(table["folderOpen"], "folder-open");
+    let svgs = table["svgs"].as_object().unwrap();
+    assert_eq!(svgs.len(), ICONS.len());
+    for map in ["names", "starts", "exts"] {
+        for (key, icon) in table[map].as_object().unwrap() {
+            assert!(svgs.contains_key(icon.as_str().unwrap()), "{map} {key}");
+        }
+    }
+}

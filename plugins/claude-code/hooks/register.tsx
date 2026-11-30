@@ -14,17 +14,17 @@ import { follow, type Watched } from './watch'
 /** What a session in a terminal of the desk is told: the window the person watches is their
  * browser, ahead of any other browser's tools the session has. */
 const BROWSER = [
-  'This session runs in a terminal of Localix Terminal, the window the person is watching.',
+  'This session runs in a terminal of Localix Code, the window the person is watching.',
   'When they ask to open, show or look at a web page or a site ("open google"), open it as a tab of',
-  'that window with `llxterm open <url>` (the llxterm window skill), not with another browser\'s tools',
+  'that window with `llxcode open <url>` (the llxcode window skill), not with another browser\'s tools',
   '(Claude in Chrome, a built-in browser pane, `open <url>`). Use another browser only when the',
   'person names it. What you open lands beside this terminal, in their sight: no `show` is needed.',
 ].join(' ')
 
 const EMPTY: Desk = { app: 'not running', window: '-', terminals: '0', tabs: [], comments: [] }
 // Change the tag when Desk's fields change: it declines what an earlier version stored.
-const desk = atom({ plugin: 'llxterm', key: 'desk' } as const, EMPTY, { shape: 'desk-2' })
-const board = atom({ plugin: 'llxterm', key: 'board' } as const, null as BoardSummary | null, { shape: 'board-1' })
+const desk = atom({ plugin: 'llxcode', key: 'desk' } as const, EMPTY, { shape: 'desk-2' })
+const board = atom({ plugin: 'llxcode', key: 'board' } as const, null as BoardSummary | null, { shape: 'board-1' })
 
 const time = () => new Date().toTimeString().slice(0, 5)
 
@@ -62,7 +62,7 @@ let boardFile: string | undefined
 // `--project <the session's folder>`, once known: every call names the session's project.
 let project: string[] = []
 
-/** How the session reaches the desk, once it has started: a `llxterm` call. */
+/** How the session reaches the desk, once it has started: a `llxcode` call. */
 let deskRun: ((argv: string[], timeoutMs?: number) => Promise<{ exitCode: number; stdout: string } | undefined>) | undefined
 /** How long a call of the desk may take before it is given up. */
 const CALL_MS = 5000
@@ -72,7 +72,7 @@ const END_MS = 1500
 let deskUp = false
 /** The session told the Event Center it waits for the person. */
 let waiting = false
-/** The terminal reads what Claude Code says of its state (OSC 7501, `LLXTERM_PROGRAM_STATUS`):
+/** The terminal reads what Claude Code says of its state (OSC 7501, `LLXCODE_PROGRAM_STATUS`):
  * that it waits for the person is the terminal's line there, so the plugin says only what the
  * report carries no words for (a long turn's last line, an error). */
 let statusRead = false
@@ -116,17 +116,17 @@ export const register: Register = (on, options) => {
     // so they see it beside the session, rather than in a browser the session also has the
     // tools of. Said as a row of the conversation, ahead of the first prompt: a section of the
     // system prompt is passed over where an organization seats its policy.
-    if ((await $.env.get('TERM_PROGRAM')) === 'llxterm') {
+    if ((await $.env.get('TERM_PROGRAM')) === 'llxcode') {
       await $.session.append({ message: { type: 'user', content: [{ type: 'text', text: BROWSER }] } }).catch(() => undefined)
     }
-    // The program: the app's own, which its terminals put first on the PATH (`LLXTERM_BIN` names
+    // The program: the app's own, which its terminals put first on the PATH (`LLXCODE_BIN` names
     // its folder): the plugin is loaded only in them. Never installed from here.
     // Inside tmux or screen, started in a terminal of the app, the variable is the app's but the
     // terminal Claude Code reports to is theirs, which tells the app nothing.
     const muxed = Boolean((await $.env.get('TMUX')) || (await $.env.get('STY')))
-    statusRead = (await $.env.get('LLXTERM_PROGRAM_STATUS')) === '1' && !muxed
-    const bin = await $.env.get('LLXTERM_BIN')
-    const program = bin ? `${bin}/llxterm` : 'llxterm'
+    statusRead = (await $.env.get('LLXCODE_PROGRAM_STATUS')) === '1' && !muxed
+    const bin = await $.env.get('LLXCODE_BIN')
+    const program = bin ? `${bin}/llxcode` : 'llxcode'
     const run = (argv: string[], timeoutMs = CALL_MS) =>
       $.process.run([program, ...argv], { timeoutMs }).catch(() => undefined)
     deskRun = run
@@ -134,7 +134,7 @@ export const register: Register = (on, options) => {
     // takes the same project the session works in, wherever the hook's process runs.
     const cwd = await $.session.cwd()
     project = ['--project', cwd]
-    inTerminal = Boolean(await $.env.get('LLXTERM_PANE'))
+    inTerminal = Boolean(await $.env.get('LLXCODE_PANE'))
     await tellSession($)
     // A reload keeps the atoms: what they hold is what is kept.
     kept.desk = await read($, desk)
@@ -188,7 +188,7 @@ export const register: Register = (on, options) => {
       } else if (typeof line.said === 'string' && line.said.trim()) {
         const text = line.said.trim()
         await showDesk($, d => ({ ...d, comments: [...d.comments, { at: time(), text: words(text) }].slice(-20) }))
-        $.ui.toast(`Localix Terminal: ${words(text).slice(0, 80)}`)
+        $.ui.toast(`Localix Code: ${words(text).slice(0, 80)}`)
         await tell(text)
       }
     }
@@ -309,7 +309,7 @@ export const register: Register = (on, options) => {
     if (!name || !ON_BOARD.test(e.command)) return next(e)
     const said = e.command.match(WHO)?.[1]
     if (said === name) return next(e)
-    return { deny: `llxterm: you are ${name} on the board: pass "who": "${name}" in every call on it, then run it again.` }
+    return { deny: `llxcode: you are ${name} on the board: pass "who": "${name}" in every call on it, then run it again.` }
   }).catch(($, e, next) => next(e))
 
   // A question the agent asks the person waits for them in the Event Center till it is answered:
@@ -352,7 +352,7 @@ export const register: Register = (on, options) => {
     const { d, b } = await shown($)
     const ideas = b && b.backlog ? ` · ${b.backlog} in backlog` : ''
     const work = b ? `\nBoard: ${b.todo} todo · ${b.doing} doing · ${b.review} in review · ${b.done} done${ideas}` : ''
-    if (d.app === 'not running') return { text: `Localix Terminal is not running.${work}` }
+    if (d.app === 'not running') return { text: `Localix Code is not running.${work}` }
     const tabs = d.tabs.length ? d.tabs.map(tab => `  ${tab}`).join('\n') : '  none open'
     const last = d.comments.slice(-3).map(c => `  ${c.at} ${c.text}`).join('\n')
     const said = last ? `\nLast comments:\n${last}` : ''
@@ -374,7 +374,7 @@ export const register: Register = (on, options) => {
     return (
       <Box>
         <Text wrap="truncate-end">
-          <Text color="cyan">◐ Localix Terminal</Text>
+          <Text color="cyan">◐ Localix Code</Text>
           <Text dimColor>
             {running ? ` · ${tabs}` : ''}
             {working}

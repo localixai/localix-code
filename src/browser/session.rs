@@ -24,8 +24,10 @@ fn doc(tab: &Arranging, key: &str) -> bool {
     tab.docs.iter().any(|doc| doc == key)
 }
 
+/// Whether `key` is a tab of the kind that is a session's companion (the chat on the right),
+/// as that kind says of itself.
 pub(super) fn chat(key: Key) -> bool {
-    key.kind() == "chat"
+    crate::kind::companion().is_some_and(|about| key.kind() == about.id)
 }
 
 /// Layouts using the centre stack and agent companion rather than the legacy split.
@@ -38,7 +40,7 @@ pub(super) fn is_work(tab: &Arranging) -> bool {
         || tab
             .all
             .iter()
-            .any(|pane| Key::parse(pane).is_some_and(|key| key.kind() == "chat"))
+            .any(|pane| Key::parse(pane).is_some_and(chat))
 }
 
 /// The pane that represents each work session and its durable number.

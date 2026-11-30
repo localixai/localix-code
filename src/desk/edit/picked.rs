@@ -10,8 +10,14 @@ impl Desk {
     /// The file at `path` opened for the person, who picked it in the project's tree: text in
     /// an editor's tab; a picture written as text, and what no editor takes (a picture, a film,
     /// an archive), as a page, which shows it or says in a line that nothing does. It joins the
-    /// session they look at (beside.rs), where their call names no pane.
-    pub(in crate::desk) fn person_file(&self, call: &Call, path: &Path) -> Result<(), String> {
+    /// session they look at (beside.rs), where their call names no pane. Text opens at place
+    /// `at` when one is named.
+    pub(in crate::desk) fn person_file(
+        &self,
+        call: &Call,
+        path: &Path,
+        at: Option<crate::editor::At>,
+    ) -> Result<(), String> {
         let inside = (path.canonicalize()).map_err(|why| format!("{}: {why}", path.display()))?;
         let page = || {
             let page = serde_json::json!({"kind": "browser", "url": inside});
@@ -22,7 +28,7 @@ impl Desk {
         if crate::browser::drawn(&inside) {
             return page();
         }
-        match self.open_file(call, &inside, None) {
+        match self.open_file(call, &inside, at) {
             Ok(_) => Ok(()),
             Err(not) if not.page => page(),
             Err(not) => Err(not.why),

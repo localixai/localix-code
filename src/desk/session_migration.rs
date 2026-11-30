@@ -1,27 +1,32 @@
 //! Shapes old session layouts once without changing the new work tabs.
 
+use std::sync::Arc;
+
 use crate::desk::beside::{document, is};
 use crate::feed::Write;
 use crate::layout::{self, Share, Tree, WorkspaceId};
 use crate::ledger::{Kind, Row};
 
 /// Workspace `workspace`'s tabs shaped as sessions keep them (`Desk::sessions_shaped`), `shown`
-/// being the tab it shows. Whether anything changed.
+/// being the tab it shows, documents told by the desk's `kinds`. Whether anything changed.
 pub(super) fn shape(
     write: &Write<'_, '_>,
-    workspace: WorkspaceId,
-    shown: Option<layout::TabId>,
+    (workspace, shown): (WorkspaceId, Option<layout::TabId>),
+    kinds: &[Arc<dyn crate::kind::Kind>],
 ) -> Result<bool, String> {
     let tx = write.tx();
+    let a_document = |kind: Kind| document(kinds, kind);
     let now = crate::board::now();
     let mut changed = false;
     let mut alone: Vec<(layout::TabId, Row)> = vec![];
     for tab in layout::tabs(tx, workspace)? {
-        if tab.work {
+        // A work session's tab, marked or known by what it holds (a chat, a stack of
+        // terminals), keeps the shape its roles give it.
+        if tab.work || super::work_surface::work(tx, &tab.tree)? {
             continue;
         }
         match &tab.tree {
-            Tree::Leaf { pane } if is(tx, *pane, document)? => alone.push((tab.id, *pane)),
+            Tree::Leaf { pane } if is(tx, *pane, a_document)? => alone.push((tab.id, *pane)),
             Tree::Branch {
                 across: true,
                 children,
@@ -35,11 +40,12 @@ pub(super) fn shape(
                     continue;
                 };
                 let terminal = |pane: Row| is(tx, pane, |kind| kind == Kind::Terminal);
-                let (doc, session) = match (is(tx, *first, document)?, is(tx, *second, document)?) {
-                    (true, false) if terminal(*second)? => (one, other),
-                    (false, true) if terminal(*first)? => (other, one),
-                    _ => continue,
-                };
+                let (doc, session) =
+                    match (is(tx, *first, a_document)?, is(tx, *second, a_document)?) {
+                        (true, false) if terminal(*second)? => (one, other),
+                        (false, true) if terminal(*first)? => (other, one),
+                        _ => continue,
+                    };
                 let Some(pane) = doc.tree.panes().first().copied() else {
                     continue;
                 };

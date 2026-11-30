@@ -51,8 +51,9 @@ function FontSize({ frame, change }) {
 function Update({ row, post }) {
   return <>
     <div className="row">
-      <div className="l"><b>{row?.title ?? 'Localix Terminal'}</b>
-        <small className={row?.failed ? 'failed' : undefined} role="status">{row?.says}</small></div>
+      <div className="l"><b>{row?.title ?? 'Localix Code'}</b>
+        <small className={row?.failed ? 'failed' : undefined} role="status">{row?.says}</small>
+        {row?.localixd && <small className={row.localixd_failed ? 'failed' : undefined}>{row.localixd}</small>}</div>
       {row?.notes && <button className="btn" onClick={() => post({ update: row.notes })}>Release Notes</button>}
       {row?.button && <button className={row.act === 'apply' ? 'btn go' : 'btn'} disabled={row.busy}
         onClick={() => post({ update: row.act })}>{row.button}</button>}

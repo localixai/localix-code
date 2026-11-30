@@ -10,18 +10,45 @@ mod scale {
     /// The sizes of the scale, in points (the line each takes is in the table of docs/ui.md).
     const SIZES: [u32; 6] = [10, 11, 12, 13, 15, 22];
 
-    const PAGES: [&str; 5] = [
+    const PAGES: [&str; 10] = [
         "src/browser/frame.css",
         "src/browser/tree.css",
         "src/browser/strip.html",
         "src/browser/settings.html",
+        "src/git_diff/page.css",
         "scripts/ui/board/style.js",
+        "scripts/ui/shared/toast.jsx",
+        "scripts/ui/shared/step-flow.jsx",
+        // The chat's styles are strings in modules of their own, one per part.
+        "scripts/ui/chat/style/*.js",
+        "scripts/ui/chat/style/*.jsx",
     ];
+
+    /// Each page named, a folder's pattern (`dir/*.ext`) standing for every file it holds of that
+    /// extension, so a new part of a page is checked without being listed.
+    fn pages() -> Vec<String> {
+        let mut out = Vec::new();
+        for page in PAGES {
+            let Some((dir, ext)) = page.split_once("/*") else {
+                out.push(page.to_string());
+                continue;
+            };
+            let mut found: Vec<String> = fs::read_dir(dir)
+                .unwrap()
+                .filter_map(|entry| entry.ok()?.path().to_str().map(str::to_string))
+                .filter(|path| path.ends_with(ext))
+                .collect();
+            found.sort();
+            assert!(!found.is_empty(), "{page} names no file");
+            out.extend(found);
+        }
+        out
+    }
 
     /// The declaration blocks of a page's own styles: the text between `{` and `}` with none inside.
     fn blocks(page: &str) -> Vec<String> {
         let text = fs::read_to_string(page).unwrap();
-        let styles = if page.ends_with(".css") || page.ends_with("style.js") {
+        let styles = if !page.ends_with(".html") {
             text
         } else {
             text.split("<style>")
@@ -77,8 +104,8 @@ mod scale {
     #[test]
     fn every_size_is_on_the_scale_and_has_a_line_of_whole_points() {
         let mut wrong = Vec::new();
-        for page in PAGES {
-            for block in blocks(page) {
+        for page in pages() {
+            for block in blocks(&page) {
                 let Some((size, line)) = text(&block) else {
                     continue;
                 };
@@ -98,8 +125,8 @@ mod scale {
     #[test]
     fn no_line_height_is_a_ratio_and_nothing_is_tracked_by_hand() {
         let mut wrong = Vec::new();
-        for page in PAGES {
-            for block in blocks(page) {
+        for page in pages() {
+            for block in blocks(&page) {
                 if let Some(line) = value(&block, "line-height") {
                     // A size that follows the person's setting (the code preview) adds to it.
                     if line != "1" && points(line).is_none() && !line.starts_with("calc(") {

@@ -38,8 +38,9 @@ if (document.documentElement.dataset.part === "side") {
   const box = document.getElementById("ft"), sheet = document.getElementById("fr");
   const say = (what) => window.ipc.postMessage("tree " + what);
   let view = "sessions";
-  const checkout = window.mountGit(document.getElementById("git-view"), () => window.ipc.postMessage("git refresh"),
-    (path) => window.ipc.postMessage("git diff " + JSON.stringify(path)),
+  // The Git view (git-status.tsx) posts itself (`git refresh`, `git diff`, `git do`, `git hidden`)
+  // and is told `Git(project, state)`; it draws the tree's pictures, so it is told when they come.
+  const checkout = window.mountGit(document.getElementById("git-view"),
     (name) => pictured(name).firstChild?.getAttribute("href") ?? null);
   picturesCame.push(checkout.repaint);
   window.GP = checkout.project;
@@ -56,6 +57,11 @@ if (document.documentElement.dataset.part === "side") {
     say(next === "files" ? "files on" : "files off");
   }
   const showSidebar = window.mountSidebarViews(document.getElementById("side-views"), chooseView);
+  // The window brings a view in front as the person's click on its tab does (a chat's Changes
+  // chip followed: the Git view).
+  window.SV = (next) => {
+    if (next !== view) chooseView(next);
+  };
   window.Sessions = () => {
     paintView("sessions");
     checkout.visible(false);
@@ -268,6 +274,7 @@ if (document.documentElement.dataset.part === "side") {
       for (const path of [...model.dirs.keys()]) if (!model.open.has(path)) model.dirs.delete(path);
       for (const path of [...opening.keys()]) if (model.open.has(path)) settled(path);
       box.setAttribute("aria-label", told.name ? "Files of " + told.name : "Files");
+      folderName.textContent = told.name || "";
     }
     flatten();
     // The entry the person just made, named or moved is picked where it is now, and in sight.
@@ -352,6 +359,16 @@ if (document.documentElement.dataset.part === "side") {
   box.addEventListener("dblclick", (event) => {
     const item = itemOf(event.target);
     if (item && !item.dir) say("act " + item.p);
+  });
+  // The view's band names the project's folder; its button opens that folder's menu, under it.
+  const folderName = document.getElementById("fhn"), folderMenu = document.getElementById("fhm");
+  folderMenu.addEventListener("click", () => {
+    if (!model) return;
+    unsaid();
+    pick = null;
+    draw();
+    const at = folderMenu.getBoundingClientRect();
+    say("menu " + Math.round(at.left) + " " + Math.round(at.bottom + 4));
   });
   // The menu of the entry under the pointer, or of the project's folder where there is none.
   box.addEventListener("contextmenu", (event) => {

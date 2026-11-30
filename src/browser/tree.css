@@ -7,20 +7,70 @@
   html[data-part=side][data-git] #git-view{display:flex}
   html[data-part=side][data-git] :is(#session-view,#files-view){display:none}
 }
-#git-view{font-size:12px;line-height:16px}
-.git-head{min-height:28px;padding-left:8px;color:var(--ink)}
-.git-head .btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4}
-.git-list,.git-list ul{margin:0;list-style:none}
-.git-list{min-height:0;padding:0 8px}
-.git-list ul{padding:0 0 0 12px;margin-left:5px;border-left:1px solid var(--ov-2)}
-.git-folder.btn{height:24px;justify-content:flex-start;gap:4px;padding:0 4px;font-size:12px;line-height:16px}
-.git-chevron,.git-glyph{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
-.git-folder[aria-expanded=true] .git-chevron{transform:rotate(90deg)}
-.git-picture{flex:none;width:16px;height:16px}
-.git-file.btn{height:24px;justify-content:flex-start;gap:6px;padding:0 4px 0 18px;color:var(--ink);font-size:12px;line-height:16px}
-.git-file[aria-current=true]{background:var(--ov-2);color:var(--fg)}
-.git-code{min-width:18px;text-align:right;color:var(--ink-2);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
-.git-empty{margin:8px;color:var(--ink-2)}
+/* The Git view (git-status.tsx): the branch row, the message and its push button, a failure,
+   then the changes as one tree whose rows are the Files tree's: 24 pt, a 16 pt chevron place, a
+   16 pt picture, the name, 12 pt further in for each level. */
+#git-view{gap:0;font-size:13px;line-height:16px}
+.git-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.git-body .glyph{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+html[data-inactive] .git-body .glyph,html[data-inactive] .gr .fi{opacity:.6}
+.git-branch-row{min-width:0}
+/* The band under the side's tabs is the view's first row; the rows under it keep their own gap. */
+.git-body>.side-band{margin-bottom:-4px}
+.git-branch.btn{flex:0 1 auto;min-width:0;height:28px;gap:4px;padding:0 8px 0 4px;color:var(--ink)}
+.git-branch-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.git-branch-doing{flex:none;color:var(--ink-2);font-size:11px;line-height:14px;font-weight:400}
+.git-sync.btn{flex:none;margin-left:auto;height:28px;gap:2px;padding:0 6px;font-size:12px;line-height:15px;font-variant-numeric:tabular-nums}
+.git-more.btn{flex:none;margin-left:auto}
+.git-sync+.git-more.btn{margin-left:0}
+@keyframes git-turn{to{rotate:360deg}}
+.git-turning{animation:git-turn 1s linear infinite}
+.git-compose{flex:none;display:flex;flex-direction:column;gap:8px}
+.git-field.field{height:auto;min-height:28px;box-sizing:border-box;align-items:flex-start;padding:6px 8px}
+.git-field textarea{flex:1;min-width:0;height:16px;margin:0;padding:0;border:0;outline:0;resize:none;background:none;color:inherit;font-family:inherit;font-size:13px;line-height:16px;overflow-y:auto;user-select:text;-webkit-user-select:text}
+.git-field textarea::placeholder{color:var(--ink-3);opacity:1}
+.git-commit.btn{width:100%;height:28px;justify-content:center}
+.git-commit.btn span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A failure: one block, its mark in the status red, its words, and the output on demand. */
+.git-error{flex:none;display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:var(--r-3);background:var(--ov-1);box-shadow:var(--hair-in)}
+.git-error .git-error-mark{color:var(--red)}
+.git-error-words{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;color:var(--ink-2);font-size:12px;line-height:15px;overflow-wrap:anywhere}
+.git-error-words strong{color:var(--ink);font-size:13px;line-height:16px;font-weight:700}
+.git-error-more.btn{height:20px;margin-top:4px;padding:0 8px;font-size:12px;line-height:15px}
+.git-output{align-self:stretch;max-height:168px;overflow:auto;margin:4px 0 0;padding:6px 8px;border-radius:var(--r-2);background:var(--ov-1);color:var(--ink);font:11px/14px var(--code-font,ui-monospace),monospace;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.git-error-close.btn{width:20px;height:20px;margin:-2px -2px 0 0;border-radius:var(--r-1)}
+/* A view with nothing in it: the side's quiet line (`.empty`) in the room left under the rows above
+   it, the way on, when there is one, under it. */
+#git-view .empty{flex:1;margin:0;min-height:0}
+.git-quiet{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px}
+.git-quiet .empty{flex:none;padding:0}
+.git-init.btn{flex:none}
+.git-tree{position:relative;flex:1 1 0;min-height:0;overflow-y:auto;margin-top:4px;outline:0}
+.gr{height:24px;display:flex;align-items:center;gap:4px;padding-right:4px;box-sizing:border-box;border-radius:var(--r-2);color:var(--ink);font-size:13px;line-height:16px;white-space:nowrap;cursor:default;user-select:none;-webkit-user-select:none;transition:background-color var(--t-out) var(--ease)}
+.gr:hover{background:var(--ov-1);transition:none}
+.gr:active{background:var(--ov-3);transition:none}
+.gr .ch{flex:none;width:16px;height:16px;display:grid;place-items:center;color:var(--ink-2);transition:rotate var(--t-out) var(--ease)}
+.gr .ch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.gr[aria-expanded=false] .ch{rotate:-90deg}
+.gr .fi{flex:none;width:16px;height:16px;display:grid;color:var(--ink-2)}
+.gr .fi svg{width:16px;height:16px}
+.gr-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gr-title{font-weight:600}
+.gr-name[data-gone]{color:var(--ink-3);text-decoration:line-through}
+.gr-dir{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left;color:var(--ink-2);font-size:11px;line-height:14px}
+.gr-end{flex:none;display:flex;margin-left:auto}
+.gr-count{color:var(--ink-2);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
+.gr-letter{flex:none;width:14px;text-align:center;font-size:11px;line-height:14px;font-weight:700}
+/* Pointed at or picked in the tree with the keyboard's focus, a row's counts give way to its
+   icon buttons; at rest they are out of the way, and of the Tab order always. */
+.gr-acts{flex:none;display:none;margin-left:auto}
+.gr-acts .btn.ico{width:20px;height:20px;border-radius:var(--r-1)}
+.gr:hover .gr-acts,.git-tree:focus .gr[data-pick] .gr-acts{display:flex}
+.gr:has(.gr-acts):hover .gr-end,.git-tree:focus .gr[data-pick]:has(.gr-acts) .gr-end{display:none}
+/* The pick: grey, and in the keyboard's ring where the tree has the keyboard, as the Files tree. */
+.gr[data-pick]{color:var(--fg);background:var(--ov-2)}
+.git-tree:focus-visible .gr[data-pick]{box-shadow:inset 0 0 0 2px var(--focus)}
+.gr-more{padding-left:24px;color:var(--ink-2);pointer-events:none}
 #fr{position:relative}
 /* A row: the folder's disclosure (a file keeps its place empty, so the pictures line up), the
    picture of its kind, and its name. It rests in the quiet ink and is lit under the pointer. */

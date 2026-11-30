@@ -1,6 +1,7 @@
 //! macOS: one FSEvents stream over the root, on a queue of its own. The system tells which
 //! folders changed, a burst of changes in one folder as one notice; a folder nobody listens to
-//! is dropped here, before anyone is woken.
+//! is dropped here, before anyone is woken. A watch of the whole subtree asks the system for
+//! each file's events instead, and tells every path.
 
 use std::collections::BTreeSet;
 use std::ffi::{CStr, OsStr, c_char, c_void};
@@ -21,6 +22,8 @@ const SINCE_NOW: u64 = u64::MAX;
 const NO_DEFER: u32 = 0x2;
 /// The root itself moved or went: told as a change, flagged `ROOT_CHANGED`.
 const WATCH_ROOT: u32 = 0x4;
+/// Each file's events, not only its folder's.
+const FILE_EVENTS: u32 = 0x10;
 /// Flags of a notice that names no one folder: the system dropped some, a folder must be
 /// scanned whole, the root changed, a volume came or went.
 const LOST: u32 = 0x1 | 0x2 | 0x4 | 0x20 | 0x40 | 0x80;
@@ -88,9 +91,11 @@ unsafe extern "C" {
     fn dispatch_release(object: *mut c_void);
 }
 
-/// What the stream's callback reads: the folders listened to, and who is told.
+/// What the stream's callback reads: the folders listened to, whether every path is told
+/// instead, and who is told.
 struct Heard {
     listened: Mutex<BTreeSet<PathBuf>>,
+    whole: bool,
     tell: Tell,
 }
 
@@ -108,7 +113,7 @@ unsafe impl Send for Stream {}
 unsafe impl Sync for Stream {}
 
 impl Stream {
-    pub(super) fn new(root: &Path, tell: Tell) -> io::Result<Self> {
+    pub(super) fn new(root: &Path, tell: Tell, whole: bool) -> io::Result<Self> {
         let bytes = root.as_os_str().as_bytes();
         let count = isize::try_from(bytes.len()).map_err(io::Error::other)?;
         // SAFETY: the bytes are valid for the length given; the string made is released below.
@@ -129,6 +134,7 @@ impl Stream {
         };
         let heard = Box::into_raw(Box::new(Heard {
             listened: Mutex::new(BTreeSet::new()),
+            whole,
             tell,
         }));
         let context = Context {
@@ -138,7 +144,7 @@ impl Stream {
             release: ptr::null(),
             describe: ptr::null(),
         };
-        let flags = NO_DEFER | WATCH_ROOT;
+        let flags = NO_DEFER | WATCH_ROOT | if whole { FILE_EVENTS } else { 0 };
         // SAFETY: the context is copied by the system, and `heard` outlives the stream (`drop`);
         // the paths are valid for the call.
         let stream = unsafe {
@@ -162,7 +168,7 @@ impl Stream {
             return Err(io::Error::other("the system gave no stream of file events"));
         }
         // SAFETY: the label is a C string that lives for the call.
-        let queue = unsafe { dispatch_queue_create(c"llxterm.files".as_ptr(), ptr::null()) };
+        let queue = unsafe { dispatch_queue_create(c"llxcode.files".as_ptr(), ptr::null()) };
         // SAFETY: the stream and the queue are ours, made above.
         unsafe { FSEventStreamSetDispatchQueue(stream, queue) };
         // SAFETY: the stream has its queue.
@@ -256,13 +262,16 @@ extern "C" fn changed(
                 let path = unsafe { CStr::from_ptr(*path) };
                 // A folder's path comes with a slash after it; paths compare by their names.
                 let dir = Path::new(OsStr::from_bytes(path.to_bytes()));
-                if listened.contains(dir) && !dirs.iter().any(|known| known == dir) {
+                let wanted = heard.whole || listened.contains(dir);
+                if wanted && !dirs.iter().any(|known| known == dir) {
                     dirs.push(dir.to_path_buf());
                 }
             }
         }
         if all {
             (heard.tell)(Change::All);
+        } else if !dirs.is_empty() && heard.whole {
+            (heard.tell)(Change::Paths(dirs));
         } else if !dirs.is_empty() {
             (heard.tell)(Change::Dirs(dirs));
         }

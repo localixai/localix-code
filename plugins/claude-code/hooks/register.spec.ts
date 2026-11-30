@@ -44,7 +44,7 @@ test('a question the agent asks waits for the person until they answer it', asyn
 
 test('in a terminal that reads program status, the question is the terminal\'s line, not the plugin\'s', async () => {
   // Claude Code says it waits (OSC 7501) to a terminal that reads it: one line, never two.
-  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PROGRAM_STATUS: '1' })
+  const { calls, hook } = await session(async argv => answer(argv), { LLXCODE_PROGRAM_STATUS: '1' })
   const before = calls.length
   await hook('tool.call', { tool: 'AskUserQuestion', questions: [{ question: 'Which database should the cart use?' }] })
   expect(asked(calls, before)).toEqual([])
@@ -57,7 +57,7 @@ test('inside tmux or screen the terminal never hears the report, so the question
   // The variable came from the terminal tmux or screen was started in; their own terminal
   // answers Claude Code's query, not the app's.
   for (const inside of [{ TMUX: '/tmp/tmux-501/default,7,0' }, { STY: '42.ttys001.host' }]) {
-    const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PROGRAM_STATUS: '1', ...inside })
+    const { calls, hook } = await session(async argv => answer(argv), { LLXCODE_PROGRAM_STATUS: '1', ...inside })
     const before = calls.length
     await hook('tool.call', { tool: 'AskUserQuestion', questions: [{ question: 'Which database?' }] })
     expect(asked(calls, before)).toEqual(['Claude asks: Which database?', ''])
@@ -75,11 +75,11 @@ test('a turn that an error ended is said however short, and one the person stopp
 })
 
 test('the app is called by its own program, and no timer runs nor status is asked during a session', async () => {
-  const { calls, spawned, timers, hook } = await session(async argv => answer(argv), { LLXTERM_BIN: '/Apps/LT.app/bin' })
-  expect(spawned).toEqual([['/Apps/LT.app/bin/llxterm', 'window', '--project', '/work/project/nested', '--watch']])
+  const { calls, spawned, timers, hook } = await session(async argv => answer(argv), { LLXCODE_BIN: '/Apps/LT.app/bin' })
+  expect(spawned).toEqual([['/Apps/LT.app/bin/llxcode', 'window', '--project', '/work/project/nested', '--watch']])
   await hook('turn.complete', { durationMs: 31_000, answer: 'Done' })
   expect(calls.length).toBeGreaterThan(0)
-  expect(calls.every(call => call.argv[0] === '/Apps/LT.app/bin/llxterm')).toBe(true)
+  expect(calls.every(call => call.argv[0] === '/Apps/LT.app/bin/llxcode')).toBe(true)
   expect(calls.some(call => call.argv.includes('status'))).toBe(false)
   expect(timers).toEqual([])
 })
@@ -92,7 +92,7 @@ test("the watcher's lines keep the line above the prompt and a comment wakes Cla
   ]
   const { submitted, hook } = await session(async argv => answer(argv), {}, watched)
   const tabs = (await hook('command.run', {})) as { text: string }
-  expect(tabs.text).toContain('llxterm 0.2.0 (pid 7) · window open')
+  expect(tabs.text).toContain('llxcode 0.2.0 (pid 7) · window open')
   expect(tabs.text).toContain('  t1 zsh')
   expect(tabs.text).toContain('Board: 0 todo · 1 doing · 1 in review · 0 done')
   expect(tabs.text).toContain('https://shop.test: make it red')
@@ -133,11 +133,11 @@ test('in a terminal of the desk, a page the person asks for opens in its window,
   }
   // Said once, as a row the model reads ahead of the first prompt: the prompt itself is left
   // alone, since where an organization seats a policy the mod's part of it is passed over.
-  const inDesk = await told({ TERM_PROGRAM: 'llxterm' })
+  const inDesk = await told({ TERM_PROGRAM: 'llxcode' })
   expect(inDesk).toHaveLength(1)
   expect(inDesk[0]!.message.type).toBe('user')
   const text = inDesk[0]!.message.content[0]!.text
-  expect(text).toContain('llxterm window')
+  expect(text).toContain('llxcode window')
   expect(text).toContain('Claude in Chrome')
   // Elsewhere (another terminal) nothing is said: the person may mean their own browser.
   expect(await told({ TERM_PROGRAM: 'WarpTerminal' })).toEqual([])
@@ -154,7 +154,7 @@ const toldSessions = (calls: { argv: string[] }[], from = 0) =>
 
 test('the terminal is told its session once, and again only when the session changes', async () => {
   let id = 'sess-1'
-  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PANE: 't3' }, RUNNING, 0, () => id)
+  const { calls, hook } = await session(async argv => answer(argv), { LLXCODE_PANE: 't3' }, RUNNING, 0, () => id)
   expect(toldSessions(calls)).toEqual(['sess-1'])
   const call = calls.find(call => call.argv.at(-1)!.includes('"session"'))!
   expect(call.argv.slice(1, 4)).toEqual(['window', '--project', '/work/project/nested'])
@@ -213,14 +213,14 @@ test('the session ending closes its tabs, and /clear, /resume or /branch keeps t
 
 test('after /clear the line above the prompt and the terminal follow the session that goes on', async () => {
   let id = 'sess-1'
-  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PANE: 't3' }, RUNNING, 0, () => id)
+  const { calls, hook } = await session(async argv => answer(argv), { LLXCODE_PANE: 't3' }, RUNNING, 0, () => id)
   await hook('session.end', { reason: 'clear', sessionId: 'sess-1' })
   // The host resets every value the line is drawn from and goes on under another id, with no
   // `session.start`: the app still runs, and the line and `/tabs` still say so.
   resetAtoms()
   id = 'sess-2'
   const tabs = (await hook('command.run', {})) as { text: string }
-  expect(tabs.text).toContain('llxterm 0.2.0 (pid 7) · window open')
+  expect(tabs.text).toContain('llxcode 0.2.0 (pid 7) · window open')
   expect(tabs.text).toContain('  t1 zsh')
   // The terminal hears the new conversation at its first turn.
   await hook('turn.start', {})
@@ -251,7 +251,7 @@ test('the person stopping Claude takes back its line at once, not at the next tu
 })
 
 test('where the terminal reads program status, the plugin adds no line for a question or a permission', async () => {
-  const { calls, hook } = await session(async argv => answer(argv), { LLXTERM_PROGRAM_STATUS: '1' })
+  const { calls, hook } = await session(async argv => answer(argv), { LLXCODE_PROGRAM_STATUS: '1' })
   const before = calls.length
   void hook('tool.call', { tool: 'AskUserQuestion', questions: [{ question: 'Which database?' }] }, unanswered)
   await hook('session.stop', { isTurnRunning: true })

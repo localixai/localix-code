@@ -121,9 +121,10 @@ pub(super) fn material(dark: bool) -> isize {
 /// never a page's colour. The material alone does not make the words read: the dark one over a
 /// bright desktop is a mid grey, so the dark coat is what keeps them at the contrast text needs
 /// (WCAG 2: 4.5 to 1 for the quiet words at Standard and under it, for the main ones at High).
-/// White over a light blur hides the desktop far sooner than black over a dark one, and the
-/// light material is the system's own sidebar, nearly opaque: the light ladder falls faster,
-/// and its standard is nearly the bare material.
+/// White over a light blur hides the desktop far sooner than black over a dark one, so the light
+/// ladder stays under the dark at every level; but the light material over a dark desktop is a
+/// mid grey (about #d4), a dim window that washes out every ink and tint, so its standard coat
+/// covers more than half and the ground lands near the system's light window grey.
 #[cfg(any(target_os = "macos", test))]
 pub(super) fn coat(dark: bool, level: super::settings::Transparency) -> (Rgb, f64) {
     use super::settings::Transparency as Level;
@@ -135,7 +136,7 @@ pub(super) fn coat(dark: bool, level: super::settings::Transparency) -> (Rgb, f6
     };
     match dark {
         true => (DARK, [1.0, 0.85, 0.7, 0.4][step]),
-        false => (LIGHT, [1.0, 0.35, 0.1, 0.0][step]),
+        false => (LIGHT, [1.0, 0.8, 0.6, 0.3][step]),
     }
 }
 

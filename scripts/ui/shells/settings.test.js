@@ -27,10 +27,14 @@ test('a choice posts once, a host refusal restores it, and update actions use th
     window.P(frame, 'Not changed')
     expect(select.value).toBe('system')
     expect(document.activeElement).toBe(select)
-    window.U({ title: 'Localix Terminal', says: 'Ready', act: 'apply', button: 'Restart', progress: 60 })
+    window.U({ title: 'Localix Code', says: 'Ready', act: 'apply', button: 'Restart', progress: 60 })
     expect(document.querySelector('#u-bar').getAttribute('aria-valuenow')).toBe('60')
     Array.from(document.querySelectorAll('button')).find((button) => button.textContent === 'Restart').click()
     expect(sent.at(-1)).toEqual({ update: 'apply' })
+    const failed = 'localixd 0.1.1 could not be installed: the host was out of reach'
+    window.U({ title: 'Localix Code', says: 'Up to date.', localixd: failed, localixd_failed: true })
+    const daemon = Array.from(document.querySelectorAll('small')).find((line) => line.textContent === failed)
+    expect(daemon.className).toBe('failed')
   } finally {
     await window.happyDOM.close()
   }

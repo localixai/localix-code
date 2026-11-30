@@ -182,10 +182,17 @@ impl Desk {
                 .map(|_| ())
                 .map_err(|failure| failure.message().to_string()),
             Kind::Made(name) => {
-                let about = (self.made.kinds.iter().map(|kind| kind.about()))
-                    .find(|about| about.id == name)
+                let kind = (self.made.kinds.iter())
+                    .find(|kind| kind.about().id == name)
                     .ok_or_else(|| format!("this build has no kind of tab `{name}`"))?;
-                (self.made(call, about, &serde_json::json!({})))
+                // A tab that showed a file opens with it again; a comparison kept with none (from
+                // a run before the file was kept) has nothing to show, and is let go.
+                let args = match tab.cwd.as_deref() {
+                    Some(path) => serde_json::json!({"path": path}),
+                    None if kind.compares() => return Err("its file was not kept".into()),
+                    None => serde_json::json!({}),
+                };
+                (self.made(call, kind.about(), &args))
                     .map(|_| ())
                     .map_err(|failure| failure.message().to_string())
             }

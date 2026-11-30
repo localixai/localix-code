@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use llxterm::browser::Browser;
+use llxcode::browser::Browser;
 use serde_json::json;
 
 /// The ref the outline gives the control `line` names: `textbox "City" [e4]` → `e4`.
@@ -19,18 +19,18 @@ fn ref_of(outline: &str, line: &str) -> String {
 }
 
 pub(crate) fn scenario(browser: &Browser, origin: &str) {
-    let home = std::env::temp_dir().join(format!("llxterm-refs-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-refs-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -127,7 +127,7 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
     // as before, since it keeps its size there (its outline lists what a view that size shows).
     std::fs::create_dir_all(home.join("other/.git")).unwrap();
     let other = desk.project(&home.join("other")).unwrap();
-    browser.go(&llxterm::projects::key(other.id));
+    browser.go(&llxcode::projects::key(other.id));
     let listed = browser.listing().unwrap_or_default();
     assert!(!listed.iter().any(|at| at.shown), "{listed:?}");
     let away = desk

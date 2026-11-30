@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use llxterm::browser::Browser;
+use llxcode::browser::Browser;
 use serde_json::{Value, json};
 
-/// The JSON a command line sends, from the words after `llxterm`.
+/// The JSON a command line sends, from the words after `llxcode`.
 fn sent(argv: &[&str]) -> Value {
     let argv: Vec<String> = argv.iter().map(|word| (*word).to_string()).collect();
-    let steps = llxterm::short::steps(&argv, &mut || Err("no stdin".into())).unwrap();
+    let steps = llxcode::short::steps(&argv, &mut || Err("no stdin".into())).unwrap();
     json!({"action": "steps", "steps": steps})
 }
 
@@ -26,18 +26,18 @@ fn ref_of(outline: &str, line: &str) -> String {
 }
 
 pub(crate) fn scenario(browser: &Browser, origin: &str) {
-    let home = std::env::temp_dir().join(format!("llxterm-steps-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-steps-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -66,8 +66,8 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
         .unwrap();
     assert!(clicked.contains("\"Saved\" appeared"), "{clicked}");
     let before = [
-        format!("llxterm window '{opening}'"),
-        format!("llxterm window '{clicking}'"),
+        format!("llxcode window '{opening}'"),
+        format!("llxcode window '{clicking}'"),
         opened,
         clicked,
     ];
@@ -93,7 +93,7 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
         1,
         "{text}"
     );
-    let after = [format!("llxterm {}", argv.join(" ")), text];
+    let after = [format!("llxcode {}", argv.join(" ")), text];
     let bytes = |parts: &[String]| parts.iter().map(String::len).sum::<usize>();
     println!(
         "steps: open a page, click, check: {} bytes in two calls before, {} in one after",
@@ -134,8 +134,8 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
 /// missed never sends the form with Enter), nor its wait waited for, and it says the closest
 /// names. `opened` is the answer whose first step opened the page.
 fn missed_control_stops_its_call(
-    desk: &llxterm::desk::Desk,
-    call: &llxterm::desk::Call,
+    desk: &llxcode::desk::Desk,
+    call: &llxcode::desk::Call,
     opened: &str,
 ) {
     let tab = (opened.strip_prefix("1. "))

@@ -4,8 +4,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use llxterm::board::{Board, Worker};
-use llxterm::browser::{BOARD, Browser};
+use llxcode::board::{Board, Worker};
+use llxcode::browser::{BOARD, Browser};
 use serde_json::json;
 
 fn until(what: &str, want: impl Fn() -> bool) {
@@ -18,7 +18,7 @@ fn until(what: &str, want: impl Fn() -> bool) {
 
 pub(crate) fn scenario(browser: &Browser) {
     let title = "desk · board · shop";
-    let panel = browser.panel(BOARD + 1, title, llxterm::board::page(title));
+    let panel = browser.panel(BOARD + 1, title, llxcode::board::page(title));
     let posted: Arc<Mutex<Vec<String>>> = Arc::default();
     let kept = Arc::clone(&posted);
     panel.keyboard(Arc::new(move |text: &str| {
@@ -41,11 +41,11 @@ pub(crate) fn scenario(browser: &Browser) {
     }
     board.take(Some("c2"), Worker(Some("tests"))).unwrap();
     board.review("c2", Worker(Some("tests")), "fixed").unwrap();
-    panel.paint(&llxterm::board::frame(
+    panel.paint(&llxcode::board::frame(
         &board,
         "b1",
         "shop",
-        llxterm::board::now(),
+        llxcode::board::now(),
         &json!([{"id": "codex", "name": "Codex"}]),
     ));
     // A card waiting in Todo offers to be run by an agent.
@@ -90,7 +90,7 @@ pub(crate) fn scenario(browser: &Browser) {
             .any(|text| text == r#"{"op":"accept","card":"c2"}"#)
     });
     // A refusal is said in the page.
-    panel.paint(&llxterm::board::refused("there is no card c9 on the board"));
+    panel.paint(&llxcode::board::refused("there is no card c9 on the board"));
     until("the refusal was never shown", || {
         browser.peek(&panel, "document.getElementById('toast').textContent")
             == Ok(json!("there is no card c9 on the board"))
@@ -101,19 +101,19 @@ pub(crate) fn scenario(browser: &Browser) {
 /// The person closes the board's tab, the window's last: the window stays with no tab, and the
 /// agent's `show` gives the board a tab again, painted as it is.
 pub(crate) fn reopened(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxterm-board-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-board-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
     let shots = home.join("shots");
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         shots,
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -156,18 +156,18 @@ pub(crate) fn reopened(browser: &Browser) {
 /// button for it), sees it, and accepts the card from there, which moves it to Done on the board.
 #[cfg(target_os = "macos")]
 pub(crate) fn center(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxterm-center-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-center-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,

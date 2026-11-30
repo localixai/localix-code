@@ -12,7 +12,10 @@ use std::time::{Duration, Instant};
 /// What a program said and how it ended.
 pub(crate) struct Ran {
     pub ok: bool,
+    /// Its output; with its errors after it, unless they were kept apart (`run_fed`).
     pub out: String,
+    /// Its errors, when they were kept apart.
+    pub err: String,
 }
 
 /// How long a PATH read is kept: the person installs a version manager or edits their profile
@@ -137,7 +140,7 @@ pub(crate) fn login_vars() -> BTreeMap<String, String> {
 }
 
 fn ask_login_shell() -> Option<(String, Vec<(String, String)>)> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let shell = crate::account::shell();
     let mut asked = Command::new(&shell);
     // `printf` goes through its format once for each pair it is given: a line for each variable.
     let pairs: Vec<String> = (HOMES.iter())
@@ -205,11 +208,41 @@ pub(crate) fn run(
     within(command, most).map_err(|why| format!("{} {} {why}", program.display(), args.join(" ")))
 }
 
+/// `program` run as [`run`] runs it, with `fed` as its input and its errors kept apart from
+/// its output: for a program whose output is read as data (Git's `-z` records, a patch given
+/// to `git apply`).
+pub(crate) fn run_fed(
+    program: &Path,
+    args: &[&str],
+    path: &str,
+    vars: &BTreeMap<String, String>,
+    most: Duration,
+    fed: &[u8],
+) -> Result<Ran, String> {
+    let mut command = Command::new(program);
+    command.args(args).env("PATH", path).envs(vars);
+    let named = || format!("{} {}", program.display(), args.join(" "));
+    let (out_path, out) = private_file()?;
+    let (err_path, err) = private_file()?;
+    let (in_path, mut input) = private_file()?;
+    let ran = std::io::Write::write_all(&mut input, fed)
+        .and_then(|()| input.seek(SeekFrom::Start(0)).map(drop))
+        .map_err(|why| format!("could not write its input ({why})"))
+        .and_then(|()| {
+            command.stdin(input);
+            within_file(&mut command, most, out, Some(err))
+        });
+    for path in [out_path, err_path, in_path] {
+        let _ = std::fs::remove_file(path);
+    }
+    ran.map_err(|why| format!("{} {why}", named()))
+}
+
 /// A file of this run's own, made new (it never follows a link or takes over one that was there)
 /// and for its owner only, under a name no other user can guess: the shared temporary directory
 /// is another user's to write in too.
 fn private_file() -> Result<(PathBuf, std::fs::File), String> {
-    let path = std::env::temp_dir().join(format!("llxterm-run-{}", crate::token()));
+    let path = std::env::temp_dir().join(format!("llxcode-run-{}", crate::token()));
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
@@ -225,20 +258,31 @@ fn private_file() -> Result<(PathBuf, std::fs::File), String> {
 /// watcher) that would hold a pipe open long after the shell ended.
 fn within(mut command: Command, most: Duration) -> Result<Ran, String> {
     let (path, out) = private_file()?;
-    let ran = within_file(&mut command, most, out);
+    command.stdin(Stdio::null());
+    let ran = within_file(&mut command, most, out, None);
     let _ = std::fs::remove_file(path);
     ran
 }
 
-fn within_file(command: &mut Command, most: Duration, out: std::fs::File) -> Result<Ran, String> {
-    let err = out
-        .try_clone()
-        .map_err(|why| format!("could not make its temporary file ({why})"))?;
-    let mut said = out
-        .try_clone()
-        .map_err(|why| format!("could not read its output ({why})"))?;
+/// What `command` writes to `out` (and its errors, to `apart` when given, else after its
+/// output), when it ends within `most`.
+fn within_file(
+    command: &mut Command,
+    most: Duration,
+    out: std::fs::File,
+    apart: Option<std::fs::File>,
+) -> Result<Ran, String> {
+    let made = |file: &std::fs::File| {
+        file.try_clone()
+            .map_err(|why| format!("could not make its temporary file ({why})"))
+    };
+    let err = match &apart {
+        Some(apart) => made(apart)?,
+        None => made(&out)?,
+    };
+    let said = made(&out)?;
     crate::fds::as_started(command);
-    let mut child = (command.stdin(Stdio::null()))
+    let mut child = command
         .stdout(out)
         .stderr(err)
         .spawn()
@@ -258,15 +302,20 @@ fn within_file(command: &mut Command, most: Duration, out: std::fs::File) -> Res
             Err(_) => break false,
         }
     };
-    // The output is read through the handle it was written by: not by a path again.
-    let mut out = vec![];
-    said.seek(SeekFrom::Start(0))
-        .and_then(|_| std::io::BufReader::new(said).read_to_end(&mut out))
-        .map_err(|why| format!("left no output to read ({why})"))?;
     Ok(Ran {
         ok,
-        out: String::from_utf8_lossy(&out).into_owned(),
+        out: read_back(said)?,
+        err: apart.map(read_back).transpose()?.unwrap_or_default(),
     })
+}
+
+/// What was written to `file`, read through the handle it was written by: not by a path again.
+fn read_back(mut file: std::fs::File) -> Result<String, String> {
+    let mut read = vec![];
+    file.seek(SeekFrom::Start(0))
+        .and_then(|_| std::io::BufReader::new(file).read_to_end(&mut read))
+        .map_err(|why| format!("left no output to read ({why})"))?;
+    Ok(String::from_utf8_lossy(&read).into_owned())
 }
 
 #[cfg(test)]

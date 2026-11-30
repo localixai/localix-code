@@ -1,6 +1,6 @@
 //! What the core says back as it reads a program's output, kept for the session to act on (the
 //! core's effects): the answers to a program's queries, which the session writes to the program
-//! (the terminal names itself `llxterm <version>`, its terminfo name is the `TERM` its programs
+//! (the terminal names itself `llxcode <version>`, its terminfo name is the `TERM` its programs
 //! are given, and its size is its grid and the cell the view drew); and the steps a shell
 //! reports (OSC 133, read in `marks.rs`). The callbacks run inside the core's write, on the thread that feeds it: they
 //! only record what they hear, never write to the terminal, and take no lock but their own.
@@ -18,7 +18,7 @@ pub(super) const REPLIES_MOST: usize = 4096;
 
 /// What the terminal calls itself when a program asks (XTVERSION): its name as `TERM_PROGRAM`
 /// says it (one word, read up to the space by most who ask), and its version.
-const NAME: &str = concat!("llxterm ", env!("CARGO_PKG_VERSION"));
+const NAME: &str = concat!("llxcode ", env!("CARGO_PKG_VERSION"));
 
 /// The core's record of what it heard, handed to its callbacks as their user data: made with
 /// the core and freed after its terminal, so no callback outlives it.

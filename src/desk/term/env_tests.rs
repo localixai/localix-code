@@ -11,7 +11,7 @@ fn a_terminal_says_which_terminal_and_project_it_is_and_that_it_reads_program_st
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), None);
     let open = json!({"action": "open", "kind": "terminal",
-        "command": r#"printf 'is=%s:%s:%s.' "$LLXTERM_PANE" "$LLXTERM_PANE_PROJECT" "$LLXTERM_PROGRAM_STATUS"; sleep 20"#,
+        "command": r#"printf 'is=%s:%s:%s.' "$LLXCODE_PANE" "$LLXCODE_PANE_PROJECT" "$LLXCODE_PROGRAM_STATUS"; sleep 20"#,
         "wait_for": "."});
     let text = desk.window(&mine.call(), &open).unwrap();
     let folder = mine.project.path.display();
@@ -27,7 +27,7 @@ fn a_call_names_its_terminal_by_the_variable_while_that_terminal_is_open() {
         json!({"action": "open", "kind": "terminal", "command": "sleep 20", "yield_ms": 200});
     desk.window(&mine.call(), &open).unwrap();
     let named = |key: &str| {
-        let vars = [("LLXTERM_PANE".to_string(), key.to_string())];
+        let vars = [("LLXCODE_PANE".to_string(), key.to_string())];
         desk.pane_named(Some(&vars))
     };
     assert_eq!(named("t1").as_deref(), Some("t1"));

@@ -1,12 +1,12 @@
 {
-  "name": "llxterm",
-  "version": "0.1.9",
-  "description": "Localix Terminal for Claude Code: Claude opens pages and terminals beside its own and plans on the project's board, in the window you watch, with a line for its tabs, its cards and your comments",
+  "name": "llxcode",
+  "version": "0.2.0",
+  "description": "Localix Code for Claude Code: Claude opens pages and terminals beside its own and plans on the project's board, in the window you watch, with a line for its tabs, its cards and your comments",
   "author": {
     "name": "rsaryev"
   },
-  "homepage": "https://github.com/localixai/localix-terminal",
-  "repository": "https://github.com/localixai/localix-terminal",
+  "homepage": "https://github.com/localixai/localix-code",
+  "repository": "https://github.com/localixai/localix-code",
   "license": "MIT",
   "keywords": [
     "browser",

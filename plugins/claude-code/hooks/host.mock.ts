@@ -36,7 +36,7 @@ type Runner = (argv: string[], timeoutMs: number) => Promise<Ran>
 export const answer = (_argv: string[]): Ran => ({ exitCode: 0, stdout: 'No tabs open.' })
 
 /** What the watcher prints, by default: the app runs. */
-export const RUNNING = [{ app: 'llxterm 0.2.0 (pid 7)', window: 'open', terminals: '1', tabs: ['t1 zsh'] }]
+export const RUNNING = [{ app: 'llxcode 0.2.0 (pid 7)', window: 'open', terminals: '1', tabs: ['t1 zsh'] }]
 
 /** Which paths exist on the mock host, by default: the session's folder is inside a git
  * project one level up. */

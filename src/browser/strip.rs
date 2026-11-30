@@ -158,6 +158,23 @@ pub(super) fn went(body: &str) -> Option<String> {
         })
 }
 
+/// The file a tab of `kind` shows, whose picture the tree gives it: a file in the editor by the
+/// path it shows, a page by the file it is named for, a comparison (`compares`) by the file its
+/// title names before " · ".
+fn shown_file(kind: &str, compares: bool, detail: &str, title: &str) -> Option<String> {
+    match kind {
+        "file" => (detail.rsplit('/').next())
+            .filter(|name| !name.is_empty())
+            .or(Some(title))
+            .map(str::to_owned),
+        "web" => guard::file_named(detail).filter(|name| name == title),
+        _ if compares => (title.split(" · ").next())
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned),
+        _ => None,
+    }
+}
+
 /// A tab as the strip lists it.
 pub(super) struct Item {
     pub key: Key,
@@ -234,17 +251,8 @@ pub(super) fn script(
                 tab["name"] = json!(agent.name);
             }
             marks::mark(&mut tab, &item.marks);
-            // A tab that shows a file carries the picture the tree gives that file: a file in
-            // the editor by the path it shows, a page by the file it is named for.
-            let file = match kind {
-                "file" => (item.detail.rsplit('/').next())
-                    .filter(|name| !name.is_empty())
-                    .or(Some(title))
-                    .map(str::to_owned),
-                "web" => guard::file_named(&item.detail).filter(|name| name == title),
-                _ => None,
-            };
-            if let Some(file) = file {
+            let compares = crate::kind::named(kind).is_some_and(|made| made.compares());
+            if let Some(file) = shown_file(kind, compares, &item.detail, title) {
                 tab["picture"] = json!(file_icons::of(&file));
             }
             tab["group"] = json!(item.group);

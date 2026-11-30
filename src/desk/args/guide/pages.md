@@ -4,14 +4,14 @@ file's path, served as a site with no server to start. A link that opens a new w
 tab. The snapshot is the page's outline, each control with its ref, `[e12]`.
 
 ```sh
-llxterm open demo/index.html
-llxterm fill w1 e4 ada@example.com e5 '{{secret:PW}}' + click e6 + wait Welcome
-llxterm open localhost:3000 + click "Create account" + wait Welcome
-llxterm select w1 e7 Large
-llxterm press w1 Tab Enter
-llxterm eval w1 'document.querySelector("main").innerText'
-llxterm size w1 'iPhone 15 Pro'
-llxterm window '{"action": "interact", "tab": "w1", "fill": {"e4": "ada@example.com", "e5": "{{secret:PW}}"}, "click": "e6", "wait_for": "Welcome"}'
+llxcode open demo/index.html
+llxcode fill w1 e4 ada@example.com e5 '{{secret:PW}}' + click e6 + wait Welcome
+llxcode open localhost:3000 + click "Create account" + wait Welcome
+llxcode select w1 e7 Large
+llxcode press w1 Tab Enter
+llxcode eval w1 'document.querySelector("main").innerText'
+llxcode size w1 'iPhone 15 Pro'
+llxcode window '{"action": "interact", "tab": "w1", "fill": {"e4": "ada@example.com", "e5": "{{secret:PW}}"}, "click": "e6", "wait_for": "Welcome"}'
 ```
 
 In one `interact`, `fill` types into fields, then `select` picks options, then `click` clicks

@@ -1,4 +1,4 @@
-A page's commands also take `--dialog accept|dismiss` and `--answer TEXT`. `llxterm open` with
+A page's commands also take `--dialog accept|dismiss` and `--answer TEXT`. `llxcode open` with
 nothing or a folder opens the app itself, as it always did.
 
 TAB (`w1`, `t2`) comes first, and only when what the command needs still follows it: `wait t3
@@ -10,9 +10,9 @@ a space) with no escapes in it: `\n` is a backslash and an n; Enter is `--enter`
 Enter`. After `--` the rest of the step is values, even `+`; `-` as TEXT is read from stdin.
 
 ```sh
-llxterm open localhost:3000 + click "Create account" + wait Welcome
-llxterm term 'npm run dev' --wait ready + open localhost:3000
-llxterm do - <<'EOF'
+llxcode open localhost:3000 + click "Create account" + wait Welcome
+llxcode term 'npm run dev' --wait ready + open localhost:3000
+llxcode do - <<'EOF'
 fill e4 "it's me" e5 '{{secret:PW}}'
 click Save
 wait Saved

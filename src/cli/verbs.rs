@@ -1,4 +1,4 @@
-//! The short commands (`llxterm click e12 + wait Saved`): the words after `llxterm` made into the
+//! The short commands (`llxcode click e12 + wait Saved`): the words after `llxcode` made into the
 //! steps of one `window` call by the one table (`crate::short`), and sent as `window` sends its
 //! JSON. A step that misses fails the command (exit 1), so `&&` stops there.
 

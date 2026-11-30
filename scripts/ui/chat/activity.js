@@ -1,10 +1,18 @@
 //! A visible reply, plan, or turn boundary ends a run of calls; thoughts fill its timeline.
-export function groupActivity(entries) {
+const same = (a, b) => a.length === b.length && a.every((step, index) => step === b[index])
+
+/** The transcript's entries with each run of calls as one chain. A chain whose steps are the very
+ *  entries of one in `previous` is that object again, so a streamed chunk elsewhere redraws none
+ *  of the settled chains. */
+export function groupActivity(entries, previous = []) {
+  const before = new Map(previous.filter((group) => group.kind === 'chain').map((group) => [group.id, group]))
   const groups = []
   let run = []
   let firstCall
   function flush() {
-    if (firstCall) groups.push({ kind: 'chain', id: firstCall.id, steps: run })
+    const prior = firstCall && before.get(firstCall.id)
+    if (prior && same(prior.steps, run)) groups.push(prior)
+    else if (firstCall) groups.push({ kind: 'chain', id: firstCall.id, steps: run })
     else groups.push(...run.filter((entry) => entry.kind === 'think'))
     firstCall = undefined
     run = []

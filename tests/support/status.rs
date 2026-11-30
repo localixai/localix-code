@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use base64::Engine;
-use llxterm::browser::Browser;
+use llxcode::browser::Browser;
 use serde_json::{Value, json};
 
 fn until(what: &str, want: impl Fn() -> bool) {
@@ -46,18 +46,18 @@ const ROW: &str = "(() => { const row = document.querySelector('#sl [data-key=\"
       dot: !!row.querySelector('.ic > .d'), title: row.title, under: row.querySelector('.u').textContent } })()";
 
 pub(crate) fn scenario(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxterm-status-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("llxcode-status-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxterm::desk::Desk::new(
+    let desk = llxcode::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxterm::desk::Quiet),
-        Arc::new(llxterm::store::Store::memory().unwrap()),
+        Arc::new(llxcode::desk::Quiet),
+        Arc::new(llxcode::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxterm::projects::owner(&project, None);
-    let call = llxterm::desk::Call {
+    let owner = llxcode::projects::owner(&project, None);
+    let call = llxcode::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -83,7 +83,7 @@ pub(crate) fn scenario(browser: &Browser) {
     );
     act(json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "one"}));
     // The window shows the project, as the person going to it does.
-    browser.go(&llxterm::projects::key(project.id));
+    browser.go(&llxcode::projects::key(project.id));
     let row = || browser.peek_tabs(ROW).unwrap_or(Value::Null);
     let at_work = shows(
         &row,

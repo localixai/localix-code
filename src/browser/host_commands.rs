@@ -121,8 +121,9 @@ pub(in super::super) enum Cmd {
     /// News of a project's tree of files (its key): the call that draws it in a side that
     /// shows that tree.
     Tree(String, String),
-    /// The result of an explicit, read-only Git refresh.
-    Git(String, Option<super::events::git::Status>),
+    /// A project's Git state (its key, the state as the side's Git view takes it), drawn in
+    /// the sides that show that project.
+    Git(String, serde_json::Value),
     /// The app opened window `i64` (`Browser::new_window`): the window in use from now on, its
     /// deck made with the first tab it is given.
     NewWindow(i64),
@@ -153,7 +154,7 @@ pub(in super::super) enum Cmd {
         expect(dead_code, reason = "only macOS tells of presses in its windows")
     )]
     Pressed(usize, f64, f64),
-    /// The person opened the app (its Dock icon, `llxterm open`): the window back, and the app
+    /// The person opened the app (its Dock icon, `llxcode open`): the window back, and the app
     /// they use from then on.
     Opened,
     /// For checks: the window's state, `hidden`, `away` or `expanded`.

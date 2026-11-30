@@ -1,4 +1,4 @@
-//! `llxterm mcp`: the app's API as an MCP server on stdio, for an agent whose host speaks MCP,
+//! `llxcode mcp`: the app's API as an MCP server on stdio, for an agent whose host speaks MCP,
 //! in the revision the host opens with (era.rs: with `initialize`, or request by request). It
 //! holds nothing of its own: its one tool is the window tool as the app describes it
 //! (`api/describe`; this build's own description while no app runs), and a call of it is
@@ -36,13 +36,13 @@ pub fn run(args: &[String]) -> u8 {
         match arg.as_str() {
             "--as" => {
                 let Some(name) = args.next() else {
-                    warn("llxterm mcp: `--as` takes a name");
+                    warn("llxcode mcp: `--as` takes a name");
                     return 3;
                 };
                 named = Some(name.clone());
             }
             other => {
-                warn(&format!("llxterm mcp: no option `{other}`"));
+                warn(&format!("llxcode mcp: no option `{other}`"));
                 return 3;
             }
         }
@@ -50,7 +50,7 @@ pub fn run(args: &[String]) -> u8 {
     let cwd = std::env::current_dir().unwrap_or_default();
     let caller = Caller::of(&cwd, named);
     let Ok((out, writer)) = Out::spawn(std::io::stdout()) else {
-        warn("llxterm mcp: no thread to write with");
+        warn("llxcode mcp: no thread to write with");
         return 1;
     };
     let server = Server {
@@ -182,7 +182,7 @@ fn tool() -> Value {
 fn named(window: &Value) -> Value {
     json!({
         "name": TOOL,
-        "title": "Localix Terminal Window",
+        "title": "Localix Code Window",
         "description": window["description"],
         "inputSchema": window["schema"],
         "annotations": {
@@ -218,7 +218,7 @@ fn result(answer: Result<Answer, Trouble>, steps: bool) -> Value {
                 false => json!({"content": content}),
             }
         }
-        Err(Trouble::None) => failed("Localix Terminal is not running"),
+        Err(Trouble::None) => failed("Localix Code is not running"),
         Err(Trouble::Refused(why) | Trouble::Lost(why)) => failed(&why),
     }
 }

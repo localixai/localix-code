@@ -19,7 +19,7 @@ use super::menu::{COMMAND, OPTION};
 use super::shortcuts::{self, Chord, Shortcut};
 
 /// The group whose shortcuts are the app's own menu's.
-const APP: &str = "Localix Terminal";
+const APP: &str = "Localix Code";
 /// The group whose shortcuts follow the system's editing in the Edit menu.
 const EDIT: &str = "Edit";
 /// What the app's menu says of quitting, which it holds last.
@@ -238,7 +238,7 @@ fn app_menu(items: &mut Items<'_>, mine: &[(&Shortcut, Option<Chord>)]) -> Retai
     add(
         &app,
         &item(
-            "About Localix Terminal",
+            "About Localix Code",
             Some(sel!(orderFrontStandardAboutPanel:)),
             "",
         ),
@@ -250,7 +250,7 @@ fn app_menu(items: &mut Items<'_>, mine: &[(&Shortcut, Option<Chord>)]) -> Retai
         items.add(&app, shortcut, chord.as_ref());
     }
     separator(&app);
-    add(&app, &item("Hide Localix Terminal", Some(sel!(hide:)), "h"));
+    add(&app, &item("Hide Localix Code", Some(sel!(hide:)), "h"));
     add(
         &app,
         &masked(

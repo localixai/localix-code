@@ -1,8 +1,19 @@
-//! One anchored panel at a time, with the page's keyboard and focus behavior in one place.
+//! The usage card: one panel anchored over the ring, with its keyboard and focus behaviour in one
+//! place. Every choice the chat offers is the window's own menu instead (`model-menu.js`,
+//! `history.jsx`); this card holds figures, which a menu does not.
 import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const Panels = createContext(null)
+const moves = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End'])
+/** The rows a person can reach: none that is off, or inside a part that is put away. */
+export const shown = (node) => [...node.querySelectorAll('.row:not(:disabled)')]
+  .filter((row) => !row.closest('[hidden]'))
+function step(rows, index, key) {
+  if (key === 'Home') return rows[0]
+  if (key === 'End' || (index < 0 && key === 'ArrowUp')) return rows.at(-1)
+  return rows[Math.max(0, Math.min(rows.length - 1, index + (key === 'ArrowDown' ? 1 : -1)))]
+}
 export const usePanel = () => useContext(Panels)
 
 export function PanelHost({ children, content, thread }) {
@@ -11,27 +22,23 @@ export function PanelHost({ children, content, thread }) {
   const [style, setStyle] = useState()
   const active = open?.thread === thread ? open : null
   const close = (focus) => {
-    if (focus) active?.anchor.focus()
+    if (focus) (active?.back.isConnected ? active.back : active?.anchor)?.focus()
     setOpen(null)
   }
-  const show = (kind, anchor) => setOpen({ kind, anchor, thread })
+  // `back` takes the focus when the panel closes: what opened it.
+  const show = (kind, anchor, back = anchor) => setOpen({ kind, anchor, back, thread })
   const toggle = (kind, anchor) => active?.kind === kind ? close(false) : show(kind, anchor)
   useLayoutEffect(() => {
     if (!active) return
-    const { kind, anchor } = active
+    const { anchor } = active
     const node = panel.current
     const place = () => {
       const at = anchor.getBoundingClientRect()
-      if (kind === 'history') setStyle({ top: at.bottom + 6, right: Math.max(8, innerWidth - at.right),
-        maxHeight: Math.max(0, Math.min(480, innerHeight - at.bottom - 24)), transformOrigin: 'top right' })
-      else setStyle({ left: Math.max(8, Math.min(at.left, innerWidth - node.offsetWidth - 8)),
+      setStyle({ left: Math.max(8, Math.min(at.left, innerWidth - node.offsetWidth - 8)),
         bottom: innerHeight - at.top + 6, maxHeight: Math.max(0, Math.min(480, at.top - 24)),
         transformOrigin: 'bottom left' })
     }
     place()
-    const first = node.querySelector('input') ?? node.querySelector('[role=tab][aria-selected=true], .row[aria-checked=true], .row')
-    first?.focus()
-    node.querySelector('.row[aria-checked=true], .row[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
     window.addEventListener('resize', place)
     const outside = (e) => {
       if (!node.contains(e.target) && !anchor.contains(e.target)) setOpen(null)
@@ -42,32 +49,38 @@ export function PanelHost({ children, content, thread }) {
         if (e.target.matches?.('[data-clear-on-escape]') && e.target.value) return
         e.preventDefault()
         e.stopPropagation()
-        anchor.focus()
+        active.back.focus()
         setOpen(null)
-      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        const rows = [...node.querySelectorAll('.row:not([hidden],:disabled)')]
+      } else if (moves.has(e.key) && !e.target.closest?.('[role=tablist]')) {
+        // Home and End belong to a field's caret; from a row they go to the first and last row.
+        if ((e.key === 'Home' || e.key === 'End') && !document.activeElement?.matches?.('.row')) return
+        const rows = shown(node)
         if (!rows.length) return
         e.preventDefault()
-        const index = rows.indexOf(document.activeElement)
-        const row = index < 0 && e.key === 'ArrowUp' ? rows.at(-1) :
-          rows[Math.max(0, Math.min(rows.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))]
+        const row = step(rows, rows.indexOf(document.activeElement), e.key)
         row.focus()
         row.scrollIntoView({ block: 'nearest' })
       }
     }
+    // A panel is a place of its own: when the keyboard's focus goes elsewhere, it closes.
+    const leave = (e) => {
+      if (!node.contains(e.target) && !anchor.contains(e.target)) setOpen(null)
+    }
     document.addEventListener('mousedown', outside)
     document.addEventListener('keydown', keyboard, true)
+    document.addEventListener('focusin', leave)
     return () => {
       window.removeEventListener('resize', place)
       document.removeEventListener('mousedown', outside)
       document.removeEventListener('keydown', keyboard, true)
+      document.removeEventListener('focusin', leave)
     }
   }, [active])
-  const classes = { history: 'chats', model: 'model-picker', usage: 'card' }
-  const labels = { history: 'Chats', model: 'Choose a Model', usage: 'Usage' }
+  const classes = { usage: 'card' }
+  const labels = { usage: 'Usage' }
   return <Panels.Provider value={{ kind: active?.kind, show, toggle, close }}>
     {children}
     {active && createPortal(<div key={active.kind} ref={panel} className={`panel ${classes[active.kind]}`}
-      role="dialog" aria-label={labels[active.kind]} style={style}>{content(active.kind, close)}</div>, document.body)}
+      role="dialog" aria-label={labels[active.kind]} style={style}>{content(active.kind, close, style)}</div>, document.body)}
   </Panels.Provider>
 }

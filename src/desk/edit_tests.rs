@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::super::tests::{caller, desk};
 use super::*;
+use crate::editor::At;
 use crate::testing::Scratch;
 
 fn posted(what: &Value) -> Work {
@@ -142,8 +143,8 @@ fn the_page_is_told_the_file_as_it_loads_and_a_save_writes_it_as_the_disk_had_it
     let file = scratch.file("a.txt", "one\r\ntwo\r\n");
     let desk = desk();
     let me = caller(&desk, scratch.path(), None);
-    let key =
-        (desk.open_file(&me.call(), &file, Some(2))).unwrap_or_else(|no| panic!("{}", no.why));
+    let key = (desk.open_file(&me.call(), &file, Some(At { line: 2, col: None })))
+        .unwrap_or_else(|no| panic!("{}", no.why));
 
     let loaded = desk.file_work(&key, Work::Loaded);
     let first = told(&loaded[0], "O");

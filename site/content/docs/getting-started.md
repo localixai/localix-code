@@ -1,22 +1,22 @@
 # Getting started
 
-Install the app, open a folder as a project, and open a terminal or start an agent in it. The app is all there is to install: it holds the window and what connects your agents to it (the `llxterm` command, its MCP server and the Claude Code plugin), and hands them to the agents in its own terminals. Nothing is written into an agent's settings or your home.
+Install the app, open a folder as a project, and open a terminal or start an agent in it. The app is all there is to install: it holds the window and what connects your agents to it (the `llxcode` command, its MCP server and the Claude Code plugin), and hands them to the agents in its own terminals. Nothing is written into an agent's settings or your home.
 
 ## Install
 
 macOS 13+ on Apple Silicon, or Linux with WebKitGTK.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/localixai/localix-terminal/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
 ```
 
-On macOS that is **Localix Terminal.app** in `~/Applications`. Or take [`Localix-Terminal-macos.dmg`](https://github.com/localixai/localix-terminal/releases/latest/download/Localix-Terminal-macos.dmg), open it and drag the app to Applications: it is signed and notarized by Apple. It is a regular Mac app, with a Dock icon, a menu bar and ⌘Q.
+On macOS that is **Localix Code.app** in `~/Applications`. Or take [`Localix-Code-macos.dmg`](https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg), open it and drag the app to Applications: it is signed and notarized by Apple. It is a regular Mac app, with a Dock icon, a menu bar and ⌘Q.
 
-The script checks `SHA256SUMS` before it writes anything; `LLXTERM_VERSION=0.1.0` picks another release.
+The script checks `SHA256SUMS` before it writes anything; `LLXCODE_VERSION=0.1.0` picks another release.
 
 ### Linux
 
-The program goes to `~/.local/share/llxterm`; `~/.local/share/llxterm/llxterm open` opens the app. Pages need WebKitGTK 4.1 and GTK 3, glibc 2.35+ (Ubuntu 22.04+), and a display (X or Wayland). Without a display, terminals still work.
+The program goes to `~/.local/share/llxcode`; `~/.local/share/llxcode/llxcode open` opens the app. Pages need WebKitGTK 4.1 and GTK 3, glibc 2.35+ (Ubuntu 22.04+), and a display (X or Wayland). Without a display, terminals still work.
 
 ```sh
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
@@ -27,10 +27,10 @@ sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 Rust 1.96+; on Linux also `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and Zig 0.17, which builds the terminal core (`scripts/install-zig.sh` in the repository installs the pinned one).
 
 ```sh
-cargo install --locked --git https://github.com/localixai/localix-terminal && llxterm open
+cargo install --locked --git https://github.com/localixai/localix-code && llxcode open
 ```
 
-On macOS, `cargo build --release && scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Terminal.app`, signed ad hoc for this Mac.
+On macOS, `cargo build --release && scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
 
 ## Open a project
 

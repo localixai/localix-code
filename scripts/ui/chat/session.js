@@ -1,35 +1,50 @@
 //! The chat owns session transitions and projects ACP events to a React-independent snapshot.
+//! A prompt is the person's words and the refs attached to them (`prompt-blocks.js`); what the
+//! host tells the page besides localixd's messages is the context's (`context.js`).
 import { createRpc } from './rpc'
-import { countTokens, createTranscript } from './transcript'
+import { countTokens, createTranscript, mergeUsage } from './transcript'
+import { createQueue } from './queue'
+import { contextState, createContext } from './context'
 
 const empty = () => ({
   folder: '', session: null, sessions: [], linked: false, busy: false, switching: false,
   unsent: true, title: 'New Chat', entries: [], asks: [], status: null, started: 0, configuring: false,
   options: [], commands: [], context: null, totals: null, icons: {}, focus: 0, thread: 0, toast: null,
-  harnesses: [], usage: {},
+  harnesses: [], usage: {}, queue: [], paused: false, stopping: false, turn: null, ...contextState(),
 })
 
-export function createChat({ send, relink, install }) {
+// Listeners hear of changes once per frame: a streamed reply arrives in many small frames, and
+// the page draws what they add up to, not each one. The snapshot itself is always current.
+const nextFrame = (run) => typeof requestAnimationFrame === 'function' ? requestAnimationFrame(run) : setTimeout(run, 16)
+
+export function createChat({ send, relink }) {
   let state = empty()
   let epoch = 0
+  let newestLink = 0
   let listRequest = 0
   let listChanges = 0
   let turnRetry = null
-  const known = new Set()
   const listeners = new Set()
+  let drawing = false
+  const tell = () => {
+    drawing = false
+    for (const listener of listeners) listener()
+  }
   const patch = (data) => {
     state = { ...state, ...data }
-    for (const listener of listeners) listener()
+    if (!drawing && listeners.size) { drawing = true; nextFrame(tell) }
   }
   const transcript = createTranscript(() => state.entries, (entries) => patch({ entries }))
   const rpc = createRpc(send, asked, notified)
   const available = () => state.linked && !state.busy && !state.switching && !state.configuring
+  const queue = createQueue({ read: () => state, patch, ready: available, send: (message) => prompt(message) })
+  const context = createContext({ read: () => state, patch, send })
   const current = (link, session) => link === epoch && state.session === session
   const clear = () => {
     transcript.clear()
-    known.clear()
+    queue.clear()
     turnRetry = null
-    patch({ entries: [], asks: [], options: [], commands: [], context: null, totals: null, toast: null,
+    patch({ entries: [], asks: [], options: [], commands: [], context: null, totals: null, turn: null, toast: null,
       thread: state.thread + 1 })
   }
   const focus = () => patch({ focus: state.focus + 1 })
@@ -37,8 +52,8 @@ export function createChat({ send, relink, install }) {
     patch({ status: { icon: 'plug', tone: 'calm', words: 'Connecting to localixd…' } })
     relink()
   }
-  function status(words, detail, { tone = 'bad', icon = 'warn', code, actions = [] } = {}) {
-    patch({ status: { words, detail, tone, icon, code, actions } })
+  function status(words, detail, { tone = 'bad', icon = 'warn', code, command, actions = [] } = {}) {
+    patch({ status: { words, detail, tone, icon, code, command, actions } })
   }
   const retry = (fn, label = 'Retry') => [label, 'retry', fn]
 
@@ -99,7 +114,9 @@ export function createChat({ send, relink, install }) {
     const link = epoch
     patch({ configuring: true })
     try {
-      const result = await rpc.call('session/set_config_option', { sessionId: session, configId, value })
+      // A switch is set with its type; a select's value is an id, the type left to the default.
+      const result = await rpc.call('session/set_config_option', typeof value === 'boolean'
+        ? { sessionId: session, configId, type: 'boolean', value } : { sessionId: session, configId, value })
       if (current(link, session) && result?.configOptions) {
         patch({ options: result.configOptions })
         return result.configOptions.some((option) => option.id === configId && option.currentValue === value)
@@ -110,45 +127,40 @@ export function createChat({ send, relink, install }) {
       if (current(link, session)) patch({ configuring: false })
     }
   }
-  function blocks(text) {
-    const result = [{ type: 'text', text }]
-    const seen = new Set()
-    for (const match of text.matchAll(/(^|\s)@(\S+)/g)) {
-      const path = match[2]
-      if (!known.has(path) || seen.has(path)) continue
-      seen.add(path)
-      const file = `${state.folder.replace(/\/$/, '')}/${path}`
-      result.push({ type: 'resource_link', uri: `file://${file.split('/').map(encodeURIComponent).join('/')}`,
-        name: path.split('/').at(-1) })
-    }
-    return result
-  }
-  function ended(label, detail, text) {
-    turnRetry = text ? () => prompt(text) : null
+  function ended(label, detail, message) {
+    turnRetry = message ? () => prompt(message) : null
     transcript.ended(label, detail, turnRetry)
+    queue.pause()
   }
-  async function prompt(text) {
-    if (!available() || !text.trim()) return
+  // A message is its words and its refs; a string is words alone.
+  async function prompt(message) {
+    const { text = '', refs = [] } = typeof message === 'string' ? { text: message } : message
+    if (!available() || (!text.trim() && !refs.length)) return
     const link = epoch
     turnRetry = null
     patch({ busy: true, started: Date.now(), toast: null })
-    transcript.turn(text)
+    transcript.turn(text, refs)
     try {
       if (!state.session) await make(link)
       if (link !== epoch) return
       patch({ unsent: false })
-      const result = await rpc.call('session/prompt', { sessionId: state.session, prompt: blocks(text) })
+      // The sources attached are read now, so the agent has what they hold as the message goes;
+      // a message with none goes at once.
+      const pending = context.blocks(text, refs)
+      const blocks = Array.isArray(pending) ? pending : await pending
+      if (link !== epoch) return
+      const result = await rpc.call('session/prompt', { sessionId: state.session, prompt: blocks })
       if (link !== epoch) return
       transcript.settle()
-      patch({ totals: countTokens(state.totals, result?.usage) })
+      patch({ totals: countTokens(state.totals, result?.usage), turn: result?.usage ? countTokens(null, result.usage) : state.turn })
       const reason = result?.stopReason
       if (reason === 'cancelled') ended('Stopped')
-      if (reason === 'max_tokens' || reason === 'max_turn_requests') ended('The reply reached its limit', '', text)
-      if (reason === 'refusal') ended('The agent declined to answer', '', text)
+      if (reason === 'max_tokens' || reason === 'max_turn_requests') ended('The reply reached its limit', '', { text, refs })
+      if (reason === 'refusal') ended('The agent declined to answer', '', { text, refs })
     } catch (error) {
-      if (link === epoch) ended('The reply did not finish', error.message, text)
+      if (link === epoch) ended('The reply did not finish', error.message, { text, refs })
     } finally {
-      if (link === epoch) { patch({ busy: false }); list() }
+      if (link === epoch) { patch({ busy: false, stopping: false }); list(); queue.next() }
     }
   }
   function answer(id, outcome) {
@@ -156,10 +168,20 @@ export function createChat({ send, relink, install }) {
     patch({ asks: state.asks.filter((ask) => ask.id !== id) })
     rpc.send({ id, result: { outcome } })
   }
-  function stop() {
-    if (!state.linked || !state.session || !state.busy) return
+  function cancel() {
+    if (!state.linked || !state.session || !state.busy || state.stopping) return
+    patch({ stopping: true })
     rpc.send({ method: 'session/cancel', params: { sessionId: state.session } })
     for (const ask of state.asks) answer(ask.id, { outcome: 'cancelled' })
+  }
+  function stop() {
+    queue.pause()
+    cancel()
+  }
+  function sendNow(id) {
+    queue.rush(id)
+    if (state.busy) cancel()
+    else queue.next()
   }
   function asked(id, method, params) {
     if (method !== 'session/request_permission') {
@@ -194,16 +216,12 @@ export function createChat({ send, relink, install }) {
     epoch++
     rpc.disconnect(detail)
     transcript.settle()
-    patch({ linked: false, busy: false, switching: false, configuring: false, asks: [], options: [], usage: {} })
+    queue.pause()
+    patch({ linked: false, busy: false, stopping: false, switching: false, configuring: false, asks: [],
+      options: [], usage: {} })
   }
   function keepUsage(result) {
-    if (!Array.isArray(result?.usage)) return
-    const usage = { ...state.usage }
-    for (const reading of result.usage) {
-      if (typeof reading.harness !== 'string' || !Array.isArray(reading.windows)) continue
-      if (!usage[reading.harness] || reading.checkedAt >= usage[reading.harness].checkedAt) usage[reading.harness] = reading
-    }
-    patch({ usage })
+    if (Array.isArray(result?.usage)) patch({ usage: mergeUsage(state.usage, result.usage) })
   }
   async function readUsage(method) {
     const link = epoch
@@ -212,29 +230,66 @@ export function createChat({ send, relink, install }) {
       if (link === epoch) keepUsage(result)
     } catch { /* Older daemons may not expose provider usage. */ }
   }
-  async function begun({ folder, version }) {
+  // A link begins: the first, or one in place of a link that ended on purpose (`again`: localixd's
+  // shared daemon retired after an update), which opens the chat that was open.
+  async function begun({ folder, version, again }) {
+    const had = again && state.session && !state.unsent ? { session: state.session, title: state.title } : null
     disconnect('the link began again')
     const link = epoch
     clear()
+    context.clear()
     patch({ folder, title: 'New Chat', session: null, sessions: [], icons: {}, harnesses: [], status: null })
     try {
       const result = await rpc.call('initialize', {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false,
+          // The model picker shows an agent's on/off settings as switches.
+          session: { configOptions: { boolean: {} } },
           _meta: { 'ai.localix/protocol': 4 } },
-        clientInfo: { name: 'llxterm', title: 'Localix Terminal', version },
+        clientInfo: { name: 'llxcode', title: 'Localix Code', version },
       })
       if (link !== epoch) return
       const harnesses = result?._meta?.['ai.localix/daemon']?.harnesses || []
       patch({ linked: true, harnesses, icons: Object.fromEntries(harnesses.map((h) => [h.id, h.icon])) })
       list()
-      await fresh()
+      await (had ? open(had.session, had.title) : fresh())
       if (link === epoch && harnesses.length) {
         void readUsage('watch')
         void readUsage('list')
       }
     } catch (error) {
       if (link === epoch) status('localixd did not answer.', error.message, { actions: [retry(connect)] })
+    }
+  }
+  // One frame from the host, `A(name, data, link)`. The tab numbers its links in the order they
+  // began: what an older one says late is dropped. One read's messages come as one `batch`.
+  function frame(name, data, link) {
+    if (link !== undefined) {
+      if (link < newestLink) return
+      newestLink = link
+    }
+    if (context.frame(name, data)) return
+    switch (name) {
+      case 'begun': return begun(data)
+      case 'recv': return rpc.receive(data)
+      case 'batch':
+        for (const value of data) rpc.receive(value)
+        return
+      case 'closed':
+        disconnect('localixd stopped')
+        return status(`localixd stopped${data?.crashed ? ' unexpectedly' : ''}.`, 'Your chats are kept; connect again to go on.',
+          { tone: 'warn', icon: 'plug', actions: [retry(connect, 'Reconnect')] })
+      // localixd was nowhere, so the host installs it before this link begins.
+      case 'installing':
+        return patch({ status: { icon: 'plug', tone: 'calm',
+          words: data?.version ? `Installing localixd ${data.version}…` : 'Installing localixd…' } })
+      case 'failed':
+        disconnect('localixd did not start')
+        return data.missing
+          ? status('localixd could not be installed.', data.why, {
+            tone: 'warn', icon: 'plug', command: data.command, actions: [retry(connect)],
+          })
+          : status('localixd did not start.', data.why, { actions: [retry(connect)] })
     }
   }
   return {
@@ -245,28 +300,20 @@ export function createChat({ send, relink, install }) {
       const result = await rpc.call('_ai.localix/files/search', { root: state.folder, query, limit: 30 })
       return link === epoch ? result?.matches || [] : []
     },
-    remember: (path) => known.add(path),
-    fresh, open, choose, prompt, stop, answer,
+    /** A folder's entries (a path from the session's folder; '' its root), folders first. */
+    async list(path) {
+      const link = epoch
+      const result = await rpc.call('_ai.localix/files/list', path ? { root: state.folder, path } : { root: state.folder })
+      return link === epoch ? result?.entries || [] : []
+    },
+    ...context,
+    fresh, open, choose, prompt, stop, answer, sendNow,
+    enqueue: (text, refs = []) => { if (text.trim() || refs.length) queue.add({ text, refs }) },
+    unqueue: queue.take,
+    resume: queue.resume,
     refreshUsage: () => readUsage('refresh'),
     dismissToast: () => patch({ toast: null }),
     retry: (fn) => { if (fn && fn === turnRetry) fn() },
-    frame(name, data) {
-      switch (name) {
-        case 'begun': return begun(data)
-        case 'recv': return rpc.receive(data)
-        case 'closed':
-          disconnect('localixd stopped')
-          return status('localixd stopped.', 'Your chats are kept; connect again to go on.',
-            { tone: 'warn', icon: 'plug', actions: [retry(connect, 'Reconnect')] })
-        case 'failed':
-          disconnect('localixd did not start')
-          return data.missing
-            ? status('Chats reach your agents through', 'and it is not installed here.', {
-              tone: 'warn', icon: 'plug', code: 'localixd',
-              actions: [['Install', null, install], retry(connect, 'Check Again')],
-            })
-            : status('localixd did not start.', data.why, { actions: [retry(connect)] })
-      }
-    },
+    frame,
   }
 }

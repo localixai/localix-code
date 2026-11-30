@@ -45,21 +45,23 @@ async function panel(name, module, helpers, notices) {
 }
 
 const only = process.argv.find((arg) => arg.startsWith('--panel='))?.slice(8)
-if (!only) {
+if (!only || only === 'shells') {
   const tool = Bun.spawn([process.execPath, 'run', 'tailwindcss', '-i', 'tailwind.css', '--minify'], {
     cwd: here, stdout: 'pipe', stderr: 'inherit',
   })
   const styles = await new Response(tool.stdout).text()
   if (await tool.exited !== 0) throw new Error('Tailwind CSS compilation failed')
   await emit(join(source, 'browser/utilities.css'), styles)
-  const [settings, strip, store] = await Promise.all([
+  // The strip's and the diff tab's scripts end with the pages' kit (`post`, `act`, the system's
+  // menu): after the bundle, so its "use strict" is a plain statement and governs nothing else.
+  const [settings, strip, store, diff] = await Promise.all([
     bundle('shells/settings-entry.jsx', react),
-    bundle('shells/strip-entry.ts', react),
+    bundle('shells/strip-entry.ts', react).then((script) => script + kit),
     bundle('shells/store-entry.jsx', react),
+    bundle('shells/git-diff-entry.tsx', react).then((script) => script + kit),
   ])
   await shells(source, emit, { settings, strip })
   await emit(join(source, 'catalog/store.bundle.js'), store)
-  const diff = await bundle('shells/git-diff-entry.tsx', react)
   await emit(join(source, 'git_diff/diff.bundle.js'), diff)
   await emit(join(source, 'git_diff/diff.sha384'), createHash('sha384').update(diff).digest('base64'))
   const catalog = await read(join(source, 'catalog/page.js'))

@@ -71,6 +71,33 @@ fn new_terminal_and_new_work_session_put_real_terminals_in_different_places() {
 }
 
 #[test]
+fn a_new_terminal_in_a_tab_the_person_split_before_sessions_keeps_their_splits() {
+    use crate::browser::Asked;
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let (desk, scratch) = (desk_on(store), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    desk.window(&mine.call(), &serde_json::from_str(TERMINAL).unwrap())
+        .unwrap();
+    let right = desk
+        .split_new_told(&person(&mine), "t1", Side::Right, "sleep 30")
+        .unwrap();
+    let call = person(&mine);
+    let group = crate::projects::key(call.project.id);
+    desk.person_does(&call, &group, &Asked::Terminal(None))
+        .unwrap();
+    let tab = tab_of(&desk, "t1");
+    // Each terminal is a pane of its own, side by side as the person split them; none is put
+    // into a stack, and the tab is not made a work session's.
+    assert!(tab.tree.stacked().is_empty(), "{:?}", tab.tree);
+    assert_eq!(
+        keys(&desk, &tab.tree.visible()),
+        ["t1", right.as_str(), "t3"]
+    );
+    assert!(!tab.work);
+    desk.shutdown();
+}
+
+#[test]
 fn a_new_terminal_beside_one_opens_in_its_folder_and_takes_the_keys() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
     let (desk, scratch) = (desk_on(store), Scratch::new());

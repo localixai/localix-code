@@ -1,8 +1,8 @@
 //! What the person does to a project's files from its tree (`files::ops`): an entry made,
-//! renamed, moved into another folder, moved to the Trash, or given to a terminal. Done on the
-//! writer thread, then told at once: the folders it changed are read again without waiting for
-//! the system to say so, the entry is picked where it is now, and the folders left open, the
-//! tabs and what is unsaved follow it. What is refused changes nothing and is said in the tree.
+//! renamed, moved into another folder, moved to the Trash, or given to a terminal or a chat.
+//! Done on the writer thread, then told at once: the folders it changed are read again without
+//! waiting for the system to say so, the entry is picked where it is now, and the folders left
+//! open, the tabs and what is unsaved follow it. What is refused changes nothing and is said in the tree.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ pub(super) enum Op {
     Trashed(String),
     Given {
         path: String,
-        terminal: String,
+        pane: String,
     },
 }
 
@@ -54,9 +54,9 @@ impl From<EntryDid<'_>> for Op {
                 into: into.into(),
             },
             EntryDid::Trashed(path) => Self::Trashed(path.into()),
-            EntryDid::Given { path, terminal } => Self::Given {
+            EntryDid::Given { path, pane } => Self::Given {
                 path: path.into(),
-                terminal: terminal.into(),
+                pane: pane.into(),
             },
         }
     }
@@ -97,7 +97,7 @@ pub(super) fn typed(path: &Path) -> String {
 
 /// The entry at `path` moved to the system's Trash. Under test it only goes: no test leaves
 /// anything in the Trash of whoever runs it.
-fn trash(path: &Path) -> Result<(), Refused> {
+pub(super) fn trash(path: &Path) -> Result<(), Refused> {
     if cfg!(test) {
         let gone = match path.symlink_metadata()? {
             entry if entry.is_dir() => std::fs::remove_dir_all(path),
@@ -174,9 +174,14 @@ impl Desk {
                 self.tree_kept(|tx| files::shut(tx, project, path).map(drop));
                 self.tree_touched(project, &[above(path)], None);
             }
-            Op::Given { path, terminal } => {
+            Op::Given { path, pane } => {
                 let at = files::within(&root, path).ok_or(Refused::Gone)?;
-                let id = terminal.strip_prefix('t').and_then(|id| id.parse().ok());
+                // A tab of a kind that draws itself takes it as its kind says (the chat: what
+                // it holds); a terminal has its path typed in.
+                if self.made_dropped(pane, std::slice::from_ref(&at)) {
+                    return Ok(());
+                }
+                let id = pane.strip_prefix('t').and_then(|id| id.parse().ok());
                 let session = id.and_then(|id| self.session(id).ok());
                 (session.ok_or(Refused::Gone)?)
                     .type_in(&typed(&at), &[])

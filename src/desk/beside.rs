@@ -13,10 +13,13 @@
 //! their own, until its first session takes them. A session is always a tab of the caller's
 //! own project, in the window it works in.
 
+use std::sync::Arc;
+
 use super::layout::told;
 use super::sessions::work_surface;
 use super::{Call, Desk};
 use crate::feed::{Entity, Write};
+use crate::layout::geometry::Side;
 use crate::layout::{self, Tree};
 use crate::ledger::{self, Kind, Row};
 
@@ -28,25 +31,15 @@ pub(super) struct Beside {
     pub(super) person: bool,
 }
 
-/// The names of the kinds that draw themselves whose tabs are documents (`About::document`),
-/// as each desk was made with them: the ledger knows a pane of one only by its kind's name.
-static DOCUMENT_KINDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
-
-/// The kinds of `kinds` whose tabs are documents are known as such from now on.
-pub(super) fn know_documents(kinds: &[std::sync::Arc<dyn crate::kind::Kind>]) {
-    let mut known = crate::lock(&DOCUMENT_KINDS);
-    for about in kinds.iter().map(|kind| kind.about()) {
-        if about.document && !known.contains(&about.id) {
-            known.push(about.id);
-        }
-    }
-}
-
-/// Whether a pane of `kind` is a document: what a session holds, and no tab of the side.
-pub(super) fn document(kind: Kind) -> bool {
+/// Whether a pane of `kind` is a document: what a session holds, and no tab of the side. The
+/// ledger knows a pane of a kind that draws itself only by the kind's name; whether its tabs
+/// are documents is what that kind, among the desk's `kinds`, says of itself (`About::document`).
+pub(super) fn document(kinds: &[Arc<dyn crate::kind::Kind>], kind: Kind) -> bool {
     match kind {
         Kind::Page | Kind::File => true,
-        Kind::Made(name) => crate::lock(&DOCUMENT_KINDS).contains(&name),
+        Kind::Made(name) => {
+            (kinds.iter().map(|kind| kind.about())).any(|about| about.id == name && about.document)
+        }
         Kind::Terminal | Kind::Board => false,
     }
 }
@@ -55,7 +48,7 @@ pub(super) fn document(kind: Kind) -> bool {
 pub(super) fn is(
     db: &crate::store::Connection,
     pane: Row,
-    wanted: fn(Kind) -> bool,
+    wanted: impl Fn(Kind) -> bool,
 ) -> Result<bool, String> {
     Ok(ledger::get(db, pane)?.is_some_and(|pane| wanted(pane.kind)))
 }
@@ -229,10 +222,17 @@ impl Desk {
         }
         let stacked = tab.tree.stacked();
         let as_agent = is(write.tx(), pane, work_surface::agent)?;
-        let role_based = tab.work
-            || as_agent
-            || is(write.tx(), pane, |kind| kind == Kind::Terminal)?
-            || work_surface::work(write.tx(), &tab.tree)?;
+        // A tab of a work session places each pane by its role; so does the chat, which makes
+        // one. A tab of the person's own splits keeps them: a terminal goes beside its anchor.
+        let work_tab = tab.work || work_surface::work(write.tx(), &tab.tree)?;
+        let role_based = work_tab || as_agent;
+        if !role_based && is(write.tx(), pane, |kind| kind == Kind::Terminal)? {
+            if before.contains(&pane) {
+                return Ok(Some(before));
+            }
+            Self::unplace_pane(write, pane, now)?;
+            return Self::split_in(write, pane, (anchor, Side::Right), person);
+        }
         // The document the person is in, which an agent's does not cover.
         let reading = tab.focused.filter(|focused| stacked.contains(focused));
         let mut tree = tab.tree.clone();

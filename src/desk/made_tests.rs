@@ -34,6 +34,8 @@ fn a_kind_the_desk_never_named_is_opened_told_read_listed_and_closed() {
         .window(&me, &json!({"action": "close", "tab": "x1"}))
         .unwrap();
     assert_eq!(closed, "Closed x1.");
+    // What the kind kept for the tab (a program it started) ends with it.
+    assert_eq!(echo.heard(), ["call hi", "closed x1"]);
     let gone = desk.window(&me, &json!({"action": "list"})).unwrap();
     assert_eq!(gone, "No tabs open.");
 }

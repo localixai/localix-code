@@ -94,7 +94,7 @@ impl<'a> Given<'a> {
 
     /// `why`, with how the command is written.
     pub(super) fn usage(&self, why: &str) -> String {
-        format!("{}: {why}: llxterm {}", self.verb.name, self.verb.synopsis)
+        format!("{}: {why}: llxcode {}", self.verb.name, self.verb.synopsis)
     }
 
     fn has(&self, name: &str) -> bool {

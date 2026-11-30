@@ -68,14 +68,15 @@ fn each_appearance_has_its_own_material_and_coat() {
             "{steps:?}"
         );
     }
-    // White hides a light blur sooner than black a dark one: never more of it at a level, and
-    // the light standard is nearly the bare material.
+    // White hides a light blur sooner than black a dark one: never more of it at a level. The
+    // light material over a dark desktop is a mid grey, so the light standard still covers more
+    // than half: the window reads as a light one, as the system's own do.
     assert!(
         dark.iter()
             .zip(light)
             .all(|(dark, light)| light.1 <= dark.1)
     );
-    assert!(light[2].1 <= 0.15 && dark[2].1 >= 0.7);
+    assert!(light[2].1 >= 0.5 && dark[2].1 >= 0.7);
     // A neutral coat, near-black or near-white, so the material never reads grey.
     let neutral = |[red, green, blue]: Rgb| red == green && green == blue;
     assert!(neutral(DARK) && DARK[0] < 0x10 && neutral(LIGHT) && LIGHT[0] > 0xf0);
@@ -103,11 +104,11 @@ fn the_dark_glass_keeps_its_words_readable_over_a_bright_desktop() {
     // coat, which is all that darkens it for the words.
     const BRIGHT: [f64; 3] = [150.0, 127.0, 147.0];
     // The dark appearance's ink, and how much of it the main and the quiet words are.
-    const INK: [f64; 3] = [230.0, 230.0, 230.0];
+    const INK: [f64; 3] = [236.0, 236.0, 236.0];
     const MAIN: f64 = 0.9;
-    const QUIET: f64 = 0.74;
+    const QUIET: f64 = 0.78;
     assert!(CSS.contains("--ink:color-mix(in srgb,var(--fg) 90%,transparent);"));
-    assert!(CSS.contains("--fg:#e6e6e6;\n--ink-2:color-mix(in srgb,var(--fg) 74%,transparent);"));
+    assert!(CSS.contains("--fg:#ececec;\n--ink-2:color-mix(in srgb,var(--fg) 78%,transparent);"));
     let reads = |level: Level, ink: f64| {
         let (colour, alpha) = coat(true, level);
         let ground = over(colour.map(f64::from), alpha, BRIGHT);

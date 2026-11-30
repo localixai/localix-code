@@ -2,7 +2,7 @@
 //! fresh 120 by 40 terminal of each engine, each engine in a process of its own (`child.rs`),
 //! timed by the clock (the median and the best of the rounds, after one thrown away) and counted
 //! in instructions retired (the same on every run); then each engine's last screen held to
-//! llxterm's, every difference said.
+//! llxcode's, every difference said.
 //!
 //! ```sh
 //! cargo run --release --bin throughput             # the full run: results/throughput.*
@@ -14,10 +14,10 @@ use std::fmt::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use llxterm_bench::engines::{self, Kind, OURS, Role};
-use llxterm_bench::report::{self, cell, head, ratio, speed};
-use llxterm_bench::workloads::{self, Workload};
-use llxterm_bench::{CHUNK, COLUMNS, HISTORY, ROWS, Run, Screen, child};
+use llxcode_bench::engines::{self, Kind, OURS, Role};
+use llxcode_bench::report::{self, cell, head, ratio, speed};
+use llxcode_bench::workloads::{self, Workload};
+use llxcode_bench::{CHUNK, COLUMNS, HISTORY, ROWS, Run, Screen, child};
 use serde_json::{Value, json};
 
 /// One engine on one workload.
@@ -49,7 +49,7 @@ fn measure(kind: &Kind, file: &Path, bytes: usize, run: Run) -> Measured {
     }
 }
 
-/// Every engine but the baseline, on `workload`; each one's screen against llxterm's.
+/// Every engine but the baseline, on `workload`; each one's screen against llxcode's.
 fn workload_json(workload: &Workload, measured: &[Measured]) -> Value {
     let ours = measured
         .iter()
@@ -90,14 +90,14 @@ fn fastest_reference(workload: &Value) -> Option<(f64, String)> {
         .max_by(|a, b| a.0.total_cmp(&b.0))
 }
 
-/// A table of one figure of every engine, a row a workload, with llxterm's ratios after it.
+/// A table of one figure of every engine, a row a workload, with llxcode's ratios after it.
 fn table(workloads: &[Value], names: &[&str], field: &str, ratios: bool) -> String {
     let mut columns = vec!["workload"];
     columns.extend(names);
     if ratios {
         columns.extend([
-            "llxterm vs alacritty_terminal",
-            "llxterm vs the fastest other",
+            "llxcode vs alacritty_terminal",
+            "llxcode vs the fastest other",
         ]);
     }
     let mut out = head(&columns, 1);
@@ -131,7 +131,7 @@ fn table(workloads: &[Value], names: &[&str], field: &str, ratios: bool) -> Stri
     out
 }
 
-/// What the screens said: which engines ended on another screen than llxterm's, and where.
+/// What the screens said: which engines ended on another screen than llxcode's, and where.
 fn screens(workloads: &[Value]) -> String {
     let mut out = String::new();
     for workload in workloads {
@@ -148,8 +148,8 @@ fn screens(workloads: &[Value]) -> String {
             })
             .collect();
         let said = match others.is_empty() {
-            true => "every engine ends on llxterm's screen and cursor".to_string(),
-            false => format!("other than llxterm's: {}", others.join("; ")),
+            true => "every engine ends on llxcode's screen and cursor".to_string(),
+            false => format!("other than llxcode's: {}", others.join("; ")),
         };
         let _ = writeln!(out, "| {name} | {said} |");
     }
@@ -191,7 +191,7 @@ fn markdown(run: Run, workloads: &[Value], names: &[&str]) -> String {
         out.push_str("\n### Instructions retired per byte (the same on every run)\n\n");
         out.push_str(&table(workloads, names, "instructionsPerByte", false));
     }
-    out.push_str("\n### The last screen, against llxterm's\n\n");
+    out.push_str("\n### The last screen, against llxcode's\n\n");
     out.push_str(&screens(workloads));
     out
 }
@@ -202,7 +202,7 @@ fn main() -> ExitCode {
         .filter(|kind| kind.role != Role::Baseline)
         .collect();
     let names: Vec<&str> = kinds.iter().map(|kind| kind.name).collect();
-    let chosen = llxterm_bench::chosen();
+    let chosen = llxcode_bench::chosen();
     let mut results = Vec::new();
     for workload in workloads::chosen(&chosen, run.size()) {
         let file = match child::workload_file(run, &workload) {

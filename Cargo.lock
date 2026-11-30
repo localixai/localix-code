@@ -1303,15 +1303,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
-name = "llxterm"
-version = "0.1.9"
+name = "llxcode"
+version = "0.2.0"
 dependencies = [
  "base64",
  "block2",
  "ghostty-vt-sys",
  "gtk",
  "libc",
- "llxterm",
+ "llxcode",
  "log",
  "memchr",
  "objc2",

@@ -96,6 +96,9 @@ pub(in super::super) enum Click {
     Outside,
     /// The side, the tabs' column, slides shut or open.
     Side,
+    /// The side's Git view brought in front, the side opened first when it is shut (a chat's
+    /// Changes or commit chip followed).
+    SideGit,
     /// The person drags the side's edge: its width now, in points, and whether they let go.
     SideWidth(u32, bool),
     /// The person drags a divider of the split tab shown (its place among the tree's
@@ -141,6 +144,15 @@ fn dragged(rest: &str) -> Option<(&str, bool)> {
     }
 }
 
+/// The side: slid shut or open, or its Git view brought in front (`side git`).
+fn side(rest: Option<&str>) -> Option<Click> {
+    match rest {
+        None => Some(Click::Side),
+        Some("git") => Some(Click::SideGit),
+        Some(_) => None,
+    }
+}
+
 /// The click on the mark of the agent `id`: only one the app knows.
 fn agent(id: &str) -> Option<Click> {
     let known = AGENTS.iter().find(|agent| agent.id == id)?;
@@ -174,7 +186,7 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
         ("quit", None) => Some(Click::Quit),
         ("reload", None) => Some(Click::Reload),
         ("outside", None) => Some(Click::Outside),
-        ("side", None) => Some(Click::Side),
+        ("side", rest) => side(rest),
         ("split-even", Some(at)) => at.parse().ok().map(Click::SplitEven),
         ("split-move", Some(rest)) => {
             let (at, rest) = rest.split_once(' ')?;

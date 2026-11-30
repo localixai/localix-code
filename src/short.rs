@@ -1,4 +1,4 @@
-//! Short commands: `llxterm click e12` is one `window` action in a few words, and `+` joins
+//! Short commands: `llxcode click e12` is one `window` action in a few words, and `+` joins
 //! several into one call. The verbs are one table, which builds each step's JSON and is printed
 //! as `--help`, as the guide's `commands` topic and in every usage error, so the short form and
 //! the JSON never drift apart. It knows nothing of the crate: the command line sends what it
@@ -15,7 +15,7 @@ pub use words::words;
 /// One verb: its name, how it is written, what it does, and how its words become an action.
 pub struct Verb {
     name: &'static str,
-    /// How the command is written, after `llxterm`.
+    /// How the command is written, after `llxcode`.
     synopsis: &'static str,
     /// What it does, in a few words.
     says: &'static str,
@@ -76,12 +76,12 @@ const fn verb(
 }
 
 impl Verb {
-    /// The command's word, after `llxterm`.
+    /// The command's word, after `llxcode`.
     pub const fn name(&self) -> &'static str {
         self.name
     }
 
-    /// How the command is written, after `llxterm`.
+    /// How the command is written, after `llxcode`.
     pub const fn synopsis(&self) -> &'static str {
         self.synopsis
     }
@@ -92,7 +92,7 @@ pub fn is_verb(name: &str) -> bool {
     VERBS.iter().any(|verb| verb.name == name)
 }
 
-/// The steps `argv` (the words after `llxterm`, a verb first) asks for, `+` between them; `do`
+/// The steps `argv` (the words after `llxcode`, a verb first) asks for, `+` between them; `do`
 /// takes them as strings, `do -` a line each from `stdin`, which also gives a `-` text.
 pub fn steps(
     argv: &[String],
@@ -103,7 +103,7 @@ pub fn steps(
     {
         return match rest {
             [one] if one == "-" => lines(&stdin()?),
-            [] => Err("do: needs steps: llxterm do - | do STEP…".into()),
+            [] => Err("do: needs steps: llxcode do - | do STEP…".into()),
             given => numbered(given.iter().map(|step| line(step)), given.len()),
         };
     }
@@ -172,7 +172,7 @@ fn unknown(name: &str) -> String {
 /// The commands, a line each, as `--help` lists them.
 pub fn help() -> String {
     (VERBS.iter())
-        .map(|verb| format!("  llxterm {:<44} {}", verb.synopsis, verb.says))
+        .map(|verb| format!("  llxcode {:<44} {}", verb.synopsis, verb.says))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -181,7 +181,7 @@ pub fn help() -> String {
 /// steps run together.
 pub fn guide() -> String {
     let listed: Vec<String> = (VERBS.iter())
-        .map(|verb| format!("- `llxterm {}`: {}.", verb.synopsis, verb.says))
+        .map(|verb| format!("- `llxcode {}`: {}.", verb.synopsis, verb.says))
         .collect();
     let (lead, rules) = (
         include_str!("short/lead.md"),

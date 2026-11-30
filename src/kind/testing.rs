@@ -1,10 +1,11 @@
 //! A kind for tests: it keeps what it was told, and says it back.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 use serde_json::Value;
 
-use super::{About, Kind, Said, Tab};
+use super::{About, Kind, Said, Tab, Told};
 
 pub static ECHO: About = About {
     id: "echo",
@@ -23,12 +24,16 @@ pub static ECHO: About = About {
     document: false,
 };
 
-/// What the echo heard, in order: `loaded`, `call …`, `posted …`.
+/// What the echo heard, in order: `loaded`, `call …`, `posted …`, `told …`.
 #[derive(Default)]
 pub struct Echo {
     pub heard: Mutex<Vec<String>>,
     /// What it says of itself when that is not [`ECHO`].
     pub about: Option<&'static About>,
+    /// Its tab is a session's companion, as the chat's is.
+    pub companion: bool,
+    /// Woken as it is told something (`told`).
+    pub more: Condvar,
 }
 
 impl Echo {
@@ -47,8 +52,26 @@ impl Echo {
         })
     }
 
+    /// An echo that says `about` of itself and whose tab is a session's companion.
+    pub fn companion(about: &'static About) -> Arc<dyn Kind> {
+        Arc::new(Self {
+            about: Some(about),
+            companion: true,
+            ..Self::default()
+        })
+    }
+
     pub fn heard(&self) -> Vec<String> {
         crate::lock(&self.heard).clone()
+    }
+
+    /// What it heard once it heard something that starts with `wanted`, waiting up to `most`;
+    /// none when that never came.
+    pub fn until(&self, wanted: &str, most: Duration) -> Option<Vec<String>> {
+        let heard = crate::lock(&self.heard);
+        let came = |heard: &mut Vec<String>| !heard.iter().any(|one| one.starts_with(wanted));
+        let (heard, waited) = self.more.wait_timeout_while(heard, most, came).ok()?;
+        (!waited.timed_out()).then(|| heard.clone())
     }
 }
 
@@ -86,5 +109,39 @@ impl Kind for Echo {
 
     fn summary(&self) -> String {
         format!("{} heard", self.heard().len())
+    }
+
+    /// A document of a path, when opened with one: titled by it, which it hears (`titled …`).
+    fn title_for(&self, data: &Value) -> String {
+        match data.get("path").and_then(Value::as_str) {
+            Some(path) => {
+                crate::lock(&self.heard).push(format!("titled {path}"));
+                path.into()
+            }
+            None => self.about().title.into(),
+        }
+    }
+
+    fn shows(&self, data: &Value) -> Option<String> {
+        data.get("path").and_then(Value::as_str).map(String::from)
+    }
+
+    fn closed(&self, key: &str) {
+        crate::lock(&self.heard).push(format!("closed {key}"));
+    }
+
+    fn companion(&self) -> bool {
+        self.companion
+    }
+
+    fn told(&self, _: &Arc<dyn Tab>, told: &Told<'_>) {
+        let heard = match told {
+            Told::Editor(editor) => format!("told editor {editor}"),
+            Told::Sources(sources) => format!("told sources {sources}"),
+            Told::Icons(_) => "told icons".into(),
+            Told::Dropped(paths) => format!("told dropped {paths:?}"),
+        };
+        crate::lock(&self.heard).push(heard);
+        self.more.notify_all();
     }
 }

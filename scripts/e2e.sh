@@ -7,10 +7,11 @@
 # change a person sees; it ends with the number of checks that failed, and fails if any did.
 #   scripts/e2e.sh [--update] [dark|light]
 # The pictures are written to target/e2e; `--update` also copies the README's (the session, the
-# editor, the board and the Store, in dark: what is shown of the app is dark only) to assets/,
+# editor, the board, the Store, Git and the chat, in dark: what is shown of the app is dark
+# only) to assets/,
 # to be looked at and committed.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
-# settings in a scratch folder (LLXTERM_RUNTIME, LLXTERM_DATA, XDG_CONFIG_HOME), and only a
+# settings in a scratch folder (LLXCODE_RUNTIME, LLXCODE_DATA, XDG_CONFIG_HOME), and only a
 # copy of the Store's index is taken from yours, so the Store is full at once. While it runs
 # the other apps are hidden, yours among them, so that only the desktop is behind the window
 # and around it, and are shown again after: leave the Mac alone for the two minutes it takes.
@@ -20,8 +21,8 @@
 # without it. `E2E_APP` names an app already built, to run that instead of building.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app=${E2E_APP:-$PWD/target/release/bundle/macos/Localix Terminal.app}
-cli="$app/Contents/MacOS/llxterm"
+app=${E2E_APP:-$PWD/target/release/bundle/macos/Localix Code.app}
+cli="$app/Contents/MacOS/llxcode"
 out=$PWD/target/e2e
 update=0
 if [ "${1:-}" = --update ]; then update=1; shift; fi
@@ -41,15 +42,15 @@ fi
 mkdir -p "$out"
 
 # One place each run, so an agent asked once whether it trusts the demo project is not asked again.
-work=/private/tmp/llxterm-e2e
+work=/private/tmp/llxcode-e2e
 rm -rf "$work"
 mkdir -p "$work"
 demo="$work/acme-shop"
 touch "$work/others"
 # Where the app under test keeps its socket, its data and its settings: it and each command
 # sent to it are given these, and nothing else of this shell's.
-apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LLXTERM_RUNTIME=$work/run"
-  "LLXTERM_DATA=$work/data" "XDG_CONFIG_HOME=$work/config")
+apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LLXCODE_RUNTIME=$work/run"
+  "LLXCODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config")
 pid=""
 
 quit_app() {
@@ -106,15 +107,31 @@ JXA
 start() {
   quit_app
   rm -rf "$work/run" "$work/data" "$work/config" "$demo/.localix"
-  mkdir -p "$work/run" "$work/data" "$work/config/llxterm"
+  mkdir -p "$work/run" "$work/data" "$work/config/llxcode"
   chmod 700 "$work/run"
-  [ ! -f "$HOME/.local/share/llxterm/catalog.sqlite" ] || cp "$HOME/.local/share/llxterm/catalog.sqlite" "$work/data/"
-  [ ! -d "$HOME/.local/share/llxterm/catalog" ] || cp -R "$HOME/.local/share/llxterm/catalog" "$work/data/"
-  printf '{"theme":"%s"}\n' "$1" > "$work/config/llxterm/settings.json"
+  # The Store's index from the person's app, under its name or the one it had before.
+  local mine
+  for mine in "$HOME/.local/share/llxcode" "$HOME/.local/share/llxterm"; do
+    [ -f "$mine/catalog.sqlite" ] || continue
+    cp "$mine/catalog.sqlite" "$work/data/"
+    [ ! -d "$mine/catalog" ] || cp -R "$mine/catalog" "$work/data/"
+    break
+  done
+  printf '{"theme":"%s"}\n' "$1" > "$work/config/llxcode/settings.json"
   printf '{"deck":{"x":%s,"y":%s,"width":%s,"height":%s},"side":true,"side_width":248,"files":true}\n' "$x" "$y" "$width" "$height" > "$work/data/window.json"
   serve
   "${apart[@]}" "$cli" open "$demo" >/dev/null
   sleep 2
+}
+
+# A control of the window pressed by its name, as assistive tools press it (`$2`: its role);
+# whether one was found and pressed.
+press_named() {
+  command -v agent-desktop >/dev/null || return 1
+  local ref
+  ref=$(agent-desktop find --app "Localix Code" --name "$1" ${2:+--role "$2"} 2>/dev/null |
+    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
+  [ -n "$ref" ] && agent-desktop click "$ref" >/dev/null 2>&1
 }
 
 # AppleScript lines told to the app under test, as System Events knows it: by its process, since
@@ -145,7 +162,7 @@ has() {
 
 # What the window offers to assistive tools, names and roles, one control a line.
 offered() {
-  agent-desktop snapshot --app "Localix Terminal" --compact 2>/dev/null | tee "$out/offered.json" || true
+  agent-desktop snapshot --app "Localix Code" --compact 2>/dev/null | tee "$out/offered.json" || true
 }
 
 # A key pressed in the window, as the person presses it, by its place on the keyboard (43 is the
@@ -251,17 +268,36 @@ scenes() {
   sleep 1
   shot window
   if command -v agent-desktop >/dev/null; then
-    said=$(offered)
-    has "the side names the project's files" "$said" "index.html"
-    has "the side names the board" "$said" "Board of cards"
+    has "the side names the project's files" "$(offered)" "index.html"
   fi
   # What is made in the project's folder shows in the tree while it is in sight.
   echo "Notes for the shop." > "$demo/NOTES.md"
   sleep 2
   if command -v agent-desktop >/dev/null; then
     has "a file made on disk shows in the tree" "$(offered)" "NOTES.md"
+    # The side shows one view at a time: its sessions (Search Sessions, its key) name the board.
+    press 0 'shift down, command'
+    press 53
+    sleep 1
+    has "the side names the board" "$(offered)" "Board of cards"
   fi
   rm "$demo/NOTES.md"
+
+  # Git: what changed in the project shows in the side's Git view, staged apart from the rest.
+  # shellcheck disable=SC2016
+  printf '\n// Delivery is free from $30.\nexport const freeFrom = 30\n' >> "$demo/src/cart.ts"
+  printf '# Ideas\n\nGift cards, a wish list.\n' > "$demo/IDEAS.md"
+  sed -i '' 's/product.kind === kind/product.kind === kind \&\& !product.hidden/' "$demo/src/products.ts"
+  git -C "$demo" add src/cart.ts
+  sleep 1
+  if press_named Git tab || press_named Git; then
+    sleep 2
+    has "the Git view lists what changed" "$(offered)" "Staged Changes"
+  fi
+  shot git
+  # Back to the side's sessions, which the steps after name.
+  press 0 'shift down, command'
+  press 53
 
   call '{"action":"interact","tab":"b1","op":"show"}' >/dev/null
   shot board
@@ -365,7 +401,8 @@ reopening() {
 reopening
 
 if [ "$update" = 1 ]; then
-  for name in window editor board store; do cp "$out/$name-dark.png" assets/; done
+  for name in window editor board store git; do cp "$out/$name-dark.png" assets/; done
+  cp "$out/shell-with-chat-dark.png" assets/chat-dark.png
 fi
 if [ "$failed" = 0 ]; then
   echo "e2e: every check passed; the pictures are in $out"

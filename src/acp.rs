@@ -4,18 +4,36 @@
 //! ACP client (`scripts/ui/chat`): it lists sessions, starts and opens them, sends prompts and
 //! answers the agent's questions; the tab carries its lines to a `localixd acp` of its own, started
 //! in the project's folder (pipe.rs), and hands back what localixd says.
+//!
+//! Which localixd a link starts is the updater's (`crate::update::Daemon`): found where the
+//! person keeps it, else installed as the link starts, the page told "installing" meanwhile.
+//!
+//! The page's own asks (`{"llx": …}`: a file it names opened, which paths are there, what a
+//! source it attached holds, a source's chip followed) are the window's and never reach localixd
+//! (asks.rs); what the desk tells a session's companion (the file in sight and its selection,
+//! the sources it can attach, files let go over the page, the pictures of files) is painted as
+//! the page's frames, from the link's `begun` on.
+//!
+//! A tab's link lives while the tab does: a new one takes its place as the page loads again, and
+//! it ends as the tab closes (`Kind::closed`) or goes. localixd's `acp` ending on purpose (its
+//! shared daemon retired after an update, or was stopped) is linked again at once, the page told
+//! to open the chat it had; any other end is told to the page as a failure. Links are numbered in the order they began,
+//! and every frame says its link, so the page drops what an ended link said late.
 
+mod asks;
 mod page;
 mod pipe;
 
 use std::collections::HashMap;
 use std::ffi::OsString;
-use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use crate::kind::{About, Kind, Said, Tab};
+use crate::kind::{About, Kind, Said, Tab, Told};
+use crate::update::{Daemon, Version};
 use pipe::{Pipe, Said as Heard};
 
 /// What the agent's tab says of itself, read without opening it (the guide's topic `chat`).
@@ -35,9 +53,29 @@ pub static ABOUT: About = About {
     document: true,
 };
 
+/// How long a link must have lived for its end on purpose to be linked again at once: one that
+/// ends so sooner would end so again, and is told as a failure instead.
+const AGAIN_AFTER: Duration = Duration::from_secs(10);
+
+/// Whether a link that ended (`clean`: on purpose) after `lived` is linked again at once.
+fn link_again(clean: bool, lived: Duration) -> bool {
+    clean && lived >= AGAIN_AFTER
+}
+
 /// One tab's link to localixd.
 struct Link {
-    pipe: Pipe,
+    pipe: Arc<Pipe>,
+    /// Ended: what its localixd still says is painted nowhere.
+    ended: Arc<AtomicBool>,
+    /// The tab it paints: a link whose tab is gone is none.
+    tab: Weak<dyn Tab>,
+}
+
+impl Drop for Link {
+    fn drop(&mut self) {
+        // Said first, so its reader paints nothing more; its localixd ends with the last `pipe`.
+        self.ended.store(true, Ordering::SeqCst);
+    }
 }
 
 /// The agent's tabs: each its own `localixd acp`, by the tab's key.
@@ -45,33 +83,33 @@ struct Link {
 pub struct Agents {
     /// Reads the person's login shell's `PATH` for each connection.
     login_path: fn() -> Option<OsString>,
+    /// Finds localixd, and installs it where it is missing.
+    daemon: Arc<Daemon>,
     links: Arc<Mutex<HashMap<String, Link>>>,
+    /// The number of the last link begun.
+    last: Arc<AtomicU64>,
 }
 
 impl Agents {
     /// The agents of the app, finding localixd on `login_path` (an app started from the Finder
-    /// has only the system's folders on its own PATH).
+    /// has only the system's folders on its own PATH, which is never looked in).
     pub fn open(login_path: fn() -> Option<OsString>) -> Arc<Self> {
+        Self::with(login_path, Arc::clone(crate::update::localixd()))
+    }
+
+    /// The agents of the app, localixd found and installed by `daemon`.
+    pub(crate) fn with(login_path: fn() -> Option<OsString>, daemon: Arc<Daemon>) -> Arc<Self> {
         Arc::new(Self {
             login_path,
+            daemon,
             links: Arc::default(),
+            last: Arc::default(),
         })
     }
 
-    /// localixd, looked for as each link starts, so one installed while the app runs is found:
-    /// `LLXTERM_LOCALIXD`, else on the login shell's `PATH`, the app's own, then `~/.local/bin`,
-    /// where its install.sh puts it.
-    fn localixd(path: &Option<OsString>) -> Option<OsString> {
-        if let Some(named) = std::env::var_os("LLXTERM_LOCALIXD") {
-            return Some(named);
-        }
-        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-        let paths = [path.clone(), std::env::var_os("PATH")];
-        find_localixd(&paths, home.as_deref())
-    }
-
     /// A new link for `tab`, in place of the one it had: what localixd says is painted into it.
-    fn connect(&self, tab: &Arc<dyn Tab>) {
+    /// `again`: in place of one that ended on purpose, so the page opens the chat it had.
+    fn connect(&self, tab: &Arc<dyn Tab>, again: bool) {
         let agents = self.clone();
         let waiting = Arc::downgrade(tab);
         let asked = std::thread::Builder::new()
@@ -79,46 +117,97 @@ impl Agents {
             .spawn(move || {
                 let path = (agents.login_path)();
                 if let Some(tab) = waiting.upgrade() {
-                    agents.connect_on(&tab, &path);
+                    agents.connect_on(&tab, &path, again);
                 }
             });
         if let Err(why) = asked {
             let said =
                 json!({"missing": false, "why": format!("Could not read the login PATH: {why}")});
-            tab.paint(&page::frame("failed", &said.to_string()));
+            let link = self.last.fetch_add(1, Ordering::SeqCst) + 1;
+            tab.paint(&page::frame("failed", &said.to_string(), link));
         }
     }
 
-    fn connect_on(&self, tab: &Arc<dyn Tab>, path: &Option<OsString>) {
-        let painted = Arc::downgrade(tab);
+    fn connect_on(&self, tab: &Arc<dyn Tab>, path: &Option<OsString>, again: bool) {
+        let link = self.last.fetch_add(1, Ordering::SeqCst) + 1;
+        let ended = Arc::new(AtomicBool::new(false));
+        let (painted, quiet) = (Arc::downgrade(tab), Arc::clone(&ended));
+        let (agents, began) = (self.clone(), Instant::now());
         let heard = move |said: Heard| {
-            let Some(tab) = Weak::upgrade(&painted) else {
+            let Some(tab) = Weak::upgrade(&painted).filter(|_| !quiet.load(Ordering::SeqCst))
+            else {
                 return;
             };
             match said {
-                Heard::Message(message) => tab.paint(&page::frame("recv", &message)),
-                Heard::Closed => tab.paint(&page::frame("closed", "null")),
+                Heard::Messages(messages) => tab.paint(&page::batch(&messages, link)),
+                Heard::Closed { clean } if link_again(clean, began.elapsed()) => {
+                    agents.connect(&tab, true);
+                }
+                Heard::Closed { clean } => {
+                    let said = json!({ "crashed": !clean });
+                    tab.paint(&page::frame("closed", &said.to_string(), link));
+                }
             }
         };
         let key = tab.key().to_string();
-        // The old one ends first: its last words would be read as the new one's.
-        drop(crate::lock(&self.links).remove(&key));
-        let Some(localixd) = Self::localixd(path) else {
-            let said = json!({ "missing": true, "why": "localixd is not installed" });
-            tab.paint(&page::frame("failed", &said.to_string()));
-            return;
+        // The old one ends first, and out of the lock: its child is waited for as it ends.
+        drop(self.take(|at, held| at == key || held.tab.strong_count() == 0));
+        // Looked for as each link starts, so one installed while the app runs is found; where
+        // there is none it is installed now, which may take a while: this is a thread of its own.
+        let installing = |version: Option<Version>| {
+            let said = json!({ "version": version.map(|version| version.to_string()) });
+            tab.paint(&page::frame("installing", &said.to_string(), link));
         };
-        match Pipe::start(&localixd, tab.folder(), path.as_deref(), heard) {
+        let localixd = match self.daemon.ready(path.as_deref(), &installing) {
+            Ok(found) => {
+                // A chat opening is a moment to look for a newer one of the copy the app keeps;
+                // what it installs is taken up as this link's daemon retires.
+                if found.from == crate::update::Origin::Kept {
+                    self.daemon.update_soon();
+                }
+                found.program
+            }
+            Err(why) => {
+                let command = crate::update::INSTALL;
+                let said = json!({ "missing": true, "why": why, "command": command });
+                tab.paint(&page::frame("failed", &said.to_string(), link));
+                return;
+            }
+        };
+        match Pipe::start(localixd.as_os_str(), tab.folder(), path.as_deref(), heard) {
             Ok(pipe) => {
-                crate::lock(&self.links).insert(key, Link { pipe });
-                tab.paint(&page::frame("begun", &page::begun(tab.folder())));
+                let held = Link {
+                    pipe: Arc::new(pipe),
+                    ended,
+                    tab: Arc::downgrade(tab),
+                };
+                let replaced = crate::lock(&self.links).insert(key, held);
+                drop(replaced);
+                tab.paint(&page::frame(
+                    "begun",
+                    &page::begun(tab.folder(), again),
+                    link,
+                ));
+                // What the desk tells a session's companion comes after, so the page has it
+                // with the link that began.
+                tab.ready();
             }
             Err(why) => {
                 let said =
                     json!({ "missing": false, "why": format!("localixd did not start: {why}") });
-                tab.paint(&page::frame("failed", &said.to_string()));
+                tab.paint(&page::frame("failed", &said.to_string(), link));
             }
         }
+    }
+
+    /// The links `which` picks, taken out: the caller drops them once the lock is let go.
+    fn take(&self, which: impl Fn(&str, &Link) -> bool) -> Vec<Link> {
+        let mut links = crate::lock(&self.links);
+        let keys: Vec<String> = (links.iter())
+            .filter(|(key, link)| which(key, link))
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.iter().filter_map(|key| links.remove(key)).collect()
     }
 }
 
@@ -133,7 +222,7 @@ impl Kind for Agents {
 
     fn loaded(&self, tab: &Arc<dyn Tab>) {
         // A page loaded again has forgotten its sessions: it starts over, on a link of its own.
-        self.connect(tab);
+        self.connect(tab, false);
     }
 
     fn call(&self, _args: &Value, _tab: &Arc<dyn Tab>) -> Result<Said, String> {
@@ -141,14 +230,15 @@ impl Kind for Agents {
     }
 
     fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
-        // The page's own asks, beside the messages it relays: link again, or open a web address
-        // in the person's browser (a link in an answer, the place localixd is installed from).
-        if body == "\"relink\"" {
-            self.connect(tab);
+        // The page's own asks, beside the messages it relays: of the window (`llx`), link
+        // again, or open a web address in the person's browser (a link in an answer, the place
+        // localixd is installed from).
+        if let Some(ask) = asks::read(body) {
+            asks::answer(ask, tab);
             return;
         }
-        if body == "\"terminal\"" {
-            tab.focus_terminal();
+        if body == "\"relink\"" {
+            self.connect(tab, false);
             return;
         }
         if let Some(address) = web_address(body) {
@@ -160,10 +250,9 @@ impl Kind for Agents {
             }
             return;
         }
-        let sent = crate::lock(&self.links)
-            .get(tab.key())
-            .map(|link| link.pipe.send(body));
-        match sent {
+        // The pipe is taken out of the lock before it is written to: no other tab waits on it.
+        let pipe = (crate::lock(&self.links).get(tab.key())).map(|link| Arc::clone(&link.pipe));
+        match pipe.map(|pipe| pipe.send(body)) {
             Some(Ok(())) => {}
             Some(Err(why)) => log::warn!("{}: not sent to localixd: {why}", tab.key()),
             None => log::warn!("{}: no link to localixd", tab.key()),
@@ -175,8 +264,33 @@ impl Kind for Agents {
     }
 
     fn summary(&self) -> String {
-        let open = crate::lock(&self.links).len();
+        let links = crate::lock(&self.links);
+        let open = (links.values())
+            .filter(|link| link.tab.strong_count() > 0)
+            .count();
         format!("{open} linked to localixd")
+    }
+
+    fn closed(&self, key: &str) {
+        drop(self.take(|at, held| at == key || held.tab.strong_count() == 0));
+    }
+
+    fn companion(&self) -> bool {
+        // The chat sits on the right of a session's centre stack.
+        true
+    }
+
+    fn told(&self, tab: &Arc<dyn Tab>, told: &Told<'_>) {
+        let frame = match told {
+            Told::Editor(editor) => page::told("editor", &editor.to_string()),
+            Told::Sources(sources) => page::told("sources", &sources.to_string()),
+            Told::Icons(table) => page::told("icons", table),
+            Told::Dropped(paths) => {
+                let paths: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+                page::told("dropped", &json!({ "paths": paths }).to_string())
+            }
+        };
+        tab.paint(&frame);
     }
 }
 
@@ -186,16 +300,6 @@ fn web_address(body: &str) -> Option<String> {
     let address = asked.get("open")?.as_str()?;
     let url = url::Url::parse(address).ok()?;
     matches!(url.scheme(), "https" | "http").then(|| url.to_string())
-}
-
-/// The first `localixd` in the folders of `paths`, in order, else in `~/.local/bin`.
-fn find_localixd(paths: &[Option<OsString>], home: Option<&Path>) -> Option<OsString> {
-    let listed = paths.iter().flatten().flat_map(std::env::split_paths);
-    let installed = home.map(|home| home.join(".local/bin"));
-    (listed.chain(installed))
-        .map(|dir| dir.join("localixd"))
-        .find(|file| file.is_file())
-        .map(std::path::PathBuf::into_os_string)
 }
 
 #[cfg(test)]

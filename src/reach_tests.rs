@@ -8,7 +8,7 @@ use super::command_dir_of;
 
 #[test]
 fn the_command_is_the_bundles_link_in_an_app_and_the_program_beside_it_elsewhere() {
-    let resources = PathBuf::from("/Applications/Localix Terminal.app/Contents/Resources");
+    let resources = PathBuf::from("/Applications/Localix Code.app/Contents/Resources");
     assert_eq!(
         command_dir_of(Some(resources.clone()), None),
         Some(resources.join("bin"))

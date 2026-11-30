@@ -1,4 +1,4 @@
-# Localix Terminal: a bash started in a terminal tab reads this file. It reads the files a login bash
+# Localix Code: a bash started in a terminal tab reads this file. It reads the files a login bash
 # reads (/etc/profile, then the person's first of .bash_profile, .bash_login, .profile), and
 # has the shell say when a command starts and how it ended, and that its prompt is ready, so a
 # wait on the terminal knows.
@@ -8,55 +8,55 @@
 if [ -r /etc/profile ]; then
   . /etc/profile
 fi
-for _llxterm_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
-  if [ -r "$_llxterm_file" ]; then
-    . "$_llxterm_file"
+for _llxcode_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+  if [ -r "$_llxcode_file" ]; then
+    . "$_llxcode_file"
     break
   fi
 done
-unset _llxterm_file
-if [ -n "${LLXTERM_BIN-}" ]; then
-  _llxterm_path=":$PATH:"
-  _llxterm_path=${_llxterm_path//":$LLXTERM_BIN:"/:}
-  _llxterm_path=${_llxterm_path#:}
-  _llxterm_path=${_llxterm_path%:}
-  PATH="$LLXTERM_BIN${_llxterm_path:+:$_llxterm_path}"
-  unset _llxterm_path
+unset _llxcode_file
+if [ -n "${LLXCODE_BIN-}" ]; then
+  _llxcode_path=":$PATH:"
+  _llxcode_path=${_llxcode_path//":$LLXCODE_BIN:"/:}
+  _llxcode_path=${_llxcode_path#:}
+  _llxcode_path=${_llxcode_path%:}
+  PATH="$LLXCODE_BIN${_llxcode_path:+:$_llxcode_path}"
+  unset _llxcode_path
 fi
 # A shell with a DEBUG trap of its own is left as it is: there is one such trap.
 if [[ $- == *i* && -z $(trap -p DEBUG) ]]; then
   # Set from the start, and read as `${name-}`: a profile may make an unset name an error.
-  _llxterm_ran=
-  _llxterm_armed=
+  _llxcode_ran=
+  _llxcode_armed=
   # First at each prompt: the command the person ran, if one, ended with this code.
-  _llxterm_prompt() {
+  _llxcode_prompt() {
     local code=$?
-    [[ -n ${_llxterm_ran-} ]] && builtin printf '\e]133;D;%s\a' "$code"
-    _llxterm_ran=
+    [[ -n ${_llxcode_ran-} ]] && builtin printf '\e]133;D;%s\a' "$code"
+    _llxcode_ran=
     return "$code"
   }
   # Last at each prompt: the next command to run is the person's, and the prompt is ready.
-  _llxterm_arm() {
+  _llxcode_arm() {
     builtin printf '\e]133;A\a'
-    _llxterm_armed=1
+    _llxcode_armed=1
   }
   # Before each command. The first after a prompt is the person's, unless it is the next
   # prompt's own: Enter alone ran nothing. It is handed `$_`, which stays what it was. A line
   # that is one subshell alone, `( … )`, runs no command here, and is not said to start or end.
-  _llxterm_debug() {
-    [[ -z ${_llxterm_armed-} || -n ${COMP_LINE-} ]] && return
-    _llxterm_armed=
-    [[ $BASH_COMMAND == _llxterm_prompt ]] && return
-    _llxterm_ran=1
+  _llxcode_debug() {
+    [[ -z ${_llxcode_armed-} || -n ${COMP_LINE-} ]] && return
+    _llxcode_armed=
+    [[ $BASH_COMMAND == _llxcode_prompt ]] && return
+    _llxcode_ran=1
     builtin printf '\e]133;C\a'
   }
   if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-    PROMPT_COMMAND=(_llxterm_prompt "${PROMPT_COMMAND[@]}" _llxterm_arm)
+    PROMPT_COMMAND=(_llxcode_prompt "${PROMPT_COMMAND[@]}" _llxcode_arm)
   else
     # Each on a line of its own: the person's may end in `;` or a newline.
-    PROMPT_COMMAND="_llxterm_prompt${PROMPT_COMMAND:+
+    PROMPT_COMMAND="_llxcode_prompt${PROMPT_COMMAND:+
 $PROMPT_COMMAND}
-_llxterm_arm"
+_llxcode_arm"
   fi
-  trap '_llxterm_debug "$_"' DEBUG
+  trap '_llxcode_debug "$_"' DEBUG
 fi

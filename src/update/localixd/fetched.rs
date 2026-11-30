@@ -1,0 +1,204 @@
+//! A release of localixd installed as its own installer (localixd's install.sh) does it: the
+//! latest version read, the list of checksums fetched with its signature and the signature held
+//! to the release key by the system's `ssh-keygen`, the executable of this system fetched and
+//! held to its checksum, unpacked, run once to say its version, then moved whole into
+//! `~/.localixd/bin/localixd-<version>`, so a copy that runs keeps its file. The one copy used
+//! before is kept for a rollback, and no other; `~/.local/bin/localixd` is pointed at the new one
+//! only where it already points into that folder.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use super::super::install::sha256;
+use super::super::release::checksum;
+use super::find;
+use crate::fetch;
+use crate::update::Version;
+
+/// The namespace the release's signature is made in, as install.sh names it.
+pub(super) const NAMESPACE: &str = "localixd-release";
+
+/// How long the latest version, the checksums, the archive and a tool may take.
+const LATEST_MOST: Duration = Duration::from_secs(30);
+const SUMS_MOST: Duration = Duration::from_secs(60);
+const ARCHIVE_MOST: Duration = Duration::from_secs(10 * 60);
+const TOOL_MOST: Duration = Duration::from_secs(60);
+
+/// Where releases are read from and what they are held to.
+pub(super) struct Source<'a> {
+    /// The address releases are under: `<releases>/latest`, `<releases>/<version>/<file>`.
+    pub(super) releases: &'a str,
+    /// The release key's public half, as an SSH public key line.
+    pub(super) key: &'a str,
+    /// This system as a release names it (`darwin-arm64`).
+    pub(super) system: &'a str,
+}
+
+/// This system as a release names it, from `std::env::consts`; none where there is no build.
+pub(super) fn system(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("macos", "aarch64") => Some("darwin-arm64"),
+        ("macos", "x86_64") => Some("darwin-x64"),
+        ("linux", "aarch64") => Some("linux-arm64"),
+        ("linux", "x86_64") => Some("linux-x64"),
+        _ => None,
+    }
+}
+
+/// The allowed signers file that trusts `key` alone, for the release's namespace alone.
+pub(super) fn signers(key: &str) -> String {
+    format!("{NAMESPACE} namespaces=\"{NAMESPACE}\" {}\n", key.trim())
+}
+
+/// The executable of `version` for `system`, gzipped.
+pub(super) fn archive(version: Version, system: &str) -> String {
+    format!("localixd-{version}-{system}.gz")
+}
+
+/// A system tool: on macOS by its whole path, since the app's own `PATH` is not the person's.
+fn tool(name: &str) -> Command {
+    match cfg!(target_os = "macos") {
+        true => Command::new(format!("/usr/bin/{name}")),
+        false => Command::new(name),
+    }
+}
+
+/// The latest version, as `<releases>/latest` says it: one line, three numbers. `work` is a
+/// folder for the answer.
+pub(super) fn latest(releases: &str, work: &Path) -> Result<Version, String> {
+    let text = fetch::text(&format!("{releases}/latest"), work, LATEST_MOST)?;
+    let line = text.lines().next().unwrap_or_default().trim();
+    let version = Version::read(line).filter(|version| version.to_string() == line);
+    version.ok_or_else(|| format!("{line:?} is not a version of localixd"))
+}
+
+/// localixd `version` fetched from `source`, checked and put in `bins` as
+/// `localixd-<version>`, worked on in a folder of its own there that is removed after.
+pub(super) fn install(
+    source: &Source<'_>,
+    version: Version,
+    bins: &Path,
+) -> Result<PathBuf, String> {
+    let work = bins.join(format!(".install-{}", crate::token()));
+    std::fs::create_dir_all(&work).map_err(|why| format!("{}: {why}", work.display()))?;
+    let placed = fetched(source, version, &work).and_then(|program| {
+        let into = bins.join(format!("localixd-{version}"));
+        std::fs::rename(&program, &into).map_err(|why| format!("{}: {why}", into.display()))?;
+        Ok(into)
+    });
+    let _ = std::fs::remove_dir_all(&work);
+    placed
+}
+
+/// The executable of `version`, fetched into `work`, held to the signed checksums, unpacked and
+/// run once: where it is in `work`.
+fn fetched(source: &Source<'_>, version: Version, work: &Path) -> Result<PathBuf, String> {
+    let base = format!("{}/{version}", source.releases);
+    let (sums, sig) = (work.join("SHA256SUMS"), work.join("SHA256SUMS.sig"));
+    fetch::file(&format!("{base}/SHA256SUMS"), &sums, SUMS_MOST, &|_| {})?;
+    fetch::file(&format!("{base}/SHA256SUMS.sig"), &sig, SUMS_MOST, &|_| {})?;
+    verify(source.key, &sums, &sig, work)?;
+    let name = archive(version, source.system);
+    let listed = std::fs::read_to_string(&sums).map_err(|why| format!("SHA256SUMS: {why}"))?;
+    let want = checksum(&listed, &name)
+        .ok_or_else(|| format!("localixd {version} has no build for {}", source.system))?;
+    let packed = work.join(&name);
+    fetch::file(&format!("{base}/{name}"), &packed, ARCHIVE_MOST, &|_| {})?;
+    if sha256(&packed)? != want {
+        return Err(format!("{name} is not the file that was signed"));
+    }
+    let program = work.join("localixd");
+    let out = std::fs::File::create(&program).map_err(|why| format!("{name}: {why}"))?;
+    let mut gzip = tool("gzip");
+    gzip.arg("-dc").arg(&packed);
+    fetch::within_into(gzip, out.into(), TOOL_MOST, &|| {})
+        .map_err(|why| format!("{name} could not be unpacked ({why})"))?;
+    let mut mode = std::fs::metadata(&program)
+        .map_err(|why| format!("{name}: {why}"))?
+        .permissions();
+    std::os::unix::fs::PermissionsExt::set_mode(&mut mode, 0o755);
+    std::fs::set_permissions(&program, mode).map_err(|why| format!("{name}: {why}"))?;
+    let said = find::asked(&program, Some(&work.join("home")));
+    if said.as_deref().ok().and_then(find::said) != Some(version) {
+        return Err(format!("localixd {version} does not run here"));
+    }
+    Ok(program)
+}
+
+/// Whether `sig` is the release key's signature of `sums`.
+fn verify(key: &str, sums: &Path, sig: &Path, work: &Path) -> Result<(), String> {
+    let allowed = work.join("signers");
+    std::fs::write(&allowed, signers(key)).map_err(|why| format!("signers: {why}"))?;
+    let input = std::fs::File::open(sums).map_err(|why| format!("SHA256SUMS: {why}"))?;
+    let mut check = tool("ssh-keygen");
+    check
+        .args(["-Y", "verify", "-f"])
+        .arg(&allowed)
+        .args(["-I", NAMESPACE, "-n", NAMESPACE, "-s"])
+        .arg(sig);
+    fetch::within_from(check, input.into(), Stdio::null(), TOOL_MOST, &|| {})
+        .map_err(|why| format!("the release's signature is not the release key's ({why})"))
+}
+
+/// The app's own link in `bins` (`find::own_link`) pointed at `program`, a copy there, by its
+/// name, so the home may move: made beside and moved over the old one whole.
+pub(super) fn point(bins: &Path, program: &Path) -> Result<(), String> {
+    let name = program.file_name().ok_or("a copy with no name")?;
+    let link = find::own_link(bins);
+    let fresh = bins.join(".localixd.link");
+    let _ = std::fs::remove_file(&fresh);
+    let moved =
+        std::os::unix::fs::symlink(name, &fresh).and_then(|()| std::fs::rename(&fresh, &link));
+    moved.map_err(|why| {
+        let _ = std::fs::remove_file(&fresh);
+        format!(
+            "{} not pointed at {}: {why}",
+            link.display(),
+            program.display()
+        )
+    })
+}
+
+/// `~/.local/bin/localixd` pointed at `program`, where it is already a link into `bins`;
+/// anything else there is the person's, and left alone. Answers where it pointed before.
+pub(super) fn relink(link: &Path, bins: &Path, program: &Path) -> Option<PathBuf> {
+    let target = std::fs::read_link(link).ok()?;
+    // A relative link is read from its folder; an absolute one is itself.
+    let target = match link.parent() {
+        Some(dir) => dir.join(target),
+        None => target,
+    };
+    let into = (target.parent()?.canonicalize().ok()) == bins.canonicalize().ok();
+    if !into {
+        return None;
+    }
+    let fresh = link.with_file_name("localixd.new");
+    let _ = std::fs::remove_file(&fresh);
+    let moved =
+        std::os::unix::fs::symlink(program, &fresh).and_then(|()| std::fs::rename(&fresh, link));
+    if let Err(why) = moved {
+        let _ = std::fs::remove_file(&fresh);
+        log::warn!(
+            "localixd: {} not pointed at {}: {why}",
+            link.display(),
+            program.display()
+        );
+    }
+    Some(target)
+}
+
+/// Every copy in `bins` but those `keep` names (by their file's name) removed.
+pub(super) fn prune(bins: &Path, keep: &[&Path]) {
+    let kept: Vec<_> = keep.iter().filter_map(|copy| copy.file_name()).collect();
+    for (_, copy) in find::installed(bins) {
+        let named = copy.file_name().is_some_and(|name| kept.contains(&name));
+        if !named && let Err(why) = std::fs::remove_file(&copy) {
+            log::warn!("localixd: {} not removed: {why}", copy.display());
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "fetched_tests.rs"]
+pub(super) mod tests;

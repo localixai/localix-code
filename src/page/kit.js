@@ -47,7 +47,7 @@ function systemMenu(x, y, entries, above) {
   const items = (list) => list.filter(Boolean).map((entry) => {
     if (entry.line) return { line: true };
     if (entry.head) return { head: entry.head };
-    if (entry.items) return { label: entry.label, items: items(entry.items) };
+    if (entry.items) return { label: entry.label, items: items(entry.items), marked: !!entry.marked };
     offered.push(entry.run || (() => {}));
     const item = { label: entry.label, marked: !!entry.marked, off: !!entry.off };
     if (entry.detail) item.detail = entry.detail;

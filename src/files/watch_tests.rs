@@ -34,7 +34,7 @@ fn told_of(told: &Receiver<Change>, dir: &std::path::Path) -> bool {
         match told.recv_timeout(left) {
             Ok(Change::Dirs(dirs)) if dirs.iter().any(|told| told == dir) => return true,
             Ok(Change::All) => return true,
-            Ok(Change::Dirs(_)) => {}
+            Ok(Change::Dirs(_) | Change::Paths(_)) => {}
             Err(_) => return false,
         }
     }
@@ -149,5 +149,37 @@ fn a_watch_dropped_while_its_news_waits_does_not_wait_for_it() {
     assert!(
         ended.is_ok(),
         "dropping the watch waited for the news under way"
+    );
+}
+
+/// A watch of the whole subtree tells each path that changed, however deep, with nothing
+/// listened to by name; a folder made after it began is heard too.
+#[test]
+fn a_whole_subtree_tells_every_path_that_changed() {
+    let dir = Scratch::new();
+    dir.file("src/deep/a.rs", "");
+    let (tell, told) = sync_channel(256);
+    let _watch = Watch::subtree(dir.path(), move |change| {
+        let _ = tell.try_send(change);
+    })
+    .unwrap();
+    let heard = |want: &std::path::Path| {
+        let deadline = std::time::Instant::now() + SOON;
+        while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+            match told.recv_timeout(left) {
+                Ok(Change::Paths(paths)) if paths.iter().any(|path| path == want) => return true,
+                Ok(Change::All) => return true,
+                Ok(_) => {}
+                Err(_) => return false,
+            }
+        }
+        false
+    };
+    let file = dir.file("src/deep/a.rs", "changed");
+    assert!(heard(&file), "a file written deep under the root");
+    let later = dir.file("new/folder/b.txt", "");
+    assert!(
+        heard(&later),
+        "a file in a folder made after the watch began"
     );
 }
