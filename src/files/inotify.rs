@@ -69,7 +69,12 @@ impl Stream {
             tell,
         });
         if whole {
-            add_tree(&shared, &mut crate::lock(&shared.watched), root);
+            add_tree(
+                &shared,
+                &mut crate::lock(&shared.watched),
+                root,
+                &mut vec![],
+            );
         }
         let reading = Arc::clone(&shared);
         std::thread::Builder::new()
@@ -110,7 +115,15 @@ fn add(shared: &Shared, watched: &mut BTreeMap<i32, PathBuf>, dir: &Path) -> boo
 }
 
 /// Watches added to `top` and every folder under it (links not followed), up to the most.
-fn add_tree(shared: &Shared, watched: &mut BTreeMap<i32, PathBuf>, top: &Path) {
+///
+/// Everything found under it goes into `found`: in a folder that came while the watch ran, what
+/// was made in it before its own watch began was never heard of, so it is told as changed.
+fn add_tree(
+    shared: &Shared,
+    watched: &mut BTreeMap<i32, PathBuf>,
+    top: &Path,
+    found: &mut Vec<PathBuf>,
+) {
     let mut left = vec![top.to_path_buf()];
     while let Some(dir) = left.pop() {
         if watched.len() >= MOST_FOLDERS || !add(shared, watched, &dir) {
@@ -123,6 +136,7 @@ fn add_tree(shared: &Shared, watched: &mut BTreeMap<i32, PathBuf>, top: &Path) {
             if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                 left.push(entry.path());
             }
+            found.push(entry.path());
         }
     }
 }
@@ -201,7 +215,13 @@ fn heard(shared: &Shared, mut read: &[u8]) -> Option<Change> {
             let path = base.join(std::ffi::OsStr::from_bytes(name));
             // A folder that came is watched too, and all under it.
             if mask & libc::IN_ISDIR != 0 && mask & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 {
-                add_tree(shared, &mut watched, &path);
+                let mut found = vec![];
+                add_tree(shared, &mut watched, &path, &mut found);
+                for came in found {
+                    if !dirs.contains(&came) {
+                        dirs.push(came);
+                    }
+                }
             }
             if !dirs.contains(&path) {
                 dirs.push(path);
