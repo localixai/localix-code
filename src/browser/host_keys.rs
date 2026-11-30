@@ -17,19 +17,19 @@ impl On<'_> {
         let Some(key) = Key::parse(key) else {
             return false;
         };
-        let tabs: Vec<_> = self
-            .shared
-            .arranged_here()
-            .into_values()
-            .flat_map(|space| space.tabs)
-            .collect();
+        // The project that holds it, as the layout told it: shared, not copied.
+        let arranged = self.shared.arranged_here();
+        let name = key.name();
+        let tabs = (arranged.values())
+            .find(|space| crate::browser::session::tab_of(space, &name).is_some())
+            .map_or(&[][..], |space| space.tabs.as_slice());
         match verb {
             "show" => self.clicked(&format!(
                 "show {}",
-                crate::browser::session::work_focus(&tabs, key).name()
+                crate::browser::session::work_focus(tabs, key).name()
             )),
             "close" => {
-                let members = crate::browser::session::holding(&tabs, &key.name())
+                let members = crate::browser::session::holding(tabs, &name)
                     .filter(|tab| crate::browser::session::is_work(tab))
                     .map_or_else(
                         || vec![key],
@@ -38,8 +38,8 @@ impl On<'_> {
                 self.close_all(members, true);
             }
             "terminal" => {
-                if let Some(terminal) = crate::browser::session::holding(&tabs, &key.name())
-                    .and_then(|tab| {
+                if let Some(terminal) =
+                    crate::browser::session::holding(tabs, &name).and_then(|tab| {
                         tab.tree
                             .visible()
                             .iter()

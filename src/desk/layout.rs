@@ -134,22 +134,6 @@ impl Desk {
         Ok(made)
     }
 
-    /// Pane `pane` of `project`, opened in `window` (none: the first): a tab of its own, the last
-    /// of its workspace's, unless it is in a tab already (one kept across a restart).
-    pub(super) fn place_pane(
-        write: &Write<'_, '_>,
-        pane: Row,
-        (project, window): (ProjectId, Option<WindowId>),
-        now: u64,
-    ) -> Result<(), String> {
-        if layout::tab_of(write.tx(), pane)?.is_some() {
-            return Ok(());
-        }
-        let workspace = Self::workspace_for(write, project, now, window)?;
-        layout::open_tab(write.tx(), workspace, &Tree::leaf(pane), None, None, now)?;
-        told(write, &[Entity::Workspace { id: workspace }])
-    }
-
     /// Pane `pane` closed: out of its tab, which closes when it was all of it, and whose zoom
     /// ends (layout_zoom.rs).
     pub(super) fn unplace_pane(write: &Write<'_, '_>, pane: Row, now: u64) -> Result<(), String> {

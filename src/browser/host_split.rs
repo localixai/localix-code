@@ -145,7 +145,9 @@ impl On<'_> {
         let Some(open) = self.deck.as_mut() else {
             return;
         };
-        let listed = open.listing(self.shared);
+        // One copy of the layout for both: the tabs listed and the stacks kept.
+        let arranged = self.shared.arranged_here();
+        let listed = open.listed(self.shared, &arranged);
         let Some(shown) = listed.iter().find(|tab| tab.shown) else {
             return;
         };
@@ -154,14 +156,13 @@ impl On<'_> {
             return;
         }
         let id = shown.id.clone();
-        open.keep_stacks(&self.shared.arranged_here());
+        open.keep_stacks(&arranged);
         let tab = open.tab_holding(&id);
         open.split.follow(tab.as_ref(), &id);
-        // A pane of a tab zoomed shown is the tab's focus too: the zoom goes to it.
-        let focus = tab.filter(|tab| {
-            tab.tree.visible().len() >= 2 && tab.focused.as_deref() != Some(id.as_str())
-        });
-        if focus.is_some() && open.split.focus.as_deref() != Some(id.as_str()) {
+        // The pane shown is its tab's focus, and the one its stack shows: the session shows it
+        // again when the person comes back (and a zoom goes to it).
+        let told = open.split.focus.as_deref();
+        if tab.is_some_and(|tab| crate::browser::session::tells_focus(&tab, &id, told)) {
             open.split.focus = Some(id.clone());
             self.shared.heard(&id, Heard::Focused);
         }
@@ -196,7 +197,15 @@ impl On<'_> {
             let mut kept = crate::lock(&self.shared.arranged);
             kept.clear();
             for one in arranged {
-                kept.insert((one.window, one.group.clone()), one);
+                kept.insert((one.window, one.group.clone()), one.into());
+            }
+            // Settings stays in the session it opened in, which the layout knows nothing of.
+            crate::browser::settings_in::kept(&mut kept);
+        }
+        if crate::browser::settings_in::place().is_none() {
+            let key = Key::Term(crate::browser::strip::SETTINGS).name();
+            if let Some(group) = crate::lock(&self.shared.groups).get_mut(&key) {
+                group.clear();
             }
         }
         self.arranged_here();

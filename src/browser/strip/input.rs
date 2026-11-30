@@ -265,6 +265,16 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
     }
 }
 
+/// The work session the person named in the side (`name KEY WORDS`): the key its row stands
+/// for, and its name as typed, one line, its spaces trimmed, at most 60 characters; no words, it
+/// is called by its number again.
+pub(in super::super) fn naming(said: &str) -> Option<(Key, String)> {
+    let rest = said.strip_prefix("name ")?;
+    let (key, words) = rest.split_once(' ').unwrap_or((rest, ""));
+    let line = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some((Key::parse(key)?, line.chars().take(60).collect()))
+}
+
 /// A tab the person drags: along the list (`move KEY BEFORE|end`), a document along its row
 /// (`place KEY BEFORE|end`). Over the pages it is the carry's (`carry.rs`).
 fn dragged_tab(verb: &str, rest: Option<&str>) -> Option<Click> {

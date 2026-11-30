@@ -74,7 +74,7 @@ pub(super) struct Layers {
     rows: BTreeMap<RowId, (Retained<AnyObject>, u64)>,
     cursor: Retained<AnyObject>,
     marked: Retained<AnyObject>,
-    ended: Retained<AnyObject>,
+    note: Retained<AnyObject>,
     bar: Retained<AnyObject>,
     scale: f64,
     /// Where the cursor was when it began to blink: it blinks anew from shown once it moves.
@@ -91,11 +91,11 @@ impl Layers {
         }
 
         let (cursor, marked, bar) = (layer(scale), layer(scale), layer(scale));
-        let ended = layer(scale);
+        let note = layer(scale);
         // The scrollbar shows only while the pointer is over the view (`bar_shown`).
         // SAFETY: a layer takes its opacity, a float.
         let _: () = unsafe { msg_send![&*bar, setOpacity: 0.0_f32] };
-        for over in [&cursor, &marked, &ended, &bar] {
+        for over in [&cursor, &marked, &note, &bar] {
             hidden(over, true);
             // SAFETY: as above.
             let _: () = unsafe { msg_send![&*root, addSublayer: &**over] };
@@ -105,7 +105,7 @@ impl Layers {
             rows: BTreeMap::new(),
             cursor,
             marked,
-            ended,
+            note,
             bar,
             scale,
             blinking: None,
@@ -118,7 +118,7 @@ impl Layers {
         for layer in (self.rows.values().map(|(layer, _)| layer)).chain([
             &self.cursor,
             &self.marked,
-            &self.ended,
+            &self.note,
             &self.bar,
         ]) {
             // SAFETY: a layer takes its contents' scale, a CGFloat.
@@ -194,8 +194,8 @@ impl Layers {
         self.blinking.is_some()
     }
 
-    pub(super) fn ended(&self, placed: Option<Placed>) {
-        put(&self.ended, placed);
+    pub(super) fn note(&self, placed: Option<Placed>) {
+        put(&self.note, placed);
     }
 
     pub(super) fn marked(&self, placed: Option<Placed>) {
@@ -249,7 +249,7 @@ impl Layers {
                 let _: () = unsafe { msg_send![&*layer, removeFromSuperlayer] };
             }
             self.cursor(None, false);
-            for over in [&self.marked, &self.ended, &self.bar] {
+            for over in [&self.marked, &self.note, &self.bar] {
                 put(over, None);
             }
         });
@@ -264,7 +264,7 @@ impl Layers {
     pub(super) fn moving(&self) -> usize {
         let blink = NSString::from_str(BLINK);
         let rows = self.rows.values().map(|(layer, _)| layer);
-        let all = rows.chain([&self.root, &self.cursor, &self.marked, &self.ended]);
+        let all = rows.chain([&self.root, &self.cursor, &self.marked, &self.note]);
         all.filter(|layer| {
             // SAFETY: a layer answers the keys of its animations, an array of strings or nil.
             let keys: Option<Retained<NSArray<NSString>>> =

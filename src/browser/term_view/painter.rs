@@ -105,7 +105,7 @@ pub(crate) fn drawn(frame: &Frame, look: &TermLook) -> Option<Native> {
     if let Some(cursor) = overlay::cursor(frame, theme) {
         draw::cursor(&canvas, &fonts, &grid, &cursor);
     }
-    if let Some((y, paint)) = overlay::ended(frame, theme) {
+    if let Some((y, paint)) = overlay::note(frame, theme) {
         draw::row(&canvas, &fonts, &grid, &paint, y);
     }
     if let Some((top, length)) = overlay::scrollbar(frame, canvas.height() as f64 / grid.scale) {
@@ -291,9 +291,10 @@ impl TermPainter {
         self.placed(&canvas, at)
     }
 
-    /// The line under a program that ended, drawn alone, and where it goes; none while it runs.
-    pub(crate) fn ended(&self, frame: &Frame) -> Option<Placed> {
-        let (y, paint) = overlay::ended(frame, self.look.theme())?;
+    /// The note over the rows (`overlay::note`: the line under a program that ended, or what is
+    /// offered beside the prompt), drawn alone, and where it goes; none when there is none.
+    pub(crate) fn note(&self, frame: &Frame) -> Option<Placed> {
+        let (y, paint) = overlay::note(frame, self.look.theme())?;
         let grid = grid(&self.fonts, frame, self.look.scale);
         let canvas = Native::canvas(size(&grid, frame).0, pixels(grid.cell.1))?;
         let alone = Grid {

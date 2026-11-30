@@ -73,6 +73,9 @@ impl On<'_> {
         if said == crate::browser::updates::CHECK {
             return self.check_for_updates();
         }
+        if let Some((key, words)) = crate::browser::strip::naming(said) {
+            return (self.shared).heard(&key.name(), Heard::Named(&words));
+        }
         match click(said) {
             Some(Click::Visit(at)) => return self.visit(at),
             Some(Click::Offer(take)) => return self.offer(take),
@@ -169,6 +172,10 @@ impl On<'_> {
                 None => Err("the window is not open".to_string()),
             };
             if closed.is_ok() {
+                if key.kind() == "settings" {
+                    self.settings_closed();
+                    self.arranged_here();
+                }
                 let what = crate::browser::told::closed(key.kind());
                 self.shared.heard(&key.name(), Heard::Closed(what));
             }

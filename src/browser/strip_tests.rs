@@ -8,6 +8,8 @@ mod input;
 mod kinds;
 #[path = "strip/marks_tests.rs"]
 mod marks;
+#[path = "strip/naming_tests.rs"]
+mod naming;
 #[path = "strip/page_calls_tests.rs"]
 mod page_calls;
 #[path = "strip/pictures_tests.rs"]
@@ -30,6 +32,7 @@ fn the_tabs_reach_the_page_as_data() {
             marks: Marks::default(),
             of: None,
             work: None,
+            named: None,
         },
         Item {
             key: Key::Term(2),
@@ -40,6 +43,7 @@ fn the_tabs_reach_the_page_as_data() {
             marks: Marks::default(),
             of: None,
             work: None,
+            named: None,
         },
     ];
     let script = script(&items, Key::Term(2), None, &none());
@@ -89,6 +93,7 @@ fn an_empty_title_reads_as_what_the_tab_is() {
         marks: Marks::default(),
         of: None,
         work: None,
+        named: None,
     }];
     let script = script(&items, Key::Web(1), None, &none());
     assert!(script.contains("\"title\":\"New tab\""), "{script}");
@@ -104,6 +109,7 @@ fn item(key: Key, title: &str, group: &str) -> Item {
         marks: Marks::default(),
         of: None,
         work: None,
+        named: None,
     }
 }
 
@@ -211,6 +217,17 @@ fn the_bar_holds_the_projects_and_the_crumbs_and_the_page_its_own_toolbar() {
 }
 
 #[test]
+fn the_sides_first_rows_have_no_line_under_them() {
+    // The sessions' search, the project's folder and the branch sit on the side's ground with no
+    // hairline: only the side's tabs are closed by one.
+    assert!(PAGE.contains("side-band"));
+    assert!(
+        !PAGE.contains("side-band pane-seam"),
+        "a side band draws a line"
+    );
+}
+
+#[test]
 fn the_strip_keeps_the_windows_own_colours_over_every_tab() {
     // Its text takes the shared ink of every app page (frame.css), never a tab's colours.
     assert!(!PAGE.contains("data-tint") && !PAGE.contains("--ink:"));
@@ -271,6 +288,7 @@ fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
         marks: Marks::default(),
         of: None,
         work: None,
+        named: None,
     }];
     let script = script(&items, Key::Term(3), Some(true), &none());
     let data: serde_json::Value = serde_json::from_str(

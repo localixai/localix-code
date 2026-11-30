@@ -158,7 +158,13 @@ impl Desk {
         let Some((pane, _)) = crate::lock(&self.ledger).get(key).copied() else {
             return Ok(());
         };
-        self.show_pane(pane)
+        self.show_pane(pane)?;
+        // The person's pick in that session, which it shows again when they come back.
+        self.feed
+            .write(|write| match layout::tab_of(write.tx(), pane)? {
+                Some(tab) => layout::pick(write.tx(), tab, pane),
+                None => Ok(()),
+            })
     }
 
     /// The person made the tab pane `key` is in even: each branch's shares by what its

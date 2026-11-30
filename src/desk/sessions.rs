@@ -1,8 +1,8 @@
-//! What a session's documents need besides joining the one they were asked from (beside.rs):
-//! the session a document asked from none joins; the documents a project with no terminal
-//! keeps in one tab, which its first session takes; a session's documents closed with it; and
-//! the tabs of a run before brought to this shape as the app starts. A project with a session
-//! keeps no tab of documents that is not one.
+//! Every tab is a work session (docs/windows.md): what a pane needs besides joining the one it
+//! was asked from (beside.rs). A new session's first pane; the session a document of the
+//! person's asked from none joins, and the session of its own an agent's gets; a session's
+//! documents closed with its last terminal; and the tabs of a run before brought to this shape
+//! as the app starts, each a work session after.
 
 use std::sync::Arc;
 
@@ -21,98 +21,62 @@ mod migration;
 pub(super) mod work_surface;
 
 impl Desk {
-    /// The first centre pane of a new work session.
+    /// Pane `pane` of `project`, the first of a new work session opened in `window` (none: the
+    /// first), in its role (`work_surface::lone`: a terminal in the centre's stack where
+    /// `stacked`). The window shows that session when `shown` (the person's own); an agent's
+    /// leaves it as it was. Nothing when the pane is in a tab already (one kept across a
+    /// restart).
     pub(super) fn place_work(
         write: &Write<'_, '_>,
         pane: Row,
         (project, window): (ProjectId, Option<WindowId>),
+        (shown, stacked): (bool, bool),
         now: u64,
     ) -> Result<(), String> {
+        if layout::tab_of(write.tx(), pane)?.is_some() {
+            return Ok(());
+        }
         let workspace = Self::workspace_for(write, project, now, window)?;
-        let tab = layout::open_tab(
-            write.tx(),
-            workspace,
-            &Tree::stack_of(pane),
-            Some(pane),
-            None,
-            now,
-        )?;
+        let tree = work_surface::lone(write.tx(), pane, stacked)?;
+        // The person's is the pane in use; an agent's is in sight, no one's focus yet.
+        let focused = shown.then_some(pane);
+        let tab = layout::open_tab(write.tx(), workspace, &tree, focused, None, now)?;
         layout::mark_work(write.tx(), tab)?;
-        layout::show_tab(write.tx(), workspace, Some(tab))?;
+        if shown {
+            layout::show_tab(write.tx(), workspace, Some(tab))?;
+        }
         told(write, &[Entity::Workspace { id: workspace }])
     }
 
-    /// Document `pane` of `project`, asked from no session (or from a tab that takes none),
-    /// opened in `window` (none: the first): it joins a session of its workspace
-    /// (`session_in`), as `person`'s or an agent's, and the panes that session's tab had are
-    /// the answer. Where the project has no terminal, none: the document is the last of the
-    /// ones its workspace keeps in one tab, and the one in sight there. Nothing when it is in a
-    /// tab already (one kept across a restart).
+    /// Pane `pane` of `project`, asked from no session (or from a tab that takes none), opened
+    /// in `window` (none: the first). The person's joins the session of its workspace they
+    /// look at, else the last (`session_in`), and the panes that session's tab had are the
+    /// answer. An agent's, or one with no session to join, is the first of a work session of
+    /// its own: what is opened outside a session never lands in the one in sight. Nothing when
+    /// it is in a tab already (one kept across a restart).
     pub(super) fn place_loose(
         write: &Write<'_, '_>,
         pane: Row,
-        (project, window): (ProjectId, Option<WindowId>),
+        place: (ProjectId, Option<WindowId>),
         person: bool,
         now: u64,
     ) -> Result<Option<Vec<Row>>, String> {
         if layout::tab_of(write.tx(), pane)?.is_some() {
             return Ok(None);
         }
-        let workspace = Self::workspace_for(write, project, now, window)?;
-        if let Some(anchor) = session_in(write.tx(), workspace)? {
+        let workspace = Self::workspace_for(write, place.0, now, place.1)?;
+        let session = match person {
+            true => session_in(write.tx(), workspace)?,
+            false => None,
+        };
+        if let Some(anchor) = session {
             let joined = Self::place_beside(write, pane, Beside { anchor, person }, now)?;
             if joined.is_some() {
                 return Ok(joined);
             }
         }
-        let loose = (layout::tabs(write.tx(), workspace)?.into_iter())
-            .find(|tab| !tab.work && matches!(tab.tree, Tree::Stack { .. }));
-        let agent = is(write.tx(), pane, work_surface::agent)?;
-        let Some(tab) = loose else {
-            if agent {
-                let tab = layout::open_tab(
-                    write.tx(),
-                    workspace,
-                    &Tree::leaf(pane),
-                    Some(pane),
-                    None,
-                    now,
-                )?;
-                layout::mark_work(write.tx(), tab)?;
-                told(write, &[Entity::Workspace { id: workspace }])?;
-                return Ok(None);
-            }
-            let tree = Tree::stack_of(pane);
-            layout::open_tab(write.tx(), workspace, &tree, None, None, now)?;
-            told(write, &[Entity::Workspace { id: workspace }])?;
-            return Ok(None);
-        };
-        let mut tree = tab.tree;
-        if agent {
-            tree = work_surface::insert(write.tx(), &tree, pane, true, tab.focused)?;
-            layout::mark_work(write.tx(), tab.id)?;
-        } else {
-            tree.stack(pane);
-        }
-        layout::set_tree(write.tx(), tab.id, &tree, Some(pane))?;
-        let changed = [
-            Entity::Tab { id: tab.id },
-            Entity::Workspace { id: workspace },
-        ];
-        told(write, &changed)?;
+        Self::place_work(write, pane, place, (false, true), now)?;
         Ok(None)
-    }
-
-    /// Terminal `pane`, just placed in a tab of its own, takes the documents its workspace kept
-    /// without a session: it is one now.
-    pub(super) fn takes_loose(write: &Write<'_, '_>, pane: Row, now: u64) -> Result<(), String> {
-        let Some(id) = layout::tab_of(write.tx(), pane)? else {
-            return Ok(());
-        };
-        let Some(tab) = layout::tab(write.tx(), id)? else {
-            return Ok(());
-        };
-        join_loose(write, tab.workspace, pane, now).map(drop)
     }
 
     /// The session a document `call` asks from no session would join, as the layout is now.
@@ -139,7 +103,8 @@ impl Desk {
         })
     }
 
-    /// The documents of the session terminal `row` is, read as it closes: they close with it.
+    /// The documents of the session terminal `row` is the last of, read as it closes: they
+    /// close with it. A session with another terminal or a companion (its chat) keeps them.
     pub(super) fn documents_of(&self, key: &str, row: Row) -> Vec<Row> {
         if !key.starts_with('t') {
             return vec![];
@@ -152,11 +117,15 @@ impl Desk {
                 let Some(tab) = layout::tab(db, id)? else {
                     return Ok(vec![]);
                 };
-                Ok(if tab.work || work_surface::work(db, &tab.tree)? {
-                    vec![]
-                } else {
-                    tab.tree.stacked()
-                })
+                let mut documents = vec![];
+                for pane in tab.tree.panes().into_iter().filter(|pane| *pane != row) {
+                    let kept = |kind| kind == Kind::Terminal || work_surface::agent(kind);
+                    if is(db, pane, kept)? {
+                        return Ok(vec![]);
+                    }
+                    documents.push(pane);
+                }
+                Ok(documents)
             })
             .unwrap_or_default()
     }
@@ -185,7 +154,8 @@ impl Desk {
 
     /// The tabs a run before left, as sessions keep them: a document beside a terminal is that
     /// terminal's first document, on the side it stood, and the ones alone in a tab join a
-    /// session of their workspace, or are one tab where it has none.
+    /// session of their workspace, or are one tab where it has none; then every tab left that is
+    /// no work session is made one.
     pub(super) fn sessions_shaped(&self) {
         let shaped = self.feed.write(|write| {
             for window in layout::windows(write.tx())? {
@@ -195,6 +165,9 @@ impl Desk {
                     }
                     if let Some(session) = session_in(write.tx(), space.id)? {
                         join_loose(write, space.id, session, crate::board::now())?;
+                    }
+                    if migration::into_work(write, space.id)? {
+                        told(write, &[Entity::Workspace { id: space.id }])?;
                     }
                 }
             }

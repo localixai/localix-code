@@ -272,6 +272,9 @@ impl Board {
         if let Some(tab) = &card.tab {
             let _ = write!(out, "\nTab: {tab}");
         }
+        if let Some(session) = card.session {
+            let _ = write!(out, "\nSession: Work Session {session}");
+        }
         out.push_str("\nHistory:");
         for step in &card.history {
             let to = step.to.map(|to| format!(" → {}", to.title()));

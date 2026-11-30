@@ -10,7 +10,7 @@ use tao::platform::macos::WindowExtMacOS;
 
 pub(super) mod masks;
 mod sheet;
-pub(super) use sheet::{confirm, pick_folder};
+pub(super) use sheet::{confirm, pick_file, pick_folder};
 
 /// `text` as an NSString; none when it holds a NUL.
 pub(super) fn string(text: &str) -> Option<Retained<AnyObject>> {

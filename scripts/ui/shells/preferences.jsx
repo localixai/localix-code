@@ -1,5 +1,6 @@
 //! Settings that the native host confirms after an optimistic change.
 import React from 'react'
+import { Localixd } from './localixd-section'
 
 const themes = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]
 const levels = [['off', 'Off'], ['low', 'Low'], ['standard', 'Standard'], ['high', 'High']]
@@ -63,7 +64,7 @@ function Update({ row, post }) {
   </>
 }
 
-export function Preferences({ frame, update, reduced, change, post }) {
+export function Preferences({ frame, update, daemon, reduced, change, post }) {
   const state = { frame, change }
   return <>
     <h2>Appearance</h2>
@@ -90,6 +91,7 @@ export function Preferences({ frame, update, reduced, change, post }) {
       <Choice {...state} id="command_notice" title="Finished commands" choices={notices}
         note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long." />
     </div>
+    <Localixd daemon={daemon} post={post} />
     <h2>Updates</h2>
     <div className="card">
       <Update row={update} post={post} />

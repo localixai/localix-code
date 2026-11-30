@@ -41,6 +41,7 @@ fn arranged(tree: Drawn, focused: &str) -> Vec<Arranged> {
             docs: vec![],
             whole: false,
             work: None,
+            named: None,
         }],
     }]
 }
@@ -352,7 +353,13 @@ fn board(browser: &Browser) {
     browser.go("ui");
     browser.act("b72", false).unwrap();
     wait(|| browser.peek(&panel, "typeof B") == Ok(json!("function")));
-    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 1, &json!([])));
+    panel.paint(&llxcode::board::frame(
+        &state,
+        ("b72", "UI"),
+        1,
+        &json!([]),
+        None,
+    ));
     wait(|| {
         browser
             .peek(&panel, "document.querySelectorAll('.card').length === 1")
@@ -374,7 +381,13 @@ fn board(browser: &Browser) {
         )
         .unwrap();
     state.cards[0].title = "Changed elsewhere".to_string();
-    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 2, &json!([])));
+    panel.paint(&llxcode::board::frame(
+        &state,
+        ("b72", "UI"),
+        2,
+        &json!([]),
+        None,
+    ));
     wait(|| browser.peek(&panel, "board.now === 2").unwrap() == json!(true));
     assert_eq!(
         browser
@@ -411,7 +424,13 @@ fn board(browser: &Browser) {
             "window.__same = document.querySelector('.card'); true",
         )
         .unwrap();
-    panel.paint(&llxcode::board::frame(&state, "b72", "UI", 3, &json!([])));
+    panel.paint(&llxcode::board::frame(
+        &state,
+        ("b72", "UI"),
+        3,
+        &json!([]),
+        None,
+    ));
     wait(|| browser.peek(&panel, "board.now === 3").unwrap() == json!(true));
     assert_eq!(
         browser

@@ -143,6 +143,8 @@ test('nothing sits under the composer; the corner has New Conversation and Histo
     expect(select('#usage').hidden).toBe(true)
     expect([...select('.chat-actions').children].map((button) => button.getAttribute('aria-label')))
       .toEqual(['New Conversation', 'Chat History'])
+    // The corner sits on the chat's ground: no line under it.
+    expect(select('.chat-actions').classList.contains('pane-seam')).toBe(false)
     window.A('begun', { folder: '/demo', version: 'test' })
     reply('initialize', {})
     await flush()
@@ -198,6 +200,8 @@ test("history is the window's menu of the chats, and localixd being installed or
     await flush()
     expect(select('#status b').textContent).toBe('localixd could not be installed.')
     expect(select('#status .words').textContent).toContain('the host was out of reach')
+    // One line that scrolls sideways, as a row of chips does: never wrapped.
+    expect(select('#status .words').classList.contains('across')).toBe(true)
     expect(select('#status code').textContent).toBe(command)
     select('#status .act:last-child').click()
     expect(actions.at(-1)).toBe('k"relink"')

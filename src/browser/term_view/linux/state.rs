@@ -15,7 +15,7 @@ use crate::surface::{CellPixels, Edge, Frame, Link, Mouse, OptionMeta, Surface};
 pub(super) struct Over {
     pub(super) cursor: Option<Placed>,
     pub(super) marked: Option<Placed>,
-    pub(super) ended: Option<Placed>,
+    pub(super) note: Option<Placed>,
     pub(super) bar: Option<Placed>,
 }
 

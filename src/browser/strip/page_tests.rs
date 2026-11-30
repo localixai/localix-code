@@ -123,10 +123,12 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
 }
 
 #[test]
-fn the_title_bar_owns_the_only_workbench_create_button() {
+fn the_title_bar_creates_and_the_sessions_list_starts_a_session() {
     let page = page("{}");
     assert!(page.contains("id=\"nt\" title=\"Create\" aria-label=\"Create\""));
-    assert!(!page.contains("id=\"sn\""));
+    // The sessions' list has one quiet button of its own: a new work session, as ⌥⌘N.
+    assert!(page.contains("id=\"sn\" aria-label=\"New Work Session\""));
+    assert!(PAGE.contains("postMessage(\"key new work session\")"));
     assert!(!page.contains("id=\"add-work-content\""));
     assert!(!page.contains("id=\"new-chat-tab\""));
 }

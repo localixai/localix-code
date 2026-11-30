@@ -42,10 +42,12 @@ pub(super) struct Kept {
 }
 
 impl Kept {
-    /// The frame that shows the board as it is now, with the agents installed to run a card by.
-    pub(super) fn frame(&self) -> String {
+    /// The frame that shows the board as it is now, with the agents installed to run a card by
+    /// and the work session it is shown inside (`session`).
+    pub(super) fn frame(&self, session: Option<(i64, &str)>) -> String {
         let agents = serde_json::from_str(&crate::browser::installed_agents()).unwrap_or_default();
-        board::frame(&self.board, &self.key, &self.project, board::now(), &agents)
+        let names = (&*self.key, &*self.project);
+        board::frame(&self.board, names, board::now(), &agents, session)
     }
 }
 
@@ -55,6 +57,8 @@ impl Desk {
         // A named agent is that worker on the board, with no `who` of its own to pass.
         let worker = Worker(board::worker_name(text(args, "who").or(call.agent))?);
         let op = text(args, "op").unwrap_or("look");
+        // The cards a caller adds or takes are of the work session its terminal is in.
+        let args = &self.with_session(call, args);
         let (report, state, paint, key) = {
             let mut boards = crate::lock(&self.boards);
             let kept = match boards.entry(call.project.id) {
@@ -84,19 +88,24 @@ impl Desk {
                 return Err(why.into());
             }
             let state = kept.board.text(&kept.key, worker, board::now());
-            let paint = (changed || op == "show")
-                .then(|| kept.panel.clone().map(|panel| (panel, kept.frame())))
+            let paint = changed
+                .then(|| kept.panel.clone().map(|panel| (panel, self.frame_of(kept))))
                 .flatten();
             (report, state, paint, kept.key.clone())
         };
         if let Some((panel, frame)) = paint {
             panel.paint(&frame);
         }
-        if op == "show" && self.browser.is_some() && self.reveal(call, &key).is_err() {
-            // The window went with the board's tab (the person closed its last one): the board
-            // gets a tab again, painted as it is.
-            self.reopen_board(call);
-            self.reveal(call, &key)?;
+        if op == "show" {
+            // Opened from a session, the board is a pane of that one: its panel moves there from
+            // the session it was in, and is painted again for the session it is in now.
+            if self.reveal(call, &key).is_err() && self.browser.is_some() {
+                // The window went with the board's tab (the person closed its last one): the
+                // board gets a pane again, painted as it is.
+                self.reopen_board(call);
+                self.reveal(call, &key)?;
+            }
+            self.repaint_board(&key);
         }
         Ok(Output {
             report: if report.is_empty() {
@@ -156,7 +165,7 @@ impl Desk {
             heard: vec![],
         };
         if let Some(panel) = &kept.panel {
-            panel.paint(&kept.frame());
+            panel.paint(&self.frame_of(&kept));
         }
         Ok(kept)
     }
@@ -182,7 +191,7 @@ impl Desk {
         let aside = self.quiet(call);
         kept.panel = self.board_panel(n, (&kept.key, aside), &kept.project, project);
         if let Some(panel) = &kept.panel {
-            panel.paint(&kept.frame());
+            panel.paint(&self.frame_of(kept));
         }
     }
 
@@ -247,7 +256,7 @@ impl Desk {
         let paint = {
             let boards = crate::lock(&self.boards);
             let kept = boards.values().find(|kept| kept.key == key);
-            kept.and_then(|kept| Some((kept.panel.clone()?, kept.frame())))
+            kept.and_then(|kept| Some((kept.panel.clone()?, self.frame_of(kept))))
         };
         if let Some((panel, frame)) = paint {
             panel.paint(&frame);

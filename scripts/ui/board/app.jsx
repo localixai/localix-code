@@ -1,14 +1,21 @@
 //! The board composes the lanes, inspector and ready-to-use native menu commands.
-import React, { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Style } from '../shared/style'
 import { Inspector } from './inspector'
 import { Lane } from './lanes'
-import { action, closed, columns, folded, waiting } from './model'
+import { action, closed, columns, folded, ofSession, waiting } from './model'
 import { Placement, useDrag } from './placement'
-import { Icon } from './ui'
+import { BoardButton, Icon } from './ui'
 import boardStyle from './style'
 
-function BoardBar({ state, send, add }) {
+// Inside a work session the board lists that session's cards; the filter is on each time the
+// board comes into a session and puts every card back while it is off.
+function SessionFilter({ session, on, toggle }) {
+  const words = on ? `Cards of ${session.name} only. Show all cards` : `All cards. Show ${session.name} only`
+  return <BoardButton icon="filter" label="This Session Only" title={words} aria-pressed={on} onClick={toggle} />
+}
+
+function BoardBar({ state, send, add, filter }) {
   const [draft, setDraft] = useState('')
   const work = state.cards.filter((card) => card.column !== 'backlog' && card.column !== 'discarded')
   const done = work.filter((card) => card.column === 'done').length
@@ -28,6 +35,7 @@ function BoardBar({ state, send, add }) {
     </svg>
     <h1 id="h">{state.project ? `Board · ${state.project}` : 'Board'}</h1>
     <span className="count" id="sub">{work.length ? `${done} of ${work.length} done` : 'No cards yet'}</span>
+    {state.session && <SessionFilter session={state.session} on={filter.on} toggle={filter.toggle} />}
     <label className="new"><Icon name="plus" />
       <input id="add" ref={add} aria-label="New card in Backlog" placeholder="New card in Backlog"
         value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={key} />
@@ -133,8 +141,20 @@ function useInspector(state, add, root) {
     finishReturn: () => setReturning(false) }
 }
 
+function useSessionFilter(state) {
+  const id = state.session?.id ?? null
+  const [off, setOff] = useState(null)
+  // Coming into a session (or into another) puts the filter back on, before it is painted.
+  useLayoutEffect(() => setOff(null), [id])
+  const on = id !== null && off !== id
+  const cards = useMemo(() => on ? ofSession(state.cards, state.session) : state.cards, [state.cards, on, id])
+  return { on, cards, toggle: () => setOff(on ? id : null) }
+}
+
 export function Board({ model, bridge }) {
-  const state = useSyncExternalStore(model.subscribe, model.snapshot)
+  const board = useSyncExternalStore(model.subscribe, model.snapshot)
+  const filter = useSessionFilter(board)
+  const state = useMemo(() => ({ ...board, cards: filter.cards }), [board, filter.cards])
   const [folds, setFolds] = useState({})
   const root = useRef(null)
   const add = useRef(null)
@@ -149,7 +169,7 @@ export function Board({ model, bridge }) {
   return <div className={inspector.card ? 'board-view inspecting' : 'board-view'} ref={root}
     onCompositionStart={() => model.hold('composition')} onCompositionEnd={() => model.release('composition')}>
     <Style>{boardStyle}</Style>
-    <BoardBar state={state} send={act} add={add} />
+    <BoardBar state={state} send={act} add={add} filter={filter} />
     <Placement dragging={!!drag.id} revision={state.cards}>
       {columns.map(([column, title]) => {
         const cards = state.cards.filter((card) => card.column === column)

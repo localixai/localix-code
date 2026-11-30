@@ -1,4 +1,5 @@
-//! The Git view's message field and its one push button, and the block that says an operation failed.
+//! The Git view's message field and its one push button on one row (the button at the field's
+//! end, level with its last line as it grows), and the block that says an operation failed.
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Glyph } from './git-glyphs'
 import { trackedChanges, type Failure, type State } from './git-model'
@@ -27,12 +28,11 @@ export function Composer({ state, message, write, commit, busy }: {
     node.style.height = `${LINE}px`
     node.style.height = `${Math.min(Math.max(node.scrollHeight, LINE), LINE * MOST)}px`
   }, [message])
-  const where = state.detached || !state.branch ? '' : ` on "${state.branch}"`
   const button = commitButton(state, message, busy)
   return <div className="git-compose">
     <label className="field git-field">
       <textarea ref={field} rows={1} value={message} spellCheck aria-label="Commit message"
-        placeholder={`Message (⌘↩ to commit${where})`} onChange={(event) => write(event.target.value)} />
+        placeholder="Message (⌘↩ to commit)" onChange={(event) => write(event.target.value)} />
     </label>
     <button type="button" className={`btn git-commit${button.off ? '' : ' go'}`} disabled={button.off}
       title={button.why} aria-busy={busy === 'commit' || undefined} onClick={() => commit(false)}>

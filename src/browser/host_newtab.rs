@@ -7,8 +7,10 @@ use crate::browser::strip::{Click, Key};
 use crate::browser::{Asked, Heard, icons, session};
 
 impl On<'_> {
-    /// The title bar's one Create menu adds a work session or content to the current one.
-    pub(super) fn add_work_content(&self, x: u32, y: u32) {
+    /// The title bar's one Create menu adds a work session or content to the current one: a
+    /// terminal, a page, its chat (reached when it has one, as Open Chat does), an agent's
+    /// terminal.
+    pub(super) fn add_work_content(&mut self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
             return;
         };
@@ -38,23 +40,30 @@ impl On<'_> {
                 ),
             })
             .collect();
-        let entries = [
+        let companion = crate::kind::companion();
+        let mut entries = vec![
             keyed("New Work Session", "term", "new-work-session"),
             Entry::Line { line: true },
             keyed("New Terminal", "term", "new-terminal"),
             keyed("New Page", "web", "new-page"),
+        ];
+        entries.extend(companion.map(|chat| keyed(chat.title, chat.id, chat.id)));
+        entries.extend([
             Entry::Line { line: true },
             Entry::Sub {
                 label: "Agent Terminals".into(),
                 items: agents,
                 marked: false,
             },
-        ];
+        ]);
+        // The agents follow the entries before them, which a chat's makes one more.
+        let first_agent = 3 + usize::from(companion.is_some());
         let asked = match open.pick(at, &entries) {
             Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
             Some(2) => Asked::Page(None),
-            Some(at) => match found.get(at - 3).copied().flatten() {
+            Some(at) if at < first_agent => return self.open_chat(),
+            Some(at) => match found.get(at - first_agent).copied().flatten() {
                 Some(command) => Asked::WorkAgent(command),
                 None => return,
             },

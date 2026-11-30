@@ -62,7 +62,7 @@ impl Desk {
     /// `beside`. Refused, with what to do instead, for a pane not of the caller's project or in
     /// no tab, a side but right or down, a document asked under a pane (it joins the documents
     /// of the tab, on the right of its terminals) or beside a tab that holds none, a kind with a
-    /// tab of its own (the board), and a terminal with no room left beside the pane.
+    /// tab of its own, and a terminal with no room left beside the pane.
     pub(in crate::desk) fn beside_of(
         &self,
         call: &Call,
@@ -81,9 +81,8 @@ impl Desk {
             Some(other) => return Err(format!("`side` is right or down, not `{other}`")),
         };
         let own_tab = match kind {
-            Kind::Board => true,
             Kind::Made(about) => !about.document,
-            Kind::Web | Kind::Term | Kind::File => false,
+            Kind::Web | Kind::Term | Kind::File | Kind::Board => false,
         };
         if own_tab {
             return Err(format!(
@@ -110,7 +109,7 @@ impl Desk {
         let Some((tree, takes)) = read else {
             return Err(format!("{key} is in no tab of the window"));
         };
-        if matches!(kind, Kind::Web | Kind::File) {
+        if matches!(kind, Kind::Web | Kind::File | Kind::Board) {
             if side == Side::Down {
                 return Err(
                     "a document joins the documents of the tab beside, on the right of \
@@ -120,7 +119,7 @@ impl Desk {
             }
             if !takes {
                 return Err(format!(
-                    "{key}'s tab holds no documents: open a page or a file beside a terminal"
+                    "{key}'s tab holds no documents: open a page, a file or the board beside a terminal"
                 ));
             }
         } else {

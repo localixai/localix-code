@@ -176,6 +176,10 @@ normal tests in CI.
   `.localix/board.json` by `desk/board_file.rs`). The React page (`scripts/ui/board`) takes whole
   snapshots through `entry.jsx`, draws keyed cards and owns inspector drafts, drag placement
   and keyboard focus. `desk/board.rs` acts on a board's tab (`interact` with an `op`);
+  `desk/board_session.rs` knows the work session a board's pane or a caller's terminal is in: the
+  board is a document of the session it was opened from (one pane, moved when it is opened from
+  another session, never a row of the side), each card remembers its session, and the page
+  filters to it while the person leaves the filter on.
   `desk/board_told.rs` gathers what the person does into one note, told as a comment is. A card the
   person runs by an agent (`desk/board_run.rs`) is handed to its worker and the agent started as a
   terminal of theirs, as "+" starts one.
@@ -224,7 +228,12 @@ normal tests in CI.
   (`repo.rs`): operations in order, a read after each and as the disk changes (one at a time,
   300 ms after the last change heard), each snapshot numbered and told to whoever holds the
   project's `Repo`. The side holds it while its Git view is in sight (`desk/git_view.rs`, which
-  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open.
+  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open. A
+  project folder may hold several repositories: `nested.rs` finds them a bounded walk down (at
+  most three folders, past `node_modules`, `target` and hidden folders) and names the one a path
+  belongs to (a diff tab's), and `census.rs` lists them with their branch and changes, kept
+  true by a watch of the project while the view is in sight (`census_watch.rs`), and says which
+  one the view shows; the desk opens that one's `Repo` (`desk/git_repos.rs`).
 - **`git_diff.rs`, `git_diff/`** are a file's comparison as a document kind, one tab per path
   (`Kind::shows`), found by its role (`Kind::compares`) so the desk names no kind; it is told
   the comparison again on each snapshot of its project, and sends what the person does in it
@@ -253,7 +262,7 @@ normal tests in CI.
   description is built from it (the overview's lead and a line a topic), and the Claude Code
   plugin's skills are stubs whose calls a test finds in it. A page is acted on by
   the refs of its outline (`[e12]`: `click`, `fill`, `select`, in `web.rs`), never by coordinates. The registry says who owns which tab (`w1`, `t2`) and holds what the person said about it;
-  nothing acts on a tab its caller does not own. A board and a file are kinds of tab like a page or a terminal:
+  nothing acts on a tab its caller does not own. A board and a file are kinds of tab like a page or a terminal (the board a document of a work session, `desk/board_session.rs`):
   `open` gives it, `interact` acts on it with an `op`, so the tools stay one surface.
 - **`store.rs`, `store/schema.rs`** are what outlives the app: one SQLite database (`paths::database`), one writer,
   its schema the list of steps it applies in order: `projects`, and under each its `panes` (with

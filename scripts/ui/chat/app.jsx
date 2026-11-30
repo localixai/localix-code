@@ -35,8 +35,8 @@ export function Chat({ chat, bridge }) {
   // The menus are built as they open, from the state of that moment.
   const models = useCallback(() => modelMenu({
     model: options.model, settings: face.settings, effort: face.effort, harnesses: state.harnesses,
-    canSwitch, configuring: state.configuring, choose: chat.choose,
-  }), [options.model, face, state.harnesses, canSwitch, state.configuring, chat])
+    canSwitch, configuring: state.configuring, choose: chat.choose, pending: state.pending,
+  }), [options.model, face, state.harnesses, canSwitch, state.configuring, state.pending, chat])
   // The chats are read as the menu opens, so the corner is not drawn again for each streamed word.
   const latest = useRef(state)
   latest.current = state

@@ -134,7 +134,11 @@ impl On<'_> {
         if here && own.is_empty() {
             return open.refresh(self.shared);
         }
-        let shown = crate::lock(&self.shared.scope).go(project, &own);
+        let kept = self
+            .shared
+            .arranged_of(project)
+            .and_then(|layout| layout.shown.clone());
+        let shown = crate::lock(&self.shared.scope).go(project, &own, kept.as_deref());
         self.shared.heard(project, Heard::Showing);
         match shown.as_deref().and_then(Key::parse) {
             Some(key) => {
@@ -227,7 +231,11 @@ impl On<'_> {
             .filter(|tab| tab.group == project)
             .map(|tab| tab.id.clone())
             .collect();
-        let next = scope.go(&project, &own);
+        let kept = self
+            .shared
+            .arranged_of(&project)
+            .and_then(|layout| layout.shown.clone());
+        let next = scope.go(&project, &own, kept.as_deref());
         drop(scope);
         match next.as_deref().and_then(Key::parse) {
             Some(key) => {

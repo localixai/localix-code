@@ -146,6 +146,8 @@ export function createContext({ read, patch, send }) {
     reveal: (path, line, col) => send({ llx: 'open', path, ...(line ? { line } : {}), ...(col ? { col } : {}) }),
     /** Brings what a source's chip names in front: the session's terminal, else the side's Git. */
     show: (ref) => send({ llx: 'show', what: ref.source === 'terminal' ? 'terminal' : 'git' }),
+    /** An operation of the project's Git from the branch pill: a switch of branch, a new one. */
+    git: (op) => send({ llx: 'git', op }),
     /** The prompt's blocks: at once with no source attached, else a promise of them, each source
      *  with what it holds now, refused with why one could not be read. */
     blocks(text, refs) {

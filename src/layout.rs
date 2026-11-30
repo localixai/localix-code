@@ -11,7 +11,7 @@ use crate::{ledger::Row as PaneId, projects::ProjectId};
 mod nodes;
 mod tree;
 
-pub use nodes::{mark_work, set_tree, set_whole, tab, tabs};
+pub use nodes::{mark_work, name_work, pick, set_tree, set_whole, tab, tab_of, tabs};
 pub use tree::{LEAST, Share, Tree, geometry};
 
 pub type WindowId = i64;
@@ -47,6 +47,10 @@ pub struct Tab {
     pub whole: bool,
     /// This tab is a work session with role-based placement.
     pub work: bool,
+    /// The name the person gave it; none, it is called by its number.
+    pub title: Option<String>,
+    /// The pane the person last brought into sight in it: what it shows when they come back.
+    pub picked: Option<PaneId>,
 }
 
 /// What the store said, as the layout's callers take it.
@@ -283,21 +287,6 @@ pub fn open_tab(
     renumber(tx, &ids)?;
     set_tree(tx, id, tree, focused)?;
     Ok(id)
-}
-
-/// The open tab pane `pane` is in, if one is.
-///
-/// # Errors
-/// The store refused it.
-pub fn tab_of(db: &Connection, pane: PaneId) -> Result<Option<TabId>, String> {
-    db.query_row(
-        "SELECT tabs.id FROM pane_nodes JOIN tabs ON tabs.id = pane_nodes.tab
-         WHERE pane_nodes.pane = ?1 AND tabs.closed IS NULL",
-        [pane],
-        |row| row.get(0),
-    )
-    .optional()
-    .map_err(|why| failed(&why))
 }
 
 /// Tab `id` to workspace `workspace` (its own or another), at place `at` of it.

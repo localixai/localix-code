@@ -31,6 +31,7 @@ fn a_shell_running_an_agent_in_front_carries_its_mark() {
         marks: Marks::default(),
         of: None,
         work: None,
+        named: None,
     }];
     let drawn = script(&items, Key::Term(4), Some(true), &none());
     assert!(drawn.contains(r#""agent":"codex""#), "{drawn}");

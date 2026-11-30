@@ -13,7 +13,7 @@ import { shownPath } from './path-text'
 import { sourceGlyph } from './sources'
 
 /** The row made one that scrolls sideways (`src/page/across.js`) while it is drawn. */
-function useAcross() {
+export function useAcross() {
   const row = useRef(null)
   useLayoutEffect(() => {
     const node = row.current

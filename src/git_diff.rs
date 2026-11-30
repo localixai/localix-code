@@ -83,7 +83,9 @@ impl Diff {
             return Some((known.repo.clone(), Arc::clone(&known.told)));
         }
         let path = tab.shows()?.to_string();
-        let repo = Repo::open(tab.folder(), self.pictures.0);
+        // The path's own repository: the project's, or one inside it (`api/`).
+        let (root, inner) = crate::git::nested::split(tab.folder(), &path);
+        let repo = Repo::open(&root, self.pictures.0);
         let told: Arc<Mutex<Option<String>>> = Arc::default();
         let (painted, weak, pictures) = (Arc::clone(&told), Arc::downgrade(tab), self.pictures);
         let listening = repo.listen(move |snap| {
@@ -91,7 +93,7 @@ impl Diff {
                 return;
             };
             let from = (snap.groups.staged.iter())
-                .find(|change| change.path == path)
+                .find(|change| change.path == inner)
                 .and_then(|change| change.from.as_deref());
             let model = crate::git::model(tab.folder(), &path, from, pictures);
             let model = crate::page::json(&model);
@@ -115,9 +117,11 @@ impl Diff {
         let Some((repo, told)) = self.watch(tab) else {
             return;
         };
-        let Some(path) = tab.shows().map(String::from) else {
+        let Some(shown) = tab.shows() else {
             return;
         };
+        // The path as the repository holding it names it.
+        let (_, path) = crate::git::nested::split(tab.folder(), shown);
         // The page is told the comparison again, whatever it was told before.
         let again = {
             let (repo, told) = (repo.clone(), Arc::clone(&told));
@@ -153,7 +157,7 @@ impl Diff {
             }
         };
         if let FileAction::Open = action {
-            return tab.open_file(&tab.folder().join(&path));
+            return tab.open_file(&repo.root().join(&path));
         }
         let Some(snap) = repo.last() else {
             return again();

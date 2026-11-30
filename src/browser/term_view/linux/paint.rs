@@ -161,7 +161,7 @@ impl View {
         let pointed = state.bar_pointed || state.bar_held.is_some();
         state.over.cursor = painter.cursor(frame).filter(|_| marked.is_none());
         state.over.marked = marked;
-        state.over.ended = painter.ended(frame);
+        state.over.note = painter.note(frame);
         state.over.bar = painter.scrollbar(frame, size, pointed);
         let blinks = overlay::blinks(frame, state.active, less_motion());
         let at = (state.over.cursor.as_ref())
@@ -314,7 +314,7 @@ fn compose(state: &State, cr: &cairo::Context) {
         .bar
         .as_ref()
         .filter(|_| state.bar_shown || state.bar_held.is_some());
-    for placed in [over.ended.as_ref(), cursor, over.marked.as_ref(), bar]
+    for placed in [over.note.as_ref(), cursor, over.marked.as_ref(), bar]
         .into_iter()
         .flatten()
     {

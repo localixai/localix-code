@@ -108,10 +108,6 @@ fn beside_names_a_pane_of_the_project_and_side_goes_with_it() {
                 "side": "down"}),
             "a document joins the documents of the tab beside",
         ),
-        (
-            json!({"action": "open", "kind": "board", "beside": "t1"}),
-            "`beside` is for a terminal, a page, a file or a chat",
-        ),
     ];
     for (asked, said) in refused {
         let report = call(asked);
@@ -157,6 +153,25 @@ fn show_with_zoom_puts_the_others_by_and_list_says_so() {
     assert_eq!(
         desk.zoom_shown("t3", true).unwrap(),
         "t3 is alone in its tab: nothing to zoom."
+    );
+    desk.shutdown();
+}
+
+#[test]
+fn the_board_opened_beside_a_pane_joins_that_session_as_a_document() {
+    let store = Arc::new(crate::store::Store::memory().unwrap());
+    let (desk, scratch) = (desk_on(store), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    let call = |args: Value| desk.window(&mine.call(), &args).unwrap();
+    call(terminal(&json!({})));
+    call(json!({"action": "open", "kind": "board", "beside": "t1"}));
+    let row = |key: &str| crate::lock(&desk.ledger)[key].0;
+    let tab = tab_of(&desk, "t1");
+    assert!(tab.tree.holds(&row("t1")), "{:?}", tab.tree);
+    assert_eq!(
+        tab.tree.stacked(),
+        [row("b1")],
+        "a pane of the session's stack"
     );
     desk.shutdown();
 }

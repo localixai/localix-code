@@ -16,7 +16,10 @@ export type State = {
   branches: { name: string; current: boolean }[]
   conflicts: Entry[]; staged: Entry[]; changes: Entry[]
   more: number; busy: string | null; error: Failure | null
+  // The repositories of the project (the root's folder is ''), and the one this state is of.
+  repos?: Repo[]; at?: string
 }
+export type Repo = { folder: string; name: string; branch: string | null; changes: number }
 
 // Each letter's word for assistive tools and its colour token; the letter is never the only sign.
 export const LETTERS: Record<Status, { word: string; colour: string }> = {

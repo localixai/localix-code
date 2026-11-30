@@ -34,7 +34,8 @@ impl Section {
 }
 
 /// The model of `path`'s diff tab under the project at `root` (`from`: where a staged rename
-/// came from), as `Diff(model)` takes it: its picture by name, and drawn (`drawing`).
+/// came from, under the repository holding `path`), as `Diff(model)` takes it: its picture by
+/// name, and drawn (`drawing`).
 pub(crate) fn model(
     root: &Path,
     path: &str,
@@ -43,7 +44,9 @@ pub(crate) fn model(
 ) -> Value {
     let name = path.rsplit('/').next().unwrap_or(path);
     let picture = picture(name);
-    let read = sections(root, path, from);
+    // A path of a repository inside the project's is compared in that one.
+    let (repo, inner) = super::nested::split(root, path);
+    let read = sections(&repo, &inner, from);
     let (sections, error) = match read {
         Ok(sections) => (sections, Value::Null),
         Err(why) => (vec![], json!(why)),

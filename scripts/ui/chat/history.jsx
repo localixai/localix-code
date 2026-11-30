@@ -7,7 +7,7 @@ import { IconButton } from '../shared/button'
 import { Icon } from './primitives'
 
 export const ChatActions = memo(function ChatActions({ disabled, fresh, history }) {
-  return <div className="chat-actions pane-seam tw:flex tw:shrink-0 tw:items-center tw:justify-end" role="group" aria-label="Conversation actions">
+  return <div className="chat-actions tw:flex tw:shrink-0 tw:items-center tw:justify-end" role="group" aria-label="Conversation actions">
     <IconButton label="New Conversation" disabled={disabled} onClick={fresh}><Icon name="plus" /></IconButton>
     <IconButton id="history" label="Chat History" aria-haspopup="menu" disabled={disabled}
       onClick={(e) => history(e.currentTarget)}><Icon name="clock" /></IconButton>

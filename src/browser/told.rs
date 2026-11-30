@@ -74,6 +74,8 @@ pub enum Heard<'a> {
     /// They carried the document of this key along its session's row, before the document of
     /// pane `before` (none: last): the session's stack keeps the order.
     Placed(Option<&'a str>),
+    /// They named the work session this key's pane is in (empty: by its number again).
+    Named(&'a str),
     /// They let tab `key` go away from every list: it is a window of its own now (docs/windows.md).
     Detached,
     /// They closed window `i64` (its row in the layout; not the main one): its tabs are closed
@@ -190,6 +192,8 @@ pub struct Arranging {
     pub all: Vec<String>,
     pub whole: bool,
     pub work: Option<i64>,
+    /// A work session's name, as the person gave it; none, it is called by its number.
+    pub named: Option<String>,
 }
 
 /// A way from a pane: where a new one goes beside it, or where the keys go.

@@ -7,7 +7,7 @@ use tao::dpi::LogicalSize;
 
 use super::super::split::{self, LINE};
 use super::super::strip::Key;
-use super::super::{Arranging, Drawn, platform};
+use super::super::{Arranged, Arranging, Drawn, platform};
 use super::{Deck, Part};
 use crate::layout::geometry::{Laid, Rect};
 
@@ -17,20 +17,25 @@ pub(in super::super) type Panes = Laid<Key>;
 impl Deck {
     /// Each tab of the window's projects kept as the layout has them now: what the window draws
     /// a shown pane's tab from.
-    pub(super) fn keep_tabs(&self, tabs: Vec<Arranging>) {
-        *crate::lock(&self.tabs) = tabs;
+    pub(super) fn keep_tabs(&self, projects: Vec<std::sync::Arc<Arranged>>) {
+        *crate::lock(&self.tabs) = projects;
     }
 
     /// The tab the layout keeps pane `key` in, in sight or put by.
     pub(in super::super) fn tab_holding(&self, key: &str) -> Option<Arranging> {
-        let tabs = crate::lock(&self.tabs);
+        let projects = crate::lock(&self.tabs);
         let holds = |tab: &&Arranging| tab.all.iter().any(|pane| pane == key);
-        tabs.iter().find(holds).cloned()
+        (projects.iter())
+            .find_map(|project| project.tabs.iter().find(holds))
+            .cloned()
     }
 
     /// Whether the layout takes tab `beside` put beside tab `shown` (session.rs).
     pub(in super::super) fn takes(&self, shown: Key, beside: Key) -> bool {
-        super::super::session::takes(&crate::lock(&self.tabs), shown, beside)
+        let tabs: Vec<Arranging> = (crate::lock(&self.tabs).iter())
+            .flat_map(|project| project.tabs.iter().cloned())
+            .collect();
+        super::super::session::takes(&tabs, shown, beside)
     }
 
     /// The tree the window draws for the tab shown, by its panes' keys: a pane that is not a tab

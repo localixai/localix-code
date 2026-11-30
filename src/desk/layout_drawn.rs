@@ -131,6 +131,7 @@ fn arranging(
         all: named(tab.tree.panes()),
         whole: tab.whole,
         work: tab.work.then_some(tab.id),
+        named: tab.title.clone().filter(|_| tab.work),
     })
 }
 

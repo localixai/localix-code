@@ -23,6 +23,8 @@ const SAYS_MOST: Duration = Duration::from_secs(10);
 pub enum Origin {
     /// `LLXCODE_LOCALIXD` names it: a build of the person's own, never changed.
     Named,
+    /// The person chose it in Settings: theirs, never changed.
+    Chosen,
     /// On the login shell's `PATH`, not in localixd's home: the person's, never changed.
     Path,
     /// In `~/.local/bin`, not a link into localixd's home: the person's, never changed.
@@ -36,6 +38,7 @@ impl Origin {
     pub fn words(self) -> &'static str {
         match self {
             Self::Named => "from LLXCODE_LOCALIXD",
+            Self::Chosen => "chosen in Settings",
             Self::Path => "from your PATH",
             Self::LocalBin => "from ~/.local/bin",
             Self::Kept => "kept up to date by Localix Code",

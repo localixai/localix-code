@@ -188,3 +188,35 @@ fn a_frame_held_past_its_second_is_told_as_changed_when_the_second_ends() {
 
 /// When a hold that began 0.3 s after the program started ends at the latest: its second after.
 const HOLD_ENDS: Duration = Duration::from_millis(1300);
+
+#[test]
+fn an_offer_shows_until_the_person_types_and_a_click_takes_it_once() {
+    let session = start("cat");
+    let taken = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let offer = || {
+        let counted = std::sync::Arc::clone(&taken);
+        let take: std::sync::Arc<dyn Fn() + Send + Sync> = std::sync::Arc::new(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        });
+        Some(("Continue Claude Code".to_string(), take))
+    };
+    session.offer(offer());
+    frame_until(&session, |frame| {
+        frame.offer.as_deref() == Some("Continue Claude Code")
+    });
+    session.take_offer();
+    session.take_offer();
+    assert_eq!(
+        taken.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "taken once"
+    );
+    frame_until(&session, |frame| frame.offer.is_none());
+    // Offered again, then the person types at the prompt: it goes, and nothing is taken.
+    session.offer(offer());
+    frame_until(&session, |frame| frame.offer.is_some());
+    Surface::text(&session, "x");
+    frame_until(&session, |frame| frame.offer.is_none());
+    session.take_offer();
+    assert_eq!(taken.load(std::sync::atomic::Ordering::SeqCst), 1);
+}

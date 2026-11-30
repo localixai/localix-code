@@ -14,6 +14,7 @@
 //! anew. Besides the app's own check, a chat opening looks for a newer release, at most hourly
 //! and only where the person lets updates be made for them.
 
+mod ask;
 mod fetched;
 mod find;
 
@@ -22,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, TryLockError};
 use std::time::{Duration, Instant};
 
+pub use ask::ask;
 pub use find::{Found, Origin};
 
 use crate::update::Version;
@@ -76,6 +78,8 @@ pub struct Daemon {
     checked: Mutex<Option<Instant>>,
     /// Whether the person lets updates be made for them: none, as for a test's windows, is no.
     wanted: OnceLock<Arc<dyn Fn() -> bool + Send + Sync>>,
+    /// The copy the person chose in Settings, read as each link starts.
+    chosen: OnceLock<Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>>,
 }
 
 impl Daemon {
@@ -92,6 +96,7 @@ impl Daemon {
             changed: OnceLock::new(),
             checked: Mutex::new(None),
             wanted: OnceLock::new(),
+            chosen: OnceLock::new(),
         }
     }
 
@@ -119,6 +124,12 @@ impl Daemon {
     /// once, as the app's own checks begin.
     pub fn wanted_when(&self, wanted: Arc<dyn Fn() -> bool + Send + Sync>) {
         let _ = self.wanted.set(wanted);
+    }
+
+    /// `chosen` answers the copy the person chose in Settings, if any: used as it is, after
+    /// `LLXCODE_LOCALIXD`. Given once, as the app's own checks begin.
+    pub fn chosen_by(&self, chosen: Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>) {
+        let _ = self.chosen.set(chosen);
     }
 
     /// A newer release looked for on a thread of its own, as a chat opens: not when one was
@@ -168,11 +179,21 @@ impl Daemon {
         Ok(found)
     }
 
+    /// The copy a chat would start now, looked for and never installed: for Settings, before
+    /// any chat has started one.
+    pub fn look(&self, path: Option<&OsStr>) -> Option<Found> {
+        let found = self.found(path)?;
+        self.tell(|told| told.used = Some(found.clone()));
+        Some(found)
+    }
+
     fn found(&self, path: Option<&OsStr>) -> Option<Found> {
-        if let Some(named) = &self.given.named {
-            let program = PathBuf::from(named);
+        let chosen = || self.chosen.get().and_then(|chosen| chosen());
+        let named = (self.given.named.as_ref())
+            .map(|named| (PathBuf::from(named), Origin::Named))
+            .or_else(|| chosen().map(|program| (program, Origin::Chosen)));
+        if let Some((program, from)) = named {
             let version = self.versions.of(&program);
-            let from = Origin::Named;
             return Some(Found {
                 program,
                 version,

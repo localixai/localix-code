@@ -5,12 +5,15 @@ import { createRpc } from './rpc'
 import { countTokens, createTranscript, mergeUsage } from './transcript'
 import { createQueue } from './queue'
 import { contextState, createContext } from './context'
+import { createAgentsReady } from './agents-ready'
+import { createSessionList } from './session-list'
+import { movingTo } from './model-menu'
 
 const empty = () => ({
   folder: '', session: null, sessions: [], linked: false, busy: false, switching: false,
-  unsent: true, title: 'New Chat', entries: [], asks: [], status: null, started: 0, configuring: false,
+  unsent: true, title: 'New Chat', entries: [], asks: [], status: null, started: 0, configuring: false, pending: null,
   options: [], commands: [], context: null, totals: null, icons: {}, focus: 0, thread: 0, toast: null,
-  harnesses: [], usage: {}, queue: [], paused: false, stopping: false, turn: null, ...contextState(),
+  harnesses: [], preparing: null, usage: {}, queue: [], paused: false, stopping: false, turn: null, ...contextState(),
 })
 
 // Listeners hear of changes once per frame: a streamed reply arrives in many small frames, and
@@ -21,8 +24,6 @@ export function createChat({ send, relink }) {
   let state = empty()
   let epoch = 0
   let newestLink = 0
-  let listRequest = 0
-  let listChanges = 0
   let turnRetry = null
   const listeners = new Set()
   let drawing = false
@@ -39,6 +40,8 @@ export function createChat({ send, relink }) {
   const available = () => state.linked && !state.busy && !state.switching && !state.configuring
   const queue = createQueue({ read: () => state, patch, ready: available, send: (message) => prompt(message) })
   const context = createContext({ read: () => state, patch, send })
+  const { list, changed } = createSessionList({ call: rpc.call, read: () => state, patch, link: () => epoch })
+  const agents = createAgentsReady({ call: rpc.call, read: () => state, patch, start: () => fresh() })
   const current = (link, session) => link === epoch && state.session === session
   const clear = () => {
     transcript.clear()
@@ -57,26 +60,6 @@ export function createChat({ send, relink }) {
   }
   const retry = (fn, label = 'Retry') => [label, 'retry', fn]
 
-  async function list() {
-    const link = epoch
-    const request = ++listRequest
-    const changes = listChanges
-    try {
-      const result = await rpc.call('session/list', { cwd: state.folder })
-      if (link === epoch && request === listRequest && changes === listChanges) {
-        patch({ sessions: result?.sessions || [] })
-      }
-    } catch { /* Keep the last known list if its refresh fails. */ }
-  }
-  function changed({ session, op } = {}) {
-    if (!session || session.cwd !== state.folder) return
-    listChanges++
-    const sessions = state.sessions.filter((item) => item.sessionId !== session.sessionId)
-    if (op !== 'deleted') sessions.push(session)
-    sessions.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
-    patch({ sessions, ...(session.sessionId === state.session && session.title
-      ? { title: session.title } : {}) })
-  }
   async function make(link) {
     const result = await rpc.call('session/new', { cwd: state.folder, mcpServers: [] })
     if (link !== epoch) return
@@ -89,7 +72,7 @@ export function createChat({ send, relink }) {
     clear()
     try { await make(link) }
     catch (error) {
-      if (link === epoch) status('No agent could start.', error.message, { actions: [retry(fresh)] })
+      if (link === epoch && !agents.waits()) status('No agent could start.', error.message, { actions: [retry(fresh)] })
     } finally {
       if (link === epoch) { patch({ switching: false }); focus() }
     }
@@ -112,7 +95,10 @@ export function createChat({ send, relink }) {
     const session = state.session
     if (!session || !available()) return
     const link = epoch
-    patch({ configuring: true })
+    // The menu checks the pick at once; a move to another agent is said until it ends.
+    const to = movingTo(state.options, configId, value)
+    const moving = to && { icon: 'plug', tone: 'calm', words: `Switching to ${to}…` }
+    patch({ configuring: true, pending: { configId, value }, ...(moving ? { status: moving } : {}) })
     try {
       // A switch is set with its type; a select's value is an id, the type left to the default.
       const result = await rpc.call('session/set_config_option', typeof value === 'boolean'
@@ -124,7 +110,9 @@ export function createChat({ send, relink }) {
     } catch (error) {
       if (current(link, session)) patch({ toast: { label: 'The setting did not change.', detail: error.message } })
     } finally {
-      if (current(link, session)) patch({ configuring: false })
+      if (current(link, session)) {
+        patch({ configuring: false, pending: null, ...(moving && state.status === moving ? { status: null } : {}) })
+      }
     }
   }
   function ended(label, detail, message) {
@@ -197,6 +185,7 @@ export function createChat({ send, relink }) {
     if (method === '_ai.localix/usage/changed') return keepUsage(params)
     if (method === '_ai.localix/sessions/changed') return changed(params)
     if (method === '_ai.localix/sessions/pending') return list()
+    if (agents.heard(method, params)) return
     if (method !== 'session/update' || !state.session || params?.sessionId !== state.session) return
     const u = params.update || {}
     switch (u.sessionUpdate) {
@@ -252,6 +241,7 @@ export function createChat({ send, relink }) {
       const harnesses = result?._meta?.['ai.localix/daemon']?.harnesses || []
       patch({ linked: true, harnesses, icons: Object.fromEntries(harnesses.map((h) => [h.id, h.icon])) })
       list()
+      void agents.read(harnesses)
       await (had ? open(had.session, had.title) : fresh())
       if (link === epoch && harnesses.length) {
         void readUsage('watch')

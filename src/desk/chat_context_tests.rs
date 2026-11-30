@@ -73,7 +73,7 @@ fn a_chat_is_told_the_file_in_sight_in_its_session_and_what_is_selected_in_it() 
         .write(|write| {
             Desk::unplace_pane(write, file_row, 2)?;
             Desk::unplace_pane(write, chat_row, 2)?;
-            Desk::place_work(write, terminal, (project, None), 2)?;
+            Desk::place_work(write, terminal, (project, None), (true, true), 2)?;
             let beside = Beside {
                 anchor: terminal,
                 person: true,

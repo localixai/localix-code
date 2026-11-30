@@ -22,8 +22,8 @@ const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots
 const CARDS: Card[] = [
   {
     tag: 'Sessions',
-    title: 'A real terminal, for you and for agents',
-    text: 'Your shell on a PTY, in sessions that belong to the project. Claude Code, Codex, Gemini CLI and the rest run in them as their makers ship them, with their own commands, sign-in and updates. A session shows the mark and title of what runs in it, and the files and pages opened in it are its own tabs.',
+    title: 'One work session per task, as many as you run',
+    text: 'Each session is a chat with an agent beside its terminals, the files and pages it opens and its cards on the board, and what it opens stays in it. Claude Code, Codex, OpenCode or any ACP agent talks in the chat; any command-line agent runs in a terminal as its maker ships it. Switch sessions and projects in a keystroke: each comes back as you left it.',
     links: [{ href: `${DOCS}/terminals`, label: 'Terminals and sessions' }],
     media: shot('window'),
   },
@@ -75,8 +75,8 @@ const CARDS: Card[] = [
 
 const landing: LandingContent = {
   hero: {
-    title: { rest: 'The terminal for you and your coding agents' },
-    lede: 'Terminal sessions that belong to a project and come back as you left them. Claude Code, Codex or any CLI agent runs in them as it ships, and uses the same browser, board and Store you do.',
+    title: { rest: 'The native workspace for many coding agents at once' },
+    lede: 'Work sessions across all your projects: a chat with Claude Code, Codex or any ACP agent, its terminals, files, pages and board, kept together and apart from the rest. Switch between them in a keystroke; each comes back as you left it.',
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     tour: {
@@ -93,7 +93,7 @@ const landing: LandingContent = {
     },
   },
   loop: {
-    title: 'What a terminal alone lacks',
+    title: 'Built for many tasks at once',
     aside: 'Five things in the window',
     cards: CARDS,
   },
@@ -104,7 +104,7 @@ const landing: LandingContent = {
     steps: [
       { title: 'Install', text: `The download, or [one line in a terminal](${DOCS}/getting-started). The app is all there is: it holds the window, and your agents find it in its terminals.` },
       { title: 'Open a project', text: 'Open Folder… (⌘O) in the window: the project opens as you left it.' },
-      { title: 'Open a terminal', text: 'Your shell, or an agent you have installed: it starts in a terminal of the project, already connected to the window.' },
+      { title: 'Start a work session', text: 'A chat with an agent you have installed, or your shell: it starts in a work session of the project, already connected to the window.' },
     ],
     links: [
       { label: 'Get started', href: `${DOCS}/getting-started` },

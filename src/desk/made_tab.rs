@@ -88,6 +88,12 @@ impl crate::kind::Tab for Held {
             desk.chat_show(&self.key, &self.group, what);
         }
     }
+
+    fn git(&self, words: &str) {
+        if let Some(desk) = self.desk.upgrade() {
+            desk.chat_git(&self.key, &self.group, words);
+        }
+    }
 }
 
 /// A tab of a kind that draws itself, found by its key: the tab as its kind sees it, its kind,

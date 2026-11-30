@@ -1,7 +1,8 @@
 //! Which changes on disk under a project matter to its Git view. Git's own busywork (objects
 //! written, logs, locks taken and let go, the message of a commit under way) and what Git
 //! ignores (`target/`, `node_modules/`) wake nothing; the index, refs, an operation's marks and
-//! the work tree do. A `.gitignore` changed also changes what is ignored.
+//! the work tree do. A `.gitignore` changed also changes what is ignored. A repository inside
+//! the project's (`api/.git`) is one of its own: what its Git does says nothing to this one.
 
 /// What a change at one path means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +24,9 @@ const QUIET_FILES: [&str; 4] = ["COMMIT_EDITMSG", "FETCH_HEAD", "ORIG_HEAD", ".D
 pub(super) fn heard(rel: &str, ignored: &[String]) -> Heard {
     let name = rel.rsplit('/').next().unwrap_or(rel);
     if name.ends_with(".lock") || QUIET_FILES.contains(&name) {
+        return Heard::Nothing;
+    }
+    if rel.contains("/.git/") || rel.ends_with("/.git") {
         return Heard::Nothing;
     }
     if let Some(inside) = rel.strip_prefix(".git/") {

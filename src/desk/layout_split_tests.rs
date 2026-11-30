@@ -86,14 +86,14 @@ fn a_new_terminal_in_a_tab_the_person_split_before_sessions_keeps_their_splits()
     desk.person_does(&call, &group, &Asked::Terminal(None))
         .unwrap();
     let tab = tab_of(&desk, "t1");
-    // Each terminal is a pane of its own, side by side as the person split them; none is put
-    // into a stack, and the tab is not made a work session's.
-    assert!(tab.tree.stacked().is_empty(), "{:?}", tab.tree);
+    // The tab is a work session, as every tab is; the terminals the person split stay side by
+    // side, and the new one is the session's stack beside them.
+    assert!(tab.work);
+    assert_eq!(keys(&desk, &tab.tree.stacked()), ["t3"], "{:?}", tab.tree);
     assert_eq!(
         keys(&desk, &tab.tree.visible()),
         ["t1", right.as_str(), "t3"]
     );
-    assert!(!tab.work);
     desk.shutdown();
 }
 
@@ -189,7 +189,7 @@ fn a_session_takes_more_terminals_and_the_tab_keeps_one_stack_of_documents() {
 }
 
 #[test]
-fn a_document_put_beside_a_terminal_joins_it_and_a_session_takes_no_board() {
+fn a_document_put_beside_a_terminal_joins_it_and_the_board_is_a_document_of_a_session() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
     let (desk, scratch) = (desk_on(store), Scratch::new());
     scratch.file("a.rs", "fn main() {}\n");
@@ -208,12 +208,16 @@ fn a_document_put_beside_a_terminal_joins_it_and_a_session_takes_no_board() {
     assert_eq!(tab.tree.stacked(), [row("f1")]);
     assert_eq!(tab.focused, Some(row("f1")));
 
-    // The board carried beside that session is refused: the session is as it was, and the
-    // board still a tab of its own.
+    // The board is a document as a page is: opened from no terminal it joins a session of its
+    // project, a pane of the tab's stack, and is no tab of its own.
     open(json!({"action": "open", "kind": "board"}));
-    desk.split_told("b1", "t1", Side::Right);
-    assert_eq!(tab_of(&desk, "t1").tree, tab.tree);
-    assert_eq!(tab_of(&desk, "b1").tree, Tree::leaf(row("b1")));
+    let joined = tab_of(&desk, "b1");
+    assert!(
+        joined.tree.stacked().contains(&row("b1")),
+        "{:?}",
+        joined.tree
+    );
+    assert!(joined.tree.holds(&row("t1")) || joined.tree.holds(&row("t2")));
     desk.shutdown();
 }
 

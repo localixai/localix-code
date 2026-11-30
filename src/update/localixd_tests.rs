@@ -121,6 +121,26 @@ fn a_copy_of_the_persons_own_is_used_and_never_updated() {
         (found.program, found.from),
         (dir.join("mine"), Origin::Named)
     );
+    // One the person chose in Settings is used as it is too, and looked for without installing.
+    let chosen_program = dir.join("chosen");
+    let chosen = Daemon::new(Given {
+        home: Some(dir.join("home")),
+        releases: String::new(),
+        key: String::new(),
+        system: Some(SYSTEM),
+        named: None,
+    });
+    let picked = chosen_program.clone();
+    chosen.chosen_by(Arc::new(move || Some(picked.clone())));
+    let found = chosen.look(None).unwrap();
+    assert_eq!(
+        (found.program, found.from),
+        (chosen_program, Origin::Chosen)
+    );
+    assert_eq!(
+        chosen.told().used.map(|used| used.from),
+        Some(Origin::Chosen)
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

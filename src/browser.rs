@@ -31,6 +31,7 @@ mod guard;
 mod host;
 mod hush;
 mod icons;
+mod localixd_settings;
 #[cfg(target_os = "macos")]
 mod menu;
 #[cfg(not(target_os = "macos"))]
@@ -58,6 +59,7 @@ mod script;
 mod secret;
 mod session;
 mod settings;
+mod settings_in;
 mod shortcuts;
 mod sizes;
 mod split;

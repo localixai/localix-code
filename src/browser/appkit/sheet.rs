@@ -157,6 +157,27 @@ pub(in super::super) fn pick_folder(
     window: Option<&tao::window::Window>,
     done: impl FnOnce(Option<std::path::PathBuf>) + 'static,
 ) {
+    pick(window, true, done);
+}
+
+/// A program the person picks, as `pick_folder` does a folder: files only.
+pub(in super::super) fn pick_file(
+    window: Option<&tao::window::Window>,
+    done: impl FnOnce(Option<std::path::PathBuf>) + 'static,
+) {
+    pick(window, false, done);
+}
+
+/// An open panel for one folder (`folders`) or one file.
+fn pick(
+    window: Option<&tao::window::Window>,
+    folders: bool,
+    done: impl FnOnce(Option<std::path::PathBuf>) + 'static,
+) {
+    let (dirs, files) = match folders {
+        true => (Bool::YES, Bool::NO),
+        false => (Bool::NO, Bool::YES),
+    };
     /// NSModalResponseOK: the person chose.
     const CHOSE: isize = 1;
     // SAFETY: NSOpenPanel's class method answers a new panel, retained by the class.
@@ -164,15 +185,17 @@ pub(in super::super) fn pick_folder(
     let Some(panel) = panel else {
         return done(None);
     };
-    // SAFETY: an open panel takes BOOLs: folders yes, files no, one at a time.
-    let _: () = unsafe { msg_send![&*panel, setCanChooseDirectories: Bool::YES] };
+    // SAFETY: an open panel takes BOOLs: folders or files, one at a time.
+    let _: () = unsafe { msg_send![&*panel, setCanChooseDirectories: dirs] };
     // SAFETY: as above.
-    let _: () = unsafe { msg_send![&*panel, setCanChooseFiles: Bool::NO] };
+    let _: () = unsafe { msg_send![&*panel, setCanChooseFiles: files] };
     // SAFETY: as above.
     let _: () = unsafe { msg_send![&*panel, setAllowsMultipleSelection: Bool::NO] };
     // SAFETY: as above: a folder may be made in the panel.
-    let _: () = unsafe { msg_send![&*panel, setCanCreateDirectories: Bool::YES] };
-    let open = text("Open");
+    let _: () = unsafe { msg_send![&*panel, setCanCreateDirectories: dirs] };
+    // SAFETY: as above: a program's folder may be hidden (`~/.localixd`).
+    let _: () = unsafe { msg_send![&*panel, setShowsHiddenFiles: Bool::new(!folders)] };
+    let open = text(if folders { "Open" } else { "Choose" });
     // SAFETY: an open panel takes its button's title, an NSString.
     let _: () = unsafe { msg_send![&*panel, setPrompt: &*open] };
     // The panel is read once it is answered; the handler lets it go then.

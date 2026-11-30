@@ -80,10 +80,11 @@ fn the_tabs_of_a_run_before_are_shaped_as_sessions_keep_them() {
     let seen: Vec<Vec<i64>> = tabs.iter().map(|tab| tab.tree.visible()).collect();
     // The page is the terminal's document, where it was, and the ones that stood alone join
     // it: the one that was shown is the one in sight, in the session the project shows now.
-    // The board is as it was.
-    assert_eq!(seen, [vec![term, other], vec![board]]);
-    assert_eq!(tabs[0].tree.stacked(), [page, file, other]);
+    // The board stood alone too: it is a document of the session now, never a tab of its own.
+    assert_eq!(seen, [vec![term, other]]);
+    assert_eq!(tabs[0].tree.stacked(), [page, file, board, other]);
     assert_eq!(tabs[0].focused, Some(term));
+    assert!(tabs[0].work, "a work session, as every tab is");
     let shown = store
         .read(|db| Ok(layout::workspace(db, space)?.and_then(|space| space.shown)))
         .unwrap();
@@ -116,8 +117,9 @@ fn documents_alone_are_one_tab_while_their_project_has_no_session() {
     desk.sessions_shaped();
     let tabs = store.read(|db| layout::tabs(db, space)).unwrap();
     let seen: Vec<Vec<i64>> = tabs.iter().map(|tab| tab.tree.visible()).collect();
-    assert_eq!(seen, [vec![page], vec![board]]);
-    assert_eq!(tabs[0].tree.stacked(), [page, file]);
+    assert_eq!(seen, [vec![page]]);
+    assert_eq!(tabs[0].tree.stacked(), [page, board, file]);
+    assert!(tabs[0].work, "documents alone are a work session too");
     desk.shutdown();
 }
 
@@ -168,8 +170,8 @@ fn work_tabs_keep_centre_selection_and_the_agent_on_the_right_after_a_terminal_c
         .feed
         .write(|write| {
             let place = (project, None);
-            Desk::place_work(write, first, place, 1)?;
-            Desk::place_work(write, independent, place, 1)?;
+            Desk::place_work(write, first, place, (true, true), 1)?;
+            Desk::place_work(write, independent, place, (true, true), 1)?;
             for row in [second, file, chat, another_chat] {
                 assert!(
                     Desk::place_beside(

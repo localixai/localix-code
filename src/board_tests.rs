@@ -259,3 +259,29 @@ fn a_title_is_one_line_and_a_card_is_found_by_its_id_in_any_case() {
     let missing = board.card(" c9 ").unwrap_err();
     assert_eq!(missing, "there is no card c9 on the board");
 }
+
+#[test]
+fn a_card_remembers_its_session_and_keeps_the_first_it_was_given() {
+    let mut board = board(&["one", "two"]);
+    board.assign("c1", Some(7));
+    board.assign("c1", Some(9));
+    board.assign("c2", None);
+    assert_eq!(board.card("c1").unwrap().session, Some(7));
+    assert_eq!(board.card("c2").unwrap().session, None);
+    assert!(
+        board
+            .card_text("c1", now())
+            .unwrap()
+            .contains("Session: Work Session 7")
+    );
+}
+
+#[test]
+fn a_board_kept_before_cards_had_sessions_reads_with_none() {
+    let old =
+        r#"{"next":2,"limit":1,"cards":[{"id":"c1","title":"old","column":"todo","history":[]}]}"#;
+    let board: Board = serde_json::from_str(old).unwrap();
+    assert_eq!(board.cards[0].session, None);
+    // A card with no session writes none, so the file does not change for boards of one.
+    assert!(!serde_json::to_string(&board).unwrap().contains("session"));
+}

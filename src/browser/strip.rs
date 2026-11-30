@@ -19,7 +19,7 @@ pub use made::made;
 use made::{MADE, made_of};
 
 pub(super) use history::{Row, State, menu};
-pub(super) use input::{Click, Finding, Keyed, Seek, Seeking, Tool, click, moved};
+pub(super) use input::{Click, Finding, Keyed, Seek, Seeking, Tool, click, moved, naming};
 pub(super) use marks::Marks;
 pub use marks::Working;
 pub(super) use page_calls::{Found, comment, find, found};
@@ -191,6 +191,8 @@ pub(super) struct Item {
     /// It is a tab of the documents' row, not of the side.
     pub of: Option<String>,
     pub work: Option<i64>,
+    /// A work session's name, as the person gave it.
+    pub named: Option<String>,
 }
 
 /// `items` with each group's together, the groups in the order they first appear.
@@ -238,7 +240,9 @@ pub(super) fn script(
             let mut tab =
                 json!({"key": item.key.name(), "kind": kind, "title": title, "detail": item.detail});
             if let Some(id) = item.work {
-                tab["work"] = json!(format!("Work Session {id}"));
+                let named = item.named.as_deref().map(str::trim).filter(|named| !named.is_empty());
+                tab["work"] = json!(named.map_or_else(|| format!("Work Session {id}"), str::to_string));
+                tab["session"] = json!(id);
             }
             // A terminal that runs a coding agent shows the agent's mark and name: the one in
             // front (typed in its shell too), else the one it was opened with.

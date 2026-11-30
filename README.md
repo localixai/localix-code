@@ -8,13 +8,13 @@
 <h1 align="center">Localix Code</h1>
 
 <p align="center">
-  <strong>The terminal for you and your coding agents</strong>
+  <strong>The native workspace for many coding agents at once</strong>
 </p>
 
 <p align="center">
-  Terminal sessions that belong to a project and come back as you left them.<br>
-  Claude Code, Codex or any CLI agent runs in them as it ships,<br>
-  and uses the same browser, board and Store you do.
+  Work sessions across all your projects: a chat with Claude Code, Codex or any ACP agent,<br>
+  its terminals, files, pages and board, kept together and apart from the rest.<br>
+  Switch between them in a keystroke; each comes back as you left it.
 </p>
 
 <p align="center">
@@ -40,22 +40,29 @@
   <a href="assets/chat-dark.png"><img src="assets/chat-dark.png" width="430" alt="A shell and a chat with a coding agent side by side: the new chat offers what to start with under the lab's mark"></a>
 </p>
 
-## A terminal first
+## Many tasks at once
 
-It is a terminal to use every day: your shell in real sessions that belong to a project and come
-back as you left them. Coding agents are command-line programs, so they need nothing more:
-Claude Code, Codex, Gemini CLI and the rest run here as their makers ship them, with their own
-commands, sign-in and updates. Localix Code, open source, adds what a terminal alone lacks:
-every session has a browser, a board and a Store beside it.
+Each task gets a work session: a chat with an agent on the right, and in the centre its
+terminals, the files and pages it opens, and its cards on the board. What one session opens stays
+in it, so several agents work side by side, in one project or across many, while you move
+between them with ⌘1–9 or the sessions list. Every session and every project comes back as you
+left it, even after a restart.
 
-Agents work in the same window you do, in plain sight: you watch the page they test and the
-terminal they type into, comment on what they got wrong, and take over at any moment. The app
-has no model and no account of its own: the agents are the ones you already run.
+Agents run as their makers ship them: in a chat, through localixd, which speaks ACP to Claude
+Code, Codex, OpenCode and any agent of the ACP registry and sets up their adapters by itself; or
+as the agent's own command line in a terminal of the session. The app has no model and no account
+of its own: the agents are the ones you already run. It is one small native program, not a web
+page in a frame, so a window with many sessions open stays light.
 
 ## In the window
 
-- **Terminal sessions**: real shells on a PTY. A coding agent running in one is a session: it
-  shows the agent's mark and its title, and the files and pages opened in it are its own tabs.
+- **Work sessions**: one per task, each with its own chat, terminals, files, pages and board
+  filter. The side lists the sessions alone; ⌘1–9 switches, `+` starts one, a double-click
+  renames it.
+- **Chats with any agent**: Claude Code, Codex, OpenCode and any ACP agent through localixd, its
+  models, reasoning and modes in one menu.
+- **Terminals**: real shells on a PTY. An agent's command line running in one shows the agent's
+  mark and its title, and after a restart offers to continue where it was.
 - **Any CLI agent**: Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode and Hermes find
   the window from the app's own terminals, with nothing installed into them.
 - **A window agents can use**: an agent opens a page beside its terminal and clicks in it,
@@ -68,8 +75,9 @@ has no model and no account of its own: the agents are the ones you already run.
 - **A Store**: plugins, skills and MCP servers for Claude Code, Codex, Gemini CLI, GitHub Copilot
   and OpenCode; you are shown what an install writes and runs before it does.
 - **Files and an editor**: the project's tree, live as an agent changes it, and its files in tabs.
-- **Projects**: a project is a folder. Its sessions, tabs, history and board are its own, and it
-  opens as you left it, even after a restart.
+- **Projects**: a project is a folder. Keep several open and move between them; each one's
+  sessions, tabs, history and board are its own, and it opens as you left it, even after a
+  restart.
 - **Native and local**: one small Rust program, no Electron, no account and no model inside;
   nothing listens on the network: commands come over a socket of your own user, and a page opened
   from disk is served on the loopback.
@@ -89,6 +97,12 @@ has no model and no account of its own: the agents are the ones you already run.
   a failure says Git's own words with a hint. Click a file for its comparison, one tab per
   file: numbered lines side by side (Inline when you choose it, kept for the next ones), each change
   block staged, unstaged or reverted on its own.
+  A project folder that holds several repositories (a workspace of `api/`, `web/`, up to three
+  folders down, never under `node_modules`, `target` or a hidden folder) shows one at a time:
+  its name comes first in the Git band, and its menu lists each with its branch and how many
+  files changed. The one shown is the one you picked (kept for the project), else the one the
+  terminal you work in is in, else the first with changes. A repository inside another is not
+  listed as an untracked folder of it, and a file's comparison is read in its own repository.
   Terminals and files start below their tabs; browser pages have their own toolbar there.
   The chat ends at its composer: model, reasoning and usage are in its own row.
   Open Chat (⇧⌘K) goes to the right-hand pane without adding another one. Closing a central
@@ -109,7 +123,9 @@ has no model and no account of its own: the agents are the ones you already run.
   typing jumps to an item by name. The ring shows the context in use, or the fullest plan window
   (orange near the limit, red at it), and opens the context, the last turn, this chat, the
   plan's windows and Compact Now when the agent offers it. Unfold the agent's tool activity one step at a time, follow its plan, and
-  answer its questions over the composer. A new chat starts with the lab's mark and what to
+  answer its questions over the composer. Over it, two quiet pills say the project's branch
+  (press it to switch branches or start one) and its uncommitted changes with the lines added
+  and removed (press it for the Git view). A new chat starts with the lab's mark and what to
   start with: ask about the file in the editor, review the uncommitted changes (their chip in
   the field, with "Review these changes."), add context, commands, the chat history. Type `/`
   for agent commands and `@` for context: first the uncommitted changes, the session's
@@ -131,8 +147,11 @@ has no model and no account of its own: the agents are the ones you already run.
   the app has found it on disk: it opens in an editor tab at that line and column, a folder in
   the Files view. Drag an entry from Files over the chat, or files and pictures from the
   Finder, to give it them.
-  The chat uses the first localixd 0.1.0 or later it finds: `LLXCODE_LOCALIXD`, your login
-  shell's `PATH`, `~/.local/bin`, then `~/.localixd/bin`. Where there is none, opening a chat
+  The chat uses the first localixd 0.1.0 or later it finds: `LLXCODE_LOCALIXD`, the program
+  chosen in Settings → localixd, your login shell's `PATH`, `~/.local/bin`, then
+  `~/.localixd/bin`. Settings → localixd shows which one, its version and path, and the agents it
+  can run here with what each needs. While localixd sets up your agents' adapters, a chat that
+  has none yet shows each step and starts by itself once one is ready. Where there is none, opening a chat
   installs the latest release there as its own installer does (its signature checked against
   the release key, the file against its checksum), showing "Installing localixd…" meanwhile; if
   that fails, the chat says why, with Retry and the command to run in a terminal
@@ -224,7 +243,9 @@ and screen (whose own terminal hears the report).
    send it with ⌘↩. The agent hears your words about that element.
 5. **Plan on the board.** ⇧⌘B opens the project's board. The agent puts a task's parts on
    cards and hands each in to Review; you accept it or send it back with what is wrong. ▶ on a
-   Todo card runs it by one of your agents, in a terminal of its own.
+   Todo card runs it by one of your agents, in a terminal of its own. The board is a pane of the
+   work session you open it from, never a tab of its own, and shows that session's cards (a
+   button in its bar shows them all).
 
 What waits for you (a question, a card in Review, a program that ended) is under the Event
 Center's bell (⇧⌘E).
@@ -247,7 +268,7 @@ Agents work the window through one tool, `window`, which the app hands to each o
 <details>
 <summary>How the board and the Store behave</summary>
 
-**The board.** A project's board is kept in the app's database (`~/.local/share/llxcode/llxcode.sqlite`), so it outlives the app and every session reads the same one, and is written out to `.localix/board.json` in the project after each change, for git and for the plugin to read. A board kept in that file by an earlier version is taken in the first time it opens. A card is taken into Doing, handed in with a note of what was done, and accepted by the person into Done; the person can also drag cards, comment, edit, or send a card back to the top of Todo with what is wrong. A card waiting in Backlog or Todo can be run by one of your agents (▶ on a Todo card or on the open card, or Run With in its menu): the card goes to Doing as the agent's (`codex-c3`), and the agent starts in a terminal of the project on a first prompt that names its card and how to hand it in. A session in that terminal is that worker: it acts on the board under its name without passing it, and what you say of its card is told to it alone while its terminal runs. What the person does reaches the agent as comments do, gathered into one note once they pause. Each worker (the main agent, or one of its subagents) has at most one card in Doing, a limit the person can raise, and acts only on its own cards. A card handed in goes to Review as it is: only the person accepts.
+**The board.** A project's board is kept in the app's database (`~/.local/share/llxcode/llxcode.sqlite`), so it outlives the app and every session reads the same one, and is written out to `.localix/board.json` in the project after each change, for git and for the plugin to read. A board kept in that file by an earlier version is taken in the first time it opens. A card is taken into Doing, handed in with a note of what was done, and accepted by the person into Done; the person can also drag cards, comment, edit, or send a card back to the top of Todo with what is wrong. The board is shared by the project but shown inside a work session: ⇧⌘B (or an agent's `open` of the board) puts its one pane in the session you are in, and opening it from another session moves it there. Each card remembers the session it was added or taken in, and the board shows only that session's cards until you press its filter button (This Session Only), which puts every card back; the filter is on again each time the board comes into a session. A card waiting in Backlog or Todo can be run by one of your agents (▶ on a Todo card or on the open card, or Run With in its menu): the card goes to Doing as the agent's (`codex-c3`), and the agent starts in a terminal of the project on a first prompt that names its card and how to hand it in. A session in that terminal is that worker: it acts on the board under its name without passing it, and what you say of its card is told to it alone while its terminal runs. What the person does reaches the agent as comments do, gathered into one note once they pause. Each worker (the main agent, or one of its subagents) has at most one card in Doing, a limit the person can raise, and acts only on its own cards. A card handed in goes to Review as it is: only the person accepts.
 
 **The Store.** One tab in a project lists what others published for coding agents: the plugins of the Claude Code and Codex marketplaces, Agent Skills, and the servers of the MCP Registry. The list is read from its sources when the Store is opened and at most once an hour after (the round arrow reads it now), kept in an index of its own (`~/.local/share/llxcode/catalog.sqlite`) and searched there as you type, so a search never leaves your Mac. A listing shows each agent you have and where it stands with it: Install, Update when a newer one is listed, Remove. An install first says what it would do, the file it writes or the command it runs, and asks for what the listing needs (a key, a token), which goes only into that agent's own configuration. A skill is copied to where the agent reads skills; an MCP server becomes an entry in the agent's list of servers; a plugin is installed by the agent's own program. The Store only removes what it put there. An agent can search and read the Store, and what it asks to install is shown to you the same way: nothing is installed on an agent's word.
 
@@ -256,7 +277,7 @@ Agents work the window through one tool, `window`, which the app hands to each o
 <details>
 <summary>The window: tabs, shortcuts and settings</summary>
 
-The bar is one compact row, as crumbs beside the window's buttons: the project and work session at the leading edge. The project's crumb lists **Open Folder…** (⌘O), every project you used (a dot: an agent did something there), and **Close Project** (⌃⌘W); ⌃⌘P opens it. Open Folder… and the question before quitting with programs still running come down from the window as a sheet, and the pages and agents go on while it waits; with the window put away, they are an alert of their own. The work-session crumb switches sessions without listing their individual panes. At the trailing edge, Create adds a work session or a pane; More holds Chat, Board and window history. The Event Center (⇧⌘E) has its own button when there is room. A page has its own toolbar over it: back, forward, reload, the address field, its size and comments. A project you come back to opens as you left it: its pages, a shell in each of its terminals' folders with the last screen above, its board. A coding agent that ran in one of those terminals goes on there: a dimmed line says "Resumed Claude Code session" (with "permissions skipped" when you had skipped them), and the command that resumes that same session is typed into the shell (Claude Code, Codex, GitHub Copilot, OpenCode; never a prompt, a one-shot run or Codex's sandbox bypass), only into the shell itself at a prompt you have not typed at, with nothing running. One that does not resume is tried once more, then waits in the Event Center with Retry; one whose session is not known, or whose shell was busy, waits there with Continue. Your click types it once the shell is in front with nothing running, even in a shell that marks no prompt (fish, tmux); a second click starts nothing more. An agent that ends well at once, or one you start there yourself, takes the line away. Settings → Terminal → Resume agents turns it off. The window shows one project's tabs only: one with nothing open shows no tab, never another's, and what you type goes to the project you are in. Its history (⌘Y) lists its own closed tabs, and the address field suggests its own pages. The project's pages, terminals, board and Settings are a column on the left (drag its edge to resize, drag a tab to reorder, ⌃⌘S shuts it to a rail). **Split View** (⇧⌘\, a tab's menu, or a tab dragged from the column onto the pages) makes one tab of several panes: the tab shown and the next of the project's side by side, or the tab dragged beside the pane you let it go over (on its left or its right by the half you hold it over, above or below near its upper or lower edge), where it stands while you carry it, the panes making room; a tab of panes side by side and one above the other is drawn as its tree is kept, every pane in its place. **Split Right** (⌘D) and **Split Down** (⇧⌘D) open a new terminal beside the pane in use, in the folder its shell is in (beside a page or a file: the project's), and it takes the keys; "+" → Split Right with… or Split Down with… starts an agent there instead. A split that would leave a pane too narrow is greyed in the menu. A session takes more terminals this way, and the tab keeps one row of documents for all of them, listed in the column by its terminal in use. Its panes are listed in the column as one row: a click in a pane makes it the one in use (it has the toolbar and the keys), drag any line between panes to resize, side to side or up and down, double-click it to even its panes. The Pane menu does the same from the keyboard: ⌥⌘ and an arrow moves the keys to the pane that way (of two, the one you used last), ⌥⌘] and ⌥⌘[ to the next and the one before, ⌃⌘ and an arrow moves the nearest divider that way (⇧ for a longer step), ⌃⌘= makes the tab even, ⇧⌘↩ zooms the pane in use (it fills the tab's part, the other panes put by and still running, the tab's row and its crumb marked with how many are hidden; ⇧⌘↩ again, a new split, a pane closed, a divider moved or a way to another pane draws them all again, while ⌥⌘] and ⌥⌘[ take the zoom to the next pane), ⌘W closes the pane in use (the pane you used last takes the keys; the last pane closes the tab), and Move Pane to New Tab (also in a pane's menu, and ⇧⌘\ in a tab of several panes) puts the pane in use in a tab of its own. Over a file, ⌘D and ⌥⌘↑ ⌥⌘↓ are the Pane menu's, not the editor's. Another tab picked shows alone; any of its panes picked again shows the tab as it was, as does coming back to the project or reopening the app. ⌘N opens another window, each with its own tabs, its own side and its own split. Drag a tab past the edge of its window and it becomes a window that follows the pointer; let go over another window's list and it goes in there. Closing a window closes its tabs. After a restart the other windows' tabs gather into the first. A terminal running a coding agent (Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode, Hermes) shows the agent's mark and, under its name, the title its session sets. "+" opens a page, a terminal, the board, or one of those agents installed on your `PATH`.
+The bar is one compact row, as crumbs beside the window's buttons: the project and work session at the leading edge. The project's crumb lists **Open Folder…** (⌘O), every project you used (a dot: an agent did something there), and **Close Project** (⌃⌘W); ⌃⌘P opens it. Open Folder… and the question before quitting with programs still running come down from the window as a sheet, and the pages and agents go on while it waits; with the window put away, they are an alert of their own. The work-session crumb switches sessions without listing their individual panes. At the trailing edge, Create adds a work session, or to the session in sight a terminal, a page, its chat or an agent's terminal; More holds Chat, Board and window history. The Event Center (⇧⌘E) has its own button when there is room. A page has its own toolbar over it: back, forward, reload, the address field, its size and comments. A project you come back to opens as you left it: its pages, a shell in each of its terminals' folders with the last screen above, its board. A coding agent that ran in one of those terminals goes on there: a dimmed line says "Resumed Claude Code session" (with "permissions skipped" when you had skipped them), and the command that resumes that same session is typed into the shell (Claude Code, Codex, GitHub Copilot, OpenCode; never a prompt, a one-shot run or Codex's sandbox bypass), only into the shell itself at a prompt you have not typed at, with nothing running. One that does not resume is tried once more, then waits in the Event Center with Retry; one whose session is not known, or whose shell was busy, waits there with Continue. The terminal offers the same beside its prompt, in dim words ("Retry Claude Code", "Continue Claude Code") that go as you type there; a click on them is the Event Center's click, and either takes both away. Your click types it once the shell is in front with nothing running, even in a shell that marks no prompt (fish, tmux); a second click starts nothing more. An agent that ends well at once, or one you start there yourself, takes the line away. Settings → Terminal → Resume agents turns it off. The window shows one project's tabs only: one with nothing open shows no tab, never another's, and what you type goes to the project you are in. Its history (⌘Y) lists its own closed tabs, and the address field suggests its own pages. Every tab is a work session, so the column lists work sessions and nothing else: an agent you start from the window, a session you continue from the Event Center, the Store and a file you open join the session in sight (or start one where there is none), what an agent outside the window opens goes into a session of its own and never into the one you look at, and the tabs a run before left become work sessions as the app opens. The project's work sessions are a column on the left (drag its edge to resize, drag a tab to reorder, ⌃⌘S shuts it to a rail). **Split View** (⇧⌘\, a tab's menu, or a tab dragged from the column onto the pages) makes one tab of several panes: the tab shown and the next of the project's side by side, or the tab dragged beside the pane you let it go over (on its left or its right by the half you hold it over, above or below near its upper or lower edge), where it stands while you carry it, the panes making room; a tab of panes side by side and one above the other is drawn as its tree is kept, every pane in its place. **Split Right** (⌘D) and **Split Down** (⇧⌘D) open a new terminal beside the pane in use, in the folder its shell is in (beside a page or a file: the project's), and it takes the keys; "+" → Split Right with… or Split Down with… starts an agent there instead. A split that would leave a pane too narrow is greyed in the menu. A session takes more terminals this way, and the tab keeps one row of documents for all of them, listed in the column by its terminal in use. Its panes are listed in the column as one row: a click in a pane makes it the one in use (it has the toolbar and the keys), drag any line between panes to resize, side to side or up and down, double-click it to even its panes. The Pane menu does the same from the keyboard: ⌥⌘ and an arrow moves the keys to the pane that way (of two, the one you used last), ⌥⌘] and ⌥⌘[ to the next and the one before, ⌃⌘ and an arrow moves the nearest divider that way (⇧ for a longer step), ⌃⌘= makes the tab even, ⇧⌘↩ zooms the pane in use (it fills the tab's part, the other panes put by and still running, the tab's row and its crumb marked with how many are hidden; ⇧⌘↩ again, a new split, a pane closed, a divider moved or a way to another pane draws them all again, while ⌥⌘] and ⌥⌘[ take the zoom to the next pane), ⌘W closes the pane in use (the pane you used last takes the keys; the last pane closes the tab), and Move Pane to New Tab (also in a pane's menu, and ⇧⌘\ in a tab of several panes) puts the pane in use in a tab of its own. Over a file, ⌘D and ⌥⌘↑ ⌥⌘↓ are the Pane menu's, not the editor's. Another tab picked shows alone; any of its panes picked again shows the tab as it was, as does coming back to the project or reopening the app: a work session comes back on the document or terminal you left in sight there, even when its agent opened others meanwhile (they wait behind it in its row), and nothing in it loads again. ⌘N opens another window, each with its own tabs, its own side and its own split. Drag a tab past the edge of its window and it becomes a window that follows the pointer; let go over another window's list and it goes in there. Closing a window closes its tabs. After a restart the other windows' tabs gather into the first. A terminal running a coding agent (Claude Code, Codex, Gemini CLI, GitHub Copilot, OpenCode, Hermes) shows the agent's mark and, under its name, the title its session sets. "+" opens a page, a terminal, the board, or one of those agents installed on your `PATH`.
 
 Drag a tab from the side over the pages to split: the tab itself opens where it will land, live,
 and the panes beside it glide aside to make room, each terminal keeping its text and size until
@@ -312,7 +333,7 @@ Inside tmux the shell's command marks stay in tmux: no finished command is told 
 
 In a terminal: ⌘K clears (a full-screen program such as an editor or tmux keeps its screen), ⌘← ⌘→ line start and end, ⌥← ⌥→ words, ⌘⌫ ⌥⌫ delete to the start and a word, ⌘↑ ⌘↓ top and bottom. ⇧↩ sends LF, a new line in a coding agent's prompt instead of submitting, and Enter at a shell. Option types your layout's characters until Settings → Terminal makes the left, the right or both Option keys Meta (⌥B and ⌥F move by words in a shell, as Alt does; ⌥↩ sends ESC CR). An input method (Japanese, Chinese, Korean, a dead key's accent) composes at the cursor and the program gets only what you commit. Drag to select (a double click a word, a triple click a line), the wheel and the trackpad scroll the history, and a right click offers Copy, Paste, Select All and Clear; a file dropped on a terminal is typed as its path, escaped for the shell, so an image dropped into an agent's prompt reaches it; a program that takes the mouse gets it. While a program reads a password, macOS's secure input keeps other apps from reading your keys. ⌘F finds in the screen and its history, any case and script ("привет" finds "ПРИВЕТ"), in a row under the terminal; Esc returns to it. Hold ⌘ to underline a link under the pointer (an http or https address, or one a program gave with OSC 8) and ⌘-click to open it: the window asks where, Open in Tab (Return) in a tab of the terminal's project, or Open in Browser in your default browser, unless Settings → Terminal → Open links says one place for every link. A program's copy (OSC 52) reaches the pasteboard only from the terminal you are typing in, in the window in front, and no program can read the pasteboard. A bell from a terminal out of sight puts the dot on its tab. Settings → Terminal → Ligatures turns off the letters a code font joins. The cursor blinks when the program asks it to (not under Reduce Motion), and a program that ended leaves a dimmed line under its last screen. On Linux, Super takes ⌘'s place in these keys and Alt is Option's.
 
-**Settings** (⌘, or the gear at the top of the column): theme, how much of the desktop the glass lets through, the interface and code fonts, the terminals' font size, which Option key is Meta in a terminal (left, right, both or neither), where a link ⌘-clicked in a terminal opens (asked each time, in a tab, or in the default browser), whether agents resume in their terminals, how long a command runs before its end out of sight is told (or never), and every shortcut: click its keys and press new ones (⌫ takes it off; one already taken asks first), reset one or all. They apply at once and are kept in `~/.config/llxcode/settings.json`.
+**Settings** (⌘, or the gear at the top of the column) opens in the work session you are in, as a document of it; its values are the whole app's: theme, how much of the desktop the glass lets through, the interface and code fonts, the terminals' font size, which Option key is Meta in a terminal (left, right, both or neither), where a link ⌘-clicked in a terminal opens (asked each time, in a tab, or in the default browser), whether agents resume in their terminals, how long a command runs before its end out of sight is told (or never), and every shortcut: click its keys and press new ones (⌫ takes it off; one already taken asks first), reset one or all. They apply at once and are kept in `~/.config/llxcode/settings.json`.
 
 </details>
 

@@ -12,11 +12,13 @@ const known = {
   terminal: { label: 'Terminal', glyph: 'terminal', mime: 'text/plain' },
   commit: { label: 'Commit', glyph: 'commit', mime: 'text/x-diff' },
 }
+import { readGit } from './git-pills'
+
 const scheme = 'localix-context://'
 const shortSha = (sha) => sha.slice(0, 7)
 
-/** What the host told (`{changes: {count, folder}, terminal: {title} | null, commits}`), each
- *  part checked; nothing told is nothing to attach. */
+/** What the host told (`{changes: {count, folder}, terminal: {title} | null, commits, git}`), each
+ *  part checked; nothing told is nothing to attach. `git` is for the pills over the composer. */
 export function readSources(data) {
   const count = Number(data?.changes?.count)
   const folder = typeof data?.changes?.folder === 'string' ? data.changes.folder : ''
@@ -28,6 +30,7 @@ export function readSources(data) {
     terminal: typeof title === 'string' ? { title } : null,
     commits: commits.map((commit) => ({ sha: commit.sha, subject: String(commit.subject ?? ''),
       when: Number(commit.when) || 0 })),
+    git: readGit(data?.git),
   }
 }
 

@@ -46,10 +46,14 @@ if (document.documentElement.dataset.part === "side") {
   window.GP = checkout.project;
   window.Git = checkout.tell;
   function paintView(next) {
+    const was = view;
+    if (was === "files" && next !== "files") remember();
     view = next;
     document.documentElement.toggleAttribute("data-files", view === "files");
     document.documentElement.toggleAttribute("data-git", view === "git");
     showSidebar(view);
+    // A list hidden loses where it was scrolled: shown again, it is put back.
+    if (next === "files" && was !== "files") restore();
   }
   function chooseView(next) {
     paintView(next);
@@ -68,6 +72,20 @@ if (document.documentElement.dataset.part === "side") {
   };
   // What the page holds: the project's key, the open folders' paths, and each one's entries.
   let model = null;
+  // Where each project's tree was scrolled and what was picked in it, by the project's key: the
+  // window may say for a moment that it shows no tree, the Files view may be hidden, or the person
+  // goes to another project and back, and the tree shown again is as it was, not at its top.
+  const kept = new Map();
+  function remember() {
+    if (model && flat.length && view === "files") kept.set(model.k, { top: box.scrollTop, pick });
+  }
+  function restore() {
+    const back = model && kept.get(model.k);
+    if (!back) return;
+    sheet.style.height = flat.length * ROW + "px";
+    box.scrollTop = back.top;
+    draw();
+  }
   // The rows from top to bottom, the path of the one picked, and the rows drawn by their paths.
   let flat = [], pick = null, made = 0;
   const drawn = new Map();
@@ -258,13 +276,14 @@ if (document.documentElement.dataset.part === "side") {
   // The tree as told: whole, or what changed of the one the page holds; none takes it away.
   window.TR = (told) => {
     if (!told) {
+      remember();
       model = null;
       for (const path of [...opening.keys()]) settled(path);
     } else {
       const other = !model || model.k !== told.k;
       if (other && !told.whole) return;
       if (other) {
-        pick = null;
+        pick = kept.get(told.k)?.pick ?? null;
         box.scrollTop = 0;
         for (const path of [...opening.keys()]) settled(path);
       }
@@ -277,6 +296,10 @@ if (document.documentElement.dataset.part === "side") {
       folderName.textContent = told.name || "";
     }
     flatten();
+    if (told && !model.shown) {
+      model.shown = true;
+      restore();
+    }
     // The entry the person just made, named or moved is picked where it is now, and in sight.
     const made = told?.pick == null ? -1 : flat.findIndex((item) => item.p === told.pick);
     if (made >= 0) pickAt(made);
@@ -344,7 +367,10 @@ if (document.documentElement.dataset.part === "side") {
     else if ((at + 1) * ROW > box.scrollTop + box.clientHeight) box.scrollTop = (at + 1) * ROW - box.clientHeight;
     draw();
   };
-  box.addEventListener("scroll", draw, { passive: true });
+  box.addEventListener("scroll", () => {
+    remember();
+    draw();
+  }, { passive: true });
   new ResizeObserver(draw).observe(box);
   // A click picks an entry and opens or shuts a folder; a double click opens a file.
   box.addEventListener("click", (event) => {

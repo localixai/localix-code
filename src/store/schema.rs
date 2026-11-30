@@ -224,4 +224,9 @@ pub(super) const STEPS: &[&str] = &[
     );",
     // 8: work tabs keep their identity even when the terminal is closed.
     "ALTER TABLE tabs ADD COLUMN work INTEGER NOT NULL DEFAULT 0;",
+    // 9: a work session's name, as the person gave it; none, it is named by its number.
+    "ALTER TABLE tabs ADD COLUMN title TEXT;",
+    // 10: the pane the person last picked in a work session, which an agent's document opened
+    // there while they are elsewhere does not cover.
+    "ALTER TABLE tabs ADD COLUMN picked INTEGER;",
 ];

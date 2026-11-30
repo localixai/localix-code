@@ -6,7 +6,7 @@
 //! work. A command that ends at once with an error is typed once more, then waits for the
 //! person's Retry in the Event Center, and one that ends well at once is let go of; an agent
 //! whose session is not known waits there for the person's Continue, which goes on with its
-//! folder's last session. Nothing is resumed while the person turned it off in Settings, and a
+//! folder's last session. Its terminal offers the same beside its prompt while it waits. Nothing is resumed while the person turned it off in Settings, and a
 //! session live in another terminal is never resumed.
 
 use std::ffi::{OsStr, OsString};
@@ -277,12 +277,49 @@ impl Desk {
         self.resumes_changed(key);
     }
 
-    /// What terminal `key`'s resume says changed: news for the Event Center.
-    fn resumes_changed(&self, key: &str) {
+    /// What terminal `key`'s resume says changed: news for the Event Center, and what the
+    /// terminal offers beside its prompt.
+    pub(in crate::desk) fn resumes_changed(&self, key: &str) {
         if let Some(id) = key.get(1..).and_then(|id| id.parse::<u32>().ok()) {
+            self.offered(key, id);
             let terminal = crate::feed::Entity::Terminal { id };
             self.feed.record(&terminal, crate::feed::Op::Upserted);
         }
+    }
+
+    /// Terminal `key` (`id`) offers beside its prompt what its Event Center line offers while
+    /// its resume waits for the person ("Retry Claude Code", "Continue Claude Code"), a click
+    /// on it the same as that line's; nothing at any other stage, or with no resume.
+    fn offered(&self, key: &str, id: u32) {
+        let words =
+            (crate::lock(&self.past).resumes.get(key)).and_then(|resume| match resume.stage {
+                Stage::Failed => Some(format!("Retry {}", resume.name)),
+                Stage::Continue => Some(format!("Continue {}", resume.name)),
+                Stage::Waiting | Stage::Typed => None,
+            });
+        let Ok(session) = self.session(id) else {
+            return;
+        };
+        let offer = words.map(|words| {
+            let (me, key) = (std::sync::Weak::clone(&self.me), key.to_string());
+            // Taken on the view's thread: the resume is begun on one of its own, as a click in
+            // the Event Center begins it.
+            let take: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+                let (me, key) = (std::sync::Weak::clone(&me), key.clone());
+                let began = std::thread::Builder::new()
+                    .name("desk-agent-continue".into())
+                    .spawn(move || {
+                        if let Some(desk) = me.upgrade() {
+                            desk.resume_again(&key);
+                        }
+                    });
+                if let Err(why) = began {
+                    log::warn!("a terminal's agent is not resumed (no thread: {why})");
+                }
+            });
+            (words, take)
+        });
+        session.offer(offer);
     }
 }
 

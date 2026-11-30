@@ -98,6 +98,21 @@ fn started() -> (Arc<Desk>, Scratch) {
     (desk_on(store), Scratch::new())
 }
 
+/// Whether every tab of `mine`'s project is a work session.
+fn work_tabs(desk: &Desk, mine: &Caller) -> bool {
+    let project = mine.project.id;
+    (desk.feed.store())
+        .read(|db| {
+            let window = layout::windows(db)?[0].id;
+            let space = (layout::workspaces(db, window)?.into_iter())
+                .find(|space| space.project == project);
+            layout::tabs(db, space.map_or(0, |space| space.id))
+        })
+        .unwrap()
+        .iter()
+        .all(|tab| tab.work)
+}
+
 /// The window shows the tab of pane `key`, that pane in focus: what it tells as the person goes
 /// to a tab.
 fn sees(desk: &Desk, key: &str) {
@@ -170,9 +185,11 @@ fn what_an_agent_opens_from_a_terminal_joins_its_session_on_the_right() {
     assert_eq!(panes(&desk, &mine), [["t1", "f1"]]);
     assert_eq!(docs(&desk, &mine), [["f1", "f2"]]);
 
-    // A terminal it opens is a session of its own.
+    // A terminal it opens stays in its session (nothing it opens leaves it), in sight beside
+    // the terminal it runs in.
     open(&desk, &from(&mine, "t1"));
-    assert_eq!(panes(&desk, &mine), [vec!["t1", "f1"], vec!["t2"]]);
+    assert_eq!(panes(&desk, &mine), [["t1", "t2"]]);
+    assert_eq!(docs(&desk, &mine), [["f1", "f2", "t2"]]);
     desk.shutdown();
 }
 
@@ -212,7 +229,7 @@ fn a_file_the_person_picks_joins_the_session_they_look_at_and_is_the_pane_in_use
 }
 
 #[test]
-fn what_is_asked_from_no_session_joins_a_session_of_its_project() {
+fn what_is_asked_from_no_session_keeps_to_a_session_and_never_leaks_into_the_one_in_sight() {
     let (desk, scratch) = sources();
     scratch.file("e.rs", "fn main() {}\n");
     let other = Scratch::new();
@@ -222,29 +239,30 @@ fn what_is_asked_from_no_session_joins_a_session_of_its_project() {
         caller(&desk, other.path(), None),
     );
 
-    // A project with no terminal yet: its files are one tab, the last opened in sight.
+    // An agent outside the window: its files are a work session of their own, the last opened
+    // in sight.
     file(&desk, &mine.call(), "a.rs");
     file(&desk, &mine.call(), "b.rs");
     assert_eq!(panes(&desk, &mine), [["f2"]]);
     assert_eq!(docs(&desk, &mine), [["f1", "f2"]]);
+    assert!(work_tabs(&desk, &mine), "every tab is a work session");
 
-    // Its first terminal is a session, and takes them as they were: no tab is left that is
-    // not a session.
+    // Its terminal is a session too; the files stay in theirs.
     open(&desk, &mine.call());
-    assert_eq!(panes(&desk, &mine), [["t1", "f2"]]);
-    assert_eq!(docs(&desk, &mine), [["f1", "f2"]]);
+    assert_eq!(panes(&desk, &mine), [["f2"], ["t1"]]);
 
-    // A second session: an agent with no terminal here opens in the session shown, and where
-    // the project shows none of them, in its last.
+    // The person looks at the terminal's session: what the agent opens from no terminal of
+    // the window still goes to its own session, never into the one in sight.
     open(&desk, &theirs.call());
-    open(&desk, &mine.call());
     sees(&desk, "t1");
     file(&desk, &mine.call(), "c.rs");
     assert_eq!(docs(&desk, &mine), [vec!["f1", "f2", "f3"], vec![]]);
-    sees(&desk, "t3");
-    file(&desk, &mine.call(), "e.rs");
+    // What the person picks joins the session they look at.
+    desk.person_file(&person(&mine), &scratch.path().join("e.rs"), None)
+        .unwrap();
     assert_eq!(docs(&desk, &mine), [vec!["f1", "f2", "f3"], vec!["f4"]]);
-    assert_eq!(panes(&desk, &mine), [["t1", "f3"], ["t3", "f4"]]);
+    assert_eq!(panes(&desk, &mine), [vec!["f3"], vec!["t1", "f4"]]);
+    assert!(work_tabs(&desk, &mine), "every tab is a work session");
 
     // A terminal of another project is no session of this one's, nor its file this one's.
     let astray = Call {

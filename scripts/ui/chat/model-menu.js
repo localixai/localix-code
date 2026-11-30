@@ -3,7 +3,9 @@
 //! moves the chat there); then the reasoning, a submenu of its levels; then the switches, checked
 //! when on, and every other choice as a submenu ("Agent: Default"). Once the chat has begun, the
 //! other agents' models are for a new chat, and off. A long list of models from several
-//! providers (`Google/…`) is a submenu a provider. A pick applies at once. The system draws it,
+//! providers (`Google/…`) is a submenu a provider. A pick applies at once, and while it is on its
+//! way the menu checks it already; one that moves the chat to another agent is said at the top
+//! ("Switching to Codex…"), everything off until the move ends. The system draws it,
 //! so it is the window's glass, keys and type-to-select; this file only says what is in it. Pure.
 import { current, groups, isSwitch, levelsOf, nameOf } from './settings'
 import { inRankOrder } from './levels'
@@ -31,7 +33,13 @@ const provider = /^([^/\s][^/]*)\/(\S.*)$/
  * @param {boolean} given.configuring a change is on its way: nothing can be picked
  * @param {(id: string, value: string | boolean) => unknown} given.choose
  */
-export function modelMenu({ model, settings, effort, harnesses, canSwitch, configuring, choose }) {
+export function modelMenu({ model, settings, effort, harnesses, canSwitch, configuring, choose, pending }) {
+  const to = model && pending ? movingTo([model], pending.configId, pending.value) : null
+  model = model && withPending(model, pending)
+  // The reasoning is one of the settings: it stays that same option, as `rest` tells it apart.
+  const reasoning = effort && withPending(effort, pending)
+  settings = settings.map((option) => option === effort ? reasoning : withPending(option, pending))
+  effort = reasoning
   const set = (option, value) => () => {
     if (!configuring && option.currentValue !== value) choose(option.id, value)
   }
@@ -51,8 +59,23 @@ export function modelMenu({ model, settings, effort, harnesses, canSwitch, confi
       : { label: `${option.name || option.id}: ${chosenName(option)}`,
         items: levelsOf(option).map((value) => valueItem(option, value, pick)) }))
   }
-  return sections.filter((section) => section.length)
+  const entries = sections.filter((section) => section.length)
     .flatMap((section, index) => index ? [{ line: true }, ...section] : section)
+  return to ? [{ head: `Switching to ${to}…` }, ...entries] : entries
+}
+
+/** `option` as it will be once the pick on its way (`pending`) is made. */
+const withPending = (option, pending) =>
+  pending?.configId === option.id ? { ...option, currentValue: pending.value } : option
+
+/** The agent a pick of `value` for `configId` moves the chat to, by name; none for a pick within
+ *  the agent in use, or of anything but the model. */
+export function movingTo(options, configId, value) {
+  const model = options.find((option) => option.id === configId && option.category === 'model')
+  if (!model) return null
+  const now = current(model)?.group.id
+  const group = groups(model).find((each) => each.id && each.values.some((v) => v.value === value))
+  return group && group.id !== now ? agentName(group) : null
 }
 
 /** The agents, each a submenu of its models, the one in use checked; or, where the option has no

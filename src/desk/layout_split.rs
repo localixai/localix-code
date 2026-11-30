@@ -2,8 +2,8 @@
 //! documents for all of them. A document told beside a terminal is shown in its session, or
 //! joins the session it was put beside; a terminal alone joins a tab of terminals; a new
 //! terminal asked beside a pane opens in that pane's tab, in the folder of the terminal beside;
-//! and a pane taken out is a tab of its own, but for a session of one terminal, made whole: its
-//! documents put by without letting go of them.
+//! and a pane taken out is a work session of its own, but for a session of one terminal, made
+//! whole: its documents put by without letting go of them.
 
 use std::path::PathBuf;
 
@@ -54,7 +54,12 @@ impl Desk {
             if stacked.contains(&shown) {
                 tree.show(&shown);
             }
-            if !mine.work {
+            // Halves change sides but for a session's companion, which keeps the right.
+            let mut companion = false;
+            for pane in mine.tree.panes() {
+                companion |= is(tx, pane, super::sessions::work_surface::agent)?;
+            }
+            if !companion {
                 tree.order(&left);
             }
             if tree != mine.tree || mine.focused != Some(shown) {
@@ -74,14 +79,17 @@ impl Desk {
             None
         };
         let Some((doc, session)) = joins else {
+            // A session of one terminal, its own or in its stack, is a terminal alone.
+            let lone = [Tree::leaf(beside), Tree::stack_of(beside)];
             let alone =
-                other.tree == Tree::leaf(beside) && is(tx, beside, |kind| kind == Kind::Terminal)?;
+                lone.contains(&other.tree) && is(tx, beside, |kind| kind == Kind::Terminal)?;
             if alone && takes(tx, &mine.tree, shown)? {
                 return Ok(false);
             }
-            let kept = [&mine, &other]
-                .iter()
-                .any(|tab| !tab.tree.stacked().is_empty());
+            let mut kept = false;
+            for pane in mine.tree.stacked().into_iter().chain(other.tree.stacked()) {
+                kept |= is(tx, pane, |kind| self.document(kind))?;
+            }
             return match kept {
                 true => {
                     Err("a session keeps its documents, and takes no pane but a terminal".into())
@@ -111,8 +119,8 @@ impl Desk {
         Ok(true)
     }
 
-    /// Pane `pane` taken out of the tab it shares: a tab of its own right after it (shown when
-    /// it was the tab's pane in focus), the rest as it was without it. A session of one
+    /// Pane `pane` taken out of the tab it shares: a work session of its own right after it
+    /// (shown when it was the tab's pane in focus), the rest as it was without it. A session of one
     /// terminal, or a document of a session, is made whole instead: it shows `pane` alone, its
     /// documents put by and still its own.
     pub(super) fn pane_out(&self, pane: Row) -> Result<(), String> {
@@ -125,9 +133,15 @@ impl Desk {
             let Some(tab) = layout::tab(tx, id)? else {
                 return Ok(());
             };
-            let stacked = tab.tree.stacked();
-            let own = tab.tree.panes().len() - stacked.len();
-            if stacked.contains(&pane) || (own == 1 && !stacked.is_empty()) {
+            // Its documents: a stack holds the session's terminals too, which come out.
+            let mut docs = vec![];
+            for doc in tab.tree.stacked() {
+                if is(tx, doc, |kind| self.document(kind))? {
+                    docs.push(doc);
+                }
+            }
+            let own = tab.tree.panes().len() - docs.len();
+            if docs.contains(&pane) || (own == 1 && !docs.is_empty()) {
                 let mut tree = tab.tree;
                 tree.show(&pane);
                 layout::set_tree(tx, id, &tree, Some(pane))?;
@@ -142,7 +156,10 @@ impl Desk {
             layout::set_tree(tx, id, &tree, focused)?;
             layout::set_whole(tx, id, false)?;
             let at = Some(tab.place + 1);
-            let out = layout::open_tab(tx, tab.workspace, &Tree::leaf(pane), Some(pane), at, now)?;
+            // Out on its own, it is a work session of its own.
+            let lone = crate::desk::sessions::work_surface::lone(tx, pane, false)?;
+            let out = layout::open_tab(tx, tab.workspace, &lone, Some(pane), at, now)?;
+            layout::mark_work(tx, out)?;
             if tab.focused == Some(pane) {
                 layout::show_tab(tx, tab.workspace, Some(out))?;
             }

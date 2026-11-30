@@ -17,12 +17,14 @@
 
 mod act;
 pub(crate) mod asks;
+pub(crate) mod census;
 mod diff;
 mod failure;
 mod filter;
 pub(crate) mod gather;
 mod hunk;
 mod log;
+pub(crate) mod nested;
 mod numstat;
 mod op;
 mod read;
@@ -38,7 +40,7 @@ pub(crate) use hunk::Block;
 pub(crate) use log::Commit;
 pub(crate) use op::{Checked, Op, check};
 pub(crate) use repo::{Listening, Repo};
-pub(crate) use state::{Drawing, Picture};
+pub(crate) use state::{Drawing, Picture, Snapshot};
 
 /// Whether `path` is a path under a project as a page names one: not empty, and only plain
 /// names joined by `/` (no root, no `.` or `..`).

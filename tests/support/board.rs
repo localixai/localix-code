@@ -43,10 +43,10 @@ pub(crate) fn scenario(browser: &Browser) {
     board.review("c2", Worker(Some("tests")), "fixed").unwrap();
     panel.paint(&llxcode::board::frame(
         &board,
-        "b1",
-        "shop",
+        ("b1", "shop"),
         llxcode::board::now(),
         &json!([{"id": "codex", "name": "Codex"}]),
+        None,
     ));
     // A card waiting in Todo offers to be run by an agent.
     let read = "[document.querySelectorAll('.card').length, \

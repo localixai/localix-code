@@ -12,12 +12,13 @@ use super::super::session;
 use super::super::strip::{self, DOCS, Key};
 use super::super::{Arranged, platform};
 use super::{Deck, Part};
+use std::sync::Arc;
 
 impl Deck {
     /// Each tab's documents, and each tab, kept as the layout `arranged` has them now.
-    pub(in super::super) fn keep_stacks(&self, arranged: &HashMap<String, Arranged>) {
-        *crate::lock(&self.stacks) = session::stacks(arranged.values());
-        self.keep_tabs(arranged.values().flat_map(|one| one.tabs.clone()).collect());
+    pub(in super::super) fn keep_stacks(&self, arranged: &HashMap<String, Arc<Arranged>>) {
+        *crate::lock(&self.stacks) = session::stacks(arranged.values().map(AsRef::as_ref));
+        self.keep_tabs(arranged.values().cloned().collect());
     }
 
     /// The visible pane of each inner row, even when its neighbor has keyboard focus.

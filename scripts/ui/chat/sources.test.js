@@ -10,9 +10,9 @@ const told = readSources({
 })
 
 test('what the host tells is read whole, and nothing when it tells nothing', () => {
-  expect(readSources(null)).toEqual({ changes: { count: 0, folder: '' }, terminal: null, commits: [] })
+  expect(readSources(null)).toEqual({ changes: { count: 0, folder: '' }, terminal: null, commits: [], git: null })
   expect(readSources({ changes: { count: -2 }, terminal: {}, commits: [{ sha: 7 }, null] }))
-    .toEqual({ changes: { count: 0, folder: '' }, terminal: null, commits: [] })
+    .toEqual({ changes: { count: 0, folder: '' }, terminal: null, commits: [], git: null })
   expect(told.commits.map((commit) => commit.subject)).toEqual(['Fix the tree', 'Add the list'])
 })
 

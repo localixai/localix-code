@@ -29,6 +29,7 @@ fn tab(tree: Drawn, focused: &str) -> Arranging {
         docs: vec![],
         whole: false,
         work: None,
+        named: None,
     }
 }
 

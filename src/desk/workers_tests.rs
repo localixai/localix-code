@@ -3,8 +3,21 @@
 use serde_json::{Value, json};
 
 use super::super::tests::{caller, desk};
+use crate::browser::Asked;
 use crate::desk::Call;
+use crate::layout;
 use crate::testing::Scratch;
+
+/// The tab pane `key` is in.
+fn tab_of(desk: &crate::desk::Desk, key: &str) -> layout::Tab {
+    let row = crate::lock(&desk.ledger)[key].0;
+    (desk.feed.store())
+        .read(|db| {
+            let tab = layout::tab_of(db, row)?.unwrap();
+            Ok(layout::tab(db, tab)?.unwrap())
+        })
+        .unwrap()
+}
 
 #[test]
 fn what_the_person_says_of_a_card_goes_to_the_worker_that_runs_it_while_it_runs() {
@@ -12,15 +25,41 @@ fn what_the_person_says_of_a_card_goes_to_the_worker_that_runs_it_while_it_runs(
     let mine = caller(&desk, scratch.path(), None);
     let me = mine.call();
     let board = |args: Value| desk.window(&me, &args).unwrap();
-    board(json!({"action": "open", "kind": "board"}));
-    board(json!({"action": "interact", "tab": "b1", "op": "add", "cards": [{"title": "Cart"}]}));
-    // The person runs the card: its worker's terminal, and the card the worker's.
     let theirs = Call {
         person: true,
         window: None,
         ..mine.call()
     };
+    // The board is a pane of the work session the person works in, opened by the agent in its
+    // terminal.
+    let group = crate::projects::key(mine.project.id);
+    desk.person_does(&theirs, &group, &Asked::WorkSession)
+        .unwrap();
+    let inside = Call {
+        from: Some("t1"),
+        ..mine.call()
+    };
+    desk.window(&inside, &json!({"action": "open", "kind": "board"}))
+        .unwrap();
+    let session = tab_of(&desk, "t1");
+    assert_eq!(
+        tab_of(&desk, "b1").id,
+        session.id,
+        "the board is in the session"
+    );
+    board(json!({"action": "interact", "tab": "b1", "op": "add", "cards": [{"title": "Cart"}]}));
+    // The person runs the card: its worker's terminal, and the card the worker's. The terminal
+    // joins the board's session out of focus.
     let key = (desk.worker_terminal(&theirs, "1", "sleep 30", "c1 · sleep", "claude-c1")).unwrap();
+    let now = tab_of(&desk, &key);
+    assert_eq!(
+        now.id, session.id,
+        "the worker joins the session the board is in"
+    );
+    assert_eq!(
+        now.focused, session.focused,
+        "and the person stays where they were"
+    );
     board(
         json!({"action": "interact", "tab": "b1", "op": "take", "card": "c1", "who": "claude-c1"}),
     );

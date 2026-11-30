@@ -186,6 +186,10 @@ pub(super) fn board_fields() -> Map<String, Value> {
         json!({"type": "string", "description": "board: add and edit, what the card is about and how to tell it is done; review, what was done; release, where it stands; comment, what to say."}),
     );
     put(
+        "about",
+        json!({"type": "string", "description": "board, add: a tab of the window the card is about, such as `w1`. The card is the caller's work session's already."}),
+    );
+    put(
         "to",
         json!({"type": "string", "enum": ["todo", "backlog"], "description": "board, add: Todo (the default), or Backlog for an idea the person may take up later."}),
     );

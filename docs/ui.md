@@ -129,9 +129,12 @@ person's accent and the system's selection and focus colours, never a site's fix
   - the side header, centre tabs, and chat tabs share the 32 pt band (`--pane-tabs`). A
     terminal or file starts right under its tabs, without an empty band or a second hairline.
     Every other pane's second row is one height, `--pane-tools` (a browser's toolbar, 40 pt),
-    closed by the same hairline (`.pane-seam`), so a second line runs straight across the
-    window: the side's first row (the sessions' search; the project's folder with its menu,
-    "⋯"; the branch), a diff's header, and the chat's corner of quiet conversation actions;
+    so its controls line up across the window: the side's first row (the sessions' search; the
+    project's folder with its menu, "⋯"; the branch), a diff's header, and the chat's corner of
+    quiet conversation actions. A row that heads tools over other content (a browser's
+    toolbar, a diff's header) is closed by the tabs' hairline (`.pane-seam`); the side's first
+    row and the chat's corner have none, since what they head (a list, a tree, the
+    conversation) starts on the same ground under them;
   - a tab that shows a file (an editor's, a page named for a file, a diff) has that file's
     picture from the tree, in its colours;
   - it lies over the pages and is no titlebar: a press on its empty part moves nothing;
@@ -255,6 +258,15 @@ define colours of its own beyond its `--ground`.
   in a strip over the composer, one line each with Edit and Remove, the first with Send Now;
   they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
   and the strip says "Paused" with Resume.
+- **The pills over the composer** say the project's Git, left over the field's corner: the
+  branch (its name, else the commit HEAD is at) and, while anything is uncommitted, the
+  changes (their count, then the lines added in `--green` and removed in `--red` when Git
+  counted all of them). Each is a 22 pt button of `--r-2` with `--ov-1` at rest, so it reads as
+  one thing without being a round pill; pointed at, `--ov-2` and the text colour, pressed
+  `--ov-3`. The branch opens the window's menu of branches (the current checked, then New
+  Branch…), done as the side's Git view does it, its questions in the window's dialog; the
+  changes show the side's Git view, where each file opens its comparison. A folder that is no
+  repository has no row.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
   quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--r-2`, no fill; `--ov-2`
   pointed at and while their menu is open. Hover and focus change the field's border. The mode
@@ -326,6 +338,10 @@ define colours of its own beyond its `--ground`.
   tooltip. A tool's locations are such links too.
 - A failed reply shows its reason and Retry once, in the conversation. Errors from
   changing a session setting use a bounded notice above the composer without taking focus.
+- **The composer's status line** (an agent that could not start, localixd being installed, a
+  chat switching agents) is one row at the top of its frame: the mark, the words on one line
+  that scrolls sideways however long they are (`.across`, an edge with more past it fading),
+  and its buttons at the end, always in their place. It never wraps.
 - Conversation and composer share a reading column. The person's message uses the same
   corner and edge as the composer, with a faint ink tint rather than a solid card.
 - **The usage ring** sits by Send: 14 pt, the share of the context in use in figures beside it
@@ -452,7 +468,13 @@ define colours of its own beyond its `--ground`.
   dimmed as that screen is: "── Resumed Claude Code session", with "· permissions skipped"
   when the person had skipped them. It is the terminal's text, drawn by no control. One that
   did not go on is a quiet line of the Event Center ("Agents Not Resumed", not urgent) with
-  Retry or Continue, Show, and Dismiss.
+  Retry or Continue, Show, and Dismiss; and its terminal offers the same beside its prompt:
+  "Retry Claude Code" or "Continue Claude Code", the terminal's own text in the dim ink of
+  the line above, its last letter a column short of the right edge (on the row under the
+  prompt where what is typed leaves no room), never on a full-screen program's screen. Pointed
+  at, it is lit and underlined as a link is and the pointer is a hand, with no key held; a
+  click is the Event Center's click, and either takes both away. Typing at the prompt hides
+  it. It is no control: no ring, no fill, no tab stop.
 - **A terminal the app has no room for** is not opened, and nothing is ended for it: one quiet
   line of the Event Center in its project ("Terminals Not Opened", not urgent), titled by the
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
@@ -536,6 +558,12 @@ define colours of its own beyond its `--ground`.
   History", "No Matching Tabs" (title case, as a menu's disabled item). An empty board column
   says what its cards are ("Cards ready for an agent"). No glyph tile, dashed frame,
   illustration, logo or motion, and nothing to press: "+" and the menus open what can be.
+- **The board inside a work session filters to it with one icon button** in its bar, beside the
+  new-card field: `.btn.plain.ico` with the filter glyph (three lines, shortening), named "This
+  Session Only" for assistive tools, its tooltip saying what a press does ("Cards of Work
+  Session 2 only. Show all cards"). It is pressed (`aria-pressed`, the grey `--ov-2` fill, the
+  text colour, never the accent) while the filter is on, which it is each time the board comes
+  into a session; off, every card shows. A board in no session has no such button.
 - **A page that never came is such a place**: the tab shows "Could Not Load" and the host
   asked for (with a port that is not the scheme's own), on the app's ground, in a document
   titled with that host. The tab keeps the address, and Reload asks for it again. Nothing

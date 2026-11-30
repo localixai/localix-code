@@ -59,6 +59,8 @@ impl Board {
                     None,
                     PERSON,
                 )?;
+                // The session the board was shown in, which the desk puts in the action.
+                self.assign(&id, action.get("work_session").and_then(Value::as_i64));
                 Ok(match column {
                     Column::Backlog | Column::Discarded => self.did(
                         &id,
@@ -88,7 +90,12 @@ impl Board {
                 said(&mut self.cards[at], PERSON, &text);
                 Ok(self.did(id, "commented on", &format!(": \"{text}\""), Urgency::Now))
             }
-            "run" => self.person_run(needed(action, "card")?, field(action, "who")),
+            "run" => {
+                let id = needed(action, "card")?;
+                let did = self.person_run(id, field(action, "who"))?;
+                self.assign(id, action.get("work_session").and_then(Value::as_i64));
+                Ok(did)
+            }
             "edit" => self.person_edit(needed(action, "card")?, action),
             "unblock" => {
                 let id = needed(action, "card")?;

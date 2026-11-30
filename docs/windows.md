@@ -11,8 +11,8 @@ app
 ├─ project                       a folder (docs/projects.md)
 └─ window                        a native window: the workspace it shows
    └─ workspace                  the window × a project: the tabs of that project in that window
-      └─ tab                     one row of the side's list, in its place: a session or the
-         │                       board (and, in a project with no terminal, its documents)
+      └─ tab                     one row of the side's list, in its place: a work session,
+         │                       every tab is one
          └─ pane tree            the tab's split: branches, stacks and leaves
             ├─ branch            side by side or one above the other; each child with its share
             ├─ stack → panes     a session's documents, one over the other, one of them in sight
@@ -22,15 +22,31 @@ app
 ```
 
 In short: project → work session → its panes. The title bar's **Create** menu starts
-**New Work Session** (⌥⌘N) with a shell and a chat, or adds a terminal, page, or agent
-terminal to the current session. Terminals and files start directly below the row; only a
+**New Work Session** (⌥⌘N) with a shell and a chat, or adds a terminal, page, the chat (as ⇧⌘K),
+or agent terminal to the session in sight, whichever of its panes is in use. A terminal an agent
+opens from a work session's terminal stays in that session too, out of focus. Every tab is a
+work session, so the side lists sessions and nothing else: an agent started from the window, a
+session continued from the Event Center, a tab of a kind (the Store) and a file the person opens
+join the session in sight, or start one where none is; what an agent outside the window opens
+goes into a session of its own (the one its first pane started), never into the one in sight; a
+pane taken out of a split is a session of its own. A document joining a session goes into its
+centre's stack and leaves the terminals the person put side by side as they are; a session's
+documents close with its last terminal only where it has no chat. Terminals and files start directly below the row; only a
 browser page has an address bar there. **Chat** (⇧⌘K) opens or focuses the current session's
 chat; **Tabs → New Chat Pane** opens an additional pane. The plus in the chat itself starts
 a fresh conversation in place, and its clock opens project chat history. The chat and centre
-switch independently, with an adjustable divider between them. Switching work sessions restores the pane
-last in focus; closing one central tab leaves the rest of the work session open. The outer
-tab's close button closes the whole session. Explicit layouts saved before work sessions
-remain as they were until the new placement controls are used.
+switch independently, with an adjustable divider between them. Each level keeps what the person
+left in it: a work session the pane last in focus and the document or terminal its centre's stack
+showed (the window tells the layout whatever pane it brings into sight, in a session of one stack
+as in one of a stack and a chat), a project the pane shown last (this run; else the one its layout
+keeps in focus), and every page, file, terminal and chat stays alive out of sight, never loaded
+again. An agent's document opened in a session the person is not in joins its stack behind what
+they picked there (`picked`, kept with the tab), so coming back shows that again; a session the
+person never picked in shows its newest. Closing one central tab leaves the rest of the work
+session open. The outer
+tab's close button closes the whole session. The tabs a run before left (a terminal with its
+documents beside it, documents alone, terminals split) are marked work sessions as the app
+starts, laid out as they were.
 
 **Git** in the sidebar holds the project's Git while it is in sight: read when it comes into
 sight, then again 300 ms after the disk last changed under the project (Git's own busywork and
@@ -42,7 +58,11 @@ chat footer shows the agent's icon and reported usage windows with reset times; 
 in that same session, or adds one if it has none.
 
 The expanded sidebar shows **Sessions**, **Files**, or **Git** without changing the workspace in
-view. **Search Sessions** (⇧⌘A) opens the sidebar and puts the keyboard in the sessions'
+view. Beside the sessions' search, a quiet "+" starts a **New Work Session** as ⌥⌘N does. A
+session is named by its number until the person names it: a double click on its name types over
+it in its row (Return keeps it, Escape puts it back, no words names it by its number again), kept
+in the layout (`tabs.title`). A session's second line says what waits in any of its panes, else
+its agent and whether any of them is at work. **Search Sessions** (⇧⌘A) opens the sidebar and puts the keyboard in the sessions'
 search field, even from Files. Collapsing the sidebar keeps the session rail.
 As the window narrows beside a chat, the sidebar gives space to the panes and becomes the
 rail when the full sidebar no longer fits. It widens again without changing the saved
@@ -53,9 +73,12 @@ sidebar preference. The window and divider keep a readable chat width.
 - Two windows may show one project: each has a workspace of its own, with tabs of its own.
 - A **tab** is what the side lists and what ⌘1…⌘9 count. It holds a tree of panes; a tab of one
   pane is a leaf alone. A split is a tab of several panes, never a pair of tabs.
-- A **pane** is the content: a page, a terminal or the board. Its key (`w1`, `t2`, `b1`) is how
+- A **pane** is the content: a page, a terminal, a file or the board. Its key (`w1`, `t2`, `b1`) is how
   agents name it, across every window. A pane is in exactly one leaf of one tab. Settings is the
-  window's own tab, outside the layout: it is no pane, has no key and is not kept.
+  window's own tab, outside the layout: it is no pane, has no key and is not kept. It opens in
+  the work session in sight, as a document of its centre's stack that the window adds to its copy
+  of that session's tab each time the layout tells it (`browser/settings_in.rs`); its values are
+  the whole app's, and opened from another session it moves there.
 - **Focus** is a pane of the tab shown: the one the keys go to, the one a split's toolbar serves.
 
 ## Identity
@@ -100,7 +123,7 @@ Every change is one operation of the layout, in one transaction with its notices
 | pane out           | the pane out of the tree, a tab of its own      | `Tab`, `Workspace` upserted     |
 | resize             | a branch's shares, at one divider               | `Tab` upserted                  |
 | equalize           | every branch's shares, by what each child holds | `Tab` upserted                  |
-| focus              | the tab's focused leaf, a stack's pane in sight | `Tab` upserted                  |
+| focus              | the tab's focused leaf, a stack's pane in sight; the person's pick (`picked`) | `Tab` upserted |
 | zoom               | the tab's `whole` and focused leaf; shown tab   | `Tab` (`Workspace`) upserted    |
 
 A tab's **zoom** is its `whole` (`desk/layout_zoom.rs`): the pane in focus drawn alone over the
@@ -141,7 +164,11 @@ CREATE TABLE tabs (
     workspace INTEGER NOT NULL REFERENCES workspaces ON DELETE CASCADE,
     place INTEGER NOT NULL,
     opened INTEGER NOT NULL,
-    closed INTEGER
+    closed INTEGER,
+    whole INTEGER NOT NULL DEFAULT 0,
+    work INTEGER NOT NULL DEFAULT 0,
+    title TEXT,
+    picked INTEGER
 );
 CREATE TABLE pane_nodes (
     id INTEGER PRIMARY KEY,
@@ -338,6 +365,12 @@ session there:
   the next launch types nothing for it. One that ends well at once ended: it is let go of, not
   a failed try. An agent the person starts in front of that terminal takes the line's place. An agent with no session known, or not installed,
   has "Was open here" with Continue, which types its folder's last session's command.
+- **In the terminal too.** While a line waits with Retry or Continue, its terminal offers the
+  same beside its prompt ("Retry Claude Code", "Continue Claude Code"), drawn over the rows as
+  the line under an ended program is (`Frame.offer`, `term_view/overlay.rs`), and its click is
+  the line's (`Surface::take_offer`, then `Desk::resume_again`). Every change of the resume's
+  stage sets it (`resumes_changed`), so either click takes both away; typing at the prompt
+  hides it until the stage changes again.
 - **Never twice, never off.** A session live in one terminal is not resumed in another, and
   nothing is resumed while the person turned Resume agents off (Settings, Terminal); what is
   skipped so is let go of from the store.
@@ -440,7 +473,7 @@ it opens in that pane's tab (`desk/layout_agent.rs`): a terminal on that side of
 sight and split in as its ledger row is written (`split_in`); a page or a file asked from that
 pane, so it joins the tab's documents. The person's focus and the tab the workspace shows stay as
 they were. Refused, with nothing opened: a pane of another project or in no tab, a document under
-a pane or beside a tab that holds no document, the board (a tab of its own), and a terminal that
+a pane or beside a tab that holds no document, and a terminal that
 would leave a child of a branch under a tenth of it. An agent gets no resize, no equalize and no
 way between panes: those are the person's.
 
@@ -455,8 +488,9 @@ the other end of the connection (`wire/peer.rs`), and the desk finds the termina
 that process descends from (`terminal/lineage.rs`). The agent sets nothing up and the call
 carries nothing new; a call from another terminal app has no terminal here.
 
-A file, a page or a tab of a kind that says so (`About::document`: the chat) is a
-**document**; each ask for such a kind opens a new one. It joins the session it was asked from, in the same change
+A file, a page, the board or a tab of a kind that says so (`About::document`: the chat) is a
+**document**; each ask for a page or such a kind opens a new one (the board is one per project,
+below). It joins the session it was asked from, in the same change
 as the pane's ledger row (`desk/beside.rs`): the terminal's tab holds its documents as a stack
 (`layout/stack.rs`) on the terminal's right, one of them in sight, the terminal on the left. A
 tab of several terminals has one stack for all of them, on the right of them all: a document
@@ -504,17 +538,34 @@ opened from any of its terminals joins it.
 - A session made whole (⇧⌘\) is zoomed on its terminal: it keeps its documents out of sight,
   and ⇧⌘↩, ⇧⌘\ again or the next split brings them back. A session takes more terminals (a new one split beside one of its, or a terminal alone
   in its tab dragged onto it), and its documents stay the tab's one stack; it takes no other
-  pane: a board, or a terminal with documents of its own, dragged onto it stays a tab.
+  pane: a terminal with documents of its own, dragged onto it stays a tab.
 - A document asked from no session (another terminal app's agent, the person with the board
   or nothing in sight, a call whose terminal has closed) joins a session all the same: the one
   its project shows, else its last (`desk/sessions.rs`). Only **a project with no terminal**
   keeps its documents in one tab of their own, a stack as a session's is, and its first
   terminal takes them as they were: a project with a session has no tab of documents that is
   not one.
-- A terminal and the board are tabs of their own, as before: a terminal is a session, and the
-  board is one per project. An agent that opens either from a terminal leaves the window to what
-  it shows. A worker the person ran from the board is known by its terminal
-  (`desk/workers.rs`), and its documents join that session.
+- A terminal is a session, a tab of its own. **The board is a document of a session**, never a
+  row of the side: a pane of the session's centre stack, its key (`b1`) as ever, so an agent's
+  `interact` with `"tab": "b1"` reaches it. A project has one board (its cards, its row, its
+  `.localix/board.json` as before), and its one pane lives in one session at a time. It opens
+  in the session it is asked from, by the rules of the table above: the person's ⇧⌘B (and the
+  empty window's Board, and the Event Center) in the session in sight, or a new work session
+  where the project has none; an agent's `open` of `board`, in its terminal's session. Asked
+  again from another session, the same pane and panel move there (one page, never one per
+  session) and the first session no longer shows it. An agent that opens it leaves the window
+  to what it shows. Closing the board's tab closes the project's board entry as before; the
+  board's cards stay kept.
+- **A card remembers its work session** (`Card.session`: the work tab's id, kept in the board).
+  A card the person adds or runs on the board is of the session the board is shown in; a card
+  an agent adds or takes is of the session its terminal is in (a card keeps the first it was
+  given; one made outside any session has none, as a card of an older board). Shown inside a
+  session, the board filters to that session by itself: a quiet filter button in its bar (This
+  Session Only, pressed while on) is on each time the board comes into a session, and off shows
+  every card. A call's own `tab` is the board, never a card's: a card's tab is `about`.
+- A worker the person ran from the board is known by its terminal (`desk/workers.rs`), and its
+  documents join that session. Its terminal joins the session the board is shown in, out of
+  focus, as an agent's terminal does, never a loose tab.
 - The tabs a run before left are brought to this shape as the app starts: a document split
   beside a terminal is that terminal's first document, on the side it stood, and one alone in
   a tab joins a session of its project (one tab of documents where it has no terminal).

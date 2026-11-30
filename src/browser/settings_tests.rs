@@ -288,3 +288,30 @@ fn a_link_clicked_in_a_terminal_asks_where_it_opens_unless_the_person_chose_one_
     let kept: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).unwrap();
     assert_eq!(kept.open_links, OpenLinks::Ask, "a file from before asks");
 }
+
+#[test]
+fn a_localixd_chosen_is_a_program_given_by_its_full_path() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.localixd, None);
+    settings.change(&json!({"localixd": "/bin/sh"})).unwrap();
+    assert_eq!(settings.localixd.as_deref(), Some("/bin/sh"));
+    assert_eq!(settings.page()["settings"]["localixd"], "/bin/sh");
+    for refused in [
+        json!("bin/sh"),
+        json!("/no/such/localixd"),
+        json!("/bin"),
+        json!(7),
+    ] {
+        assert!(
+            settings.change(&json!({"localixd": refused})).is_err(),
+            "{refused}"
+        );
+    }
+    assert_eq!(
+        settings.localixd.as_deref(),
+        Some("/bin/sh"),
+        "a refusal keeps the choice"
+    );
+    settings.change(&json!({"localixd": null})).unwrap();
+    assert_eq!(settings.localixd, None, "null is the one found again");
+}

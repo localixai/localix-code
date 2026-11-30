@@ -18,7 +18,7 @@ const OK: u8 = 0;
 const FAILED: u8 = 1;
 const UNREACHABLE: u8 = 3;
 
-const HELP: &str = "llxcode: the command of Localix Code, the terminal for you and your coding agents
+const HELP: &str = "llxcode: the command of Localix Code, the native workspace for many coding agents at once
 
 Usage:
   llxcode window '<json>' [--as NAME] [--project DIR]   one call: open, interact, screenshot,

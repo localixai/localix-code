@@ -178,11 +178,14 @@ impl Desk {
             return Ok((kind.name().to_string(), out));
         };
         let dir = super::term::term_dir(call, spec);
+        let split = placed.as_ref().map(|placed| (placed.row, placed.side));
         let facts = Facts {
             title: text(spec, "command").unwrap_or_default(),
             cwd: Some(&dir),
             command: text(spec, "command"),
-            split: placed.as_ref().map(|placed| (placed.row, placed.side)),
+            split,
+            // An agent's terminal from a work session's stays in that session, out of focus.
+            work: split.is_none() && call.from.is_some_and(|from| self.in_work_session(from)),
             ..Facts::default()
         };
         self.own(&key, call, crate::ledger::Kind::Terminal, facts);

@@ -54,6 +54,7 @@ impl Board {
             blocked: None,
             result: None,
             tab: tab.map(String::from),
+            session: None,
             history: vec![Step {
                 at: now(),
                 by: by.to_string(),
@@ -62,5 +63,13 @@ impl Board {
             }],
         });
         Ok(id)
+    }
+
+    /// Card `id` belongs to work session `session` (the tab's id), when it has none yet: a card
+    /// stays in the session it came from.
+    pub fn assign(&mut self, id: &str, session: Option<i64>) {
+        if let (Some(session), Ok(at)) = (session, self.at(id)) {
+            self.cards[at].session.get_or_insert(session);
+        }
     }
 }

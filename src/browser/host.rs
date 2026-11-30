@@ -122,8 +122,8 @@ pub(super) struct Shared {
     pub(super) ledgers: Mutex<HashMap<String, Ledger>>,
     /// Each window's projects' tabs as the layout keeps them (`Cmd::Arranged`), by the window and
     /// the project's key: their order and their splits. Written only as the app tells it: the
-    /// window keeps none of its own.
-    pub(super) arranged: Mutex<HashMap<(i64, String), Arranged>>,
+    /// window keeps none of its own. Shared, so what reads it takes no copy.
+    pub(super) arranged: Mutex<HashMap<(i64, String), Arc<Arranged>>>,
     /// The window in use, by its row in the layout (0: not known yet): the one the person works
     /// in, where what opens with no window named goes.
     pub(super) in_use: std::sync::atomic::AtomicI64,
@@ -313,17 +313,17 @@ impl Shared {
     }
 
     /// Project `group`'s tabs in the window in use, as the layout keeps them.
-    pub(super) fn arranged_of(&self, group: &str) -> Option<Arranged> {
+    pub(super) fn arranged_of(&self, group: &str) -> Option<Arc<Arranged>> {
         let window = self.in_use.load(Ordering::SeqCst);
         (crate::lock(&self.arranged).get(&(window, group.to_string()))).cloned()
     }
 
     /// Every project's tabs in the window in use, by the project's key.
-    pub(super) fn arranged_here(&self) -> HashMap<String, Arranged> {
+    pub(super) fn arranged_here(&self) -> HashMap<String, Arc<Arranged>> {
         let window = self.in_use.load(Ordering::SeqCst);
         (crate::lock(&self.arranged).iter())
             .filter(|((of, _), _)| *of == window)
-            .map(|((_, group), arranged)| (group.clone(), arranged.clone()))
+            .map(|((_, group), arranged)| (group.clone(), Arc::clone(arranged)))
             .collect()
     }
 

@@ -3,7 +3,11 @@
 //! is let go of (a frame a program holds back is not in the core's screen until it lets go, so
 //! nothing of it is drawn before); and what the view tells it:
 //! keys, text, the pointer and the wheel, focus, pastes, the selection and a find, each turned
-//! into the bytes the program asked for and queued, never written while the lock is held.
+//! into the bytes the program asked for and queued, never written while the lock is held. And
+//! what the view offers beside the prompt (an agent's session to go on with), until the person
+//! clicks it or types at the prompt.
+
+use std::sync::Arc;
 
 use super::super::{keys, pty};
 use super::{Session, read};
@@ -14,13 +18,26 @@ use crate::surface::{
 use crate::terminal::Render;
 
 /// What a session keeps for its view: which Option key is Alt, whether a button is held down in
-/// a program that takes the mouse, and whether what lies over the rows (a find's matches)
-/// changed so the next frame draws them all.
+/// a program that takes the mouse, whether what lies over the rows (a find's matches) changed
+/// so the next frame draws them all, and what the view offers beside the prompt.
 #[derive(Debug, Default)]
 pub(super) struct Viewed {
     meta: OptionMeta,
     held: bool,
     redraw: bool,
+    offer: Option<Offer>,
+}
+
+/// Words the view shows beside the prompt, and what a click on them does.
+struct Offer {
+    words: String,
+    take: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl std::fmt::Debug for Offer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Offer").field("words", &self.words).finish()
+    }
 }
 
 impl Session {
@@ -31,11 +48,20 @@ impl Session {
             let mut state = self.shared.lock();
             if read::edits_the_line(&text) {
                 state.screen.marks_mut().typed_in(true);
+                // The person is at the prompt: what the view offered there is not wanted now.
+                state.viewed.offer = None;
             }
             state.screen.core_mut().scroll_to(ScrollTo::Bottom);
         }
         self.attended(&text);
         self.input.queue(bytes);
+    }
+
+    /// The view offers `words` beside the shell's prompt from now on, the person's click on them
+    /// calling `take` once; none: nothing is offered. It goes as the person types at the prompt.
+    pub fn offer(&self, offered: Option<(String, Arc<dyn Fn() + Send + Sync>)>) {
+        self.shared.lock().viewed.offer = offered.map(|(words, take)| Offer { words, take });
+        super::output::changed(&self.shared);
     }
 }
 
@@ -61,14 +87,17 @@ impl Surface for Session {
         let top = render.scroll().offset;
         let found = state.screen.core_mut().found_in_view(top, lines);
         let ended = state.ended.then(|| read::ended_words(state.status));
+        let offer = (state.viewed.offer.as_ref()).map(|offer| offer.words.clone());
         drop(state);
         let drawn = render.finish(into, full);
         if drawn {
             (into.matches, into.current) = found;
         }
-        // The program's end changes nothing the core draws: the frame is new for its line.
-        let told = into.ended != ended;
+        // The program's end, and an offer, change nothing the core draws: the frame is new for
+        // their line.
+        let told = into.ended != ended || into.offer != offer;
         into.ended = ended;
+        into.offer = offer;
         drawn || told
     }
 
@@ -239,6 +268,14 @@ impl Surface for Session {
 
     fn hides_input(&self) -> bool {
         pty::hides_input(&self.control)
+    }
+
+    fn take_offer(&self) {
+        let taken = self.shared.lock().viewed.offer.take();
+        if let Some(offer) = taken {
+            (offer.take)();
+            super::output::changed(&self.shared);
+        }
     }
 }
 

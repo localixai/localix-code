@@ -34,6 +34,7 @@ fn arranged(tree: &Drawn, focused: &str, whole: bool) -> Vec<Arranged> {
             focused: Some(focused.into()),
             docs: vec![],
             whole,
+            named: None,
         }],
     }]
 }

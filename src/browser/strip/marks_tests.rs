@@ -14,6 +14,7 @@ fn listed(marks: Marks) -> String {
         marks,
         of: None,
         work: None,
+        named: None,
     }];
     script(&items, Key::Web(1), Some(true), &none())
 }

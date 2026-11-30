@@ -291,9 +291,25 @@ impl Desk {
         &self,
         call: &Call,
         group: &str,
-        (command, title, before): (&str, &str, &str),
-        (split, work): (
+        parts: (&str, &str, &str),
+        place: (
             Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
+            bool,
+        ),
+    ) -> Result<String, String> {
+        self.terminal_with(call, group, parts, (place.0, place.1, false))
+    }
+
+    /// `terminal_in`; `quiet`, it joins the session of the pane `call` comes from out of focus,
+    /// though the person asked for it (`Facts::quiet`).
+    pub(super) fn terminal_with(
+        &self,
+        call: &Call,
+        group: &str,
+        (command, title, before): (&str, &str, &str),
+        (split, work, quiet): (
+            Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
+            bool,
             bool,
         ),
     ) -> Result<String, String> {
@@ -309,6 +325,7 @@ impl Desk {
             command: Some(command).filter(|command| !command.is_empty()),
             split,
             work,
+            quiet,
             ..Facts::default()
         };
         let key = format!("t{id}");

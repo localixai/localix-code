@@ -43,14 +43,43 @@ pub(super) fn is_work(tab: &Arranging) -> bool {
             .any(|pane| Key::parse(pane).is_some_and(chat))
 }
 
+/// The pane that stands for work session `tab` in the side: its first document (its centre's
+/// stack), else its first pane. One per session, whatever the session holds.
+fn lead(tab: &Arranging) -> Option<&String> {
+    tab.docs.first().or_else(|| tab.all.first())
+}
+
 /// The pane that represents each work session and its durable number.
-pub(super) fn work_rows(arranged: &Arranged) -> impl Iterator<Item = (&str, i64)> {
+pub(super) fn work_rows(arranged: &Arranged) -> impl Iterator<Item = (&str, Work<'_>)> {
     arranged.tabs.iter().filter_map(|tab| {
         Some((
-            tab.docs.first().or_else(|| tab.all.first())?.as_str(),
-            tab.work?,
+            lead(tab)?.as_str(),
+            Work {
+                id: tab.work?,
+                named: tab.named.as_deref(),
+                panes: &tab.all,
+            },
         ))
     })
+}
+
+/// A work session as its row in the side shows it: its number, the name the person gave it,
+/// and every pane it holds, whose states are the session's.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Work<'a> {
+    pub(super) id: i64,
+    pub(super) named: Option<&'a str>,
+    pub(super) panes: &'a [String],
+}
+
+/// Whether the window tells the layout that pane `shown`, which the person brought into sight,
+/// is now the focus of `tab`, the tab that holds it (`told`: the pane it told last and has not
+/// heard back). The layout keeps it, as the tab's focus and the one its stack shows, so the
+/// session shows it again when the person comes back to it.
+pub(super) fn tells_focus(tab: &Arranging, shown: &str, told: Option<&str>) -> bool {
+    tab.all.iter().any(|pane| pane == shown)
+        && tab.focused.as_deref() != Some(shown)
+        && told != Some(shown)
 }
 
 /// An outer tab restores its last focused pane instead of selecting its representative.
@@ -69,7 +98,16 @@ pub(super) fn work_focus(tabs: &[Arranging], key: Key) -> Key {
 /// the pane drawn.
 pub(super) fn led(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, String> {
     let mut led = HashMap::new();
-    for tab in arranged.tabs.iter().filter(|tab| !tab.docs.is_empty()) {
+    // A work session is one row, whatever it holds: a terminal alone, terminals side by side.
+    for tab in arranged.tabs.iter().filter(|tab| tab.work.is_some()) {
+        if let Some(lead) = lead(tab) {
+            for pane in tab.all.iter().filter(|pane| *pane != lead) {
+                led.insert(pane.clone(), lead.clone());
+            }
+        }
+    }
+    let others = arranged.tabs.iter().filter(|tab| tab.work.is_none());
+    for tab in others.clone().filter(|tab| !tab.docs.is_empty()) {
         if is_work(tab) {
             if let Some(lead) = tab.docs.first() {
                 for pane in tab.all.iter().filter(|pane| *pane != lead) {
@@ -95,7 +133,7 @@ pub(super) fn led(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, S
         }
     }
     // A tab zoomed is one row too, by the pane drawn over it.
-    for tab in arranged.tabs.iter().filter(|tab| tab.docs.is_empty()) {
+    for tab in others.filter(|tab| tab.docs.is_empty()) {
         let drawn = super::split::drawn(tab);
         let [lead] = drawn.as_slice() else {
             continue;
@@ -109,9 +147,8 @@ pub(super) fn led(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, S
 
 /// The panes of `arranged` whose tab is zoomed (one pane drawn over a tab of several), each
 /// with how many panes in sight the zoom puts by: the pane drawn, and the one that stands for
-/// the tab in the side.
-pub(super) fn zoomed(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, usize> {
-    let led = led(arranged, shown);
+/// the tab in the side (`led`, as `led` gave it for `arranged`: worked out once per drawing).
+pub(super) fn zoomed(arranged: &Arranged, led: &HashMap<String, String>) -> HashMap<String, usize> {
     let mut zoomed = HashMap::new();
     for tab in arranged.tabs.iter().filter(|tab| tab.whole) {
         let Some(hidden) = tab.tree.visible().len().checked_sub(1).filter(|n| *n > 0) else {
@@ -125,9 +162,9 @@ pub(super) fn zoomed(arranged: &Arranged, shown: Option<&str>) -> HashMap<String
     zoomed
 }
 
-/// Whether tab `key` is a document: a file or a page, which a session holds.
+/// Whether tab `key` is a document: a file, a page or the project's board, which a session holds.
 fn document(key: Key) -> bool {
-    matches!(key.kind(), "web" | "file")
+    matches!(key.kind(), "web" | "file" | "board")
 }
 
 /// The tab that stands in the side for document `key` while the layout `arranged`, its

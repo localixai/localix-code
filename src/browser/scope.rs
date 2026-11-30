@@ -55,13 +55,20 @@ impl Scope {
     }
 
     /// The person goes to `project`, whose tabs are `open` (in order): the tab to show, its
-    /// last one while it is open, else its first; none when it has none, and then the window
-    /// shows no tab.
-    pub(super) fn go(&mut self, project: &str, open: &[String]) -> Option<String> {
+    /// last one while it is open, else the pane its layout `kept` in focus (a project not shown
+    /// since the app opened), else its first; none when it has none, and then the window shows
+    /// no tab.
+    pub(super) fn go(
+        &mut self,
+        project: &str,
+        open: &[String],
+        kept: Option<&str>,
+    ) -> Option<String> {
         project.clone_into(&mut self.shown);
         self.marked.remove(project);
         let last = self.last.get(project).filter(|key| open.contains(key));
-        last.or_else(|| open.first()).cloned()
+        let kept = kept.and_then(|kept| open.iter().find(|key| *key == kept));
+        last.or(kept).or_else(|| open.first()).cloned()
     }
 
     /// The next tab the app opens is of `project`; `aside`, it opens beside one in sight and

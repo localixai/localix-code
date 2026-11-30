@@ -10,6 +10,7 @@ use super::*;
 use crate::desk::restore::agent_resume::tests::{ID, kept, number, shell_vars, soon, stand_in};
 use crate::desk::tests::{caller, desk_on};
 use crate::ledger::AgentSession;
+use crate::surface::Surface;
 use crate::testing::Scratch;
 
 /// A desk opened again on `store`, with `agent` left in its one terminal, the stand-in ending
@@ -157,5 +158,43 @@ fn a_resume_waiting_for_the_person_goes_when_an_agent_comes_in_front_of_its_term
     soon(|| session.text(), |text| text.contains("ready"));
     session.type_in("\n", &[]).unwrap();
     assert_eq!(soon(|| kept(&desk, &key), Option::is_none), None);
+    desk.shutdown();
+}
+
+/// What terminal `session`'s view offers beside its prompt now.
+fn offer_of(session: &crate::terminal::Session) -> Option<String> {
+    let mut frame = crate::surface::Frame::default();
+    session.frame(&mut frame, true);
+    frame.offer
+}
+
+#[test]
+fn a_resume_waiting_for_the_person_is_offered_in_its_terminal_until_either_click_takes_it() {
+    let Some((desk, key, _store, _scratch)) = reopened(&claude(Some(ID), 2), Some(1), &[]) else {
+        return;
+    };
+    assert_eq!(stage_of(&desk, &key), Some(Stage::Failed));
+    let session = desk.session(number(&key)).unwrap();
+    let offered = soon(|| offer_of(&session), Option::is_some).unwrap_or_default();
+    assert!(
+        offered.starts_with("Retry ") && offered.contains("Claude"),
+        "{offered}"
+    );
+    assert!(session.wait_prompt(Duration::from_secs(10)));
+    let before = typed_count(&session.text());
+    // A click on it: the resume typed once more, and nothing offered while it goes on.
+    session.take_offer();
+    assert_eq!(offer_of(&session), None);
+    let text = soon(|| session.text(), |text| typed_count(text) > before);
+    assert_eq!(typed_count(&text), before + 1, "{text}");
+    // It failed again: offered again, and the Event Center's Retry takes it away too.
+    let failed = soon(
+        || stage_of(&desk, &key),
+        |stage| *stage == Some(Stage::Failed),
+    );
+    assert_eq!(failed, Some(Stage::Failed));
+    assert!(soon(|| offer_of(&session), Option::is_some).is_some());
+    desk.resume_again(&key);
+    assert_eq!(offer_of(&session), None);
     desk.shutdown();
 }

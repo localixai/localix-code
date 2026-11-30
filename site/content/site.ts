@@ -5,11 +5,11 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Terminal sessions that belong to a project and come back as you left them. Claude Code, Codex or any CLI agent runs in them, with your browser and board.';
+  'Work sessions across all your projects: a chat with Claude Code, Codex or any ACP agent, its terminals, files, pages and board, kept together and apart from the rest. Switch between them in a keystroke; each comes back as you left it.';
 
 const site: SiteConfig = {
   name: 'Localix Code',
-  title: 'Localix Code: the terminal for you and your coding agents',
+  title: 'Localix Code: the native workspace for many coding agents at once',
   description: DESCRIPTION,
   url: 'https://code.localix.ai',
   github: GITHUB,
@@ -30,7 +30,7 @@ const site: SiteConfig = {
     path: '/og.jpg',
     width: 2400,
     height: 1260,
-    alt: 'Localix Code, the terminal for you and your coding agents: the app’s window on a project, with Claude Code in a terminal and the page it works on beside it',
+    alt: 'Localix Code, the native workspace for many coding agents at once: the app’s window on a project, with Claude Code in a terminal and the page it works on beside it',
   },
   bar: {
     links: [

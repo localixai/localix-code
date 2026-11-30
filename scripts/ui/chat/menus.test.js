@@ -1,7 +1,7 @@
 //! The model's menu and the chats' menu as the window's menus show them: what is in them, in
 //! which order, what is checked or off, and what a pick asks of the chat.
 import { expect, test } from 'bun:test'
-import { modelMenu } from './model-menu'
+import { modelMenu, movingTo } from './model-menu'
 import { historyMenu } from './history'
 
 const claude = { group: 'claude', name: 'Claude Code', options: [
@@ -70,6 +70,29 @@ test('an agent localixd cannot run now is off, and nothing is picked while a cha
   const { entries } = menu({ configuring: true })
   const leaves = (list) => list.flatMap((e) => e.items ? leaves(e.items) : e.run ? [e] : [])
   expect(leaves(entries).every((e) => e.off)).toBe(true)
+})
+
+test('while the chat moves to another agent, the menu says so and checks the agent picked', () => {
+  const { entries } = menu({ configuring: true, pending: { configId: 'model', value: 'gemini' } })
+  expect(entries[0]).toEqual({ head: 'Switching to Gemini…' })
+  expect(entries.filter((e) => e.marked).map((e) => e.label)).toEqual(['Gemini'])
+  const leaves = (list) => list.flatMap((e) => e.items ? leaves(e.items) : e.run ? [e] : [])
+  expect(leaves(entries).every((e) => e.off)).toBe(true)
+  // A model of the same agent, or a setting, on its way: checked at once, and no head.
+  const same = menu({ configuring: true, pending: { configId: 'model', value: 'sonnet' } }).entries
+  expect(same[0].head).toBeUndefined()
+  expect(same.find((e) => e.label === 'Claude Code').items.filter((e) => e.marked).map((e) => e.label))
+    .toEqual(['Sonnet 5.5'])
+  const fastOn = menu({ configuring: true, pending: { configId: 'fast', value: true } }).entries
+  expect(fastOn.find((e) => e.label === 'Fast Mode').marked).toBe(true)
+})
+
+test('the agent a pick moves the chat to, by name; none for a pick within the agent in use', () => {
+  const options = [model, effort]
+  expect(movingTo(options, 'model', 'gemini')).toBe('Gemini')
+  expect(movingTo(options, 'model', 'gpt')).toBe('Codex')
+  expect(movingTo(options, 'model', 'sonnet')).toBeNull()
+  expect(movingTo(options, 'effort', 'low')).toBeNull()
 })
 
 test('an agent that offers no model has its settings alone; models with no agent are one submenu', () => {

@@ -41,6 +41,16 @@ impl Desk {
             };
             let before = kept.board.clone();
             let mut changed = false;
+            // What the person adds or runs belongs to the session the board is shown in.
+            let action = action.map(|mut action| {
+                if let Some(fields) = action.as_object_mut() {
+                    fields.remove("work_session");
+                    if let Some((id, _)) = self.board_session(&kept.key) {
+                        fields.insert("work_session".into(), Value::from(id));
+                    }
+                }
+                action
+            });
             // A card run by an agent: the board takes it as its worker's, then its terminal starts.
             let prepared = action.and_then(|action| {
                 super::board_run::prepared(action, &kept.key, crate::browser::agent_started_on)
@@ -72,7 +82,7 @@ impl Desk {
                 }
                 Err(why) => Some(board::refused(&why)),
             };
-            let frame = kept.frame();
+            let frame = self.frame_of(kept);
             kept.panel.clone().map(|panel| (panel, frame, refused))
         };
         if let (Some(run), Some(desk)) = (started, self.me.upgrade()) {

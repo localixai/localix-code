@@ -95,3 +95,20 @@ pub(super) fn shape(
     }
     Ok(true)
 }
+
+/// Every tab of workspace `workspace` still not a work session made one, as each new pane is
+/// now, its panes where they were: a terminal with its documents beside it, the person's splits.
+/// So the side lists sessions alone, and no tab a run before kept is out of reach. Whether any
+/// was.
+pub(super) fn into_work(write: &Write<'_, '_>, workspace: WorkspaceId) -> Result<bool, String> {
+    let tx = write.tx();
+    let mut changed = false;
+    for tab in layout::tabs(tx, workspace)?
+        .into_iter()
+        .filter(|tab| !tab.work)
+    {
+        layout::mark_work(tx, tab.id)?;
+        changed = true;
+    }
+    Ok(changed)
+}

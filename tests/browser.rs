@@ -964,6 +964,15 @@ fn tabs(driver: &WebviewDriver, origin: &str) {
     // in 600 ms); one that was throttled draws none.
     let after = drawn(driver);
     assert!(after > before + 2, "{before} then {after}");
+    // And it is the same page: what its script holds is still there, nothing loaded it again.
+    driver.evaluate("window.kept_across = 'yes'").unwrap();
+    driver.switch_tab(2).unwrap();
+    driver.switch_tab(1).unwrap();
+    assert_eq!(
+        driver.evaluate("String(window.kept_across)").unwrap(),
+        "yes",
+        "the page was loaded again"
+    );
 
     // A driver pinned to a tab acts there, whatever is shown: two tabs' scripts run at once.
     let (one, two) = (driver.on(1), driver.on(2));

@@ -113,7 +113,7 @@ pub(super) struct Deck {
     stacks: std::sync::Mutex<Vec<Vec<Key>>>,
     /// Each tab of the window's projects, as the layout was last drawn: the shown pane's tab is
     /// drawn from it (deck_panes.rs).
-    tabs: std::sync::Mutex<Vec<super::Arranging>>,
+    tabs: std::sync::Mutex<Vec<Arc<super::Arranged>>>,
     /// What of the shown tab's tree waits for the layout (split.rs).
     pub(super) split: super::split::Split,
     /// The panes the person used, the latest first: a way to a pane ties to the one used last,

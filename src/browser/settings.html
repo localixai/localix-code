@@ -84,6 +84,12 @@ button:disabled,select:disabled{opacity:.4;cursor:default;pointer-events:none}
 /* The app's update: what it says turns red when it failed; a download draws a hairline that
    fills, under its row. */
 #u-says.failed{color:-apple-system-red}
+/* localixd: its path in the code font, a line that failed in red; an agent's row sits under the
+   Agents row, its name in the body's weight. */
+#localixd .path{font:11px/14px var(--mono,ui-monospace,Menlo,monospace);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#localixd small.failed{color:-apple-system-red}
+#localixd .row.sub{min-height:36px;padding-left:28px}
+#localixd .row.sub .l b{font-weight:400}
 #u-bar{height:2px;background:var(--ov-2)}
 #u-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width var(--t-move) var(--ease)}
 /* A notice of what happened: at the top, away from the window's bottom edge; it fades in and out
@@ -378,6 +384,8 @@ function drawKeys() {
 // The app's update (updates.rs `row`): the build that runs, how far an update is, and the one
 // act it takes now. The answer to a click comes as U again.
 function U(row) { preferences.update(row); }
+// localixd as the host found it, and its agents (localixd_settings.rs `section`).
+function D(daemon) { preferences.daemon(daemon); }
 function T(text, error) {
   const toast = document.getElementById("err");
   toast.textContent = text;

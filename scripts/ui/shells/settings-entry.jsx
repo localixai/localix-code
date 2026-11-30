@@ -6,8 +6,8 @@ import { Preferences } from './preferences'
 
 export function mountPreferences(node, post) {
   const root = createRoot(node)
-  let frame, update
-  const paint = () => flushSync(() => root.render(<Preferences frame={frame} update={update}
+  let frame, update, daemon
+  const paint = () => flushSync(() => root.render(<Preferences frame={frame} update={update} daemon={daemon}
     reduced={document.documentElement.hasAttribute('data-reduced')} post={post} change={(key, value) => {
       if (!frame || frame.settings[key] === value) return
       frame = { ...frame, settings: { ...frame.settings, [key]: value } }
@@ -18,6 +18,7 @@ export function mountPreferences(node, post) {
   return {
     settings(next) { frame = next; paint() },
     update(next) { update = next; paint() },
+    daemon(next) { daemon = next; paint() },
     paint,
   }
 }

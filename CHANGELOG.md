@@ -1,5 +1,89 @@
 # Changelog
 
+## Unreleased
+
+## 0.3.0
+
+- Keep the chat's status line (an agent that could not start, localixd being installed) on one
+  line that scrolls sideways instead of wrapping, so its Retry stays in its place.
+- Show the project's branch and its uncommitted changes as two quiet pills over the chat's
+  composer: the branch opens a menu to switch branches or start one, the changes (their count
+  and the lines added and removed) open the side's Git view.
+- Put the Git view's message field and Commit button on one row, the button at the field's end,
+  so the view starts a row higher; the branch it commits on is the band's, right above.
+- Drop the hairline under the side's first row (the sessions' search, the project's folder, the
+  branch) and under the chat's corner (New Conversation, History): the list, the tree and the
+  conversation start on the same ground under them, which reads quieter.
+- Keep the side's tree of files where it was scrolled, and its pick, when a click opens a file
+  and the window says for a moment that it shows no tree, when the Files view is hidden and shown
+  again, and per project when the person goes to another project and back; before, it was thrown
+  back to its top now and then.
+- Keep what you left in each work session: coming back shows the document or terminal you had in
+  sight there, in a session without a chat too, and an agent's document opened there meanwhile
+  waits behind it; a project you go back to shows the tab its layout kept, after a restart too.
+  Switching takes no copy of the window's layout any more (4 copies, 190 µs a switch on a busy
+  window, before).
+
+- Describe Localix Code as what it is now, the native workspace for many coding agents at once:
+  work sessions across projects, each a chat with an agent beside its terminals, files, pages and
+  board, switched in a keystroke. The README, the site, the package and `llxcode --help` say so.
+- Offer an agent that did not go on after the app opened again in its own terminal: dim words
+  beside the prompt ("Retry Claude Code", "Continue Claude Code"), a hand under the pointer,
+  that a click takes as the Event Center's Retry or Continue would; they go as you type at the
+  prompt, and a click on either takes both away.
+- Show the repositories of a project folder that holds several (up to three folders down, past
+  `node_modules`, `target` and hidden folders) in the Git view one at a time: the band names the
+  one shown and its menu lists each with its branch and changed files. It shows the one picked
+  (kept per project), else the one the session's terminal is in, else the first with changes,
+  and the list follows a repository cloned, made or removed. A nested repository is no longer an
+  untracked folder of the one around it, its Git's work no longer wakes that one, and a diff tab
+  reads a file in the repository that holds it.
+
+- Show the board inside the work session it is opened from, as a pane of its centre stack, not
+  as a tab of the side's list: the side lists work sessions only. The project still has one board
+  (its cards and `.localix/board.json` are as before); opening it from another session moves it
+  there. ⇧⌘B with no session starts a new work session for it, and a card run from the board
+  starts its worker in the board's session, out of focus.
+- Make every tab a work session, so the side lists work sessions and nothing else. An agent
+  started from the window (the empty window's marks, a session continued from the Event Center),
+  a tab of a kind such as the Store, and a file the person opens join the session in sight, or
+  start one where none is. What an agent outside the window opens goes into a session of its
+  own, never into the one you look at, and a pane taken out of a split is a session of its own.
+  The tabs a run before left (a terminal with its documents, documents alone) become work
+  sessions as the app starts, laid out as they were. A document joining a session keeps the
+  terminals you put side by side as they are, and its documents close with its last terminal
+  only where it has no chat.
+- Open Settings in the work session you are in, as a document of its centre stack (its values
+  stay the whole app's); opened from another session, it moves there.
+- Work out the side's rows once per drawing and copy the layout once per update, so switching
+  between work sessions does less work per click.
+- Give each card the work session it belongs to, and filter the board to the session it is shown
+  in: a filter button in its bar (This Session Only) is on each time the board comes into a
+  session, and off shows every card. A card the person adds, or an agent adds or takes from a
+  terminal of a session, is of that session.
+- Fix every card an agent added being told it was about tab `b1` (the call's own tab): a card's
+  tab is now `about`.
+- Show a chat's agents getting ready instead of "No agent could start": localixd sets up the
+  ACP adapter of each agent on your `PATH` by itself (`_ai.localix/harnesses/preparing`), and the
+  chat shows the step it is on ("Installing Codex 2.12.1 (2 of 3).") over a thin line in the text's
+  colour, then starts by itself once an agent is ready (`harnesses/changed`). A step that failed
+  is said once with Try Again, which asks localixd to check its agents again. A chat already
+  under way is never interrupted by an agent being upgraded.
+- Add a localixd section to Settings: the copy the chats use, its version, where it is from and
+  its path (Show in Finder, Restart localixd), a program of your own chosen instead (Choose…,
+  and back to the one found), and the agents localixd can run on this machine, each with what it
+  needs when it cannot (Check Again).
+- Add Chat to the title bar's Create menu: it reaches the session's chat, or starts its first,
+  as ⇧⌘K does.
+- Keep a terminal an agent opens from a work session's terminal in that session, out of focus,
+  instead of a session of its own.
+- Add "+" beside the sessions' search: a new work session, as ⌥⌘N. Name a work session by
+  double-clicking its name in the list (Return keeps it, Escape puts it back, no words names it by
+  its number again); the name is kept with the layout. A session's second line says what waits in
+  any of its panes, else its agent and whether any pane is at work.
+- Make the Event Center's buttons quiet push buttons whatever the event: Continue, Retry and
+  Accept are no longer filled with the accent, and Clear All is in the text's colour.
+
 ## 0.2.0
 
 - Rename the app from Localix Terminal to Localix Code: the app is `Localix Code.app` (bundle

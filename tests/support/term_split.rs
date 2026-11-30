@@ -35,6 +35,7 @@ pub(crate) fn arranged_in(
             focused: Some(focused.into()),
             docs: vec![],
             whole,
+            named: None,
         }],
     }]
 }

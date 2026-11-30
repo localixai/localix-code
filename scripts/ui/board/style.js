@@ -154,6 +154,7 @@ button.pill:active{background:var(--ov-3)}
 .btn.go:active,.btn.danger:active{filter:brightness(.93)}
 .btn.go{background:var(--accent);color:var(--on-acc);box-shadow:none}
 .btn.plain{background:transparent;box-shadow:none;color:var(--ink-2)}
+.btn.plain[aria-pressed=true]{background:var(--ov-2);color:var(--fg)}
 .btn.plain:hover{background:var(--ov-2);color:var(--fg)}
 .btn.plain:active{background:var(--ov-3)}
 .btn.danger{background:var(--red);color:#fff;box-shadow:none;animation:pop var(--t-out) var(--ease)}

@@ -16,10 +16,10 @@ impl Deck {
     }
 
     /// The tabs as `listing` gives them, in the order of the layout `arranged`.
-    fn listed(
+    pub(in super::super) fn listed(
         &self,
         shared: &Shared,
-        arranged: &std::collections::HashMap<String, super::super::Arranged>,
+        arranged: &std::collections::HashMap<String, std::sync::Arc<super::super::Arranged>>,
     ) -> Vec<WindowTab> {
         let groups = crate::lock(&shared.groups).clone();
         let group = |key: Key| groups.get(&key.name()).cloned().unwrap_or_default();
@@ -200,35 +200,52 @@ impl Deck {
     /// over it), from the moment it opens.
     fn items(
         listed: Vec<WindowTab>,
-        arranged: &std::collections::HashMap<String, super::super::Arranged>,
+        arranged: &std::collections::HashMap<String, std::sync::Arc<super::super::Arranged>>,
         shown: Option<&str>,
         shared: &Shared,
     ) -> Vec<Item> {
         let mut waits = alerts::waits(&alerts::read(&crate::lock(&shared.center)));
         let working = crate::lock(&shared.working).clone();
-        let mut led: std::collections::HashMap<String, String> = (arranged.values())
-            .flat_map(|arranged| session::led(arranged, shown))
+        // Who stands for whom, worked out once per project: the zoom marks read it too.
+        let (led, zoomed): (Vec<_>, Vec<_>) = (arranged.values())
+            .map(|arranged| {
+                let of = session::led(arranged.as_ref(), shown);
+                let zoomed = session::zoomed(arranged, &of);
+                (of, zoomed)
+            })
+            .unzip();
+        let mut led: std::collections::HashMap<String, String> =
+            led.into_iter().flatten().collect();
+        let zoomed: std::collections::HashMap<String, usize> =
+            zoomed.into_iter().flatten().collect();
+        let work: std::collections::HashMap<&str, session::Work<'_>> = arranged
+            .values()
+            .flat_map(|one| session::work_rows(one))
             .collect();
-        let zoomed: std::collections::HashMap<String, usize> = (arranged.values())
-            .flat_map(|arranged| session::zoomed(arranged, shown))
-            .collect();
-        let work: std::collections::HashMap<&str, i64> =
-            arranged.values().flat_map(session::work_rows).collect();
         (listed.into_iter())
             .filter_map(|tab| {
                 // A document just opened is in no tab of the layout yet: it is no row meanwhile.
-                let of = led
-                    .remove(&tab.id)
-                    .or_else(|| session::stands_for(arranged.get(&tab.group), &tab.id, shown));
+                let of = led.remove(&tab.id).or_else(|| {
+                    session::stands_for(arranged.get(&tab.group).map(AsRef::as_ref), &tab.id, shown)
+                });
+                // A work session's row says what waits in any of its panes, and what any is
+                // at work on: its own first.
+                let session = work.get(tab.id.as_str()).copied();
+                let others = session.map_or(&[][..], |session| session.panes);
+                let waiting = (waits.remove(&tab.id))
+                    .or_else(|| others.iter().find_map(|pane| waits.remove(pane)));
+                let busy = (working.get(&tab.id).copied())
+                    .or_else(|| others.iter().find_map(|pane| working.get(pane).copied()));
                 Some(Item {
                     key: Key::parse(&tab.id)?,
-                    work: work.get(tab.id.as_str()).copied(),
+                    work: session.map(|session| session.id),
+                    named: session.and_then(|session| session.named.map(str::to_string)),
                     title: tab.title,
                     detail: tab.detail,
                     agent: shared.offers.agent(&tab.id),
                     marks: strip::Marks {
-                        waits: waits.remove(&tab.id),
-                        working: working.get(&tab.id).copied(),
+                        waits: waiting,
+                        working: busy,
                         zoomed: zoomed.get(&tab.id).copied(),
                     },
                     of,

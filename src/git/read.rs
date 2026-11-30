@@ -41,7 +41,11 @@ pub(super) fn snapshot(root: &Path, picture: Picture, seq: u64) -> Snapshot {
         ".",
     ]);
     let porcelain = match said {
-        Ok(ran) if ran.ok => status::parse(&ran.out, &prefix),
+        Ok(ran) if ran.ok => {
+            let mut read = status::parse(&ran.out, &prefix);
+            super::census::not_repos(root, &mut read.groups.changes);
+            read
+        }
         Ok(ran) => {
             snap.state.error = Some(super::failure::failure("Status", &ran.err));
             return snap;

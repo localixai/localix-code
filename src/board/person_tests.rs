@@ -247,3 +247,26 @@ fn the_person_runs_a_waiting_card_by_a_worker_of_its_own_past_the_limit() {
             .is_err()
     );
 }
+
+#[test]
+fn a_card_the_person_adds_in_a_session_belongs_to_it() {
+    let mut board = Board::default();
+    board
+        .person(&json!({"op": "add", "title": "in a session", "work_session": 4}))
+        .unwrap();
+    board
+        .person(&json!({"op": "add", "title": "outside any"}))
+        .unwrap();
+    assert_eq!(board.card("c1").unwrap().session, Some(4));
+    assert_eq!(board.card("c2").unwrap().session, None);
+}
+
+#[test]
+fn a_card_run_from_a_session_without_one_takes_it() {
+    let mut board = Board::default();
+    board.add("one", "", None, "agent").unwrap();
+    board
+        .person(&json!({"op": "run", "card": "c1", "who": "codex-c1", "work_session": 3}))
+        .unwrap();
+    assert_eq!(board.card("c1").unwrap().session, Some(3));
+}

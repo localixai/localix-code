@@ -24,7 +24,8 @@ project ─┬─ pane (web | terminal | board)  open, or closed (the history); 
          │    │                             window's workspace of the project (docs/windows.md)
          │    ├─ visits (web: each page it showed)
          │    └─ screen (terminal: its last screen, restored above a new prompt)
-         ├─ board                           one per project
+         ├─ board                           one per project; shown as a pane of one work session
+         │                                  at a time, its cards each of a session (`session`)
          ├─ events                          the Event Center's journal
          └─ agents                          who works in its tabs (live, in memory)
 ```

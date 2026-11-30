@@ -174,7 +174,7 @@ impl TermView {
         let layers = &mut state.layers;
         let size = (bounds.size.width, bounds.size.height);
         let bar = painter.scrollbar(frame, size, state.bar_pointed || state.bar_held.is_some());
-        let ended = painter.ended(frame);
+        let note = painter.note(frame);
         let blinks = overlay::blinks(
             frame,
             state.active,
@@ -187,7 +187,7 @@ impl TermView {
             }
             layers.cursor(painter.cursor(frame).filter(|_| marked.is_none()), blinks);
             layers.marked(marked);
-            layers.ended(ended);
+            layers.note(note);
             layers.scrollbar(bar);
         });
         state.drawn += 1;

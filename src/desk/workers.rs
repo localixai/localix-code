@@ -25,7 +25,21 @@ impl Desk {
         title: &str,
         who: &str,
     ) -> Result<String, String> {
-        let key = self.terminal_of_person(call, group, command, title, "")?;
+        // Run from a board shown in a work session, the worker joins that session, out of focus:
+        // the person stays on the board and is never given a loose tab.
+        let board = (crate::lock(&self.boards).get(&call.project.id)).map(|kept| kept.key.clone());
+        let session = board.filter(|key| self.in_work_session(key));
+        let key = match session.as_deref() {
+            Some(board) => {
+                let call = Call {
+                    from: Some(board),
+                    ..*call
+                };
+                let parts = (command, title, "");
+                self.terminal_with(&call, group, parts, (None, true, true))?
+            }
+            None => self.terminal_of_person(call, group, command, title, "")?,
+        };
         let worker = Worker {
             project: call.project.id,
             who: who.to_string(),

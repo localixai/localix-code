@@ -1,4 +1,5 @@
-//! The Git view's branch row: the branch and its menu, the sync or Publish button, and More.
+//! The Git view's branch row: the repository picked (when the project holds several), the branch
+//! and its menu, the sync or Publish button, and More.
 import React from 'react'
 import { Glyph } from './git-glyphs'
 import type { State } from './git-model'
@@ -19,9 +20,10 @@ export function syncing(state: State): { op: Op; name: string } {
   return { op: { op: 'fetch' }, name: 'Fetch' }
 }
 
-export function BranchRow({ state, busy, does, list, setList, refresh, amend }: {
+export function BranchRow({ state, busy, does, list, setList, refresh, amend, picker }: {
   state: State; busy: string | null; does: (op: Op) => void; list: boolean
   setList: (list: boolean) => void; refresh: () => void; amend: () => void
+  picker?: React.ReactNode
 }) {
   const name = state.detached ? `Detached at ${state.head ?? ''}` : state.branch ?? 'No Branch'
   const doing = state.operation ? DOING[state.operation] : null
@@ -51,7 +53,8 @@ export function BranchRow({ state, busy, does, list, setList, refresh, amend }: 
   }
   const sync = state.upstream ? syncing(state) : null
   const moving = !!busy && NETWORK.has(busy)
-  return <div className="git-branch-row side-band pane-seam">
+  return <div className="git-branch-row side-band">
+    {picker}
     <button type="button" className="btn plain git-branch" aria-haspopup="menu" disabled={off}
       title={doing ? `${name}, ${doing.toLowerCase()}` : name} onClick={branches}>
       <Glyph name="branch" />

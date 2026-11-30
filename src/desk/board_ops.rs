@@ -19,10 +19,12 @@ pub(super) fn worker_op(
         text(args, "card").ok_or_else(|| format!("`card` is needed for `{op}`: an id such as c3"))
     };
     let note = text(args, "note");
+    // The work session the caller works in, which the desk puts into the call as `work_session`.
+    let session = args.get("work_session").and_then(Value::as_i64);
     match op {
         "look" | "show" => Ok(String::new()),
         "card" => board.card_text(card()?, board::now()),
-        "add" => add(board, args, worker),
+        "add" => add(board, args, worker, session),
         "take" => {
             // A card already the worker's in Doing is said so: the person may have moved it there.
             let had = text(args, "card")
@@ -31,6 +33,7 @@ pub(super) fn worker_op(
                     card.column == board::Column::Doing && card.who.as_deref() == worker.0
                 });
             let id = board.take(text(args, "card"), worker)?;
+            board.assign(&id, session);
             let whole = board.card_text(&id, board::now())?;
             let said = if had {
                 let by = (board.card(&id).ok())
@@ -96,9 +99,16 @@ pub(super) fn worker_op(
     }
 }
 
-/// One card (`title`, `note`, `tab`) or several (`cards`, each with its `title` and `note`).
-fn add(board: &mut Board, args: &Value, worker: Worker) -> Result<String, String> {
-    let (tab, by) = (text(args, "tab"), worker.name());
+/// One card (`title`, `note`, `about`) or several (`cards`, each with its `title`, `note` and
+/// `about`), all of the caller's work session. `about` is a tab of the window the card is about;
+/// the call's own `tab` is the board and is never a card's.
+fn add(
+    board: &mut Board,
+    args: &Value,
+    worker: Worker,
+    session: Option<i64>,
+) -> Result<String, String> {
+    let (tab, by) = (text(args, "about"), worker.name());
     // Todo, or Backlog for an idea the person may take up later.
     let column = match text(args, "to") {
         Some(name) => board::Column::parse(name).ok_or("`to` is todo or backlog")?,
@@ -112,13 +122,16 @@ fn add(board: &mut Board, args: &Value, worker: Worker) -> Result<String, String
                 column,
                 title,
                 text(card, "note").unwrap_or(""),
-                text(card, "tab").or(tab),
+                text(card, "about").or(tab),
                 &by,
             )?);
         }
     }
     if let Some(title) = text(args, "title") {
         added.push(board.add_to(column, title, text(args, "note").unwrap_or(""), tab, &by)?);
+    }
+    for id in &added {
+        board.assign(id, session);
     }
     if added.is_empty() {
         return Err("`title` (one card) or `cards` (several) is needed for `add`".into());

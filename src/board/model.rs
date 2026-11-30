@@ -89,6 +89,10 @@ pub struct Card {
     /// A tab of the window it is about (`w1`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab: Option<String>,
+    /// The work session it belongs to: that tab's id. A board shown inside a session lists the
+    /// cards of that session; a card of an older board, or one made outside any session, has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<i64>,
     #[serde(default)]
     pub history: Vec<Step>,
 }

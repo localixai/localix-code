@@ -8,6 +8,21 @@ use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use super::{Share, Tab, TabId, Tree, WorkspaceId, failed};
 use crate::ledger::Row as PaneId;
 
+/// The open tab pane `pane` is in, if one is.
+///
+/// # Errors
+/// The store refused it.
+pub fn tab_of(db: &Connection, pane: PaneId) -> Result<Option<TabId>, String> {
+    db.query_row(
+        "SELECT tabs.id FROM pane_nodes JOIN tabs ON tabs.id = pane_nodes.tab
+         WHERE pane_nodes.pane = ?1 AND tabs.closed IS NULL",
+        [pane],
+        |row| row.get(0),
+    )
+    .optional()
+    .map_err(|why| failed(&why))
+}
+
 /// Tab `id`'s panes are `tree` now, `focused` in focus.
 ///
 /// # Errors
@@ -165,15 +180,32 @@ fn tree_of(nodes: &[Node], node: &Node) -> Option<Tree> {
 /// # Errors
 /// The store refused it.
 pub fn tab(db: &Connection, id: TabId) -> Result<Option<Tab>, String> {
-    let row: Option<(WorkspaceId, usize, bool, bool)> = db
+    type Row = (
+        WorkspaceId,
+        usize,
+        bool,
+        bool,
+        Option<String>,
+        Option<PaneId>,
+    );
+    let row: Option<Row> = db
         .query_row(
-            "SELECT workspace, place, whole, work FROM tabs WHERE id = ?1",
+            "SELECT workspace, place, whole, work, title, picked FROM tabs WHERE id = ?1",
             [id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                ))
+            },
         )
         .optional()
         .map_err(|why| failed(&why))?;
-    let Some((workspace, place, whole, work)) = row else {
+    let Some((workspace, place, whole, work, title, picked)) = row else {
         return Ok(None);
     };
     let nodes = db
@@ -194,6 +226,8 @@ pub fn tab(db: &Connection, id: TabId) -> Result<Option<Tab>, String> {
         focused,
         whole,
         work,
+        title,
+        picked,
     }))
 }
 
@@ -205,6 +239,32 @@ pub fn set_whole(tx: &Transaction<'_>, id: TabId, whole: bool) -> Result<(), Str
     tx.execute(
         "UPDATE tabs SET whole = ?2 WHERE id = ?1",
         params![id, whole],
+    )
+    .map(drop)
+    .map_err(|why| failed(&why))
+}
+
+/// The person brought pane `pane` into sight in tab `id`: what it shows when they come back.
+///
+/// # Errors
+/// The store refused it.
+pub fn pick(tx: &Transaction<'_>, id: TabId, pane: PaneId) -> Result<(), String> {
+    tx.execute(
+        "UPDATE tabs SET picked = ?2 WHERE id = ?1",
+        rusqlite::params![id, pane],
+    )
+    .map(drop)
+    .map_err(|why| failed(&why))
+}
+
+/// Work session `id` called `title` from now on; none, by its number again.
+///
+/// # Errors
+/// The store refused it.
+pub fn name_work(tx: &Transaction<'_>, id: TabId, title: Option<&str>) -> Result<(), String> {
+    tx.execute(
+        "UPDATE tabs SET title = ?2 WHERE id = ?1",
+        rusqlite::params![id, title],
     )
     .map(drop)
     .map_err(|why| failed(&why))
@@ -228,7 +288,8 @@ pub fn mark_work(tx: &Transaction<'_>, id: TabId) -> Result<(), String> {
 pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String> {
     let places = db
         .prepare_cached(
-            "SELECT id, place, whole, work FROM tabs WHERE workspace = ?1 AND closed IS NULL
+            "SELECT id, place, whole, work, title, picked FROM tabs
+             WHERE workspace = ?1 AND closed IS NULL
              ORDER BY place, id",
         )
         .map_err(|why| failed(&why))?
@@ -238,6 +299,8 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
                 row.get::<_, usize>(1)?,
                 row.get::<_, bool>(2)?,
                 row.get::<_, bool>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<PaneId>>(5)?,
             ))
         })
         .map_err(|why| failed(&why))?
@@ -262,7 +325,7 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
     }
     Ok(places
         .into_iter()
-        .filter_map(|(id, place, whole, work)| {
+        .filter_map(|(id, place, whole, work, title, picked)| {
             let (tree, focused) = tree_from(nodes.get(&id)?)?;
             Some(Tab {
                 id,
@@ -272,6 +335,8 @@ pub fn tabs(db: &Connection, workspace: WorkspaceId) -> Result<Vec<Tab>, String>
                 focused,
                 whole,
                 work,
+                title,
+                picked,
             })
         })
         .collect())

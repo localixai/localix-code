@@ -2,7 +2,7 @@
 export default `
 /* The field grows above its row of controls. Floating notices size themselves. */
 #dock{flex:none;position:relative;padding:8px var(--chat-inset) 12px}
-#dock>:is(#asks,#queue,#surface){max-width:var(--read);margin-inline:auto}
+#dock>:is(#asks,#queue,#surface,.pills){max-width:var(--read);margin-inline:auto}
 #asks{max-height:35vh;overflow:auto;overscroll-behavior:contain}
 .ask{margin-bottom:8px;padding:10px var(--chat-text-inset);border:1px solid var(--surface-edge);border-radius:var(--r-4);background:var(--ov-1);overflow-wrap:anywhere}
 .ask small{display:block;color:var(--ink-2);font-size:12px;line-height:15px}
@@ -29,6 +29,21 @@ export default `
 .pickers{flex:1 1 0%;min-width:0;display:flex;align-items:center;gap:2px;overflow:hidden}
 .pickers-measure{position:absolute;left:0;top:0;display:flex;gap:2px;width:max-content;visibility:hidden;pointer-events:none}
 .pickers-measure [data-measure]{display:flex;gap:2px}
+/* The pills over the composer (the branch, the changes): 22 pt buttons of the token radius with
+   a faint tint at rest, so each reads as one thing; pointed at, the grey fill and the text colour
+   as a chip's. Their row starts at the field's left, under its corner's curve. */
+.pills{display:flex;align-items:center;gap:4px;margin-bottom:6px;padding-inline:4px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:22px;padding:0 7px 0 5px;border:0;border-radius:var(--r-2);
+  background:var(--ov-1);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
+  transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.pill:first-child{flex:0 1 auto}
+.pill:hover{background:var(--ov-2);color:var(--fg);transition:none}
+.pill:active{background:var(--ov-3)}
+.pill:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.pill svg{flex:none;width:13px;height:13px}
+.pill .name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.pill .add{color:var(--green)}
+.pill .del{color:var(--red)}
 /* A chip: a pop-up button of the foot row; 24 pt, its words in Callout, its pictures 14 pt (the
    agent's mark 16 pt), one chevron; no fill at rest, a grey one pointed at and while open. */
 .chip{display:inline-flex;align-items:center;gap:4px;flex:none;height:24px;padding:0 6px;border:0;border-radius:var(--r-2);
@@ -95,15 +110,20 @@ export default `
 .status{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s var(--soft)}
 .status[data-on]{grid-template-rows:1fr}
 .status>div{overflow:hidden}
-.status .row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 8px;padding:8px var(--chat-text-inset);border-bottom:.5px solid var(--line);font-size:12px;line-height:15px;color:var(--ink-2)}
+.status .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px var(--chat-text-inset);border-bottom:.5px solid var(--line);font-size:12px;line-height:15px;color:var(--ink-2)}
 .status .row>svg{flex:none;width:14px;height:14px}
 .status .row>svg.bad{color:var(--red)}
 .status .row>svg.warn{color:var(--orange)}
-.status .words{flex:1 1 180px;min-width:0;max-height:22vh;overflow:auto;overflow-wrap:anywhere}
+/* What it says is one line, as long as it is: it scrolls sideways (.across), its edges fading
+   where more is past them, so the row keeps one height and its buttons their place. */
+.status .words{flex:1 1 0;min-width:0;white-space:nowrap}
 .status .words b{font-weight:500;color:var(--fg)}
 .status .words code{font:12px/15px var(--mono);color:var(--fg)}
-.status .acts{display:flex;flex-wrap:wrap;gap:4px;margin-inline-start:auto}
+.status .acts{flex:none;display:flex;gap:4px;margin-inline-start:auto}
 .status .acts:empty{display:none}
+.status .progress{flex:1 0 100%;height:2px;margin:2px 0 0 22px;border-radius:1px;background:var(--ov-2);overflow:hidden}
+.status .progress i{display:block;height:100%;background:var(--ink-3);transition:width .4s var(--soft)}
+@media (prefers-reduced-motion:reduce){.status .progress i{transition:none}}
 
 /* Suggestions share the field's frame and displace the transcript instead of covering it. Each
    is one 28 pt line: its picture, its name with the part typed in bold, and what it is at the

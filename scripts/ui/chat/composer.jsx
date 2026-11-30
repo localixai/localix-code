@@ -7,7 +7,8 @@ import { Toast } from '../shared/toast'
 import { errorSummary } from './errors'
 import { Foot } from './foot'
 import { Action, Icon } from './primitives'
-import { ContextRow } from './context-row'
+import { ContextRow, useAcross } from './context-row'
+import { Pills } from './pills'
 import { Queue } from './queue-strip'
 import { Suggestions, useSuggestions } from './suggestions'
 import { UsageButton } from './usage'
@@ -31,17 +32,32 @@ function Permissions({ asks, answer }) {
   })}</div>
 }
 
+// How far a long step has come, as a thin line under its words: the text's colour, never the
+// accent, since nothing here is for the person to press.
+function Progress({ done, total }) {
+  const part = total ? Math.min(done / total, 1) : 0
+  return <span className="progress" role="progressbar" aria-label="Progress" aria-valuemin={0}
+    aria-valuemax={total} aria-valuenow={done}><i style={{ width: `${Math.max(part, 0.04) * 100}%` }} /></span>
+}
+
+/** What the status says, one line that scrolls sideways (`across`) however long it is. */
+function Words({ status }) {
+  const row = useAcross()
+  return <span ref={row} className="words across"><b>{status.words}</b>
+    {status.code && <> <code>{status.code}</code></>}
+    {status.detail && <span> {status.detail}</span>}
+    {status.command && <span> Or in a terminal: <code>{status.command}</code></span>}
+  </span>
+}
+
 function Status({ status }) {
   return <div className="status" id="status" data-on={status ? '' : undefined} aria-live="polite"><div>
     {status && <div className="row" role={status.tone === 'bad' ? 'alert' : 'status'}>
       <Icon name={status.icon} className={status.tone} />
-      <span className="words"><b>{status.words}</b>
-        {status.code && <> <code>{status.code}</code></>}
-        {status.detail && <span> {status.detail}</span>}
-        {status.command && <span> Or in a terminal: <code>{status.command}</code></span>}
-      </span>
+      <Words status={status} />
       <span className="acts">{status.actions?.map(([label, icon, run]) =>
         <Action key={label} label={label} icon={icon} run={run} />)}</span>
+      {status.progress && <Progress {...status.progress} />}
     </div>}
   </div></div>
 }
@@ -204,10 +220,12 @@ function Field({ chat, commands, status, linked, switching, busy, stopping, conf
 }
 
 export const Composer = memo(function Composer({ chat, bridge, face, models, usage, asks, toast, ...field }) {
+  const { sources } = field.context
   return <div id="dock">
     {toast && <Toast title={toast.label} detail={errorSummary(toast.detail)}
       glyph={<Icon name="warn" />} dismiss={chat.dismissToast} />}
     <Permissions asks={asks} answer={chat.answer} />
+    <Pills git={sources.git} count={sources.changes.count} menu={bridge.menuUnder} act={chat.git} show={chat.show} />
     <Field chat={chat} {...field} usage={usage}
       foot={{ face, models, native: bridge.menu, choose: chat.choose }} />
   </div>

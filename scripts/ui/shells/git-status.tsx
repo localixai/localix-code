@@ -3,23 +3,32 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { BranchRow, type Op } from './git-branch'
+import { RepoPicker } from './git-repos'
 import { ChangeTree, type Ask } from './change-tree'
 import { Composer, Trouble, commitButton } from './git-commit'
 import { newer, rows as rowsOf, target, type Failure, type Row, type State } from './git-model'
 
 type Picture = (name: string) => string | null
 
-// The person's own: drafts by project (kept across states and projects), and the view's shape.
+// The person's own: drafts by repository (kept across states and projects), the view's shape, and
+// the repository picked in each project that holds several.
 const drafts = new Map<string, string>()
 const LIST = 'git-view-list'
 const stored = () => { try { return localStorage.getItem(LIST) === '1' } catch { return false } }
 const store = (list: boolean) => { try { localStorage.setItem(LIST, list ? '1' : '0') } catch { /* kept in memory */ } }
+const PICKED = 'git-view-repo:'
+const picked = (project: string) => { try { return localStorage.getItem(PICKED + project) } catch { return null } }
+const keep = (project: string, folder: string) => { try { localStorage.setItem(PICKED + project, folder) } catch { /* the view's own */ } }
+// A path of the repository shown, as the project names it: `src/a.rs` of `api` is `api/src/a.rs`.
+const under = (at: string | undefined, path: string) => at ? `${at}/${path}` : path
 const said = (failure: Failure) => `${failure.title}\n${failure.line}\n${failure.output}`
 
-function GitView({ project, state, tells, picture, say }: {
+function GitView({ project, state, tells, picture, say, pickRepo }: {
   project: string; state: State; tells: number; picture: Picture; say: (text: string) => void
+  pickRepo: (folder: string) => void
 }) {
-  const [message, setMessage] = useState(() => drafts.get(project) ?? '')
+  const draft = `${project}:${state.at ?? ''}`
+  const [message, setMessage] = useState(() => drafts.get(draft) ?? '')
   const [closed, setClosed] = useState(() => new Set<string>())
   const [pick, setPick] = useState<string | null>(null)
   const [list, setListed] = useState(stored)
@@ -46,7 +55,7 @@ function GitView({ project, state, tells, picture, say }: {
     }
   }, [state])
   function write(text: string) {
-    drafts.set(project, text)
+    drafts.set(draft, text)
     setMessage(text)
   }
   // An operation; all but opening a file are answered with a state, which ends `asked`.
@@ -69,7 +78,7 @@ function GitView({ project, state, tells, picture, say }: {
     if (what === 'diff' || what === 'open') {
       const path = target(row)
       if (path === null) return
-      return what === 'diff' ? say(`git diff ${JSON.stringify(path)}`) : does({ op: 'open', path })
+      return what === 'diff' ? say(`git diff ${JSON.stringify(under(state.at, path))}`) : does({ op: 'open', path })
     }
     if (row.kind === 'group') {
       if (row.group === 'conflicts') return does({ op: what, paths: state.conflicts.map((entry) => entry.path) })
@@ -90,7 +99,8 @@ function GitView({ project, state, tells, picture, say }: {
   const empty = !state.conflicts.length && !state.staged.length && !state.changes.length
   return <div className="git-body" onKeyDown={keyed}>
     <BranchRow state={state} busy={busy} does={does} list={list} setList={setList} amend={() => commit(true)}
-      refresh={() => say('git refresh')} />
+      refresh={() => say('git refresh')}
+      picker={<RepoPicker repos={state.repos ?? []} at={state.at ?? ''} pick={pickRepo} off={!!busy} />} />
     <Composer state={state} message={message} write={write} commit={commit} busy={busy} />
     {failure && <Trouble key={said(failure)} failure={failure} close={() => setDismissed(said(failure))} />}
     {empty ? <p className="empty" role="status">No Changes</p>
@@ -101,9 +111,9 @@ function GitView({ project, state, tells, picture, say }: {
 
 // The view when there is no repository to show: the side's one quiet line, centred in the
 // panel as the other views' are, and under it the way on where there is one.
-function Quiet({ words, init }: { words: string; init?: () => void }) {
+function Quiet({ words, init, picker }: { words: string; init?: () => void; picker?: React.ReactNode }) {
   return <div className="git-body">
-    <div className="side-band pane-seam" />
+    <div className="side-band">{picker}</div>
     <div className="git-quiet">
       <p className="empty" role="status">{words}</p>
       {init && <button type="button" className="btn git-init" onClick={init}>Initialize Repository</button>}
@@ -119,22 +129,31 @@ export function mountGit(node: HTMLElement, picture: Picture = () => null) {
   // Undefined: nothing told yet; null: no project.
   let told: State | null | undefined
   const say = (text: string) => post(text)
+  // A repository picked in the band: kept for the project, and shown.
+  function pick(folder: string) {
+    keep(project, folder)
+    say(`git repo ${JSON.stringify(folder)}`)
+  }
   function paint() {
     if (!shown) return
     root ??= createRoot(node)
     // Until the first read answers the panel stays empty, as Files does while it lists: a line
     // shown for a moment and then replaced would only flicker.
+    const picker = told ? <RepoPicker repos={told.repos ?? []} at={told.at ?? ''} pick={pick} /> : null
     const view = told === null ? <Quiet words="No Project Open" />
       : told === undefined ? null
-        : told.repo === 'none' ? <Quiet words="No Git Repository"
+        : told.repo === 'none' ? <Quiet words="No Git Repository" picker={picker}
           init={() => say(`git do ${JSON.stringify({ op: 'init' })}`)} />
           : told.repo === 'no-git' ? <Quiet words="Git Is Not Installed" />
-            : <GitView key={project} project={project} state={told} tells={tells} picture={picture} say={say} />
+            : <GitView key={`${project}:${told.at ?? ''}`} project={project} state={told} tells={tells}
+              picture={picture} say={say} pickRepo={pick} />
     flushSync(() => root?.render(view))
   }
+  // The view reads as it comes into sight, of the repository picked in the project, if one was.
   function read() {
     paint()
-    say('git refresh')
+    const kept = picked(project)
+    say(kept === null ? 'git refresh' : `git refresh ${JSON.stringify(kept)}`)
   }
   return {
     repaint: paint,
@@ -157,7 +176,8 @@ export function mountGit(node: HTMLElement, picture: Picture = () => null) {
         told = undefined
       }
       tells++
-      if (next && told && !newer(told, next)) return paint()
+      // A state of another repository than the one shown is not older: its count is its own.
+      if (next && told && (next.at ?? '') === (told.at ?? '') && !newer(told, next)) return paint()
       told = next
       paint()
     },

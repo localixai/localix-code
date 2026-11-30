@@ -9,10 +9,11 @@ use std::sync::{Arc, Weak};
 use super::super::{Browser, Cmd, Shared};
 use super::On;
 use super::clicks::act;
+use crate::browser::deck::Deck;
 use crate::browser::panel::Panel;
 use crate::browser::settings;
 use crate::browser::strip::{Click, Key, SETTINGS};
-use crate::browser::updates;
+use crate::browser::{localixd_settings, settings_in, updates};
 
 /// The page, as settings.html is.
 const PAGE: &str = include_str!("settings.html");
@@ -27,16 +28,17 @@ fn page() -> String {
 
 impl On<'_> {
     /// Settings shown: its tab made the first time, and kept (hidden when the person closes it)
-    /// after. It is the window's own, of no project: any project shows it, and closing one never
-    /// closes it.
+    /// after. It is the window's own, of no project, and its values the whole app's: it opens in
+    /// the work session the person is in (settings_in.rs), and closing that never closes it.
     pub(super) fn settings(&mut self) {
         let key = Key::Term(SETTINGS);
-        crate::lock(&self.shared.groups).insert(key.name(), String::new());
+        self.settings_placed();
         let alive = crate::lock(&self.shared.settings)
             .as_ref()
             .is_some_and(|panel| panel.alive());
         if alive && act(self.deck, Click::Show(key), self.shared).is_ok() {
-            return paint_update(self.shared);
+            paint_update(self.shared);
+            return read_daemon(self.shared);
         }
         // Gone with the window: the old one's end reaches the loop before the new one's start.
         let mut kept = crate::lock(&self.shared.settings);
@@ -52,7 +54,65 @@ impl On<'_> {
         }));
         panel.paint(&script(&settings::now(), None));
         panel.paint(&update_script());
+        panel.paint(&daemon_script());
         *kept = Some(panel);
+        drop(kept);
+        read_daemon(self.shared);
+    }
+
+    /// Settings put in the session in sight, a document of it; where there is none (a window
+    /// with no tab), of no project. Shown from Settings itself, it stays where it is.
+    fn settings_placed(&mut self) {
+        let key = Key::Term(SETTINGS).name();
+        let shown = self
+            .deck
+            .as_ref()
+            .and_then(Deck::shown_key)
+            .map(|shown| shown.name());
+        if shown.as_deref() == Some(key.as_str()) && settings_in::place().is_some() {
+            return;
+        }
+        // Out of the session it was in, into the one in sight.
+        self.settings_closed();
+        let group = shown
+            .as_ref()
+            .and_then(|shown| crate::lock(&self.shared.groups).get(shown).cloned());
+        let window = self.shared.in_use.load(std::sync::atomic::Ordering::SeqCst);
+        let place = shown.zip(group.filter(|group| !group.is_empty()));
+        let placed = place.is_some_and(|(pane, group)| {
+            let mut arranged = crate::lock(&self.shared.arranged);
+            let Some(session) = arranged.get_mut(&(window, group.clone())) else {
+                return false;
+            };
+            let Some(session) = settings_in::put(Arc::make_mut(session), &pane, None) else {
+                return false;
+            };
+            crate::lock(&self.shared.groups).insert(key.clone(), group.clone());
+            settings_in::opened(settings_in::Place {
+                window,
+                group,
+                pane,
+                session: Some(session),
+            });
+            true
+        });
+        if !placed {
+            settings_in::closed();
+        }
+        self.arranged_here();
+    }
+
+    /// Settings closed (or of no session): out of the session it was in.
+    pub(super) fn settings_closed(&mut self) {
+        if let Some(place) = settings_in::place() {
+            let mut arranged = crate::lock(&self.shared.arranged);
+            if let Some(session) = arranged.get_mut(&(place.window, place.group)) {
+                settings_in::take(Arc::make_mut(session));
+            }
+        }
+        settings_in::closed();
+        let key = Key::Term(SETTINGS).name();
+        crate::lock(&self.shared.groups).insert(key, String::new());
     }
 
     /// The app menu's Check for Updates…: Settings shown, where it is said how the check goes.
@@ -94,12 +154,87 @@ fn update_script() -> String {
     )
 }
 
-/// Settings, when it is open, told how far the app's update is.
+/// The page's call that draws its localixd section.
+fn daemon_script() -> String {
+    let told = crate::update::localixd().told();
+    let chosen = settings::now().localixd;
+    let section = localixd_settings::section(&told, chosen.as_deref());
+    format!("D({section})")
+}
+
+/// Settings, when it is open, told how far the app's update is, and which localixd the chats use.
 fn paint_update(shared: &Shared) {
     // Painted with the lock let go: the window's loop takes it too.
     let brush = crate::lock(&shared.settings).as_ref().map(Panel::brush);
     if let Some(panel) = brush {
         panel.paint(&update_script());
+        panel.paint(&daemon_script());
+    }
+}
+
+/// Which localixd a chat would start, looked for, and its agents asked, on a thread (a login
+/// shell's `PATH` and the agents' commands take a moment); Settings drawn again with each answer.
+/// `before`, where given, runs first on that thread (the person's Restart).
+fn read_daemon(shared: &Arc<Shared>) {
+    read_daemon_after(shared, None);
+}
+
+/// What runs first on the reading thread, given the program found.
+type Before = Box<dyn FnOnce(&std::path::Path) + Send>;
+
+fn read_daemon_after(shared: &Arc<Shared>, before: Option<Before>) {
+    if !localixd_settings::begin_reading() {
+        return;
+    }
+    let shared = Arc::downgrade(shared);
+    let paint = move || {
+        if let Some(shared) = shared.upgrade() {
+            paint_update(&shared);
+        }
+    };
+    paint();
+    let read = std::thread::Builder::new()
+        .name("settings-localixd".into())
+        .spawn(move || {
+            let path = crate::browser::agents::fresh_commands_path();
+            let found = crate::update::localixd().look(path.as_deref());
+            if let (Some(found), Some(before)) = (&found, before) {
+                before(&found.program);
+            }
+            localixd_settings::read_agents(
+                found.as_ref().map(|found| found.program.as_path()),
+                path.as_deref(),
+            );
+            paint();
+        });
+    if let Err(why) = read {
+        localixd_settings::end_reading();
+        log::warn!("settings: localixd not read (no thread: {why})");
+    }
+}
+
+/// What the person did in the page's localixd: choose a copy, go back to the one found, show it
+/// in the Finder, restart its shared daemon, or read its agents again.
+fn daemon(shared: &Arc<Shared>, proxy: &tao::event_loop::EventLoopProxy<Cmd>, asked: &str) {
+    let told = crate::update::localixd().told();
+    let program = told.used.map(|used| used.program);
+    match asked {
+        "choose" => {
+            let (weak, proxy) = (Arc::downgrade(shared), proxy.clone());
+            crate::browser::platform::pick_file(None, move |picked| {
+                let Some(picked) = picked else { return };
+                let change = serde_json::json!({ "localixd": picked.display().to_string() });
+                changed(&weak, &proxy, &change.to_string());
+            });
+        }
+        "automatic" => changed(&Arc::downgrade(shared), proxy, r#"{"localixd":null}"#),
+        "reveal" => {
+            if let Some(program) = program {
+                crate::browser::platform::reveal(&program);
+            }
+        }
+        "restart" => read_daemon_after(shared, Some(Box::new(localixd_settings::stop))),
+        _ => read_daemon(shared),
     }
 }
 
@@ -118,6 +253,8 @@ pub(super) fn watch_updates(shared: &Arc<Shared>, proxy: &tao::event_loop::Event
         let _ = proxy.send_event(Cmd::Strip);
     });
     crate::update::app().watch(|| settings::now().updates == updates::Updates::Auto);
+    let chosen = || settings::now().localixd.map(std::path::PathBuf::from);
+    crate::update::localixd().chosen_by(Arc::new(chosen));
 }
 
 /// What the person did in the page's Updates: a check, the restart into what is ready, or the
@@ -145,6 +282,10 @@ fn changed(shared: &Weak<Shared>, proxy: &tao::event_loop::EventLoopProxy<Cmd>, 
     if let Some(asked) = asked["update"].as_str() {
         return update(&shared, asked);
     }
+    if let Some(asked) = asked["daemon"].as_str() {
+        return daemon(&shared, proxy, asked);
+    }
+    let chose = asked.get("localixd").is_some();
     let change = serde_json::from_str(posted).map_err(|why| why.to_string());
     let (now, error) = match change.and_then(|change| settings::change(&change)) {
         Ok(now) => (now, None),
@@ -156,6 +297,9 @@ fn changed(shared: &Weak<Shared>, proxy: &tao::event_loop::EventLoopProxy<Cmd>, 
     }
     if error.is_none() {
         let _ = proxy.send_event(Cmd::Restyle);
+        if chose {
+            read_daemon(&shared);
+        }
     }
 }
 

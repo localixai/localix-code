@@ -38,6 +38,9 @@ pub(super) struct Facts<'a> {
     pub(super) split: Option<(Row, Side)>,
     /// A terminal opened using the work tab controls, not an explicit split.
     pub(super) work: bool,
+    /// It joins its session out of focus and out of sight of the window's attention, though the
+    /// person asked for it: a worker run from the board, which they do not wait in.
+    pub(super) quiet: bool,
 }
 
 impl Desk {
@@ -45,11 +48,20 @@ impl Desk {
     /// ledger.
     pub(super) fn own(&self, key: &str, call: &Call, kind: Kind, facts: Facts<'_>) {
         crate::lock(&self.registry).own(key, call.owner, call.person, call.from);
-        // Only a document joins a session: a terminal is one, and the board is its project's.
+        // Every pane is of a work session. A document joins the one it is asked from; so does
+        // what an agent opens from its terminal, and what the person opens but a new session
+        // (into the one they look at). What goes beside a pane is in that pane's tab, and an
+        // agent's terminal from outside the window starts a session of its own.
         let doc = self.document(kind);
-        let anchor = (doc || (facts.work && call.from.is_some()))
+        let joins =
+            facts.split.is_none() && (doc || call.from.is_some() || (call.person && !facts.work));
+        let anchor = joins
             .then(|| self.anchor_of(call))
-            .flatten();
+            .flatten()
+            .map(|anchor| Beside {
+                person: anchor.person && !facts.quiet,
+                ..anchor
+            });
         // A page's first load may have made its row before the call that opened it got here
         // (`went`): of the same project it is this tab's row; of another, it never was.
         let before = crate::lock(&self.ledger).get(key).copied();
@@ -62,7 +74,7 @@ impl Desk {
                         .write(|write| Self::place_beside(write, row, anchor, now))
                         .unwrap_or_default();
                     if placed.is_some() {
-                        self.bring(key, placed.as_deref(), call.person);
+                        self.bring(key, placed.as_deref(), call.person && !facts.quiet);
                     }
                 }
                 return;
@@ -95,23 +107,24 @@ impl Desk {
             (anchor, call.person),
             (facts.split, facts.work),
         );
-        // A terminal an agent put beside a pane is drawn where it went: the window is not taken.
-        let quiet = facts.split.is_some() && !call.person && !doc;
+        // A terminal an agent put beside a pane, or into its work session, is drawn where it
+        // went: the window is not taken.
+        let quiet = (facts.split.is_some() || facts.work) && (!call.person || facts.quiet) && !doc;
         match placed {
             Some(_) if quiet => self.tell_arranged(),
             Some(placed) => {
-                self.bring(key, Some(&placed), call.person);
+                self.bring(key, Some(&placed), call.person && !facts.quiet);
             }
             None => {}
         }
     }
 
     /// A row for pane `key`, `opened`: a new one, or the row `again` names (a pane the run
-    /// before left open). Placed in a tab in the same change. A document, `person`'s or an
-    /// agent's: in the session of `anchor`, else in one of its project all the same (the panes
-    /// that tab had, then), and in a tab of documents only where the project has no terminal.
-    /// A terminal or the board: a tab of its own, a terminal taking the documents its project
-    /// kept without a session; a terminal asked beside a pane (`split`), in that pane's tab.
+    /// before left open). Placed in a tab in the same change, and every tab is a work session:
+    /// a pane joins the session of `anchor`; a terminal asked beside a pane (`split`) goes in
+    /// that pane's tab; a document of the person's asked from no session joins one of its
+    /// project (the panes that tab had, then); anything else is the first pane of a session
+    /// of its own (`place_work`), the window's when the person asked for it.
     fn keep(
         &self,
         key: &str,
@@ -137,23 +150,23 @@ impl Desk {
                 None => None,
             };
             let place = (opened.project, window);
-            let beside = match (beside, self.document(opened.kind)) {
+            let beside = match (beside, split) {
                 (Some(joined), _) => Some(joined),
-                (None, true) => Self::place_loose(write, row, place, person, now)?,
-                (None, false) => {
-                    let split = split.map(|split| Self::split_in(write, row, split, person));
-                    let beside = split.transpose()?.flatten();
-                    if beside.is_none() {
-                        if work {
-                            Self::place_work(write, row, place, now)?;
-                        } else {
-                            Self::place_pane(write, row, place, now)?;
-                        }
-                        if !work && opened.kind == Kind::Terminal {
-                            Self::takes_loose(write, row, now)?;
-                        }
+                (None, Some(split)) => match Self::split_in(write, row, split, person)? {
+                    Some(beside) => Some(beside),
+                    None => {
+                        Self::place_work(write, row, place, (person, false), now)?;
+                        None
                     }
-                    beside
+                },
+                (None, None) if self.document(opened.kind) && !work => {
+                    Self::place_loose(write, row, place, person, now)?
+                }
+                // A new session's first pane: asked for so (its terminal shares the centre with
+                // what comes), or with no session to join.
+                (None, None) => {
+                    Self::place_work(write, row, place, (person, work), now)?;
+                    None
                 }
             };
             Ok((row, beside))

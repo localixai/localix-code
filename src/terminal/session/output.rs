@@ -152,7 +152,7 @@ fn millis_past(left: Duration) -> i32 {
 }
 
 /// The view told the screen changed, outside the lock.
-fn changed(shared: &Shared) {
+pub(super) fn changed(shared: &Shared) {
     let heard = shared.lock().on_changed.clone();
     if let Some(heard) = heard {
         heard();

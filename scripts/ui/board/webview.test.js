@@ -56,3 +56,43 @@ test('cards stay keyed across frames and the inspector keeps a draft while the a
     await window.happyDOM.close()
   }
 })
+
+test('inside a work session the board lists that session until its filter is taken off', async () => {
+  const window = new Window({ settings: { disableJavaScriptEvaluation: false } })
+  const { document } = window
+  window.ipc = { postMessage: () => {} }
+  const read = (file) => Bun.file(new URL(`../../../src/${file}`, import.meta.url)).text()
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 32))
+  const card = (id, session) => ({ id, title: `Card ${id}`, column: 'todo', history: [], ...(session && { session }) })
+  const state = { project: 'Demo', key: 'b1', limit: 1, now: 42, agents: [],
+    cards: [card('c1', 2), card('c2', 3), card('c3')], session: { id: 2, name: 'Work Session 2' } }
+  const shown = () => [...document.querySelectorAll('.card[data-id]')].map((node) => node.dataset.id)
+  try {
+    document.body.innerHTML = '<div id="board"></div>'
+    window.eval((await Promise.all(['page/kit.js', 'board/board.bundle.js'].map(read))).join(''))
+    window.B(state)
+    await flush()
+    // On by default: only this session's cards.
+    expect(shown()).toEqual(['c1'])
+    const button = document.querySelector('button[aria-label="This Session Only"]')
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    button.click()
+    await flush()
+    expect(shown()).toEqual(['c1', 'c2', 'c3'])
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    // A frame of the same session keeps it off; coming into another session puts it back on.
+    window.B({ ...state, now: 50 })
+    await flush()
+    expect(shown()).toEqual(['c1', 'c2', 'c3'])
+    window.B({ ...state, session: { id: 3, name: 'Work Session 3' } })
+    await flush()
+    expect(shown()).toEqual(['c2'])
+    // Out of every session the board is whole and offers no filter.
+    window.B({ ...state, session: null })
+    await flush()
+    expect(shown()).toEqual(['c1', 'c2', 'c3'])
+    expect(document.querySelector('button[aria-label="This Session Only"]')).toBeNull()
+  } finally {
+    await window.happyDOM.close()
+  }
+})

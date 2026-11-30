@@ -19,6 +19,10 @@ use super::shortcuts::{self, Chord};
 
 #[path = "settings_notice.rs"]
 mod notice;
+#[path = "settings_program.rs"]
+mod program;
+#[path = "settings_shortcut.rs"]
+mod shortcut;
 #[path = "settings_terminal.rs"]
 mod terminal;
 pub(super) use notice::CommandNotice;
@@ -100,6 +104,8 @@ pub(super) struct Settings {
     pub command_notice: CommandNotice,
     /// The shortcuts the person changed, by id: a chord, or none (taken off).
     pub shortcuts: BTreeMap<String, Option<String>>,
+    /// The localixd the person chose for the chats; none, the one found where it is kept.
+    pub localixd: Option<String>,
 }
 
 impl Default for Settings {
@@ -117,6 +123,7 @@ impl Default for Settings {
             resume_agents: super::agents::Resuming::On,
             command_notice: CommandNotice::After30s,
             shortcuts: BTreeMap::new(),
+            localixd: None,
         }
     }
 }
@@ -186,40 +193,9 @@ impl Settings {
             let size = u8::try_from(size).unwrap_or(u8::MAX);
             self.font_size = size.clamp(*SIZES.start(), *SIZES.end());
         }
-        if let Some([id, chord]) = change
-            .get("shortcut")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-        {
-            let id = id.as_str().ok_or("a shortcut is named by its id")?;
-            let known = shortcuts::every().into_iter().find(|s| s.id == id);
-            let known = known.ok_or_else(|| format!("no shortcut {id}"))?;
-            let chord = match chord.as_str() {
-                Some(keys) => {
-                    Some(Chord::parse(keys).ok_or_else(|| format!("{keys} is no chord"))?)
-                }
-                None => None,
-            };
-            // A row of places takes modifiers with a digit; a single shortcut, one key.
-            let row = known.keys.ends_with("+digit");
-            if let Some(chord) = &chord
-                && (chord.key == "digit") != row
-            {
-                return Err(match row {
-                    true => format!("{} takes modifiers with a digit", known.title),
-                    false => format!("{} takes one key, not a row of digits", known.title),
-                });
-            }
-            match chord {
-                // Its own default again: nothing to keep.
-                Some(chord) if Chord::parse(known.keys).as_ref() == Some(&chord) => {
-                    self.shortcuts.remove(id);
-                }
-                chord => {
-                    self.shortcuts
-                        .insert(id.to_string(), chord.as_ref().map(Chord::text));
-                }
-            }
+        shortcut::change(&mut self.shortcuts, change)?;
+        if let Some(chosen) = change.get("localixd") {
+            self.localixd = program::chosen(chosen)?;
         }
         match text("reset") {
             Some("all") => self.shortcuts.clear(),

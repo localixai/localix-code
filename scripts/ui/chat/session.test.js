@@ -157,3 +157,24 @@ test('an end that was no end on purpose is told as one', async () => {
   chat.frame('closed', { crashed: false })
   expect(chat.snapshot().status.words).toBe('localixd stopped.')
 })
+
+test('a pick on its way is known to the menu, and a move to another agent is said until it ends', async () => {
+  const { chat, reply, start } = harness()
+  await start()
+  const model = { id: 'model', category: 'model', currentValue: 'opus', options: [
+    { group: 'claude', name: 'Claude Code', options: [{ value: 'opus', name: 'Opus' }] },
+    { group: 'opencode', name: 'OpenCode', options: [{ value: 'opencode', name: 'opencode' }] },
+  ] }
+  chat.frame('recv', { method: 'session/update', params: { sessionId: 'first',
+    update: { sessionUpdate: 'config_option_update', configOptions: [model] } } })
+  const moved = chat.choose('model', 'opencode')
+  let state = chat.snapshot()
+  expect(state.pending).toEqual({ configId: 'model', value: 'opencode' })
+  expect(state.status).toMatchObject({ tone: 'calm', words: 'Switching to OpenCode…' })
+  await reply('session/set_config_option', { configOptions: [{ ...model, currentValue: 'opencode' }] })
+  await moved
+  state = chat.snapshot()
+  expect(state.pending).toBeNull()
+  expect(state.configuring).toBe(false)
+  expect(state.status).toBeNull()
+})

@@ -36,11 +36,11 @@ pub(super) struct Beside {
 /// are documents is what that kind, among the desk's `kinds`, says of itself (`About::document`).
 pub(super) fn document(kinds: &[Arc<dyn crate::kind::Kind>], kind: Kind) -> bool {
     match kind {
-        Kind::Page | Kind::File => true,
+        Kind::Page | Kind::File | Kind::Board => true,
         Kind::Made(name) => {
             (kinds.iter().map(|kind| kind.about())).any(|about| about.id == name && about.document)
         }
-        Kind::Terminal | Kind::Board => false,
+        Kind::Terminal => false,
     }
 }
 
@@ -55,7 +55,7 @@ pub(super) fn is(
 
 /// Whether a document may join the tab of `tree` by its pane `anchor`: it holds documents
 /// already, or it is terminals alone, `anchor` one of them (a session of several: the tab has
-/// one stack for all). A board, or a page beside a pane, holds none.
+/// one stack for all). A page beside a pane, or a tab of other panes, holds none.
 pub(super) fn takes(
     db: &crate::store::Connection,
     tree: &Tree,
@@ -111,7 +111,16 @@ impl Desk {
                 person: true,
             });
         }
-        let anchor = call.from.and_then(own)?;
+        if let Some(anchor) = call.from.and_then(own) {
+            return Some(Beside {
+                anchor,
+                person: false,
+            });
+        }
+        // An agent outside the window (no terminal of it) keeps to the session its first pane
+        // made, which is its own: what it opens never lands in the one the person looks at.
+        let keys = crate::lock(&self.registry).tabs_opened_by(call.owner);
+        let anchor = keys.iter().find_map(|key| own(key))?;
         Some(Beside {
             anchor,
             person: false,
@@ -233,8 +242,16 @@ impl Desk {
             Self::unplace_pane(write, pane, now)?;
             return Self::split_in(write, pane, (anchor, Side::Right), person);
         }
-        // The document the person is in, which an agent's does not cover.
-        let reading = tab.focused.filter(|focused| stacked.contains(focused));
+        // The document the person is in, which an agent's does not cover: in the tab in sight,
+        // its pane in focus; in one they left, the one they picked there, which it shows again
+        // when they come back. Never the document an agent's own session was opened by.
+        let seen = layout::workspace(write.tx(), tab.workspace)?.and_then(|space| space.shown);
+        let agents = is(write.tx(), anchor, |kind| kind != Kind::Terminal)?;
+        let theirs = match seen == Some(tab.id) {
+            true => tab.focused,
+            false => tab.picked,
+        };
+        let reading = theirs.filter(|pane| stacked.contains(pane) && !(agents && *pane == anchor));
         let mut tree = tab.tree.clone();
         let mut tab = tab;
         if before.contains(&pane) {
@@ -258,6 +275,7 @@ impl Desk {
         let focused = match (person, reading) {
             (true, _) => {
                 tree.show(&pane);
+                layout::pick(write.tx(), tab.id, pane)?;
                 Some(pane)
             }
             (false, Some(reading)) => {
@@ -266,9 +284,12 @@ impl Desk {
                 }
                 Some(reading)
             }
+            // No one in the tab yet: its pane in use is the terminal it was asked from, never a
+            // document, which would read as the person's.
             (false, None) => {
                 tree.show(&pane);
-                tab.focused.or(Some(anchor))
+                tab.focused
+                    .or_else(|| Some(anchor).filter(|anchor| !stacked.contains(anchor)))
             }
         };
         if tree != tab.tree || focused != tab.focused {
@@ -294,7 +315,7 @@ impl Desk {
     /// the window shows the tab.
     pub(super) fn reveal(&self, call: &Call, key: &str) -> Result<(), String> {
         let row = crate::lock(&self.ledger).get(key).map(|(row, _)| *row);
-        let session = match key.starts_with(['w', 'f']) {
+        let session = match key.starts_with(['w', 'f', 'b']) {
             true => self.lands_beside(call),
             false => None,
         };
@@ -356,3 +377,7 @@ impl Desk {
 #[cfg(test)]
 #[path = "beside_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "beside_kept_tests.rs"]
+mod kept_tests;

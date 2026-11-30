@@ -80,9 +80,7 @@ impl Desk {
         let Some((tab, kind, _)) = self.made_tab(key) else {
             return;
         };
-        let Some(repo) =
-            (crate::lock(&self.chats.0).get(key)).map(|followed| followed.git.0.clone())
-        else {
+        let Some(repo) = self.chat_repo(key) else {
             return;
         };
         let snap = repo.last();
@@ -91,8 +89,10 @@ impl Desk {
             .map(|snap| (snap.uncommitted(), &snap.commits[..]));
         let folder = tab.folder().file_name().map(|name| name.to_string_lossy());
         let terminal = self.session_terminal(key).map(|(_, title)| title);
+        let pills = snap.as_deref().and_then(super::chat_sources::Pills::of);
         let told = super::chat_sources::sources(
             git,
+            pills,
             folder.as_deref().unwrap_or("/"),
             terminal.as_deref(),
         );
@@ -106,6 +106,11 @@ impl Desk {
         if changed {
             kind.told(&tab, &Told::Sources(&told));
         }
+    }
+
+    /// The Git chat `key` follows: its project's own, while its page is linked.
+    pub(super) fn chat_repo(&self, key: &str) -> Option<Repo> {
+        (crate::lock(&self.chats.0).get(key)).map(|followed| followed.git.0.clone())
     }
 
     /// Every chat told the file in sight in its session, where that is not what it was told.

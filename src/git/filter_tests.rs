@@ -21,6 +21,9 @@ fn gits_busywork_and_what_it_ignores_wake_nothing() {
         "target",
         "target/debug/app",
         "debug.log",
+        // A repository inside the project's is its own: its Git's work is none of this one's.
+        "api/.git/index",
+        "apps/web/.git/refs/heads/main",
     ] {
         assert_eq!(heard(quiet, &ignored), Heard::Nothing, "{quiet}");
     }

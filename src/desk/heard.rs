@@ -93,6 +93,7 @@ impl Desk {
                     self.write_later(move || desk.move_kept(&key, rows, window));
                 }
             }
+            Heard::Named(words) => self.named_later(key, words),
             Heard::Placed(before) => {
                 if let Some(rows) = self.rows_placed(key, before) {
                     let (desk, key) = (Arc::clone(self), key.to_string());
@@ -278,9 +279,13 @@ impl Desk {
                     .map(|_| ())
                     .map_err(|failure| failure.message().to_string())
             }
-            Asked::Board => (self.board(&call, &json!({"op": "show"})))
-                .map(|_| ())
-                .map_err(|failure| failure.message().to_string()),
+            Asked::Board => {
+                // A board is a pane of a session: the one in sight, else a new one.
+                self.session_for_board(&call, group)?;
+                (self.board(&call, &json!({"op": "show"})))
+                    .map(|_| ())
+                    .map_err(|failure| failure.message().to_string())
+            }
             Asked::Kind(kind) => match self.kind_named(kind) {
                 Some(about) => (self.made(&call, about, &json!({})))
                     .map(|_| ())

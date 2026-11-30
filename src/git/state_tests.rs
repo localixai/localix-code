@@ -101,3 +101,26 @@ fn a_file_staged_and_changed_again_is_one_uncommitted() {
     };
     assert_eq!(snap.uncommitted(), 4);
 }
+
+#[test]
+fn the_lines_changed_are_summed_when_every_file_was_told() {
+    let groups = Groups {
+        conflicts: vec![],
+        staged: vec![change("a.rs", 'M')],
+        changes: vec![change("b.rs", 'M'), change("logo.png", 'M')],
+    };
+    let counted = Counted {
+        staged: BTreeMap::from([("a.rs".into(), counts(10, 2))]),
+        tree: BTreeMap::from([("b.rs".into(), counts(5, 1))]),
+        untracked: BTreeMap::new(),
+    };
+    let mut snap = Snapshot::bare(Repo::Ok, 1);
+    (snap.state.groups, snap.state.more) = entries(&groups, &counted, |_| "file", 500);
+    assert!(snap.is_repo());
+    // A file with no counts (a picture) adds none.
+    assert_eq!(snap.lines(), Some((15, 3)));
+    // Past the files told, the sum would be short: none is said.
+    snap.state.more = 1;
+    assert_eq!(snap.lines(), None);
+    assert!(!Snapshot::bare(Repo::None, 1).is_repo());
+}

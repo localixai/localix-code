@@ -262,22 +262,19 @@ html[data-inactive] .i.pic{opacity:.6}
 .ev .tm{display:grid;min-width:22px;justify-items:end;align-items:center}
 .ev .tm>*{grid-area:1/1}
 .ev .w{font-size:11px;line-height:14px;color:var(--ink-2);text-align:right}
-.ev .x{width:20px;height:20px;border-radius:var(--r-pill);display:grid;place-items:center;opacity:0;pointer-events:none}
+.ev .x{width:20px;height:20px;border-radius:var(--r-2);display:grid;place-items:center;opacity:0;pointer-events:none}
 .ev:hover .x,.ev.sel .x{opacity:.55;pointer-events:auto}
 .ev:hover .w,.ev.sel .w{opacity:0}
-/* An event's button: outlined, so its words read on any ground; filled only in the blue tone. */
-.ev .act{height:20px;padding:0 8px;border:0;border-radius:var(--r-pill);font:500 11px/20px var(--ui-font,var(--ui-sys));color:inherit;background:transparent;box-shadow:inset 0 0 0 1px var(--ov-4);transition:background-color var(--t-out) var(--ease)}
+/* An event's button is a quiet push button whatever its tone (`.btn`'s look): the tone is the
+   dot's, never a fill, so a list of them asks nothing loudly. */
+.ev .act{height:20px;padding:0 8px;border:0;border-radius:var(--r-2);font:500 11px/20px var(--ui-font,var(--ui-sys));color:inherit;background:var(--ov-1);box-shadow:var(--hair-in);transition:background-color var(--t-out) var(--ease)}
 .ev .act:hover{background:var(--ov-2);transition:none}
 .ev .act:active{background:var(--ov-3);transition:none}
-.ev[data-tone=blue] .act{color:var(--on-acc);background:var(--hue);box-shadow:none}
-.ev[data-tone=blue] .act:hover{background:color-mix(in srgb,var(--hue) 88%,#fff)}
-.ev[data-tone=blue] .act:active{background:color-mix(in srgb,var(--hue) 80%,#000)}
-.ev.sel[data-tone=blue] .act{background:var(--on-acc);color:var(--accent)}
 .ev .x:hover{opacity:1;background:color-mix(in srgb,currentColor 12%,transparent)}
 .ev .x svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .evh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 4px 8px;font-weight:600}
-.evh .clr{font:inherit;font-size:11px;line-height:14px;font-weight:500;color:var(--accent);background:none;border:0;border-radius:var(--r-1);height:20px;padding:0 8px;transition:background-color var(--t-out) var(--ease)}
-.evh .clr:hover{background:var(--ov-2);transition:none}
+.evh .clr{font:inherit;font-size:11px;line-height:14px;font-weight:500;color:var(--ink-2);background:none;border:0;border-radius:var(--r-1);height:20px;padding:0 8px;transition:background-color var(--t-out) var(--ease)}
+.evh .clr:hover{color:var(--fg);background:var(--ov-2);transition:none}
 .evh .clr:active{background:var(--ov-3);transition:none}
 .evg{padding:8px 8px 4px;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2)}
 /* The Events list: its heading stays, only the events under it scroll. */
@@ -329,8 +326,8 @@ html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100
 .side-body{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:4px}
 /* The band under the side's tabs, the first row of each view (the sessions' search, the project's
    folder, the branch): as tall as every pane's second row (--pane-tools, a page's tools, the diff's
-   header, the chat's actions) and closed by the same hairline from edge to edge, so one line runs
-   across the window under the tabs and under the tools. */
+   header, the chat's actions), so its controls line up with theirs. No hairline closes it: what
+   it heads starts on the same ground under it, as the chat does under its corner. */
 .side-band{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tools);margin:-4px -8px 0;padding:0 8px;box-sizing:border-box}
 .side-band>#sk{flex:1}
 #fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;user-select:none;-webkit-user-select:none}
@@ -367,6 +364,8 @@ html[data-part=side] :is(#sl,#gh) .t.work .u:empty{display:none}
 :is(#sl,#gh) .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 :is(#sl,#gh) .n{font-size:13px;font-weight:500;line-height:16px}
 :is(#sl,#gh) .u{font-size:11px;line-height:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A session's name typed over: the name's own type in a field's line, nothing larger. */
+#sl .nm{font:inherit;font-size:13px;font-weight:500;line-height:16px;height:16px;margin:0 -4px;padding:0 3px;min-width:0;width:calc(100% + 8px);box-sizing:border-box;border:0;outline:0;border-radius:var(--r-1);color:var(--fg);background:var(--ov-1);box-shadow:var(--field-on);cursor:text}
 /* A tab zoomed on one pane: a quiet mark after its name, the fill glyph and how many of its panes
    are put by; in the bar's crumb too. Its words are its tooltip and its name for VoiceOver. */
 :is(#sl,#gh) .zm,#cr .c .zm{flex:none;display:flex;align-items:center;gap:2px;font-size:11px;line-height:14px;font-weight:400;color:var(--ink-2)}
@@ -851,7 +850,7 @@ function wire(item, close, key, outer = false) {
 let HINTS = {};
 const HINTED = { bk: "back", fw: "forward", rl: "reload", fs: "page-size", cm: "comment",
   ev: "events", mn: "collapse", sc: "sidebar", sd: "send", sg: "settings", url: "address", sq: "find-tab",
-  pj: "projects" };
+  pj: "projects", sn: "new-work-session" };
 // What opens a tab where none is left: each command with its key (shortcuts.rs, as Settings sets it).
 // The kinds of tab that draw themselves (kind.rs), given as data at load: each one's name, what
 // it is called, what it holds, its picture and the message of its command.
@@ -1022,7 +1021,7 @@ function paintSide() {
   const rows = listed.filter((tab) => !typed || [tab.work, tab.title, tab.name, holds(tab)].some((word) => word?.toLowerCase().includes(typed)));
   const list = document.getElementById("sl");
   const pair = splitPair && rows.filter((tab) => splitPair.includes(tab.key)).length === splitPair.length ? splitPair : null;
-  const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.name, tab.agent, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed]), listedShown, pair]);
+  const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.name, tab.agent, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed, tab.work, tab.session]), listedShown, pair]);
   if (now === sig) return;
   sig = now;
   if (!rows.length) {
@@ -1090,13 +1089,56 @@ function patchRow(item, tab, half) {
   const working = tab.working && !waits ? String(tab.working.progress ?? "") : null;
   if (had && had.dataset.at !== working) had.remove();
   if (working !== null && (!had || had.dataset.at !== working)) icon.append(ring(tab.working));
-  set(item.querySelector(".n"), tab.work || tab.name || tab.title);
-  set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? tab.name || "" : holds(tab));
+  // A name being typed over stays as the person types it.
+  if (!item.querySelector(".nm")) set(item.querySelector(".n"), tab.work || tab.name || tab.title);
+  set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? sessionNow(tab) : holds(tab));
+  item.dataset.session = tab.session ?? "";
   // Its tab zoomed on it: the mark before its close button, of the panes put by.
   const zoom = item.querySelector(":scope > .zm");
   const hidden = tab.zoomed ? String(tab.zoomed) : null;
   if (zoom && zoom.dataset.n !== hidden) zoom.remove();
   if (hidden !== null && (!zoom || zoom.dataset.n !== hidden)) item.querySelector(":scope > .x").before(zoomMark(tab.zoomed));
+}
+// What a work session's second line says while nothing waits in it: its agent, and whether
+// any of its panes is at work, with how far when its program says.
+function sessionNow(tab) {
+  if (!tab.working) return tab.name || "";
+  const at = tab.working.progress === null ? "Working" : "Working, " + tab.working.progress + "%";
+  return tab.name ? tab.name + " \u00b7 " + at : at;
+}
+// A work session's name typed over in its row, as a file's is in the Finder: double-clicked, its
+// name becomes a field; Return keeps it (no words: its number again), Escape and a click away
+// put it back. Keys typed there are the field's alone.
+function rename(item) {
+  const name = item.querySelector(".n");
+  if (!item.classList.contains("work") || !name || item.querySelector(".nm")) return;
+  const field = Object.assign(document.createElement("input"), { className: "nm", value: name.textContent,
+    spellcheck: false, autocomplete: "off" });
+  field.setAttribute("aria-label", "Session name");
+  let done = false;
+  const end = (keep) => {
+    if (done) return;
+    done = true;
+    const words = field.value.trim();
+    if (keep && words !== name.textContent) {
+      name.textContent = words || name.textContent;
+      window.ipc.postMessage("name " + item.dataset.key + (words ? " " + words : ""));
+    }
+    field.remove();
+    name.hidden = false;
+    drawSide();
+  };
+  field.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Enter") { event.preventDefault(); end(true); }
+    else if (event.key === "Escape") { event.preventDefault(); end(false); }
+  });
+  for (const type of ["click", "dblclick", "mousedown", "auxclick", "contextmenu"]) field.addEventListener(type, (event) => event.stopPropagation());
+  field.addEventListener("blur", () => end(false));
+  name.hidden = true;
+  name.after(field);
+  field.focus();
+  field.select();
 }
 // One tab's row in the side.
 function sideRow(tab, half) {
@@ -1115,6 +1157,10 @@ function sideRow(tab, half) {
   close.className = "x";
   close.append(glyph("close"));
   wire(item, close, tab.key, true);
+  name.addEventListener("dblclick", (event) => {
+    event.stopPropagation();
+    rename(item);
+  });
   item.append(icon, text, close);
   patchRow(item, tab, half);
   return item;
@@ -1220,6 +1266,7 @@ if (document.documentElement.dataset.part === "side") {
     window.ipc.postMessage("side-width " + width + " done");
   });
   document.getElementById("sg").addEventListener("click", () => window.ipc.postMessage("key settings"));
+  document.getElementById("sn").addEventListener("click", () => window.ipc.postMessage("key new work session"));
   document.getElementById("sc").addEventListener("click", () => window.ipc.postMessage("side"));
 }
 // A tab dragged in the side: along the list it goes where it is let go of, the others moving

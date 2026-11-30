@@ -233,7 +233,7 @@ pub(super) fn paste_into(done: impl FnOnce(String) + 'static) {
 
 /// `address` opened by the person's own app for it (their default browser); whether it was.
 #[cfg(target_os = "macos")]
-pub(super) use super::appkit::{open_outside, pick_folder, reveal};
+pub(super) use super::appkit::{open_outside, pick_file, pick_folder, reveal};
 
 /// A folder the person picks, as GTK asks; `done` takes it, or none when they cancel.
 #[cfg(not(target_os = "macos"))]
@@ -241,20 +241,33 @@ pub(super) fn pick_folder(
     _window: Option<&tao::window::Window>,
     done: impl FnOnce(Option<std::path::PathBuf>) + 'static,
 ) {
-    done(picked_folder());
+    done(picked(true));
+}
+
+/// A program the person picks, as `pick_folder` does a folder.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn pick_file(
+    _window: Option<&tao::window::Window>,
+    done: impl FnOnce(Option<std::path::PathBuf>) + 'static,
+) {
+    done(picked(false));
 }
 
 #[cfg(not(target_os = "macos"))]
-fn picked_folder() -> Option<std::path::PathBuf> {
+fn picked(folder: bool) -> Option<std::path::PathBuf> {
     use gtk::prelude::{DialogExt, FileChooserExt, GtkWindowExt};
     let none: Option<&gtk::Window> = None;
+    let (title, action, open) = match folder {
+        true => ("Open Folder", gtk::FileChooserAction::SelectFolder, "Open"),
+        false => ("Choose a Program", gtk::FileChooserAction::Open, "Choose"),
+    };
     let dialog = gtk::FileChooserDialog::with_buttons(
-        Some("Open Folder"),
+        Some(title),
         none,
-        gtk::FileChooserAction::SelectFolder,
+        action,
         &[
             ("Cancel", gtk::ResponseType::Cancel),
-            ("Open", gtk::ResponseType::Accept),
+            (open, gtk::ResponseType::Accept),
         ],
     );
     dialog.set_modal(true);

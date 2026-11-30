@@ -76,10 +76,7 @@ impl Desk {
             }
         };
         if dropped {
-            self.feed.record(
-                &crate::feed::Entity::Terminal { id },
-                crate::feed::Op::Upserted,
-            );
+            self.resumes_changed(&key);
         }
         if kept.is_none() && !ended {
             return;

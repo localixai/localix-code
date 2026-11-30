@@ -143,7 +143,9 @@ test('the message commits with the keyboard, empties after HEAD moves, and the m
     git.tell('p', state(1))
     const field = body.querySelector('textarea')
     const button = body.querySelector('.git-commit')
-    expect(field.getAttribute('placeholder')).toBe('Message (⌘↩ to commit on "feature/x")')
+    // One row: the field, and the button at its end. The branch is the band's, right above.
+    expect(field.getAttribute('placeholder')).toBe('Message (⌘↩ to commit)')
+    expect(button.parentElement).toBe(field.closest('.git-compose'))
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('title')).toBe('Write a message to commit')
     const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set
@@ -168,6 +170,55 @@ test('the message commits with the keyboard, empties after HEAD moves, and the m
     window.chosen(0)
     expect(posted.at(-1)).toBe('git do {"op":"checkout","branch":"main"}')
     expect([x, y].every((n) => !Number.isNaN(Number(n)))).toBe(true)
+  } finally {
+    await window.happyDOM.close()
+  }
+})
+
+test('a project of several repositories shows one, picked from the system menu and kept', async () => {
+  const { window, document, posted, press } = await page()
+  try {
+    const body = document.createElement('div')
+    document.body.append(body)
+    const git = window.mountGit(body, (name) => `#fi-${name}`)
+    const repos = [
+      { folder: '', name: 'workspace', branch: 'main', changes: 0 },
+      { folder: 'api', name: 'api', branch: 'feature/x', changes: 3 },
+      { folder: 'web', name: 'web', branch: null, changes: 1 },
+    ]
+    git.project('p')
+    git.visible(true)
+    expect(posted.at(-1)).toBe('git refresh')
+    git.tell('p', state(5, { repos, at: 'api' }))
+    const picker = body.querySelector('.git-branch-row .git-repo')
+    expect(picker.textContent).toBe('api')
+    expect(picker.getAttribute('aria-haspopup')).toBe('menu')
+    expect(picker.getAttribute('aria-label')).toBe('Repository api, 1 other with changes')
+    picker.click()
+    const [, , , items] = posted.at(-1).match(/^m (\S+) (\S+) (.*)$/)
+    expect(JSON.parse(items).map((item) => [item.label, item.detail, item.marked])).toEqual([
+      ['workspace', 'main', false],
+      ['api', 'feature/x · 3 Changes', true],
+      ['web', 'Detached · 1 Change', false],
+    ])
+    window.chosen(2)
+    expect(posted.at(-1)).toBe('git repo "web"')
+    // The new repository's states count from one: they are shown all the same.
+    git.tell('p', state(1, { repos, at: 'web' }))
+    expect(body.querySelector('.git-repo').textContent).toBe('web')
+    // A path of the repository shown is told as the project names it.
+    const tree = body.querySelector('[role=tree]')
+    tree.focus()
+    await settle()
+    await press(tree, 'End')
+    await press(tree, 'Enter')
+    expect(posted.at(-1)).toBe('git diff "web/notes.md"')
+    git.visible(false)
+    git.visible(true)
+    expect(posted.at(-1)).toBe('git refresh "web"')
+    // One repository: no picker.
+    git.tell('p', state(2, { repos: repos.slice(0, 1), at: '' }))
+    expect(body.querySelector('.git-repo')).toBe(null)
   } finally {
     await window.happyDOM.close()
   }

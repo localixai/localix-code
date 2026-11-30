@@ -14,9 +14,11 @@ export const since = (card) => lastMove(card)?.at || 0
 export const closed = (card) => card.column === 'done' || card.column === 'discarded'
 export const folded = (key, count) => count === 0 && ['backlog', 'review', 'done', 'discarded'].includes(key)
 export const action = (op, card, fields) => ({ op, card: card.id, ...fields })
+// A board shown inside a work session lists that session's cards while its filter is on.
+export const ofSession = (cards, session) => session ? cards.filter((card) => card.session === session.id) : cards
 
 export function createBoard() {
-  let state = { key: '', project: '', limit: 1, now: 0, cards: [], agents: [], notice: null }
+  let state = { key: '', project: '', limit: 1, now: 0, cards: [], agents: [], session: null, notice: null }
   let signature
   let queued
   const held = new Set()
@@ -26,7 +28,7 @@ export function createBoard() {
     listeners.forEach((listener) => listener())
   }
   function paint(next) {
-    const key = JSON.stringify([next.key, next.project, next.limit, next.cards, next.agents])
+    const key = JSON.stringify([next.key, next.project, next.limit, next.cards, next.agents, next.session])
     if (key === signature && next.now === state.now) return
     signature = key
     patch({ ...next, paintedAt: Date.now() })
