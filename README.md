@@ -353,7 +353,7 @@ Localix Code has no approval prompt of its own: **the agent's permission to use 
 
 ## Support
 
-Localix Terminal is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
+Localix Code is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
 
 ## More
 
