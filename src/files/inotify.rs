@@ -196,9 +196,9 @@ fn heard(shared: &Shared, mut read: &[u8]) -> Option<Change> {
         let dir = watched.get(&watch).cloned();
         if mask & libc::IN_Q_OVERFLOW != 0 {
             all = true;
-        } else if let Some(dir) = dir.filter(|_| shared.whole) {
+        } else if let Some(base) = dir.as_ref().filter(|_| shared.whole) {
             let name = name.split(|byte| *byte == 0).next().unwrap_or_default();
-            let path = dir.join(std::ffi::OsStr::from_bytes(name));
+            let path = base.join(std::ffi::OsStr::from_bytes(name));
             // A folder that came is watched too, and all under it.
             if mask & libc::IN_ISDIR != 0 && mask & (libc::IN_CREATE | libc::IN_MOVED_TO) != 0 {
                 add_tree(shared, &mut watched, &path);
