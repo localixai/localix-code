@@ -82,7 +82,7 @@ pub(super) fn flat(entries: &[Entry]) -> Vec<&Entry> {
 /// The place, among the items, of the first of the menu's own level marked `here`: the one the
 /// menu opens over.
 #[cfg_attr(
-    not(target_os = "macos"),
+    not(any(target_os = "macos", test)),
     expect(dead_code, reason = "AppKit alone places a menu by an item")
 )]
 pub(super) fn here(entries: &[Entry]) -> Option<usize> {
