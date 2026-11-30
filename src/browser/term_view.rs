@@ -11,6 +11,8 @@
 mod acts;
 mod boxes;
 mod draw;
+// Only macOS's view takes files let go over it.
+#[cfg(any(target_os = "macos", test))]
 mod dropped;
 mod layout;
 mod overlay;
