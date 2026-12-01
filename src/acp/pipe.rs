@@ -15,6 +15,7 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use crate::lock;
 
@@ -60,13 +61,13 @@ impl Pipe {
         if let Some(path) = path {
             command.env("PATH", path);
         }
-        let mut child = command
+        command
             .arg("acp")
             .current_dir(folder)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()?;
+            .stderr(Stdio::inherit());
+        let mut child = spawn_when_free(&mut command)?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             end(&mut child);
             return Err(std::io::Error::other("localixd has no stdin or stdout"));
@@ -135,6 +136,24 @@ impl Drop for Pipe {
         if let Some(mut child) = left {
             end(&mut child);
         }
+    }
+}
+
+/// Started, again while the program is "busy" (for half a second at most): a copy of localixd just
+/// written (installed, updated) stays open for writing in any process forked meanwhile (a
+/// terminal, a test beside this one) until that process execs, and Linux refuses to run it then.
+fn spawn_when_free(command: &mut Command) -> std::io::Result<Child> {
+    let mut tries = 0;
+    loop {
+        match command.spawn() {
+            Err(e) if e.kind() == ErrorKind::ExecutableFileBusy && tries < 50 => tries += 1,
+            started => return started,
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a backoff: no event says the fork has exec'd"
+        )]
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 

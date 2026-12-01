@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A chat no longer fails to start, now and then on Linux, right after localixd was installed or
+  updated: a localixd still "busy" (held open by a process started at the same moment) is
+  started again for up to half a second.
+
 ## 0.4.0
 
 - The chat speaks ACP v2 to localixd through `@localix-ai/localixd-sdk`: every message it gets is
