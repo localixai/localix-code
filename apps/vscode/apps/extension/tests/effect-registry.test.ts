@@ -16,7 +16,10 @@ import { runEffect } from '../src/effect-registry.ts'
 const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K }> } = {
   spawn: { kind: 'spawn' },
   kill: { kind: 'kill' },
-  send: { kind: 'send', line: '{"jsonrpc":"2.0"}' },
+  call: { kind: 'call', call: 3, method: 'session/list', params: {} },
+  tell: { kind: 'tell', method: 'session/cancel', params: { sessionId: 's1' } },
+  reply: { kind: 'reply', ask: 41, result: { outcome: { outcome: 'cancelled' } } },
+  refuse: { kind: 'refuse', ask: 'q-7', error: { code: -32601, message: 'no', data: null } },
   post: { kind: 'post', view: viewId('sidebar'), message: { type: 'focus' } },
   timer: { kind: 'timer', at: 42 },
   read: { kind: 'read', request: 7, path: '/no/such/file/anywhere' },
@@ -49,8 +52,8 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
     daemon: {
       start: async () => mark('spawn')(),
       stop: async () => mark('kill')(),
-      send: mark('send'),
     },
+    link: { call: mark('call'), tell: mark('tell'), reply: mark('reply'), refuse: mark('refuse') },
     post: mark('post'),
     timer: mark('timer'),
     diff: async () => mark('diff')(),

@@ -5,7 +5,11 @@
  * harness. The person's choices are kept and laid over every answer that still offers them, and
  * the chat starts with them (`configOptions` in `session/new`). Only the last answer counts.
  */
-import type { A } from '@localix-acp/acp'
+import type {
+  HarnessPick,
+  InitialSessionConfigOption,
+  SessionOptionsRequest,
+} from '@localix-ai/localixd-sdk'
 import type {
   CoreIntent,
   DraftView,
@@ -14,12 +18,11 @@ import type {
   WorkspaceView,
 } from '@localix-acp/contracts'
 import { harnessId } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import { describe } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { nextSeq } from './reads.ts'
-import { harnessOf } from './session-meta.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import { list, obj } from './wire.ts'
@@ -37,9 +40,9 @@ export function fetchDraft(tx: Tx): void {
   const fetch = nextSeq(tx)
   tx.state = { ...tx.state, draft: { ...tx.state.draft, fetch } }
   const harness = tx.state.view.draft.harness
-  const params: A.SessionOptionsRequest = {
+  const params: SessionOptionsRequest = {
     cwd,
-    ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } } } : {}),
+    ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}),
   }
   setDraft(tx, { loading: true })
   call(tx, 'session/options', params, { kind: 'draft', fetch })
@@ -72,7 +75,8 @@ export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
     return value === undefined ? option : (withValue(option, value) ?? option)
   })
   const model = modelOf(options)
-  const harness = harnessOf(answer)?.id ?? groupOf(model, model?.value ?? '')
+  // `session/options` answers carry no `ai.localix/harness`: the model's group says it.
+  const harness = groupOf(model, model?.value ?? '')
   const commands = commandsOf(list(answer, 'availableCommands'))
   setDraft(tx, {
     harness: harness ?? tx.state.view.draft.harness,
@@ -82,7 +86,7 @@ export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
   })
 }
 
-export function onDraftFailed(tx: Tx, fetch: number, error: RpcError): void {
+export function onDraftFailed(tx: Tx, fetch: number, error: CallError): void {
   if (fetch !== tx.state.draft.fetch) return
   log(tx, 'warn', `the new chat's options could not be read: ${describe(error)}`)
   setDraft(tx, { options: [], commands: [], loading: false })
@@ -104,7 +108,7 @@ export function onDraftOption(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
 }
 
 /** The draft's values as `session/new`'s initial ones, so the chat starts as chosen. */
-export function initialOptions(tx: Tx): A.InitialSessionConfigOption[] {
+export function initialOptions(tx: Tx): InitialSessionConfigOption[] {
   return tx.state.view.draft.options.flatMap((option) => {
     const typed = typedOf(option, option.value)
     return typed ? [{ configId: option.id, ...typed }] : []

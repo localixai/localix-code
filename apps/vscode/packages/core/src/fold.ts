@@ -5,6 +5,8 @@
  * resumes after it. Older history is folded the same way into a scratch copy
  * whose items are then put before the others.
  */
+import type { UpdateSessionNotification } from '@localix-ai/localixd-sdk'
+import { isKnownSessionUpdate } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, SessionView } from '@localix-acp/contracts'
 
 import { FOLD_TEXT } from './fold-text.ts'
@@ -18,36 +20,43 @@ import { FOLD_TOOLS } from './tools.ts'
 import type { Tx } from './tx.ts'
 import { begin, liveOf, log, meta, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { child, num, obj, sessionOf, str } from './wire.ts'
+import { child, knownTag, metaOf, obj, sessionOf, str } from './wire.ts'
 
-/** Update kinds that are acknowledged and not shown. */
-const QUIET = ['cursor_update', 'subagent_update', 'session_message', 'session_message_chunk']
+const QUIETLY: Fold = () => undefined
 
-/** Every kind in `UPDATE_KINDS` has its fold, or this does not compile. */
+/** Update kinds that are acknowledged and not shown (a subagent's are marked after every fold). */
+const QUIET: Folds<
+  'cursor_update' | 'subagent_update' | 'session_message' | 'session_message_chunk'
+> = {
+  cursor_update: QUIETLY,
+  subagent_update: QUIETLY,
+  session_message: QUIETLY,
+  session_message_chunk: QUIETLY,
+}
+
+/** Every kind the SDK knows has its fold, or this does not compile. */
 const FOLDS: Folds<UpdateKind> = {
   ...FOLD_TEXT,
   ...FOLD_TURN,
   ...FOLD_TOOLS,
   ...FOLD_TERMINALS,
   ...FOLD_META,
+  ...QUIET,
 }
-const BY_NAME: Readonly<Record<string, Fold>> = FOLDS
 
 type Place = Omit<Ctx, 'subagent'>
 
 /** One update folded, as made by the subagent its own `_meta` names, and its marks kept. */
 function foldOne(tx: Tx, place: Place, update: Obj): void {
   const ctx: Ctx = { ...place, subagent: subagentOf(update) }
-  const kind = str(update, 'sessionUpdate') ?? ''
-  const fold = Object.hasOwn(BY_NAME, kind) ? BY_NAME[kind] : undefined
-  if (fold) fold(tx, ctx, update)
-  else if (!QUIET.includes(kind)) {
-    log(tx, 'debug', `an update of an unknown kind '${kind}' was skipped`)
-  }
+  const kind = knownTag(update, isKnownSessionUpdate, (known) => known.sessionUpdate)
+  if (kind) FOLDS[kind](tx, ctx, update)
+  else
+    log(tx, 'debug', `an update of an unknown kind '${str(update, 'sessionUpdate')}' was skipped`)
   markSubagent(tx, ctx, update)
 }
 
-export function onSessionUpdate(tx: Tx, params: unknown): void {
+export function onSessionUpdate(tx: Tx, params: UpdateSessionNotification): void {
   const body = obj(params)
   const session = sessionOf(body)
   const update = child(body, 'update')
@@ -55,10 +64,10 @@ export function onSessionUpdate(tx: Tx, params: unknown): void {
   if (!session || !update || !view) {
     return log(tx, 'debug', `an update for a session not open here (${session ?? '?'})`)
   }
-  const paramsMeta = child(body, '_meta')
-  const cursor = str(paramsMeta, 'ai.localix/cursor')
+  const cursor = metaOf('UpdateSessionNotification', body, 'ai.localix/cursor')
+  const at = metaOf('UpdateSessionNotification', body, 'ai.localix/at')
   if (view.open === 'opening') meta(tx, session, { open: 'replaying' })
-  foldOne(tx, { session, at: num(paramsMeta, 'ai.localix/at'), cursor, meta: paramsMeta }, update)
+  foldOne(tx, { session, at, cursor, params: body }, update)
   if (cursor) setLive(tx, session, () => ({ cursor }))
 }
 
@@ -72,7 +81,7 @@ function foldScratch(tx: Tx, base: SessionView, updates: readonly Obj[]): Tx {
     tx.now,
   )
   for (const update of updates) {
-    foldOne(scratch, { session: id, at: null, cursor: null, meta: null }, update)
+    foldOne(scratch, { session: id, at: null, cursor: null, params: null }, update)
   }
   finalize(scratch, id, null)
   tx.state = { ...tx.state, seq: scratch.state.seq }

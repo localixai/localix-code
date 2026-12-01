@@ -4,8 +4,8 @@
  * dropped quietly.
  */
 import type { NoticeLevel, SessionId } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
 import { effect, log, makeId, put } from './tx.ts'
 import { obj, str } from './wire.ts'
@@ -19,7 +19,7 @@ const KNOWN: Readonly<Record<number, string>> = {
 }
 
 /** One line for the person: what kind of refusal, the daemon's words and its reason. */
-export function describe(error: RpcError): string {
+export function describe(error: CallError): string {
   const data = obj(error.data)
   const reason = str(data, 'reason')
   const capability = str(data, 'capability')
@@ -35,7 +35,7 @@ export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: str
 }
 
 /** A refused request about one session: a notice there, else a notification; always a log. */
-export function refused(tx: Tx, what: string, session: SessionId | null, error: RpcError): void {
+export function refused(tx: Tx, what: string, session: SessionId | null, error: CallError): void {
   const text = `${what}: ${describe(error)}`
   log(tx, 'warn', `${text} [${error.code}]`)
   if (session && tx.state.view.open[session]) return notice(tx, session, 'error', text)

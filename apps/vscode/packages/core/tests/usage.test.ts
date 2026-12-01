@@ -14,8 +14,10 @@ import { IDLE, REPLAY_COMPLETE, RESUME_RESULT, update, USAGE_RESULT } from './su
 const STALE = {
   harness: 'gemini',
   state: 'ok',
-  windows: [{ id: 'daily', label: 'Daily', usedPercent: 130, seenAt: '2026-11-29T11:00:00Z' }],
+  windows: [{ id: 'daily', label: 'Daily', usedPercent: 100, seenAt: '2026-11-29T11:00:00Z' }],
   stale: true,
+  checkedAt: '2026-11-29T11:00:00Z',
+  ageMs: 3_600_000,
 }
 
 function opened(): Driver {
@@ -32,6 +34,14 @@ const status = (driver: Driver) => {
 }
 
 describe('plan usage', () => {
+  test('an answer that does not fit its schema is told as the error it is, not read', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/usage/list', { usage: 'none' })
+    expect(driver.view.limits).toEqual([])
+    const logged = driver.of('log').map((effect) => ('text' in effect ? effect.text : ''))
+    expect(logged.some((text) => text.startsWith('usage could not be read: '))).toBe(true)
+  })
+
   test('usage/list maps each harness: ok, stale, unavailable, times in ms', () => {
     const driver = new Driver().ready()
     driver.answer('_ai.localix/usage/list', { usage: [...USAGE_RESULT.usage, STALE] })
@@ -72,7 +82,7 @@ describe('plan usage', () => {
             seenAt: Date.parse('2026-11-29T11:00:00Z'),
           },
         ],
-        checkedAt: null,
+        checkedAt: Date.parse('2026-11-29T11:00:00Z'),
       },
     ])
   })
@@ -89,6 +99,9 @@ describe('plan usage', () => {
             harness: 'claude-acp',
             state: 'ok',
             windows: [{ id: 'five_hour', label: '5-hour', usedPercent: 43 }],
+            checkedAt: '2026-11-29T12:00:09Z',
+            ageMs: 0,
+            stale: false,
           },
         ],
       },
@@ -128,6 +141,7 @@ function turn(driver: Driver, key: string, total: number): void {
     parts: [{ kind: 'text', text: key }],
   })
   driver.answer('session/prompt', {
+    messageId: `lxd1-${key}`,
     stopReason: 'end_turn',
     usage: { totalTokens: total, inputTokens: total - 10, outputTokens: 10, cachedReadTokens: 5 },
   })

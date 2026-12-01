@@ -1,19 +1,18 @@
 /**
- * What the daemon says of itself, read from the wire: `ai.localix/daemon` on the `initialize`
- * answer (version, protocol, harnesses with their icons, the device's grant) and harness lists. Harnesses are opaque data here: nothing branches on one (S21, localixd D1).
+ * What the daemon says of itself: `ai.localix/daemon` on the `initialize` answer (version,
+ * protocol, harnesses with their icons, the device's grant), as the SDK's `connect` decoded it, and
+ * harness lists. Harnesses are opaque data here: nothing branches on one (S21, localixd D1).
  */
+import type { DaemonMeta } from '@localix-ai/localixd-sdk'
 import type { HarnessView } from '@localix-acp/contracts'
 import { harnessId } from '@localix-acp/contracts'
 
 import type { Obj } from './wire.ts'
-import { child, list, num, obj, str } from './wire.ts'
-
-/** The extension's protocol number this client was built for. */
-export const PROTOCOL = 4
+import { child, str } from './wire.ts'
 
 interface DaemonInfo {
   readonly version: string
-  readonly protocol: number | null
+  readonly protocol: number
   readonly harnesses: readonly HarnessView[]
   readonly denied: readonly string[]
 }
@@ -42,16 +41,12 @@ export function deniedOf(access: Obj | null): string[] {
     .map(([capability]) => capability)
 }
 
-/** `ai.localix/daemon` of an `initialize` answer, or null when the daemon sent none. */
-export function daemonOf(result: unknown): DaemonInfo | null {
-  const answer = obj(result)
-  const daemon = obj(child(answer, '_meta')?.['ai.localix/daemon'])
-  if (!daemon) return null
-  const advertised = num(child(child(answer, 'capabilities'), '_meta'), 'ai.localix/protocol')
+/** What `ai.localix/daemon` of the `initialize` answer says, as the view shows it. */
+export function daemonInfo(daemon: DaemonMeta): DaemonInfo {
   return {
-    version: str(daemon, 'version') ?? str(child(answer, 'info'), 'version') ?? 'unknown',
-    protocol: num(daemon, 'protocol') ?? advertised,
-    harnesses: harnessViews(list(daemon, 'harnesses')),
-    denied: deniedOf(child(daemon, 'access')),
+    version: daemon.version,
+    protocol: daemon.protocol,
+    harnesses: harnessViews(daemon.harnesses),
+    denied: deniedOf(daemon.access ?? null),
   }
 }

@@ -13,7 +13,7 @@ import type { Ctx, Folds } from './fold-types.ts'
 import type { Tx } from './tx.ts'
 import { emit, findItem, liveOf, own, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { meta, obj, str } from './wire.ts'
+import { metaOf, str } from './wire.ts'
 
 function idOf(update: Obj, key: string, prefix = ''): ItemId | null {
   const raw = str(update, key)
@@ -103,7 +103,8 @@ function echoTarget(tx: Tx, session: SessionId, update: Obj, messageId: string):
   const live = liveOf(tx, session)
   const known = live?.echoes[messageId]
   if (known) return known
-  const key = promptKey(str(obj(meta(update, 'ai.localix/prompt')), 'idempotencyKey') ?? '')
+  // A `user_message` or `user_message_chunk`: the SDK reads the key the same on either.
+  const key = promptKey(metaOf('UserMessage', update, 'ai.localix/prompt')?.idempotencyKey ?? '')
   return key && live?.sent.includes(key) ? own(itemId, key) : null
 }
 

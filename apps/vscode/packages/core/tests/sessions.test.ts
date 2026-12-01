@@ -44,7 +44,11 @@ describe('the list', () => {
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult())
     const lists = driver.count('session/list')
-    driver.answer('_ai.localix/sessions/since', { changes: [], cursor: 'x:1', reset: true })
+    driver.answer('_ai.localix/sessions/since', {
+      changes: [],
+      cursor: 'Lm2pQ7xR4vNa:20',
+      reset: true,
+    })
     expect(driver.count('session/list')).toBe(lists + 1)
   })
 })

@@ -1,7 +1,8 @@
 /**
- * A test driver for the core: holds its state, feeds it events and wire lines, answers the
- * requests it sent by their method, and keeps every effect. `replayed()` applies every op the
- * core posted to every page, in order, to the empty state (S11).
+ * A test driver for the core: holds its state, feeds it events and the daemon's messages (each
+ * turned into the host's event as the SDK decodes it, `wire.ts`), answers the requests it sent by
+ * their method, and keeps every effect. `replayed()` applies every op the core posted to every
+ * page, in order, to the empty state (S11).
  */
 import type { CoreIntent, ViewOp, ViewState } from '@localix-acp/contracts'
 import { sessionId, viewId } from '@localix-acp/contracts'
@@ -11,6 +12,8 @@ import type { Effect, HostEvent, Persisted } from '../../src/api.ts'
 import type { CoreState } from '../../src/client.ts'
 import { init, step, viewOf } from '../../src/client.ts'
 import { initResult, LIST_RESULT, S } from './fixtures.ts'
+import type { Wire } from './wire.ts'
+import { answered, greeted, received, written } from './wire.ts'
 
 /** The value, or a thrown error for a null one: test data is never empty. */
 export function must<T>(value: T | null | undefined): T {
@@ -28,13 +31,14 @@ export function plain(value: unknown): unknown {
   return value
 }
 
-export interface Sent {
-  readonly jsonrpc?: string
-  readonly id?: number | string
-  readonly method?: string
-  readonly params?: Record<string, unknown>
-  readonly result?: unknown
-  readonly error?: { readonly code: number }
+export type Sent = Wire
+
+function parsed(text: string): Wire | null {
+  try {
+    return JSON.parse(text) as Wire
+  } catch {
+    return null
+  }
 }
 
 export class Driver {
@@ -43,7 +47,7 @@ export class Driver {
   now = 1_000_000
 
   constructor(persisted: Persisted | null = null) {
-    const first = init({ client: { name: 'test', version: '0.0.0' } }, persisted, this.now)
+    const first = init(persisted, this.now)
     this.state = first.state
     this.effects.push(...first.effects)
   }
@@ -59,20 +63,36 @@ export class Driver {
     return next.effects
   }
 
+  /** One message from the daemon, as it writes it. */
   line(line: string | object): readonly Effect[] {
-    const text = typeof line === 'string' ? line : JSON.stringify(line)
-    return this.event({ kind: 'data', chunk: `${text}\n` })
+    const message = typeof line === 'string' ? parsed(line) : (line as Wire)
+    // Text that is no JSON is the peer's to answer and report; the core never sees it.
+    if (message === null) return []
+    if (message.method === undefined) return this.reply(message)
+    const got = received(message)
+    if ('refuse' in got) {
+      this.effects.push(got.refuse)
+      return [got.refuse]
+    }
+    return got.feed === null ? [] : this.event(got.feed)
+  }
+
+  /** An answer to a request the core sent, by its id. */
+  private reply(message: Wire): readonly Effect[] {
+    const request = this.sent().find((each) => each.method && each.id === message.id)
+    if (typeof message.id !== 'number' || request?.method === undefined) {
+      throw new Error(`no request ${message.id} was sent`)
+    }
+    return this.event(answered(message.id, request.method, message))
   }
 
   intent(intent: CoreIntent, view = VIEW): readonly Effect[] {
     return this.event({ kind: 'intent', view, intent })
   }
 
-  /** Every wire message the core sent, parsed. */
+  /** Every message sent to the daemon, as the peer writes it. */
   sent(): Sent[] {
-    return this.effects.flatMap((effect) =>
-      'line' in effect ? [JSON.parse(effect.line) as Sent] : [],
-    )
+    return this.effects.flatMap((effect) => written(effect) ?? [])
   }
 
   last(method: string): Sent | undefined {
@@ -83,7 +103,9 @@ export class Driver {
     return this.sent().filter((message) => message.method === method).length
   }
 
+  /** The answer to the last `method` sent; `initialize` is the host's `connect` answered. */
   answer(method: string, result: unknown): readonly Effect[] {
+    if (method === 'initialize') return this.event(greeted(result))
     const request = this.last(method)
     if (request?.id === undefined) throw new Error(`no ${method} was sent`)
     return this.line({ jsonrpc: '2.0', id: request.id, result })

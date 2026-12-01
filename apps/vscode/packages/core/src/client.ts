@@ -4,14 +4,21 @@
  * are posted to every page as one `ops` message; `status` and `persist` follow when they changed.
  */
 import type { ViewState } from '@localix-acp/contracts'
-import { createPeer, EMPTY_BUFFER } from '@localix-acp/rpc'
 import { EMPTY_STATE } from '@localix-acp/view'
 
-import type { CoreConfig, HostEvent, Persisted, Stepped } from './api.ts'
-import { onDue, onExited, onMissing, onRetry, onSpawned } from './connection.ts'
+import type { HostEvent, Persisted, Stepped } from './api.ts'
+import {
+  onConnected,
+  onDue,
+  onExited,
+  onMissing,
+  onRefused,
+  onRetry,
+  onSpawned,
+} from './connection.ts'
 import { onWorkspace } from './draft.ts'
 import { onFile, onWritten } from './files.ts'
-import { onData } from './incoming.ts'
+import { onAsked, onError, onNotified, onResult, onWithdrawn } from './incoming.ts'
 import { onIntent } from './intents.ts'
 import { freshView } from './open.ts'
 import { report } from './persist.ts'
@@ -30,7 +37,13 @@ type Events = {
 
 const EVENTS: Events = {
   spawned: (tx) => onSpawned(tx),
-  data: (tx, event) => onData(tx, event.chunk),
+  connected: (tx, event) => onConnected(tx, event),
+  refused: (tx, event) => onRefused(tx, event.failure),
+  result: (tx, event) => onResult(tx, event.call, event.result),
+  error: (tx, event) => onError(tx, event.call, event.error),
+  asked: (tx, event) => onAsked(tx, event.ask, event.request),
+  withdrawn: (tx, event) => onWithdrawn(tx, event.ask),
+  notified: (tx, event) => onNotified(tx, event.note),
   exited: (tx, event) => onExited(tx, event),
   missing: (tx, event) => onMissing(tx, event),
   due: (tx) => onDue(tx),
@@ -52,16 +65,10 @@ function finish(tx: Tx): Stepped<CoreState> {
 }
 
 /** The first state: the daemon is started, the sessions that were open come back as opening. */
-export function init(
-  config: CoreConfig,
-  persisted: Persisted | null,
-  now: number,
-): Stepped<CoreState> {
+export function init(persisted: Persisted | null, now: number): Stepped<CoreState> {
   const state: CoreState = {
     view: EMPTY_STATE,
-    config,
-    peer: createPeer(),
-    buffer: EMPTY_BUFFER,
+    calls: { next: 0, pending: {} },
     conn: {
       attempts: 0,
       restarting: false,

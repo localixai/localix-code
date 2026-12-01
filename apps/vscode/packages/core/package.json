@@ -7,10 +7,9 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@localix-acp/acp": "workspace:*",
     "@localix-acp/contracts": "workspace:*",
     "@localix-acp/patch": "workspace:*",
-    "@localix-acp/rpc": "workspace:*",
-    "@localix-acp/view": "workspace:*"
+    "@localix-acp/view": "workspace:*",
+    "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk"
   }
 }

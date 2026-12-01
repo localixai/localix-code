@@ -5,10 +5,10 @@
  * session opens at once and the page that asked is routed to it; started by its first prompt,
  * that prompt is sent as soon as the session is made and the page hears `launch` (`launch.ts`).
  */
-import type { A } from '@localix-acp/acp'
+import type { HarnessPick, NewSessionRequest } from '@localix-ai/localixd-sdk'
 import type { CoreIntent, ItemId, SessionId, ViewId } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import { initialOptions } from './draft.ts'
 import { describe, refused } from './errors.ts'
 import { launched, launchFailed } from './launch.ts'
@@ -36,11 +36,11 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
   const configOptions = initialOptions(tx)
-  const params: A.NewSessionRequest = {
+  const params: NewSessionRequest = {
     cwd,
     mcpServers: [],
     ...(configOptions.length > 0 ? { configOptions } : {}),
-    ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } } } : {}),
+    ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}),
   }
   call(tx, 'session/new', params, { kind: 'new', view, cwd, launch })
 }
@@ -54,7 +54,7 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
     return refused(tx, 'The session was not started', null, malformed('session/new'))
   }
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
-  const harness = harnessOf(answer) ?? row?.harness ?? null
+  const harness = harnessOf('NewSessionResponse', answer) ?? row?.harness ?? null
   const session = {
     ...freshView(id, { title: row?.title ?? '', cwd, harness }, 'live'),
     history: 'complete' as const,
@@ -75,12 +75,12 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
 }
 
 /** `session/new` was refused: a launch hears why, a plain one is told as before. */
-export function onCreateFailed(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, error: RpcError): void {
+export function onCreateFailed(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, error: CallError): void {
   if (tag.launch) return launchFailed(tx, tag.view, tag.launch, describe(error))
   onSessionCallFailed(tx, 'new', null, error)
 }
 
-function malformed(method: string): RpcError {
+function malformed(method: string): CallError {
   return { code: -32603, message: `${method} answered without a session`, data: null }
 }
 
@@ -124,6 +124,6 @@ const WHAT: Readonly<Record<string, string>> = {
   new: 'The session was not started',
 }
 
-export function onSessionCallFailed(tx: Tx, what: string, id: SessionId | null, error: RpcError) {
+export function onSessionCallFailed(tx: Tx, what: string, id: SessionId | null, error: CallError) {
   refused(tx, WHAT[what] ?? what, id, error)
 }

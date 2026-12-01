@@ -5,6 +5,8 @@
  * alone. The session's subagents and its work are derived from the core's marks after every step
  * and posted only when they changed (`refreshWork`).
  */
+import type { KnownBackgroundWork } from '@localix-ai/localixd-sdk'
+import { isKnownBackgroundWork } from '@localix-ai/localixd-sdk'
 import type { BackgroundKind, BackgroundWork, SessionView, ToolItem } from '@localix-acp/contracts'
 
 import type { Live, WorkRef } from './state.ts'
@@ -12,10 +14,15 @@ import { subagentViews } from './subagents.ts'
 import type { Tx } from './tx.ts'
 import { meta } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { list, str } from './wire.ts'
+import { knownTag, list, str } from './wire.ts'
 
 /** ACP's work types: the view's kind, and the field naming its id. */
-const TYPES: Readonly<Record<string, { readonly kind: BackgroundKind; readonly key: string }>> = {
+const TYPES: {
+  readonly [K in KnownBackgroundWork['type']]: {
+    readonly kind: BackgroundKind
+    readonly key: string
+  }
+} = {
   terminal: { kind: 'terminal', key: 'terminalId' },
   tool_call: { kind: 'tool', key: 'toolCallId' },
   subagent: { kind: 'subagent', key: 'sessionId' },
@@ -25,8 +32,8 @@ const TYPES: Readonly<Record<string, { readonly kind: BackgroundKind; readonly k
 export function workOf(update: Obj): WorkRef[] | null {
   if (!Array.isArray(update['background'])) return null
   return list(update, 'background').flatMap((entry) => {
-    const type = str(entry, 'type') ?? ''
-    const known = Object.hasOwn(TYPES, type) ? TYPES[type] : undefined
+    const type = knownTag(entry, isKnownBackgroundWork, (known) => known.type)
+    const known = type ? TYPES[type] : undefined
     const id = known ? str(entry, known.key) : null
     return known && id !== null ? [{ kind: known.kind, id }] : []
   })

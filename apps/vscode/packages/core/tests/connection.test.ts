@@ -1,8 +1,10 @@
 /**
- * The connection, scripted from the protocol page: the greeting and what follows it, a daemon
- * of another protocol, a missing daemon, restarts with their backoff, a retry, and every open
+ * The connection, scripted from the protocol page: the greeting (the host's `connect`, checked as
+ * the SDK checks it) and what follows it, a daemon of another protocol or of plain ACP, a refusal,
+ * a missing daemon, restarts with their backoff, a retry, and every open
  * session resumed after its last cursor on a new process.
  */
+import { PeerError, RpcError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, SID } from './support/driver.ts'
@@ -15,15 +17,44 @@ import {
 } from './support/fixtures.ts'
 
 describe('connection', () => {
-  test('init starts the daemon; spawned sends initialize with protocol 4 and elicitation', () => {
+  test('init starts the daemon; spawned waits for the host to connect, sending nothing', () => {
     const driver = new Driver()
     expect(driver.effects.map((effect) => effect.kind)).toContain('spawn')
     driver.event({ kind: 'spawned' })
-    expect(driver.last('initialize')?.params).toEqual({
-      protocolVersion: 2,
-      info: { name: 'test', version: '0.0.0' },
-      capabilities: { elicitation: { form: {}, url: {} }, _meta: { 'ai.localix/protocol': 4 } },
+    expect(driver.sent()).toEqual([])
+    expect(driver.view.connection.phase).toBe('starting')
+  })
+
+  test('a daemon that speaks plain ACP, without the extension, is one to update', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    const answer = { protocolVersion: 2, info: { name: 'an-agent', version: '9.9.9' } }
+    driver.event({ kind: 'connected', answer })
+    expect(driver.view.connection.problem).toMatchObject({
+      title: 'localixd 9.9.9 is older than this extension needs',
+      actions: ['install', 'logs'],
     })
+    expect(driver.sent()).toEqual([])
+  })
+
+  test('a refused initialize is a problem with a retry', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    const error = new RpcError(-32003, 'Not allowed', { reason: 'revoked' })
+    driver.event({ kind: 'refused', failure: { kind: 'refused', error } })
+    expect(driver.view.connection.problem).toMatchObject({
+      title: 'localixd refused this client',
+      actions: ['retry', 'logs'],
+    })
+  })
+
+  test('no answer from a process that ended is left to its exit', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.event({ kind: 'exited', code: 1, signal: null, stderr: 'boom' })
+    const error = new PeerError('initialize', { kind: 'closed', reason: null })
+    driver.event({ kind: 'refused', failure: { kind: 'peer', error } })
+    expect(driver.view.connection.phase).toBe('stopped')
   })
 
   test('the greeting reads the daemon, then lists sessions and watches usage', () => {
@@ -45,7 +76,9 @@ describe('connection', () => {
     expect(driver.view.sessions.map((row) => row.title)).toEqual(['list the files'])
     expect(driver.view.listing).toBe('partial')
   })
+})
 
+describe('a greeting that does not go through', () => {
   test('a daemon of another protocol is a problem that names protocol 4', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })

@@ -27,7 +27,7 @@ export function launchFailed(
 
 /** Every launch whose `session/new` waits, failed: the daemon ended before it answered. */
 export function dropLaunches(tx: Tx, reason: string): void {
-  for (const { tag } of tx.state.peer.pending.values()) {
+  for (const tag of Object.values(tx.state.calls.pending)) {
     if ('launch' in tag) launchFailed(tx, tag.view, tag.launch, reason)
   }
 }

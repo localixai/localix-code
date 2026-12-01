@@ -1,9 +1,11 @@
 /**
  * The core's contract with its host: what happens (`HostEvent`) and what the host must do
  * (`Effect`). The core is a function `step(state, event, now) → { state, effects }` with no I/O
- * (LS-CORE-1): the host owns the daemon's process, the editors, the webviews, the clock and the
- * one timer the core asks for. Every kind is told apart through a registry typed over its union.
+ * (LS-CORE-1): the host owns the daemon's process and its connection (`@localix-ai/localixd-sdk`),
+ * the editors, the webviews, the clock and the one timer the core asks for. Every kind is told
+ * apart through a registry typed over its union.
  */
+import type { ConnectFailure, InitializeResponse, RpcId } from '@localix-ai/localixd-sdk'
 import type {
   HarnessId,
   HostMessage,
@@ -18,10 +20,7 @@ import type {
   WorkspaceView,
 } from '@localix-acp/contracts'
 
-export interface CoreConfig {
-  /** The client's name and version, sent in `initialize`. */
-  readonly client: { readonly name: string; readonly version: string }
-}
+import type { CallError, DaemonAsk, DaemonCall, DaemonNote, DaemonTell } from './link.ts'
 
 /** What the host keeps between runs (VS Code's workspace state), written on `persist`. */
 export interface Persisted {
@@ -37,7 +36,13 @@ export interface Persisted {
 
 export const EVENT_KINDS = [
   'spawned',
-  'data',
+  'connected',
+  'refused',
+  'result',
+  'error',
+  'asked',
+  'withdrawn',
+  'notified',
   'exited',
   'missing',
   'due',
@@ -52,10 +57,28 @@ export const EVENT_KINDS = [
 export type EventKind = (typeof EVENT_KINDS)[number]
 
 export type HostEvent =
-  /** The daemon's process started (`localixd acp`); the core greets it. */
+  /** The daemon's process started (`localixd acp`); the host connects to it. */
   | { readonly kind: 'spawned' }
-  /** Bytes from its stdout, as text, cut anywhere: the core frames lines. */
-  | { readonly kind: 'data'; readonly chunk: string }
+  /**
+   * `connect` was answered: the daemon's whole `initialize` answer, which the core judges by the
+   * SDK's own `checkInitialize` (the extension at the SDK's number, or plain ACP).
+   */
+  | { readonly kind: 'connected'; readonly answer: InitializeResponse }
+  /** `connect` gave up: refused, another protocol, or no answer while the process runs. */
+  | { readonly kind: 'refused'; readonly failure: ConnectFailure }
+  /** The answer to the `call` effect numbered `call`. */
+  | { readonly kind: 'result'; readonly call: number; readonly result: unknown }
+  /** The error answer to the `call` effect numbered `call`. */
+  | { readonly kind: 'error'; readonly call: number; readonly error: CallError }
+  /**
+   * The daemon asks this client something, `ask` being its request's id; the core answers with
+   * `reply` or `refuse`.
+   */
+  | { readonly kind: 'asked'; readonly ask: RpcId; readonly request: DaemonAsk }
+  /** The daemon withdrew its question (`$/cancel_request`: answered elsewhere, or its work ended). */
+  | { readonly kind: 'withdrawn'; readonly ask: RpcId }
+  /** A notification from the daemon. */
+  | { readonly kind: 'notified'; readonly note: DaemonNote }
   /** It ended; `stderr` is its last lines, for the problem shown. */
   | {
       readonly kind: 'exited'
@@ -92,7 +115,10 @@ export type HostEvent =
 export const EFFECT_KINDS = [
   'spawn',
   'kill',
-  'send',
+  'call',
+  'tell',
+  'reply',
+  'refuse',
   'post',
   'timer',
   'read',
@@ -138,8 +164,14 @@ export type Effect =
   | { readonly kind: 'spawn' }
   /** Stop it (the extension is deactivating, or it misbehaved). */
   | { readonly kind: 'kill' }
-  /** Write one wire message, a line without its newline. */
-  | { readonly kind: 'send'; readonly line: string }
+  /** Send a request (`method`, `params`); its answer comes back as `result` or `error`. */
+  | ({ readonly kind: 'call'; readonly call: number } & DaemonCall)
+  /** Send a notification (`method`, `params`). */
+  | ({ readonly kind: 'tell' } & DaemonTell)
+  /** Answer the daemon's question `ask` with this result. */
+  | { readonly kind: 'reply'; readonly ask: RpcId; readonly result: unknown }
+  /** Answer the daemon's question `ask` with this error. */
+  | { readonly kind: 'refuse'; readonly ask: RpcId; readonly error: CallError }
   /** Post to one page, or to every page when `view` is null. */
   | { readonly kind: 'post'; readonly view: ViewId | null; readonly message: HostMessage }
   /** Send `due` at this moment (ms since the epoch); a later `timer` replaces it, null clears. */

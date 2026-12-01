@@ -4,15 +4,17 @@
  * effect table to the adapter that owns each. What commands need is the `Chat` it returns.
  */
 import type { HostEvent } from '@localix-acp/core'
-import { init, PROTOCOL, step } from '@localix-acp/core'
+import { init, step } from '@localix-acp/core'
 import type { SessionId, ViewState } from '@localix-acp/contracts'
-import { decodeIntent, fields, string } from '@localix-acp/contracts'
+import { decodeIntent } from '@localix-acp/contracts'
+import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
+import type { DaemonLink } from './daemon/daemon-link.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
-import { daemonParts } from './daemon-parts.ts'
+import { clientVersion, daemonParts } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
 import type { ProtocolGuard } from './daemon/install/protocol-guard.ts'
@@ -52,9 +54,6 @@ interface Parts {
   readonly feed: (event: HostEvent) => void
 }
 
-const pkg = fields({ version: string })
-const clientVersion = (context: vscode.ExtensionContext): string =>
-  pkg(context.extension.packageJSON)?.version ?? '0.0.0'
 const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('localix')
 const openSettings = () =>
   vscode.commands.executeCommand('workbench.action.openSettings', 'localix.')
@@ -129,6 +128,7 @@ interface Adapters {
   readonly feed: (event: HostEvent) => void
   readonly hub: ViewHub
   readonly daemon: DaemonProcess
+  readonly link: DaemonLink
   readonly timer: DueTimer
   readonly log: SafeLog
   readonly features: EditorFeatures
@@ -147,11 +147,11 @@ function watchDaemon(
   const { daemon } = connection
   if (daemon === null) return
   if (connection.phase === 'ready') updates.daemonReady(daemon.version)
-  else if (daemon.protocol !== PROTOCOL) guard.mismatch(daemon.version, daemon.protocol)
+  else if (daemon.protocol !== LOCALIX_PROTOCOL) guard.mismatch(daemon.version, daemon.protocol)
 }
 
 function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effectHandlers> {
-  const { context, feed, hub, daemon, timer, log, features } = adapters
+  const { context, feed, hub, daemon, link, timer, log, features } = adapters
   const status = createStatusBar(
     FOCUS_COMMAND,
     () => features.decorations.viewState(),
@@ -161,6 +161,7 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
   return effectHandlers({
     feed,
     daemon,
+    link,
     post: (view, message) => {
       features.decorations.observe(message)
       watchDaemon(features.decorations.viewState().connection, adapters.updates, adapters.guard)
@@ -207,7 +208,8 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const feed = (event: HostEvent): void => queue.feed(event)
   const hub = new ViewHub()
   const diff = new DiffView()
-  const { daemon, installer, updates, guard } = daemonParts(context, hub, feed, log)
+  const parts = daemonParts(context, hub, feed, log)
+  const { daemon, installer, updates } = parts
   const timer = new DueTimer(() => feed({ kind: 'due' }))
   const features = editorFeatures({
     log,
@@ -228,7 +230,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const openSession = (session: SessionId | null): void =>
     void chat.reveal(session === null ? null : { kind: 'session', session })
   const handlers = effectTable(
-    { context, feed, hub, daemon, timer, log, features, installer, guard, updates, openSession },
+    { context, feed, hub, ...parts, timer, log, features, openSession },
     diff,
   )
   const loop = createLoop({
@@ -267,10 +269,9 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     ...icons.register(),
     ...features.disposables,
   )
-  const version = clientVersion(context)
-  announceUpdate(context, version)
+  announceUpdate(context, clientVersion(context))
   const persisted = decodePersisted(context.workspaceState.get(PERSISTED_KEY))
-  loop.start(init({ client: { name: 'localix-acp-client', version } }, persisted, Date.now()))
+  loop.start(init(persisted, Date.now()))
   subscribe({ context, feed, features, models, log })
   return {
     chat,

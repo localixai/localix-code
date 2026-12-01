@@ -6,6 +6,8 @@
  * send a queued prompt now): then the queue is held until they resume it (S22: only their cancel
  * ends a turn).
  */
+import type { KnownStateUpdate } from '@localix-ai/localixd-sdk'
+import { isKnownStateUpdate } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, TurnState } from '@localix-acp/contracts'
 
 import type { Ctx, Folds } from './fold-types.ts'
@@ -14,7 +16,7 @@ import type { Tx } from './tx.ts'
 import { workOf } from './work.ts'
 import { liveOf, log, meta, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { obj, str } from './wire.ts'
+import { knownTag, metaOf, str } from './wire.ts'
 
 /** The item done streaming, or null when it was not streaming. */
 function stopped(item: Item, at: number | null): Item | null {
@@ -80,27 +82,30 @@ function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   if (queued) meta(tx, ctx.session, { queueHeld: true })
 }
 
-const STATES: Readonly<Record<string, (tx: Tx, ctx: Ctx, update: Obj) => void>> = {
+const STATES: {
+  readonly [K in KnownStateUpdate['state']]: (tx: Tx, ctx: Ctx, update: Obj) => void
+} = {
   running: (tx, ctx) => {
     const waiting = (tx.state.view.open[ctx.session]?.asks.length ?? 0) > 0
     turn(tx, ctx, waiting ? 'waiting' : 'running', null)
   },
   requires_action: (tx, ctx) => turn(tx, ctx, 'waiting', null),
   idle,
+  // The agent could not tell: the turn stays as it was.
+  unknown: (tx) => log(tx, 'debug', "a turn state 'unknown' was skipped"),
 }
 
 export const FOLD_TURN: Folds<'state_update' | 'replay_complete'> = {
   state_update: (tx, ctx, update) => {
     const work = workOf(update)
     if (work) setLive(tx, ctx.session, () => ({ background: work }))
-    const state = str(update, 'state') ?? ''
-    const handle = Object.hasOwn(STATES, state) ? STATES[state] : undefined
-    if (!handle) return log(tx, 'debug', `a turn state '${state}' was skipped`)
-    handle(tx, ctx, update)
+    const state = knownTag(update, isKnownStateUpdate, (known) => known.state)
+    if (!state) return log(tx, 'debug', `a turn state '${str(update, 'state')}' was skipped`)
+    STATES[state](tx, ctx, update)
   },
   replay_complete: (tx, ctx) => {
-    const history = obj(ctx.meta?.['ai.localix/history'])
-    const older = str(history, 'older')
+    const history = metaOf('UpdateSessionNotification', ctx.params, 'ai.localix/history')
+    const older = history?.older ?? null
     setLive(tx, ctx.session, (live) => ({ older, turnCursor: ctx.cursor ?? live.cursor }))
     meta(tx, ctx.session, { open: 'live', history: older ? 'more' : 'complete' })
     const current = tx.state.view.open[ctx.session]?.turn.state

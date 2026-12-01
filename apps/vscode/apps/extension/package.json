@@ -29,6 +29,7 @@
     "@localix-acp/contracts": "workspace:*",
     "@localix-acp/core": "workspace:*",
     "@localix-acp/view": "workspace:*",
+    "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk",
     "@types/node": "26.6.11",
     "@types/vscode": "1.96.0",
     "@vscode/vsce": "4.1.1",

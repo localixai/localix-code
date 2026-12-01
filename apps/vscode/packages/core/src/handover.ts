@@ -4,7 +4,7 @@
  * as text: at once from its own state when the chat is open here, else by resuming it apart for
  * its newest turns (`handover-answer.ts` reads the replay), the prompt held meanwhile.
  */
-import type { A } from '@localix-acp/acp'
+import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { ContextSource, PromptPart, SessionId } from '@localix-acp/contracts'
 import { sessionId } from '@localix-acp/contracts'
 
@@ -69,7 +69,7 @@ export function askChat(tx: Tx, hole: Hole, part: PromptPart): void {
   tx.state = { ...tx.state, peeks: { ...tx.state.peeks, [chat]: next } }
   if (peek) return
   const cwd = tx.state.view.sessions.find((entry) => entry.id === chat)?.cwd ?? ''
-  const replayFrom: A.ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
+  const replayFrom: ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
   const params = { sessionId: chat, cwd, mcpServers: [], replayFrom }
   call(tx, 'session/resume', params, { kind: 'peek', chat })
 }

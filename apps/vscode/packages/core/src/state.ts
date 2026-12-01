@@ -1,6 +1,6 @@
 /**
- * The core's whole state: the view state (kept only by applying the ops it posts), the JSON-RPC
- * peer and its framing, the connection's own facts, and per open session what the view does not
+ * The core's whole state: the view state (kept only by applying the ops it posts), the requests
+ * sent and not answered, the connection's own facts, and per open session what the view does not
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
 import type {
@@ -16,10 +16,8 @@ import type {
   ViewId,
   ViewState,
 } from '@localix-acp/contracts'
+import type { RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-acp/patch'
-import type { FrameBuffer, Peer, RequestId } from '@localix-acp/rpc'
-
-import type { CoreConfig } from './api.ts'
 
 /** The first prompt a new session is to send (`session.new` with a prompt). */
 export interface Launch {
@@ -29,7 +27,6 @@ export interface Launch {
 
 /** What a request was sent for: its answer is handled by the entry for its kind. */
 export type Tag =
-  | { readonly kind: 'initialize' }
   | { readonly kind: 'list'; readonly page: number }
   | { readonly kind: 'since' }
   | { readonly kind: 'usage' }
@@ -83,6 +80,8 @@ export interface Live {
   readonly terminals: Readonly<Record<string, ItemId>>
   /** Terminals heard of before a tool showed them. */
   readonly orphans: Readonly<Record<string, TerminalBody>>
+  /** A terminal's id → the bytes of a character its last chunk of output did not finish. */
+  readonly tails: Readonly<Record<string, readonly number[]>>
   /** Each tool's patch per file, `tool \0 path`, for the diff view. */
   readonly patches: Readonly<Record<string, PatchFile>>
   readonly planId: string | null
@@ -140,7 +139,8 @@ interface Held {
 /** A question the daemon put to this client, by the id it gave the ask. */
 export interface AskRef {
   readonly session: SessionId
-  readonly rpc: RequestId
+  /** The daemon's request's id, which `reply` and `refuse` answer. */
+  readonly ask: RpcId
   readonly kind: AskKind
   readonly elicitation: string | null
 }
@@ -193,11 +193,16 @@ export interface Review {
   readonly waiting: number
 }
 
+/** The next request's number (never reused in a run) and those waiting for an answer. */
+interface Calls {
+  readonly next: number
+  readonly pending: Readonly<Record<number, Tag>>
+}
+
 export interface CoreState {
   readonly view: ViewState
-  readonly config: CoreConfig
-  readonly peer: Peer<Tag>
-  readonly buffer: FrameBuffer
+  /** The requests sent on this process and not answered, by their number, each with its tag. */
+  readonly calls: Calls
   readonly conn: Conn
   readonly live: Readonly<Record<SessionId, Live>>
   readonly asks: Readonly<Record<AskId, AskRef>>
@@ -234,6 +239,7 @@ export function newLive(cwd: string): Live {
     rushing: false,
     terminals: {},
     orphans: {},
+    tails: {},
     patches: {},
     planId: null,
     marks: {},

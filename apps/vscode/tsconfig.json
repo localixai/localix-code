@@ -25,12 +25,8 @@
     "noUnusedParameters": true
   },
   "include": [
-    "packages/acp/src",
-    "packages/acp/tests",
     "packages/contracts/src",
     "packages/contracts/tests",
-    "packages/rpc/src",
-    "packages/rpc/tests",
     "packages/patch/src",
     "packages/patch/tests",
     "packages/view/src",

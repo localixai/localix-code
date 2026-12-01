@@ -1,24 +1,24 @@
 /**
- * The daemon's process and the greeting: `initialize` when it starts, the protocol check, then
- * the list, usage and every open session resumed. An unexpected end restarts it after 1, 2, 4,
- * 8 and 16 seconds, each by one `timer` the core names (S9: nothing periodic), then gives up
- * with a retry the person can press.
+ * The daemon's process and the greeting: the host connects when it starts (the SDK's `connect`
+ * sends `initialize` and checks the protocol), then the list, usage and every open session
+ * resumed. An unexpected end restarts it after 1, 2, 4, 8 and 16 seconds, each by one `timer` the
+ * core names (S9: nothing periodic), then gives up with a retry the person can press.
  */
-import type { A } from '@localix-acp/acp'
+import type { ConnectFailure } from '@localix-ai/localixd-sdk'
+import { checkInitialize, LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 import type { ConnectionView } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
-import { EMPTY_BUFFER, forgetPending } from '@localix-acp/rpc'
 
 import type { HostEvent } from './api.ts'
-import { daemonOf, PROTOCOL } from './daemon.ts'
+import { daemonInfo } from './daemon.ts'
 import { fetchDraft } from './draft.ts'
 import { dropHandovers } from './handover-answer.ts'
 import { describe } from './errors.ts'
 import { dropLaunches } from './launch.ts'
+import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, log, setConn } from './tx.ts'
+import { call, effect, emit, forgetCalls, log, setConn } from './tx.ts'
 
 /** Seconds before each restart; after the last the daemon is left stopped. */
 const BACKOFF = [1, 2, 4, 8, 16] as const
@@ -30,25 +30,13 @@ function setConnection(tx: Tx, change: Partial<ConnectionView>): void {
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, ...change } })
 }
 
-function greet(tx: Tx): void {
-  const params: A.InitializeRequest = {
-    protocolVersion: 2,
-    info: { name: tx.state.config.client.name, version: tx.state.config.client.version },
-    capabilities: {
-      elicitation: { form: {}, url: {} },
-      _meta: { 'ai.localix/protocol': PROTOCOL },
-    },
-  }
-  call(tx, 'initialize', params, { kind: 'initialize' })
-}
-
+/** The process started: the host connects, and the core waits for `connected` or `refused`. */
 export function onSpawned(tx: Tx): void {
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
-  tx.state = { ...tx.state, peer: forgetPending(tx.state.peer), buffer: EMPTY_BUFFER }
+  forgetCalls(tx)
   setConn(tx, { greeted: false, restarting: false, alive: true, replacing: false })
   setConnection(tx, { phase: 'starting', problem: null })
-  greet(tx)
 }
 
 /** What to offer when the daemon speaks another protocol: the side that is behind updates. */
@@ -66,9 +54,10 @@ function mismatchProblem(version: string, newer: boolean) {
 
 function mismatch(tx: Tx, version: string, protocol: number | null): void {
   const said = protocol === null ? 'no protocol number' : `protocol ${protocol}`
-  const detail = `This extension was built for protocol ${PROTOCOL} of localixd; localixd ${version} speaks ${said}. Update the one that is older.`
+  const detail = `This extension was built for protocol ${LOCALIX_PROTOCOL} of localixd; localixd ${version} speaks ${said}. Update the one that is older.`
   log(tx, 'error', detail)
-  const { title, actions } = mismatchProblem(version, protocol !== null && protocol > PROTOCOL)
+  const newer = protocol !== null && protocol > LOCALIX_PROTOCOL
+  const { title, actions } = mismatchProblem(version, newer)
   setConnection(tx, {
     phase: 'failed',
     daemon: protocol === null ? null : { version, protocol },
@@ -76,11 +65,18 @@ function mismatch(tx: Tx, version: string, protocol: number | null): void {
   })
 }
 
-export function onGreeted(tx: Tx, result: unknown): void {
-  const info = daemonOf(result)
-  if (!info || info.protocol !== PROTOCOL) {
-    return mismatch(tx, info?.version ?? 'unknown', info?.protocol ?? null)
+/**
+ * `connect` was answered: the answer judged by the SDK's `checkInitialize`, the one judgement
+ * `connect` made too. A daemon that does not speak the extension (plain ACP) is shown as one that
+ * speaks no protocol number: the person updates the one that is older.
+ */
+export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected' }>): void {
+  const verdict = checkInitialize(event.answer)
+  if (!verdict.ok) return onRefused(tx, verdict.failure)
+  if (!verdict.extension) {
+    return mismatch(tx, verdict.daemon?.version ?? event.answer.info.version, null)
   }
+  const info = daemonInfo(verdict.daemon)
   setConn(tx, { greeted: true, attempts: 0 })
   setConnection(tx, {
     phase: 'ready',
@@ -99,13 +95,52 @@ export function onGreeted(tx: Tx, result: unknown): void {
   fetchDraft(tx)
 }
 
-export function onGreetFailed(tx: Tx, error: RpcError): void {
+function onGreetFailed(tx: Tx, error: CallError): void {
   const detail = describe(error)
   log(tx, 'error', `initialize was refused: ${detail} [${error.code}]`)
   setConnection(tx, {
     phase: 'failed',
     problem: { title: 'localixd refused this client', detail, actions: ['retry', 'logs'] },
   })
+}
+
+type Failures = {
+  readonly [K in ConnectFailure['kind']]: (
+    tx: Tx,
+    failure: Extract<ConnectFailure, { kind: K }>,
+  ) => void
+}
+
+/** A greeting the SDK could not read, or an ACP version it does not speak: another contract. */
+function unreadable(tx: Tx, what: string): void {
+  log(tx, 'error', what)
+  mismatch(tx, 'unknown', null)
+}
+
+const FAILURES: Failures = {
+  refused: (tx, failure) => {
+    const { code, message, data } = failure.error
+    onGreetFailed(tx, { code, message, data })
+  },
+  protocol: (tx, failure) => mismatch(tx, failure.version ?? 'unknown', failure.daemon),
+  version: (tx, failure) =>
+    unreadable(tx, `localixd answered ACP version ${failure.answered}; this client speaks 2`),
+  meta: (tx, failure) =>
+    unreadable(
+      tx,
+      `${failure.key} on the initialize answer does not fit: ${failure.error.message}`,
+    ),
+  peer: (tx, failure) => {
+    // The process ended before it answered: its `exited` says what happened and restarts it.
+    if (!tx.state.conn.alive) return
+    unreadable(tx, `localixd gave no answer to initialize: ${failure.error.message}`)
+  },
+}
+
+/** `connect` gave up on this process. */
+export function onRefused(tx: Tx, failure: ConnectFailure): void {
+  const handle = FAILURES[failure.kind] as (tx: Tx, failure: ConnectFailure) => void
+  handle(tx, failure)
 }
 
 export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>): void {
@@ -141,7 +176,7 @@ function reconnect(tx: Tx): void {
 export function onExited(tx: Tx, event: Extract<HostEvent, { kind: 'exited' }>): void {
   dropLaunches(tx, STOPPED)
   dropHandovers(tx)
-  tx.state = { ...tx.state, peer: forgetPending(tx.state.peer), buffer: EMPTY_BUFFER }
+  forgetCalls(tx)
   detachAll(tx)
   if (tx.state.conn.replacing) {
     setConn(tx, { greeted: false, alive: false, replacing: false })

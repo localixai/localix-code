@@ -11,6 +11,10 @@ import { Driver, must, SID } from './support/driver.ts'
 import { REPLAY_COMPLETE, RESUME_RESULT, update } from './support/fixtures.ts'
 
 const TOOL = must(itemId('call-1'))
+
+/** Bytes as ACP sends a terminal's output: base64. */
+const b64 = (bytes: readonly number[]): string => Buffer.from(bytes).toString('base64')
+const said = (text: string): string => b64([...new TextEncoder().encode(text)])
 const PATCH =
   'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n'
 
@@ -97,7 +101,7 @@ describe('terminals and diffs', () => {
       }),
     )
     driver.line(
-      update({ sessionUpdate: 'terminal_output_chunk', terminalId: 't1', data: 'a.ts\n' }),
+      update({ sessionUpdate: 'terminal_output_chunk', terminalId: 't1', data: said('a.ts\n') }),
     )
     driver.line(
       update({ sessionUpdate: 'terminal_update', terminalId: 't1', exitStatus: { exitCode: 0 } }),
@@ -117,13 +121,51 @@ describe('terminals and diffs', () => {
       update({
         sessionUpdate: 'terminal_output_chunk',
         terminalId: 't1',
-        data: 'z'.repeat(300 * 1024),
+        data: said('z'.repeat(300 * 1024)),
       }),
     )
     const big = tool(driver)
     const output =
       big && 'body' in big && big.body[0] && 'output' in big.body[0] ? big.body[0].output : ''
     expect(output.length).toBe(256 * 1024)
+  })
+})
+
+describe('terminal output and diffs', () => {
+  test('a terminal reads its output from base64, a character cut between chunks kept whole', () => {
+    const driver = opened()
+    const bytes = [...new TextEncoder().encode('ok — ✓\n')]
+    driver.line(
+      update({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call-1',
+        content: [{ type: 'terminal', terminalId: 't2' }],
+      }),
+    )
+    driver.line(
+      update({
+        sessionUpdate: 'terminal_update',
+        terminalId: 't2',
+        output: { data: b64([0x24, 0x20]) },
+      }),
+    )
+    driver.line(
+      update({
+        sessionUpdate: 'terminal_output_chunk',
+        terminalId: 't2',
+        data: b64(bytes.slice(0, 4)),
+      }),
+    )
+    driver.line(
+      update({
+        sessionUpdate: 'terminal_output_chunk',
+        terminalId: 't2',
+        data: b64(bytes.slice(4)),
+      }),
+    )
+    const item = tool(driver)
+    const body = item && 'body' in item ? item.body[0] : undefined
+    expect(body && 'output' in body ? body.output : null).toBe('$ ok — ✓\n')
   })
 
   test('a diff is parsed into files with counts and numbered lines', () => {

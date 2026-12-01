@@ -3,6 +3,8 @@
  * tool bodies. A diff's patch text is parsed by `@localix-acp/patch` and each file of it is
  * matched to the change it belongs to; the parsed patch is kept for the editor's diff view.
  */
+import type { KnownToolCallContent } from '@localix-ai/localixd-sdk'
+import { isKnownToolCallContent } from '@localix-ai/localixd-sdk'
 import type { DiffFile, DiffOp, ToolBody } from '@localix-acp/contracts'
 import { DIFF_OPS } from '@localix-acp/contracts'
 import type { PatchFile } from '@localix-acp/patch'
@@ -11,7 +13,7 @@ import { parsePatch } from '@localix-acp/patch'
 import { markdownOf } from './content.ts'
 import type { TerminalBody } from './state.ts'
 import type { Obj } from './wire.ts'
-import { child, list, str, within } from './wire.ts'
+import { child, knownTag, list, str, within } from './wire.ts'
 
 /** A terminal's output is kept to its last 256 KiB. */
 export const MAX_TERMINAL = 256 * 1024
@@ -80,7 +82,9 @@ export interface Shown {
   readonly patches: Readonly<Record<string, PatchFile>>
 }
 
-const CONTENT: Readonly<Record<string, (content: Obj) => Shown | null>> = {
+const CONTENT: {
+  readonly [K in KnownToolCallContent['type']]: (content: Obj) => Shown | null
+} = {
   content: (content) => ({
     body: { kind: 'text', markdown: markdownOf(content['content']) },
     patches: {},
@@ -90,11 +94,12 @@ const CONTENT: Readonly<Record<string, (content: Obj) => Shown | null>> = {
     const id = str(content, 'terminalId')
     return id === null ? null : { body: blankTerminal(id), patches: {} }
   },
+  // The session a tool runs in (a subagent's) is no body of the tool's.
+  session: () => null,
 }
 
 /** One content entry as a body, or null for a kind the ui does not show. */
 export function shownOf(content: Obj): Shown | null {
-  const type = str(content, 'type') ?? ''
-  const make = Object.hasOwn(CONTENT, type) ? CONTENT[type] : undefined
-  return make ? make(content) : null
+  const type = knownTag(content, isKnownToolCallContent, (known) => known.type)
+  return type ? CONTENT[type](content) : null
 }

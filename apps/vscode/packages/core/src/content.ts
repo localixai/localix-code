@@ -2,22 +2,29 @@
  * ACP content blocks and the view model's text and prompt parts, both ways: what the agent says
  * as Markdown, what the person said as parts, and the parts a prompt sends as blocks. A file or
  * folder goes as a link, a snippet or gathered context as an embedded resource whose URI says
- * what it was (`uris.ts`), so the echo reads back into the same parts. Each block type is read by
- * its entry in a registry; a type without one reads as nothing.
+ * what it was (`uris.ts`), so the echo reads back into the same parts. Only ACP's own fields
+ * carry them (the daemon passes no client's `_meta` on): a snippet's chip reads back as its file
+ * and lines, and an image's name only from ACP's `uri`, so a symbol's name and a pasted image's
+ * name stay with the item this window sent. Each block type the SDK knows is read by its entry in
+ * a registry; a type added later reads as nothing.
  */
-import type { A } from '@localix-acp/acp'
+import type { ContentBlock, KnownContentBlock } from '@localix-ai/localixd-sdk'
+import { isKnownContentBlock } from '@localix-ai/localixd-sdk'
 import type { PromptPart } from '@localix-acp/contracts'
 
 import { contextOf, contextUri, fragmentOf, locate, mimeOf, uriOf } from './uris.ts'
 import { baseName } from './uris.ts'
 import type { Obj } from './wire.ts'
-import { child, obj, str } from './wire.ts'
+import { child, knownTag, obj, str } from './wire.ts'
 
-/** Where a chip's label or an image's name rides on a block: our own `_meta` keys. */
-const LABEL = 'ai.localix/label'
-const NAME = 'ai.localix/name'
+type BlockType = KnownContentBlock['type']
 
-const MARKDOWN: Readonly<Record<string, (block: Obj) => string>> = {
+const typeOf = (block: Obj | null): BlockType | null =>
+  knownTag(block, isKnownContentBlock, (known) => known.type)
+
+const NO_TEXT = (): string => ''
+
+const MARKDOWN: { readonly [K in BlockType]: (block: Obj) => string } = {
   text: (block) => str(block, 'text') ?? '',
   resource_link: (block) => {
     const uri = str(block, 'uri') ?? ''
@@ -28,14 +35,16 @@ const MARKDOWN: Readonly<Record<string, (block: Obj) => string>> = {
     const text = str(resource, 'text')
     return text === null ? '' : `\n\`\`\`\n${text}\n\`\`\`\n`
   },
+  image: NO_TEXT,
+  audio: NO_TEXT,
+  skill: NO_TEXT,
 }
 
-/** A block as Markdown; '' for one that shows no text (an image, audio). */
+/** A block as Markdown; '' for one that shows no text (an image, audio, a skill). */
 export function markdownOf(block: unknown): string {
   const read = obj(block)
-  const type = str(read, 'type') ?? ''
-  const show = Object.hasOwn(MARKDOWN, type) ? MARKDOWN[type] : undefined
-  return read && show ? show(read) : ''
+  const type = typeOf(read)
+  return read && type ? MARKDOWN[type](read) : ''
 }
 
 export function markdownOfAll(blocks: readonly unknown[]): string {
@@ -63,28 +72,38 @@ function resourcePart(block: Obj): PromptPart {
   const at = locate(uri)
   if (!at.lines) return { kind: 'file', path: at.path, lines: null }
   const { start, end } = at.lines
-  const label = str(child(block, '_meta'), LABEL) ?? defaultLabel(at.path, start, end)
+  const label = defaultLabel(at.path, start, end)
   return { kind: 'snippet', path: at.path, lines: at.lines, text, label }
 }
 
-const PARTS: Readonly<Record<string, (block: Obj) => PromptPart | null>> = {
+/** An image's name: the last segment of ACP's `uri` when the block has one. */
+function imageName(block: Obj): string | null {
+  const uri = str(block, 'uri')
+  const name = uri === null ? '' : baseName(locate(uri).path)
+  return name === '' ? null : name
+}
+
+const NO_PART = (): null => null
+
+const PARTS: { readonly [K in BlockType]: (block: Obj) => PromptPart | null } = {
   text: (block) => ({ kind: 'text', text: str(block, 'text') ?? '' }),
   resource_link: linkPart,
   resource: resourcePart,
   image: (block) => {
     const data = str(block, 'data')
     const mime = str(block, 'mimeType')
-    const name = str(child(block, '_meta'), NAME)
+    const name = imageName(block)
     return data === null || mime === null ? null : { kind: 'image', mime, data, name }
   },
+  audio: NO_PART,
+  skill: NO_PART,
 }
 
 /** A block as a part of what the person said, or null for one the ui does not show. */
 export function partOf(block: unknown): PromptPart | null {
   const read = obj(block)
-  const type = str(read, 'type') ?? ''
-  const make = Object.hasOwn(PARTS, type) ? PARTS[type] : undefined
-  return read && make ? make(read) : null
+  const type = typeOf(read)
+  return read && type ? PARTS[type](read) : null
 }
 
 const PLAIN: { readonly [K in PromptPart['kind']]: boolean } = {
@@ -112,7 +131,7 @@ export function mergeParts(parts: readonly PromptPart[], next: PromptPart): Prom
   return [...parts, next]
 }
 
-type Block = A.ContentBlock
+type Block = ContentBlock
 
 const CONTEXT_MIMES: Readonly<Record<string, string>> = { changes: 'text/x-diff' }
 
@@ -134,13 +153,8 @@ const BLOCKS: {
     uri: `${uriOf(part.path)}/`,
   }),
   snippet: (part) => {
-    const { start, end } = part.lines
-    const label = part.label === defaultLabel(part.path, start, end) ? null : part.label
     const uri = `${uriOf(part.path)}${fragmentOf(part.lines)}`
-    const resource = { uri, mimeType: mimeOf(part.path), text: part.text }
-    return label === null
-      ? { type: 'resource', resource }
-      : { type: 'resource', resource, _meta: { [LABEL]: label } }
+    return { type: 'resource', resource: { uri, mimeType: mimeOf(part.path), text: part.text } }
   },
   context: (part) => ({
     type: 'resource',
@@ -150,10 +164,7 @@ const BLOCKS: {
       text: part.text,
     },
   }),
-  image: (part) => {
-    const block = { type: 'image', data: part.data, mimeType: part.mime }
-    return part.name === null ? block : { ...block, _meta: { [NAME]: part.name } }
-  },
+  image: (part) => ({ type: 'image', data: part.data, mimeType: part.mime }),
 }
 
 /**

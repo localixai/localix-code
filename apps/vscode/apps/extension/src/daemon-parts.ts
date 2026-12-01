@@ -1,11 +1,14 @@
 /**
- * The daemon's process and what keeps it there: the installer (which hears first when no binary
- * is found, and may run it through npx meanwhile), the updates (asked when the daemon greets and
- * when the window comes to the front) and the protocol guard.
+ * The daemon's process, its connection (the SDK's, over the process's stdio) and what keeps it
+ * there: the installer (which hears first when no binary is found, and may run it through npx
+ * meanwhile), the updates (asked when the daemon greets and when the window comes to the front)
+ * and the protocol guard.
  */
+import { fields, string } from '@localix-acp/contracts'
 import type { HostEvent } from '@localix-acp/core'
 import * as vscode from 'vscode'
 
+import { DaemonLink } from './daemon/daemon-link.ts'
 import { DaemonProcess } from './daemon/daemon-process.ts'
 import type { Found } from './daemon/find-binary.ts'
 import { DaemonUpdates } from './daemon/install/daemon-updates.ts'
@@ -19,8 +22,15 @@ const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfigur
 const autoInstall = (): boolean => config().get('autoInstall', true)
 const locate = (): Promise<Found> => locateDaemon(config().get('daemonPath', ''))
 
+const pkg = fields({ version: string })
+
+/** This extension's version, as its manifest says it. */
+export const clientVersion = (context: vscode.ExtensionContext): string =>
+  pkg(context.extension.packageJSON)?.version ?? '0.0.0'
+
 export interface DaemonParts {
   readonly daemon: DaemonProcess
+  readonly link: DaemonLink
   readonly installer: DaemonInstaller
   readonly updates: DaemonUpdates
   readonly guard: ProtocolGuard
@@ -32,6 +42,8 @@ export function daemonParts(
   feed: (event: HostEvent) => void,
   log: SafeLog,
 ): DaemonParts {
+  const client = { name: 'localix-acp-client', version: clientVersion(context) }
+  const link = new DaemonLink({ feed, log, client })
   const installer = new DaemonInstaller({
     log,
     locate,
@@ -44,6 +56,7 @@ export function daemonParts(
   const daemon = new DaemonProcess({
     locate,
     emit: feed,
+    connect: (transport) => link.open(transport),
     missing: (searched) => installer.onMissing(searched),
     log,
   })
@@ -70,5 +83,5 @@ export function daemonParts(
       if (state.focused) updates.focused()
     }),
   )
-  return { daemon, installer, updates, guard }
+  return { daemon, link, installer, updates, guard }
 }

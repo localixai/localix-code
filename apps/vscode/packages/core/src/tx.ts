@@ -14,12 +14,11 @@ import type {
   ViewOp,
 } from '@localix-acp/contracts'
 import { itemId } from '@localix-acp/contracts'
-import type { DaemonNotifications, DaemonRequests } from '@localix-acp/acp'
-import type { RequestId, RpcError } from '@localix-acp/rpc'
-import { failure, notification, request, result } from '@localix-acp/rpc'
+import type { AgentNotifications, AgentRequests, ParamsOf, RpcId } from '@localix-ai/localixd-sdk'
 import { apply } from '@localix-acp/view'
 
 import type { Effect, LogLevel } from './api.ts'
+import type { CallError, CallMethod, DaemonCall, DaemonTell } from './link.ts'
 import type { Conn, CoreState, Live, Tag } from './state.ts'
 
 export interface Tx {
@@ -57,31 +56,50 @@ export function log(tx: Tx, level: LogLevel, text: string): void {
   tx.effects.push({ kind: 'log', level, text })
 }
 
-export function call<M extends keyof DaemonRequests>(
+/** Sends a request; its answer is handled by the entry for `tag`'s kind (`incoming.ts`). */
+export function call<M extends CallMethod>(
   tx: Tx,
   method: M,
-  params: DaemonRequests[M]['params'],
+  params: ParamsOf<AgentRequests[M]>,
   tag: Tag,
 ): void {
-  const sent = request(tx.state.peer, method, params, tag)
-  tx.state = { ...tx.state, peer: sent.peer }
-  tx.effects.push({ kind: 'send', line: sent.line })
+  const { next, pending } = tx.state.calls
+  tx.state = { ...tx.state, calls: { next: next + 1, pending: { ...pending, [next]: tag } } }
+  // A method and its own params: the union's member for `M`, which TS cannot pick for a generic.
+  const request = { method, params } as DaemonCall
+  tx.effects.push({ kind: 'call', call: next, ...request })
 }
 
-export function tell<M extends keyof DaemonNotifications>(
+/** The tag of the request numbered `id`, taken out of those waiting; null when none waits. */
+export function settle(tx: Tx, id: number): Tag | null {
+  const { next, pending } = tx.state.calls
+  const tag = pending[id]
+  if (tag === undefined) return null
+  const { [id]: _done, ...rest } = pending
+  tx.state = { ...tx.state, calls: { next, pending: rest } }
+  return tag
+}
+
+/** Forgets every request waiting: the process they were sent to is gone and answers none. */
+export function forgetCalls(tx: Tx): void {
+  tx.state = { ...tx.state, calls: { next: tx.state.calls.next, pending: {} } }
+}
+
+export function tell<M extends keyof AgentNotifications>(
   tx: Tx,
   method: M,
-  params: DaemonNotifications[M],
+  params: AgentNotifications[M],
 ): void {
-  tx.effects.push({ kind: 'send', line: notification(method, params) })
+  const note = { method, params } as DaemonTell
+  tx.effects.push({ kind: 'tell', ...note })
 }
 
-export function reply(tx: Tx, id: RequestId, value: unknown): void {
-  tx.effects.push({ kind: 'send', line: result(id, value) })
+export function reply(tx: Tx, ask: RpcId, result: unknown): void {
+  tx.effects.push({ kind: 'reply', ask, result })
 }
 
-export function refuse(tx: Tx, id: RequestId, error: RpcError): void {
-  tx.effects.push({ kind: 'send', line: failure(id, error) })
+export function refuse(tx: Tx, ask: RpcId, error: CallError): void {
+  tx.effects.push({ kind: 'refuse', ask, error })
 }
 
 export function setConn(tx: Tx, change: Partial<Conn>): void {

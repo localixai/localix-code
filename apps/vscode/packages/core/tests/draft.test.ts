@@ -65,6 +65,16 @@ function drafted(): Driver {
 const values = (driver: Driver) =>
   Object.fromEntries(driver.view.draft.options.map((option) => [option.id, option.value]))
 
+const COMMANDS = [
+  {
+    type: 'command',
+    name: 'review',
+    description: 'Review the changes',
+    input: { type: 'text', hint: 'what to look at' },
+  },
+  { type: 'command', name: 'compact', description: 'Compact the chat' },
+]
+
 describe('the new chat’s options', () => {
   test('asked once the daemon is ready and a folder is open, loading around the call', () => {
     const driver = drafted()
@@ -77,13 +87,9 @@ describe('the new chat’s options', () => {
 
   test('the commands the daemon says come with the options, and go when it says none', () => {
     const driver = drafted()
-    const commands = [
-      { name: 'review', description: 'Review the changes', input: { hint: 'what to look at' } },
-      { name: 'compact', description: 'Compact the chat' },
-    ]
     driver.answer('session/options', {
       ...optionsFor('claude-acp', 'claude-acp/fast', []),
-      availableCommands: commands,
+      availableCommands: COMMANDS,
     })
     expect(driver.view.draft.commands.map((command) => command.name)).toEqual(['review', 'compact'])
     expect(driver.view.draft.commands[0]?.hint).toBe('what to look at')

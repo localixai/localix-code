@@ -4,11 +4,5 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "all",
-  "ignorePatterns": [
-    "bun.lock",
-    "**/node_modules/**",
-    "**/src/generated/**",
-    "**/dist/**",
-    "packages/acp/schema/**"
-  ]
+  "ignorePatterns": ["bun.lock", "**/node_modules/**", "**/src/generated/**", "**/dist/**"]
 }

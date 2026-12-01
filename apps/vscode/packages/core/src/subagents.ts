@@ -3,9 +3,10 @@
  * update that launches one (`launch`, with its `name`) makes it, keyed by its launching tool
  * call's id; updates it made (`parent`) make items marked as its; a nested one's parent is the
  * subagent that made its launching call. Its phase follows the launching call (and any question
- * open on it or on one of its steps), its report is the marked update's text, else the launching
+ * open on it or on one of its steps), its report is the one the marker says, else the launching
  * call's final text. Harnesses are opaque here: which updates are marked, the daemon decides.
  */
+import type { SubagentMeta } from '@localix-ai/localixd-sdk'
 import type {
   Ask,
   Item,
@@ -16,36 +17,30 @@ import type {
   ToolStatus,
 } from '@localix-acp/contracts'
 
-import { markdownOf, markdownOfAll } from './content.ts'
 import type { Ctx } from './fold-types.ts'
 import type { Live, SubagentMark } from './state.ts'
 import type { Tx } from './tx.ts'
 import { setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, meta, obj, str } from './wire.ts'
+import { metaOf, str } from './wire.ts'
 
-const MARK = 'ai.localix/subagent'
+/**
+ * `ai.localix/subagent` of an update. Every update kind carries it, each read by the same decoder
+ * in the SDK, so it is read as a `ToolCallUpdate`'s.
+ */
+function subagentMark(update: Obj): SubagentMeta | null {
+  return metaOf('ToolCallUpdate', update, 'ai.localix/subagent')
+}
 
 /** The subagent that made the update, by its own `_meta`; null for the session's own. */
 export function subagentOf(update: Obj): string | null {
-  return str(obj(meta(update, MARK)), 'parent')
+  return subagentMark(update)?.parent ?? null
 }
 
-/** The text a marked report carries: the marker's own string, else the update's content. */
-function reportOf(marker: Obj, update: Obj): string | null {
-  const said = str(marker, 'report')
-  if (said !== null) return said
-  if (!bool(marker, 'report')) return null
-  const content = update['content']
-  const text = Array.isArray(content) ? markdownOfAll(content) : markdownOf(content)
-  return text.length > 0 ? text : null
-}
-
-function launched(prior: SubagentMark | undefined, marker: Obj, ctx: Ctx): SubagentMark {
-  const launch = child(marker, 'launch')
+function launched(prior: SubagentMark | undefined, marker: SubagentMeta, ctx: Ctx): SubagentMark {
   return {
-    name: str(launch, 'name') ?? prior?.name ?? null,
-    background: bool(marker, 'background') ?? prior?.background ?? false,
+    name: marker.launch?.name ?? prior?.name ?? null,
+    background: marker.background ?? prior?.background ?? false,
     parent: prior?.parent ?? ctx.subagent,
     report: prior?.report ?? null,
     startedAt: prior?.startedAt ?? ctx.at,
@@ -54,15 +49,14 @@ function launched(prior: SubagentMark | undefined, marker: Obj, ctx: Ctx): Subag
 
 /** The marks of one update kept: a launch, a report, whether it runs in the background. */
 export function markSubagent(tx: Tx, ctx: Ctx, update: Obj): void {
-  const marker = obj(meta(update, MARK))
+  const marker = subagentMark(update)
   if (!marker) return
   const call = str(update, 'toolCallId')
   setLive(tx, ctx.session, (live) => {
     const marks = { ...live.marks }
-    const launches =
-      call !== null && (child(marker, 'launch') !== null || Object.hasOwn(marks, call))
+    const launches = call !== null && (marker.launch !== undefined || Object.hasOwn(marks, call))
     if (call !== null && launches) marks[call] = launched(marks[call], marker, ctx)
-    const report = reportOf(marker, update)
+    const report = marker.report ?? null
     const target = call !== null && launches ? call : ctx.subagent
     const mark = target === null ? undefined : marks[target]
     if (target !== null && mark && report !== null) marks[target] = { ...mark, report }

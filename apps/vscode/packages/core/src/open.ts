@@ -4,10 +4,10 @@
  * (`_ai.localix/after`); older history page by page (`_ai.localix/session/history`); a gap in the
  * stream; and a session gone. Closing a page never closes a session (S22): nothing here cancels.
  */
-import type { A } from '@localix-acp/acp'
+import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, SessionRow, SessionView } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import { refused } from './errors.ts'
 import { foldInto } from './fold.ts'
 import { commandsOf, optionsOf } from './options.ts'
@@ -49,7 +49,7 @@ function resume(tx: Tx, id: SessionId): void {
   const live = liveOf(tx, id)
   if (!live) return
   const items = tx.state.view.open[id]?.items.length ?? 0
-  const replayFrom: A.ReplayFrom =
+  const replayFrom: ReplayFrom =
     live.cursor && items > 0
       ? { type: '_ai.localix/after', cursor: live.cursor, tail: { turns: TAIL_TURNS } }
       : { type: '_ai.localix/tail', turns: TAIL_TURNS }
@@ -87,7 +87,7 @@ export function resumeAll(tx: Tx): void {
 
 export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
   const answer = obj(result)
-  const harness = harnessOf(answer)
+  const harness = harnessOf('ResumeSessionResponse', answer)
   meta(tx, id, {
     open: 'live',
     options: optionsOf(list(answer, 'configOptions')),
@@ -98,7 +98,7 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
   })
 }
 
-export function onResumeFailed(tx: Tx, id: SessionId, error: RpcError): void {
+export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   meta(tx, id, { open: 'live', history: 'complete' })
   refused(tx, 'The session could not be opened', id, error)
 }
@@ -122,7 +122,7 @@ export function onHistory(tx: Tx, id: SessionId, result: unknown): void {
   meta(tx, id, { history: older ? 'more' : 'complete' })
 }
 
-export function onHistoryFailed(tx: Tx, id: SessionId, error: RpcError): void {
+export function onHistoryFailed(tx: Tx, id: SessionId, error: CallError): void {
   meta(tx, id, { history: 'complete' })
   refused(tx, 'Older history could not be read', id, error)
 }

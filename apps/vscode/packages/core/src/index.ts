@@ -3,7 +3,6 @@
  * The contract is `api.ts`; the state is opaque to the host but for `viewOf`.
  */
 export type {
-  CoreConfig,
   Effect,
   EffectKind,
   EventKind,
@@ -16,4 +15,14 @@ export type {
 export { EFFECT_KINDS, EVENT_KINDS, LOG_LEVELS } from './api.ts'
 export type { CoreState } from './client.ts'
 export { init, step, viewOf } from './client.ts'
-export { PROTOCOL } from './daemon.ts'
+export type {
+  AskMethod,
+  CallError,
+  CallMethod,
+  DaemonAsk,
+  DaemonCall,
+  DaemonNote,
+  DaemonTell,
+  NoteMethod,
+} from './link.ts'
+export { ASK_METHODS, callErrorOf, NOTE_METHODS } from './link.ts'

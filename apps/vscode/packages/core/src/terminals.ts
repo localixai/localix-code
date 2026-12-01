@@ -6,6 +6,7 @@
  */
 import type { BackgroundKind, SessionId, ToolItem } from '@localix-acp/contracts'
 
+import { decodeOutput } from './bytes.ts'
 import type { Folds } from './fold-types.ts'
 import type { TerminalBody } from './state.ts'
 import { blankTerminal, bounded, MAX_TERMINAL } from './tool-content.ts'
@@ -40,9 +41,25 @@ function store(tx: Tx, session: SessionId, { tool, body }: Place): void {
   put(tx, session, { ...tool, body: next })
 }
 
-function updated(body: TerminalBody, update: Obj): TerminalBody {
+/** A piece of a terminal's output; `carry` joins it to what the last chunk left unfinished. */
+interface Chunk {
+  readonly terminal: string
+  readonly data: string
+  readonly carry: boolean
+}
+
+/** The text of a piece of output, after what the terminal's last chunk left unfinished. */
+function read(tx: Tx, session: SessionId, { terminal, data, carry }: Chunk): string {
+  const tails = liveOf(tx, session)?.tails ?? {}
+  const { text, rest } = decodeOutput(data, carry ? (tails[terminal] ?? []) : [])
+  if (rest.length > 0 || terminal in tails) {
+    setLive(tx, session, (live) => ({ tails: { ...live.tails, [terminal]: rest } }))
+  }
+  return text
+}
+
+function updated(body: TerminalBody, update: Obj, output: string | null): TerminalBody {
   const exit = child(update, 'exitStatus')
-  const output = str(child(update, 'output'), 'data')
   return {
     ...body,
     command: str(update, 'command') ?? body.command,
@@ -77,14 +94,18 @@ export const FOLD_TERMINALS: Folds<'terminal_update' | 'terminal_output_chunk'> 
   terminal_update: (tx, ctx, update) => {
     const terminal = str(update, 'terminalId')
     if (terminal === null) return
+    const data = str(child(update, 'output'), 'data')
+    const output = data === null ? null : read(tx, ctx.session, { terminal, data, carry: false })
     const at = place(tx, ctx.session, terminal)
-    store(tx, ctx.session, { tool: at.tool, body: updated(at.body, update) })
+    store(tx, ctx.session, { tool: at.tool, body: updated(at.body, update, output) })
     work(tx, ctx.session, terminal, update)
   },
   terminal_output_chunk: (tx, ctx, update) => {
     const terminal = str(update, 'terminalId')
-    const data = str(update, 'data')
-    if (terminal === null || data === null || data.length === 0) return
+    const raw = str(update, 'data')
+    if (terminal === null || raw === null || raw.length === 0) return
+    const data = read(tx, ctx.session, { terminal, data: raw, carry: true })
+    if (data.length === 0) return
     const at = place(tx, ctx.session, terminal)
     if (at.tool && at.body.output.length + data.length <= MAX_TERMINAL) {
       return emit(tx, {

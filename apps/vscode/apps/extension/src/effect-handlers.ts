@@ -7,7 +7,7 @@
 import { readFile } from 'node:fs/promises'
 
 import type { HostMessage, SessionId, ViewId } from '@localix-acp/contracts'
-import type { HostEvent, LogLevel, Persisted, StatusView } from '@localix-acp/core'
+import type { Effect, HostEvent, LogLevel, Persisted, StatusView } from '@localix-acp/core'
 
 import type { Log } from './daemon/daemon-process.ts'
 import type { ChangedFile } from './diff/diff-view.ts'
@@ -15,7 +15,14 @@ import type { EffectHandlers } from './effect-registry.ts'
 
 export interface EffectPorts {
   readonly feed: (event: HostEvent) => void
-  readonly daemon: { start(): Promise<void>; stop(): Promise<void>; send(line: string): void }
+  readonly daemon: { start(): Promise<void>; stop(): Promise<void> }
+  /** The connection to the daemon: what is sent to it and how its questions are answered. */
+  readonly link: {
+    call(effect: Extract<Effect, { kind: 'call' }>): void
+    tell(effect: Extract<Effect, { kind: 'tell' }>): void
+    reply(effect: Extract<Effect, { kind: 'reply' }>): void
+    refuse(effect: Extract<Effect, { kind: 'refuse' }>): void
+  }
   readonly post: (view: ViewId | null, message: HostMessage) => void
   readonly timer: (at: number | null) => void
   readonly diff: (path: string, title: string, before: string, after: string) => Promise<void>
@@ -53,7 +60,10 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
   return {
     spawn: () => void ports.daemon.start().catch(failed('starting localixd')),
     kill: () => void ports.daemon.stop().catch(failed('stopping localixd')),
-    send: (effect) => ports.daemon.send(effect.line),
+    call: (effect) => ports.link.call(effect),
+    tell: (effect) => ports.link.tell(effect),
+    reply: (effect) => ports.link.reply(effect),
+    refuse: (effect) => ports.link.refuse(effect),
     post: (effect) => ports.post(effect.view, effect.message),
     timer: (effect) => ports.timer(effect.at),
     read: (effect) =>

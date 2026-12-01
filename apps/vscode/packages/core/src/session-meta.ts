@@ -3,6 +3,8 @@
  * options the agent offers, the title, context usage, suggested prompts; and a notice, which is
  * an item. Each maps ACP's open sets onto the view model's closed ones.
  */
+import type { KnownPlanUpdateContent } from '@localix-ai/localixd-sdk'
+import { isKnownPlanUpdateContent } from '@localix-ai/localixd-sdk'
 import type { HarnessRef, NoticeLevel, PlanEntryView, PlanStatus } from '@localix-acp/contracts'
 import { harnessId, NOTICE_LEVELS, PLAN_STATUSES } from '@localix-acp/contracts'
 
@@ -14,13 +16,16 @@ import type { Tx } from './tx.ts'
 import { liveOf, meta, setLive } from './tx.ts'
 import { usageOf } from './usage.ts'
 import type { Obj } from './wire.ts'
-import { child, list, meta as metaKey, num, obj, str, within } from './wire.ts'
+import { child, knownTag, list, metaOf, num, str, within } from './wire.ts'
+
+/** The carriers of `ai.localix/harness` as a session's (`HarnessMeta`, its id and name). */
+type HarnessCarrier = 'NewSessionResponse' | 'ResumeSessionResponse' | 'SessionInfo'
 
 /** `ai.localix/harness` of a session answer or list entry. */
-export function harnessOf(from: Obj | null): HarnessRef | null {
-  const harness = obj(metaKey(from, 'ai.localix/harness'))
-  const id = harnessId(str(harness, 'id') ?? '')
-  return id ? { id, name: str(harness, 'name') ?? id } : null
+export function harnessOf(carrier: HarnessCarrier, from: Obj | null): HarnessRef | null {
+  const harness = metaOf(carrier, from, 'ai.localix/harness')
+  const id = harnessId(harness?.id ?? '')
+  return id ? { id, name: harness?.name ?? id } : null
 }
 
 const PRIORITIES = ['high', 'medium', 'low'] as const
@@ -37,7 +42,9 @@ function entryOf(entry: Obj): PlanEntryView {
   }
 }
 
-const PLANS: Readonly<Record<string, (plan: Obj) => PlanEntryView[]>> = {
+const PLANS: {
+  readonly [K in KnownPlanUpdateContent['type']]: (plan: Obj) => PlanEntryView[]
+} = {
   items: (plan) => list(plan, 'entries').map(entryOf),
   markdown: (plan) => [
     { text: str(plan, 'content') ?? '', status: 'in_progress', priority: 'medium' },
@@ -50,9 +57,9 @@ function promptText(suggestion: Obj): string {
 }
 
 function setPlan(tx: Tx, session: Parameters<typeof meta>[1], plan: Obj | null): void {
-  const type = str(plan, 'type') ?? ''
-  const make = plan && Object.hasOwn(PLANS, type) ? PLANS[type] : undefined
-  if (!plan || !make) return
+  const type = knownTag(plan, isKnownPlanUpdateContent, (known) => known.type)
+  if (!plan || !type) return
+  const make = PLANS[type]
   setLive(tx, session, () => ({ planId: str(plan, 'planId') }))
   meta(tx, session, { plan: make(plan) })
 }

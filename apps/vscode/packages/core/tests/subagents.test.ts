@@ -92,7 +92,7 @@ describe('subagents', () => {
         sessionUpdate: 'agent_message',
         messageId: 'm2',
         content: [{ type: 'text', text: 'All done' }],
-        ...by({ parent: 'task-1', report: true }),
+        ...by({ parent: 'task-1', report: 'All done' }),
       }),
     )
     call(driver, 'task-1', 'completed')

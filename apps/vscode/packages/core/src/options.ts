@@ -3,7 +3,12 @@
  * view model's, and an option set by the person (`session/set_config_option`, typed `id` or
  * `boolean` as the option is). Each option type and command type has its entry in a registry.
  */
-import type { A } from '@localix-acp/acp'
+import type {
+  KnownAvailableCommand,
+  KnownSessionConfigOption,
+  SetSessionConfigOptionRequest,
+} from '@localix-ai/localixd-sdk'
+import { isKnownAvailableCommand, isKnownSessionConfigOption } from '@localix-ai/localixd-sdk'
 import type {
   Choices,
   CommandView,
@@ -11,13 +16,13 @@ import type {
   OptionView,
   SessionId,
 } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
 import { call, log, meta } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, list, obj, str } from './wire.ts'
+import { bool, child, knownTag, list, obj, str } from './wire.ts'
 
 function valuesOf(entries: readonly Obj[]): Choices['groups'][number]['values'] {
   return entries.flatMap((entry) => {
@@ -41,7 +46,9 @@ function choicesOf(option: Obj): Choices {
   }
 }
 
-const OPTIONS: Readonly<Record<string, (option: Obj, id: string) => OptionView | null>> = {
+const OPTIONS: {
+  readonly [K in KnownSessionConfigOption['type']]: (option: Obj, id: string) => OptionView | null
+} = {
   select: (option, id) => {
     const value = str(option, 'currentValue')
     if (value === null) return null
@@ -64,14 +71,15 @@ const OPTIONS: Readonly<Record<string, (option: Obj, id: string) => OptionView |
 
 export function optionsOf(entries: readonly Obj[]): OptionView[] {
   return entries.flatMap((option) => {
-    const type = str(option, 'type') ?? ''
+    const type = knownTag(option, isKnownSessionConfigOption, (known) => known.type)
     const id = str(option, 'configId')
-    const make = Object.hasOwn(OPTIONS, type) ? OPTIONS[type] : undefined
-    return make && id !== null ? (make(option, id) ?? []) : []
+    return type && id !== null ? (OPTIONS[type](option, id) ?? []) : []
   })
 }
 
-const COMMANDS: Readonly<Record<string, (command: Obj) => Partial<CommandView>>> = {
+const COMMANDS: {
+  readonly [K in KnownAvailableCommand['type']]: (command: Obj) => Partial<CommandView>
+} = {
   command: (command) => ({ hint: str(child(command, 'input'), 'hint'), skill: false }),
   skill: () => ({ hint: null, skill: true }),
 }
@@ -80,8 +88,8 @@ export function commandsOf(entries: readonly Obj[]): CommandView[] {
   return entries.flatMap((command) => {
     const name = str(command, 'name')
     if (name === null) return []
-    const type = str(command, 'type') ?? 'command'
-    const extra = Object.hasOwn(COMMANDS, type) ? COMMANDS[type]?.(command) : undefined
+    const type = knownTag(command, isKnownAvailableCommand, (known) => known.type)
+    const extra = type ? COMMANDS[type](command) : undefined
     return [
       {
         name,
@@ -93,7 +101,7 @@ export function commandsOf(entries: readonly Obj[]): CommandView[] {
   })
 }
 
-type SetParams = A.SetSessionConfigOptionRequest
+type SetParams = SetSessionConfigOptionRequest
 
 const SETTERS: {
   readonly [K in OptionView['kind']]: (
@@ -154,6 +162,6 @@ export function onOptionResult(tx: Tx, id: SessionId, result: unknown): void {
   meta(tx, id, { options: optionsOf(list(obj(result), 'configOptions')) })
 }
 
-export function onOptionFailed(tx: Tx, id: SessionId, error: RpcError): void {
+export function onOptionFailed(tx: Tx, id: SessionId, error: CallError): void {
   refused(tx, 'The option was not set', id, error)
 }

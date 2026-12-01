@@ -66,10 +66,22 @@ Changelog, and versions follow Semantic Versioning.
   the extension connects again at once and quietly instead of reporting a stop and waiting.
 - "Restart Daemon" restarts the daemon every window shares (`localixd stop`, then a new start),
   and asks first when chats are running, since they would stop in every window.
+- The extension speaks to localixd through `@localix-ai/localixd-sdk`, the daemon's own client:
+  every message from the daemon is checked against the daemon's schemas before it is used, and
+  the extension keeps no copy of the protocol of its own. A message that does not fit is logged
+  and not used; an answer that does not fit shows as an error, as a refusal does.
+- A prompt carries only ACP's own fields: no key of the extension's rides in its `_meta`. In the
+  window that sent it a prompt looks as before; in another window or after a reload a symbol's
+  chip reads as its file and lines (`name.ts:3-9`) and an image shows without its file name, as
+  they already did after a reload. An image another client sends with a `uri` is named by it.
+- A daemon is stopped by closing its input; one still running 3 seconds later is asked to stop
+  (`SIGTERM`), and one still running 2 seconds after that is killed (`SIGKILL`).
 
 ### Fixed
 
 - The compact control no longer shows on a chat with nothing in it.
+- A question localixd withdraws (answered on another device, or its work ended) leaves the chat
+  and is answered as cancelled, as ACP asks. Before, it stayed until the turn ended.
 
 ## [0.1.0] - 2026-11-29
 

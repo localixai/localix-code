@@ -12,21 +12,24 @@ import { closeLocal } from './open.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { child, list, meta as metaKey, obj, sessionOf, str, strings, time, within } from './wire.ts'
+import { child, list, metaOf, obj, sessionOf, str, strings, time, within } from './wire.ts'
 
-/** A list entry (`SessionInfo` with its `_meta`) as a row. */
+/**
+ * A list entry (`SessionInfo` with its `_meta`) as a row; a change's session (`SessionEntry`) is
+ * the same entry, harness and turn alike, so both are read as a `SessionInfo`.
+ */
 function rowOf(entry: Obj | null): SessionRow | null {
   const id = sessionOf(entry)
   if (!id) return null
-  const harness = obj(metaKey(entry, 'ai.localix/harness'))
-  const harnessKey = harnessId(str(harness, 'id') ?? '')
-  const turn = obj(metaKey(entry, 'ai.localix/turn'))
+  const harness = metaOf('SessionInfo', entry, 'ai.localix/harness')
+  const harnessKey = harnessId(harness?.id ?? '')
+  const turn = metaOf('SessionInfo', entry, 'ai.localix/turn')
   return {
     id,
     title: str(entry, 'title') ?? '',
     cwd: str(entry, 'cwd') ?? '',
-    harness: harnessKey ? { id: harnessKey, name: str(harness, 'name') ?? harnessKey } : null,
-    turn: within<TurnState>(TURN_STATES, str(turn, 'state'), 'idle'),
+    harness: harnessKey ? { id: harnessKey, name: harness?.name ?? harnessKey } : null,
+    turn: within<TurnState>(TURN_STATES, turn?.state ?? null, 'idle'),
     updatedAt: time(entry, 'updatedAt') ?? time(turn, 'since') ?? 0,
   }
 }
@@ -45,13 +48,13 @@ function listingOf(pending: readonly string[], partial: boolean): Listing {
 export function onList(tx: Tx, page: number, result: unknown): void {
   const answer = obj(result)
   const rows = list(answer, 'sessions').flatMap((entry) => rowOf(entry) ?? [])
-  const listMeta = obj(metaKey(answer, 'ai.localix/list'))
-  const cursor = str(listMeta, 'cursor')
+  const listMeta = metaOf('ListSessionsResponse', answer, 'ai.localix/list')
+  const cursor = listMeta?.cursor ?? null
   if (cursor) setConn(tx, { listCursor: cursor })
   const next = str(answer, 'nextCursor')
   const listing: Listing = next
     ? 'loading'
-    : listingOf(strings(listMeta, 'pending'), listMeta?.['partial'] === true)
+    : listingOf(listMeta?.pending ?? [], listMeta?.partial === true)
   if (page === 0) emit(tx, { op: 'sessions', rows, listing })
   else {
     for (const row of rows) emit(tx, { op: 'row', row })

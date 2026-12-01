@@ -56,8 +56,9 @@ bun run check          # the gates, then every test
 bun run package        # apps/extension/localix-acp-client-<version>.vsix
 ```
 
-`AGENTS.md` has the layers, the rules and what holds each. In short: the wire's types are
-generated from the daemon's schemas (`bun run gen:acp`); the client is a pure function in
+`AGENTS.md` has the layers, the rules and what holds each. In short: the protocol is
+`@localix-ai/localixd-sdk`, the daemon's own client, linked locally until it is published
+(`bun run build && bun link` in `localixd/sdk`, then `bun install` here); the client is a pure function in
 `packages/core` from events to state, view ops and effects; the React ui in `packages/ui` draws a
 view model and never sees the wire; `apps/extension` is the only code that touches VS Code or a
 process.

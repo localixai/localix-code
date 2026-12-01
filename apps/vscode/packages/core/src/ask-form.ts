@@ -4,10 +4,12 @@
  * in a registry over the property type. A listed value keeps its title and description. A
  * property of another type is left out and said in the log by the caller.
  */
+import type { KnownElicitationPropertySchema } from '@localix-ai/localixd-sdk'
+import { isKnownElicitationPropertySchema } from '@localix-ai/localixd-sdk'
 import type { FieldChoice, FormField } from '@localix-acp/contracts'
 
 import type { Obj } from './wire.ts'
-import { bool, child, list, num, str, strings } from './wire.ts'
+import { bool, child, knownTag, list, num, str, strings } from './wire.ts'
 
 type Base = Pick<FormField, 'name' | 'title' | 'description' | 'required'>
 
@@ -25,7 +27,12 @@ function choicesOf(property: Obj | null): FieldChoice[] {
   return strings(property, 'enum').map((value) => ({ value, label: value, description: null }))
 }
 
-const FIELDS: Readonly<Record<string, (property: Obj, base: Base) => FormField | null>> = {
+const FIELDS: {
+  readonly [K in KnownElicitationPropertySchema['type']]: (
+    property: Obj,
+    base: Base,
+  ) => FormField | null
+} = {
   string: (property, base) => {
     const choices = choicesOf(property)
     const type = choices.length > 0 ? 'choice' : 'string'
@@ -64,8 +71,8 @@ export function fieldsOf(schema: Obj | null): { fields: FormField[]; skipped: st
   const skipped: string[] = []
   for (const [name, raw] of Object.entries(properties)) {
     const property = child(properties, name)
-    const type = str(property, 'type') ?? ''
-    const make = property && Object.hasOwn(FIELDS, type) ? FIELDS[type] : undefined
+    const type = knownTag(property, isKnownElicitationPropertySchema, (known) => known.type)
+    const make = type ? FIELDS[type] : undefined
     const base: Base = {
       name,
       title: str(property, 'title') ?? name,

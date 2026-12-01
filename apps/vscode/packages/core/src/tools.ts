@@ -15,8 +15,9 @@ import type { Shown } from './tool-content.ts'
 import { blankTerminal, shownOf } from './tool-content.ts'
 import type { Tx } from './tx.ts'
 import { findItem, liveOf, put, setLive } from './tx.ts'
+import { subagentOf } from './subagents.ts'
 import type { Obj } from './wire.ts'
-import { child, list, meta, num, obj, pretty, str, within } from './wire.ts'
+import { child, list, num, pretty, str, within } from './wire.ts'
 
 const STATUS: Readonly<Record<string, ToolStatus>> = {
   pending: 'pending',
@@ -94,7 +95,7 @@ function adopt(
 
 /** The tool call it runs under and the subagent that made it, from the update's own `_meta`. */
 function lineageOf(prior: ToolItem, update: Obj): Pick<ToolItem, 'parent' | 'subagent'> {
-  const parent = str(obj(meta(update, 'ai.localix/subagent')), 'parent')
+  const parent = subagentOf(update)
   if (parent === null) return { parent: prior.parent, subagent: prior.subagent }
   return { parent: itemId(parent), subagent: prior.subagent ?? parent }
 }

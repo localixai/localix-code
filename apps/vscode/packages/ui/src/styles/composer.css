@@ -355,7 +355,7 @@ button.lx-chip-main:focus-visible {
   border: 1px solid var(--lx-popover-border);
   border-radius: var(--lx-radius-2);
   background: var(--lx-popover-bg, var(--lx-bg));
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  box-shadow: var(--lx-shadow-pop);
   pointer-events: none;
 }
 

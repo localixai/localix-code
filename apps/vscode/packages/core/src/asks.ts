@@ -5,7 +5,13 @@
  * or a link's flow completes (`elicitation/complete`). When no page shows its session, the person
  * is told outside the chat.
  */
-import type { A } from '@localix-acp/acp'
+import type {
+  CreateElicitationResponse,
+  KnownCreateElicitationRequest,
+  RequestPermissionResponse,
+  RpcId,
+} from '@localix-ai/localixd-sdk'
+import { isKnownCreateElicitationRequest } from '@localix-ai/localixd-sdk'
 import type {
   Answer,
   Ask,
@@ -17,7 +23,6 @@ import type {
   TurnState,
 } from '@localix-acp/contracts'
 import { askId, CHOICES } from '@localix-acp/contracts'
-import type { RequestId } from '@localix-acp/rpc'
 
 import { fieldsOf } from './ask-form.ts'
 import type { AskRef } from './state.ts'
@@ -25,7 +30,7 @@ import { without } from './state.ts'
 import { mergeTool } from './tools.ts'
 import type { Tx } from './tx.ts'
 import { effect, log, meta, own, refuse, reply } from './tx.ts'
-import { child, list, obj, sessionOf, str, within } from './wire.ts'
+import { child, knownTag, list, obj, sessionOf, str, within } from './wire.ts'
 
 function shown(tx: Tx, session: SessionId): boolean {
   return tx.state.views.some((view) => {
@@ -72,11 +77,11 @@ function remove(tx: Tx, id: AskId): AskRef | null {
   return ref
 }
 
-const idOf = (rpc: RequestId): AskId => own(askId, `${rpc}`)
+const idOf = (rpc: RpcId): AskId => own(askId, `${rpc}`)
 
-const CANCELLED: A.RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
+const CANCELLED: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } }
 
-export function onPermission(tx: Tx, rpc: RequestId, params: unknown): void {
+export function onPermission(tx: Tx, rpc: RpcId, params: unknown): void {
   const body = obj(params)
   const session = sessionOf(body)
   if (!session || !tx.state.view.open[session]) {
@@ -93,13 +98,13 @@ export function onPermission(tx: Tx, rpc: RequestId, params: unknown): void {
     return [{ id, name: str(option, 'name') ?? id, choice }]
   })
   const id = idOf(rpc)
-  const ref: AskRef = { session, rpc, kind: 'permission', elicitation: null }
+  const ref: AskRef = { session, ask: rpc, kind: 'permission', elicitation: null }
   add(tx, ref, { kind: 'permission', id, title, tool, options }, `The agent asks: ${title}`)
 }
 
 type Make = (tx: Tx, id: AskId, body: NonNullable<ReturnType<typeof obj>>) => Ask | null
 
-const MODES: Readonly<Record<string, Make>> = {
+const MODES: { readonly [K in KnownCreateElicitationRequest['mode']]: Make } = {
   form: (tx, id, body) => {
     const { fields, skipped } = fieldsOf(child(body, 'requestedSchema'))
     if (skipped.length > 0) log(tx, 'warn', `form fields not shown: ${skipped.join(', ')}`)
@@ -111,25 +116,18 @@ const MODES: Readonly<Record<string, Make>> = {
   },
 }
 
-export function onElicitation(tx: Tx, rpc: RequestId, params: unknown): void {
+export function onElicitation(tx: Tx, rpc: RpcId, params: unknown): void {
   const body = obj(params)
   const session = sessionOf(body)
-  const mode = str(body, 'mode') ?? ''
-  const make = Object.hasOwn(MODES, mode) ? MODES[mode] : undefined
-  const ask = body && make ? make(tx, idOf(rpc), body) : null
+  const mode = knownTag(body, isKnownCreateElicitationRequest, (known) => known.mode)
+  const ask = body && mode ? MODES[mode](tx, idOf(rpc), body) : null
   if (!session || !tx.state.view.open[session] || !ask) {
-    log(tx, 'warn', `a ${mode} question this client cannot show was declined`)
-    return reply(tx, rpc, { action: 'decline' } satisfies A.CreateElicitationResponse)
+    log(tx, 'warn', `a ${str(body, 'mode') ?? ''} question this client cannot show was declined`)
+    return reply(tx, rpc, { action: 'decline' } satisfies CreateElicitationResponse)
   }
-  const ref: AskRef = { session, rpc, kind: ask.kind, elicitation: str(body, 'elicitationId') }
+  const elicitation = str(body, 'elicitationId')
+  const ref: AskRef = { session, ask: rpc, kind: ask.kind, elicitation }
   add(tx, ref, ask, `The agent asks: ${str(body, 'message') ?? 'a question'}`)
-}
-
-/** `$/cancel_request`: the question was answered elsewhere or withdrawn. */
-export function onCancelRequest(tx: Tx, params: unknown): void {
-  const raw = obj(params)?.['id']
-  if (typeof raw !== 'number' && typeof raw !== 'string') return
-  remove(tx, idOf(raw))
 }
 
 export function onElicitationComplete(tx: Tx, params: unknown): void {
@@ -162,15 +160,24 @@ const RESPONSES: { readonly [K in AskKind]: Responses } = {
   link: { ...ELICITATION, form: () => ({ action: 'accept' }) },
 }
 
+/**
+ * `$/cancel_request`: the question was answered elsewhere or its work ended. ACP has the client
+ * answer a withdrawn question as cancelled, so it is, and it leaves the session.
+ */
+export function onWithdrawnAsk(tx: Tx, rpc: RpcId): void {
+  const ref = remove(tx, idOf(rpc))
+  if (ref) reply(tx, ref.ask, RESPONSES[ref.kind].cancel({ kind: 'cancel' }))
+}
+
 export function onAnswer(tx: Tx, intent: Extract<CoreIntent, { type: 'answer' }>): void {
   const ref = remove(tx, intent.ask)
   if (!ref) return log(tx, 'info', `the question ${intent.ask} is no longer open`)
   const respond = RESPONSES[ref.kind][intent.answer.kind] as (answer: Answer) => unknown
-  reply(tx, ref.rpc, respond(intent.answer))
+  reply(tx, ref.ask, respond(intent.answer))
 }
 
 /** A request this client does not serve (`_ai.localix/access/ask`, anything new). */
-export function onUnknownRequest(tx: Tx, rpc: RequestId, method: string): void {
+export function onUnknownRequest(tx: Tx, rpc: RpcId, method: string): void {
   log(tx, 'info', `the daemon asked '${method}', which this client does not offer`)
   refuse(tx, rpc, { code: -32601, message: 'Method not found', data: { method } })
 }

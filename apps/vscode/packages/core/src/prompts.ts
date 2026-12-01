@@ -6,7 +6,7 @@
  * or writes again.
  * A cancel is the `session/cancel` notification and nothing else.
  */
-import type { A } from '@localix-acp/acp'
+import type { PromptRequest } from '@localix-ai/localixd-sdk'
 import type {
   CoreIntent,
   PromptKey,
@@ -15,8 +15,8 @@ import type {
   TurnState,
 } from '@localix-acp/contracts'
 import { itemId } from '@localix-acp/contracts'
-import type { RpcError } from '@localix-acp/rpc'
 
+import type { CallError } from './link.ts'
 import { blocksOf } from './content.ts'
 import { askChat, filledNow } from './handover.ts'
 import { refused } from './errors.ts'
@@ -36,7 +36,7 @@ export function transmit(
 ): void {
   const [first, ...rest] = blocksOf(parts)
   if (!first) return log(tx, 'warn', 'an empty prompt was not sent')
-  const params: A.PromptRequest = {
+  const params: PromptRequest = {
     sessionId: session,
     prompt: [first, ...rest],
     idempotencyKey: key,
@@ -139,7 +139,7 @@ export function onPromptResult(tx: Tx, session: SessionId, key: PromptKey, resul
   setLive(tx, session, (live) => ({ echoes: { ...live.echoes, [messageId]: target } }))
 }
 
-export function onPromptFailed(tx: Tx, session: SessionId, error: RpcError): void {
+export function onPromptFailed(tx: Tx, session: SessionId, error: CallError): void {
   setLive(tx, session, () => ({ inFlight: false }))
   refused(tx, 'The prompt was not sent', session, error)
 }

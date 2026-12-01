@@ -1,21 +1,19 @@
 /**
- * Every line from the daemon, framed and parsed by the peer, dispatched by what it is: an
- * answer by its request's tag, a request or a notification by its method, each through a
- * registry. An invalid line or an answer to nothing is logged; nothing is dropped unsaid.
+ * What the daemon sends, decoded by the SDK, dispatched by what it is: an answer by its request's
+ * tag, a request or a notification by its method, each through a registry typed over its union.
+ * An answer to a request no longer waited for is logged; nothing is dropped unsaid.
  */
-import type { ClientNotifications } from '@localix-acp/acp'
-import type { Incoming, RequestId, RpcError } from '@localix-acp/rpc'
-import { frame, receive } from '@localix-acp/rpc'
-
 import {
-  onCancelRequest,
   onElicitation,
   onElicitationComplete,
   onPermission,
   onUnknownRequest,
+  onWithdrawnAsk,
 } from './asks.ts'
-import { onGreeted, onGreetFailed } from './connection.ts'
 import { refused } from './errors.ts'
+import type { RpcId, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
+
+import type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
 import { onSessionUpdate } from './fold.ts'
 import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
@@ -27,22 +25,18 @@ import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
 import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
-import { log } from './tx.ts'
+import { log, settle } from './tx.ts'
 
 type Answers = {
   readonly [K in Tag['kind']]: {
     readonly ok: (tx: Tx, tag: Extract<Tag, { kind: K }>, result: unknown) => void
-    readonly fail: (tx: Tx, tag: Extract<Tag, { kind: K }>, error: RpcError) => void
+    readonly fail: (tx: Tx, tag: Extract<Tag, { kind: K }>, error: CallError) => void
   }
 }
 
 const quiet = () => undefined
 
 const ANSWERS: Answers = {
-  initialize: {
-    ok: (tx, _tag, result) => onGreeted(tx, result),
-    fail: (tx, _tag, error) => onGreetFailed(tx, error),
-  },
   list: {
     ok: (tx, tag, result) => onList(tx, tag.page, result),
     fail: (tx, _tag, error) => refused(tx, 'The session list could not be read', null, error),
@@ -114,21 +108,36 @@ const ANSWERS: Answers = {
 
 type Untyped = {
   ok: (tx: Tx, tag: Tag, result: unknown) => void
-  fail: (tx: Tx, tag: Tag, error: RpcError) => void
+  fail: (tx: Tx, tag: Tag, error: CallError) => void
 }
 const answerOf = (tag: Tag): Untyped => ANSWERS[tag.kind] as Untyped
 
-type Notify = (tx: Tx, params: unknown) => void
+/** The answer to request `id`, by its tag's entry. */
+export function onResult(tx: Tx, id: number, result: unknown): void {
+  const tag = settle(tx, id)
+  if (tag === null) return log(tx, 'debug', `an answer to request ${id}, no longer waited for`)
+  answerOf(tag).ok(tx, tag, result)
+}
+
+/** The error answer to request `id`, by its tag's entry. */
+export function onError(tx: Tx, id: number, error: CallError): void {
+  const tag = settle(tx, id)
+  if (tag === null) return log(tx, 'debug', `an error to request ${id}, no longer waited for`)
+  answerOf(tag).fail(tx, tag, error)
+}
 
 /** A session's update: a chat read apart for a prompt takes its own, an open one the rest. */
-function onUpdate(tx: Tx, params: unknown): void {
+function onUpdate(tx: Tx, params: UpdateSessionNotification): void {
   if (!onPeekUpdate(tx, params)) onSessionUpdate(tx, params)
 }
 
-const NOTIFICATIONS: { readonly [M in keyof ClientNotifications | '$/cancel_request']?: Notify } = {
+type Notes = {
+  readonly [M in NoteMethod]: (tx: Tx, params: Extract<DaemonNote, { method: M }>['params']) => void
+}
+
+const NOTIFICATIONS: Notes = {
   'session/update': onUpdate,
   'elicitation/complete': onElicitationComplete,
-  '$/cancel_request': onCancelRequest,
   '_ai.localix/sessions/changed': onChanged,
   '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
@@ -136,55 +145,33 @@ const NOTIFICATIONS: { readonly [M in keyof ClientNotifications | '$/cancel_requ
   '_ai.localix/access/changed': onAccess,
   '_ai.localix/session/gap': onGap,
 }
-const BY_METHOD: Readonly<Record<string, Notify | undefined>> = NOTIFICATIONS
 
-type Ask = (tx: Tx, id: RequestId, params: unknown) => void
-
-const REQUESTS: Readonly<Record<string, Ask>> = {
-  'session/request_permission': onPermission,
-  'elicitation/create': onElicitation,
+export function onNotified(tx: Tx, note: DaemonNote): void {
+  const handle = NOTIFICATIONS[note.method] as (tx: Tx, params: DaemonNote['params']) => void
+  handle(tx, note.params)
 }
 
-type Kinds = {
-  readonly [K in Incoming<Tag>['kind']]: (
+type Asks = {
+  readonly [M in AskMethod]: (
     tx: Tx,
-    message: Extract<Incoming<Tag>, { kind: K }>,
+    ask: RpcId,
+    params: Extract<DaemonAsk, { method: M }>['params'],
   ) => void
 }
 
-const KINDS: Kinds = {
-  response: (tx, message) => answerOf(message.tag).ok(tx, message.tag, message.result),
-  error: (tx, message) => answerOf(message.tag).fail(tx, message.tag, message.error),
-  request: (tx, message) => {
-    const ask = Object.hasOwn(REQUESTS, message.method) ? REQUESTS[message.method] : undefined
-    if (ask) return ask(tx, message.id, message.params)
-    onUnknownRequest(tx, message.id, message.method)
-  },
-  notification: (tx, message) => {
-    const handle = Object.hasOwn(BY_METHOD, message.method) ? BY_METHOD[message.method] : undefined
-    if (handle) return handle(tx, message.params)
-    log(tx, 'debug', `a notification '${message.method}' was skipped`)
-  },
-  invalid: (tx, message) =>
-    log(
-      tx,
-      'warn',
-      `an invalid line from localixd (${message.reason}): ${message.line.slice(0, 200)}`,
-    ),
+const REQUESTS: Asks = {
+  'session/request_permission': onPermission,
+  'elicitation/create': onElicitation,
+  // No flow in the ui answers a device's access yet: refused as not offered, as before.
+  '_ai.localix/access/ask': (tx, ask) => onUnknownRequest(tx, ask, '_ai.localix/access/ask'),
 }
 
-function dispatch(tx: Tx, line: string): void {
-  const got = receive(tx.state.peer, line)
-  tx.state = { ...tx.state, peer: got.peer }
-  const handle = KINDS[got.message.kind] as (tx: Tx, message: Incoming<Tag>) => void
-  handle(tx, got.message)
+export function onAsked(tx: Tx, ask: RpcId, request: DaemonAsk): void {
+  const handle = REQUESTS[request.method] as (tx: Tx, ask: RpcId, params: unknown) => void
+  handle(tx, ask, request.params)
 }
 
-/** Text from the daemon's stdout, cut anywhere: every line it completes, in order. */
-export function onData(tx: Tx, chunk: string): void {
-  const framed = frame(tx.state.buffer, chunk)
-  tx.state = { ...tx.state, buffer: framed.buffer }
-  if (framed.overflows > 0)
-    log(tx, 'error', `${framed.overflows} line(s) from localixd over 64 MiB were dropped`)
-  for (const line of framed.lines) dispatch(tx, line)
+/** The daemon withdrew a question (`$/cancel_request`: answered elsewhere, or its work ended). */
+export function onWithdrawn(tx: Tx, ask: RpcId): void {
+  onWithdrawnAsk(tx, ask)
 }

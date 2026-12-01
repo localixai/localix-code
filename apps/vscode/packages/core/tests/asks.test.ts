@@ -70,11 +70,16 @@ describe('asks', () => {
     ])
   })
 
-  test('$/cancel_request withdraws the question; a late answer sends nothing', () => {
+  test('$/cancel_request withdraws the question, answered cancelled; a late answer sends nothing', () => {
     const driver = opened(true)
     driver.line(PERMISSION)
-    driver.line({ jsonrpc: '2.0', method: '$/cancel_request', params: { id: 41 } })
+    driver.line({ jsonrpc: '2.0', method: '$/cancel_request', params: { requestId: 41 } })
     expect(driver.view.open[SID]?.asks).toEqual([])
+    expect(driver.sent().at(-1)).toEqual({
+      jsonrpc: '2.0',
+      id: 41,
+      result: { outcome: { outcome: 'cancelled' } },
+    })
     const before = driver.sent().length
     driver.intent({
       type: 'answer',
@@ -118,7 +123,7 @@ describe('forms and links', () => {
             name: { type: 'string', title: 'Name', default: 'x' },
             size: { type: 'string', oneOf: [{ const: 's', title: 'Small' }] },
             count: { type: 'integer' },
-            tags: { type: 'array' },
+            tags: { type: '_x-tags' },
           },
           required: ['name'],
         },
@@ -146,10 +151,22 @@ describe('forms and links', () => {
       result: { action: 'accept', content: { name: 'y' } },
     })
   })
+})
 
+describe('questions not served, and questions a turn leaves', () => {
   test('a request this client does not serve is answered -32601', () => {
     const driver = opened(true)
-    driver.line({ jsonrpc: '2.0', id: 9, method: '_ai.localix/access/ask', params: {} })
+    driver.line({
+      jsonrpc: '2.0',
+      id: 9,
+      method: '_ai.localix/access/ask',
+      params: {
+        device: { id: 'phone', name: 'Phone' },
+        capability: 'sessions.read',
+        target: {},
+        method: 'session/list',
+      },
+    })
     expect(driver.sent().at(-1)?.error?.code).toBe(-32601)
   })
 

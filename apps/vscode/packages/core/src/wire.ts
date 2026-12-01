@@ -1,8 +1,11 @@
 /**
- * Reading fields of the wire (LS-TS-3): every field the core relies on is taken through a
- * contracts decoder, so a missing or mistyped one reads as null and is never trusted as typed.
- * The generated ACP types say what is sent; these say what was received.
+ * Reading fields of what the daemon sent, as the view model needs them: the SDK has decoded each
+ * message against the daemon's schemas at the edge (LS-TS-3), and these readers turn the open
+ * shapes into the view's closed ones, a missing field reading as null. Our own `_meta` keys,
+ * which the SDK leaves inside ACP's open `_meta`, are read only through its `readMeta` (`metaOf`).
  */
+import type { ReceivedCarriers, WithMeta } from '@localix-ai/localixd-sdk'
+import { readMeta } from '@localix-ai/localixd-sdk'
 import type { SessionId } from '@localix-acp/contracts'
 import { boolean, number, sessionId, string } from '@localix-acp/contracts'
 
@@ -39,8 +42,36 @@ export function strings(from: Obj | null, key: string): readonly string[] {
   })
 }
 
-/** One `_meta` key of the object. */
-export const meta = (from: Obj | null, key: string): unknown => child(from, '_meta')?.[key]
+/**
+ * Our `_meta` key `key` on `from`, a `carrier` (the SDK's name of its type), decoded by the SDK's
+ * `readMeta`; null when it is absent or does not fit the schema. A carrier the client does not
+ * receive, or a key the schemas do not put on that carrier, does not compile.
+ */
+export function metaOf<
+  C extends keyof ReceivedCarriers,
+  K extends keyof ReceivedCarriers[C] & string,
+>(carrier: C, from: Obj | null, key: K): NonNullable<ReceivedCarriers[C][K]> | null {
+  // `from` is a part of a message the SDK decoded as `carrier`: its `_meta` is an object or none.
+  const read = readMeta(carrier, from as WithMeta | null, key)
+  return read.ok ? (read.value ?? null) : null
+}
+
+/**
+ * The tag of a value of an open union (a content block, an update, an option) when the SDK knows
+ * its variant, by the SDK's own `isKnown*` guard; null for a variant the daemon added later. A
+ * registry over the known tags is then exhaustive: a variant a newer SDK adds fails to compile
+ * until it has an entry.
+ */
+export function knownTag<U, K extends U, T extends string>(
+  value: Obj | null,
+  isKnown: (value: U) => value is K,
+  tag: (value: K) => T,
+): T | null {
+  if (value === null) return null
+  // The SDK decoded it as a `U` at the edge; the guard reads only its tag.
+  const read = value as unknown as U
+  return isKnown(read) ? tag(read) : null
+}
 
 /** The session a message names. */
 export function sessionOf(from: Obj | null): SessionId | null {

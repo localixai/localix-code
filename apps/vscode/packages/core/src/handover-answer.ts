@@ -8,10 +8,12 @@
  * read alone: no view shows or opened it meanwhile, and it is idle (no turn running, none
  * waiting on a question). Closing an idle chat nobody here watches cancels no turn (S22).
  */
-import type { RpcError } from '@localix-acp/rpc'
+import { isKnownSessionUpdate } from '@localix-ai/localixd-sdk'
 
+import type { CallError } from './link.ts'
 import { describe } from './errors.ts'
 import { foldApart } from './fold.ts'
+import type { UpdateKind } from './fold-types.ts'
 import { EMPTY_CHAT, unread } from './handover.ts'
 import { freshView } from './open.ts'
 import { transmit } from './prompts.ts'
@@ -21,7 +23,7 @@ import { transcriptText } from './transcript-text.ts'
 import type { Tx } from './tx.ts'
 import { call, liveOf, log, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { child, obj, sessionOf, str } from './wire.ts'
+import { child, knownTag, obj, sessionOf, str } from './wire.ts'
 import type { SessionId } from '@localix-acp/contracts'
 
 function fill(tx: Tx, hole: Hole, text: (label: string) => string): void {
@@ -73,9 +75,9 @@ function replayed(tx: Tx, chat: SessionId, peek: Peek): void {
 }
 
 /** What an update of a chat being read does to the read, by its kind; others are kept. */
-const PEEK_UPDATES: Readonly<
-  Record<string, (tx: Tx, chat: SessionId, peek: Peek, update: Obj) => void>
-> = {
+const PEEK_UPDATES: {
+  readonly [K in UpdateKind]?: (tx: Tx, chat: SessionId, peek: Peek, update: Obj) => void
+} = {
   replay_complete: (tx, chat, peek) => replayed(tx, chat, peek),
   state_update: (tx, chat, peek, update) =>
     setPeek(tx, chat, { ...peek, busy: str(update, 'state') !== 'idle' }),
@@ -88,8 +90,8 @@ export function onPeekUpdate(tx: Tx, params: unknown): boolean {
   const peek = chat && !tx.state.view.open[chat] ? tx.state.peeks[chat] : undefined
   const update = child(body, 'update')
   if (!chat || !peek || !update) return false
-  const kind = str(update, 'sessionUpdate') ?? ''
-  const handle = Object.hasOwn(PEEK_UPDATES, kind) ? PEEK_UPDATES[kind] : undefined
+  const kind = knownTag(update, isKnownSessionUpdate, (known) => known.sessionUpdate)
+  const handle = kind ? PEEK_UPDATES[kind] : undefined
   if (handle) handle(tx, chat, peek, update)
   else if (!peek.replayed) setPeek(tx, chat, { ...peek, updates: [...peek.updates, update] })
   return true
@@ -114,7 +116,7 @@ function failPeek(tx: Tx, chat: SessionId, reason: string): void {
   for (const hole of peek.holes) fill(tx, hole, (label) => unread(label, reason))
 }
 
-export function onPeekFailed(tx: Tx, chat: SessionId, error: RpcError): void {
+export function onPeekFailed(tx: Tx, chat: SessionId, error: CallError): void {
   failPeek(tx, chat, describe(error))
 }
 
