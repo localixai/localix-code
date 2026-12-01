@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 - The chat speaks ACP v2 to localixd through `@localix-ai/localixd-sdk`: every message it gets is
   checked against localixd's own contract before the chat reads it, and what does not fit is
   left out rather than drawn wrong. A turn ends when localixd says the session is idle, with why
