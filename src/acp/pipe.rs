@@ -128,8 +128,10 @@ impl Pipe {
 impl Drop for Pipe {
     fn drop(&mut self) {
         // Its stdin closed is the end ACP knows (the writer ends with its queue); a kill makes sure.
-        drop(self.to_write.take());
+        // The child is taken first: a child that ends on that EOF before the kill is still one the
+        // drop ended, never a clean end the reader could take for its own.
         let left = lock(&self.child).take();
+        drop(self.to_write.take());
         if let Some(mut child) = left {
             end(&mut child);
         }
