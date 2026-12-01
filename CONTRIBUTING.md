@@ -12,6 +12,7 @@ bun test src/browser src/editor                    # UI gestures, frame cadence,
 bunx tsc -p plugins/claude-code                    # the plugin's types (see below)
 shellcheck install.sh scripts/*.sh plugins/claude-code/bin/llxcode
 cargo deny --locked check                          # advisories, licences and sources (deny.toml)
+scripts/check-macos.sh                             # all of the above and the app bundled, at a Mac (CI runs Linux only)
 LLXCODE_DISPLAY_TESTS=1 cargo test --test browser   # real windows: needs a display, and shows some
 LLXCODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the scenes whose names hold the word
 ```
