@@ -2951,8 +2951,8 @@ var IN=`
 /* A line with no Stop keeps its column empty, so its chevron stands under the others. */
 .sub-dock .sub-item:not(:has(.sub-stop))::after{content:'';flex:none;width:24px}
 .sub-trail>.sub-stop{margin-left:auto}
-.sub-trail .sub-time{flex:none;margin-inline-start:auto;font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.sub-trail .failed-count{flex:none;margin-inline-start:auto;font-size:12px;color:var(--red)}
+.sub-trail .sub-time{flex:none;margin-inline-start:auto;font-size:12px;line-height:15px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sub-trail .failed-count{flex:none;margin-inline-start:auto;font-size:12px;line-height:15px;color:var(--red)}
 .sub-trail .failed-count+.sub-time{margin-inline-start:8px}
 .sub-line{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 6px;border:0;border-radius:var(--r-2);background:none;
   color:var(--ink-2);font-size:13px;line-height:16px;text-align:left;cursor:default;transition:background-color var(--t-out) var(--ease)}
@@ -2968,15 +2968,15 @@ var IN=`
 .sub-line .sub-name{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   color:var(--fg);font-weight:500}
 .sub-line .sub-name .lx-shimmer{display:inline}
-.sub-line [data-code]{font-family:var(--mono);font-size:12px;font-weight:400}
-.sub-line .sub-meta{flex:none;color:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}
+.sub-line [data-code]{font-family:var(--mono);font-size:12px;line-height:15px;font-weight:400}
+.sub-line .sub-meta{flex:none;color:var(--ink-3);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
 .sub-line .sub-open{margin-inline-start:auto}
 /* Work that opens nothing (a call not in this chat's steps) is a line to read, not a button. */
 .sub-line:disabled{cursor:default}
 .sub-line:disabled:hover{background:none}
-.sub-line .text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-2)}
-.sub-line .text[data-code]{font-size:11px;color:var(--ink-3)}
-.sub-line .sub-steps{flex:none;color:var(--ink-2);font-size:11px;font-variant-numeric:tabular-nums}
+.sub-line .text{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:15px;color:var(--ink-2)}
+.sub-line .text[data-code]{font-size:11px;line-height:14px;color:var(--ink-3)}
+.sub-line .sub-steps{flex:none;color:var(--ink-2);font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
 .sub-line .sub-open{flex:none;width:14px;height:14px;color:var(--ink-3)}
 /* A view in place of the chat (Activity, a subagent's work) names itself in the bar over the
    chat, beside its corner's actions: Back as the bar's own quiet icon, its glyph over the steps'
@@ -2986,7 +2986,7 @@ var IN=`
   margin-inline-start:calc(max(0px, (100% - var(--read) - 2 * var(--chat-inset)) / 2 + 8px) + var(--chat-inset) - 16px);
   margin-inline-end:8px;
   color:var(--ink-2);font-size:13px;line-height:16px}
-.sub-trail .btn.plain:not(.ico){height:24px;padding:0 6px;gap:4px;font-size:13px}
+.sub-trail .btn.plain:not(.ico){height:24px;padding:0 6px;gap:4px;font-size:13px;line-height:16px}
 .sub-trail .sub-sep{flex:none;width:12px;height:12px;color:var(--ink-3)}
 .sub-here{display:flex;align-items:center;gap:6px;min-width:0;color:var(--fg);font-weight:600;white-space:nowrap}
 .sub-here .mark{display:grid;place-items:center;width:14px;height:14px}
@@ -3233,7 +3233,7 @@ var GN=`
 /* A tool's picture: a thumbnail on a hairline, lighter under the pointer; it opens its file, or
    grows to the column's width and back. */
 .tool-picture{display:block;justify-self:start;max-width:100%;padding:0;border:0;border-radius:var(--r-2);background:none;
-  box-shadow:var(--hair-in);overflow:hidden;cursor:default;line-height:0;transition:opacity var(--t-out) var(--ease)}
+  box-shadow:var(--hair-in);overflow:hidden;cursor:default;transition:opacity var(--t-out) var(--ease)}
 .tool-picture img{display:block;max-width:min(100%,320px);max-height:200px;object-fit:contain}
 .tool-picture[data-big] img{max-width:100%;max-height:none}
 .tool-picture:hover{opacity:.86;transition:none}
@@ -3312,7 +3312,7 @@ html[data-inactive] .file-glyph{opacity:.6}
    under the pointer and opens on a click. A Markdown link's own words keep a link's look. */
 .say .flowdown a.path-link,.path-link{display:inline-flex;align-items:center;gap:0;max-width:100%;box-sizing:border-box;
   margin:0 1px;padding:0 5px;border-radius:var(--r-1);background:var(--ov-1);box-shadow:var(--hair-in);
-  color:var(--fg);font-size:.92em;line-height:1.45;vertical-align:baseline;text-decoration:none;white-space:nowrap;cursor:default;
+  color:var(--fg);font-size:.92em;line-height:18px;vertical-align:baseline;text-decoration:none;white-space:nowrap;cursor:default;
   transition:background-color var(--t-out) var(--ease)}
 /* Pointed at and pressed, in an answer too (its rule above outranks a bare one). */
 .say .flowdown a.path-link:hover,.path-link:hover{background:var(--ov-3);transition:none}
