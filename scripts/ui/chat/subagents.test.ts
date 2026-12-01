@@ -1,18 +1,20 @@
 //! Subagents as the daemon marks them: a launch makes one, what it made goes to its own
 //! transcript, a report and the background are kept, a nested one knows its parent.
 import { expect, test } from 'bun:test'
-import { createSubagents, MARK, parentOf, phaseOf, stepsOf, taskOf, trailOf } from './subagents'
+import { createSubagents, parentOf, phaseOf, stepsOf, taskOf, trailOf } from './subagents'
+
+const MARK = 'ai.localix/subagent'
 
 function made() {
-  let subs = {}
+  let subs: any = {}
   const model = createSubagents(() => subs, (next) => { subs = next })
   return { model, subs: () => subs }
 }
-const marked = (update, marker) => ({ ...update, _meta: { [MARK]: marker } })
+const marked = (update: any, marker: object): any => ({ ...update, _meta: { [MARK]: marker } })
 
 test('a launch makes a subagent by its call, named, and the call stays the chat\'s step', () => {
   const { model, subs } = made()
-  const launch = marked({ sessionUpdate: 'tool_call', toolCallId: 't1', rawInput: { description: 'Find the cart code' } },
+  const launch = marked({ sessionUpdate: 'tool_call_update', toolCallId: 't1', rawInput: { description: 'Find the cart code' } },
     { launch: { name: 'Explore' }, background: true })
   expect(model.route(launch)).toBeNull()
   expect(subs().t1).toMatchObject({ id: 't1', name: 'Explore', background: true, parent: null, entries: [] })
@@ -22,7 +24,7 @@ test('a launch makes a subagent by its call, named, and the call stays the chat\
 test('what a subagent made goes to its own transcript, not the chat\'s', () => {
   const { model, subs } = made()
   model.route(marked({ toolCallId: 't1' }, { launch: { name: 'Explore' } }))
-  const step = marked({ sessionUpdate: 'tool_call', toolCallId: 's1', kind: 'read', status: 'completed' }, { parent: 't1' })
+  const step = marked({ sessionUpdate: 'tool_call_update', toolCallId: 's1', kind: 'read', status: 'completed' }, { parent: 't1' })
   expect(model.route(step)).toBe('t1')
   model.transcriptOf('t1').tool(step)
   model.transcriptOf('t1').stream('say', { type: 'text', text: 'Found it in cart.ts' })
@@ -30,11 +32,9 @@ test('what a subagent made goes to its own transcript, not the chat\'s', () => {
   expect(stepsOf(subs().t1)).toBe(1)
 })
 
-test('a report is the marker\'s words, or the marked update\'s text', () => {
+test('a report is the marker\'s words', () => {
   const { model, subs } = made()
   model.route(marked({ toolCallId: 't1' }, { launch: {} }))
-  model.route(marked({ toolCallId: 't1', content: [{ type: 'content', content: { type: 'text', text: 'Done: 3 files' } }] }, { report: true }))
-  expect(subs().t1.report).toBe('Done: 3 files')
   model.route(marked({ toolCallId: 't1' }, { report: 'Shorter' }))
   expect(subs().t1.report).toBe('Shorter')
 })
@@ -62,13 +62,13 @@ test('a marked subagent\'s state follows its launching call', () => {
 })
 
 // What localixd 0.1.2 sends a client that advertises `subagents` (recorded from a Claude session).
-const started = { sessionUpdate: 'subagent_update', sessionId: 'a286', title: 'Say hi', description: 'general-purpose',
+const started: any = { sessionUpdate: 'subagent_update', sessionId: 'a286', title: 'Say hi', description: 'general-purpose',
   capabilities: { cancel: {} }, state: { state: 'running', background: [] } }
-const asked = { sessionUpdate: 'session_message', messageId: 'm1', senderSessionId: 'main', recipientSessionId: 'a286',
+const asked: any = { sessionUpdate: 'session_message', messageId: 'm1', senderSessionId: 'main', recipientSessionId: 'a286',
   content: [{ type: 'text', text: 'Run `sleep 10`, then answer привет.' }] }
-const answered = { sessionUpdate: 'session_message', messageId: 'm2', senderSessionId: 'a286', recipientSessionId: 'main',
+const answered: any = { sessionUpdate: 'session_message', messageId: 'm2', senderSessionId: 'a286', recipientSessionId: 'main',
   content: [{ type: 'text', text: 'привет' }] }
-const ended = { sessionUpdate: 'subagent_update', sessionId: 'a286', state: { state: 'idle', stopReason: 'end_turn', background: [] } }
+const ended: any = { sessionUpdate: 'subagent_update', sessionId: 'a286', state: { state: 'idle', stopReason: 'end_turn', background: [] } }
 
 test('a subagent the agent starts is made once, named, at work, and said to be new', () => {
   const { model, subs } = made()
@@ -116,9 +116,9 @@ test('what the subagent\'s own session says goes to its transcript, a message he
   model.native(asked)
   // The daemon passes the subagent's own session on: the same message again, then its steps.
   model.own('a286', asked)
-  model.own('a286', { sessionUpdate: 'tool_call', toolCallId: 's1', title: 'sleep 10', kind: 'execute', status: 'in_progress' })
+  model.own('a286', { sessionUpdate: 'tool_call_update', toolCallId: 's1', title: 'sleep 10', kind: 'execute', status: 'in_progress' })
   model.own('a286', { sessionUpdate: 'tool_call_update', toolCallId: 's1', status: 'completed' })
-  model.own('a286', { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done waiting.' } })
+  model.own('a286', { sessionUpdate: 'agent_message_chunk', messageId: 'm3', content: { type: 'text', text: 'Done waiting.' } })
   model.own('a286', answered)
   model.native(answered)
   expect(subs().a286.entries.map((entry) => entry.kind)).toEqual(['you', 'tool', 'say', 'say'])

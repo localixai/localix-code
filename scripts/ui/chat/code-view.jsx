@@ -92,7 +92,7 @@ export const DiffView = memo(function DiffView({ path, patch = null, before, aft
 
 const quiet = { subscribe: () => () => {}, get: () => undefined }
 
-/** The terminal `id` as localixd tells it (`terminals.js`): its command, output and exit. */
+/** The terminal `id` as localixd tells it (`terminals.ts`): its command, output and exit. */
 export function useTerminal(terminals = quiet, id = null) {
   return useSyncExternalStore(terminals.subscribe, () => (id ? terminals.get(id) : undefined))
 }

@@ -1,6 +1,7 @@
 //! A chat tab keeps the chat it shows: it opens on it again after a reload or a restart, a new
 //! chat not sent to yet is kept as none, and New Chat makes no second empty one.
 import { expect, test } from 'bun:test'
+import { hello } from './test-acp'
 import { page, prompts, ready } from './test-page'
 
 const keeps = (sent) => sent.filter((said) => said.llx === 'keep').map((said) => said.session)
@@ -9,12 +10,12 @@ const calls = (sent, method) => sent.filter((said) => said.method === method)
 test('a tab comes back on the chat it kept, titled from the list', async () => {
   await page(async ({ window, sent, flush, reply }) => {
     window.A('begun', { folder: '/demo', version: 'test', kept: 'kept-1' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     expect(calls(sent, 'session/new')).toHaveLength(0)
-    expect(calls(sent, 'session/load').at(-1).params.sessionId).toBe('kept-1')
+    expect(calls(sent, 'session/resume').at(-1).params.sessionId).toBe('kept-1')
     reply('session/list', { sessions: [{ sessionId: 'kept-1', cwd: '/demo', title: 'Fix the tree' }] })
-    reply('session/load', {})
+    reply('session/resume', {})
     await flush()
     expect(keeps(sent)).toEqual(['kept-1'])
     expect(window.document.title === 'Fix the tree' || window.document.body.textContent.includes('Fix the tree'))
@@ -25,9 +26,9 @@ test('a tab comes back on the chat it kept, titled from the list', async () => {
 test('a kept chat that no longer opens leaves the tab on a new chat, quietly', async () => {
   await page(async ({ window, sent, flush, reply, fail }) => {
     window.A('begun', { folder: '/demo', version: 'test', kept: 'gone' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
-    fail('session/load', { code: -32002, message: 'no such session' })
+    fail('session/resume', { code: -32002, message: 'no such session' })
     await flush()
     expect(calls(sent, 'session/new')).toHaveLength(1)
     expect(window.document.body.textContent).not.toContain('This chat did not open')

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The chat speaks ACP v2 to localixd through `@localix-ai/localixd-sdk`: every message it gets is
+  checked against localixd's own contract before the chat reads it, and what does not fit is
+  left out rather than drawn wrong. A turn ends when localixd says the session is idle, with why
+  it stopped; a turn that failed says so once, with a retry. A chat opened again is told from
+  its start. A question localixd withdraws leaves the composer. An edit is drawn from its
+  patch, or as the files it changed where the agent sent no patch, as before.
 - The Store is in the Create menu (+) again, after New Page and Chat, with its keys (⇧⌘S); it
   had been left out when the window was rebuilt around work sessions.
 - What runs in the background of a chat's session is a strip at the top of the composer: a

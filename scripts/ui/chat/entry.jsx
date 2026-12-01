@@ -9,8 +9,10 @@ const bridge = {
   menuUnder,
   openLink(url) { post(`o ${url}`) },
 }
+// localixd's messages are JSON text already: they go out as an action (`k`) as they are.
 const chat = createChat({
   send: act,
+  wire: (text) => post(`k${text}`),
   relink: () => act('relink'),
 })
 window.A = chat.frame

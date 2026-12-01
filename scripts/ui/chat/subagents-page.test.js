@@ -14,9 +14,9 @@ test('a subagent is its own row and strip line, and its work opens in place of t
     type(input, 'Look into the cart')
     key(input, 'Enter')
     await flush()
-    update('tool_call', { toolCallId: 'launch', kind: 'other', status: 'in_progress', title: 'Agent',
+    update('tool_call_update', { toolCallId: 'launch', kind: 'other', status: 'in_progress', title: 'Agent',
       rawInput: { description: 'Find the cart code' }, _meta: { [MARK]: { launch: { name: 'Explore' } } } })
-    update('tool_call', { toolCallId: 'inner', kind: 'read', status: 'completed', title: 'Read',
+    update('tool_call_update', { toolCallId: 'inner', kind: 'read', status: 'completed', title: 'Read',
       rawInput: { file_path: '/demo/src/cart.ts' }, _meta: { [MARK]: { parent: 'launch' } } })
     update('agent_message_chunk', { content: { type: 'text', text: 'Found it.' }, _meta: { [MARK]: { parent: 'launch' } } })
     await flush()
@@ -52,7 +52,8 @@ test('a subagent ACP says (subagent_update, session_message) is a row where it b
   await page(async (view) => {
     const { window, document, flush, update, select, type, key, sent } = view
     await ready(view)
-    expect(sent.find((call) => call.method === 'initialize').params.clientCapabilities.subagents).toEqual({})
+    // Subagents are ACP v2's own updates: the chat speaks v2 and asks for no capability for them.
+    expect(sent.find((call) => call.method === 'initialize').params.protocolVersion).toBe(2)
     const input = select('#input')
     type(input, 'Say hi through a subagent')
     key(input, 'Enter')
@@ -68,7 +69,7 @@ test('a subagent ACP says (subagent_update, session_message) is a row where it b
     expect(select('#surface .sub-dock .sub-name').textContent).toBe('Say hi')
 
     // Its own session's steps, passed on under its id, are its own, not the chat's.
-    update('tool_call', { toolCallId: 's1', title: 'sleep 10', kind: 'execute', status: 'in_progress' }, 'a286')
+    update('tool_call_update', { toolCallId: 's1', title: 'sleep 10', kind: 'execute', status: 'in_progress' }, 'a286')
     await flush()
     // (Its row says what it was asked, which names the command; no step of the chat does.)
     expect([...document.querySelectorAll('#log :is(.tool-line,.tool-face)')]
@@ -78,7 +79,7 @@ test('a subagent ACP says (subagent_update, session_message) is a row where it b
     await flush()
     expect(sent.filter((call) => call.method === 'session/cancel').map((call) => call.params.sessionId)).toEqual(['a286'])
     // The chat's turn ends while it still works: it stays in the composer.
-    view.reply('session/prompt', { stopReason: 'end_turn' })
+    view.finish('end_turn')
     await flush()
     expect(select('#surface .sub-dock .sub-name').textContent).toBe('Say hi')
     update('session_message', { messageId: 'm2', senderSessionId: 'a286', recipientSessionId: 'main',
@@ -105,15 +106,15 @@ test('a reply the agent writes on its own (a background subagent came back) sett
     type(input, 'Start it in the background')
     key(input, 'Enter')
     await flush()
-    reply('session/prompt', { stopReason: 'end_turn' })
+    view.finish('end_turn')
     await flush()
     update('agent_message_chunk', { content: { type: 'text', text: 'It answered: hi' } })
     await flush()
     expect(select('#log .say .flowdown').hasAttribute('data-caret')).toBe(true)
     const session = 'fresh'
-    window.A('recv', { method: '_ai.localix/sessions/changed', params: { op: 'updated', sessionId: session,
+    view.note('_ai.localix/sessions/changed', { op: 'updated', sessionId: session,
       session: { sessionId: session, cwd: '/demo', updatedAt: '2026-11-30T20:26:43.664Z',
-        _meta: { 'ai.localix/turn': { state: 'idle' } } } } })
+        _meta: { 'ai.localix/turn': { state: 'idle' } } } })
     await flush()
     // The caret of a streaming answer is gone: the answer is settled.
     expect(select('#log .say .flowdown').hasAttribute('data-caret')).toBe(false)

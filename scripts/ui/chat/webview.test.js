@@ -1,18 +1,18 @@
 //! The chat page sends, renders streamed Markdown and activity, and keeps its history.
 import { expect, test } from 'bun:test'
 import { page } from './test-page'
+import { hello, used } from './test-acp'
 
 test('the chat sends commands and files, renders streamed Markdown, and answers permissions', async () => {
-  await page(async ({ window, document, sent, actions, flush, reply, update, select, type, key }) => {
+  await page(async ({ window, document, sent, actions, flush, reply, update, finish, select, type, key }) => {
     expect(actions[0]).toBe('r 0 0')
     expect(select('#send').disabled).toBe(true)
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
-    reply('session/new', { sessionId: 'fresh', configOptions: [{
-      id: 'model', name: 'Model', category: 'model', currentValue: 'old',
-      options: [{ value: 'old', name: 'Old' }, { value: 'new', name: 'New' }],
-    }] })
+    const model = { configId: 'model', name: 'Model', type: 'select', category: 'model', currentValue: 'old',
+      options: [{ value: 'old', name: 'Old' }, { value: 'new', name: 'New' }] }
+    reply('session/new', { sessionId: 'fresh', configOptions: [model] })
     await flush()
     // The model chip opens the window's menu above it: the models, the one in use checked.
     select('.pickers .chip.model').click()
@@ -26,8 +26,8 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     expect(sent.at(-1)).toMatchObject({
       method: 'session/set_config_option', params: { value: 'new' },
     })
-    reply('session/set_config_option', {})
-    update('available_commands_update', { availableCommands: [{ name: 'review', description: 'Review changes' }] })
+    reply('session/set_config_option', { configOptions: [{ ...model, currentValue: 'new' }] })
+    update('available_commands_update', { availableCommands: [{ type: 'command', name: 'review', description: 'Review changes' }] })
     const input = select('#input')
     input.focus()
     type(input, '/re')
@@ -42,7 +42,7 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     await flush(100)
     reply('_ai.localix/files/search', { matches: [
       { path: 'reports', kind: 'dir' }, { path: 'readme.md', kind: 'file' },
-    ] })
+    ], truncated: false })
     await flush()
     expect(select('#inline').getAttribute('aria-label')).toBe('Files')
     expect(select('#inline [aria-selected=true] .name').textContent).toBe('reports')
@@ -55,14 +55,14 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     await flush()
     expect(input.value).toBe('/review @')
     expect(sent.at(-1)).toMatchObject({ method: '_ai.localix/files/list', params: { root: '/demo', path: 'reports' } })
-    reply('_ai.localix/files/list', { entries: [{ name: 'q1.md', kind: 'file' }], truncated: false })
+    reply('_ai.localix/files/list', { entries: [{ name: 'q1.md', kind: 'file', modified: 0 }], truncated: false })
     await flush()
     expect([...document.querySelectorAll('#inline .crumb')].map((crumb) => crumb.textContent)).toEqual(['@', 'reports'])
     expect(select('#inline [aria-selected=true] .name').textContent).toBe('q1.md')
     // Backspace with nothing typed after the @ goes back up; a file picked is a chip, not words.
     key(input, 'Backspace')
     await flush(100)
-    reply('_ai.localix/files/search', { matches: [{ path: 'readme.md', kind: 'file' }] })
+    reply('_ai.localix/files/search', { matches: [{ path: 'readme.md', kind: 'file' }], truncated: false })
     await flush()
     expect(document.querySelector('#inline .crumbs')).toBeNull()
     key(input, 'Tab')
@@ -80,7 +80,7 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     const draft = select('#log .you')
     update('agent_message_chunk', { content: { type: 'text', text: '## Heading\n\n' } })
     update('agent_message_chunk', { content: { type: 'text', text: '**Bold**' } })
-    update('tool_call', { toolCallId: 'edit', title: 'Edit document', status: 'pending',
+    update('tool_call_update', { toolCallId: 'edit', title: 'Edit document', status: 'pending',
       locations: [{ path: 'readme.md' }] })
     await flush()
     expect(select('.say h2').textContent).toBe('Heading')
@@ -91,10 +91,11 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     await flush()
     expect(select('.sub-trail .sub-here').textContent).toBe('Activity')
     update('tool_call_update', { toolCallId: 'edit', status: 'completed', content: [
-      { type: 'diff', path: 'readme.md', oldText: 'old', newText: 'new' },
+      { type: 'diff', changes: [{ operation: 'modify', path: '/demo/readme.md' }],
+        patch: { format: 'git_patch', text: '--- a/readme.md\n+++ b/readme.md\n@@ -1 +1 @@\n-old\n+new\n' } },
     ] })
-    window.A('recv', { method: 'session/request_permission', id: 99, params: {
-      sessionId: 'fresh', options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+    window.A('recv', { jsonrpc: '2.0', method: 'session/request_permission', id: 99, params: {
+      sessionId: 'fresh', title: 'Edit document', options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
     } })
     await flush()
     select('.activity-log .tool-row > button').click()
@@ -104,8 +105,9 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
     expect(select('.activity-log .dl-add code').textContent).toBe('new')
     expect([...select('.activity-log .dl-add').querySelectorAll('.dn')].map((n) => n.textContent)).toEqual(['', '1'])
     select('.ask button').click()
+    await flush()
     expect(sent.at(-1)).toMatchObject({ id: 99, result: { outcome: { optionId: 'allow' } } })
-    reply('session/prompt', { stopReason: 'end_turn', usage: { totalTokens: 3 } })
+    finish('end_turn', used(3))
     await flush()
     expect(select('#send').getAttribute('aria-label')).toBe('Send')
   })
@@ -114,7 +116,7 @@ test('the chat sends commands and files, renders streamed Markdown, and answers 
 test('a failed reply exposes its cause once in the transcript and offers one retry', async () => {
   await page(async ({ window, document, sent, flush, reply, fail, select, type, key }) => {
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
@@ -151,7 +153,7 @@ test('nothing sits under the composer; the corner has New Conversation and Histo
     // The corner sits on the chat's ground: no line under it.
     expect(select('.chat-actions').classList.contains('pane-seam')).toBe(false)
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
@@ -167,21 +169,21 @@ test('nothing sits under the composer; the corner has New Conversation and Histo
 test('a growing chain stays one line, its steps in Activity, and the plan marks the active step', async () => {
   await page(async ({ window, document, flush, reply, update, select, key }) => {
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
-    update('tool_call', { toolCallId: 'read', kind: 'read', status: 'completed', rawOutput: 'read result' })
+    update('tool_call_update', { toolCallId: 'read', kind: 'read', status: 'completed', rawOutput: 'read result' })
     await flush()
     select('.tool-line').click()
     await flush()
     update('agent_thought_chunk', { content: { type: 'text', text: 'Check the result.' } })
-    update('tool_call', { toolCallId: 'run', kind: 'execute', status: 'completed', rawInput: { command: 'bun test' } })
-    update('plan', { entries: [
-      { status: 'completed', content: 'Read the source' },
+    update('tool_call_update', { toolCallId: 'run', kind: 'execute', status: 'completed', rawInput: { command: 'bun test' } })
+    update('plan_update', { plan: { type: 'items', planId: 'plan', entries: [
+      { status: 'completed', priority: 'medium', content: 'Read the source' },
       { status: 'in_progress', priority: 'high', content: 'Verify it' },
-      { status: 'pending', content: 'Report back' },
-    ] })
+      { status: 'pending', priority: 'medium', content: 'Report back' },
+    ] } })
     await flush()
     // Activity follows the chain as it grows, and says what it did.
     expect(select('.sub-trail .sub-task').textContent).toBe('Read 1 file, ran 1 command')
@@ -200,7 +202,7 @@ test('a growing chain stays one line, its steps in Activity, and the plan marks 
 })
 
 test("history is the window's menu of the chats, and localixd being installed or failing to install says so with a retry", async () => {
-  await page(async ({ window, actions, flush, reply, select }) => {
+  await page(async ({ window, actions, flush, reply, note, select }) => {
     window.A('installing', { version: '0.1.0' })
     await flush()
     expect(select('#status b').textContent).toBe('Installing localixd 0.1.0…')
@@ -215,14 +217,13 @@ test("history is the window's menu of the chats, and localixd being installed or
     select('#status .act:last-child').click()
     expect(actions.at(-1)).toBe('k"relink"')
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
-    reply('session/list', { sessions: [{ sessionId: 'saved', title: 'Saved' }] })
+    reply('session/list', { sessions: [{ sessionId: 'saved', cwd: '/demo', title: 'Saved' }] })
     reply('session/new', { sessionId: 'fresh' })
     await flush()
-    window.A('recv', { method: '_ai.localix/sessions/changed', params: {
-      session: { sessionId: 'another', cwd: '/demo', title: 'Other chat' },
-    } })
+    note('_ai.localix/sessions/changed', { op: 'created', sessionId: 'another',
+      session: { sessionId: 'another', cwd: '/demo', title: 'Other chat' } })
     await flush()
     select('#history').click()
     // The window's menu, under the button: the chats as its rows, and no panel of the page's.
@@ -233,20 +234,20 @@ test("history is the window's menu of the chats, and localixd being installed or
     expect(window.document.querySelector('.panel')).toBeNull()
     window.chosen(rows.findIndex((row) => row.label === 'Saved'))
     await flush()
-    reply('session/load', {})
+    reply('session/resume', {})
     await flush()
     expect(window.document.title).toBe('Saved')
   })
 })
 
 test('the corner actions start a fresh conversation without opening another pane', async () => {
-  await page(async ({ window, document, sent, flush, reply, select, type, key }) => {
+  await page(async ({ window, document, sent, flush, reply, finish, select, type, key }) => {
     const add = select('[aria-label="New Conversation"]')
     const made = () => sent.filter((call) => call.method === 'session/new')
     expect(add.disabled).toBe(true)
     expect(document.querySelector('#title')).toBeNull()
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'first' })
     await flush()
@@ -261,7 +262,8 @@ test('the corner actions start a fresh conversation without opening another pane
     type(select('#input'), 'hello')
     key(select('#input'), 'Enter')
     await flush()
-    reply('session/prompt', { stopReason: 'end_turn' })
+    // The turn ends with the idle state of this chat's own session.
+    finish('end_turn', undefined, 'first')
     await flush()
     add.click()
     await flush()
@@ -275,9 +277,9 @@ test('the corner actions start a fresh conversation without opening another pane
 })
 
 test('activity reveals steps, then results and raw details without opening unrelated rows', async () => {
-  await page(async ({ window, document, flush, reply, update, select, type, key }) => {
+  await page(async ({ window, document, flush, reply, update, finish, select, type, key }) => {
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
@@ -285,14 +287,14 @@ test('activity reveals steps, then results and raw details without opening unrel
     type(input, 'Review the changes')
     key(input, 'Enter')
     await flush()
-    update('tool_call', { toolCallId: 'read', kind: 'read', title: 'Read', status: 'completed',
+    update('tool_call_update', { toolCallId: 'read', kind: 'read', title: 'Read', status: 'completed',
       locations: [{ path: '/demo/readme.md' }],
       content: [{ type: 'content', content: { type: 'text', text: 'Long file contents' } }],
       rawInput: { path: '/demo/readme.md', limit: 50 } })
     update('agent_thought_chunk', { content: { type: 'text', text: 'A long internal note.' } })
-    update('tool_call', { toolCallId: 'run', kind: 'execute', title: 'Check', status: 'completed',
+    update('tool_call_update', { toolCallId: 'run', kind: 'execute', title: 'Check', status: 'completed',
       rawInput: { command: 'check' }, rawOutput: 'All passed' })
-    reply('session/prompt', { stopReason: 'end_turn' })
+    finish('end_turn')
     await flush()
     const chain = select('.tool-line')
     expect(chain.textContent).toContain('Read 1 file, ran 1 command')
@@ -316,9 +318,9 @@ test('activity reveals steps, then results and raw details without opening unrel
 })
 
 test('a long tool run keeps one row until opened and mounts none of the unused output', async () => {
-  await page(async ({ window, document, flush, reply, update, select, type, key }) => {
+  await page(async ({ window, document, flush, reply, update, finish, select, type, key }) => {
     window.A('begun', { folder: '/demo', version: 'test' })
-    reply('initialize', {})
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
@@ -327,10 +329,10 @@ test('a long tool run keeps one row until opened and mounts none of the unused o
     key(input, 'Enter')
     await flush()
     for (let i = 0; i < 64; i++) {
-      update('tool_call', { toolCallId: `call-${i}`, kind: 'execute', title: `Check ${i}`, status: 'completed',
+      update('tool_call_update', { toolCallId: `call-${i}`, kind: 'execute', title: `Check ${i}`, status: 'completed',
         rawOutput: 'result line\n'.repeat(800) })
     }
-    reply('session/prompt', {})
+    finish()
     await flush()
     expect(document.querySelectorAll('.tool-line')).toHaveLength(1)
     expect(document.querySelectorAll('.chain-steps, .io-text')).toHaveLength(0)
@@ -351,10 +353,12 @@ test('a long tool run keeps one row until opened and mounts none of the unused o
 })
 
 test('a command shows what it printed and how it ended, as localixd tells its terminal', async () => {
-  await page(async ({ window, flush, reply, update, select, type, key, sent }) => {
+  await page(async ({ window, flush, reply, update, finish, select, type, key, sent }) => {
     window.A('begun', { folder: '/demo', version: 'test' })
-    expect(sent.at(-1).params.clientCapabilities._meta['ai.localix/terminals']).toEqual({})
-    reply('initialize', {})
+    // ACP v2 tells a command's terminal in its updates: the chat asks for nothing beside the
+    // extension.
+    expect(sent.at(-1).params).toMatchObject({ protocolVersion: 2, capabilities: { _meta: { 'ai.localix/protocol': 4 } } })
+    reply('initialize', hello())
     await flush()
     reply('session/new', { sessionId: 'fresh' })
     await flush()
@@ -362,15 +366,14 @@ test('a command shows what it printed and how it ended, as localixd tells its te
     type(input, 'List the files')
     key(input, 'Enter')
     await flush()
-    update('tool_call', { toolCallId: 'ls', kind: 'execute', title: 'ls -la', status: 'pending',
+    update('tool_call_update', { toolCallId: 'ls', kind: 'execute', title: 'ls -la', status: 'pending',
       rawInput: { command: 'ls -la', description: 'List files' }, content: [{ type: 'terminal', terminalId: 'ls' }] })
-    const terminal = (body) => window.A('recv', { method: '_ai.localix/session/terminal',
-      params: { sessionId: 'fresh', update: { sessionUpdate: 'terminal_update', terminalId: 'ls', ...body } } })
+    const terminal = (body) => update('terminal_update', { terminalId: 'ls', ...body })
     terminal({ command: 'ls -la' })
     terminal({ output: { data: btoa('a.txt\nsrc\n') } })
     terminal({ exitStatus: { exitCode: 1 } })
     update('tool_call_update', { toolCallId: 'ls', status: 'failed' })
-    reply('session/prompt', { stopReason: 'end_turn' })
+    finish('end_turn')
     await flush()
     select('.tool-line').click()
     await flush()

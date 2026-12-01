@@ -3,6 +3,7 @@
 import { expect, test } from 'bun:test'
 import { modelMenu, movingTo } from './model-menu'
 import { historyMenu } from './history'
+import { listed } from './protocol'
 
 const claude = { group: 'claude', name: 'Claude Code', options: [
   { value: 'default', name: 'Default (recommended)' }, { value: 'opus', name: 'Opus 5.5' }, { value: 'sonnet', name: 'Sonnet 5.5' },
@@ -119,12 +120,13 @@ test('a long list of models from several providers is a submenu a provider, name
 
 test('the chats: newest first, the one shown checked, a working one says so, a fresh one left out', () => {
   const opened = []
+  // As the chat keeps them: localixd's listed sessions read by the protocol layer (`listed`).
   const sessions = [
-    { sessionId: 'new', title: '' },
-    { sessionId: 'a', title: 'Fix the login', updatedAt: new Date().toISOString(),
-      _meta: { 'ai.localix/harness': { name: 'Claude Code' }, 'ai.localix/turn': { state: 'running' } } },
-    { sessionId: 'b', title: 'x'.repeat(80), _meta: { 'ai.localix/harness': { name: 'Codex' } } },
-  ]
+    { sessionId: 'new', cwd: '/p', title: '' },
+    { sessionId: 'a', cwd: '/p', title: 'Fix the login', updatedAt: new Date().toISOString(), _meta: {
+      'ai.localix/harness': { id: 'claude', name: 'Claude Code' }, 'ai.localix/turn': { state: 'running' } } },
+    { sessionId: 'b', cwd: '/p', title: 'x'.repeat(80), _meta: { 'ai.localix/harness': { id: 'codex', name: 'Codex' } } },
+  ].map(listed)
   const entries = historyMenu({ sessions, session: 'new', unsent: true }, (id) => opened.push(id))
   expect(entries.map((e) => e.label)).toEqual(['Fix the login', `${'x'.repeat(59)}…`])
   expect(entries[0].detail).toBe('Claude Code · Working')

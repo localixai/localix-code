@@ -15,12 +15,12 @@ test('a subagent whose own command runs on stays over the composer until the com
     await flush()
     update('subagent_update', { sessionId: 'sub', title: 'Wait 25s and say hi', description: 'general-purpose',
       capabilities: { cancel: {} }, state: { state: 'running', background: [] } })
-    reply('session/prompt', { stopReason: 'end_turn' })
+    view.finish('end_turn')
     await flush()
     expect(lines(document)).toEqual(['Wait 25s and say hi'])
 
     // Its own command, left running as its turn ends: the subagent is still at work.
-    update('tool_call', { toolCallId: 'sleep', kind: 'execute', status: 'completed', title: 'sleep 25',
+    update('tool_call_update', { toolCallId: 'sleep', kind: 'execute', status: 'completed', title: 'sleep 25',
       rawInput: { command: 'sleep 25' } }, 'sub')
     update('subagent_update', { sessionId: 'sub', state: { state: 'idle', stopReason: 'end_turn',
       background: [{ type: 'terminal', terminalId: 'sleep' }] } })
@@ -47,11 +47,10 @@ test('the session\'s own command left running is a line until the state says it 
     type(select('#input'), 'Start the dev server')
     key(select('#input'), 'Enter')
     await flush()
-    update('tool_call', { toolCallId: 'dev', kind: 'execute', status: 'completed', title: 'Start the dev server',
+    update('tool_call_update', { toolCallId: 'dev', kind: 'execute', status: 'completed', title: 'Start the dev server',
       rawInput: { command: 'bun run dev' } })
-    reply('session/prompt', { stopReason: 'end_turn' })
-    window.A('recv', { method: '_ai.localix/session/state', params: { sessionId: 'fresh', state: 'idle',
-      background: [{ type: 'terminal', terminalId: 'dev' }] } })
+    view.finish('end_turn')
+    update('state_update', { state: 'idle', background: [{ type: 'terminal', terminalId: 'dev' }] })
     await flush()
     expect(lines(document)).toEqual(['Start the dev server'])
     expect(select('#surface .sub-dock .text[data-code]').textContent).toBe('bun run dev')
@@ -61,7 +60,7 @@ test('the session\'s own command left running is a line until the state says it 
     await flush()
     expect(document.querySelector('.chain-steps')).not.toBeNull()
 
-    window.A('recv', { method: '_ai.localix/session/state', params: { sessionId: 'fresh', state: 'idle', background: [] } })
+    update('state_update', { state: 'idle', background: [] })
     await flush()
     expect(document.querySelector('#surface .sub-dock')).toBeNull()
   })
@@ -76,8 +75,7 @@ test('a turn localixd says is over leaves no line being written, the chat\'s or 
     update('agent_message_chunk', { content: { type: 'text', text: 'Started on its own.' } })
     await flush()
     expect(document.querySelector('#log .fd-caret, #log [data-caret]')).not.toBeNull()
-    const state = (sessionId) => window.A('recv', { method: '_ai.localix/session/state',
-      params: { sessionId, state: 'idle', background: [] } })
+    const state = (sessionId) => update('state_update', { state: 'idle', background: [] }, sessionId)
     state('fresh')
     await flush()
     expect(document.querySelector('#log .fd-caret, #log [data-caret]')).toBeNull()

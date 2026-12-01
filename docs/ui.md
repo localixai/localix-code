@@ -371,14 +371,13 @@ define colours of its own beyond its `--ground`.
   gutter; an edit is its patch, each line's number on its side, added and removed lines on
   `--add` and `--del`, a gap where a hunk skips; a command is what it was for, its line after a
   `$`, how it ended when it ended badly (Exit 1, at the right in red) and what it printed under a
-  hairline, following its end while it runs. ACP v1 has no update for a terminal, so the chat
-  asks localixd for them (`_meta["ai.localix/terminals"]`) and reads
-  `_ai.localix/session/terminal`; a localixd that does not tell them leaves a command its line
-  alone. Words a call gave back read as an answer does, smaller; plain output, and what a call
-  was asked when it gave nothing else, sit under a quiet label (Output, Input). A long text
-  shows its first 200 lines and one row for the rest.
+  hairline, following its end while it runs, as ACP v2 tells a terminal in the session's
+  updates (`terminal_update`, `terminal_output_chunk`); an agent that tells none leaves a
+  command its line alone. Words a call gave back read as an answer does, smaller; plain output,
+  and what a call was asked when it gave nothing else, sit under a quiet label (Output, Input).
+  A long text shows its first 200 lines and one row for the rest.
 - **Subagents** are what the daemon says of them: ACP's own `subagent_update` and
-  `session_message` (the chat advertises `subagents`), or a harness's work it marks
+  `session_message` (ACP v2's own, asked for by no capability), or a harness's work it marks
   `ai.localix/subagent`. Where one began (the moment it was said to start, or its launching call)
   it is a row of its own, as a tool's: its state, its name, what it was asked in the quiet mono,
   Background as a word on a hairline when it runs on, its steps, and a chevron; a click opens its

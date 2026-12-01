@@ -10,7 +10,7 @@ import { CodeView, Console, DiffView, exitWords, useTerminal } from './code-view
 import { codeOf, patchFiles } from './tool-text'
 import { textOf } from './transcript'
 
-/** The terminals the chat's commands ran in (`terminals.js`), for a command's output. */
+/** The terminals the chat's commands ran in (`terminals.ts`), for a command's output. */
 export const Terminals = createContext(undefined)
 
 /** The picture a block holds, as the update gave it (base64 data), or none. */

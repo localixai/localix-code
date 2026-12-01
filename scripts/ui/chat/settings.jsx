@@ -19,8 +19,6 @@ export function activeAgent(model) {
   return model ? current(model)?.group.id || '' : ''
 }
 export const nameOf = (v) => v.name || v.value
-/** A mode that asks for no approvals: full access, which the chip marks in the warning colour. */
-export const isLoose = (v) => v?._meta?.['ai.localix/approvals'] === false
 const short = (text) => text?.length > 64 ? `${text.slice(0, 64).replace(/\s+\S*$/, '')}…` : text
 /** A switch the agent offers (`type: "boolean"`), as against a select of values. */
 export const isSwitch = (option) => typeof option.currentValue === 'boolean'

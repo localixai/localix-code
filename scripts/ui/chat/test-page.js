@@ -1,7 +1,8 @@
-//! The release bundle in a page like the embedded WebView: the same page kit and ACP frames.
+//! The release bundle in a page like the embedded WebView: the same page kit and ACP v2 frames.
 //! The chat's page tests share it; it is not a test of its own.
 import { expect } from 'bun:test'
 import { Window } from 'happy-dom'
+import { hello, idle, said } from './test-acp'
 
 const source = (path) => Bun.file(new URL(path, import.meta.url)).text()
 
@@ -26,15 +27,25 @@ export async function page(use) {
   function reply(method, result) {
     const request = sent.findLast((message) => message.method === method)
     expect(request).toBeDefined()
-    window.A('recv', { id: request.id, result })
+    window.A('recv', { jsonrpc: '2.0', id: request.id, result })
   }
   function fail(method, error) {
     const request = sent.findLast((message) => message.method === method)
     expect(request).toBeDefined()
-    window.A('recv', { id: request.id, error })
+    window.A('recv', { jsonrpc: '2.0', id: request.id, error })
   }
   function update(sessionUpdate, body = {}, sessionId = 'fresh') {
-    window.A('recv', { method: 'session/update', params: { sessionId, update: { sessionUpdate, ...body } } })
+    window.A('recv', { jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: said(sessionUpdate, body) } })
+  }
+  /** A notification of localixd's. */
+  function note(method, params) {
+    window.A('recv', { jsonrpc: '2.0', method, params })
+  }
+  /** The prompt is in, the session runs, then its turn ends with `stopReason` and `usage`. */
+  function finish(stopReason, usage, sessionId = 'fresh') {
+    reply('session/prompt', { messageId: 'u1' })
+    update('state_update', { state: 'running' }, sessionId)
+    window.A('recv', { jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: idle(stopReason, usage) } })
   }
   const select = (selector) => {
     const element = document.querySelector(selector)
@@ -54,7 +65,7 @@ export async function page(use) {
       '../../../src/acp/chat.bundle.js'].map(source))
     window.eval(scripts.join(''))
     await flush()
-    await use({ window, document, sent, actions, flush, reply, fail, update, select, type, key })
+    await use({ window, document, sent, actions, flush, reply, fail, update, note, finish, select, type, key })
   } finally {
     await window.happyDOM.close()
   }
@@ -63,7 +74,7 @@ export async function page(use) {
 /** A linked page with a fresh session that offers `configOptions`. */
 export async function ready({ window, flush, reply }, configOptions) {
   window.A('begun', { folder: '/demo', version: 'test' })
-  reply('initialize', {})
+  reply('initialize', hello())
   await flush()
   reply('session/new', { sessionId: 'fresh', configOptions })
   await flush()

@@ -57,7 +57,7 @@ test('the @ list offers the context first, and the commits as a level with its c
     const input = select('#input')
     type(input, '@')
     await flush(100)
-    reply('_ai.localix/files/search', { matches: [{ path: 'src/a.rs', kind: 'file' }] })
+    reply('_ai.localix/files/search', { matches: [{ path: 'src/a.rs', kind: 'file' }], truncated: false })
     await flush()
     const rows = () => [...document.querySelectorAll('#inline .item .name')].map((name) => name.textContent)
     expect(rows()).toEqual(['Changes', 'Terminal', 'Commits', 'a.rs'])
@@ -82,7 +82,7 @@ test('the @ list offers the context first, and the commits as a level with its c
     // The terminal by its name, from the top again.
     type(input, '@term')
     await flush(100)
-    reply('_ai.localix/files/search', { matches: [] })
+    reply('_ai.localix/files/search', { matches: [], truncated: false })
     await flush()
     expect(rows()).toEqual(['Terminal'])
     key(input, 'Enter')

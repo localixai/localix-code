@@ -1,18 +1,15 @@
 //! What runs in the background of the chat's session, as rows over the composer: the session's
-//! own background work as localixd tells it (`_ai.localix/session/state`, ACP's `state_update`: a
-//! command left running, a watch or another call that goes on, a detached subagent), and the
-//! subagents at work, or done with a command of their own still running (their `work`). Each row
-//! says what it is as its call does; a subagent opens its own work, a call the chain it is in. A
-//! state is a snapshot: the next one replaces it, so work that ended leaves. No I/O.
+//! own background work as ACP's `state_update` tells it (a command left running, a watch or
+//! another call that goes on, a detached subagent), and the subagents at work, or done with a
+//! command of their own still running (their `work`). Each row says what it is as its call does;
+//! a subagent opens its own work, a call the chain it is in. A state is a snapshot: the next one
+//! replaces it, so work that ended leaves. No I/O.
 import { groupActivity } from './activity'
 import { phaseOf, taskOf } from './subagents'
 
-/** The method localixd tells a session's state and background work by. */
-export const STATE = '_ai.localix/session/state'
-
-/** `states` with the snapshot `params` says kept for its session; `states` itself when it says
- *  none. A state that lists no `background` says nothing of it (the agent did not report it, not
- *  that nothing runs): what was last known stays. */
+/** `states` with the snapshot `params` (a `state_update` with its session's id) says kept for its
+ *  session; `states` itself when it says none. A state that lists no `background` says nothing
+ *  of it (the agent did not report it, not that nothing runs): what was last known stays. */
 export function keepState(states, params) {
   if (typeof params?.sessionId !== 'string') return states
   const background = Array.isArray(params.background) ? params.background

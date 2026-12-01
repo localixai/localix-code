@@ -9,5 +9,6 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["chat/**/*.tsx", "shells/**/*.ts", "shells/**/*.tsx"]
+  "include": ["chat/**/*.ts", "chat/**/*.tsx", "shells/**/*.ts", "shells/**/*.tsx"],
+  "exclude": ["**/*.test.ts"]
 }

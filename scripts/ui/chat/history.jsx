@@ -32,7 +32,7 @@ export function when(at, now = new Date()) {
 
 /** The most chats the menu lists, newest first. */
 export const shownChats = 30
-const harness = (session) => session._meta?.['ai.localix/harness'] || {}
+const harness = (session) => session.harness || {}
 
 /**
  * The project's chats as the window's menu entries: newest first, the one in use checked, a
@@ -42,7 +42,7 @@ export function historyMenu({ sessions, session, unsent }, open) {
   const chats = sessions.filter((s) => !(unsent && s.sessionId === session)).slice(0, shownChats)
   if (!chats.length) return [{ label: 'No History', off: true }]
   return chats.map((s) => {
-    const live = s._meta?.['ai.localix/turn']?.state === 'running'
+    const live = s.turn?.state === 'running'
     const title = s.title || 'Untitled'
     return {
       label: title.length > 60 ? `${title.slice(0, 59).trimEnd()}…` : title,

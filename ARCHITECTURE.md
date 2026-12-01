@@ -368,9 +368,23 @@ normal tests in CI.
   the centre stack), which the desk's work sessions and the window's layout read instead of a
   name. A new kind is a module that implements `Kind` and one line in the list.
 - **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`), with a React WebView built from
-  `scripts/ui/chat`. `rpc.js` pairs requests with responses; `session.js` owns the session
-  snapshot; `transcript.js` coalesces streaming entries. React draws the keyed transcript,
-  composer and panels. `entry.jsx` alone uses the native page kit. Each tab has its own
+  `scripts/ui/chat`. Its protocol layer is TypeScript typed by `@localix-ai/localixd-sdk`
+  (ACP v2 and localixd's `_ai.localix/*` extension, every message decoded as it arrives), and
+  names no method, `_meta` key or union kind by a string of its own: `link.ts` is the tab's
+  pipe as the SDK's `Transport`, handing the host's parsed messages over as values, and
+  connects over it (`localix` is null with another ACP agent, which then has no files, usage or
+  agents' setup); what arrives reaches code in the wire's order, so an update told after the
+  answer that made its session is that session's. ACP's open unions are narrowed by the SDK's
+  `isKnown*` guards, a kind of the future let go; `protocol.ts` gives React typed values in
+  place of raw messages (an option keyed by `id`, a permission's ask, a listed chat with its
+  agent and turn, read with `readMeta`);
+  `session.ts` owns the session snapshot (`chat-state.ts`); `updates.ts` routes
+  `session/update`; `turns.ts` ends a turn on the session's idle state, as v2 does; `asks.ts`
+  holds the one request the chat answers, a permission (an elicitation or `access/ask` is
+  "method not found"); `transcript.ts` coalesces streaming entries; `subagents.ts`,
+  `terminals.ts`, `session-list.ts`, `choose.ts`, `agents-ready.ts` and `daemon.ts` (files,
+  usage) keep what each tells. React draws the keyed transcript, composer and panels.
+  `entry.jsx` alone uses the native page kit. Each tab has its own
   `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line,
   checked once and passed as written. A reader thread reads bytes (what is no text is replaced,
   a line past 16 MiB dropped) and hands every message one read brought to the page in one

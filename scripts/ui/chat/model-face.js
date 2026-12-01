@@ -2,7 +2,8 @@
 //! the model as its agent's mark, a short name and the reasoning level dimmed, a quiet tag for
 //! each boolean that is on, and every option but the mode and the model as the model picker's
 //! settings. Pure.
-import { current, isLoose, levelsOf, nameOf } from './settings'
+import { isLoose } from './protocol'
+import { current, levelsOf, nameOf } from './settings'
 import { isDefault } from './levels'
 
 const parentheses = /\s*[([].*?[)\]]\s*/g
