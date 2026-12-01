@@ -5,6 +5,8 @@ Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 ### Added
 
 - A queued prompt can be sent now: the first in the queue has Send now, which stops the running
