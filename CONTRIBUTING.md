@@ -49,10 +49,9 @@ LLXCODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the 
   `tests/architecture.rs` in the normal `cargo test` run.
 - Display tests also check split proportions, sidebar row identity and IME input in the real
   WebView. Resize tests use a deterministic frame clock and do not need a display.
-- The chat speaks to localixd through `@localix-ai/localixd-sdk`, which is not on npm yet: until
-  it is, `scripts/ui` takes it by a local link. Once per localixd checkout and SDK change, run
-  `bun run build && bun link` in `localixd/sdk`, then `bun install` in `scripts/ui`. A tree that
-  takes the SDK by a link is not pushed: CI cannot see the link.
+- The chat speaks to localixd through `@localix-ai/localixd-sdk`, taken from npm at the exact
+  version of the localixd release it speaks to (`scripts/ui/package.json`). A contract change
+  reaches it as a localixd release, then the pin here.
 - Edit WebView JSX in `scripts/ui`. With Bun 1.4.5, `bun run build` in that directory updates
   static React shells, runtime bundles, their CSP digests, and the Tailwind stylesheet in
   `src/`. The Rust build uses those checked-in assets without installing JavaScript dependencies.
