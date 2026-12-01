@@ -24,7 +24,7 @@
         "@localix-acp/contracts": "workspace:*",
         "@localix-acp/core": "workspace:*",
         "@localix-acp/view": "workspace:*",
-        "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk",
+        "@localix-ai/localixd-sdk": "0.2.0",
         "@types/node": "26.6.11",
         "@types/vscode": "1.96.0",
         "@vscode/vsce": "4.1.1",
@@ -59,7 +59,7 @@
         "@localix-acp/contracts": "workspace:*",
         "@localix-acp/patch": "workspace:*",
         "@localix-acp/view": "workspace:*",
-        "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk",
+        "@localix-ai/localixd-sdk": "0.2.0",
       },
     },
     "packages/patch": {
@@ -187,7 +187,7 @@
 
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
-    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@link:@localix-ai/localixd-sdk", {}],
+    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.2.0", "", {}, "sha512-Ukx3Na86ngaZ1wgT1oqsZavGezdvtKTfGRPGtVUHu8G3Va0cYL3sLLnOUs71pATDSIKTqGZsXDuQ53YH0NgxaQ=="],
 
     "@napi-rs/keyring": ["@napi-rs/keyring@1.3.0", "", { "optionalDependencies": { "@napi-rs/keyring-darwin-arm64": "1.3.0", "@napi-rs/keyring-darwin-x64": "1.3.0", "@napi-rs/keyring-freebsd-x64": "1.3.0", "@napi-rs/keyring-linux-arm-gnueabihf": "1.3.0", "@napi-rs/keyring-linux-arm64-gnu": "1.3.0", "@napi-rs/keyring-linux-arm64-musl": "1.3.0", "@napi-rs/keyring-linux-riscv64-gnu": "1.3.0", "@napi-rs/keyring-linux-x64-gnu": "1.3.0", "@napi-rs/keyring-linux-x64-musl": "1.3.0", "@napi-rs/keyring-win32-arm64-msvc": "1.3.0", "@napi-rs/keyring-win32-ia32-msvc": "1.3.0", "@napi-rs/keyring-win32-x64-msvc": "1.3.0" } }, "sha512-WrOw/bcXm0f9qHkumlT1QlArXSTWqaY9sunsDpOk+yCCorCKMxvWT/a3xko4EYHVdeZoh00yI2TydXn6eyICDA=="],
 
