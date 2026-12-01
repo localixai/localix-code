@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-- A chat no longer fails to start, now and then on Linux, right after localixd was installed or
-  updated: a localixd still "busy" (held open by a process started at the same moment) is
+- A chat no longer fails, now and then, to start right after localixd was installed or updated: a localixd still "busy" (held open by a process started at the same moment) is
   started again for up to half a second.
 
 ## 0.4.0
