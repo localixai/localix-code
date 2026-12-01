@@ -79,7 +79,7 @@ export default `
 /* A tool's picture: a thumbnail on a hairline, lighter under the pointer; it opens its file, or
    grows to the column's width and back. */
 .tool-picture{display:block;justify-self:start;max-width:100%;padding:0;border:0;border-radius:var(--r-2);background:none;
-  box-shadow:var(--hair-in);overflow:hidden;cursor:default;line-height:0;transition:opacity var(--t-out) var(--ease)}
+  box-shadow:var(--hair-in);overflow:hidden;cursor:default;transition:opacity var(--t-out) var(--ease)}
 .tool-picture img{display:block;max-width:min(100%,320px);max-height:200px;object-fit:contain}
 .tool-picture[data-big] img{max-width:100%;max-height:none}
 .tool-picture:hover{opacity:.86;transition:none}

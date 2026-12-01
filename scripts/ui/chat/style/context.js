@@ -72,7 +72,7 @@ html[data-inactive] .file-glyph{opacity:.6}
    under the pointer and opens on a click. A Markdown link's own words keep a link's look. */
 .say .flowdown a.path-link,.path-link{display:inline-flex;align-items:center;gap:0;max-width:100%;box-sizing:border-box;
   margin:0 1px;padding:0 5px;border-radius:var(--r-1);background:var(--ov-1);box-shadow:var(--hair-in);
-  color:var(--fg);font-size:.92em;line-height:1.45;vertical-align:baseline;text-decoration:none;white-space:nowrap;cursor:default;
+  color:var(--fg);font-size:.92em;line-height:18px;vertical-align:baseline;text-decoration:none;white-space:nowrap;cursor:default;
   transition:background-color var(--t-out) var(--ease)}
 /* Pointed at and pressed, in an answer too (its rule above outranks a bare one). */
 .say .flowdown a.path-link:hover,.path-link:hover{background:var(--ov-3);transition:none}
