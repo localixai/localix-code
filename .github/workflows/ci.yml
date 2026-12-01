@@ -54,7 +54,9 @@ jobs:
           cargo "+$msrv" check --locked --all-targets
 
   macos:
-    runs-on: macos-latest
+    # macOS goes to the lab's own Mac while the organisation's variable MACOS_RUNNER names it
+    # (JSON, e.g. ["self-hosted","macOS","ARM64"]); without it, and for a fork, to GitHub's.
+    runs-on: ${{ (!github.event.pull_request.head.repo.fork && vars.MACOS_RUNNER) && fromJSON(vars.MACOS_RUNNER) || 'macos-latest' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

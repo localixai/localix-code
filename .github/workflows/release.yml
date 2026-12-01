@@ -122,7 +122,9 @@ jobs:
   macos:
     needs: gate
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    runs-on: macos-latest
+    # macOS goes to the lab's own Mac while the organisation's variable MACOS_RUNNER names it
+    # (JSON, e.g. ["self-hosted","macOS","ARM64"]); without it, and for a fork, to GitHub's.
+    runs-on: ${{ vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'macos-latest' }}
     environment: release
     timeout-minutes: 60
     steps:
