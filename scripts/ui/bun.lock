@@ -6,7 +6,7 @@
       "name": "llxcode-ui",
       "dependencies": {
         "@localix-ai/flowdown": "0.10.0",
-        "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk",
+        "@localix-ai/localixd-sdk": "0.2.0",
         "motion": "14.14.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -34,7 +34,7 @@
 
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
-    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@link:@localix-ai/localixd-sdk", {}],
+    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.2.0", "", {}, "sha512-Ukx3Na86ngaZ1wgT1oqsZavGezdvtKTfGRPGtVUHu8G3Va0cYL3sLLnOUs71pATDSIKTqGZsXDuQ53YH0NgxaQ=="],
 
     "@parcel/watcher": ["@parcel/watcher@2.6.0", "", { "dependencies": { "detect-libc": "^2.0.3", "is-glob": "^4.0.3", "node-addon-api": "^7.0.0", "picomatch": "^4.0.4" }, "optionalDependencies": { "@parcel/watcher-android-arm64": "2.6.0", "@parcel/watcher-darwin-arm64": "2.6.0", "@parcel/watcher-darwin-x64": "2.6.0", "@parcel/watcher-freebsd-x64": "2.6.0", "@parcel/watcher-linux-arm-glibc": "2.6.0", "@parcel/watcher-linux-arm-musl": "2.6.0", "@parcel/watcher-linux-arm64-glibc": "2.6.0", "@parcel/watcher-linux-arm64-musl": "2.6.0", "@parcel/watcher-linux-x64-glibc": "2.6.0", "@parcel/watcher-linux-x64-musl": "2.6.0", "@parcel/watcher-win32-arm64": "2.6.0", "@parcel/watcher-win32-x64": "2.6.0" }, "hasInstallScript": true }, "sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w=="],
 

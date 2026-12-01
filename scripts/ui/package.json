@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@localix-ai/flowdown": "0.10.0",
-    "@localix-ai/localixd-sdk": "link:@localix-ai/localixd-sdk",
+    "@localix-ai/localixd-sdk": "0.2.0",
     "motion": "14.14.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
