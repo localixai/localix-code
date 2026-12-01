@@ -117,13 +117,19 @@ test('a usage card opened by pointing closes once the pointer leaves it and its 
     const usage = select('#usage')
     expect(usage.dataset.tone).toBe('high')
     const over = (node) => node.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }))
+    // Waited for, not timed: the card opens 200 ms after the pointer, and a busy machine draws it
+    // later than that.
+    const until = async (done) => {
+      for (let tries = 0; tries < 100 && !done(); tries++) await flush(20)
+    }
+    const card = () => document.querySelector('.panel.card')
     over(usage)
-    await flush(260)
+    await until(() => card() !== null)
     over(select('.panel.card'))
     await flush(260)
-    expect(document.querySelector('.panel.card')).not.toBeNull()
+    expect(card()).not.toBeNull()
     over(select('#log'))
-    await flush(260)
-    expect(document.querySelector('.panel.card')).toBeNull()
+    await until(() => card() === null)
+    expect(card()).toBeNull()
   })
 })
