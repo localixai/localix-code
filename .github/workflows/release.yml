@@ -12,9 +12,7 @@
 # same; development and CI take the latest stable from rust-toolchain.toml. Move it on by hand
 # once CI passed on a newer stable.
 #
-# Nothing is built before the gate: the tag is on main and CI passed for its commit. CI does not
-# build on the oldest Rust Cargo.toml promises (msrv.yml: nightly), so the release runs it, beside
-# the builds, and publishes only when it passed (LS-DEP-4). The Apple
+# Nothing is built before the gate: the tag is on main and CI passed for its commit. The Apple
 # secrets belong to the `release` environment (its branches and tags: main and v*) and to the macos
 # job alone, which runs on GitHub's runner: the self-hosted runner never sees them.
 #
@@ -120,12 +118,6 @@ jobs:
         with:
           name: x86_64-unknown-linux-gnu
           path: dist/*.tar.gz
-
-  # The oldest Rust the project promises (LS-DEP-4), checked once here and nightly, not per push.
-  msrv:
-    needs: gate
-    if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    uses: ./.github/workflows/msrv.yml
 
   macos:
     needs: gate
@@ -301,8 +293,8 @@ jobs:
             "$KEYCHAIN_LIST_PATH"
 
   release:
-    needs: [linux, macos, msrv]
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.linux.result == 'success' && needs.macos.result == 'success' && needs.msrv.result == 'success' }}
+    needs: [linux, macos]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.linux.result == 'success' && needs.macos.result == 'success' }}
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     permissions:

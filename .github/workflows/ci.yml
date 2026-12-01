@@ -2,8 +2,7 @@
 # are self-hosted. The code that is macOS's is checked at a Mac, `scripts/check-macos.sh`: the lab
 # runs no macOS in CI. The repository is public, so nothing here runs for a pull request: a fork's
 # code never reaches the self-hosted runners.
-# workflow_dispatch runs the checks on any branch, before it is merged. The build on the oldest Rust
-# Cargo.toml promises is msrv.yml's: nightly and before a release, not on every push.
+# workflow_dispatch runs the checks on any branch, before it is merged.
 name: CI
 
 on:
@@ -35,8 +34,22 @@ jobs:
       # runner image lacks it and allows apt-get through sudo for a workflow's own packages.
       - name: ssh-keygen on the lab's runners
         run: command -v ssh-keygen || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-client; }
-      # The dependencies' build, kept between pushes (the release's link is not: it is LTO).
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+
+  msrv:
+    runs-on: [self-hosted, linux, x64, llxterm]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The terminal core is built from source on Linux, with the Zig its bindings take.
+      - name: Zig for the terminal core
+        run: scripts/install-zig.sh >> "$GITHUB_PATH"
+      - name: cargo check on the rust-version of Cargo.toml
+        run: |
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$msrv" --profile minimal --no-self-update
+          cargo "+$msrv" check --locked --all-targets
