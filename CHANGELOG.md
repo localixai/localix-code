@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- A chat no longer fails, now and then, to start right after localixd was installed or updated: a localixd still "busy" (held open by a process started at the same moment) is
-  started again for up to half a second.
-
 ## 0.4.0
 
+- A chat no longer fails, now and then, to start right after localixd was installed or updated:
+  a localixd still "busy" (held open by a process started at the same moment) is started again
+  for up to half a second.
 - The chat speaks ACP v2 to localixd through `@localix-ai/localixd-sdk`: every message it gets is
   checked against localixd's own contract before the chat reads it, and what does not fit is
   left out rather than drawn wrong. A turn ends when localixd says the session is idle, with why
