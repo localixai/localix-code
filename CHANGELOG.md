@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The file a tab shows is picked in the Files view as the tab comes into view: the folders above
+  it open (and stay open, as if you had opened them) and the tree scrolls to its row. A folder
+  you shut stays shut until a file in it is shown again.
+
 ## 0.4.0
 
 - A chat no longer fails, now and then, to start right after localixd was installed or updated:

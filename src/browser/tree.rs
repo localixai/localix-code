@@ -36,11 +36,14 @@ struct Held {
     dirs: BTreeMap<String, Branch>,
 }
 
-/// What a window's side was given, each for the page load it was given to.
+/// What a window's side was given, each for the page load it was given to, and the file of its
+/// tree the window's tab showed as it was last told: a file comes out in the tree once as its tab
+/// is shown, and again only when another was shown between, or the tree drawn whole anew.
 #[derive(Default, Clone, PartialEq, Eq)]
 pub(super) struct Told {
     pub(super) pictures: Option<u32>,
     pub(super) tree: Option<(String, u32)>,
+    pub(super) file: Option<String>,
 }
 
 impl Trees {

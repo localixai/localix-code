@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use super::Desk;
 use crate::browser::Asked;
-use crate::feed::{Consumer, Entity, Kind, Notice, Op};
+use crate::feed::{Consumer, Entity, Kind, Notice};
 use crate::git::{Listening, Repo};
 use crate::kind::Told;
 use crate::projects;
@@ -189,16 +189,16 @@ impl Desk {
     ) {
         let path = path.to_path_buf();
         match (std::fs::metadata(&path), line) {
-            (Ok(meta), _) if meta.is_dir() => self.tree_reveal(group, &path),
+            (Ok(meta), _) if meta.is_dir() => self.folder_followed(group, &path),
             (Ok(_), Some(line)) => self.person_asked(group, Asked::Spot { path, line, col }),
             (Ok(_), None) => self.person_asked(group, Asked::File(path)),
             (Err(why), _) => log::info!("chat: {} is not opened: {why}", path.display()),
         }
     }
 
-    /// Folder `path` of the project of group `group` shown in the side's Files view: each
-    /// folder down to it left open, and it picked, as the tree is next told.
-    fn tree_reveal(&self, group: &str, path: &Path) {
+    /// Folder `path` of the project of group `group` shown in the side's Files view, that
+    /// project brought to the window first.
+    fn folder_followed(&self, group: &str, path: &Path) {
         let Some(project) = projects::of_key(group) else {
             return;
         };
@@ -212,21 +212,7 @@ impl Desk {
         if let Some(browser) = &self.browser {
             browser.go(group);
         }
-        let opened = self.feed.write(|write| {
-            let mut down = String::new();
-            for name in rel.split('/').filter(|name| !name.is_empty()) {
-                if !down.is_empty() {
-                    down.push('/');
-                }
-                down.push_str(name);
-                crate::files::open(write.tx(), project, &down)?;
-            }
-            write.record(&Entity::Files { project }, Op::Upserted)
-        });
-        match opened {
-            Ok(()) => self.tree_touched(project, &[], (!rel.is_empty()).then_some(rel)),
-            Err(why) => log::warn!("chat: a folder is not shown in the tree: {why}"),
-        }
+        self.tree_reveal(project, &rel);
     }
 }
 

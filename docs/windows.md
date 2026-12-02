@@ -97,6 +97,9 @@ an agent, it is the same pane shown. The app, not the tree, says how a picked fi
 text in an editor; a picture written as text (SVG), and what is no text an editor takes, as a
 page, which shows it (a picture, a film, a sound, a PDF) or says in a line that nothing does.
 Nothing is handed to another app unasked: that is the menu's Open in Default App.
+The other way, a file's pane shown brings it out in the side's tree: the window tells the app
+(`TreeDid::Revealed`, once each time the pane comes into view or the tree is drawn whole), and
+the app opens the folders above it and picks it, as a folder a chat names is brought out.
 
 A pane restored after a restart is the same row with a new key. Moving a tab to another window
 moves the row (its `workspace` changes); its panes, keys, pages and programs are the same ones.

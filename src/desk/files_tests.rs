@@ -186,3 +186,56 @@ fn a_tree_out_of_sight_is_not_watched() {
     quiet(&desk, project);
     assert!(crate::lock(&desk.trees).is_empty());
 }
+
+#[test]
+fn a_file_shown_in_a_tab_opens_the_folders_above_it_and_is_picked() {
+    let scratch = Scratch::new();
+    let (desk, project, _) = seen(&scratch);
+    desk.tree_reveal(project, "src/ui/side.css");
+    let news = desk.tree_news(project).unwrap();
+    assert_eq!(news.open, ["", "src", "src/ui"]);
+    let read: Vec<&str> = news.dirs.iter().map(|dir| dir.path.as_str()).collect();
+    assert_eq!(
+        read,
+        ["src", "src/ui"],
+        "each folder above it is read, in order"
+    );
+    assert_eq!(news.pick.as_deref(), Some("src/ui/side.css"));
+
+    // Shown again, it is picked and nothing more is read; a folder the person shut stays shut
+    // until a file in it is shown.
+    desk.tree_reveal(project, "src/ui/side.css");
+    let again = desk.tree_news(project).unwrap();
+    assert!(again.dirs.is_empty());
+    assert_eq!(again.pick.as_deref(), Some("src/ui/side.css"));
+    desk.tree_folder(project, "src", false);
+    assert_eq!(desk.tree_news(project).unwrap().open, [""]);
+    desk.tree_reveal(project, "src/main.rs");
+    assert_eq!(desk.tree_news(project).unwrap().open, ["", "src"]);
+
+    // A folder is opened itself too.
+    desk.tree_reveal(project, "docs");
+    let news = desk.tree_news(project).unwrap();
+    assert_eq!(
+        (news.open, news.pick.as_deref()),
+        (vec!["".into(), "docs".into(), "src".into()], Some("docs"))
+    );
+}
+
+#[test]
+fn only_an_entry_under_the_project_is_brought_out() {
+    let scratch = Scratch::new();
+    let (desk, project, _) = seen(&scratch);
+    for path in [
+        "../x/y.rs",
+        "src/../docs/a.md",
+        "/etc/hosts",
+        "nowhere/a.rs",
+        "Cargo.toml/a.rs",
+        "src//main.rs",
+        "",
+    ] {
+        desk.tree_reveal(project, path);
+        assert_eq!(desk.tree_news(project), None, "{path} was brought out");
+    }
+}

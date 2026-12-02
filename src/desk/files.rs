@@ -42,6 +42,7 @@ enum Did {
     Seen(bool),
     Opened(String),
     Shut(String),
+    Revealed(String),
     Entry(EntryOp),
 }
 
@@ -56,6 +57,7 @@ impl Desk {
             TreeDid::Seen(seen) => Did::Seen(seen),
             TreeDid::Opened(path) => Did::Opened(path.to_string()),
             TreeDid::Shut(path) => Did::Shut(path.to_string()),
+            TreeDid::Revealed(path) => Did::Revealed(path.to_string()),
             TreeDid::Entry(did) => Did::Entry(did.into()),
         };
         let desk = Arc::clone(self);
@@ -63,6 +65,7 @@ impl Desk {
             Did::Seen(seen) => desk.tree_seen(project, seen),
             Did::Opened(path) => desk.tree_folder(project, &path, true),
             Did::Shut(path) => desk.tree_folder(project, &path, false),
+            Did::Revealed(path) => desk.tree_reveal(project, &path),
             Did::Entry(op) => desk.tree_op(project, &op),
         });
     }

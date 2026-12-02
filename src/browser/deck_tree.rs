@@ -72,12 +72,36 @@ impl Deck {
             }
         } else if let Some(whole) = trees.whole(&project) {
             let _ = side.evaluate_script(&whole);
-            told.tree = now;
+            told.tree.clone_from(&now);
+            told.file = None;
         } else if told.tree.take().is_some() {
             // Another project's tree, not read yet: the one before it goes now.
             let _ = side.evaluate_script(tree::NONE);
         }
+        // The file the tab shows comes out in the drawn tree, as it is shown.
+        let file = self
+            .shown_file(shared, &project)
+            .filter(|_| told.tree == now);
+        let reveal = (file != told.file).then(|| file.clone()).flatten();
+        told.file = file;
         *trees.told(window) = told;
+        drop(trees);
+        if let Some(path) = reveal {
+            shared.heard(&project, Heard::Tree(TreeDid::Revealed(&path)));
+        }
+    }
+
+    /// The file of project `project` the tab shown holds, by its path under the project's
+    /// folder: none when the tab is no file's, or of another project.
+    fn shown_file(&self, shared: &Shared, project: &str) -> Option<String> {
+        let key = self.shown_key().filter(|key| key.kind() == "file")?.name();
+        let ours = crate::lock(&shared.groups)
+            .get(&key)
+            .is_some_and(|group| group == project);
+        let path = ours.then(|| crate::lock(&shared.details).get(&key).cloned())??;
+        // A file tab's detail is its path under its project's folder; one it could not be held
+        // to is said whole, and is no entry of the tree.
+        (!path.is_empty() && !path.starts_with('/')).then_some(path)
     }
 
     /// The system's menu of `entries` in the side, at `at` of it; the place of the item picked.

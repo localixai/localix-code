@@ -108,6 +108,8 @@ pub enum TreeDid<'a> {
     Opened(&'a str),
     /// They shut this folder.
     Shut(&'a str),
+    /// A window's tab shows this file: the folders above it open, so its row is in sight.
+    Revealed(&'a str),
     /// What they did to an entry.
     Entry(EntryDid<'a>),
 }

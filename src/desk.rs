@@ -29,6 +29,7 @@ mod edit_moved;
 mod events;
 mod files;
 mod files_ops;
+mod files_reveal;
 mod git_repos;
 mod git_view;
 mod heard;
