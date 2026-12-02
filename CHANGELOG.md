@@ -10,6 +10,8 @@
 - The file a tab shows is picked in the Files view as the tab comes into view: the folders above
   it open (and stay open, as if you had opened them) and the tree scrolls to its row. A folder
   you shut stays shut until a file in it is shown again.
+- A cup at the side's foot, beside Settings, opens the lab's tip page in your browser; so does
+  Buy Us a Coffee in the app's menu, under Check for Updates….
 
 ## 0.4.0
 

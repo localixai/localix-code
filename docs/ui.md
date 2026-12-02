@@ -410,6 +410,9 @@ define colours of its own beyond its `--ground`.
   with its title and, as its second line, the agent and when it changed ("Working" while it
   answers); the one shown is checked, "No History" when there is none. The session's shell is
   reached from the sidebar and the tabs, not from the chat.
+- **The side's foot** has the cup, then Settings, both `.btn.plain.ico`. The cup (Buy Us a
+  Coffee) opens the lab's tip page in the person's browser, as the app menu's item does; it is
+  the one place in the window that asks for support, and it looks like its neighbour.
 - **Glyphs** are line pictures on a 16 pt grid: a 1.4 pt stroke with round caps and joins,
   no fill, in the ink of their control. Lines that meet are one path, never one shape laid
   over another: the ink is not opaque, so a shape painted over a second shows a brighter spot

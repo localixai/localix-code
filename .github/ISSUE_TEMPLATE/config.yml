@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/localixai/localix-code/security/advisories/new
+    about: Privately, never in a public issue (SECURITY.md).
+  - name: Read the docs
+    url: https://code.localix.ai/docs
+    about: The guides answer most questions about using it.

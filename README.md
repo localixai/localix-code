@@ -18,11 +18,20 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/localixai/localix-code/actions/workflows/ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/localixai/localix-code/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localix-code?color=black&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
+  <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg"><strong>Download for macOS</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="ARCHITECTURE.md">Architecture</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://code.localix.ai">code.localix.ai</a>
 </p>
 
 <p align="center">
@@ -399,8 +408,10 @@ Localix Code has no approval prompt of its own: **the agent's permission to use 
 
 Localix Code is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
 
-## More
+## Contributing
 
-[ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `demo/` · the landing page and docs site in `site/`
+Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More: [ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `demo/` · the landing page and docs site in `site/`
+
+## License
 
 MIT, see [LICENSE](LICENSE).
