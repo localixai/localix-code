@@ -21,7 +21,7 @@ pub(super) fn page(title: &str) -> String {
         "chat",
         title,
         concat!(
-            include_str!("flowdown.css"),
+            include_str!("ui.css"),
             include_str!("../page/diff-lines.css")
         ),
         SCRIPT,

@@ -27,6 +27,7 @@
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
+        "@localix-code/ui": "workspace:*",
         "@localix-code/view": "workspace:*",
         "motion": "14.14.0",
         "react": "19.3.1",
@@ -64,6 +65,8 @@
         "@localix-code/contracts": "workspace:*",
         "@localix-code/ui": "workspace:*",
         "@localix-code/view": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
       },
       "devDependencies": {
         "@vitejs/plugin-react": "6.3.0",

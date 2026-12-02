@@ -43,7 +43,8 @@ pub fn bundled_with_pictures(
 }
 
 /// A bundle with pictures (`bundled_with_pictures`) that finds in itself: the find row
-/// (`FIND_ROW`) comes before its root, and its script joins `page/find.js`.
+/// (`FIND_ROW`) comes before its root, and its script joins `page/find.js`. Its icon font is
+/// inside its styles as data, so it may draw a font from data and loads none from anywhere.
 pub fn bundled_finding(
     root: &'static str,
     title: &str,
@@ -57,7 +58,7 @@ pub fn bundled_finding(
         styles,
         script,
         sha384,
-        "img-src data:; ",
+        "img-src data:; font-src data:; ",
         FIND_ROW,
     )
 }

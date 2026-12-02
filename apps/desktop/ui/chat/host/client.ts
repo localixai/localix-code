@@ -1,30 +1,43 @@
 //! The chat's client: the shared core (`@localix-code/core`), run in the tab's page by the
 //! runtime's loop, the same one the editor's extension runs. The window owns the process (it
 //! starts `localixd acp`, installs it, ends it with the tab); the page is the core's host for the
-//! rest: the link over the window's pipe, a timer, the tab's one view, the chat it keeps. What
-//! only an editor does (its diff editors, its status bar, writing a file back) is nothing here.
-import type { Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
+//! rest: the link over the window's pipe, a timer, the tab's one view, the chat it keeps. What the
+//! core posts to its view goes to the page's store (`@localix-code/ui`), and what the person does
+//! comes back from it as intents. What only an editor does (its diff editors, its status bar,
+//! writing a file back) is nothing here.
+import type { ActiveEditor, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
 import { sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
-import { createLoop, DaemonLink, effectHandlers, runEffect } from '@localix-code/runtime'
+import { createLoop, DaemonLink, effectHandlers, intentHandlers, routeIntent, runEffect } from '@localix-code/runtime'
 import type { Begun } from '../link'
 import { linkFrames } from './frames'
-import { viewStore } from './store'
+import { appIntents, type FoundFile } from './intents'
+import { createWindow, type Editor } from './window'
 
 /** The tab's one view: a tab is one page. */
 export const TAB = viewId('tab') as ViewId
 
+/** A notice the core asked to show: a question waits, an action failed. */
+export interface Notice {
+  readonly level: 'info' | 'warning' | 'error'
+  readonly text: string
+}
+
 export interface ClientDeps {
+  /** What the core says to the tab's view, for the page's store. */
+  readonly post: (message: HostMessage) => void
+  /** A notice for the person. */
+  readonly notify: (notice: Notice) => void
   /** A message to localixd, as JSON text, through the window's pipe. */
   readonly wire: (text: string) => void
   /** An ask of the window's own (`llx`). */
   readonly send: (ask: Record<string, unknown>) => void
   /** Asks the window for a new link: the core restarts localixd after it stopped. */
   readonly relink: () => void
-  /** This build's version, as `initialize` names the client. */
-  readonly version: string
+  /** Text for the clipboard. */
+  readonly copy: (text: string) => void
   readonly clock?: () => number
   readonly log?: Log
 }
@@ -43,28 +56,48 @@ export const workspaceOf = (folder: string, changes = 0): WorkspaceView => ({
   changes,
 })
 
+/** The session's open file as the page's composer offers it, its selection when there is one. */
+const activeEditor = (editor: Editor | null): ActiveEditor | null =>
+  editor && { path: editor.path, label: editor.path.split('/').at(-1) ?? editor.path, language: '', selection: editor.lines }
+
+/** The paths a `dropped` frame names: files let go over the chat. */
+const droppedPaths = (data: unknown): string[] => {
+  const paths = typeof data === 'object' && data !== null ? (data as { readonly paths?: unknown }).paths : null
+  return Array.isArray(paths) ? paths.filter((path): path is string => typeof path === 'string' && path !== '') : []
+}
+
+const isFound = (value: unknown): value is FoundFile =>
+  typeof value === 'object' && value !== null && typeof (value as FoundFile).path === 'string' &&
+  ((value as FoundFile).kind === 'file' || (value as FoundFile).kind === 'dir')
+
 export function createClient(deps: ClientDeps) {
   const clock = deps.clock ?? Date.now
   const log = deps.log ?? consoleLog
-  const store = viewStore()
   const queued: HostEvent[] = []
   let feedLoop: ((event: HostEvent) => void) | null = null
   const feed = (event: HostEvent) => (feedLoop ? feedLoop(event) : queued.push(event))
+  // The window says which build it is as a link begins; `initialize` names it from then on.
+  const client = { name: 'llxcode', title: 'Localix Code', version: '' }
   const link = new DaemonLink({
-    feed, log, client: { name: 'llxcode', title: 'Localix Code', version: deps.version },
+    feed, log, client,
     // The chat draws no form or link question yet: localixd asks it none.
     capabilities: {},
   })
   let opened = false
-  const began = ({ folder, kept }: Begun) => {
-    feed({ kind: 'workspace', workspace: workspaceOf(folder) })
+  let project = ''
+  const window = createWindow(deps.send)
+  const began = ({ folder, kept, version }: Begun) => {
+    window.reset()
+    project = folder
+    if (version) client.version = version
+    feed({ kind: 'workspace', workspace: workspaceOf(folder, window.sources().changes) })
     if (opened) return
     opened = true
     const kept_ = kept ? sessionId(kept) : null
     feed({ kind: 'view.opened', view: TAB, route: kept_ ? { kind: 'session', session: kept_ } : { kind: 'home' } })
   }
   const frames = linkFrames({ feed, open: (transport) => link.open(transport), wire: deps.wire, began,
-    setup: store.setup })
+    setup: (step) => deps.post({ type: 'setup', step }) })
   // The window starts the first link as the page says it is ready; the core's later starts are
   // restarts, asked of the window once the link it had is gone.
   let first = true
@@ -87,12 +120,12 @@ export function createClient(deps: ClientDeps) {
       stop: async () => {},
     },
     link,
-    post: (_view, message) => store.receive(message),
+    post: (_view, message) => deps.post(message),
     read: async () => null,
     diff: async () => {},
     changes: async () => {},
     write: async () => false,
-    notify: (level, text) => store.notice({ level, text }),
+    notify: (level, text) => deps.notify({ level, text }),
     status: () => {},
     persist: keep,
     timer: (at) => {
@@ -107,15 +140,38 @@ export function createClient(deps: ClientDeps) {
     clock,
     onError: (effect, error) => log.error(`${effect.kind}: ${error instanceof Error ? error.message : String(error)}`),
   })
+  const search = async (query: string): Promise<readonly FoundFile[]> => {
+    if (!project) return []
+    const found = await link.request('_ai.localix/files/search', { root: project, query, limit: 30 })
+    const matches = (found as { readonly matches?: unknown }).matches
+    return Array.isArray(matches) ? matches.filter(isFound) : []
+  }
+  const intents = intentHandlers(
+    appIntents({ window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, log,
+      toCore: (view, intent) => feed({ kind: 'intent', view, intent }) }),
+    (view, intent) => feed({ kind: 'intent', view, intent }),
+  )
   loop.start(init(null, clock()))
   feedLoop = loop.feed
   for (const event of queued.splice(0)) loop.feed(event)
   return {
-    store,
     link,
-    frame: frames.frame,
+    /** One frame of the window's: the link's, or the window side's; false for neither. */
+    frame: (name: string, data: unknown, from?: number) => {
+      if (frames.frame(name, data, from)) return true
+      if (name === 'dropped') {
+        deps.post({ type: 'insert', parts: droppedPaths(data).map((path) => ({ kind: 'ref', ref: { kind: 'file', path, lines: null } })) })
+        return true
+      }
+      if (!window.frame(name, data)) return false
+      if (name === 'editor') deps.post({ type: 'editor', editor: activeEditor(window.editor()) })
+      if (name === 'sources' && project) feed({ kind: 'workspace', workspace: workspaceOf(project, window.sources().changes) })
+      return true
+    },
+    /** What the window last told of the session's open file. */
+    editor: window.editor,
     /** What the person did, as the core's intent from the tab. */
-    act: (intent: Intent) => feed({ kind: 'intent', view: TAB, intent: intent as Extract<HostEvent, { kind: 'intent' }>['intent'] }),
+    act: (intent: Intent) => routeIntent(intents, TAB, intent),
     state: loop.state,
   }
 }

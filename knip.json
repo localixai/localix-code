@@ -15,7 +15,8 @@
     },
     "apps/vscode/page": {
       "entry": ["src/main.tsx", "src/dev/main.tsx"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["react", "react-dom"]
     }
   },
   "ignoreDependencies": [

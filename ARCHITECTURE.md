@@ -406,24 +406,19 @@ normal tests in CI.
   says whether its tab is a session's companion (`Kind::companion`: the chat, on the right of
   the centre stack), which the desk's work sessions and the window's layout read instead of a
   name. A new kind is a module that implements `Kind` and one line in the list.
-- **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`), with a React WebView built from
-  `apps/desktop/ui/chat`. Its protocol layer is TypeScript typed by `@localix-ai/localixd-sdk`
-  (ACP v2 and localixd's `_ai.localix/*` extension, every message decoded as it arrives), and
-  names no method, `_meta` key or union kind by a string of its own: `link.ts` is the tab's
-  pipe as the SDK's `Transport`, handing the host's parsed messages over as values, and
-  connects over it (`localix` is null with another ACP agent, which then has no files, usage or
-  agents' setup); what arrives reaches code in the wire's order, so an update told after the
-  answer that made its session is that session's. ACP's open unions are narrowed by the SDK's
-  `isKnown*` guards, a kind of the future let go; `protocol.ts` gives React typed values in
-  place of raw messages (an option keyed by `id`, a permission's ask, a listed chat with its
-  agent and turn, read with `readMeta`);
-  `session.ts` owns the session snapshot (`chat-state.ts`); `updates.ts` routes
-  `session/update`; `turns.ts` ends a turn on the session's idle state, as v2 does; `asks.ts`
-  holds the one request the chat answers, a permission (an elicitation or `access/ask` is
-  "method not found"); `transcript.ts` coalesces streaming entries; `subagents.ts`,
-  `terminals.ts`, `session-list.ts`, `choose.ts`, `agents-ready.ts` and `daemon.ts` (files,
-  usage) keep what each tells. React draws the keyed transcript, composer and panels.
-  `entry.jsx` alone uses the native page kit. Each tab has its own
+- **`acp.rs`, `acp/`** are the chat: a kind of tab (`kind`), whose page is the chat the VS Code
+  extension draws too (`packages/ui`, its store and mount in `packages/ui/src/page`), in the
+  window's look: `apps/desktop/ui/chat/style/tokens.css` sets the ui's `--lx-*` tokens from
+  `frame.css`'s, and the build puts the ui's sheet with its icon font inside into `acp/ui.css`.
+  Under it runs the shared client: the sans-I/O core (`packages/core`) on the runtime's loop,
+  effects and daemon link (`packages/runtime`), typed by `@localix-ai/localixd-sdk`. What is the
+  app's own is in `apps/desktop/ui/chat/host/`: `frames.ts` makes the window's link frames the
+  SDK's `Transport` (`link.ts`) and the core's events, `client.ts` runs the loop with the app's
+  ports (the core's view goes to the page's store; the chat a tab shows is kept with `keep`),
+  `intents.ts` answers the intents the runtime leaves to a host (a message's chips read as it
+  goes, the `@` list from the window's sources and localixd's search of the project, written
+  paths linked, a file opened), and `window.ts` is the window's side of it (its asks by id and
+  what it tells unasked). `entry.tsx` alone uses the native page kit. Each tab has its own
   `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line,
   checked once and passed as written. A reader thread reads bytes (what is no text is replaced,
   a line past 16 MiB dropped) and hands every message one read brought to the page in one

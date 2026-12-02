@@ -12,6 +12,7 @@
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/runtime": "workspace:*",
+    "@localix-code/ui": "workspace:*",
     "@localix-code/view": "workspace:*",
     "motion": "14.14.0",
     "react": "19.3.1",

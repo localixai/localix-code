@@ -44,6 +44,14 @@ fn the_chat_shows_pictures_it_was_given_and_fetches_none() {
 }
 
 #[test]
+fn the_chat_draws_its_icon_font_from_inside_the_page_and_loads_none() {
+    let page = page("chat");
+    assert!(page.contains("font-src data:;"));
+    assert!(page.contains("data:font/ttf;base64,"));
+    assert!(!page.contains("font-src *") && !page.contains("font-src data: http"));
+}
+
+#[test]
 fn a_frame_is_a_call_with_data_and_its_link() {
     assert_eq!(frame("closed", "null", 7), "A(\"closed\",null,7)");
     assert!(begun(Path::new("/p"), false, None).contains("\"folder\":\"/p\""));

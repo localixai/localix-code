@@ -1,0 +1,86 @@
+/*
+ * The shared chat (`@localix-code/ui`) in the window's look: its `--lx-*` tokens, which in the
+ * editor come from the editor's theme, taken here from the window's one token sheet (`frame.css`),
+ * so the chat follows light and dark, the inactive window and Increase Contrast as the rest of
+ * the window does. Spacing and motion stay the ui's; colour, type and corners are the window's.
+ * The build puts this sheet after the ui's own, so these win.
+ */
+/* The app's chat is a tab of its own, the ui's editor place, on the window's ground. */
+:root,
+:root[data-place='editor'] {
+  color-scheme: light dark;
+
+  --lx-font: var(--ui-sys);
+  --lx-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --lx-text-base: 13px;
+  --lx-editor-text: 12px;
+
+  --lx-bg: var(--ground);
+  --lx-fg: var(--ink);
+  --lx-fg-soft: var(--ink-2);
+  --lx-fg-faint: var(--ink-3);
+  --lx-icon-fg: var(--ink-2);
+
+  --lx-veil-1: var(--ov-1);
+  --lx-veil-2: var(--ov-2);
+  --lx-veil-3: var(--ov-3);
+  --lx-veil-4: var(--ov-4);
+
+  --lx-line: var(--line);
+  --lx-line-soft: color-mix(in srgb, var(--fg) 8%, transparent);
+  --lx-line-strong: var(--surface-edge);
+
+  --lx-field-bg: var(--ov-1);
+  --lx-field-fg: var(--ink);
+  --lx-field-border: var(--surface-edge);
+  --lx-field-placeholder: var(--ink-3);
+
+  --lx-popover-bg: var(--surface-raised);
+  --lx-popover-fg: var(--ink);
+  --lx-popover-border: var(--ov-3);
+  --lx-shadow-color: rgb(0 0 0 / 0.3);
+  --lx-shadow-pop: var(--sh-pop);
+  --lx-shadow-card: var(--sh-hair);
+
+  --lx-suggest-bg: var(--surface-raised);
+  --lx-suggest-fg: var(--ink);
+  --lx-suggest-border: var(--ov-3);
+  --lx-suggest-selected-bg: var(--acc-sel);
+  --lx-suggest-selected-fg: var(--on-sel);
+  --lx-suggest-selected-icon: var(--on-sel);
+  --lx-suggest-highlight: var(--fg);
+  --lx-suggest-focus-highlight: var(--on-sel);
+  --lx-slash-bg: var(--ov-3);
+  --lx-slash-fg: var(--ink);
+
+  --lx-ink: var(--fg);
+  --lx-on-ink: var(--surface-base);
+  --lx-button-bg: var(--accent);
+  --lx-button-fg: var(--on-acc);
+  --lx-button-hover: var(--acc-4);
+
+  --lx-focus: var(--focus);
+  --lx-link: var(--fg);
+  --lx-link-active: var(--fg);
+  --lx-selection: var(--acc-sel);
+
+  --lx-error: var(--red);
+  --lx-warning: var(--orange);
+  --lx-ok: var(--green);
+  --lx-added: var(--green);
+  --lx-removed: var(--red);
+  --lx-added-bg: var(--add);
+  --lx-removed-bg: var(--del);
+  --lx-code-bg: var(--ov-1);
+
+  --lx-radius-1: var(--r-1);
+  --lx-radius-2: var(--r-2);
+  --lx-radius-3: var(--r-3);
+  --lx-radius-4: var(--r-5);
+}
+
+/* A window with no light of its own (glass) lets the desktop show through, as its other pages do. */
+html[data-glass],
+html[data-glass][data-place='editor'] {
+  --lx-bg: transparent;
+}

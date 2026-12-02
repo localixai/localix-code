@@ -89,6 +89,43 @@ if (!only || only === 'shells') {
 }
 if (!only || only === 'chat') {
   await panel('chat', 'acp', kit + across + find, [...react, flowdown])
-  await emit(join(source, 'acp/flowdown.css'), await read(require.resolve('@localix-ai/flowdown/styles.css')))
+  await emit(join(source, 'acp/ui.css'), await chatSheet())
+}
+
+/** The shared chat's one stylesheet: its `@import`s put in place as written (each package's sheet
+ *  found from the sheet that imports it), and the fonts it names inside it, since the page is one
+ *  string the window serves with nothing beside it; then the window's look on top. */
+async function chatSheet() {
+  const css = await inlined(require.resolve('@localix-code/ui/styles.css'), new Set())
+  return `${css.trimEnd()}\n${await read(join(here, 'chat/style/tokens.css'))}`
+}
+
+async function inlined(path: string, seen: Set<string>): Promise<string> {
+  if (seen.has(path)) return ''
+  seen.add(path)
+  const from = createRequire(path)
+  const text = await read(path)
+  const parts: string[] = []
+  let at = 0
+  for (const found of text.matchAll(/@import\s+['"]([^'"]+)['"];?/g)) {
+    parts.push(text.slice(at, found.index))
+    const name = found[1] ?? ''
+    parts.push(await inlined(name.startsWith('.') ? join(dirname(path), name) : from.resolve(name), seen))
+    at = (found.index ?? 0) + found[0].length
+  }
+  parts.push(text.slice(at))
+  return fontsInside(parts.join(''), dirname(path))
+}
+
+/** A sheet's font files (`url("./x.ttf?hash")`) as data, so the page needs nothing beside it. */
+async function fontsInside(css: string, folder: string): Promise<string> {
+  const fonts = [...css.matchAll(/url\(["']?(\.\/[^"')?]+\.(?:ttf|woff2?))(?:\?[^"')]*)?["']?\)/g)]
+  let out = css
+  for (const [whole, file] of fonts) {
+    const bytes = Buffer.from(await Bun.file(join(folder, file ?? '')).arrayBuffer()).toString('base64')
+    const type = file?.endsWith('.ttf') ? 'font/ttf' : file?.endsWith('.woff2') ? 'font/woff2' : 'font/woff'
+    out = out.replace(whole, `url("data:${type};base64,${bytes}")`)
+  }
+  return out
 }
 if (!only || only === 'board') await panel('board', 'board', kit, react)
