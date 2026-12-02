@@ -33,6 +33,7 @@
     "@localix-ai/localixd-sdk": "0.2.0",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
+    "@localix-code/runtime": "workspace:*",
     "@localix-code/view": "workspace:*",
     "@types/node": "26.6.11",
     "@types/vscode": "1.96.0",

@@ -17,7 +17,8 @@ the lab's workspace repository).
 ```
   daemon ── stdio (localixd acp, one JSON line each) ──┐
                                                        ▼
- apps/vscode/extension   adapters: process, the SDK's connection, editors, diff view, webviews
+ apps/vscode/extension   adapters: the process, editors, diff view, webviews (the host's ports)
+ packages/runtime        the loop around the core, the effect table, the SDK's connection
         │ decoded messages in, effects out          ▲ intents in, ops out
         ▼                                           │
  packages/core   sans I/O: the client. messages + intents + host events → state, ops, effects
@@ -59,6 +60,7 @@ is never pushed, since CI cannot see the link.
 | `packages/patch`        | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O        |
 | `packages/view`         | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by |
 | `packages/core`         | 1     | The client: `step(state, input) → { state, ops, effects }`, sans I/O        |
+| `packages/runtime`      | 2     | A host's loop around the core, its effect table, the connection to localixd |
 | `packages/ui`           | 2     | React components, the design tokens and motion, flowdown for Markdown       |
 | `apps/vscode/extension` | 3     | The VS Code host: the daemon's process, editors, diff view, webviews        |
 | `apps/vscode/page`      | 3     | The page inside a webview: the bridge to the host, mounting the ui          |

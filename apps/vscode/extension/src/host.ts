@@ -3,16 +3,19 @@
  * settings and the workspace go through one loop into `step`; its effects come back through the
  * effect table to the adapter that owns each. What commands need is the `Chat` it returns.
  */
+import { readFile } from 'node:fs/promises'
+
 import type { HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { SessionId, ViewState } from '@localix-code/contracts'
 import { decodeIntent } from '@localix-code/contracts'
+import type { DaemonLink } from '@localix-code/runtime'
+import { createLoop, effectHandlers, runEffect } from '@localix-code/runtime'
 import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
-import type { DaemonLink } from './daemon/daemon-link.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
 import { clientVersion, daemonParts } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
@@ -24,9 +27,6 @@ import { DueTimer } from './due-timer.ts'
 import type { EditorFeatures } from './editor-features.ts'
 import { editorFeatures } from './editor-features.ts'
 import { writeIfUnchanged } from './edits/write-file.ts'
-import { effectHandlers } from './effect-handlers.ts'
-import { runEffect } from './effect-registry.ts'
-import { createLoop } from './host-loop.ts'
 import { chatPlacement, modelListsOf, pagePorts, titlesOf } from './host-parts.ts'
 import type { ModelLists } from './settings/model-lists.ts'
 import { hostIntents } from './host-intents.ts'
@@ -170,6 +170,7 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
     timer: (at) => timer.set(at),
     diff: (path, title, before, after) => diff.open(path, title, before, after),
     changes: (title, files) => diff.openMany(title, files),
+    read: (path) => readFile(path, 'utf8'),
     write: writeIfUnchanged,
     notify: (level, text, session) => notify(level, text, session, adapters.openSession),
     status: (view) => {

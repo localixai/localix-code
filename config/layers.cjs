@@ -12,6 +12,8 @@
  *   1 patch       unified diffs parsed and applied, sans I/O                    nothing
  *   1 core        the client: the daemon's decoded messages and intents in,      contracts,
  *                 state, view ops and effects out; sans I/O (LS-CORE-1)          view, patch
+ *   2 runtime     a host's loop around the core, the effect table over its     contracts, core
+ *                 ports, the connection to localixd on any transport
  *   2 ui          React components that draw the view model and emit intents   contracts, view
  *   3 extension   apps/vscode/extension: the VS Code host (process, editors,   everything below
  *                 webviews); the composition
@@ -19,8 +21,8 @@
  *                 the host and the ui
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
- * its `connect` and JSON-RPC peer in the extension. The ui never sees the wire: it draws
- * `contracts`' view model and speaks `contracts`' bridge.
+ * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
+ * sees the wire: it draws `contracts`' view model and speaks `contracts`' bridge.
  */
 const SCOPE = '@localix-code/'
 
@@ -32,6 +34,12 @@ module.exports = {
     dir: 'packages/core',
     layer: 1.5,
     uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}patch`],
+    npm: ['@localix-ai/localixd-sdk'],
+  },
+  [`${SCOPE}runtime`]: {
+    dir: 'packages/runtime',
+    layer: 2,
+    uses: [`${SCOPE}contracts`, `${SCOPE}core`],
     npm: ['@localix-ai/localixd-sdk'],
   },
   [`${SCOPE}ui`]: {
@@ -53,7 +61,7 @@ module.exports = {
   code: {
     dir: 'apps/vscode/extension',
     layer: 3,
-    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}patch`, `${SCOPE}core`],
+    uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}patch`, `${SCOPE}core`, `${SCOPE}runtime`],
     npm: '*',
   },
   [`${SCOPE}vscode-page`]: {

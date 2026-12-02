@@ -6,9 +6,9 @@
  */
 import { fields, string } from '@localix-code/contracts'
 import type { HostEvent } from '@localix-code/core'
+import { DaemonLink } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
-import { DaemonLink } from './daemon/daemon-link.ts'
 import { DaemonProcess } from './daemon/daemon-process.ts'
 import type { Found } from './daemon/find-binary.ts'
 import { DaemonUpdates } from './daemon/install/daemon-updates.ts'

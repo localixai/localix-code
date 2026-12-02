@@ -6,7 +6,7 @@
  */
 import { basename } from 'node:path'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { GitCommit, GitRepository } from './git-api.ts'
 import { gitApi } from './git-api.ts'
 import { baseBranch, githubRepo } from './git-refs.ts'

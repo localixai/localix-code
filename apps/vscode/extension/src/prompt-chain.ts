@@ -5,7 +5,7 @@
  */
 import type { CoreIntent, DraftPart, Intent, PromptPart, ViewId } from '@localix-code/contracts'
 
-import type { Log } from './daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { logFailure } from './safe-log.ts'
 
 export interface ChainPorts {

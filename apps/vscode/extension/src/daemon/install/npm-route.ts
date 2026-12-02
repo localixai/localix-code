@@ -6,7 +6,7 @@
  */
 import { dirname } from 'node:path'
 
-import type { Log } from '../daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { locateTool } from '../locate.ts'
 import { childEnv } from '../shell-path.ts'
 import { runLiteral } from './spawn-literal.ts'

@@ -9,9 +9,9 @@ import { sessionId, viewId } from '@localix-code/contracts'
 import type { Effect, EffectKind, HostEvent } from '@localix-code/core'
 import { EFFECT_KINDS } from '@localix-code/core'
 
-import type { EffectPorts } from '../src/effect-handlers.ts'
-import { effectHandlers } from '../src/effect-handlers.ts'
-import { runEffect } from '../src/effect-registry.ts'
+import type { EffectPorts } from '../src/handlers.ts'
+import { effectHandlers } from '../src/handlers.ts'
+import { runEffect } from '../src/registry.ts'
 
 const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K }> } = {
   spawn: { kind: 'spawn' },
@@ -55,6 +55,7 @@ function recordingPorts(): { ports: EffectPorts; calls: string[]; events: HostEv
     },
     link: { call: mark('call'), tell: mark('tell'), reply: mark('reply'), refuse: mark('refuse') },
     post: mark('post'),
+    read: async () => null,
     timer: mark('timer'),
     diff: async () => mark('diff')(),
     changes: async () => mark('changes')(),
@@ -108,6 +109,14 @@ describe('effect table', () => {
   test('a read of a missing file answers null with its request number', async () => {
     const { ports, events } = recordingPorts()
     runEffect(effectHandlers(ports), SAMPLES.read)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(events).toEqual([{ kind: 'file', request: 7, text: null }])
+  })
+
+  test('a read the host cannot make answers null, not an error', async () => {
+    const { ports, events } = recordingPorts()
+    const failing: EffectPorts = { ...ports, read: () => Promise.reject(new Error('EACCES')) }
+    runEffect(effectHandlers(failing), SAMPLES.read)
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(events).toEqual([{ kind: 'file', request: 7, text: null }])
   })

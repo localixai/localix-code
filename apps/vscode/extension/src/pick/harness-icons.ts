@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { describeError } from '../safe-log.ts'
 import { ICON_COLORS, tintSvg } from './tint-svg.ts'
 

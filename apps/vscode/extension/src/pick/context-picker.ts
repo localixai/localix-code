@@ -9,7 +9,7 @@ import type { Crumb, DraftPart, Suggestion } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { pickAttachments } from '../attach/pick-files.ts'
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { Search } from '../mentions/queries.ts'
 import { describeError } from '../safe-log.ts'
 import { bySection, ICONS } from './pick-sections.ts'

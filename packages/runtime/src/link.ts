@@ -29,9 +29,27 @@ import type {
 } from '@localix-ai/localixd-sdk'
 import { ConnectError, connect, METHOD_PREFIX, RpcError } from '@localix-ai/localixd-sdk'
 
-import type { Log } from './daemon-process.ts'
+import type { Log } from './log.ts'
 
 const NOTHING = (): void => undefined
+
+/**
+ * The transport with its end also told to `ended`: the host hears that the process's connection
+ * is over (to restart it, or say so) while the SDK still delivers everything that came before.
+ */
+export function watched<T extends Transport>(transport: T, ended: (reason: unknown) => void): T {
+  return {
+    ...transport,
+    start: (listener) =>
+      transport.start({
+        ...listener,
+        end: (reason) => {
+          listener.end(reason)
+          ended(reason)
+        },
+      }),
+  }
+}
 
 /** What this client can do besides ACP's base: forms and links the person answers. */
 const CAPABILITIES: ClientCapabilities = { elicitation: { form: {}, url: {} } }

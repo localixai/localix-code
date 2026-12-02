@@ -1,17 +1,18 @@
 /**
- * The table that carries out each core effect with the host's adapters. Each entry only hands
- * the effect to the adapter that owns it; asynchronous work reports its failure to the log, and
- * a `read` always answers with a `file` event, null when the file cannot be read, and a `write`
- * with a `written` event, not ok when it failed.
+ * The table that carries out each core effect with the host's ports. Each entry only hands the
+ * effect to the port that owns it; asynchronous work reports its failure to the log, and a
+ * `read` always answers with a `file` event, null when the file cannot be read, and a `write`
+ * with a `written` event, not ok when it failed. What each port does is the host's: the editor's
+ * diff and status bar in VS Code, the window's in the app.
  */
-import { readFile } from 'node:fs/promises'
-
 import type { HostMessage, SessionId, ViewId } from '@localix-code/contracts'
 import type { Effect, HostEvent, LogLevel, Persisted, StatusView } from '@localix-code/core'
 
-import type { Log } from './daemon/daemon-process.ts'
-import type { ChangedFile } from './diff/diff-view.ts'
-import type { EffectHandlers } from './effect-registry.ts'
+import type { Log } from './log.ts'
+import type { EffectHandlers } from './registry.ts'
+
+/** The files of a `changes` effect: each one's text before and after the turn. */
+export type ChangedFile = Extract<Effect, { readonly kind: 'changes' }>['files'][number]
 
 export interface EffectPorts {
   readonly feed: (event: HostEvent) => void
@@ -24,6 +25,8 @@ export interface EffectPorts {
     refuse(effect: Extract<Effect, { kind: 'refuse' }>): void
   }
   readonly post: (view: ViewId | null, message: HostMessage) => void
+  /** A file's text, or null when it is gone or cannot be read: the core shows a change without it. */
+  readonly read: (path: string) => Promise<string | null>
   readonly timer: (at: number | null) => void
   readonly diff: (path: string, title: string, before: string, after: string) => Promise<void>
   readonly changes: (title: string, files: readonly ChangedFile[]) => Promise<void>
@@ -37,15 +40,6 @@ export interface EffectPorts {
   readonly status: (status: StatusView) => void
   readonly persist: (persisted: Persisted) => void
   readonly log: Log
-}
-
-async function readText(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8')
-  } catch {
-    // A file that is gone or unreadable is the core's `null`: it shows the change without it.
-    return null
-  }
 }
 
 export function effectHandlers(ports: EffectPorts): EffectHandlers {
@@ -67,9 +61,10 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
     post: (effect) => ports.post(effect.view, effect.message),
     timer: (effect) => ports.timer(effect.at),
     read: (effect) =>
-      void readText(effect.path).then((text) =>
-        ports.feed({ kind: 'file', request: effect.request, text }),
-      ),
+      void ports
+        .read(effect.path)
+        .catch(() => null)
+        .then((text) => ports.feed({ kind: 'file', request: effect.request, text })),
     diff: (effect) =>
       void ports
         .diff(effect.path, effect.title, effect.before, effect.after)

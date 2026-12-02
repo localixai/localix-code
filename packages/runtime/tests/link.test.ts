@@ -11,8 +11,7 @@ import { describe, expect, test } from 'bun:test'
 import type { HostEvent } from '@localix-code/core'
 import type { TransportListener } from '@localix-ai/localixd-sdk'
 
-import { DaemonLink } from '../src/daemon/daemon-link.ts'
-import { watched } from '../src/daemon/daemon-process.ts'
+import { DaemonLink, watched } from '../src/link.ts'
 
 const S = '6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03'
 

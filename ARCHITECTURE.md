@@ -9,7 +9,7 @@ apps/desktop/    the app: the crate (Cargo.toml, src/, tests/, bench/), its page
                  (ui/, editor/), the bundled Claude Code plugin (plugins/), packaging/, scripts/
                  (bundle, disk image, e2e), e2e/ and demo/
 apps/vscode/     the extension: extension/ (the VS Code host) and page/ (its webview)
-packages/        the TypeScript shared by the clients: contracts, patch, view, core, ui
+packages/        the TypeScript shared by the clients: contracts, patch, view, core, runtime, ui
 site/            code.localix.ai
 docs/  config/   the rules of both halves; config/ is the TypeScript workspace's
 scripts/         the TypeScript workspace's checks
@@ -51,6 +51,7 @@ own gate (`bun run check` at the root, `.github/workflows/vscode.yml`):
 | `packages/patch`        | Layer 1: unified diffs parsed and applied, sans I/O                         |
 | `packages/view`         | Layer 1: the view state's reducer and the selectors the ui draws by         |
 | `packages/core`         | Layer 1: the client of localixd, `step(state, input)`, sans I/O             |
+| `packages/runtime`      | Layer 2: a host's loop around the core, its effects, the daemon's link      |
 | `packages/ui`           | Layer 2: the React chat that draws the view model and emits intents         |
 | `apps/vscode/extension` | Layer 3: the VS Code host (the daemon's process, editors, diff, webviews)   |
 | `apps/vscode/page`      | Layer 3: the page inside the editor's webview: the bridge and the ui        |

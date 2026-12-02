@@ -12,7 +12,7 @@ import { basename } from 'node:path'
 import type { LinkHit } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { SLOW_BUDGET_MS } from '../mentions/budgeted.ts'
 import { withinBudget } from '../mentions/budget.ts'
 import { MENTION_EXCLUDE } from '../mentions/mention-glob.ts'

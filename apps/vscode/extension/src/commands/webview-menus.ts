@@ -7,7 +7,7 @@
 import type { DraftPart } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { codeToFile, codeToTerminal, insertCode } from '../editor/code-block.ts'
 import { openFile, revealInExplorer } from '../editor/open-file.ts'
 import type { Chat } from '../chat.ts'

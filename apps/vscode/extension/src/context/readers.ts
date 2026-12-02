@@ -5,7 +5,7 @@
 import type { Lines } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { GitHub } from '../github/github-api.ts'
 import type { Git } from './git.ts'
 import { problemsChipText } from './problems.ts'

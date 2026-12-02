@@ -6,7 +6,7 @@
  */
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { Execution } from './terminal-ring.ts'
 import { executionText, TerminalRing } from './terminal-ring.ts'
 

@@ -3,7 +3,7 @@
  * extension's subscriptions go, which can come before the daemon's last lines arrive, and writing
  * to a closed channel throws "Channel has been closed". After `close` every write is dropped.
  */
-import type { Log } from './daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 
 interface Channel extends Log {
   show(preserveFocus: boolean): void

@@ -10,7 +10,7 @@ import { homedir } from 'node:os'
 
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { Found } from '../find-binary.ts'
 import { nodePorts } from './node-ports.ts'
 import { latestRelease } from './download.ts'

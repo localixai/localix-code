@@ -33,6 +33,8 @@
     "packages/view/tests",
     "packages/core/src",
     "packages/core/tests",
+    "packages/runtime/src",
+    "packages/runtime/tests",
     "scripts/*.ts"
   ]
 }

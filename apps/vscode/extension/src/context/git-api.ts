@@ -6,7 +6,7 @@
  */
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import { describeError } from '../safe-log.ts'
 
 /** A file a change touches; `uri` is where it is now. */

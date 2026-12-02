@@ -8,7 +8,7 @@
 import type { WorkspaceView } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { Log } from '../daemon/daemon-process.ts'
+import type { Log } from '@localix-code/runtime'
 import type { Counts } from '../workspace-info.ts'
 import { countChanges, countProblems, NO_COUNTS, readWorkspace } from '../workspace-info.ts'
 import type { GitApi, GitRepository } from './git-api.ts'

@@ -9,6 +9,8 @@
 import { execFile } from 'node:child_process'
 
 import type { HostEvent } from '@localix-code/core'
+import type { Log } from '@localix-code/runtime'
+import { watched } from '@localix-code/runtime'
 import type { Transport } from '@localix-ai/localixd-sdk'
 import type { StdioTransport, TransportEnd } from '@localix-ai/localixd-sdk/node'
 import { stdioTransport } from '@localix-ai/localixd-sdk/node'
@@ -16,13 +18,6 @@ import { stdioTransport } from '@localix-ai/localixd-sdk/node'
 import type { Found } from './find-binary.ts'
 import { childEnv } from './shell-path.ts'
 import { StderrRing } from './stderr-ring.ts'
-
-export interface Log {
-  debug(message: string): void
-  info(message: string): void
-  warn(message: string): void
-  error(message: string): void
-}
 
 export interface DaemonDeps {
   readonly locate: () => Promise<Found>
@@ -68,20 +63,6 @@ const ENDINGS: {
  * after a refusal, which leaves the process to the host) would otherwise go unheard. `close` and
  * the rest are the transport's own.
  */
-export function watched<T extends Transport>(transport: T, ended: (reason: unknown) => void): T {
-  return {
-    ...transport,
-    start: (listener) =>
-      transport.start({
-        ...listener,
-        end: (reason) => {
-          listener.end(reason)
-          ended(reason)
-        },
-      }),
-  }
-}
-
 export class DaemonProcess {
   private stdio: StdioTransport | null = null
   private locating = false
