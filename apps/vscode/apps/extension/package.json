@@ -1,7 +1,7 @@
 {
   "name": "localix-acp-client",
   "displayName": "Localix ACP Client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
   "categories": [
     "AI",

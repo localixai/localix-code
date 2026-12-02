@@ -5,12 +5,15 @@ Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
 ### Added
 
 - Subagents that run as their own sessions (ACP v2 `subagent_update`, as Claude's adapter sends
   them through localixd): a card in the chat where the subagent starts, its task, steps and
-  report in its own layer, its state apart from the chat's turn, Stop by its session, and a
-  question it asks shown in the chat. No harness rule is needed for them any more.
+  report in its own layer (drawn once when its last message already says it), its state apart
+  from the chat's turn, Stop by its session, and a question it asks shown in the chat (localixd
+  0.2.1 or later puts it there). No harness rule is needed for them any more.
 - Buy Us a Coffee, a cup after History in the chat's title bar (and in the command palette),
   opens the lab's tip page.
 - Escape stops the turn while the agent works and the field is empty; the Stop button's tooltip
@@ -20,6 +23,11 @@ Changelog, and versions follow Semantic Versioning.
 - Merge in the queue: with two or more prompts waiting, the first row makes one message of them
   all, the words in order with a blank line between and each file once.
 - Refresh in the usage card reads the plan's windows again now.
+
+### Fixed
+
+- When the newest localixd cannot be learned, the extension runs 0.2.1 through npx, not 0.1.0,
+  which this version cannot speak to.
 
 ## [0.1.0] - 2026-12-01
 
