@@ -8,7 +8,7 @@
 <h1 align="center">Localix Code for VS Code</h1>
 
 <p align="center">
-  <strong>Your coding agents in VS Code</strong>
+  <strong>Many coding agents at once, in your editor</strong>
 </p>
 
 <p align="center">
