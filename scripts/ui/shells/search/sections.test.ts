@@ -14,7 +14,7 @@ const told = {
   agents: [{ id: 'codex', name: 'Codex' }],
 }
 const all = entries(told)
-const titles = (laid) => laid.map((section) => [section.title, section.entries.length])
+const titles = (laid: ReturnType<typeof sections>) => laid.map((section) => [section.title, section.entries.length])
 
 describe('sections', () => {
   test('before anything is typed: a few sessions, the commands people start with, the agents', () => {

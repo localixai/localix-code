@@ -1,6 +1,8 @@
 //! What the window's search lists, from what the strip was told.
 import { describe, expect, test } from 'bun:test'
 import { counts, entries, search } from './entries'
+import { sure } from '../../test-page'
+import { nth } from '../../shared/nth'
 
 const told = {
   project: '/p/shop',
@@ -32,27 +34,27 @@ describe('entries', () => {
   })
 
   test('a session is named as the side names it', () => {
-    const [agent, work] = all
+    const agent = nth(all, 0), work = nth(all, 1)
     expect([agent.title, agent.detail]).toEqual(['Claude Code', 'add a cart button'])
     expect([work.title, work.detail]).toEqual(['Work Session 2', 'shell'])
   })
 
   test('a command carries its keys and draws the glyph of what it opens', () => {
-    const terminal = all.find((entry) => entry.id === 'c new-terminal')
+    const terminal = sure(all.find((entry) => entry.id === 'c new-terminal'), 'New Terminal')
     expect(terminal.keys).toBe('⌥⌘T')
     expect(terminal.look).toEqual({ glyph: 'term' })
-    expect(all.find((entry) => entry.id === 'c chat').look).toEqual({ glyph: 'chat' })
+    expect(sure(all.find((entry) => entry.id === 'c chat'), 'the entry').look).toEqual({ glyph: 'chat' })
   })
 
   test('a project is shown by its place in the list, its folder from home', () => {
-    const blog = all.find((entry) => entry.id === 'p /p/blog')
+    const blog = sure(all.find((entry) => entry.id === 'p /p/blog'), 'the blog')
     expect(blog.does).toBe('project 1')
     expect(blog.detail).toBe('~/p/blog')
-    expect(all.find((entry) => entry.id === 'p /p/shop').detail).toBe('~/p/shop · open')
+    expect(sure(all.find((entry) => entry.id === 'p /p/shop'), 'the entry').detail).toBe('~/p/shop · open')
   })
 
   test('an agent installed starts in a terminal', () => {
-    expect(all.find((entry) => entry.scope === 'Agents').does).toBe('agent codex')
+    expect(sure(all.find((entry) => entry.scope === 'Agents'), 'the entry').does).toBe('agent codex')
   })
 })
 
@@ -61,14 +63,14 @@ describe('search', () => {
 
   test('the best match comes first, and each scope is counted', () => {
     const found = search(all, 'term')
-    expect(found[0].title).toBe('New Terminal')
+    expect(nth(found, 0).title).toBe('New Terminal')
     expect(counts(found).Commands).toBe(1)
   })
 
   test('words found only in the detail still find the entry, below a title match', () => {
     const found = search(all, 'cart')
     expect(found.map((entry) => entry.title)).toEqual(['Claude Code'])
-    expect(found[0].ranges).toEqual([])
+    expect(nth(found, 0).ranges).toEqual([])
   })
 
   test('the detail answers only with whole words, never with scattered letters', () => {

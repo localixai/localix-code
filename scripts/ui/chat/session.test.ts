@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test'
 import { createChat } from './session'
 import { hello, idle, said, used } from './test-acp'
+import { sure } from '../test-page'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -87,7 +88,7 @@ test('an old request cannot change a new connection', async () => {
   const { chat, reply, start } = harness()
   await start()
   const turn = chat.prompt('running')
-  chat.frame('closed')
+  chat.frame('closed', null)
   await start()
   await turn
   expect(chat.snapshot()).toMatchObject({ linked: true, status: null, entries: [], busy: false })
@@ -141,7 +142,7 @@ test('messages queued while the agent works go one per turn; Stop pauses them an
   expect(prompts()).toEqual(['one', 'two', 'three'])
   expect(chat.snapshot()).toMatchObject({ queue: [], paused: false })
   chat.enqueue('four')
-  chat.sendNow(chat.snapshot().queue[0].id)
+  chat.sendNow((sure(chat.snapshot().queue[0], 'the message queued') as { id: string }).id)
   expect(sent.at(-1).method).toBe('session/cancel')
   await finish('cancelled')
   await settle()

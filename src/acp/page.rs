@@ -1,6 +1,6 @@
 //! The chat's page in the window. Its one script runs by its SHA-384, so a page that was altered
 //! never runs one; the tab tells it everything as data (`A`): what localixd said, as it said it.
-//! The chat and its Markdown are built by `scripts/ui/build.js`; Rust owns only the shell.
+//! The chat and its Markdown are built by `scripts/ui/build.ts`; Rust owns only the shell.
 
 use std::path::Path;
 

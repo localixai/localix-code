@@ -1,19 +1,19 @@
 //! The Store preserves keyed cards when it appends a page or receives a per-listing update.
 import { expect, test } from 'bun:test'
-import { Window } from 'happy-dom'
+import { one, open, source, sure } from '../test-page'
+import type { Listing } from './store-entry'
 
 test('a listing is rendered as text and its native state updates in place', async () => {
-  const window = new Window({ settings: { disableJavaScriptEvaluation: false } })
+  const { window, close } = open()
   try {
-    const bundle = await Bun.file(new URL('../../../src/catalog/store.bundle.js', import.meta.url)).text()
-    window.eval(bundle)
+    window.eval(await source('catalog/store.bundle.js'))
     const document = window.document
     const grid = document.createElement('div')
     grid.className = 'grid'
     document.body.append(grid)
-    const first = { id: 'first', title: '<img>', what: 'plugin', trust: 3 }
+    const first: Listing = { id: 'first', name: 'first', title: '<img>', what: 'plugin', trust: 3 }
     window.storeCards.mount(grid, [first], true, null, () => 'P', () => 200)
-    const card = grid.firstElementChild
+    const card = sure(grid.firstElementChild, 'the first card')
     expect(card.textContent).toContain('<img>')
     expect(card.querySelector('img')).toBeNull()
     window.storeCards.append(grid, [{ ...first, id: 'second', title: 'Second' }])
@@ -22,10 +22,10 @@ test('a listing is rendered as text and its native state updates in place', asyn
     window.storeCards.select(grid, 'first')
     expect(card.getAttribute('aria-selected')).toBe('true')
     window.storeCards.patch(grid, { id: 'first', busy: true })
-    expect(card.querySelector('[role=progressbar]')).not.toBeNull()
+    expect(one(card, '[role=progressbar]')).not.toBeNull()
     window.storeCards.clear(document.body)
     expect(grid.children).toHaveLength(0)
   } finally {
-    await window.happyDOM.close()
+    await close()
   }
 })

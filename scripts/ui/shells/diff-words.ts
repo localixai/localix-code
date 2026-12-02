@@ -1,4 +1,5 @@
 //! Marks the words that differ between a removed line and the added line it is paired with.
+import { nth } from '../shared/nth'
 
 // A marked stretch of a line, in its own string's indices: [start, end).
 export type Mark = [number, number]
@@ -48,7 +49,7 @@ function common(a: string[], b: string[], keptA: Uint8Array, keptB: Uint8Array) 
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
       const at = i * (m + 1) + j
-      table[at] = a[i] === b[j] ? table[at + m + 2] + 1 : Math.max(table[at + m + 1], table[at + 1])
+      table[at] = a[i] === b[j] ? nth(table, at + m + 2) + 1 : Math.max(nth(table, at + m + 1), nth(table, at + 1))
     }
   }
   let i = 0, j = 0
@@ -56,7 +57,7 @@ function common(a: string[], b: string[], keptA: Uint8Array, keptB: Uint8Array) 
     if (a[i] === b[j]) {
       keptA[i++] = 1
       keptB[j++] = 1
-    } else if (table[(i + 1) * (m + 1) + j] >= table[i * (m + 1) + j + 1]) i++
+    } else if (nth(table, (i + 1) * (m + 1) + j) >= nth(table, i * (m + 1) + j + 1)) i++
     else j++
   }
 }

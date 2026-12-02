@@ -86,7 +86,6 @@ export function ChangeTree({ rows, pick, setPick, ask, list, busy, more, picture
   function keyed(event: React.KeyboardEvent) {
     if (event.ctrlKey || event.altKey || (event.metaKey && event.key !== 'Backspace')) return
     const row = rows[at]
-    const parent = () => rows.findLastIndex((one, place) => place < at && one.depth < row.depth)
     let to = -2
     if (event.key === 'ArrowDown') to = Math.min(rows.length - 1, at + 1)
     else if (event.key === 'ArrowUp') to = at < 0 ? 0 : Math.max(0, at - 1)
@@ -95,11 +94,11 @@ export function ChangeTree({ rows, pick, setPick, ask, list, busy, more, picture
     else if (!row) return
     else if (event.key === 'ArrowRight') {
       if (row.kind === 'file') return
-      if (row.open) to = rows[at + 1]?.depth > row.depth ? at + 1 : at
+      if (row.open) to = (rows[at + 1]?.depth ?? -1) > row.depth ? at + 1 : at
       else ask('toggle', row), to = at
     } else if (event.key === 'ArrowLeft') {
       if (row.kind !== 'file' && row.open) ask('toggle', row), to = at
-      else to = parent()
+      else to = rows.findLastIndex((one, place) => place < at && one.depth < row.depth)
     } else if (event.key === 'Enter') ask(row.kind === 'file' ? 'diff' : 'toggle', row), to = at
     else if (event.key === ' ') {
       const what = spaced(row)
@@ -110,11 +109,12 @@ export function ChangeTree({ rows, pick, setPick, ask, list, busy, more, picture
       to = at
     } else return
     event.preventDefault()
-    if (to >= 0 && rows[to]) setPick(rows[to].key)
+    const next = to >= 0 ? rows[to] : undefined
+    if (next) setPick(next.key)
   }
   return <div className="git-tree" role="tree" aria-label="Changes" aria-multiselectable={false} tabIndex={0}
     aria-activedescendant={at >= 0 ? rowId(at) : undefined} onClick={clicked} onKeyDown={keyed}
-    onFocus={() => { if (at < 0 && rows.length) setPick(rows[0].key) }}>
+    onFocus={() => { const first = rows[0]; if (at < 0 && first) setPick(first.key) }}>
     {rows.map((row, place) => <TreeRow key={row.key} row={row} at={place} picked={place === at} list={list}
       busy={busy} picture={picture} />)}
     {more > 0 && <div className="gr gr-more" role="none">{`${more.toLocaleString('en-US')} more`}</div>}

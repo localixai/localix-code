@@ -1,17 +1,23 @@
 //! A segmented progress rail follows real step states, alongside a labeled list.
-import React from 'react'
+import React, { type CSSProperties, type ReactNode } from 'react'
 
-const look = {
+export type StepState = 'pending' | 'active' | 'done' | 'cancelled'
+
+const look: Record<StepState, { fill: number; label: string }> = {
   pending: { fill: 0, label: 'Pending' },
   active: { fill: .4, label: 'In progress' },
   done: { fill: 1, label: 'Completed' },
   cancelled: { fill: 0, label: 'Cancelled' },
 }
 
-export function StepFlow({ steps, label, mark }) {
+export function StepFlow({ steps, label, mark }: {
+  steps: readonly { id: string; label: ReactNode; state: StepState }[]
+  label: string
+  mark: (state: StepState) => ReactNode
+}) {
   return <>
     <div className="lx-step-progress" aria-hidden="true">
-      {steps.map((step) => <div key={step.id}><span style={{ '--step-fill': look[step.state].fill }} /></div>)}
+      {steps.map((step) => <div key={step.id}><span style={{ '--step-fill': look[step.state].fill } as CSSProperties} /></div>)}
     </div>
     <ol className="lx-step-list" aria-label={label}>
       {steps.map((step) => <li key={step.id} data-state={step.state}

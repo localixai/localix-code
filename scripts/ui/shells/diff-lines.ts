@@ -1,4 +1,5 @@
 //! Reads a unified Git diff into numbered lines, its change blocks and the folds of what did not change.
+import { nth } from '../shared/nth'
 
 // A line of the comparison: kept (' '), removed ('-') or added ('+'), with its number on each side
 // it is on (0 on the side it is not), and whether the file ends after it with no newline.
@@ -71,7 +72,7 @@ function blocksOf(lines: Line[], gaps: Set<number>, heads: Map<number, [number, 
   const blocks: Block[] = []
   let lastOld = 0, lastNew = 0, at = 0
   while (at < lines.length) {
-    const line = lines[at], head = heads.get(at)
+    const line = nth(lines, at), head = heads.get(at)
     if (head) [lastOld, lastNew] = head
     if (line.kind === ' ') {
       lastOld = line.old
@@ -80,7 +81,7 @@ function blocksOf(lines: Line[], gaps: Set<number>, heads: Map<number, [number, 
       continue
     }
     const from = at
-    while (at < lines.length && lines[at].kind !== ' ' && (at === from || !gaps.has(at))) at++
+    while (at < lines.length && nth(lines, at).kind !== ' ' && (at === from || !gaps.has(at))) at++
     const run = lines.slice(from, at)
     const removed = run.filter((one) => one.kind === '-'), added = run.filter((one) => one.kind === '+')
     blocks.push({
@@ -123,19 +124,19 @@ export function fold(lines: Line[], gaps: Set<number>, open: ReadonlySet<number>
   }
   while (at < lines.length) {
     if (gaps.has(at) && at > 0) parts.push({ type: 'gap' })
-    if (lines[at].kind !== ' ') {
+    if (nth(lines, at).kind !== ' ') {
       shown(at, at + 1)
       at++
       continue
     }
     let end = at + 1
-    while (end < lines.length && lines[end].kind === ' ' && !gaps.has(end)) end++
+    while (end < lines.length && nth(lines, end).kind === ' ' && !gaps.has(end)) end++
     const head = at === 0 || gaps.has(at), tail = end === lines.length || gaps.has(end)
     const from = head ? at : at + CONTEXT, to = tail ? end : end - CONTEXT
     const hide = changed && end - at > LONG && to > from && !(head && tail)
-    if (hide && !open.has(lines[from].old)) {
+    if (hide && !open.has(nth(lines, from).old)) {
       shown(at, from)
-      parts.push({ type: 'fold', from, to, key: lines[from].old })
+      parts.push({ type: 'fold', from, to, key: nth(lines, from).old })
       shown(to, end)
     } else shown(at, end)
     at = end

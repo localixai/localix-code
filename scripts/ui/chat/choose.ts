@@ -32,7 +32,7 @@ export function createChoose({ acp, read, patch, available, link, current }: Giv
     const state = read()
     const session = state.session
     const api = acp()
-    if (!session || !api || !available()) return
+    if (!session || !api || !available()) return undefined
     const at = link()
     // The menu checks the pick at once; a move to another agent is said until it ends.
     const to = movingTo(state.options, configId, value)
@@ -55,5 +55,7 @@ export function createChoose({ acp, read, patch, available, link, current }: Giv
         patch({ configuring: false, pending: null, ...(moving && read().status === moving ? { status: null } : {}) })
       }
     }
+    // A chat gone on to another session meanwhile, or a refusal, does not say whether it took.
+    return undefined
   }
 }

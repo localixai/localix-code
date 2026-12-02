@@ -4,8 +4,9 @@ import { expect, test } from 'bun:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Localixd, daemonTitle } from './localixd-section'
+import type { Daemon } from './settings-types'
 
-const html = (daemon) => renderToStaticMarkup(<Localixd daemon={daemon} post={() => {}} />)
+const html = (daemon: Daemon) => renderToStaticMarkup(<Localixd daemon={daemon} post={() => {}} />)
 
 test('the copy in use is named with its version, where it is from, and its path', () => {
   const page = html({ version: '0.1.2', from: 'kept up to date by Localix Code', path: '~/.localixd/bin/localixd',

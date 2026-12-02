@@ -18,8 +18,8 @@ mod scale {
         "src/browser/settings.html",
         "src/git_diff/page.css",
         "scripts/ui/board/style.js",
-        "scripts/ui/shared/toast.jsx",
-        "scripts/ui/shared/step-flow.jsx",
+        "scripts/ui/shared/toast.tsx",
+        "scripts/ui/shared/step-flow.tsx",
         // The chat's styles are strings in modules of their own, one per part.
         "scripts/ui/chat/style/*.js",
         "scripts/ui/chat/style/*.jsx",

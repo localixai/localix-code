@@ -3,6 +3,7 @@
 import React from 'react'
 import { Glyph } from './git-glyphs'
 import type { Repo } from './git-model'
+import { nth } from '../shared/nth'
 
 const changes = (count: number) => `${count} ${count === 1 ? 'Change' : 'Changes'}`
 
@@ -14,7 +15,7 @@ export function RepoPicker({ repos, at, pick, off }: {
   repos: Repo[]; at: string; pick: (folder: string) => void; off?: boolean
 }) {
   if (repos.length < 2) return null
-  const shown = repos.find((repo) => repo.folder === at) ?? repos[0]
+  const shown = repos.find((repo) => repo.folder === at) ?? nth(repos, 0)
   function menu(event: React.MouseEvent<HTMLButtonElement>) {
     menuUnder(event.currentTarget, repos.map((repo) => ({
       label: repo.name, detail: repoDetail(repo), marked: repo.folder === shown.folder,

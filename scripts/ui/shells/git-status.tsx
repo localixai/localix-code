@@ -7,6 +7,7 @@ import { RepoPicker } from './git-repos'
 import { ChangeTree, type Ask } from './change-tree'
 import { Composer, Trouble, commitButton } from './git-commit'
 import { newer, rows as rowsOf, target, type Failure, type Row, type State } from './git-model'
+import { nth } from '../shared/nth'
 
 type Picture = (name: string) => string | null
 
@@ -43,7 +44,7 @@ function GitView({ project, state, tells, picture, say, pickRepo }: {
   // A pick that left (its file staged, say) goes to the row now in its place.
   const at = rows.findIndex((row) => row.key === pick)
   if (at >= 0) place.current = at
-  const shownPick = at >= 0 ? pick : pick !== null && rows.length ? rows[Math.min(place.current, rows.length - 1)].key : null
+  const shownPick = at >= 0 ? pick : pick !== null && rows.length ? nth(rows, Math.min(place.current, rows.length - 1)).key : null
   // A commit asked for ends when HEAD moves (the field empties) or an error is told (it stays).
   useEffect(() => {
     const was = committing.current

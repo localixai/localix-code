@@ -3,6 +3,7 @@ import React, { memo } from 'react'
 import { fold, type Block, type Line, type Parsed } from './diff-lines'
 import { words, type Mark } from './diff-words'
 import { Glyph, type GlyphName } from './git-glyphs'
+import { nth } from '../shared/nth'
 
 export type SectionId = 'staged' | 'changes' | 'untracked'
 export const TITLES: Record<SectionId, string> = { staged: 'Staged', changes: 'Changes', untracked: 'Untracked' }
@@ -24,13 +25,13 @@ export function read(parsed: Parsed): Read {
     const removed: number[] = [], added: number[] = []
     for (let at = block.from; at < block.to; at++) {
       blockAt[at] = index;
-      (lines[at].kind === '-' ? removed : added).push(at)
+      (nth(lines, at).kind === '-' ? removed : added).push(at)
     }
     for (let i = 0; i < Math.min(removed.length, added.length); i++) {
-      const [r, a] = [removed[i], added[i]]
+      const r = nth(removed, i), a = nth(added, i)
       partner[r] = a
       partner[a] = r
-      const found = words(lines[r].text, lines[a].text)
+      const found = words(nth(lines, r).text, nth(lines, a).text)
       if (found) [marks[r], marks[a]] = found
     }
   })
@@ -38,7 +39,7 @@ export function read(parsed: Parsed): Read {
 }
 
 // A line's code, its changed words in marks; an empty line keeps its height.
-function code(text: string, marks: Mark[] | null) {
+function code(text: string, marks: Mark[] | null | undefined) {
   if (!marks?.length) return <code>{text || ' '}</code>
   const out: React.ReactNode[] = []
   let at = 0
@@ -72,7 +73,7 @@ const cell = (line: Line | undefined, at: number, all: Read, number: number) => 
 const Run = memo(function Run({ from, to, all, wide }: { from: number; to: number; all: Read; wide: boolean }) {
   const out: React.ReactNode[] = []
   for (let at = from; at < to; at++) {
-    const line = all.lines[at]
+    const line = nth(all.lines, at)
     out.push(wide ? <div className="dp" key={at}>{cell(line, at, all, line.old)}{cell(line, at, all, line.new)}</div>
       : inline(line, at, all))
   }
@@ -85,12 +86,16 @@ const Change = memo(function Change({ block, index, all, wide, picked, section }
   const out: React.ReactNode[] = []
   if (wide) {
     const removed: number[] = [], added: number[] = []
-    for (let at = block.from; at < block.to; at++) (all.lines[at].kind === '-' ? removed : added).push(at)
-    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
-      const [r, a] = [removed[i], added[i]]
-      out.push(<div className="dp" key={i}>{cell(all.lines[r], r, all, all.lines[r]?.old)}{cell(all.lines[a], a, all, all.lines[a]?.new)}</div>)
+    for (let at = block.from; at < block.to; at++) (nth(all.lines, at).kind === '-' ? removed : added).push(at)
+    // Where one side has run out, its place is empty.
+    const side = (at: number | undefined, number: (line: Line) => number) => {
+      const line = at === undefined ? undefined : nth(all.lines, at)
+      return cell(line, at ?? -1, all, line ? number(line) : 0)
     }
-  } else for (let at = block.from; at < block.to; at++) out.push(inline(all.lines[at], at, all))
+    for (let i = 0; i < Math.max(removed.length, added.length); i++) {
+      out.push(<div className="dp" key={i}>{side(removed[i], (line) => line.old)}{side(added[i], (line) => line.new)}</div>)
+    }
+  } else for (let at = block.from; at < block.to; at++) out.push(inline(nth(all.lines, at), at, all))
   return <div className="db" data-section={section} data-block={index} data-pick={picked ? '' : undefined}>
     {out}
     {!!ACTS[section].length && <div className="db-acts">{ACTS[section].map(([action, name, glyph]) =>
@@ -112,15 +117,15 @@ export const Section = memo(function Section({ id, all, open, wide, pick }: {
     }
     let at = part.from
     while (at < part.to) {
-      const block = all.blockAt[at]
+      const block = nth(all.blockAt, at)
       if (block >= 0) {
-        const one = all.blocks[block]
+        const one = nth(all.blocks, block)
         out.push(<Change key={`b${one.from}`} block={one} index={block} all={all} wide={wide} picked={pick === block} section={id} />)
         at = one.to
         continue
       }
       let end = at
-      while (end < part.to && all.blockAt[end] < 0) end++
+      while (end < part.to && nth(all.blockAt, end) < 0) end++
       out.push(<Run key={`r${at}`} from={at} to={end} all={all} wide={wide} />)
       at = end
     }

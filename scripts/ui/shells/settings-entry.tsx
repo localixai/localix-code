@@ -3,10 +3,25 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Preferences } from './preferences'
+import type { Daemon, Post, SettingsFrame, UpdateRow } from './settings-types'
 
-export function mountPreferences(node, post) {
+/** What the page's script tells the form: each as the window says it. */
+export interface PreferencesMount {
+  settings(next: SettingsFrame): void
+  update(next: UpdateRow): void
+  daemon(next: Daemon): void
+  paint(): void
+}
+
+declare global {
+  interface Window { mountPreferences: typeof mountPreferences }
+}
+
+export function mountPreferences(node: Element, post: Post): PreferencesMount {
   const root = createRoot(node)
-  let frame, update, daemon
+  let frame: SettingsFrame | undefined
+  let update: UpdateRow | undefined
+  let daemon: Daemon | undefined
   const paint = () => flushSync(() => root.render(<Preferences frame={frame} update={update} daemon={daemon}
     reduced={document.documentElement.hasAttribute('data-reduced')} post={post} change={(key, value) => {
       if (!frame || frame.settings[key] === value) return

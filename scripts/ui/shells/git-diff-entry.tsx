@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { blockMessage, parse, type Parsed } from './diff-lines'
 import { Section, read, type Read, type SectionId } from './diff-view'
 import { Glyph, type GlyphName } from './git-glyphs'
+import { nth } from '../shared/nth'
 
 type Model = {
   path?: string; picture?: string | null; drawing?: string | null; added?: number | null; removed?: number | null
@@ -90,7 +91,7 @@ function Diff({ initial }: { initial: Model | null }) {
     if (!blocks.length) return
     const next = pick < 0 ? (step > 0 ? 0 : blocks.length - 1) : (pick + step + blocks.length) % blocks.length
     setPick(next)
-    const { id, index } = blocks[next]
+    const { id, index } = nth(blocks, next)
     document.querySelector(`.db[data-section="${id}"][data-block="${index}"]`)?.scrollIntoView?.({ block: 'center' })
   }
   useEffect(() => {
@@ -117,8 +118,8 @@ function Diff({ initial }: { initial: Model | null }) {
     if (!block) return
     const id = block.dataset.section as SectionId, index = Number(block.dataset.block)
     setPick(blocks.findIndex((one) => one.id === id && one.index === index))
-    const all = sections.find((one) => one.id === id)?.all
-    if (button && all) act({ op: 'hunk', action: button.dataset.hunk, section: id, block: blockMessage(all.blocks[index]) })
+    const one = sections.find((section) => section.id === id)?.all.blocks[index]
+    if (button && one) act({ op: 'hunk', action: button.dataset.hunk, section: id, block: blockMessage(one) })
   }
   const path = model?.path ?? '', cut = path.lastIndexOf('/')
   const has = (id: SectionId) => sections.some((one) => one.id === id)

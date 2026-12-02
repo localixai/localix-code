@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["bun"] },
+  "include": ["**/*.test.ts", "**/*.test.tsx", "test-page.ts", "build.ts", "shells/build.tsx", "**/*.d.ts"],
+  "exclude": ["node_modules"]
+}
