@@ -9,11 +9,14 @@ const here = import.meta.dir
 const source = join(here, '../src')
 const require = createRequire(import.meta.url)
 const read = (path: string) => Bun.file(path).text()
-const notice = async (name: string) => {
-  const root = dirname(require.resolve(`${name}/package.json`))
+// A package is found from the one that depends on it: `scheduler` is react-dom's, not the page's,
+// so it is looked up beside react-dom, never wherever a parent folder happens to hold one.
+const notice = async (name: string, from = require) => {
+  const root = dirname(from.resolve(`${name}/package.json`))
   return `${name}\n${(await read(join(root, 'LICENSE'))).trim()}`
 }
-const react = await Promise.all(['react', 'react-dom', 'scheduler'].map(notice))
+const ofReactDom = createRequire(require.resolve('react-dom/package.json'))
+const react = await Promise.all([notice('react'), notice('react-dom'), notice('scheduler', ofReactDom)])
 const flowdown = await notice('@localix-ai/flowdown')
 // The page scripts written in TypeScript, emitted or bundled before anything else: the pages'
 // digests are taken over them, so each is read from what was emitted, not from what the tree
