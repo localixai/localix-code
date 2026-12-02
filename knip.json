@@ -18,6 +18,12 @@
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     }
   },
-  "ignoreDependencies": ["@swc/core", "oxlint-tsgolint", "@vscode/codicons"],
+  "ignoreDependencies": [
+    "@swc/core",
+    "oxlint-tsgolint",
+    "@vscode/codicons",
+    "@types/react",
+    "@types/react-dom"
+  ],
   "ignoreWorkspaces": ["apps/desktop/ui"]
 }

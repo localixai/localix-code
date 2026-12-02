@@ -7,3 +7,7 @@ export { App } from './app.tsx'
 export type { AppProps } from './app.tsx'
 export { EMPTY_DRAFT, PLACES } from './host.tsx'
 export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'
+// The page a host mounts: its store over the host's messages and intents, and the mount itself.
+export { mount } from './page/page.tsx'
+export { createPageStore } from './page/store.ts'
+export type { PageStore, Saved, StoreOptions } from './page/store.ts'

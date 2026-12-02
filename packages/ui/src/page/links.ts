@@ -5,7 +5,7 @@
  * not answer stays unasked-for-again and draws as written.
  */
 import type { HostMessage, Intent, LinkHit } from '@localix-code/contracts'
-import type { LinkSource } from '@localix-code/ui'
+import type { LinkSource } from '../host.tsx'
 
 /** Remembered answers, at most; past it the oldest go (a long session writes many paths). */
 const MAX_REMEMBERED = 4000

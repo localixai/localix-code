@@ -4,7 +4,7 @@
  * said them hears them the moment it starts listening.
  */
 import type { ActiveEditor, FileIconTheme } from '@localix-code/contracts'
-import type { Signal } from '@localix-code/ui'
+import type { Signal } from '../host.tsx'
 
 export interface Signals {
   readonly send: (signal: Signal) => void

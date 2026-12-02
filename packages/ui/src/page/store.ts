@@ -6,8 +6,8 @@
  * to the editor; the dev page connects it to a fake host.
  */
 import type { HostMessage, Intent, Route, ViewState } from '@localix-code/contracts'
-import type { Draft, UiHost } from '@localix-code/ui'
-import { EMPTY_DRAFT } from '@localix-code/ui'
+import type { Draft, UiHost } from '../host.tsx'
+import { EMPTY_DRAFT } from '../host.tsx'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
 
 import { createLinkCache } from './links.ts'

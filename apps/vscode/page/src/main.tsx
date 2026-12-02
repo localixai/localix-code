@@ -9,11 +9,9 @@
 import '@localix-code/ui/styles.css'
 
 import { decodeHostMessage } from '@localix-code/contracts'
-import type { Draft } from '@localix-code/ui'
+import type { Draft, Saved } from '@localix-code/ui'
 
-import { mount } from './page.tsx'
-import type { Saved } from './store.ts'
-import { createPageStore } from './store.ts'
+import { createPageStore, mount } from '@localix-code/ui'
 
 interface VsCodeApi {
   readonly postMessage: (message: unknown) => void

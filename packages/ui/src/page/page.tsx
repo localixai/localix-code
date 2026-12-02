@@ -3,8 +3,9 @@
  * and draws `App` with it, in the place the host said the page is (`data-place` on the root
  * element: the side bar or an editor tab).
  */
-import type { Place } from '@localix-code/ui'
-import { App, PLACES } from '@localix-code/ui'
+import type { Place } from '../host.tsx'
+import { App } from '../app.tsx'
+import { PLACES } from '../host.tsx'
 import { StrictMode, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 
