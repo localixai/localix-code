@@ -48,8 +48,11 @@ editor, the terminal and other clients share the same sessions.
   Enter for the main answer, Escape to refuse, numbers for options. A set of questions goes one
   step at a time, with several answers where the agent allows them and an answer of your own.
   When one waits and no chat shows its session, a notification takes you there.
+- Escape stops the agent's turn while the field is empty, as the Stop button does. A reply that
+  failed says why and offers Retry once, which sends the same message again.
 - Strips in the composer's top: the plan, queued prompts (Send now stops the turn for the first,
-  Edit takes one back into the field; after a stop the queue waits for Resume), the subagents of the turn as a tree
+  Merge makes one message of all that wait, Edit takes one back into the field; after a stop the
+  queue waits for Resume), the subagents of the turn as a tree
   (what each is doing, its steps and time, Stop), and the work left running in the background.
   A subagent opens in the chat's place, with a trail back up and its task and report.
 - `@` to attach context: open editors, the selection, problems, a terminal's last command and

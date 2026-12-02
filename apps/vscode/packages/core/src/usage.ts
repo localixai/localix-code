@@ -18,7 +18,7 @@ import { harnessId } from '@localix-acp/contracts'
 
 import type { CoreState } from './state.ts'
 import type { Tx } from './tx.ts'
-import { emit, meta } from './tx.ts'
+import { call, emit, meta } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { bool, child, list, num, obj, str, time } from './wire.ts'
 
@@ -141,4 +141,10 @@ export function worstWindow(state: CoreState): ShownWindow | null {
   if (!plan || !worst || UNAVAILABLE[plan.state]) return null
   const { label, percent, resetsAt } = worst
   return { harness: plan.harness, state: plan.state, label, percent, resetsAt }
+}
+
+/** The person asked for usage read again now: the answer is a whole list, as `usage/list`'s. */
+export function onUsageRefresh(tx: Tx): void {
+  if (tx.state.view.connection.denied.includes('usage.read')) return
+  call(tx, '_ai.localix/usage/refresh', {}, { kind: 'usage' })
 }

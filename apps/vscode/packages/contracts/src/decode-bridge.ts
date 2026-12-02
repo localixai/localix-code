@@ -108,6 +108,8 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'queue.remove': fields({ type: literal('queue.remove'), session, key: branded(promptKey) }),
   'queue.now': fields({ type: literal('queue.now'), session, key: branded(promptKey) }),
   'queue.resume': fields({ type: literal('queue.resume'), session }),
+  'queue.merge': fields({ type: literal('queue.merge'), session }),
+  'prompt.retry': fields({ type: literal('prompt.retry'), session, key: branded(promptKey) }),
   answer: fields({ type: literal('answer'), session, ask: branded(askId), answer }),
   option: fields({
     type: literal('option'),
@@ -145,6 +147,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   'text.show': fields({ type: literal('text.show'), title: string, text: string }),
   'history.older': fields({ type: literal('history.older'), session }),
+  'usage.refresh': fields({ type: literal('usage.refresh') }),
   mentions: fields({
     type: literal('mentions'),
     query: number,

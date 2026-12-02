@@ -61,6 +61,8 @@ export function intentHandlers(
     'queue.remove': toCore,
     'queue.now': toCore,
     'queue.resume': toCore,
+    'queue.merge': toCore,
+    'prompt.retry': toCore,
     answer: toCore,
     option: (view, intent) => {
       optionSet(intent.session, intent.option, intent.value)
@@ -72,6 +74,7 @@ export function intentHandlers(
     'changes.open': toCore,
     'change.undo': toCore,
     'history.older': toCore,
+    'usage.refresh': toCore,
     'draft.option': (view, intent) => {
       optionSet(null, intent.option, intent.value)
       toCore(view, intent)

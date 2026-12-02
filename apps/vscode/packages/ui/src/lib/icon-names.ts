@@ -52,5 +52,6 @@ const ICON_NAMES = [
   'history',
   'pulse',
   'enter',
+  'merge',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

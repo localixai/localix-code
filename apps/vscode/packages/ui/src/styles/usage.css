@@ -179,8 +179,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-.lx-usage-compact {
+.lx-usage-actions {
+  display: flex;
   align-self: flex-start;
+  gap: var(--lx-space-2);
 }
 
 .lx-usage-card .lx-quota-card {

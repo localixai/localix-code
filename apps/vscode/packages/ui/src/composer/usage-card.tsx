@@ -68,14 +68,39 @@ function ThisChat({ usage }: { readonly usage: UsageView }) {
   )
 }
 
+/** Compact now, when the agent offers it; Refresh, beside a plan. */
+function Actions(props: {
+  readonly compact: (() => void) | null
+  readonly refresh: (() => void) | null
+}) {
+  const { compact, refresh } = props
+  if (!compact && !refresh) return null
+  return (
+    <div className="lx-usage-actions">
+      {compact ? (
+        <Button look="quiet" onClick={compact}>
+          Compact now
+        </Button>
+      ) : null}
+      {refresh ? (
+        <Button look="quiet" onClick={refresh}>
+          Refresh
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 export interface UsageCardProps {
   readonly usage: UsageView | null
   readonly plan: PlanUsage | null
   readonly share: number | null
   readonly compact: (() => void) | null
+  /** Reads the plan's windows again now; offered beside the plan. */
+  readonly refresh: (() => void) | null
 }
 
-export function UsageCard({ usage, plan, share, compact }: UsageCardProps) {
+export function UsageCard({ usage, plan, share, compact, refresh }: UsageCardProps) {
   const now = useClock(false)
   return (
     <div className="lx-usage-card" role="dialog" aria-label="Usage">
@@ -87,11 +112,7 @@ export function UsageCard({ usage, plan, share, compact }: UsageCardProps) {
           <PlanBars usage={plan} now={now} />
         </Section>
       ) : null}
-      {compact ? (
-        <Button look="quiet" className="lx-usage-compact" onClick={compact}>
-          Compact now
-        </Button>
-      ) : null}
+      <Actions compact={compact} refresh={plan ? refresh : null} />
     </div>
   )
 }

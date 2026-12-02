@@ -24,6 +24,7 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { MOTION } from '../motion/transitions.ts'
 import { ActivityProvider, useActivityHost } from './activity/activity-context.tsx'
 import { ActivityPanel } from './activity/activity-panel.tsx'
+import { RetryFailed } from './retry-failed.tsx'
 import { RowView } from './row-view.tsx'
 import { SubagentLayer } from './subagents/subagent-layer.tsx'
 import { useSubagents } from './subagents/subagents-context.tsx'
@@ -146,6 +147,11 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
               </Fragment>
             ))}
             {placed(changes.get(END))}
+            <RetryFailed
+              session={session.id}
+              items={items}
+              idle={!running && session.asks.length === 0}
+            />
             <TurnLine turn={session.turn} asking={session.asks.length > 0} />
             <TurnFooter
               state={session.turn.state}

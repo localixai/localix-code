@@ -214,6 +214,11 @@ export interface NoticeItem {
   readonly subagent: string | null
   readonly level: NoticeLevel
   readonly text: string
+  /**
+   * The parts of the person's message the agent did not take, when this notice says so: the ui
+   * offers Retry once, while it is the last thing in the chat and no turn runs. Null otherwise.
+   */
+  readonly retry: readonly PromptPart[] | null
 }
 
 /** The agent compacted its context; the summary it wrote, as it streams. */

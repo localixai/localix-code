@@ -1,8 +1,9 @@
 /**
  * The composer field's keys: Ctrl+Space opens the list again at a token, Cmd/Ctrl+. the model
  * picker, then the `@` list's level
- * keys (→ in, ← or Backspace on an empty query out), then the popup's keys (`popup-keys.ts`), then Backspace at the very start taking the last chip, then sending by the
- * person's setting (Enter, or Cmd/Ctrl+Enter).
+ * keys (→ in, ← or Backspace on an empty query out), then the popup's keys (`popup-keys.ts`), then Backspace at the very start taking the last chip, then Escape as Stop
+ * while the agent works and the field is empty, then sending by the person's setting (Enter, or
+ * Cmd/Ctrl+Enter).
  */
 import type { KeyboardEvent } from 'react'
 
@@ -24,6 +25,9 @@ export interface KeyDeps {
   readonly enterSends: boolean
   /** Takes the last chip; false when there is none. */
   readonly takeChip: () => boolean
+  /** A turn runs and the field is empty: the round button is Stop, and so is Escape. */
+  readonly stops: boolean
+  readonly stop: () => void
 }
 
 function sendKey(event: KeyboardEvent, enterSends: boolean): boolean {
@@ -69,6 +73,27 @@ function levelKey(event: KeyboardEvent, deps: KeyDeps): boolean {
   return false
 }
 
+/** Ctrl+Space: the list again at the token; Cmd/Ctrl+.: the model picker. */
+function shortcutKey(event: KeyboardEvent, deps: KeyDeps): boolean {
+  if (event.key === ' ' && event.ctrlKey && !event.metaKey && !event.altKey) {
+    deps.suggest.reopen()
+    return true
+  }
+  if (event.key === '.' && (event.metaKey || event.ctrlKey) && !event.altKey) {
+    deps.suggest.close()
+    deps.openModel()
+    return true
+  }
+  return false
+}
+
+/** Escape while the round button is Stop: the turn is stopped, as that button would. */
+function stopKey(event: KeyboardEvent, deps: KeyDeps): boolean {
+  if (event.key !== 'Escape' || !deps.stops || !plain(event)) return false
+  deps.stop()
+  return true
+}
+
 export function keyHandler(deps: KeyDeps) {
   const steps: {
     readonly [T in PopupStep['type']]: (step: Extract<PopupStep, { type: T }>) => void
@@ -79,19 +104,14 @@ export function keyHandler(deps: KeyDeps) {
   }
   return (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const step = popupKey(event, deps.suggest)
-    if (event.key === ' ' && event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault()
-      deps.suggest.reopen()
-    } else if (event.key === '.' && (event.metaKey || event.ctrlKey) && !event.altKey) {
-      event.preventDefault()
-      deps.suggest.close()
-      deps.openModel()
-    } else if (levelKey(event, deps)) {
+    if (shortcutKey(event, deps) || levelKey(event, deps)) {
       event.preventDefault()
     } else if (step) {
       event.preventDefault()
       ;(steps[step.type] as (step: PopupStep) => void)(step)
     } else if (atStart(event) && deps.takeChip()) {
+      event.preventDefault()
+    } else if (stopKey(event, deps)) {
       event.preventDefault()
     } else if (sendKey(event, deps.enterSends)) {
       event.preventDefault()

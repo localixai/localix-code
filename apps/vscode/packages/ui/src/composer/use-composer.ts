@@ -82,7 +82,8 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     implicit.reset()
     suggest.close()
   }
-  const press = () => (stops ? host.post({ type: 'cancel', session: session.id }) : send())
+  const stop = () => host.post({ type: 'cancel', session: session.id })
+  const press = () => (stops ? stop() : send())
   const { pick, toLevel } = useRowPicks(suggest, draft, edit)
   const onKeyDown = keyHandler({
     suggest,
@@ -97,6 +98,8 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
       update(dropLast)
       return true
     },
+    stops,
+    stop,
   })
   const type = (text: string, at: number, composing: boolean) => {
     update((now) => ({ ...now, text }))

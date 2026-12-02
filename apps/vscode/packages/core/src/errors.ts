@@ -3,7 +3,7 @@
  * session it concerns, or a notification when no session does. Every one is logged too; none is
  * dropped quietly.
  */
-import type { NoticeLevel, SessionId } from '@localix-acp/contracts'
+import type { NoticeLevel, PromptPart, SessionId } from '@localix-acp/contracts'
 
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
@@ -31,7 +31,14 @@ export function describe(error: CallError): string {
 
 export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: string): void {
   if (!tx.state.view.open[session]) return
-  put(tx, session, { kind: 'notice', id: makeId(tx, 'notice'), level, text, subagent: null })
+  put(tx, session, {
+    kind: 'notice',
+    id: makeId(tx, 'notice'),
+    level,
+    text,
+    subagent: null,
+    retry: null,
+  })
 }
 
 /** A refused request about one session: a notice there, else a notification; always a log. */
@@ -40,4 +47,19 @@ export function refused(tx: Tx, what: string, session: SessionId | null, error: 
   log(tx, 'warn', `${text} [${error.code}]`)
   if (session && tx.state.view.open[session]) return notice(tx, session, 'error', text)
   effect(tx, { kind: 'notify', level: 'error', text, session })
+}
+
+/** The agent did not take the person's message: refused as above, the message kept for Retry. */
+export function failedPrompt(
+  tx: Tx,
+  session: SessionId,
+  error: CallError,
+  parts: readonly PromptPart[] | null,
+): void {
+  const text = `The prompt was not sent: ${describe(error)}`
+  log(tx, 'warn', `${text} [${error.code}]`)
+  if (!tx.state.view.open[session])
+    return effect(tx, { kind: 'notify', level: 'error', text, session })
+  const id = makeId(tx, 'notice')
+  put(tx, session, { kind: 'notice', id, level: 'error', text, subagent: null, retry: parts })
 }

@@ -11,6 +11,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useRef, useState } from 'react'
 
 import { Popover } from '../controls/popover.tsx'
+import { useHost } from '../host.tsx'
 import { contextShare } from '../lib/session-facts.ts'
 import { ringLevel, worstWindow } from '../lib/usage.ts'
 import { MOTION } from '../motion/transitions.ts'
@@ -88,6 +89,7 @@ export interface UsageRingProps {
 
 export function UsageRing({ usage, limits, compact = null }: UsageRingProps) {
   const card = useCardOpen()
+  const host = useHost()
   const root = useRef<HTMLDivElement>(null)
   const plan = limits[0] ?? null
   const { share, worst, shown, label } = ringFace(usage, plan)
@@ -115,7 +117,13 @@ export function UsageRing({ usage, limits, compact = null }: UsageRingProps) {
         {shown !== null ? <span className="lx-usage-pct">{Math.round(shown)}%</span> : null}
       </button>
       <Popover open={card.open} close={card.close} anchor={root} side="top" align="end">
-        <UsageCard usage={usage} plan={plan} share={share} compact={onCompact} />
+        <UsageCard
+          usage={usage}
+          plan={plan}
+          share={share}
+          compact={onCompact}
+          refresh={() => host.post({ type: 'usage.refresh' })}
+        />
       </Popover>
     </div>
   )

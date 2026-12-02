@@ -76,6 +76,14 @@ describe('connection', () => {
     expect(driver.view.sessions.map((row) => row.title)).toEqual(['list the files'])
     expect(driver.view.listing).toBe('partial')
   })
+
+  test("Refresh reads every harness's usage again, its answer taken as a whole list", () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    driver.intent({ type: 'usage.refresh' })
+    expect(driver.count('_ai.localix/usage/refresh')).toBe(1)
+  })
 })
 
 describe('a greeting that does not go through', () => {

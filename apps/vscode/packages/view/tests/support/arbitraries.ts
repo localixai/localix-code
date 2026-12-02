@@ -52,6 +52,7 @@ const item: fc.Arbitrary<Item> = fc.oneof(
     level: fc.constant('info' as const),
     text,
     subagent,
+    retry: fc.constant(null),
   }),
   fc.record({
     kind: fc.constant('tool' as const),

@@ -24,7 +24,7 @@ export interface SendButtonProps {
 export function SendButton({ stop, queues, ready, sent, press }: SendButtonProps) {
   const still = useReducedMotion() ?? false
   const live = stop || ready
-  const label = stop ? 'Stop' : queues ? 'Queue: sends when the turn ends' : 'Send'
+  const label = stop ? 'Stop (Escape)' : queues ? 'Queue: sends when the turn ends' : 'Send'
   return (
     <motion.button
       type="button"

@@ -9,6 +9,13 @@ Changelog, and versions follow Semantic Versioning.
 
 - Buy Us a Coffee, a cup after History in the chat's title bar (and in the command palette),
   opens the lab's tip page.
+- Escape stops the turn while the agent works and the field is empty; the Stop button's tooltip
+  says so.
+- Retry under a reply that failed: it sends the message the agent did not take again, once,
+  while that failure is the last thing in the chat and no turn runs.
+- Merge in the queue: with two or more prompts waiting, the first row makes one message of them
+  all, the words in order with a blank line between and each file once.
+- Refresh in the usage card reads the plan's windows again now.
 
 ## [0.1.0] - 2026-12-01
 

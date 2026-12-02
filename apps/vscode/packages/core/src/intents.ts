@@ -13,11 +13,20 @@ import { onDiffOpen } from './diff.ts'
 import { onDraftOption } from './draft.ts'
 import { openSession, requestOlder } from './open.ts'
 import { onOptionIntent } from './options.ts'
-import { onCancel, onPrompt, onQueueNow, onQueueRemove, onQueueResume } from './prompts.ts'
+import {
+  onCancel,
+  onPrompt,
+  onPromptRetry,
+  onQueueNow,
+  onQueueRemove,
+  onQueueResume,
+} from './prompts.ts'
+import { onQueueMerge } from './queue-merge.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
 import { onChangeUndo } from './undo.ts'
+import { onUsageRefresh } from './usage.ts'
 import { onRoute } from './views.ts'
 
 type Intents = {
@@ -45,6 +54,8 @@ const INTENTS: Intents = {
   'queue.remove': (tx, _view, intent) => onQueueRemove(tx, intent.session, intent.key),
   'queue.now': (tx, _view, intent) => onQueueNow(tx, intent.session, intent.key),
   'queue.resume': (tx, _view, intent) => onQueueResume(tx, intent.session),
+  'queue.merge': (tx, _view, intent) => onQueueMerge(tx, intent.session),
+  'prompt.retry': (tx, _view, intent) => onPromptRetry(tx, intent.session, intent.key),
   answer: (tx, _view, intent) => onAnswer(tx, intent),
   option: (tx, _view, intent) => onOptionIntent(tx, intent),
   'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
@@ -58,6 +69,7 @@ const INTENTS: Intents = {
   'image.open': hosts,
   'text.show': hosts,
   'history.older': (tx, _view, intent) => requestOlder(tx, intent.session),
+  'usage.refresh': (tx) => onUsageRefresh(tx),
   mentions: hosts,
   links: hosts,
   attach: hosts,

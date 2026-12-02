@@ -1,7 +1,7 @@
 /**
  * The dev page's stories: a starting state, a route, and ops on a timeline, so the ui can be seen
  * doing what the daemon makes it do (a reply streaming, a tool chain with a diff and a terminal, a
- * question, a long session, the daemon missing). `?story=<name>` picks one; `&settled` plays the
+ * question, a long session, the daemon missing, a reply that failed). `?story=<name>` picks one; `&settled` plays the
  * whole timeline at once, for a still screenshot.
  */
 import type { Route, SessionView } from '@localix-acp/contracts'
@@ -247,6 +247,27 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
         },
       ),
     ),
+  'failed-reply': (now) => {
+    const asked = 'Make the sync retry back off exponentially, with a cap and jitter.'
+    return sessionStory(
+      now,
+      session(
+        's1',
+        [
+          user('u1', asked, now - 20_000),
+          {
+            kind: 'notice',
+            id: iid('n1'),
+            subagent: null,
+            level: 'error',
+            text: 'The prompt was not sent: Internal error (the agent stopped)',
+            retry: [{ kind: 'text', text: asked }],
+          },
+        ],
+        { turn: { state: 'idle', since: now - 18_000, stopReason: null } },
+      ),
+    )
+  },
 }
 
 export function story(name: string, now: number): Story {

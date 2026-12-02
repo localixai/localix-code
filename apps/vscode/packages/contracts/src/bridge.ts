@@ -105,6 +105,8 @@ export const INTENTS = [
   'queue.remove',
   'queue.now',
   'queue.resume',
+  'queue.merge',
+  'prompt.retry',
   'answer',
   'option',
   'tool.cancel',
@@ -118,6 +120,7 @@ export const INTENTS = [
   'image.open',
   'text.show',
   'history.older',
+  'usage.refresh',
   'mentions',
   'links',
   'attach',
@@ -172,6 +175,10 @@ export type Intent =
   | { readonly type: 'queue.now'; readonly session: SessionId; readonly key: PromptKey }
   /** Send the queue again after a stop held it. */
   | { readonly type: 'queue.resume'; readonly session: SessionId }
+  /** Every queued prompt as one, in the first's place: the words in order, each part once. */
+  | { readonly type: 'queue.merge'; readonly session: SessionId }
+  /** The message the last notice holds, sent again under `key`, while no turn runs. */
+  | { readonly type: 'prompt.retry'; readonly session: SessionId; readonly key: PromptKey }
   | {
       readonly type: 'answer'
       readonly session: SessionId
@@ -234,6 +241,8 @@ export type Intent =
   /** Open text read-only in a tab of its own: the context a sent message carried. */
   | { readonly type: 'text.show'; readonly title: string; readonly text: string }
   | { readonly type: 'history.older'; readonly session: SessionId }
+  /** Read every harness's plan windows again now, not when the daemon next reads them. */
+  | { readonly type: 'usage.refresh' }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
       readonly type: 'mentions'

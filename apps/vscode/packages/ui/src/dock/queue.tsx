@@ -1,6 +1,7 @@
 /**
  * Prompts sent while a turn ran, waiting to go when it ends, in the composer's top: one row each
- * with its first words. The first can be sent now (the running turn is stopped for it); any can
+ * with its first words. The first can be sent now (the running turn is stopped for it), and with
+ * two or more waiting, merged with the rest into one message (`queue-merge.ts` in the core); any can
  * be taken back into the field to edit (when all it carries can come back, `queue-draft.ts`) or
  * out of the queue. When a stop held the queue, a line says so, with Resume.
  */
@@ -53,6 +54,14 @@ function Row(props: {
             label="Send now"
             className="lx-queue-now"
             onClick={() => host.post({ type: 'queue.now', session: session.id, key: prompt.key })}
+          />
+        ) : null}
+        {first && session.queue.length > 1 ? (
+          <IconButton
+            icon="merge"
+            size="sm"
+            label="Merge into one message"
+            onClick={() => host.post({ type: 'queue.merge', session: session.id })}
           />
         ) : null}
         {back ? (

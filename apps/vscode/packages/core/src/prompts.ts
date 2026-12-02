@@ -19,7 +19,7 @@ import { itemId } from '@localix-acp/contracts'
 import type { CallError } from './link.ts'
 import { blocksOf } from './content.ts'
 import { askChat, filledNow } from './handover.ts'
-import { refused } from './errors.ts'
+import { failedPrompt } from './errors.ts'
 import type { Tx } from './tx.ts'
 import { call, liveOf, log, meta, own, put, setLive, tell } from './tx.ts'
 import { obj, str } from './wire.ts'
@@ -139,7 +139,19 @@ export function onPromptResult(tx: Tx, session: SessionId, key: PromptKey, resul
   setLive(tx, session, (live) => ({ echoes: { ...live.echoes, [messageId]: target } }))
 }
 
-export function onPromptFailed(tx: Tx, session: SessionId, error: CallError): void {
+/** Retry: the message the chat's last notice holds, sent again under `key`; nothing while busy. */
+export function onPromptRetry(tx: Tx, session: SessionId, key: PromptKey): void {
+  const last = tx.state.view.open[session]?.items.at(-1)
+  const parts = last && 'retry' in last ? last.retry : null
+  if (!parts || busyNow(tx, session)) return
+  onPrompt(tx, { type: 'prompt', session, key, parts })
+}
+
+/** The agent refused the prompt: a notice saying why, holding the message's parts for Retry. */
+export function onPromptFailed(tx: Tx, session: SessionId, key: PromptKey, error: CallError): void {
   setLive(tx, session, () => ({ inFlight: false }))
-  refused(tx, 'The prompt was not sent', session, error)
+  const shown = own(itemId, key)
+  const item = tx.state.view.open[session]?.items.find((one) => one.id === shown)
+  const parts = item && 'parts' in item ? item.parts : null
+  failedPrompt(tx, session, error, parts)
 }

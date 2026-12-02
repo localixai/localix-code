@@ -70,7 +70,7 @@ const ANSWERS: Answers = {
       onPromptResult(tx, tag.session, tag.key, result)
       onTurnUsage(tx, tag.session, result)
     },
-    fail: (tx, tag, error) => onPromptFailed(tx, tag.session, error),
+    fail: (tx, tag, error) => onPromptFailed(tx, tag.session, tag.key, error),
   },
   option: {
     ok: (tx, tag, result) => onOptionResult(tx, tag.session, result),

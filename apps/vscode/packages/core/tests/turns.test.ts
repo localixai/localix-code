@@ -209,3 +209,32 @@ describe('a turn under way', () => {
     expect(driver.view.open[SID]?.turn).toMatchObject({ state: 'idle', since: 9000 })
   })
 })
+
+describe('a failed reply', () => {
+  test("the agent's refusal of a prompt is a notice that holds the prompt's parts for Retry", () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32603, 'The agent stopped')
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: text('list the files') })
+  })
+
+  test('Retry sends that message again under a new key, once', () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32603, 'The agent stopped')
+    const again = must(promptKey('7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'))
+    driver.intent({ type: 'prompt.retry', session: SID, key: again })
+    expect(driver.count('session/prompt')).toBe(2)
+    expect(driver.last('session/prompt')?.params).toMatchObject({ idempotencyKey: again })
+    driver.intent({ type: 'prompt.retry', session: SID, key: KEY })
+    expect(driver.count('session/prompt')).toBe(2)
+  })
+
+  test('a notice no prompt failed for offers no Retry', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.open', id: SID })
+    driver.fail('session/resume', -32002, 'Resource not found')
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', retry: null })
+  })
+})

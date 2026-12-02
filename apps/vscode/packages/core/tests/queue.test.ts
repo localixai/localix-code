@@ -100,3 +100,37 @@ describe('sent now', () => {
     expect(queueOf(driver)).toEqual(['b'])
   })
 })
+
+const file = (path: string) => ({ kind: 'file' as const, path, lines: null })
+
+describe('merged', () => {
+  test("every queued prompt becomes one in the first one's place: words in order, files once", () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: key('a'), parts: text('a') })
+    driver.line(RUNNING)
+    const parts = [
+      [...text('first'), file('/w/x.ts')],
+      [...text(' second '), file('/w/x.ts'), file('/w/y.ts')],
+      text('third'),
+    ]
+    parts.forEach((each, index) => {
+      driver.intent({ type: 'prompt', session: SID, key: key(`q${index}`), parts: each })
+    })
+    driver.intent({ type: 'queue.merge', session: SID })
+    const queue = driver.view.open[SID]?.queue ?? []
+    expect(queueOf(driver)).toEqual(['q0'])
+    expect(plain(queue[0]?.parts)).toEqual([
+      { kind: 'text', text: 'first\n\nsecond\n\nthird' },
+      file('/w/x.ts'),
+      file('/w/y.ts'),
+    ])
+    expect(driver.count('session/cancel')).toBe(0)
+  })
+
+  test('one queued prompt, or none, stays as it is', () => {
+    const driver = queued('b')
+    driver.intent({ type: 'queue.merge', session: SID })
+    expect(queueOf(driver)).toEqual(['b'])
+    expect(plain(driver.view.open[SID]?.queue[0]?.parts)).toEqual(text('b'))
+  })
+})
