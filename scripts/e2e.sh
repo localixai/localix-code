@@ -8,7 +8,9 @@
 #   scripts/e2e.sh [--update] [dark|light]
 # The pictures are written to target/e2e; `--update` also copies the README's (the session, Git
 # and the chat, in dark: what is shown of the app is dark only) to assets/, to be looked at and
-# committed.
+# committed. The chat talks to localixd (on PATH, as the app finds it) in a home of the run's
+# own, whose one agent is a stand-in that plays a written turn (scripts/e2e/agent, node needed):
+# no model is asked, and the chat's pictures are the same each run.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
 # settings in a scratch folder (LLXCODE_RUNTIME, LLXCODE_DATA, XDG_CONFIG_HOME), and only a
 # copy of the Store's index is taken from yours, so the Store is full at once. While it runs
@@ -49,7 +51,10 @@ touch "$work/others"
 # Where the app under test keeps its socket, its data and its settings: it and each command
 # sent to it are given these, and nothing else of this shell's.
 apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LLXCODE_RUNTIME=$work/run"
-  "LLXCODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config")
+  "LLXCODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config" "LOCALIXD_HOME=$work/localixd")
+# The chat's localixd keeps its home here, and its one agent is a stand-in that plays a written
+# turn (scripts/e2e/agent): the chat's pictures cost nothing and are the same each run.
+scripts/e2e/agent/home.sh "$work/localixd"
 pid=""
 
 quit_app() {
@@ -59,6 +64,8 @@ quit_app() {
 }
 cleanup() {
   quit_app
+  # The chat's localixd, started by the app under test in its own home, stops with the run.
+  [ ! -f "$work/localixd/daemon.pid" ] || kill "$(cat "$work/localixd/daemon.pid")" 2>/dev/null || true
   while IFS= read -r name; do
     osascript -e "tell application \"System Events\" to set visible of process \"$name\" to true" >/dev/null 2>&1 || true
   done < <(sort -u "$work/others")
@@ -378,6 +385,37 @@ scenes() {
   has "widening restores the sidebar without a toggle" "$(offered)" '"name":"Search sessions"'
   press 0 'shift down, command'
   has "the sidebar exposes Search Sessions" "$(offered)" '"name":"Search sessions"'
+
+  # The chat at work: the session's shell closed, a file of the project beside its chat, and a
+  # turn asked of the stand-in agent, which edits the file and its test as an agent would.
+  call "{\"action\":\"close\",\"tab\":\"$shell\"}" >/dev/null
+  git -C "$demo" checkout -q HEAD -- src/cart.ts src/cart.test.ts
+  said=$(call '{"action":"open","kind":"file","path":"src/cart.ts"}')
+  has "a file opens beside the chat" "$said" "f"
+  press 40 'shift down, command'
+  ask "Add a promo code: SAVE10 takes 10% off the goods. Test it."
+  for _ in $(seq 30); do grep -q 'SAVE10' "$demo/src/cart.test.ts" 2>/dev/null && break; sleep 0.5; done
+  sleep 3
+  has "the chat's agent edits the file" "$(cat "$demo/src/cart.ts")" "CODES"
+  has "the chat's agent edits the test" "$(cat "$demo/src/cart.test.ts")" "SAVE10 takes 10% off"
+  shot code
+  # The chat alone: the session's file closed, its conversation fills the window.
+  for tab in $(call '{"action":"list"}' | sed -n 's/^\(f[0-9][0-9]*\) (file).*/\1/p'); do
+    call "{\"action\":\"close\",\"tab\":\"$tab\"}" >/dev/null
+  done
+  sleep 1
+  shot chat
+}
+
+# A line asked in the chat, as a person types it: pasted, so the keyboard's layout does not
+# change it, and sent. The clipboard is the person's again after.
+ask() {
+  local kept
+  kept=$(pbpaste 2>/dev/null || true)
+  printf '%s' "$1" | pbcopy
+  press 9 command
+  press 36
+  printf '%s' "$kept" | pbcopy
 }
 
 project
