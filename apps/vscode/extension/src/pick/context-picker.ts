@@ -11,7 +11,7 @@ import * as vscode from 'vscode'
 import { pickAttachments } from '../attach/pick-files.ts'
 import type { Log } from '@localix-code/runtime'
 import type { Search } from '../mentions/queries.ts'
-import { describeError } from '../safe-log.ts'
+import { describeError } from '@localix-code/runtime'
 import { bySection, ICONS } from './pick-sections.ts'
 
 interface Row extends vscode.QuickPickItem {

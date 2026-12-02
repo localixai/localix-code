@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
-import { describeError } from '../safe-log.ts'
+import { describeError } from '@localix-code/runtime'
 import { ICON_COLORS, tintSvg } from './tint-svg.ts'
 
 const FALLBACK = new vscode.ThemeIcon('hubot')

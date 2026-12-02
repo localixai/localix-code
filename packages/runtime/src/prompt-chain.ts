@@ -5,8 +5,8 @@
  */
 import type { CoreIntent, DraftPart, Intent, PromptPart, ViewId } from '@localix-code/contracts'
 
-import type { Log } from '@localix-code/runtime'
-import { logFailure } from './safe-log.ts'
+import type { Log } from './log.ts'
+import { logFailure } from './log.ts'
 
 export interface ChainPorts {
   readonly resolve: (parts: readonly DraftPart[]) => Promise<readonly PromptPart[]>

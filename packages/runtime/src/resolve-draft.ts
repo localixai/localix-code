@@ -6,8 +6,6 @@
  * base, an issue or a pull request become context text; a chat is named for the core to read. A chip that
  * cannot be read becomes a short note in the prompt and a log line, never silently dropped.
  */
-import { basename } from 'node:path'
-
 import type {
   ChangeScope,
   ContextSource,
@@ -16,6 +14,9 @@ import type {
   Lines,
   PromptPart,
 } from '@localix-code/contracts'
+
+/** A path's last part, with `/` or `\\` between parts: the page and the host both run this. */
+const basename = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 
 /** Where each kind of chip is read from; null when there is nothing to read. */
 export interface ContextReaders {

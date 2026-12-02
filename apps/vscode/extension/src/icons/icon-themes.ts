@@ -12,7 +12,7 @@ import type { HostMessage, ViewId } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
-import { describeError } from '../safe-log.ts'
+import { describeError } from '@localix-code/runtime'
 import type { ColorKind } from './icon-theme.ts'
 import { iconTheme, themePath } from './icon-theme.ts'
 import { parseJsonc } from './jsonc.ts'

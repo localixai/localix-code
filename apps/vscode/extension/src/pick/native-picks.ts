@@ -18,7 +18,7 @@ import type {
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
-import { logFailure } from '../safe-log.ts'
+import { logFailure } from '@localix-code/runtime'
 import type { HarnessIcons } from './harness-icons.ts'
 import type { OptionTarget } from './option-target.ts'
 import { optionTarget } from './option-target.ts'

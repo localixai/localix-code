@@ -8,7 +8,7 @@ import { basename, dirname } from 'node:path'
 
 import type { Lines, Suggestion } from '@localix-code/contracts'
 
-import { linesLabel } from '../context/resolve-draft.ts'
+import { linesLabel } from '@localix-code/runtime'
 import { plural } from './labels.ts'
 import { encodeScope } from './scope.ts'
 

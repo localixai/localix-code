@@ -9,7 +9,7 @@ import type { Log } from '@localix-code/runtime'
 import type { GitHub } from '../github/github-api.ts'
 import type { Git } from './git.ts'
 import { problemsChipText } from './problems.ts'
-import type { ContextReaders } from './resolve-draft.ts'
+import type { ContextReaders } from '@localix-code/runtime'
 import type { TerminalCapture } from './terminal-capture.ts'
 
 export interface ReaderDeps {

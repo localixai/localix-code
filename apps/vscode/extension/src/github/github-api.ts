@@ -6,7 +6,7 @@
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
-import { describeError } from '../safe-log.ts'
+import { describeError } from '@localix-code/runtime'
 import type { GithubItem, GithubKind } from './github-rows.ts'
 import {
   Expiring,

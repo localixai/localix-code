@@ -42,13 +42,3 @@ export class SafeLog implements Log {
     this.channel.dispose()
   }
 }
-
-/** An error's message, for a log line. */
-export function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-/** A handler for a promise's failure that logs `what` with the error's message. */
-export function logFailure(log: Log, what: string): (error: unknown) => void {
-  return (error) => log.error(`${what}: ${describeError(error)}`)
-}

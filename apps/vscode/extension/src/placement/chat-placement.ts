@@ -7,7 +7,7 @@
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
-import { describeError } from '../safe-log.ts'
+import { describeError } from '@localix-code/runtime'
 import type { Location } from './placement-plan.ts'
 import { asLocation, CONTAINER_OF, placementPlan } from './placement-plan.ts'
 
