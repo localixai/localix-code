@@ -109,6 +109,15 @@ build, not after the first screenshot.
 Look at it yourself before saying it is done. A visible change that was never seen on the
 screen is not finished, and the person should not be the first to see it.
 
+- **From an agent's shell, look in a twin.** That shell may neither record the screen nor drive
+  another app (System Events, assistive tools), and the person's screen is theirs:
+  `scripts/e2e-twin.sh [dark|light]` runs the end-to-end run below in a twin (a macOS virtual
+  machine of localix-twin, whose agent has those permissions from its image), at a Retina
+  1512x982, and brings the pictures back to `target/e2e`. For a state the run has no scene for,
+  use the twin it keeps (`llxcode-e2e`): `twin up llxcode-e2e --wait`, the app and a project in
+  with `twin put` (directories go whole, an app keeps its signature), `twin sh` to start them,
+  `twin screenshot`, `twin click`, `twin key`. The twin has no agent signed in, so a chat in it
+  cannot start one.
 - **Capture the window.** Bring the app to the front (`open -a ~/Applications/"Localix Code.app"`),
   read the window's place from System Events, and `screencapture -x -R x,y,w,h` it to the
   scratch directory. If another app is in front, the capture shows that app: check which process

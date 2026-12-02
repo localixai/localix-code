@@ -1,0 +1,73 @@
+#!/bin/bash
+# The end-to-end run (scripts/e2e.sh) in a twin, a macOS virtual machine, instead of at your
+# Mac: what an agent's shell cannot do (record the screen, drive another app through System
+# Events and assistive tools) the twin's agent may, and your Mac stays yours while it runs.
+#   scripts/e2e-twin.sh [--update] [dark|light]
+# It takes the same arguments as e2e.sh, builds this tree's app unless `E2E_APP` names one,
+# puts it in the twin with the demo project, the Store's index from your app and
+# `agent-desktop` when you have it, runs e2e.sh there at a Retina 1512x982, and brings the
+# pictures back to target/e2e (with `--update`, the README's to assets/ as well).
+# It needs `twin` (localix-twin) on the PATH and its ready image: `TWIN_IMAGE`, `tahoe` unless
+# set (`twin image list`; one is made by `twin image prepare`). The twin, `TWIN` or
+# `llxcode-e2e`, is made once and kept, stopped after each run, so the next one starts in
+# seconds; `twin rm llxcode-e2e` drops it. `TWIN_KEEP=1` leaves it running after the run, to
+# look at what failed there (the run's scratch, its app.log among it, is /private/tmp/llxcode-e2e).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+image=${TWIN_IMAGE:-tahoe}
+name=${TWIN:-llxcode-e2e}
+update=false
+for arg in "$@"; do [ "$arg" != --update ] || update=true; done
+command -v twin >/dev/null || { echo "e2e-twin: twin is not on the PATH (localix-twin)" >&2; exit 2; }
+
+app=${E2E_APP:-$PWD/target/release/bundle/macos/Localix Code.app}
+if [ -z "${E2E_APP:-}" ]; then
+  cargo build --release --quiet
+  scripts/bundle-macos.sh >/dev/null
+fi
+[ -d "$app" ] || { echo "e2e-twin: no app at $app" >&2; exit 2; }
+
+if ! twin show "$name" >/dev/null 2>&1; then
+  twin create "$name" --from "$image" >/dev/null
+fi
+twin up "$name" --wait --timeout 180000 >/dev/null
+[ -n "${TWIN_KEEP:-}" ] || trap 'twin down "$name" >/dev/null 2>&1 || true' EXIT
+if ! twin sh "$name" -- true >/dev/null 2>&1; then
+  echo "e2e-twin: $name does not answer; is $image a ready image? (twin image prepare)" >&2
+  exit 2
+fi
+twin sh "$name" -- 'twin guest display --set 1512x982' >/dev/null
+
+# The tree as e2e.sh reads it: the script, the demo project, and assets/ for --update.
+guest=/Users/twin/llxcode
+twin sh "$name" -- "rm -rf $guest && mkdir -p $guest/scripts $guest/assets $guest/target/e2e" >/dev/null
+twin put "$name" scripts/e2e.sh "$guest/scripts/e2e.sh" >/dev/null
+twin put "$name" scripts/e2e "$guest/scripts/e2e" >/dev/null
+twin put "$name" "$app" "$guest/Localix Code.app" >/dev/null
+for mine in "$HOME/.local/share/llxcode" "$HOME/.local/share/llxterm"; do
+  [ -f "$mine/catalog.sqlite" ] || continue
+  twin sh "$name" -- 'mkdir -p ~/.local/share/llxcode' >/dev/null
+  twin put "$name" "$mine/catalog.sqlite" /Users/twin/.local/share/llxcode/catalog.sqlite >/dev/null
+  [ ! -d "$mine/catalog" ] || twin put "$name" "$mine/catalog" /Users/twin/.local/share/llxcode/catalog >/dev/null
+  break
+done
+if desktop=$(command -v agent-desktop); then
+  twin put "$name" "$(readlink -f "$desktop")" /tmp/agent-desktop >/dev/null
+  twin sh "$name" --sudo -- 'install -m 755 /tmp/agent-desktop /usr/local/bin/agent-desktop' >/dev/null
+fi
+
+status=0
+twin sh "$name" --timeout 1200000 --env "E2E_APP=$guest/Localix Code.app" -- \
+  "cd $guest && bash scripts/e2e.sh $*" || status=$?
+
+mkdir -p target
+rm -rf target/e2e
+twin get "$name" "$guest/target/e2e" target/e2e >/dev/null
+if $update; then
+  twin get "$name" "$guest/assets" target/e2e-assets >/dev/null
+  cp target/e2e-assets/*.png assets/ 2>/dev/null || true
+  rm -rf target/e2e-assets
+fi
+echo "e2e-twin: pictures in target/e2e"
+exit "$status"
