@@ -2,8 +2,8 @@
 //! Each link is one typed connection to localixd (`link.ts`: the SDK's `connect` over the tab's
 //! pipe, ACP v2 and the daemon's extension); `updates.ts` routes what it tells, `asks.ts` holds
 //! the agent's questions, `turns.ts` waits for a turn's end. A prompt is the person's words and the
-//! refs attached to them (`prompt-blocks.js`); what the host tells the page besides localixd's
-//! messages is the context's (`context.js`).
+//! refs attached to them (`prompt-blocks.ts`); what the host tells the page besides localixd's
+//! messages is the context's (`context.ts`).
 import type {
   ClientNotificationHandlers,
   ContentBlock,
@@ -18,13 +18,13 @@ import { createChoose } from './choose'
 import { createContext } from './context'
 import { createDaemon } from './daemon'
 import { errorDetail } from './errors'
-import { errorText, open as openLink, pipe, type Pipe } from './link'
+import { errorText, isBegun, linkFrame, open as openLink, pipe, type Begun, type Pipe } from './link'
 import { optionsOf } from './protocol'
-import { createQueue } from './queue'
+import { createQueue, type Queued } from './queue'
 import { createSessionList } from './session-list'
 import { createSubagents } from './subagents'
 import { createTerminals } from './terminals'
-import { countTokens, createTranscript } from './transcript'
+import { countTokens, createTranscript, type Entry } from './transcript'
 import { createTurns } from './turns'
 import { createUpdates } from './updates'
 
@@ -250,7 +250,7 @@ export function createChat({ send, wire, relink }: Given) {
   // shared daemon retired after an update), which opens the chat that was open.
   // Else it opens on the chat its tab kept (`kept`: the one it showed before a reload or a
   // restart), and only a tab with none begins a new one.
-  async function begun({ folder, version, again, kept }: { folder: string; version?: string; again?: boolean; kept?: string | null }) {
+  async function begun({ folder, version, again, kept }: Begun) {
     const had = again && state.session && !state.unsent ? { session: state.session, title: state.title, kept: false }
       : kept ? { session: kept, title: null, kept: true } : null
     disconnect('the link began again')
@@ -278,32 +278,33 @@ export function createChat({ send, wire, relink }: Given) {
   }
   // One frame from the host, `A(name, data, link)`. The tab numbers its links in the order they
   // began: what an older one says late is dropped. One read's messages come as one `batch`.
-  function frame(name: string, data: any, from?: number) {
+  function frame(name: string, data: unknown, from?: number) {
     if (from !== undefined) {
       if (from < newestLink) return
       newestLink = from
     }
     if (context.frame(name, data)) return
+    const told = linkFrame(data)
     switch (name) {
-      case 'begun': return void begun(data)
+      case 'begun': return void (isBegun(data) && begun(data))
       case 'recv': return line?.receive(data)
       case 'batch':
-        for (const value of data) line?.receive(value)
+        for (const value of Array.isArray(data) ? data : []) line?.receive(value)
         return
       case 'closed':
         return void hostEnded('localixd stopped', () =>
-          status(`localixd stopped${data?.crashed ? ' unexpectedly' : ''}.`, 'Your chats are kept; connect again to go on.',
+          status(`localixd stopped${told.crashed ? ' unexpectedly' : ''}.`, 'Your chats are kept; connect again to go on.',
             { tone: 'warn', icon: 'plug', actions: [retry(connect, 'Reconnect')] }))
       // localixd was nowhere, so the host installs it before this link begins.
       case 'installing':
         return patch({ status: { icon: 'plug', tone: 'calm',
-          words: data?.version ? `Installing localixd ${data.version}…` : 'Installing localixd…' } })
+          words: told.version ? `Installing localixd ${told.version}…` : 'Installing localixd…' } })
       case 'failed':
-        return void hostEnded('localixd did not start', () => data.missing
-          ? status('localixd could not be installed.', data.why, {
-            tone: 'warn', icon: 'plug', command: data.command, actions: [retry(connect)],
+        return void hostEnded('localixd did not start', () => told.missing
+          ? status('localixd could not be installed.', told.why, {
+            tone: 'warn', icon: 'plug', command: told.command, actions: [retry(connect)],
           })
-          : status('localixd did not start.', data.why, { actions: [retry(connect)] }))
+          : status('localixd did not start.', told.why, { actions: [retry(connect)] }))
     }
   }
   return {
@@ -320,8 +321,8 @@ export function createChat({ send, wire, relink }: Given) {
     /** Shows subagent `id`'s own work in place of the chat, or the chat again with null. */
     view: (id: string | null) => patch({ viewing: id && state.subs[id] ? id : null, activity: null }),
     /** Shows chain `id`'s steps in place of the chat (Activity), or the chat again with null. */
-    openActivity: (id: string | null) => patch({ activity: id || null }),
-    enqueue: (text: string, refs: unknown[] = []) => { if (text.trim() || refs.length) queue.add({ text, refs: refs as never[] }) },
+    openActivity: (id: Entry['id'] | null) => patch({ activity: id || null }),
+    enqueue: (text: string, refs: Queued['refs'] = []) => { if (text.trim() || refs.length) queue.add({ text, refs }) },
     unqueue: queue.take,
     resume: queue.resume,
     refreshUsage: () => daemon.usage('refresh'),

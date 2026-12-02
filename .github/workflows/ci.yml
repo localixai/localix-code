@@ -77,7 +77,11 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: bun test src/browser src/editor plugins/claude-code/hooks
-      - name: React WebViews and their generated bundles
+      # The editor's packages first: the WebViews' typecheck checks its page and scripts with them.
+      - name: The editor's packages
+        working-directory: scripts/editor
+        run: bun install --frozen-lockfile
+      - name: React WebViews, the page scripts and their generated bundles
         working-directory: scripts/ui
         run: bun install --frozen-lockfile && bun run typecheck && bun test && bun run build --check
       # Advisories, licences and sources of the dependency tree, as deny.toml says.

@@ -2,7 +2,7 @@
 import React, { type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 export function Glyph({ path, grid = 12, size = grid, className }: {
-  path: string; grid?: number; size?: number; className?: string | undefined
+  path: string | undefined; grid?: number; size?: number; className?: string | undefined
 }) {
   return <svg width={size} height={size} viewBox={`0 0 ${grid} ${grid}`} className={className} aria-hidden="true">
     <path d={path} />

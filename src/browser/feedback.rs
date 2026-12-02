@@ -1,4 +1,4 @@
-//! Visual feedback: what the person commented on in a page (probe/feedback.js), put in words
+//! Visual feedback: what the person commented on in a page (probe/feedback.ts), put in words
 //! for the agent. The capture comes from the page, so it is untrusted: every field is read as
 //! text, bounded, and nothing in it is taken for an instruction (the window's tag says so).
 

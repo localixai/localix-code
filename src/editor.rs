@@ -17,7 +17,7 @@ use vendored::{SCRIPTS, Script};
 
 /// The page's own script, and its SHA-384: the page's policy runs it by that hash.
 const GLUE: &str = include_str!("editor/page.js");
-const GLUE_SHA384: &str = "17FnVcFbAGBSaNgNsKmHhn4UG/448kX2hw7SGjzNnxbWCRKbgHkpn78pGkHpnrYA";
+const GLUE_SHA384: &str = include_str!("editor/page.sha384");
 
 fn vendored(name: &str) -> Option<&'static Script> {
     SCRIPTS.iter().find(|script| script.name == name)

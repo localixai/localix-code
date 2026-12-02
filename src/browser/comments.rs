@@ -1,4 +1,4 @@
-//! The person's comments on the pages (probe/feedback.js), held until they send them: each card
+//! The person's comments on the pages (probe/feedback.ts), held until they send them: each card
 //! the person fills adds one here, and the strip's Send hands the whole batch to whoever listens,
 //! one message per tab.
 

@@ -65,6 +65,8 @@ page in a frame, so a window with many sessions open stays light.
 - **Keep typing while it works.** Return queues the message; a queued one can be edited, removed
   or sent at once.
 - **The project's chats** are under the clock, newest first.
+- **⌘F finds in the conversation**: the window's find row above the chat, "3 of 12", every
+  match lit, Return and ⇧Return to walk them; the count follows an answer as it streams in.
 
 ## In the window
 

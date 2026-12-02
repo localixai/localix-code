@@ -160,7 +160,7 @@ test('the message commits with the keyboard, empties after HEAD moves, and the m
     git.tell('p', state(1))
     const field = one<HTMLTextAreaElement>(body, 'textarea')
     const button = one<HTMLButtonElement>(body, '.git-commit')
-    // One row: the field, and the button at its end. The branch is the band's, right above.
+    // The field, and the button under it. The branch is the band's, right above.
     expect(field.getAttribute('placeholder')).toBe('Message (⌘↩ to commit)')
     expect(button.parentElement).toBe(field.closest('.git-compose'))
     expect(button.disabled).toBe(true)

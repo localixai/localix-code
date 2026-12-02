@@ -2,7 +2,8 @@
 //! work with a band of light sweeping across them (Shimmer); words that rise out of a blur one
 //! after another as they take another's place (BlurWords). All of it CSS, so a long transcript
 //! runs no script per row; Reduce Motion draws each still.
-import React, { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import React, { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import type { CustomStyle } from './style'
 
 /** A row that opens what it holds. With `defer`, what it holds is made on the first opening and
  *  kept until the row has finished closing, so it never empties before it folds away. It starts
@@ -42,7 +43,7 @@ export function Disclosure({ className, summary, children, attention = false, in
 export function Shimmer({ children, duration = 1.8, spread = 18, className }: {
   children?: ReactNode; duration?: number; spread?: number; className?: string | undefined
 }) {
-  const style: CSSProperties & Record<`--${string}`, string> = {
+  const style: CustomStyle = {
     '--lx-shimmer-duration': `${duration}s`,
     '--lx-shimmer-from': `${50 - spread / 2}%`,
     '--lx-shimmer-to': `${50 + spread / 2}%`,
@@ -66,23 +67,3 @@ export function BlurWords({ text, play = true, stagger = 0.05, className }: {
     </Fragment>)}
   </span>
 }
-
-export const motionStyles = `
-.lx-disclosure-body{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;
-  transition:grid-template-rows 180ms var(--soft,var(--ease)),opacity 140ms var(--ease),visibility 0s 180ms}
-.lx-disclosure[data-open]>.lx-disclosure-body{grid-template-rows:1fr;opacity:1;visibility:visible;transition-delay:0s}
-.lx-disclosure-inner{min-height:0;overflow:hidden}
-.lx-shimmer{--lx-shimmer-base:var(--ink-2);--lx-shimmer-shine:var(--fg);display:inline-block;
-  background-image:linear-gradient(90deg,var(--lx-shimmer-base) 0%,var(--lx-shimmer-base) var(--lx-shimmer-from,41%),
-    var(--lx-shimmer-shine) 50%,var(--lx-shimmer-base) var(--lx-shimmer-to,59%),var(--lx-shimmer-base) 100%);
-  background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
-  animation:lx-shine var(--lx-shimmer-duration,1.8s) linear infinite}
-@keyframes lx-shine{from{background-position:100% 0}to{background-position:-50% 0}}
-.lx-blur-word{display:inline-block;will-change:transform,filter;animation:lx-blur-in .45s cubic-bezier(.22,1,.36,1) both}
-@keyframes lx-blur-in{from{opacity:0;transform:translateY(.3em);filter:blur(4px)}}
-@media (prefers-reduced-motion:reduce){
-  .lx-disclosure-body{transition:none}
-  .lx-shimmer{animation:none;background:none;color:var(--ink-2)}
-  .lx-blur-word{animation:none}
-}
-`

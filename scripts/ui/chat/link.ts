@@ -16,6 +16,44 @@ import {
 } from '@localix-ai/localixd-sdk'
 import { errorDetail } from './errors'
 
+/** The host's word that a link began: the session's folder, localixd's version, whether it is
+ *  the same chat's link again, and the chat the tab kept. */
+export interface Begun {
+  readonly folder: string
+  readonly version?: string
+  readonly again?: boolean
+  readonly kept?: string | null
+}
+
+/** What a frame of the host about the link may hold, each field checked before it is read. */
+interface Told {
+  readonly folder?: unknown
+  readonly crashed?: unknown
+  readonly version?: unknown
+  readonly missing?: unknown
+  readonly why?: unknown
+  readonly command?: unknown
+}
+const toldOf = (value: unknown): Told => (typeof value === 'object' && value !== null ? value : {})
+const wordsOf = (value: unknown): string => (typeof value === 'string' ? value : '')
+
+// The host's frames are its own shapes: one that names its folder is a link that began.
+export const isBegun = (value: unknown): value is Begun => typeof toldOf(value).folder === 'string'
+
+/** What the host's frames about localixd say (`closed`, `installing`, `failed`): whether it
+ *  crashed, the version being installed, whether it could not be installed, why, and the command
+ *  that installs it by hand. */
+export function linkFrame(data: unknown) {
+  const told = toldOf(data)
+  return {
+    crashed: Boolean(told.crashed),
+    version: wordsOf(told.version),
+    missing: Boolean(told.missing),
+    why: wordsOf(told.why),
+    command: typeof told.command === 'string' ? told.command : undefined,
+  }
+}
+
 /** The pipe of one link as a transport, and the host's frames handed to it. */
 export interface Pipe {
   readonly transport: Transport

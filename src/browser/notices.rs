@@ -1,4 +1,4 @@
-//! What pages tell besides their content (probe/told.js): a native dialog and how it was
+//! What pages tell besides their content (probe/told.ts): a native dialog and how it was
 //! answered, words announced in a live region after an action, a field that did not keep what was
 //! typed. They come with the probe's replies; the call that waited for a reply files them under
 //! its tab, numbered across the tabs, so a call reads what came since it began whichever document

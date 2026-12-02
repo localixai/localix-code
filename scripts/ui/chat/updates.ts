@@ -13,7 +13,7 @@ import {
   type SessionUpdate,
   type UsageUpdate,
 } from '@localix-ai/localixd-sdk'
-import { keepState } from './background'
+import { keepState, type States } from './background'
 import { optionsOf, type Option } from './protocol'
 import type { Subagents } from './subagents'
 import type { Terminals } from './terminals'
@@ -24,12 +24,12 @@ import type { createTurns } from './turns'
 interface Chat {
   readonly session: string | null
   readonly busy: boolean
-  readonly states: Readonly<Record<string, unknown>>
+  readonly states: States
 }
 
 /** What it changes in the chat. */
 interface Change {
-  states?: Record<string, unknown>
+  states?: States
   options?: Option[]
   context?: UsageUpdate
   commands?: readonly AvailableCommand[]

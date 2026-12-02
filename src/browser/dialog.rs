@@ -2,7 +2,7 @@
 //! mark that draws itself, a title, a sentence, a list worth reading first (what is new, what an
 //! install does), what it needs typed, and two buttons, or three for a question that offers a
 //! second act beside the one it asks about.
-//! The strip's page draws it over the whole window (dialog.js, dialog.css); the dialogs up wait
+//! The strip's page draws it over the whole window (shells/dialog.tsx, dialog.css); the dialogs up wait
 //! here in the order they were asked, one shown at a time, each with whoever waits for its answer.
 
 use std::collections::VecDeque;
@@ -30,7 +30,7 @@ pub(super) struct Dialog {
     /// What it is about: asked again while it waits, it is not shown twice.
     #[serde(skip)]
     pub(super) id: String,
-    /// The picture in its mark (dialog.js `DLG_MARKS`).
+    /// The picture in its mark (`marks` in scripts/ui/shells/dialog.tsx).
     pub(super) mark: &'static str,
     /// What the mark is about: `accent`, `danger` (it cannot be undone) or `neutral`.
     pub(super) tone: &'static str,

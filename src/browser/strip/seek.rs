@@ -25,7 +25,7 @@ pub(in crate::browser) enum Seeking {
 }
 
 impl Seeking {
-    /// The step as the page's find takes it (probe/find.js).
+    /// The step as the page's find takes it (probe/find.ts).
     pub(in crate::browser) fn word(self) -> &'static str {
         match self {
             Self::Type => "type",

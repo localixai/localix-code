@@ -1,4 +1,4 @@
-//! Find in a web page (find.js), in the probe's stand-in page: what the toolbar's find row asks
+//! Find in a web page (find.ts), in the probe's stand-in page: what the toolbar's find row asks
 //! of the page shown (`find`, from `Deck::seek`), the count it says back sealed, the matches lit
 //! by highlights over ranges and never by changing the page, the one shown scrolled to.
 

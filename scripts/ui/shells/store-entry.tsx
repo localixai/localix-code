@@ -1,5 +1,6 @@
 //! The Store's keyed listings; the WebView adapter still owns native search and pagination.
-import React, { memo, type CSSProperties } from 'react'
+import React, { memo } from 'react'
+import type { CustomStyle } from '../shared/style'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 
@@ -42,6 +43,9 @@ declare global {
 
 const labels: Record<What, string> = { plugin: 'Plugin', skill: 'Skill', server: 'MCP Server' }
 
+// A listing's tile takes its colour from its name; the sheet reads it as `--hue`.
+const tint = (hue: number): CustomStyle => ({ '--hue': String(hue) })
+
 function Mark({ d }: { d: string }) {
   return <svg viewBox="0 0 16 16" aria-hidden="true"><path d={d} /></svg>
 }
@@ -59,7 +63,7 @@ const Card = memo(function Card({ listing, mixed, selected, initials, hue }: {
   const { id, title, author, what, category, trust, summary, name } = listing
   const meta = [author, mixed && labels[what], category, trust === 2 && 'Community'].filter(Boolean).join(' · ')
   return <div className="card" role="option" aria-selected={selected} data-id={id}>
-    <span className="tile" aria-hidden="true" style={{ '--hue': hue(`${what}/${id}`) } as CSSProperties}>{initials(title)}</span>
+    <span className="tile" aria-hidden="true" style={tint(hue(`${what}/${id}`))}>{initials(title)}</span>
     <div className="w tw:min-w-0">
       <div className="name"><span>{title}</span>
         {trust >= 3 && <span className="sure" title="Kept by its vendor" role="img" aria-label="Official">

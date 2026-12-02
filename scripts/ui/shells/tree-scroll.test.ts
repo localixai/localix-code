@@ -10,7 +10,7 @@ interface Dir { p: string; d: string[]; f: [string, string][] }
 /** A tree as the window tells it (tree.rs): whole, or what changed, and the entry to pick. */
 interface Told { k: string; root: string; name: string; whole?: boolean; open: string[]; dirs: Dir[]; pick?: string }
 
-/** What the side's tree script (src/browser/tree.js) puts on its window. */
+/** What the side's tree scripts (src/browser/tree.js and its parts) put on its window. */
 interface TreePage {
   FO(shown: boolean): void
   TR(told: Told | null): void
@@ -29,10 +29,13 @@ async function side() {
   window.ipc = { postMessage: (text) => posted.push(text) }
   window.mountGit = () => ({ project() {}, tell() {}, visible() {}, repaint() {} })
   window.mountSidebarViews = () => () => {}
-  const helpers = 'const SVG = "http://www.w3.org/2000/svg";' +
-    'const emptied = (words) => Object.assign(document.createElement("div"), { className: "empty", textContent: words });' +
-    'const glyph = () => document.createElementNS(SVG, "svg");'
-  window.eval(helpers + await source('browser/tree.js'))
+  // Only what the strip's own script defines: the SVG namespace is the kit's, as on the page.
+  const helpers = 'const emptied = (words) => Object.assign(document.createElement("div"), { className: "empty", textContent: words });' +
+    'const glyph = () => document.createElementNS("http://www.w3.org/2000/svg", "svg");'
+  // The pages' kit after the strip's own helpers, as the strip has it: its strict directive is a
+  // plain statement there, and the tree runs as it does on the page.
+  const scripts = ['page/kit.js', 'browser/tree.js', 'browser/tree_rows.js', 'browser/tree_keys.js', 'browser/tree_carry.js']
+  window.eval(helpers + (await Promise.all(scripts.map(source))).join('\n'))
   return { window, document, box: one(document, '#ft'), close }
 }
 

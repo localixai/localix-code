@@ -96,7 +96,7 @@ normal tests in CI.
   probe script injected in each page for observing and acting (`probe/`: its start, which keeps the
   builtins it uses as they were at install and answers only the app's calls, the snapshot, the page's own
   requests, what the page tells, frames, the outline, refs found again, actions, typing, keys, comments,
-  find, evaluate), the strip, comments, screenshots. Find in a page (`probe/find.js`, `deck_find.rs`)
+  find, evaluate), the strip, comments, screenshots. Find in a page (`probe/find.ts`, `deck_find.rs`)
   is the browser toolbar's row: the toolbar says each step (`Seek`), the probe lights the matches as
   highlights over ranges, never changing the page's DOM, and says back, sealed, what it found for the
   tab the window named (`Found`); the window keeps each page tab's query and count while its row is
@@ -431,7 +431,7 @@ normal tests in CI.
   agents' files. An install, a source added and a source removed are asked in the window's
   own dialog (`kind::Tab::ask`, `asking.rs`) and done only on the person's yes, an agent's
   install among them. A new source or a new agent is one file behind its port.
-- **`page.rs`, `page/kit.js`** are what the app's own pages share, whatever draws them: the
+- **`page.rs`, `page/kit.ts`** are what the app's own pages share, whatever draws them: the
   script each page runs before its own (what it posts to the app, how it builds an element
   and a line glyph, the system's menu and the pick handed back), joined to the page's script
   so the two run under one hash, and how a title and data are put into a page so that neither
@@ -489,7 +489,7 @@ normal tests in CI.
   announces in its window (a question, an update that is ready). It holds what a dialog says (two
   buttons, or three for a question that offers a second act, answered as one of `Answer`'s
   three) and the dialogs up, one shown at a time; the strip's page draws it over the whole window
-  (`dialog.js`, `dialog.css`), and `host_dialog.rs` asks, announces and carries the answer back.
+  (`scripts/ui/shells/dialog.tsx`, `dialog.css`), and `host_dialog.rs` asks, announces and carries the answer back.
   A new dialog is a `Dialog` asked there, never a page's own markup. With the window away a
   question is the system's alert (`appkit/sheet.rs`).
 - **`reach.rs`, `reach/`** are how what runs in the app's terminals reaches the app, through

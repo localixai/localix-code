@@ -211,6 +211,13 @@ pub trait Kind: Send + Sync {
     /// What the desk tells its tab of the session it is the companion of, as it changes.
     fn told(&self, _tab: &Arc<dyn Tab>, _told: &Told<'_>) {}
 
+    /// Its page finds in itself: the window's Find, Find Next and Find Previous are its, and it
+    /// shows the window's find row (`page::FIND_ROW`, `page::bundled_finding`) above what it
+    /// shows and finds there.
+    fn finds(&self) -> bool {
+        false
+    }
+
     /// Its tabs compare a file of the project with Git: the side's Git view opens one for a
     /// path it picks. At most one kind does.
     fn compares(&self) -> bool {

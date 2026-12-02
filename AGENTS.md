@@ -68,14 +68,14 @@ build, not after the first screenshot.
 
 - **Reuse before drawing.** Look for the primitive first: the tokens, `.btn` and the text field
   (`.field`) in `frame.css`, the icon button, the dialog (`dialog.rs`, `dialog.css`,
-  `dialog.js`), the offer row, a menu's row. A page never defines its own copy of a shared
-  control.
+  `scripts/ui/shells/dialog.tsx`), the offer row, a menu's row. A page never defines its own
+  copy of a shared control.
 - **A page never draws a dialog, a sheet, a veil or a menu of its own.** A tab's kind asks the
   person through `kind::Tab::ask` (a title, a sentence, points, fields to type into), which is
   the window's one dialog; a menu is the system's (`m` and its entries, as the board's page
   asks). If the primitive lacks what the question needs, extend the primitive for every
   caller; do not build beside it.
-- **A page's script starts from the pages' kit** (`src/page/kit.js`: `post`, `act`, `el`,
+- **A page's script starts from the pages' kit** (`src/page/kit.ts`: `post`, `act`, `el`,
   `svgPath`, `systemMenu`, `menuUnder`, `chosen`) and its module from `page.rs` (`escaped`,
   `json`, the hash check `digest`). A helper two pages need goes into the kit; neither page
   keeps a copy.

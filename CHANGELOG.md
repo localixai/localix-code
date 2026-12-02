@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- ⌘F finds in the chat: the window's find row opens above it, every match in the conversation
+  is lit and counted ("3 of 12"), Return and ⇧Return walk them, and the count follows an answer
+  as it streams in. ⌘G and ⇧⌘G work there as over a terminal or a page.
+- In the Git view, the commit message takes the side's whole width and the Commit button sits
+  under it, one line each, instead of side by side with the field's words wrapping.
 - The file a tab shows is picked in the Files view as the tab comes into view: the folders above
   it open (and stay open, as if you had opened them) and the tree scrolls to its row. A folder
   you shut stays shut until a file in it is shown again.

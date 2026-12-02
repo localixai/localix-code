@@ -4,23 +4,35 @@ use super::*;
 
 #[test]
 fn a_live_terminal_finds_in_its_page_and_a_page_through_the_toolbar() {
-    let live = Some((Held::Live, "term"));
+    let live = Some((Held::Live, "term", false));
     assert_eq!(finder(Shown::Term(2), live, false), Some(Finder::Panel(2)));
     assert_eq!(finder(Shown::Web, None, true), Some(Finder::Page));
+}
+
+#[test]
+fn a_page_that_finds_in_itself_takes_the_window_s_find() {
+    // The chat: its own find row, over what it shows; closed or out of the window, nothing.
+    let chat = |held| Some((held, "chat", true));
+    assert_eq!(
+        finder(Shown::Term(9), chat(Held::Live), false),
+        Some(Finder::Own(9))
+    );
+    assert_eq!(finder(Shown::Term(9), chat(Held::Hidden), true), None);
+    assert_eq!(finder(Shown::Term(9), chat(Held::Ended), true), None);
 }
 
 #[test]
 fn nothing_else_finds() {
     // A board or Settings (their own kinds), a terminal closed or ended, one not in the window,
     // a page with no toolbar over it (a headless window's), no tab at all.
-    let board = Some((Held::Live, "board"));
+    let board = Some((Held::Live, "board", false));
     assert_eq!(finder(Shown::Term(1 << 24), board, true), None);
     assert_eq!(
-        finder(Shown::Term(2), Some((Held::Ended, "term")), true),
+        finder(Shown::Term(2), Some((Held::Ended, "term", false)), true),
         None
     );
     assert_eq!(
-        finder(Shown::Term(2), Some((Held::Hidden, "term")), true),
+        finder(Shown::Term(2), Some((Held::Hidden, "term", false)), true),
         None
     );
     assert_eq!(finder(Shown::Term(2), None, true), None);

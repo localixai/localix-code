@@ -1,6 +1,6 @@
 //! A page for the probe's checks, with no browser: a realm of its own (a page may change its
 //! prototypes without touching the test's), the few DOM classes the probe keeps and calls, and the
-//! probe installed first, as WebKit installs it, from the files host.rs concatenates.
+//! probe installed first, as WebKit installs it, from the script host.rs embeds.
 
 import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
@@ -71,7 +71,7 @@ class Element extends Node {
   getClientRects() { return this._hidden ? [] : [this.getBoundingClientRect()] }
   scrollIntoView(how) { push(scrolled, [this, how]) }
 }
-// Text, and what find (find.js) reads it with: a walker over the text under a root, ranges
+// Text, and what find (find.ts) reads it with: a walker over the text under a root, ranges
 // in document order, the highlights it paints and the sheet it adopts.
 class CharacterData extends Node {
   constructor(data) { super(); this._data = String(data) }

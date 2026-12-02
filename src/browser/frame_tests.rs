@@ -214,8 +214,8 @@ fn sheets() -> [(&'static str, &'static str); 8] {
         ("dialog.css", include_str!("dialog.css")),
         ("settings.html", styles(include_str!("settings.html"))),
         (
-            "scripts/ui/board/style.js",
-            include_str!("../../scripts/ui/board/style.js"),
+            "scripts/ui/board/style.css",
+            include_str!("../../scripts/ui/board/style.css"),
         ),
         (
             "catalog/page.html",

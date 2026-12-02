@@ -10,19 +10,17 @@ mod scale {
     /// The sizes of the scale, in points (the line each takes is in the table of docs/ui.md).
     const SIZES: [u32; 6] = [10, 11, 12, 13, 15, 22];
 
-    const PAGES: [&str; 11] = [
+    const PAGES: [&str; 9] = [
         "src/page/diff-lines.css",
         "src/browser/frame.css",
         "src/browser/tree.css",
         "src/browser/strip.html",
         "src/browser/settings.html",
         "src/git_diff/page.css",
-        "scripts/ui/board/style.js",
-        "scripts/ui/shared/toast.tsx",
-        "scripts/ui/shared/step-flow.tsx",
-        // The chat's styles are strings in modules of their own, one per part.
-        "scripts/ui/chat/style/*.js",
-        "scripts/ui/chat/style/*.jsx",
+        "scripts/ui/board/style.css",
+        // The React pages' shared parts and the chat keep a sheet per part.
+        "scripts/ui/shared/*.css",
+        "scripts/ui/chat/style/*.css",
     ];
 
     /// Each page named, a folder's pattern (`dir/*.ext`) standing for every file it holds of that

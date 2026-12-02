@@ -15,14 +15,16 @@ fn the_page_runs_its_one_script_by_its_hash_and_its_title_is_text() {
     assert!(page.contains("<title>desk · store · &lt;b&gt;shop&lt;/b&gt;</title>"));
     assert!(!page.contains("{{"), "every place is filled");
     assert!(!SCRIPT.to_ascii_lowercase().contains("</script"));
-    assert!(
-        !include_str!("page.js").contains("innerHTML"),
-        "what a listing says is set as text"
-    );
-    assert!(
-        !include_str!("page.js").contains("href"),
-        "an address is opened by the app, never by the page"
-    );
+    for script in [include_str!("page.js"), include_str!("page_one.js")] {
+        assert!(
+            !script.contains("innerHTML"),
+            "what a listing says is set as text"
+        );
+        assert!(
+            !script.contains("href"),
+            "an address is opened by the app, never by the page"
+        );
+    }
 }
 
 #[test]

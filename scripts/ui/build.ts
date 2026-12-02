@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { bundles, emitted } from './scripts'
 import { shells } from './shells/build'
 
 const here = import.meta.dir
@@ -14,14 +15,25 @@ const notice = async (name: string) => {
 }
 const react = await Promise.all(['react', 'react-dom', 'scheduler'].map(notice))
 const flowdown = await notice('@localix-ai/flowdown')
-const kit = await read(join(source, 'page/kit.js'))
-const across = await read(join(source, 'page/across.js'))
+// The page scripts written in TypeScript, emitted or bundled before anything else: the pages'
+// digests are taken over them, so each is read from what was emitted, not from what the tree
+// held before.
+const scripts = new Map([...emitted(), ...await bundles()])
+/** A page script of the app's sources (`src/`), as the build leaves it. */
+const script = (path: string) => scripts.get(`src/${path}`) ?? read(join(source, path))
+const kit = await script('page/kit.js')
+const across = await script('page/across.js')
+const find = await script('page/find.js')
 
 async function emit(path: string, contents: string) {
   if (process.argv.includes('--check')) {
     if (await read(path) !== contents) throw new Error(`${path} is stale: run bun run build`)
   } else await Bun.write(path, contents)
 }
+for (const [path, text] of scripts) await emit(join(here, '../..', path), text)
+// The editor's page runs its script by the hash written beside it (editor.rs).
+const editor = scripts.get('src/editor/page.js')
+if (editor) await emit(join(source, 'editor/page.sha384'), createHash('sha384').update(editor).digest('base64'))
 
 async function bundle(entry: string, notices: readonly string[]) {
   const bundle = await Bun.build({
@@ -64,16 +76,16 @@ if (!only || only === 'shells') {
     bundle('shells/store-entry.tsx', react),
     bundle('shells/git-diff-entry.tsx', react).then((script) => script + kit),
   ])
-  await shells(source, emit, { settings, strip })
+  await shells(source, emit, { settings, strip }, script)
   await emit(join(source, 'catalog/store.bundle.js'), store)
   await emit(join(source, 'git_diff/diff.bundle.js'), diff)
   await emit(join(source, 'git_diff/diff.sha384'), createHash('sha384').update(diff).digest('base64'))
-  const catalog = await read(join(source, 'catalog/page.js'))
+  const catalog = await script('catalog/page.js') + await script('catalog/page_one.js')
   await emit(join(source, 'catalog/store.sha384'),
     createHash('sha384').update(kit + across + store + catalog).digest('base64'))
 }
 if (!only || only === 'chat') {
-  await panel('chat', 'acp', kit + across, [...react, flowdown])
+  await panel('chat', 'acp', kit + across + find, [...react, flowdown])
   await emit(join(source, 'acp/flowdown.css'), await read(require.resolve('@localix-ai/flowdown/styles.css')))
 }
 if (!only || only === 'board') await panel('board', 'board', kit, react)

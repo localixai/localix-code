@@ -1,5 +1,5 @@
-//! The Git view's message field and its one push button on one row (the button at the field's
-//! end, level with its last line as it grows), and the block that says an operation failed.
+//! The Git view's message field and its one push button under it, both the side's whole width
+//! (the field grows with what is written), and the block that says an operation failed.
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { Glyph } from './git-glyphs'
 import { trackedChanges, type Failure, type State } from './git-model'

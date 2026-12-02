@@ -44,25 +44,12 @@ mod web;
 mod window;
 pub use events::host;
 
-/// One script from thirteen files: its start (the secrets, the builtins it keeps, its messages),
-/// snapshot, the page's requests, what the page tells (dialogs, announcements, refused fields),
-/// same-origin frames, the outline, refs found again after a render, actions, typing, keys, the
-/// person's comments, find in the page, then evaluate and the IPC entry point.
-pub(super) const PROBE: &str = concat!(
-    include_str!("probe/start.js"),
-    include_str!("probe/snapshot.js"),
-    include_str!("probe/network.js"),
-    include_str!("probe/told.js"),
-    include_str!("probe/frames.js"),
-    include_str!("probe/outline.js"),
-    include_str!("probe/refind.js"),
-    include_str!("probe/act.js"),
-    include_str!("probe/typing.js"),
-    include_str!("probe/keys.js"),
-    include_str!("probe/feedback.js"),
-    include_str!("probe/find.js"),
-    include_str!("probe/evaluate.js"),
-);
+/// The probe, one script bundled from its modules in `probe/` by `scripts/ui/build.ts`: its start
+/// (the secrets, the builtins it keeps, its messages), what changed in the document, the page's
+/// requests, what the page tells (dialogs, announcements, refused fields), same-origin frames, the
+/// snapshot and its outline, refs found again, actions, typing, keys, the person's comments, find
+/// in the page, then evaluate and the IPC entry point.
+pub(super) const PROBE: &str = include_str!("probe/probe.js");
 
 /// How the window is opened.
 #[derive(Debug, Clone)]

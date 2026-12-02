@@ -21,9 +21,10 @@ fn data_holds_no_line_end_a_script_may_not() {
 #[test]
 fn no_page_defines_again_what_the_kit_gives_it() {
     let pages = [
-        ("board", include_str!("../scripts/ui/board/entry.jsx")),
-        ("chat", include_str!("../scripts/ui/chat/entry.jsx")),
+        ("board", include_str!("../scripts/ui/board/entry.tsx")),
+        ("chat", include_str!("../scripts/ui/chat/entry.tsx")),
         ("catalog", include_str!("catalog/page.js")),
+        ("catalog", include_str!("catalog/page_one.js")),
     ];
     for given in [
         "const post =",
@@ -47,8 +48,9 @@ fn a_row_that_scrolls_sideways_is_written_once() {
     let pages = [
         ("strip", include_str!("browser/strip.html")),
         ("catalog", include_str!("catalog/page.js")),
-        ("board", include_str!("../scripts/ui/board/entry.jsx")),
-        ("chat", include_str!("../scripts/ui/chat/entry.jsx")),
+        ("catalog", include_str!("catalog/page_one.js")),
+        ("board", include_str!("../scripts/ui/board/entry.tsx")),
+        ("chat", include_str!("../scripts/ui/chat/entry.tsx")),
     ];
     for given in [
         "function across(",

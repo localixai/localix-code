@@ -22,7 +22,10 @@ const pages: readonly (readonly [string, () => React.JSX.Element, string])[] = [
 /** The script between a page's `<script>` and `</script>`. */
 const scriptOf = (page: string): string => page.split('<script>')[1]?.split('</script>')[0] ?? ''
 
-export async function shells(source: string, emit: Emit, { settings, strip }: { settings: string; strip: string }) {
+export async function shells(
+  source: string, emit: Emit, { settings, strip }: { settings: string; strip: string },
+  pageScript: (path: string) => Promise<string> | string,
+) {
   for (const [name, Component, path] of pages) {
     const template = await Bun.file(join(import.meta.dir, `${name}.template.html`)).text()
     const markup = renderToStaticMarkup(<Component />).replace('<template id="find-row"></template>', '<!--FIND_ROW-->')
@@ -33,11 +36,12 @@ export async function shells(source: string, emit: Emit, { settings, strip }: { 
       await emit(join(source, 'browser/strip.bundle.js'), strip)
       const helpers: readonly (readonly [string, string])[] = [
         ['RESIZE_HANDLES', 'browser/resize.js'], ['ACROSS_JS', 'page/across.js'],
-        ['DIALOG_JS', 'browser/dialog.js'], ['TREE_JS', 'browser/tree.js'],
+        ['TREE_JS', 'browser/tree.js'], ['TREE_ROWS_JS', 'browser/tree_rows.js'],
+        ['TREE_KEYS_JS', 'browser/tree_keys.js'], ['TREE_CARRY_JS', 'browser/tree_carry.js'],
         ['FIND_ROW_JS', 'page/find.js'], ['PAGE_FIND_JS', 'browser/page_find.js'],
       ]
       for (const [token, file] of helpers) {
-        const helper = await Bun.file(join(source, file)).text()
+        const helper = await pageScript(file)
         script = script.replace(`/*${token}*/`, () => helper)
       }
       await emit(join(source, 'browser/strip.sha384'), createHash('sha384').update(script).digest('base64'))

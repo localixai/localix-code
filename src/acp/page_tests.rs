@@ -18,9 +18,19 @@ fn the_script_runs_by_its_hash() {
     let page = page("desk · agent · <x>");
     assert!(page.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'")));
     assert!(!page.contains("<x>"));
-    assert!(page.contains("<body><div id=\"chat\"></div><script>"));
+    assert!(page.contains("<div id=\"chat\"></div><script>"));
     assert!(!SCRIPT.to_ascii_lowercase().contains("</script"));
     assert!(!SCRIPT.contains("<!--"));
+}
+
+#[test]
+fn the_chat_finds_with_the_window_s_one_find_row() {
+    // Its row is the one every page that finds shows, above the chat, and its words and keys
+    // come with the script: what the window's Find calls (`findText`) is there.
+    let page = page("chat");
+    let row = page.find(crate::page::FIND_ROW).expect("the find row");
+    assert!(row < page.find("<div id=\"chat\">").expect("the root"));
+    assert!(SCRIPT.contains("function findText(") && SCRIPT.contains("function findRow("));
 }
 
 #[test]

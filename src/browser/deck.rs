@@ -150,7 +150,7 @@ pub(super) struct Deck {
     typing: bool,
     /// What the offer bar under the strip shows now (offer.rs), if anything.
     offer: std::sync::Mutex<Option<super::offer::Bar>>,
-    /// The person comments on the pages (probe/feedback.js): a click picks, it does not press.
+    /// The person comments on the pages (probe/feedback.ts): a click picks, it does not press.
     commenting: bool,
     /// How many batches of comments were sent: a page drops the marks of earlier ones.
     sent: u32,

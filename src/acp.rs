@@ -282,6 +282,11 @@ impl Kind for Agents {
         true
     }
 
+    fn finds(&self) -> bool {
+        // A conversation is read: the window's Find searches its words (`page::bundled_finding`).
+        true
+    }
+
     fn told(&self, tab: &Arc<dyn Tab>, told: &Told<'_>) {
         let frame = match told {
             Told::Editor(editor) => page::told("editor", &editor.to_string()),

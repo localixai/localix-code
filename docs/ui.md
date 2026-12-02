@@ -764,6 +764,12 @@ The tokens (`frame.css`) set the timings; a component never picks its own durati
   The row is one markup (`page/find.html`), one look (`.finds` in `frame.css`) and one script of
   words and keys (`page/find.js`) for both, so they never differ. Each tab keeps its row and
   query; a new document of the tab is searched again as it finishes loading, nothing scrolled.
+- **The chat finds in its own page**: the same row (`page::bundled_finding`), above the chat
+  with its hairline under it, its field giving up width first in a narrow chat. What is
+  searched is the conversation's words as they read, a match running across bold, code or a
+  link, never the composer or what is hidden; the matches are highlights over its text, so the
+  chat's tree is never changed. The count follows an answer as it streams in (once a frame at
+  most, the match shown kept, nothing scrolled), and Esc gives the keys back to where they were.
 - **Every match is lit** in the accent over the terminal's ground at 25% (as `--acc-2`), the one
   shown at 60% (as `--acc-4`) with the accent as its edge; in an inactive window the accent's
   grey. A page's matches are the same two steps of the accent over its own colours, drawn as

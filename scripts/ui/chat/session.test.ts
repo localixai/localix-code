@@ -1,5 +1,6 @@
 //! The chat's visible state follows the daemon, including reconnect and streamed turns.
 import { expect, test } from 'bun:test'
+import type { FileRef } from './prompt-blocks'
 import { createChat } from './session'
 import { hello, idle, said, used } from './test-acp'
 import { sure } from '../test-page'
@@ -38,7 +39,7 @@ function harness() {
 test('a turn keeps keyed transcript entries and sends attached files only once', async () => {
   const { sent, chat, start, update, finish } = harness()
   await start()
-  const file = { kind: 'file', path: '/project/read#me.md', lines: null }
+  const file: FileRef = { kind: 'file', path: '/project/read#me.md', lines: null }
   chat.attach([file, { ...file }])
   const turn = chat.prompt({ text: 'Read @unknown', refs: chat.take() })
   expect(sent.at(-1).params.prompt).toEqual([
@@ -142,7 +143,7 @@ test('messages queued while the agent works go one per turn; Stop pauses them an
   expect(prompts()).toEqual(['one', 'two', 'three'])
   expect(chat.snapshot()).toMatchObject({ queue: [], paused: false })
   chat.enqueue('four')
-  chat.sendNow((sure(chat.snapshot().queue[0], 'the message queued') as { id: string }).id)
+  chat.sendNow(sure(chat.snapshot().queue[0], 'the message queued').id)
   expect(sent.at(-1).method).toBe('session/cancel')
   await finish('cancelled')
   await settle()

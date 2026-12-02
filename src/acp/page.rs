@@ -10,13 +10,14 @@ use serde_json::{Value, json};
 pub(super) const SCRIPT: &str = concat!(
     include_str!("../page/kit.js"),
     include_str!("../page/across.js"),
+    include_str!("../page/find.js"),
     include_str!("chat.bundle.js")
 );
 pub(super) const SCRIPT_SHA384: &str = include_str!("chat.sha384");
 
-/// The page, titled `title`.
+/// The page, titled `title`, with the window's find row above the chat (`page::FIND_ROW`).
 pub(super) fn page(title: &str) -> String {
-    crate::page::bundled_with_pictures(
+    crate::page::bundled_finding(
         "chat",
         title,
         concat!(

@@ -6,9 +6,9 @@
 
 use serde_json::Value;
 
-/// The find row's markup, one for every page that finds (the terminal's, the browser toolbar's):
-/// its look is `.finds` in frame.css, its words and keys `page/find.js`, which such a page joins
-/// to its script.
+/// The find row's markup, one for every page that finds (the terminal's, the browser toolbar's,
+/// the chat's): its look is `.finds` in frame.css, its words and keys `page/find.js`, which such
+/// a page joins to its script.
 pub const FIND_ROW: &str = include_str!("page/find.html");
 
 /// `text` with what would be markup spelled out: a title, a name, a line of a page.
@@ -27,7 +27,7 @@ pub fn bundled(
     script: &str,
     sha384: &str,
 ) -> String {
-    bundled_with(root, title, styles, script, sha384, "")
+    bundled_with(root, title, styles, script, sha384, "", "")
 }
 
 /// A bundle that may also draw pictures it holds as data (`img-src data:`), such as a tool's
@@ -39,7 +39,27 @@ pub fn bundled_with_pictures(
     script: &str,
     sha384: &str,
 ) -> String {
-    bundled_with(root, title, styles, script, sha384, "img-src data:; ")
+    bundled_with(root, title, styles, script, sha384, "img-src data:; ", "")
+}
+
+/// A bundle with pictures (`bundled_with_pictures`) that finds in itself: the find row
+/// (`FIND_ROW`) comes before its root, and its script joins `page/find.js`.
+pub fn bundled_finding(
+    root: &'static str,
+    title: &str,
+    styles: &str,
+    script: &str,
+    sha384: &str,
+) -> String {
+    bundled_with(
+        root,
+        title,
+        styles,
+        script,
+        sha384,
+        "img-src data:; ",
+        FIND_ROW,
+    )
 }
 
 fn bundled_with(
@@ -49,6 +69,7 @@ fn bundled_with(
     script: &str,
     sha384: &str,
     more: &str,
+    before: &str,
 ) -> String {
     let title = escaped(title);
     format!(
@@ -56,7 +77,7 @@ fn bundled_with(
          <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; {more}\
          style-src 'unsafe-inline'; script-src 'sha384-{sha384}'\">\
          <title>{title}</title><style>{styles}</style></head>\
-         <body><div id=\"{root}\"></div><script>{script}</script></body></html>"
+         <body>{before}<div id=\"{root}\"></div><script>{script}</script></body></html>"
     )
 }
 

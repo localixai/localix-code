@@ -85,44 +85,62 @@ var Mr=/[\p{L}\p{N}_]+|\s+|[^\p{L}\p{N}_\s]/gu,Dr=160000,Ur=0.25,Dy=(l)=>l.match
 var Br={down:"m4.5 6.5 3.5 3.5 3.5-3.5",branch:"M5 3v10M5 10.5c0-2.5 6-1.5 6-4M11 3.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z",pull:"M8 3v9M4.5 8.5 8 12l3.5-3.5",push:"M8 13V4M4.5 7.5 8 4l3.5 3.5",sync:"M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10",publish:"M5 11.5H4.3a2.8 2.8 0 0 1-.3-5.6a4 4 0 0 1 7.8-.4a2.6 2.6 0 0 1 .2 6H11M8 13.5V8M6 10l2-2 2 2",more:"M3.5 8h.01M8 8h.01M12.5 8h.01",folder:"M2.5 4.6c0-.6.5-1.1 1.1-1.1h2.8l1.5 1.5h4.5c.6 0 1.1.5 1.1 1.1v5.8c0 .6-.5 1.1-1.1 1.1H3.6c-.6 0-1.1-.5-1.1-1.1z",plus:"M8 3.5v9M3.5 8h9",minus:"M3.5 8h9",discard:"M5.5 4 3 6.5 5.5 9M3 6.5h6.5a3.5 3.5 0 0 1 0 7H7",open:"M4.5 2.5h4.6l2.9 2.9v7c0 .6-.5 1.1-1.1 1.1H4.5c-.6 0-1-.5-1-1.1V3.6c0-.6.4-1.1 1-1.1zM9 2.6v2.9h2.9",close:"m4.5 4.5 7 7M11.5 4.5l-7 7",error:"M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11zM8 5v3.5M8 10.9v.01",up:"M4.5 9.5 8 6l3.5 3.5",split:"M3.9 3h8.2a1.4 1.4 0 0 1 1.4 1.4v7.2a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V4.4A1.4 1.4 0 0 1 3.9 3zM8 3v10",inline:"M3.9 3h8.2a1.4 1.4 0 0 1 1.4 1.4v7.2a1.4 1.4 0 0 1-1.4 1.4H3.9a1.4 1.4 0 0 1-1.4-1.4V4.4A1.4 1.4 0 0 1 3.9 3zM5 6.5h6M5 9.5h6"},te=({name:l,className:t="glyph"})=>P0.jsx("svg",{className:t,viewBox:"0 0 16 16","aria-hidden":"true",children:P0.jsx("path",{d:Br[l]})});var j=Dt(Wu());//! One section of the diff tab drawn: unchanged runs (folded where long), change blocks and their actions.
 var By={staged:"Staged",changes:"Changes",untracked:"Untracked"},Yy={changes:[["stage","Stage Change","plus"],["revert","Revert Change","discard"]],staged:[["unstage","Unstage Change","minus"]],untracked:[]};function qy(l){let{lines:t,blocks:u}=l,a=new Int32Array(t.length).fill(-1),n=new Int32Array(t.length).fill(-1),e=Array(t.length).fill(null);return u.forEach((i,c)=>{let f=[],o=[];for(let m=i.from;m<i.to;m++)n[m]=c,(L(t,m).kind==="-"?f:o).push(m);for(let m=0;m<Math.min(f.length,o.length);m++){let g=L(f,m),d=L(o,m);a[g]=d,a[d]=g;let y=Cy(L(t,g).text,L(t,d).text);if(y)[e[g],e[d]]=y}}),{...l,partner:a,marks:e,blockAt:n}}function Gy(l,t){if(!t?.length)return j.jsx("code",{children:l||" "});let u=[],a=0;if(t.forEach(([n,e],i)=>{if(n>a)u.push(l.slice(a,n));u.push(j.jsx("mark",{children:l.slice(n,e)},i)),a=e}),a<l.length)u.push(l.slice(a));return j.jsx("code",{children:u})}var Xy={" ":"","-":"−","+":"+"},Qy={" ":"dl","-":"dl dl-del","+":"dl dl-add"},Vy=(l,t,u)=>j.jsxs("div",{className:Qy[l.kind],children:[j.jsx("span",{className:"dn",children:l.old||""}),j.jsx("span",{className:"dn",children:l.new||""}),j.jsx("span",{className:"dg","aria-hidden":"true",children:Xy[l.kind]}),Gy(l.text,u.marks[t])]},t),lo=(l,t,u,a)=>l?j.jsxs("div",{className:Qy[l.kind],children:[j.jsx("span",{className:"dn",children:a}),j.jsx("span",{className:"dg","aria-hidden":"true",children:Xy[l.kind]}),Gy(l.text,u.marks[t])]}):j.jsx("div",{className:"dl dl-none","aria-hidden":"true"}),Yr=Zi.memo(function({from:t,to:u,all:a,wide:n}){let e=[];for(let i=t;i<u;i++){let c=L(a.lines,i);e.push(n?j.jsxs("div",{className:"dp",children:[lo(c,i,a,c.old),lo(c,i,a,c.new)]},i):Vy(c,i,a))}return j.jsx(j.Fragment,{children:e})}),qr=Zi.memo(function({block:t,index:u,all:a,wide:n,picked:e,section:i}){let c=[];if(n){let f=[],o=[];for(let g=t.from;g<t.to;g++)(L(a.lines,g).kind==="-"?f:o).push(g);let m=(g,d)=>{let y=g===void 0?void 0:L(a.lines,g);return lo(y,g??-1,a,y?d(y):0)};for(let g=0;g<Math.max(f.length,o.length);g++)c.push(j.jsxs("div",{className:"dp",children:[m(f[g],(d)=>d.old),m(o[g],(d)=>d.new)]},g))}else for(let f=t.from;f<t.to;f++)c.push(Vy(L(a.lines,f),f,a));return j.jsxs("div",{className:"db","data-section":i,"data-block":u,"data-pick":e?"":void 0,children:[c,!!Yy[i].length&&j.jsx("div",{className:"db-acts",children:Yy[i].map(([f,o,m])=>j.jsx("button",{type:"button",className:"btn plain ico","data-hunk":f,title:o,"aria-label":o,children:j.jsx(te,{name:m})},f))})]})}),xy=Zi.memo(function({id:t,all:u,open:a,wide:n,pick:e}){let i=[];return My(u.lines,u.gaps,a).forEach((c,f)=>{if(c.type==="gap")return void i.push(j.jsx("div",{className:"dgap",role:"separator"},`g${f}`));if(c.type==="fold"){let m=c.to-c.from;return void i.push(j.jsx("button",{type:"button",className:"dfold","data-unfold":c.key,children:`Show ${m.toLocaleString("en-US")} Unchanged ${m===1?"Line":"Lines"}`},`f${c.key}`))}let o=c.from;while(o<c.to){let m=L(u.blockAt,o);if(m>=0){let d=L(u.blocks,m);i.push(j.jsx(qr,{block:d,index:m,all:u,wide:n,picked:e===m,section:t},`b${d.from}`)),o=d.to;continue}let g=o;while(g<c.to&&L(u.blockAt,g)<0)g++;i.push(j.jsx(Yr,{from:o,to:g,all:u,wide:n},`r${o}`)),o=g}}),j.jsxs("section",{className:"dsec","data-id":t,"aria-label":By[t],children:[j.jsx("h2",{className:"dsec-head",children:By[t]}),u.binary&&!u.lines.length?j.jsx("p",{className:"diff-empty",children:"Binary file changed."}):i]})});var X=Dt(Wu());//! The diff tab of one path: its header and tools, and its sections, told again whenever Git changes.
 var Li=new Map;function Gr(l){let t=Li.get(l);if(!t){if(Li.size>8)Li.clear();Li.set(l,t=_y(l))}return t}var Zy="diff-wide",Xr=()=>{try{let l=localStorage.getItem(Zy);return l===null?null:l==="1"}catch{return null}},Qr=(l)=>{try{localStorage.setItem(Zy,l?"1":"0")}catch{}};function Vr(l,t,u){if(u(l)<=t)return l;let a=0,n=l.length;while(a<n){let e=Math.ceil((a+n)/2),i=l.slice(0,Math.ceil(e/2))+"…"+l.slice(l.length-Math.floor(e/2));if(u(i)<=t)a=e;else n=e-1}return l.slice(0,Math.ceil(a/2))+"…"+l.slice(l.length-Math.floor(a/2))}function xr({folder:l,path:t,count:u}){let a=hl.useRef(null),[n,e]=hl.useState(l);return hl.useLayoutEffect(()=>{let i=a.current,c=document.createElement("canvas").getContext?.("2d");if(!i||!c)return;let f=()=>{let{firstElementChild:m,lastElementChild:g}=i;c.font=getComputedStyle(m).font,e(Vr(l,i.clientWidth-g.offsetWidth-8,(d)=>c.measureText(d).width))};f();let o=new ResizeObserver(f);return o.observe(i),()=>o.disconnect()},[l]),X.jsxs("span",{className:"diff-where",ref:a,children:[X.jsx("span",{className:"diff-folder",title:t,children:n}),X.jsx("span",{className:"diff-count",children:u})]})}function jr({drawing:l}){let t=hl.useRef(null);return hl.useLayoutEffect(()=>{let u=l&&new DOMParser().parseFromString(l,"image/svg+xml").documentElement;t.current?.replaceChildren(...u&&u.nodeName==="svg"?[document.importNode(u,!0)]:[])},[l]),l?X.jsx("span",{className:"fi",ref:t}):X.jsx("span",{className:"fi",children:X.jsx(te,{name:"open"})})}var Fu=({name:l,glyph:t,run:u,off:a})=>X.jsx("button",{type:"button",className:"btn plain ico","aria-label":l,title:l,disabled:a,onClick:u,children:X.jsx(te,{name:t})});function Zr({initial:l}){let[t,u]=hl.useState(l),[a,n]=hl.useState(()=>Xr()??!0),[e,i]=hl.useState(()=>new Map),[c,f]=hl.useState(-1);hl.useLayoutEffect(()=>{if(uo=u,Ki)u(Ki);Ki=null},[]);let o=hl.useMemo(()=>(t?.sections??[]).map((s)=>({id:s.id,all:qy(Gr(s.patch)),binary:s.binary})),[t]),m=hl.useMemo(()=>o.flatMap(({id:s,all:r})=>r.blocks.map((b,_)=>({id:s,index:_}))),[o]),g=(s)=>{if(!m.length)return;let r=c<0?s>0?0:m.length-1:(c+s+m.length)%m.length;f(r);let{id:b,index:_}=L(m,r);document.querySelector(`.db[data-section="${b}"][data-block="${_}"]`)?.scrollIntoView?.({block:"center"})};hl.useEffect(()=>{let s=(r)=>{let b=r.altKey&&r.key==="ArrowDown"||r.key==="F7"&&!r.shiftKey,_=r.altKey&&r.key==="ArrowUp"||r.key==="F7"&&r.shiftKey;if(!b&&!_)return;r.preventDefault(),g(b?1:-1)};return addEventListener("keydown",s),()=>removeEventListener("keydown",s)});function d(s){let r=s.target,b=r.closest("[data-unfold]");if(b){let Ol=r.closest(".dsec")?.dataset.id??"",ue=new Map(e),ao=new Set(ue.get(Ol));return ao.add(Number(b.dataset.unfold)),i(ue.set(Ol,ao))}let _=r.closest(".db"),z=r.closest("[data-hunk]");if(!_)return;let O=_.dataset.section,ll=Number(_.dataset.block);f(m.findIndex((Ol)=>Ol.id===O&&Ol.index===ll));let C=o.find((Ol)=>Ol.id===O)?.all.blocks[ll];if(z&&C)act({op:"hunk",action:z.dataset.hunk,section:O,block:Ay(C)})}let y=t?.path??"",T=y.lastIndexOf("/"),E=(s)=>o.some((r)=>r.id===s),A=E("changes")||E("untracked"),h=(s)=>act({op:"file",action:s}),v=c>=0?m[c]:null;return X.jsxs(X.Fragment,{children:[X.jsxs("header",{className:"diff-head pane-seam",children:[X.jsx(jr,{drawing:t?.drawing??(t?.picture?.trimStart().startsWith("<svg")?t.picture:null)}),X.jsx("strong",{className:"diff-name",children:y.slice(T+1)||"Git Diff"}),X.jsx(xr,{folder:y.slice(0,Math.max(T,0)),path:y,count:t?.added==null&&t?.removed==null?"":`+${t?.added??0} −${t?.removed??0}`}),X.jsxs("div",{className:"diff-tools",children:[X.jsx(Fu,{name:"Previous Change",glyph:"up",run:()=>g(-1),off:!m.length}),X.jsx(Fu,{name:"Next Change",glyph:"down",run:()=>g(1),off:!m.length}),X.jsx(Fu,{name:a?"Inline":"Side by Side",glyph:a?"inline":"split",run:()=>{Qr(!a),n(!a)}}),y&&(A?X.jsx(Fu,{name:"Stage File",glyph:"plus",run:()=>h("stage")}):E("staged")&&X.jsx(Fu,{name:"Unstage File",glyph:"minus",run:()=>h("unstage")})),y&&A&&X.jsx(Fu,{name:"Discard File",glyph:"discard",run:()=>h("discard")}),y&&X.jsx(Fu,{name:"Open File",glyph:"open",run:()=>h("open")})]})]}),X.jsxs("main",{className:`diff-body${a?" wide":""}`,"aria-label":"File comparison",onClick:d,children:[o.length?o.map(({id:s,all:r})=>X.jsx(xy,{id:s,all:r,open:e.get(s)??Lr,wide:a,pick:v?.id===s?v.index:-1},s)):X.jsx("p",{className:"diff-empty",children:t?.error??(y?"No changes in this file.":"Pick a changed file in the Git sidebar.")}),!!o.length&&t?.error&&X.jsx("p",{className:"diff-empty",children:t.error})]})]})}var Lr=new Set,uo=null,Ki=null;Object.assign(window,{Diff:(l)=>uo?uo(l):Ki=l});var to=document.getElementById("git-diff");if(to){let l=JSON.parse(to.dataset.model??"null");jy.createRoot(to).render(X.jsx(Zr,{initial:l}))}})();
+// Generated by scripts/ui/build.ts from kit.ts: edit that, never this.
+//! What the app's own pages share (page.rs puts it before each page's script, so the two run as
+//! one): what a page posts to the app, how it builds an element and a line glyph, and the
+//! system's menu. A page defines none of these again.
 "use strict";
-// What the app's own pages share (page.rs puts it before each page's script, so the two run as
-// one): what a page posts to the app, how it builds an element and a line glyph, and the
-// system's menu. A page defines none of these again.
 const post = (text) => window.ipc && window.ipc.postMessage(text);
+// The namespace an SVG element is made in, for every page's glyphs and pictures.
+const SVG = "http://www.w3.org/2000/svg";
 // What the person did, as one JSON action ("k" and it).
 const act = (action) => post("k" + JSON.stringify(action));
-
 // An element: its tag with classes (`div.card.sel`), its fields, and its children.
 function el(spec, fields, ...kids) {
-  const [tag, ...classes] = spec.split(".");
-  const node = document.createElement(tag);
-  if (classes.length) node.className = classes.join(" ");
-  for (const [name, value] of Object.entries(fields || {})) {
-    if (value === undefined || value === null || value === false) continue;
-    if (name === "text") node.textContent = value;
-    else if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else if (name === "style") node.style.cssText = value;
-    else node.setAttribute(name, value === true ? "" : value);
-  }
-  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) node.append(kid);
-  return node;
+    const [tag = "div", ...classes] = spec.split(".");
+    const node = document.createElement(tag);
+    if (classes.length)
+        node.className = classes.join(" ");
+    for (const [name, value] of Object.entries(fields || {})) {
+        if (value === undefined || value === null || value === false)
+            continue;
+        if (name === "text")
+            node.textContent = String(value);
+        else if (name.startsWith("on") && typeof value === "function")
+            node.addEventListener(name.slice(2), value);
+        else if (name === "style")
+            node.style.cssText = String(value);
+        else
+            node.setAttribute(name, value === true ? "" : String(value));
+    }
+    for (const kid of kids.flat())
+        if (kid !== null && kid !== undefined && kid !== false)
+            node.append(kid);
+    return node;
 }
-
+// The element of the page with `id`, of the kind its markup gives it: the markup is the page's
+// own, so one missing or of another kind is the page's mistake, said where it is first read.
+function byId(id, kind) {
+    const node = document.getElementById(id);
+    if (!(node instanceof kind))
+        throw new Error(`the page has no ${kind.name} #${id}`);
+    return node;
+}
 // A line glyph: the path `d` on a grid of `grid` points, `size` points on the page when the
 // sheet does not size it.
 function svgPath(d, grid = 16, size = 0) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", `0 0 ${grid} ${grid}`);
-  svg.setAttribute("aria-hidden", "true");
-  if (size) { svg.setAttribute("width", size); svg.setAttribute("height", size); }
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", d);
-  svg.append(path);
-  return svg;
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("viewBox", `0 0 ${grid} ${grid}`);
+    svg.setAttribute("aria-hidden", "true");
+    if (size) {
+        svg.setAttribute("width", String(size));
+        svg.setAttribute("height", String(size));
+    }
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+    return svg;
 }
-
 // A menu is the system's own (the window shows it, panel.rs): its entries, each with what it
 // does, shown at a place of the page; the window hands the place of the one picked back to
 // `chosen`. An entry is `{label, run}`, with `marked` checked, `off` shown and not picked,
@@ -130,41 +148,46 @@ function svgPath(d, grid = 16, size = 0) {
 // chosen item); a submenu is `{label, items}`, a group's heading `{head}`, a line `{line}`.
 let offered = [];
 function systemMenu(x, y, entries, above) {
-  offered = [];
-  const items = (list) => list.filter(Boolean).map((entry) => {
-    if (entry.line) return { line: true };
-    if (entry.head) return { head: entry.head };
-    if (entry.items) return { label: entry.label, items: items(entry.items), marked: !!entry.marked };
-    offered.push(entry.run || (() => {}));
-    const item = { label: entry.label, marked: !!entry.marked, off: !!entry.off };
-    if (entry.detail) item.detail = entry.detail;
-    if (entry.here) item.here = true;
-    return item;
-  });
-  const said = items(entries);
-  post((above ? "a " : "m ") + Math.round(x) + " " + Math.round(y) + " " + JSON.stringify(said));
+    offered = [];
+    const items = (list) => list.filter((entry) => !!entry).map((entry) => {
+        if ("line" in entry)
+            return { line: true };
+        if ("head" in entry)
+            return { head: entry.head };
+        if ("items" in entry)
+            return { label: entry.label, items: items(entry.items), marked: !!entry.marked };
+        offered.push(entry.run || (() => { }));
+        const item = { label: entry.label, marked: !!entry.marked, off: !!entry.off };
+        if (entry.detail)
+            item.detail = entry.detail;
+        if (entry.here)
+            item.here = true;
+        return item;
+    });
+    const said = items(entries);
+    post((above ? "a " : "m ") + Math.round(x) + " " + Math.round(y) + " " + JSON.stringify(said));
 }
 // The same menu under `anchor`, its left edge on the anchor's.
 function menuUnder(anchor, entries) {
-  const box = anchor.getBoundingClientRect();
-  systemMenu(box.left, box.bottom + 4, entries);
+    const box = anchor.getBoundingClientRect();
+    systemMenu(box.left, box.bottom + 4, entries);
 }
 // The menu of a pop-up button: opened over `anchor`, its `here` item on the anchor's own place,
 // as the system's pop-up buttons open; with none marked, from the anchor's top left.
 function menuOver(anchor, entries) {
-  const box = anchor.getBoundingClientRect();
-  systemMenu(box.left, box.top, entries);
+    const box = anchor.getBoundingClientRect();
+    systemMenu(box.left, box.top, entries);
 }
 // The menu of a button low in the page (a composer's): whole, above it, its foot 4 pt over the
 // button's top and its left edge on the button's.
 function menuAbove(anchor, entries) {
-  const box = anchor.getBoundingClientRect();
-  systemMenu(box.left, box.top - 4, entries, true);
+    const box = anchor.getBoundingClientRect();
+    systemMenu(box.left, box.top - 4, entries, true);
 }
 // What an entry's `run` answers as text goes back to the window (a terminal's Copy).
 window.chosen = (place) => {
-  const run = offered[place];
-  offered = [];
-  const answer = run ? run() : undefined;
-  return typeof answer === "string" ? answer : null;
+    const run = offered[place];
+    offered = [];
+    const answer = run ? run() : undefined;
+    return typeof answer === "string" ? answer : null;
 };

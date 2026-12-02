@@ -4,6 +4,7 @@
 //! The core holds the packages every language shares; each language is a script of its own that
 //! takes those packages from the core, so a page runs the core and the one language it shows.
 
+import type { BunPlugin } from "bun";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -28,10 +29,10 @@ const shared: Record<string, string | null> = {
 /// inside it. Each is left out whole, so no second copy of it is carried.
 const unused = ["@codemirror/lang-html", "@codemirror/autocomplete"];
 
-const taken = (own: string) => ({
+const taken = (own: string): BunPlugin => ({
   name: "shared",
-  setup(build: any) {
-    build.onResolve({ filter: /^@(codemirror|lezer)\// }, (args: any) => {
+  setup(build) {
+    build.onResolve({ filter: /^@(codemirror|lezer)\// }, (args) => {
       if (args.path in shared && shared[args.path] !== own) {
         return { path: args.path, namespace: "shared" };
       }
@@ -40,7 +41,7 @@ const taken = (own: string) => ({
       }
       return undefined;
     });
-    build.onLoad({ filter: /.*/, namespace: "shared" }, (args: any) => ({
+    build.onLoad({ filter: /.*/, namespace: "shared" }, (args) => ({
       contents: `module.exports = globalThis.CM.pkg[${JSON.stringify(args.path)}];`,
       loader: "js",
     }));
@@ -53,7 +54,7 @@ const taken = (own: string) => ({
 
 async function bundle(name: string): Promise<string> {
   const built = await Bun.build({
-    entrypoints: [join(here, "src", `${name}.js`)],
+    entrypoints: [join(here, "src", `${name}.ts`)],
     minify: true,
     format: "iife",
     target: "browser",
@@ -62,14 +63,16 @@ async function bundle(name: string): Promise<string> {
   if (!built.success) throw new Error(built.logs.join("\n"));
   // A page holds the script inside its own element: nothing in it may read as that element's end
   // or as the start of a comment.
-  const text = (await built.outputs[0].text())
+  const [output] = built.outputs;
+  if (!output) throw new Error(`${name} built no script`);
+  const text = (await output.text())
     .replaceAll("</script", "<\\/script")
     .replaceAll("<!--", "<\\!--");
   return text.trimEnd() + "\n";
 }
 
 const names = readdirSync(join(here, "src"))
-  .filter((file) => file.endsWith(".js"))
+  .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
   .map((file) => file.slice(0, -3))
   .sort((a, b) => (a === "core" ? -1 : b === "core" ? 1 : a.localeCompare(b)));
 

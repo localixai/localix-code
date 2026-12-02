@@ -9,7 +9,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit.js"),
     include_str!("../page/across.js"),
     include_str!("store.bundle.js"),
-    include_str!("page.js")
+    include_str!("page.js"),
+    include_str!("page_one.js")
 );
 const SCRIPT_SHA384: &str = include_str!("store.sha384");
 

@@ -28,14 +28,21 @@ enum Finder {
     Panel(u32),
     /// The page shown, through the browser's toolbar over it.
     Page,
+    /// A page that finds in itself (the chat): its own find row, over what it shows.
+    Own(u32),
 }
 
 /// Which finds for what is `shown`: a terminal live in its tab (`panel`: how its view is held,
-/// and its kind), or a page with the browser's toolbar over it (`toolbar`). Not a board, not
-/// Settings, not a terminal closed or ended, not a headless window's page.
-fn finder(shown: Shown, panel: Option<(Held, &str)>, toolbar: bool) -> Option<Finder> {
+/// its kind, and whether that kind's page finds in itself), a page of a kind that does, or a
+/// page with the browser's toolbar over it (`toolbar`). Not a board, not Settings, not a tab
+/// closed or ended, not a headless window's page.
+fn finder(shown: Shown, panel: Option<(Held, &str, bool)>, toolbar: bool) -> Option<Finder> {
     match shown {
-        Shown::Term(id) => matches!(panel, Some((Held::Live, "term"))).then_some(Finder::Panel(id)),
+        Shown::Term(id) => match panel {
+            Some((Held::Live, "term", _)) => Some(Finder::Panel(id)),
+            Some((Held::Live, _, true)) => Some(Finder::Own(id)),
+            _ => None,
+        },
         Shown::Web => toolbar.then_some(Finder::Page),
         Shown::Nothing => None,
     }
@@ -111,7 +118,11 @@ impl Deck {
     /// What finds in the tab shown, if anything does.
     fn finder(&self) -> Option<Finder> {
         let panel = match self.shown {
-            Shown::Term(id) => self.term(id).map(|open| (open.held, Key::Term(id).kind())),
+            Shown::Term(id) => self.term(id).map(|open| {
+                let kind = Key::Term(id).kind();
+                let own = crate::kind::named(kind).is_some_and(|made| made.finds());
+                (open.held, kind, own)
+            }),
             Shown::Web | Shown::Nothing => None,
         };
         finder(self.shown, panel, self.page_shown() && self.nav.is_some())
@@ -129,7 +140,10 @@ impl Deck {
         if self.covered() {
             return;
         }
-        let view = self.finder().and(self.nav.as_ref());
+        let view = match self.finder() {
+            Some(Finder::Own(id)) => self.term(id).and_then(|open| open.face.page()),
+            finder => finder.and(self.nav.as_ref()),
+        };
         if let Some(view) = view {
             let _ = view.focus();
             let call = format!("window.findText && findText({})", json!(step.word()));
@@ -182,7 +196,8 @@ impl Deck {
         match self.finder() {
             Some(Finder::Page) => self.seek_page(seek, key),
             Some(Finder::Panel(id)) => self.seek_term(id, seek),
-            None => return,
+            // Its row and its steps are the page's own: the window keeps nothing of them.
+            Some(Finder::Own(_)) | None => return,
         }
         self.tell_find();
     }
@@ -307,7 +322,7 @@ impl Deck {
         let tab = match self.finder() {
             Some(Finder::Page) => self.web.as_ref().map(|web| Key::Web(web.active_id())),
             Some(Finder::Panel(id)) => Some(Key::Term(id)),
-            None => None,
+            Some(Finder::Own(_)) | None => None,
         };
         let state = tab.and_then(|tab| self.finds.get(&tab).map(|sought| sought.told(tab)));
         let told = format!("FS({})", crate::page::json(&state.unwrap_or(Value::Null)));
