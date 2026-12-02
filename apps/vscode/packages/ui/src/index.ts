@@ -1,0 +1,9 @@
+/**
+ * Localix Code for VS Code's ui: React components that draw `contracts`' view model and emit its
+ * intents (S20), on the editor's theme through the `--lx-*` tokens (S23). A page mounts `App`
+ * with the state, its route, a `UiHost` and where it is drawn, and imports `./styles.css` once.
+ */
+export { App } from './app.tsx'
+export type { AppProps } from './app.tsx'
+export { EMPTY_DRAFT, PLACES } from './host.tsx'
+export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'

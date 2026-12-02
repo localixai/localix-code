@@ -1,0 +1,174 @@
+/*
+ * The ui's motion in CSS: the shimmer, the spinner, the skeleton's breath, rolling digits, the
+ * height collapse and rows rising in. Under reduced motion every one of them is still.
+ */
+.lx-shimmer {
+  --lx-shimmer-base: var(--lx-fg-faint);
+  --lx-shimmer-shine: var(--lx-fg);
+  display: inline-block;
+  background-image: linear-gradient(
+    90deg,
+    var(--lx-shimmer-base) 0%,
+    var(--lx-shimmer-base) var(--lx-shimmer-from, 41%),
+    var(--lx-shimmer-shine) 50%,
+    var(--lx-shimmer-base) var(--lx-shimmer-to, 59%),
+    var(--lx-shimmer-base) 100%
+  );
+  background-size: 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: lx-shine var(--lx-shimmer-duration, 1.8s) linear infinite;
+}
+
+@keyframes lx-shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.lx-blur-word {
+  display: inline-block;
+  will-change: transform, filter;
+}
+
+.lx-spinner {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--lx-veil-4);
+  border-top-color: var(--lx-fg);
+  animation: lx-turn 0.8s linear infinite;
+}
+
+@keyframes lx-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lx-skeleton {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-2);
+  animation: lx-breathe 1.6s var(--lx-ease-standard) infinite alternate;
+}
+
+@keyframes lx-breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.lx-roll {
+  display: inline-flex;
+  align-items: flex-start;
+  height: 1.25em;
+  line-height: 1.25em;
+  vertical-align: bottom;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-roll-digit {
+  position: relative;
+  display: inline-block;
+  height: 1.25em;
+  width: 0.62em;
+  overflow: hidden;
+}
+
+.lx-roll-column {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-roll-column > span {
+  height: 1.25em;
+  line-height: 1.25em;
+  text-align: center;
+}
+
+/* A body that opens by its height: rows from 0fr to 1fr, the content rising out of a blur. */
+.lx-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--lx-duration-item) var(--lx-ease-soft),
+    opacity var(--lx-duration-micro) var(--lx-ease-standard);
+}
+
+.lx-collapse[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.lx-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lx-collapse-inner > * {
+  transform: translateY(-4px);
+  filter: blur(2px);
+  transition:
+    transform var(--lx-duration-section) var(--lx-ease-soft),
+    filter var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+.lx-collapse[data-open] > .lx-collapse-inner > * {
+  transform: none;
+  filter: none;
+}
+
+@keyframes lx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes lx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-shimmer {
+    animation: none;
+    background: none;
+    color: var(--lx-fg-soft);
+  }
+  .lx-spinner {
+    animation-duration: 2.4s;
+  }
+  .lx-skeleton {
+    animation: none;
+  }
+  .lx-collapse,
+  .lx-collapse-inner > * {
+    transition: none;
+  }
+  .lx-collapse-inner > * {
+    transform: none;
+    filter: none;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

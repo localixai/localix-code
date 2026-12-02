@@ -1,0 +1,177 @@
+/**
+ * What the daemon sends, decoded by the SDK, dispatched by what it is: an answer by its request's
+ * tag, a request or a notification by its method, each through a registry typed over its union.
+ * An answer to a request no longer waited for is logged; nothing is dropped unsaid.
+ */
+import {
+  onElicitation,
+  onElicitationComplete,
+  onPermission,
+  onUnknownRequest,
+  onWithdrawnAsk,
+} from './asks.ts'
+import { refused } from './errors.ts'
+import type { RpcId, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
+
+import type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
+import { onSessionUpdate } from './fold.ts'
+import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
+import { onTurnUsage, onUsage } from './usage.ts'
+import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
+import { onOptionFailed, onOptionResult } from './options.ts'
+import { onPromptFailed, onPromptResult } from './prompts.ts'
+import { onDraftFailed, onDraftOptions } from './draft.ts'
+import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
+import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
+import type { Tag } from './state.ts'
+import type { Tx } from './tx.ts'
+import { log, settle } from './tx.ts'
+
+type Answers = {
+  readonly [K in Tag['kind']]: {
+    readonly ok: (tx: Tx, tag: Extract<Tag, { kind: K }>, result: unknown) => void
+    readonly fail: (tx: Tx, tag: Extract<Tag, { kind: K }>, error: CallError) => void
+  }
+}
+
+const quiet = () => undefined
+
+const ANSWERS: Answers = {
+  list: {
+    ok: (tx, tag, result) => onList(tx, tag.page, result),
+    fail: (tx, _tag, error) => refused(tx, 'The session list could not be read', null, error),
+  },
+  since: {
+    ok: (tx, _tag, result) => onSince(tx, result),
+    fail: (tx, _tag, error) => refused(tx, 'The session list could not be caught up', null, error),
+  },
+  usage: {
+    ok: (tx, _tag, result) => onUsage(tx, result, true),
+    fail: (tx, _tag, error) => log(tx, 'warn', `usage could not be read: ${error.message}`),
+  },
+  watch: {
+    ok: quiet,
+    fail: (tx, _tag, error) => log(tx, 'warn', `usage is not watched: ${error.message}`),
+  },
+  new: {
+    ok: (tx, tag, result) => onCreated(tx, tag, result),
+    fail: (tx, tag, error) => onCreateFailed(tx, tag, error),
+  },
+  resume: {
+    ok: (tx, tag, result) => onResumed(tx, tag.session, result),
+    fail: (tx, tag, error) => onResumeFailed(tx, tag.session, error),
+  },
+  history: {
+    ok: (tx, tag, result) => onHistory(tx, tag.session, result),
+    fail: (tx, tag, error) => onHistoryFailed(tx, tag.session, error),
+  },
+  prompt: {
+    ok: (tx, tag, result) => {
+      onPromptResult(tx, tag.session, tag.key, result)
+      onTurnUsage(tx, tag.session, result)
+    },
+    fail: (tx, tag, error) => onPromptFailed(tx, tag.session, tag.key, error),
+  },
+  option: {
+    ok: (tx, tag, result) => onOptionResult(tx, tag.session, result),
+    fail: (tx, tag, error) => onOptionFailed(tx, tag.session, error),
+  },
+  delete: {
+    ok: (tx, tag) => onDeleted(tx, tag.session),
+    fail: (tx, tag, error) => onSessionCallFailed(tx, 'delete', tag.session, error),
+  },
+  rename: {
+    ok: quiet,
+    fail: (tx, tag, error) => onSessionCallFailed(tx, 'rename', tag.session, error),
+  },
+  draft: {
+    ok: (tx, tag, result) => onDraftOptions(tx, tag.fetch, result),
+    fail: (tx, tag, error) => onDraftFailed(tx, tag.fetch, error),
+  },
+  peek: {
+    ok: (tx, tag) => onPeekResult(tx, tag.chat),
+    fail: (tx, tag, error) => onPeekFailed(tx, tag.chat, error),
+  },
+  unpeek: {
+    ok: quiet,
+    fail: (tx, tag, error) => log(tx, 'debug', `${tag.chat} stays open: ${error.message}`),
+  },
+  cancelTerminal: {
+    ok: quiet,
+    fail: (tx, tag, error) => onSessionCallFailed(tx, 'cancelTerminal', tag.session, error),
+  },
+  cancelTool: {
+    ok: quiet,
+    fail: (tx, tag, error) => onSessionCallFailed(tx, 'cancelTool', tag.session, error),
+  },
+}
+
+type Untyped = {
+  ok: (tx: Tx, tag: Tag, result: unknown) => void
+  fail: (tx: Tx, tag: Tag, error: CallError) => void
+}
+const answerOf = (tag: Tag): Untyped => ANSWERS[tag.kind] as Untyped
+
+/** The answer to request `id`, by its tag's entry. */
+export function onResult(tx: Tx, id: number, result: unknown): void {
+  const tag = settle(tx, id)
+  if (tag === null) return log(tx, 'debug', `an answer to request ${id}, no longer waited for`)
+  answerOf(tag).ok(tx, tag, result)
+}
+
+/** The error answer to request `id`, by its tag's entry. */
+export function onError(tx: Tx, id: number, error: CallError): void {
+  const tag = settle(tx, id)
+  if (tag === null) return log(tx, 'debug', `an error to request ${id}, no longer waited for`)
+  answerOf(tag).fail(tx, tag, error)
+}
+
+/** A session's update: a chat read apart for a prompt takes its own, an open one the rest. */
+function onUpdate(tx: Tx, params: UpdateSessionNotification): void {
+  if (!onPeekUpdate(tx, params)) onSessionUpdate(tx, params)
+}
+
+type Notes = {
+  readonly [M in NoteMethod]: (tx: Tx, params: Extract<DaemonNote, { method: M }>['params']) => void
+}
+
+const NOTIFICATIONS: Notes = {
+  'session/update': onUpdate,
+  'elicitation/complete': onElicitationComplete,
+  '_ai.localix/sessions/changed': onChanged,
+  '_ai.localix/sessions/pending': onPending,
+  '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
+  '_ai.localix/harnesses/changed': onHarnesses,
+  '_ai.localix/access/changed': onAccess,
+  '_ai.localix/session/gap': onGap,
+}
+
+export function onNotified(tx: Tx, note: DaemonNote): void {
+  const handle = NOTIFICATIONS[note.method] as (tx: Tx, params: DaemonNote['params']) => void
+  handle(tx, note.params)
+}
+
+type Asks = {
+  readonly [M in AskMethod]: (
+    tx: Tx,
+    ask: RpcId,
+    params: Extract<DaemonAsk, { method: M }>['params'],
+  ) => void
+}
+
+const REQUESTS: Asks = {
+  'session/request_permission': onPermission,
+  'elicitation/create': onElicitation,
+  // No flow in the ui answers a device's access yet: refused as not offered, as before.
+  '_ai.localix/access/ask': (tx, ask) => onUnknownRequest(tx, ask, '_ai.localix/access/ask'),
+}
+
+export function onAsked(tx: Tx, ask: RpcId, request: DaemonAsk): void {
+  const handle = REQUESTS[request.method] as (tx: Tx, ask: RpcId, params: unknown) => void
+  handle(tx, ask, request.params)
+}
+
+/** The daemon withdrew a question (`$/cancel_request`: answered elsewhere, or its work ended). */
+export function onWithdrawn(tx: Tx, ask: RpcId): void {
+  onWithdrawnAsk(tx, ask)
+}

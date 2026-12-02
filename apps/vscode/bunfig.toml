@@ -1,0 +1,7 @@
+# Bun is the only runtime here (LS-TS-4): tools whose launcher says `node` run on Bun too.
+[run]
+bun = true
+
+# Exact versions only (LS-DEP-2): `bun add` writes `1.2.3`, never `^1.2.3`.
+[install]
+exact = true

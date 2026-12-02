@@ -1,0 +1,212 @@
+/*
+ * The design tokens (S23): the only file in the ui that names a colour. Every colour comes from
+ * the editor's theme through its `--vscode-*` variables, so the chat looks like the editor it sits
+ * in, whatever the theme; the fallbacks are the lab's neutral dark (no blue cast), for a page
+ * opened outside the editor. Components and the other style files use `--lx-*` only.
+ *
+ * Greys that the theme does not name (hover fills, hairlines, wells) are the theme's own
+ * foreground at a few percent: they read as grey on any ground and follow light, dark and high
+ * contrast themes without a second list.
+ */
+:root {
+  /* Type: the editor's faces and sizes. */
+  --lx-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --lx-mono: var(--vscode-editor-font-family, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  --lx-text-base: var(--vscode-font-size, 13px);
+  /* The editor's own text size, for what it draws in its font (the suggest list). */
+  --lx-editor-text: var(--vscode-editor-font-size, 13px);
+  --lx-text-xs: 11px;
+  --lx-text-sm: 12px;
+  --lx-text-md: 13px;
+  --lx-text-lg: 14px;
+  --lx-text-xl: 16px;
+  --lx-leading: 1.55;
+
+  /* Ground and ink. */
+  --lx-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #0b0b0b));
+  --lx-fg: var(--vscode-foreground, #f4f4f2);
+  --lx-fg-soft: var(--vscode-descriptionForeground, #b0b0ad);
+  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 72%, transparent);
+  /* The editor's own icons' colour: agents' marks are drawn in it, light on a dark theme. */
+  --lx-icon-fg: var(--vscode-icon-foreground, var(--lx-fg-soft));
+
+  /* Veils of the ink: hover, pressed, selected, wells. */
+  --lx-veil-1: color-mix(in srgb, var(--lx-fg) 4%, transparent);
+  --lx-veil-2: color-mix(in srgb, var(--lx-fg) 7%, transparent);
+  --lx-veil-3: color-mix(in srgb, var(--lx-fg) 11%, transparent);
+  --lx-veil-4: color-mix(in srgb, var(--lx-fg) 18%, transparent);
+
+  /* Lines. */
+  --lx-line: var(--vscode-widget-border, color-mix(in srgb, var(--lx-fg) 10%, transparent));
+  --lx-line-soft: color-mix(in srgb, var(--lx-fg) 7%, transparent);
+  --lx-line-strong: color-mix(in srgb, var(--lx-fg) 18%, transparent);
+
+  /* The composer's field and other inputs. */
+  --lx-field-bg: var(--vscode-input-background, #141413);
+  --lx-field-fg: var(--vscode-input-foreground, var(--lx-fg));
+  --lx-field-border: var(--vscode-input-border, var(--lx-line));
+  --lx-field-placeholder: var(--vscode-input-placeholderForeground, var(--lx-fg-faint));
+
+  /* Floating panels: menus, pickers, popovers. */
+  --lx-popover-bg: var(--vscode-editorWidget-background, #161615);
+  --lx-popover-fg: var(--vscode-editorWidget-foreground, var(--lx-fg));
+  --lx-popover-border: var(--vscode-editorWidget-border, var(--lx-line-strong));
+  --lx-shadow-color: var(--vscode-widget-shadow, rgb(0 0 0 / 0.45));
+  --lx-shadow-pop: 0 0 0 0.5px var(--lx-popover-border), 0 10px 28px -8px var(--lx-shadow-color);
+
+  /* The editor's suggest widget, which the composer's `@` and `/` list is drawn as. */
+  --lx-suggest-bg: var(--vscode-editorSuggestWidget-background, var(--lx-popover-bg));
+  --lx-suggest-fg: var(--vscode-editorSuggestWidget-foreground, var(--lx-popover-fg));
+  --lx-suggest-border: var(--vscode-editorSuggestWidget-border, var(--lx-popover-border));
+  --lx-suggest-selected-bg: var(
+    --vscode-editorSuggestWidget-selectedBackground,
+    var(--vscode-quickInputList-focusBackground, var(--lx-veil-3))
+  );
+  --lx-suggest-selected-fg: var(--vscode-editorSuggestWidget-selectedForeground, var(--lx-fg));
+  --lx-suggest-selected-icon: var(
+    --vscode-editorSuggestWidget-selectedIconForeground,
+    var(--lx-suggest-selected-fg)
+  );
+  --lx-suggest-highlight: var(
+    --vscode-editorSuggestWidget-highlightForeground,
+    var(--vscode-list-highlightForeground, var(--lx-fg))
+  );
+  --lx-suggest-focus-highlight: var(
+    --vscode-editorSuggestWidget-focusHighlightForeground,
+    var(--lx-suggest-highlight)
+  );
+
+  /* A typed `/command` in the field, as the editor's chat paints it. */
+  --lx-slash-bg: var(--vscode-chat-slashCommandBackground, var(--lx-veil-3));
+  --lx-slash-fg: var(--vscode-chat-slashCommandForeground, var(--lx-fg));
+  --lx-shadow-card: 0 8px 24px -14px var(--lx-shadow-color);
+
+  /* The lab's primary: solid ink on the ground, never a hue. */
+  --lx-ink: var(--lx-fg);
+  --lx-on-ink: var(--vscode-editor-background, #0b0b0b);
+
+  /* The theme's own button, for the one action a screen is about (Install, Retry). */
+  --lx-button-bg: var(--vscode-button-background, var(--lx-ink));
+  --lx-button-fg: var(--vscode-button-foreground, var(--lx-on-ink));
+  --lx-button-hover: var(--vscode-button-hoverBackground, var(--lx-button-bg));
+
+  /* Focus, links, selection. */
+  --lx-focus: var(--vscode-focusBorder, color-mix(in srgb, var(--lx-fg) 55%, transparent));
+  --lx-link: var(--vscode-textLink-foreground, var(--lx-fg));
+  --lx-link-active: var(--vscode-textLink-activeForeground, var(--lx-link));
+  --lx-selection: var(--vscode-editor-selectionBackground, var(--lx-veil-4));
+
+  /* Status tones: glyphs and words, never a fill. */
+  --lx-error: var(--vscode-errorForeground, #f2706a);
+  --lx-warning: var(--vscode-editorWarning-foreground, #e2b450);
+  --lx-ok: var(--vscode-testing-iconPassed, #72c48b);
+
+  /* Diffs. */
+  --lx-added: var(--vscode-gitDecoration-addedResourceForeground, #72c48b);
+  --lx-removed: var(--vscode-gitDecoration-deletedResourceForeground, #e5736a);
+  --lx-added-bg: var(--vscode-diffEditor-insertedLineBackground, rgb(114 196 139 / 0.12));
+  --lx-removed-bg: var(--vscode-diffEditor-removedLineBackground, rgb(229 115 106 / 0.12));
+
+  /*
+   * Code inside text and the highlighter's hues, as the editor's theme colours its own values:
+   * the debugger's expression colours for keywords, strings, numbers and literals (a theme sets
+   * them to its syntax hues), the symbol icons' for functions, types and variables, the terminal's palette
+   * for the rest and as every fallback, so code reads like the editor in any theme.
+   */
+  --lx-code-bg: var(--vscode-textCodeBlock-background, var(--lx-veil-1));
+  --lx-code-keyword: var(
+    --vscode-debugTokenExpression-name,
+    var(--vscode-terminal-ansiMagenta, #d38ad8)
+  );
+  --lx-code-string: var(
+    --vscode-debugTokenExpression-string,
+    var(--vscode-terminal-ansiGreen, #93c98b)
+  );
+  --lx-code-number: var(
+    --vscode-debugTokenExpression-number,
+    var(--vscode-terminal-ansiYellow, #dcc27a)
+  );
+  --lx-code-literal: var(
+    --vscode-debugTokenExpression-boolean,
+    var(--vscode-terminal-ansiBlue, #8ab4e8)
+  );
+  --lx-code-function: var(
+    --vscode-symbolIcon-functionForeground,
+    var(--vscode-terminal-ansiBlue, #8ab4e8)
+  );
+  --lx-code-type: var(
+    --vscode-symbolIcon-classForeground,
+    var(--vscode-terminal-ansiCyan, #7fc8cf)
+  );
+  --lx-code-variable: var(
+    --vscode-symbolIcon-variableForeground,
+    var(--vscode-terminal-ansiBrightBlue, #9cc4f0)
+  );
+  --lx-code-tag: var(--vscode-terminal-ansiRed, #e5847d);
+  --lx-code-comment: var(--vscode-editorCodeLens-foreground, var(--lx-fg-faint));
+
+  /* Terminal output: the theme's sixteen colours. */
+  --lx-ansi-0: var(--vscode-terminal-ansiBlack, #2e2e2c);
+  --lx-ansi-1: var(--vscode-terminal-ansiRed, #e5736a);
+  --lx-ansi-2: var(--vscode-terminal-ansiGreen, #72c48b);
+  --lx-ansi-3: var(--vscode-terminal-ansiYellow, #dcc27a);
+  --lx-ansi-4: var(--vscode-terminal-ansiBlue, #7aa7e0);
+  --lx-ansi-5: var(--vscode-terminal-ansiMagenta, #c98ad0);
+  --lx-ansi-6: var(--vscode-terminal-ansiCyan, #6fc0c8);
+  --lx-ansi-7: var(--vscode-terminal-ansiWhite, #d6d6d3);
+  --lx-ansi-8: var(--vscode-terminal-ansiBrightBlack, #8b8b87);
+  --lx-ansi-9: var(--vscode-terminal-ansiBrightRed, #f08b83);
+  --lx-ansi-10: var(--vscode-terminal-ansiBrightGreen, #8fd6a3);
+  --lx-ansi-11: var(--vscode-terminal-ansiBrightYellow, #ebd394);
+  --lx-ansi-12: var(--vscode-terminal-ansiBrightBlue, #98bdf0);
+  --lx-ansi-13: var(--vscode-terminal-ansiBrightMagenta, #dca3e2);
+  --lx-ansi-14: var(--vscode-terminal-ansiBrightCyan, #8dd3da);
+  --lx-ansi-15: var(--vscode-terminal-ansiBrightWhite, #f4f4f2);
+
+  /* Space: a 4px scale with the half steps a dense sidebar needs. */
+  --lx-space-0: 2px;
+  --lx-space-1: 4px;
+  --lx-space-2: 6px;
+  --lx-space-3: 8px;
+  --lx-space-4: 12px;
+  --lx-space-5: 16px;
+  --lx-space-6: 20px;
+  --lx-space-7: 24px;
+  --lx-space-8: 32px;
+  --lx-gutter: 14px;
+  --lx-measure: 760px;
+
+  /* Radii and control heights. */
+  --lx-radius-1: 4px;
+  --lx-radius-2: 6px;
+  --lx-radius-3: 8px;
+  --lx-radius-4: 12px;
+  --lx-radius-round: 999px;
+  --lx-control-sm: 22px;
+  --lx-control-md: 26px;
+  --lx-control-lg: 30px;
+
+  /* Motion: the lab's durations and eases (the same as Localix Remote's). */
+  --lx-duration-fast: 100ms;
+  --lx-duration-micro: 160ms;
+  --lx-duration-item: 220ms;
+  --lx-duration-section: 300ms;
+  --lx-duration-page: 420ms;
+  --lx-ease-standard: cubic-bezier(0.2, 0.9, 0.32, 1);
+  --lx-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --lx-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --lx-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* A chat in an editor tab sits on the editor's ground, not the side bar's. */
+:root[data-place='editor'] {
+  --lx-bg: var(--vscode-editor-background, #0b0b0b);
+}
+
+/* The theme says light or dark on the body; flowdown and form controls follow it. */
+:root {
+  color-scheme: dark;
+}
+body.vscode-light {
+  color-scheme: light;
+}

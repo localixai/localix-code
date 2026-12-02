@@ -1,0 +1,85 @@
+/**
+ * A new chat's first prompt. Sending it asks the host for a session with that prompt
+ * (`session.new` with `prompt`); the core starts the session, sends the prompt and answers
+ * `launch` with the prompt's key, then routes the page to the session. While it waits the text
+ * and chips stay in the composer, which cannot send; when it fails they stay too, with the reason
+ * and a Retry. Success clears the draft, as the route takes the page to the new chat.
+ */
+import type { DraftPart, HarnessId, PromptKey } from '@localix-acp/contracts'
+import { promptKey } from '@localix-acp/contracts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { EMPTY_DRAFT, useHost } from '../host.tsx'
+
+interface Launching {
+  readonly key: PromptKey
+  readonly parts: readonly DraftPart[]
+}
+
+export interface FirstPrompt {
+  /** The prompt waiting for its session, or null. */
+  readonly waiting: Launching | null
+  /** Why the last try failed, or null. */
+  readonly error: string | null
+  /** Bumped when the composer must read the draft again (after a send put it back). */
+  readonly generation: number
+  readonly send: (key: PromptKey, parts: readonly DraftPart[]) => void
+  readonly retry: () => void
+}
+
+export function useFirstPrompt(
+  draftKey: string,
+  target: { readonly harness: HarnessId | null; readonly cwd: string | null },
+): FirstPrompt {
+  const host = useHost()
+  const [waiting, setWaiting] = useState<Launching | null>(null)
+  const [failed, setFailed] = useState<{ parts: readonly DraftPart[]; error: string } | null>(null)
+  const [generation, setGeneration] = useState(0)
+  const pending = useRef<Launching | null>(null)
+  const { harness, cwd } = target
+
+  const send = useCallback(
+    (key: PromptKey, parts: readonly DraftPart[]) => {
+      // The composer clears its draft right after this post; once it has, its draft as it was
+      // (the implicit editor not made a chip) is put back and read again, so the words stay.
+      const before = host.readDraft(draftKey)
+      queueMicrotask(() => {
+        host.writeDraft(draftKey, before)
+        setGeneration((value) => value + 1)
+      })
+      pending.current = { key, parts }
+      setWaiting(pending.current)
+      setFailed(null)
+      host.post({ type: 'session.new', harness, cwd, prompt: { key, parts } })
+    },
+    [host, draftKey, harness, cwd],
+  )
+
+  useEffect(
+    () =>
+      host.listen((signal) => {
+        const kept = pending.current
+        if (!('error' in signal) || !kept || signal.key !== kept.key) return
+        pending.current = null
+        setWaiting(null)
+        if (signal.error === null) host.writeDraft(draftKey, EMPTY_DRAFT)
+        else setFailed({ parts: kept.parts, error: signal.error })
+      }),
+    [host, draftKey],
+  )
+
+  // Leaving while it waits (the route came first): the chat has the words now, not the draft.
+  useEffect(
+    () => () => {
+      if (pending.current) host.writeDraft(draftKey, EMPTY_DRAFT)
+    },
+    [host, draftKey],
+  )
+
+  const retry = useCallback(() => {
+    const key = promptKey(crypto.randomUUID())
+    if (failed && key) send(key, failed.parts)
+  }, [failed, send])
+
+  return { waiting, error: failed?.error ?? null, generation, send, retry }
+}

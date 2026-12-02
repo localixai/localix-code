@@ -1,0 +1,193 @@
+/**
+ * Usage as the chat words it: tokens in a few characters, a cost with its currency, how long until
+ * a plan window resets, how old stale figures are, a window's level (warning from 80 %, error from
+ * 95 %), the worst window of a harness, the one that earns a warning over the composer, and a
+ * turn's tokens as rows. Pure: every moment is passed in.
+ */
+import type { PlanUsage, PlanWindow, TokenUsage, UsageState } from '@localix-acp/contracts'
+
+import { clock } from './time.ts'
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+/** A count of tokens in a few characters: `980`, `1.2K`, `35K`, `176K`, `1.2M`, `12M`. */
+export function formatTokens(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0'
+  if (value < 1000) return String(Math.round(value))
+  const [scaled, unit] = value < 1_000_000 ? [value / 1000, 'K'] : [value / 1_000_000, 'M']
+  const shown = scaled < 10 ? scaled.toFixed(1).replace(/\.0$/, '') : String(Math.round(scaled))
+  return `${shown}${unit}`
+}
+
+/** A cost with its currency: `$0.42`, `<$0.01`, `1.20 EUR`. */
+export function formatCost(cost: { readonly amount: number; readonly currency: string }): string {
+  const tiny = cost.amount > 0 && cost.amount < 0.01
+  const amount = tiny ? '0.01' : cost.amount.toFixed(2)
+  const priced = cost.currency === 'USD' ? `$${amount}` : `${amount} ${cost.currency}`
+  return tiny ? `<${priced}` : priced
+}
+
+/** A span, floored to whole units: `47m`, `3h 54m`, `3h`, `6d 7h`, `6d`; `now` when none left. */
+function span(ms: number): string {
+  if (ms < MINUTE) return 'now'
+  const minutes = Math.floor(ms / MINUTE)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (ms >= DAY) {
+    const days = Math.floor(hours / 24)
+    return hours % 24 > 0 ? `${days}d ${hours % 24}h` : `${days}d`
+  }
+  return minutes % 60 > 0 ? `${hours}h ${minutes % 60}m` : `${hours}h`
+}
+
+/** When a window resets, from now: `Resets in 3h 54m`, `Resets now`; empty when not said. */
+export function resetText(resetsAt: number | null, now: number): string {
+  if (resetsAt === null) return ''
+  const left = span(resetsAt - now)
+  return left === 'now' ? 'Resets now' : `Resets in ${left}`
+}
+
+/** How old a moment is: `just now`, `12m ago`, `3h ago`. */
+export function agoText(at: number, now: number): string {
+  const age = span(now - at)
+  return age === 'now' ? 'just now' : `${age} ago`
+}
+
+/** When the figures were last said: the latest window's moment, else when localixd checked. */
+function saidAt(usage: PlanUsage): number | null {
+  const seen = usage.windows.flatMap((window) => (window.seenAt === null ? [] : [window.seenAt]))
+  return seen.length > 0 ? Math.max(...seen) : usage.checkedAt
+}
+
+/** When the figures were said: `Updated 5m ago`; empty when never. */
+export function updatedText(usage: PlanUsage, now: number): string {
+  const at = saidAt(usage)
+  return at === null ? '' : `Updated ${agoText(at, now)}`
+}
+
+/** Why stale figures are dim: `As of 12m ago, a window has reset since`. */
+export function staleText(usage: PlanUsage, now: number): string {
+  const at = saidAt(usage)
+  const age = at === null ? 'As of earlier' : `As of ${agoText(at, now)}`
+  return `${age}, a window has reset since`
+}
+
+const LEVELS = ['normal', 'warning', 'error'] as const
+export type Level = (typeof LEVELS)[number]
+
+/** How a window's share reads: warning from 80 %, error from 95 %. */
+export function level(percent: number): Level {
+  if (percent >= 95) return 'error'
+  return percent >= 80 ? 'warning' : 'normal'
+}
+
+/** The states whose windows can be read (stale ones dimmed). */
+export const REPORTS: { readonly [S in UsageState]: boolean } = {
+  ok: true,
+  stale: true,
+  unavailable: false,
+}
+
+/** The states whose figures are from before a reset, drawn dim. */
+export const STALE: { readonly [S in UsageState]: boolean } = {
+  ok: false,
+  stale: true,
+  unavailable: false,
+}
+
+/** The ring's tone for the context: warning from 75 %, error from 90 %. */
+export function ringLevel(percent: number): Level {
+  if (percent >= 90) return 'error'
+  return percent >= 75 ? 'warning' : 'normal'
+}
+
+/** Short names of common windows, for a chip: `5h`, `wk`, `mo`, `1d`. */
+const SHORT: Readonly<Record<string, string>> = {
+  '5-hour': '5h',
+  '5h': '5h',
+  weekly: 'wk',
+  week: 'wk',
+  monthly: 'mo',
+  month: 'mo',
+  daily: '1d',
+  day: '1d',
+}
+
+/** A window's short name for a chip; its own label when not a common one. */
+export function shortLabel(window: PlanWindow): string {
+  return SHORT[window.label.toLowerCase()] ?? SHORT[window.id.toLowerCase()] ?? window.label
+}
+
+/** A window's card title: `5-hour limit`. */
+export const windowTitle = (window: PlanWindow): string => `${window.label} limit`
+
+/** The chip's words: `42% 5h · 17% wk`. */
+export function chipText(usage: PlanUsage): string {
+  return usage.windows.map((w) => `${Math.round(w.percent)}% ${shortLabel(w)}`).join(' · ')
+}
+
+/** What a turn's tokens say in one line: `Cache hit 86% · 2.3K input · 1.4K output · 14K cached`. */
+export function turnMetrics(tokens: TokenUsage): string {
+  const read = tokens.cachedRead ?? 0
+  const parts = [`${formatTokens(tokens.input)} input`, `${formatTokens(tokens.output)} output`]
+  if (tokens.cachedRead !== null) parts.push(`${formatTokens(read)} cached`)
+  if (tokens.thought !== null) parts.push(`${formatTokens(tokens.thought)} thinking`)
+  const base = tokens.input + read
+  const hit =
+    tokens.cachedRead !== null && base > 0 ? [`Cache hit ${Math.round((read / base) * 100)}%`] : []
+  return [...hit, ...parts].join(' · ')
+}
+
+/** Whether a harness's plan says anything: windows, ok or stale. */
+export const reports = (usage: PlanUsage): boolean =>
+  REPORTS[usage.state] && usage.windows.length > 0
+
+/** Those that report none, in one line: `Codex, Gemini CLI and OpenCode don't report plan usage`. */
+export function silentText(names: readonly string[]): string {
+  if (names.length === 0) return ''
+  const last = names.at(-1) ?? ''
+  const list = names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`
+  return `${list} ${names.length === 1 ? "doesn't" : "don't"} report plan usage`
+}
+
+/** The fullest window of a harness; null when it reports none. */
+export function worstWindow(usage: PlanUsage | null): PlanWindow | null {
+  if (!usage || !REPORTS[usage.state]) return null
+  let worst: PlanWindow | null = null
+  for (const window of usage.windows) if (!worst || window.percent > worst.percent) worst = window
+  return worst
+}
+
+/** From this share a window earns the line over the composer. */
+const WARN_FROM = 90
+
+/** The window that earns a warning over the composer, ok or stale; null when none does. */
+export function warningWindow(usage: PlanUsage | null): PlanWindow | null {
+  const worst = worstWindow(usage)
+  return worst && worst.percent >= WARN_FROM ? worst : null
+}
+
+/** The warning's words: `5-hour limit at 92% · resets 14:00`. */
+export function warningText(window: PlanWindow): string {
+  const at = `${window.label} limit at ${Math.round(window.percent)}%`
+  return window.resetsAt === null ? at : `${at} · resets ${clock(window.resetsAt)}`
+}
+
+export interface TokenRow {
+  readonly label: string
+  readonly value: number
+}
+
+/** A turn's tokens as rows, only the kinds the agent gave. */
+export function tokenRows(tokens: TokenUsage): TokenRow[] {
+  const rows: { readonly label: string; readonly value: number | null }[] = [
+    { label: 'Input', value: tokens.input },
+    { label: 'Output', value: tokens.output },
+    { label: 'Cached read', value: tokens.cachedRead },
+    { label: 'Cached write', value: tokens.cachedWrite },
+    { label: 'Thinking', value: tokens.thought },
+  ]
+  return rows.flatMap((row) => (row.value === null ? [] : [{ label: row.label, value: row.value }]))
+}

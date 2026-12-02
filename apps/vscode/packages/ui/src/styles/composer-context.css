@@ -1,0 +1,322 @@
+/*
+ * The composer's context: the row of chips over the field, the implicit editor chip, the `@`
+ * popup's rows and notes, the "+" button, the hidden copy the toolbar measures, the drop hint.
+ */
+
+/* One line of chips that scrolls sideways; an edge with more past it fades. */
+.lx-chip-row {
+  --lx-fade: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  padding: var(--lx-space-2) var(--lx-space-2) 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.lx-chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-chip-row > * {
+  flex: none;
+}
+
+.lx-chip-row[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
+}
+
+.lx-chip-row[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
+}
+
+.lx-chip-row[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--lx-fade),
+    black calc(100% - var(--lx-fade)),
+    transparent
+  );
+}
+
+.lx-chip-row .lx-chip {
+  max-width: 220px;
+  padding-right: 2px;
+}
+
+.lx-chip-row .lx-chip-main {
+  padding-left: var(--lx-space-0);
+}
+
+/* The focused editor, offered: an outline instead of a fill; left out, it fades further. */
+.lx-chip-implicit {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-line-strong);
+}
+
+.lx-chip-implicit[data-off] .lx-chip-main {
+  opacity: 0.5;
+}
+
+.lx-chip-implicit[data-off] .lx-chip-name {
+  text-decoration: line-through;
+  text-decoration-color: var(--lx-fg-faint);
+}
+
+/* Waiting shows only when it lasts, so a fast answer never flashes it. */
+.lx-suggest-wait {
+  animation: lx-late-in var(--lx-duration-item) var(--lx-ease-soft) 180ms both;
+}
+
+.lx-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--lx-veil-4);
+  border-top-color: var(--lx-fg-soft);
+  border-radius: 50%;
+  animation: lx-spin 0.8s linear infinite;
+}
+
+@keyframes lx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lx-late-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-spinner {
+    animation: none;
+  }
+}
+
+/* "+": the first thing in the toolbar. */
+.lx-foot-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--lx-control-sm);
+  height: var(--lx-control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+}
+
+.lx-foot-icon:hover,
+.lx-foot-icon[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-foot-chip[data-form='icon'] {
+  width: var(--lx-control-sm);
+  padding: 0;
+  justify-content: center;
+}
+
+/* The copy of every picker's forms the toolbar measures; never seen. */
+.lx-pickers-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.lx-pickers-measure > span {
+  display: flex;
+  flex: none;
+}
+
+/* A narrow side bar: the context ring keeps its ring and drops its number. */
+@container lx (max-width: 340px) {
+  .lx-composer-foot .lx-usage-pct {
+    display: none;
+  }
+}
+
+/* A boolean that is on, as a quiet word beside the pickers; it opens the Options menu. */
+.lx-option-tag {
+  flex: none;
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+}
+
+.lx-option-tag:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+/* A new chat's options while the daemon is asked: a quiet word where the pickers will be. */
+.lx-foot-placeholder {
+  color: var(--lx-fg-faint);
+  cursor: default;
+}
+
+/* The new chat's folder: its name, or its glyph alone in a narrow side bar, so the model keeps a label. */
+.lx-folder-chip .lx-icon.lx-folder-glyph {
+  display: none;
+}
+
+@container lx (max-width: 340px) {
+  .lx-folder-chip .lx-icon.lx-folder-glyph {
+    display: inline-flex;
+  }
+  .lx-folder-chip .lx-foot-chip-text,
+  .lx-folder-chip .lx-icon.lx-chooser-chevron {
+    display: none;
+  }
+}
+
+/* A screen a drag can drop on: an outlined overlay over all of it, nothing moves under it. */
+.lx-drop-zone {
+  position: relative;
+}
+
+.lx-drop-overlay {
+  position: absolute;
+  inset: 6px;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--lx-bg) 84%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.lx-drop-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: color-mix(in srgb, var(--lx-fg) 45%, transparent);
+}
+
+.lx-drop-ripple {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--lx-fg) 12%, transparent),
+    color-mix(in srgb, var(--lx-fg) 5%, transparent) 45%,
+    transparent 70%
+  );
+}
+
+.lx-drop-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  text-align: center;
+}
+
+.lx-drop-tile-wrap {
+  display: grid;
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-drop-tile {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-drop-tile[data-over] {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+}
+
+.lx-drop-cloud {
+  width: 22px;
+  height: 22px;
+}
+
+.lx-drop-words {
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+  font-weight: 500;
+}
+
+.lx-drop-sub {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+/* A quiet note about dropping, near the top, dismissible. */
+.lx-drop-note {
+  position: absolute;
+  top: 44px;
+  right: var(--lx-gutter);
+  left: var(--lx-gutter);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0;
+  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-3);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-drop-note > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.lx-drop-note-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-faint);
+}
+
+.lx-drop-note-close:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}

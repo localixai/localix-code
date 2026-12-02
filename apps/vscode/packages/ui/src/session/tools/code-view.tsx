@@ -1,0 +1,79 @@
+/**
+ * A tool's code body: the lines coloured by flowdown's highlighter in the theme's syntax hues,
+ * a gutter of their file's line numbers that stays put while the code scrolls sideways, the
+ * editor's font, and at most 30 lines until "Show all N lines" (kept per body for the session).
+ * A language the highlighter does not know is drawn plain.
+ */
+import { highlight } from '@localix-ai/flowdown/highlight'
+import { memo, useMemo } from 'react'
+
+import type { CodeText } from '../../lib/code-text.ts'
+import { useShowAll } from '../activity/activity-context.tsx'
+
+/** The lines a body shows before it is asked to show all. */
+const SHOWN = 30
+
+/** Each line's HTML, carrying the highlighter's state across lines; null when unknown. */
+function colour(code: CodeText): string[] | null {
+  const reader = code.language ? highlight.lines(code.language.toLowerCase()) : null
+  if (!reader) return null
+  let state = reader.start
+  return code.lines.map((line) => {
+    const read = reader.line(line.text, state)
+    state = read.end
+    return read.html
+  })
+}
+
+export const CodeView = memo(function CodeView(props: {
+  readonly code: CodeText
+  /** The body's key, for remembering that it shows whole. */
+  readonly id: string
+}) {
+  const { code, id } = props
+  const [all, showAll] = useShowAll(id)
+  const html = useMemo(() => colour(code), [code])
+  const total = code.lines.length
+  const lines = all ? code.lines : code.lines.slice(0, SHOWN)
+  const widest = String(code.lines.at(-1)?.number ?? 0).length
+  return (
+    <figure
+      className="flowdown lx-markdown lx-codeview"
+      data-language={code.language ?? undefined}
+      data-numbered={code.numbered ? '' : undefined}
+      style={{ ['--lx-gutter-ch' as string]: `${Math.max(2, widest)}ch` }}
+    >
+      <pre className="lx-codeview-pre">
+        <code className={code.language ? `language-${code.language}` : undefined}>
+          {lines.map((line, index) => {
+            const coloured = html?.[index]
+            return (
+              // Lines keep their order: the position is their identity.
+              // oxlint-disable-next-line react/no-array-index-key
+              <span key={index} className="lx-codeview-line">
+                {code.numbered ? (
+                  <span className="lx-codeview-num" data-n={line.number ?? ''} aria-hidden="true" />
+                ) : null}
+                {coloured === undefined ? (
+                  <span className="lx-codeview-text">{line.text}</span>
+                ) : (
+                  // The highlighter escapes the text and adds only its own spans.
+                  <span
+                    className="lx-codeview-text"
+                    dangerouslySetInnerHTML={{ __html: coloured }}
+                  />
+                )}
+                {'\n'}
+              </span>
+            )
+          })}
+        </code>
+      </pre>
+      {total > lines.length ? (
+        <button type="button" className="lx-link-button lx-codeview-more" onClick={showAll}>
+          Show all {total} lines
+        </button>
+      ) : null}
+    </figure>
+  )
+})

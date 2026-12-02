@@ -1,0 +1,158 @@
+/**
+ * The new chat's options: asked of the daemon (`session/options`) once it is ready and a folder
+ * is open; a model of another harness asks again for that harness and keeps the model; a new
+ * session starts in the draft's harness with its values; the commands it says come with them;
+ * a refusal leaves an empty draft.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import { Driver, plain } from './support/driver.ts'
+import { initResult } from './support/fixtures.ts'
+
+const group = (id: string, values: readonly string[]) => ({
+  groupId: id,
+  name: id,
+  options: values.map((value) => ({ name: value, value })),
+  _meta: { 'ai.localix/harness': { id, name: id } },
+})
+
+function optionsFor(harness: string, model: string, extra: readonly object[]) {
+  return {
+    configOptions: [
+      {
+        type: 'select',
+        configId: 'model',
+        category: 'model',
+        name: 'Model',
+        currentValue: model,
+        options: [
+          group('claude-acp', ['claude-acp/fast', 'claude-acp/smart']),
+          group('codex-acp', ['codex-acp/default', 'codex-acp/high']),
+        ],
+      },
+      ...extra,
+    ],
+    _meta: { 'ai.localix/harness': { id: harness, name: harness } },
+  }
+}
+
+const FAST = { type: 'boolean', configId: 'fast', name: 'Fast', currentValue: false }
+const MODE = {
+  type: 'select',
+  configId: 'mode',
+  category: 'mode',
+  name: 'Mode',
+  currentValue: 'ask',
+  options: [
+    { name: 'Ask', value: 'ask' },
+    { name: 'Code', value: 'code' },
+  ],
+}
+
+function drafted(): Driver {
+  const driver = new Driver().ready()
+  driver.event({
+    kind: 'workspace',
+    workspace: {
+      folders: [{ name: 'w', path: '/w' }],
+      problems: { errors: 0, warnings: 0 },
+      changes: 0,
+    },
+  })
+  return driver
+}
+
+const values = (driver: Driver) =>
+  Object.fromEntries(driver.view.draft.options.map((option) => [option.id, option.value]))
+
+const COMMANDS = [
+  {
+    type: 'command',
+    name: 'review',
+    description: 'Review the changes',
+    input: { type: 'text', hint: 'what to look at' },
+  },
+  { type: 'command', name: 'compact', description: 'Compact the chat' },
+]
+
+describe('the new chat’s options', () => {
+  test('asked once the daemon is ready and a folder is open, loading around the call', () => {
+    const driver = drafted()
+    expect(driver.last('session/options')?.params).toEqual({ cwd: '/w' })
+    expect(driver.view.draft.loading).toBe(true)
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE]))
+    expect(driver.view.draft).toMatchObject({ harness: 'claude-acp', loading: false })
+    expect(values(driver)).toEqual({ model: 'claude-acp/fast', mode: 'ask' })
+  })
+
+  test('the commands the daemon says come with the options, and go when it says none', () => {
+    const driver = drafted()
+    driver.answer('session/options', {
+      ...optionsFor('claude-acp', 'claude-acp/fast', []),
+      availableCommands: COMMANDS,
+    })
+    expect(driver.view.draft.commands.map((command) => command.name)).toEqual(['review', 'compact'])
+    expect(driver.view.draft.commands[0]?.hint).toBe('what to look at')
+    driver.intent({ type: 'draft.option', option: 'model', value: 'codex-acp/default' })
+    driver.answer('session/options', optionsFor('codex-acp', 'codex-acp/default', []))
+    expect(driver.view.draft.commands).toEqual([])
+  })
+
+  test('a model of another harness asks for that harness and keeps the model', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
+    driver.intent({ type: 'draft.option', option: 'fast', value: true })
+    driver.intent({ type: 'draft.option', option: 'model', value: 'codex-acp/high' })
+    expect(driver.count('session/options')).toBe(2)
+    expect(driver.last('session/options')?.params).toEqual({
+      cwd: '/w',
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' } },
+    })
+    driver.answer('session/options', optionsFor('codex-acp', 'codex-acp/default', [FAST]))
+    expect(plain(driver.view.draft.harness)).toBe('codex-acp')
+    expect(values(driver)).toEqual({ model: 'codex-acp/high', fast: true })
+  })
+
+  test('a model of the same harness is set locally and asks nothing', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', []))
+    driver.intent({ type: 'draft.option', option: 'model', value: 'claude-acp/smart' })
+    expect(driver.count('session/options')).toBe(1)
+    expect(values(driver)).toEqual({ model: 'claude-acp/smart' })
+  })
+
+  test('a new session starts in the draft’s harness with its values', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
+    driver.intent({ type: 'draft.option', option: 'mode', value: 'code' })
+    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })
+    expect(driver.last('session/new')?.params).toEqual({
+      cwd: '/w',
+      mcpServers: [],
+      configOptions: [
+        { configId: 'model', type: 'id', value: 'claude-acp/fast' },
+        { configId: 'mode', type: 'id', value: 'code' },
+        { configId: 'fast', type: 'boolean', value: false },
+      ],
+      _meta: { 'ai.localix/harness': { id: 'claude-acp' } },
+    })
+  })
+
+  test('a refusal leaves an empty draft, not loading', () => {
+    const driver = drafted()
+    driver.fail('session/options', -32603, 'Internal error', { harness: 'claude-acp' })
+    expect(driver.view.draft).toEqual({ harness: null, options: [], commands: [], loading: false })
+    expect(
+      driver.of('log').some((effect) => 'text' in effect && effect.text.includes('options')),
+    ).toBe(true)
+  })
+
+  test('a reconnect asks again', () => {
+    const driver = drafted()
+    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
+    driver.event({ kind: 'due' })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.count('session/options')).toBe(2)
+  })
+})

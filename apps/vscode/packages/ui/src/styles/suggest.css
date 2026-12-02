@@ -1,0 +1,217 @@
+/*
+ * The composer's `@` and `/` list as the editor's suggest widget: its colours, the editor's font
+ * and size, 22px rows, an icon column, typed letters highlighted, details right-aligned and
+ * quieter, at most twelve rows before it scrolls.
+ */
+.lx-sw {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
+  container: lx-sw / inline-size;
+  overflow: hidden;
+  border: 1px solid var(--lx-suggest-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-suggest-bg);
+  color: var(--lx-suggest-fg);
+  box-shadow: 0 0 8px 2px var(--lx-shadow-color);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-editor-text);
+}
+
+.lx-sw-list {
+  max-height: calc(22px * 12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-sw-row {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px 0 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lx-sw-row[data-focused] {
+  background: var(--lx-suggest-selected-bg);
+  color: var(--lx-suggest-selected-fg);
+}
+
+.lx-sw-row[data-focused] .lx-icon {
+  color: var(--lx-suggest-selected-icon);
+}
+
+.lx-sw-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+
+.lx-sw-label {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  padding-left: 2px;
+  text-overflow: ellipsis;
+}
+
+.lx-sw-hit {
+  color: var(--lx-suggest-highlight);
+  font-weight: bold;
+}
+
+.lx-sw-row[data-focused] .lx-sw-hit {
+  color: var(--lx-suggest-focus-highlight);
+}
+
+.lx-sw-qualifier {
+  flex: none;
+  margin-left: 0.6em;
+  opacity: 0.6;
+}
+
+.lx-sw-detail {
+  flex: 1;
+  min-width: 0;
+  margin-left: 1.1em;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: 85%;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.lx-sw-detail[data-path] {
+  direction: rtl;
+}
+
+.lx-sw-row[data-focused] .lx-sw-detail {
+  color: inherit;
+}
+
+/* Narrow: only the focused row keeps its detail, as the editor's widget does. */
+@container lx-sw (max-width: 320px) {
+  .lx-sw-row:not([data-focused]) .lx-sw-detail {
+    display: none;
+  }
+}
+
+.lx-sw-group {
+  padding: 4px 8px 1px 26px;
+  color: var(--lx-fg-faint);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-sw-note {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: 22px;
+  padding: 0 8px;
+  color: var(--lx-fg-soft);
+}
+
+.lx-sw-foot {
+  border-top: 1px solid var(--lx-suggest-border);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+}
+
+/* The field and the copy behind it that paints a leading `/command` (`slash-mirror.tsx`). */
+.lx-composer-field {
+  position: relative;
+}
+
+.lx-composer-mirror {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--lx-space-3) var(--lx-space-4) var(--lx-space-1);
+  overflow: hidden;
+  color: var(--lx-field-fg);
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.lx-composer-input[data-painted] {
+  position: relative;
+  color: transparent;
+  caret-color: var(--lx-field-fg);
+}
+
+.lx-slash-token {
+  border-radius: 3px;
+  background: var(--lx-slash-bg);
+  color: var(--lx-slash-fg);
+}
+
+@container lx (max-width: 320px) {
+  .lx-composer-mirror {
+    padding-inline: var(--lx-space-3);
+  }
+}
+
+/* A row that opens a level ends in a chevron. */
+.lx-sw-chevron {
+  margin-left: auto;
+  padding-left: 6px;
+  opacity: 0.7;
+}
+
+/* The path below the top: a back arrow, then "@ › Git › Commits", the last step bright. */
+.lx-sw-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 6px 0 2px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--lx-suggest-border);
+  color: var(--lx-fg-faint);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+}
+
+.lx-sw-back,
+.lx-sw-crumb {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.lx-sw-back {
+  width: 18px;
+  justify-content: center;
+  padding: 0;
+}
+
+.lx-sw-back:hover,
+.lx-sw-crumb:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-suggest-fg);
+}
+
+.lx-sw-crumb[aria-current='location'] {
+  color: var(--lx-suggest-fg);
+}
+
+.lx-sw-crumb-sep {
+  opacity: 0.6;
+}

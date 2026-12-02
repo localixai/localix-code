@@ -1,0 +1,336 @@
+/* Tool calls: a chain's line, its steps on a rail, bodies, diffs and terminals. */
+.lx-tool-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--lx-fg-faint);
+}
+
+.lx-tool-mark[data-state='failed'] {
+  color: var(--lx-error);
+}
+
+.lx-tool-mark[data-state='waiting'] {
+  color: var(--lx-fg);
+}
+
+.lx-tool-title {
+  flex: none;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.lx-tool-subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg-faint);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-tool-time {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-tool-subject + .lx-tool-time,
+.lx-tool-title + .lx-tool-time {
+  margin-left: auto;
+}
+
+.lx-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: var(--lx-space-1) 0 var(--lx-space-1) 6px;
+  padding: 0 0 0 var(--lx-space-3);
+  border-left: 1px solid var(--lx-line);
+  list-style: none;
+}
+
+.lx-steps-nested {
+  margin-left: 0;
+}
+
+.lx-steps-more {
+  margin: var(--lx-space-1) 0 0 var(--lx-space-5);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-step-thought .lx-tool-title {
+  color: var(--lx-fg-faint);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.lx-tool-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-1) 0 var(--lx-space-2) 6px;
+  padding: var(--lx-space-1) 0 var(--lx-space-1) var(--lx-space-3);
+  border-left: 1px solid var(--lx-line);
+  min-width: 0;
+}
+
+.lx-tool-body > * {
+  max-width: 100%;
+}
+
+.lx-steps .lx-tool-body {
+  margin-left: 6px;
+}
+
+.lx-tool-text {
+  color: var(--lx-fg-soft);
+}
+
+.lx-tool-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-place {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  max-width: 100%;
+  height: 22px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-place:hover {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-place-line {
+  color: var(--lx-fg-faint);
+}
+
+.lx-tool-raw {
+  width: 100%;
+}
+
+.lx-tool-raw-label {
+  display: block;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-tool-raw pre {
+  max-height: 200px;
+  margin: var(--lx-space-1) 0 0;
+  overflow: auto;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-tool-details {
+  width: 100%;
+}
+
+.lx-tool-details > .lx-fold-line {
+  min-height: 20px;
+  font-size: var(--lx-text-xs);
+}
+
+.lx-tool-details .lx-tool-raw-label {
+  display: none;
+}
+
+/* A compact unified diff. */
+.lx-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: 100%;
+}
+
+.lx-diff-file {
+  overflow: hidden;
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+}
+
+.lx-diff-file-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 28px;
+  padding: var(--lx-space-0) var(--lx-space-1) var(--lx-space-0) var(--lx-space-3);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-diff-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+}
+
+.lx-diff-dir {
+  color: var(--lx-fg-faint);
+}
+
+.lx-diff-count {
+  display: inline-flex;
+  gap: var(--lx-space-1);
+  font-family: var(--lx-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-added {
+  color: var(--lx-added);
+}
+
+.lx-removed {
+  color: var(--lx-removed);
+}
+
+.lx-diff-hunks {
+  max-height: 340px;
+  overflow: auto;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  line-height: 18px;
+}
+
+.lx-diff-header {
+  padding: 0 var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  background: var(--lx-veil-1);
+  white-space: pre;
+}
+
+.lx-diff-line {
+  display: grid;
+  grid-template-columns: 3.5ch 3.5ch 2ch 1fr;
+  width: max-content;
+  min-width: 100%;
+}
+
+.lx-diff-line[data-kind='added'] {
+  background: var(--lx-added-bg);
+}
+
+.lx-diff-line[data-kind='removed'] {
+  background: var(--lx-removed-bg);
+}
+
+.lx-diff-num {
+  padding-right: 0.5ch;
+  color: var(--lx-fg-faint);
+  text-align: right;
+  user-select: none;
+  opacity: 0.7;
+}
+
+.lx-diff-mark {
+  text-align: center;
+  user-select: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-diff-line[data-kind='added'] .lx-diff-mark {
+  color: var(--lx-added);
+}
+
+.lx-diff-line[data-kind='removed'] .lx-diff-mark {
+  color: var(--lx-removed);
+}
+
+.lx-diff-code {
+  padding-right: var(--lx-space-3);
+  white-space: pre;
+}
+
+.lx-diff-more {
+  display: block;
+  margin: var(--lx-space-2) var(--lx-space-3);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-xs);
+}
+
+/* A terminal. */
+.lx-term {
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-code-bg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-term-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-1);
+}
+
+.lx-term-prompt {
+  color: var(--lx-fg-faint);
+}
+
+.lx-term-command {
+  flex: 1;
+  min-width: 0;
+  color: var(--lx-fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-term-exit {
+  flex: none;
+  color: var(--lx-error);
+}
+
+.lx-term-output {
+  max-height: 260px;
+  margin: 0;
+  padding: var(--lx-space-1) var(--lx-space-3) var(--lx-space-3);
+  overflow: auto;
+  color: var(--lx-fg-soft);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-term-hidden {
+  color: var(--lx-fg-faint);
+  font-style: italic;
+}

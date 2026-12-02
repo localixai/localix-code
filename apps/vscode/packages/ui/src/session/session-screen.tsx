@@ -1,0 +1,96 @@
+/**
+ * The session route: the conversation and the dock, nothing over them (the view's title bar, or
+ * the editor tab's, carries the title and the chat's actions). A session that is listed but not
+ * open yet is asked for once and drawn as placeholders until it arrives; while its history
+ * replays a quiet line says so.
+ */
+import type { ItemId, SessionId, ViewState } from '@localix-acp/contracts'
+import { useEffect, useMemo, useRef } from 'react'
+
+import { subagentsOf } from '../lib/subagents.ts'
+import { useComposerSlot } from '../composer/composer-handle.tsx'
+import { DropZone } from '../composer/drop-zone.tsx'
+import { SkeletonBar } from '../controls/skeleton.tsx'
+import { useHost } from '../host.tsx'
+import { BUSY, limitsFor } from '../lib/session-facts.ts'
+import { Dock } from '../dock/dock.tsx'
+import type { SessionScope } from './session-context.tsx'
+import { SessionScopeProvider } from './session-context.tsx'
+import { SubagentsProvider } from './subagents/subagents-context.tsx'
+import { Transcript } from './transcript.tsx'
+
+function Opening({ title }: { readonly title: string }) {
+  return (
+    <div className="lx-session lx-session-opening" aria-busy="true">
+      <header className="lx-header">
+        <h1 className="lx-title">{title}</h1>
+      </header>
+      <div className="lx-log lx-log-skeleton" aria-hidden="true">
+        <div className="lx-skeleton-user">
+          <SkeletonBar width="58%" height={30} />
+        </div>
+        <SkeletonBar width="92%" />
+        <SkeletonBar width="84%" />
+        <SkeletonBar width="66%" />
+      </div>
+    </div>
+  )
+}
+
+/** Asks the host to open the session once, when it is not open in the state. */
+function useOpenOnce(id: SessionId, open: boolean) {
+  const host = useHost()
+  const asked = useRef<SessionId | null>(null)
+  useEffect(() => {
+    if (open || asked.current === id) return
+    asked.current = id
+    host.post({ type: 'session.open', id })
+  }, [host, id, open])
+}
+
+export function SessionScreen({
+  state,
+  id,
+}: {
+  readonly state: ViewState
+  readonly id: SessionId
+}) {
+  const host = useHost()
+  const slot = useComposerSlot()
+  const session = state.open[id]
+  useOpenOnce(id, session !== undefined)
+  const asked = useMemo(() => {
+    const ids = new Set<ItemId>()
+    for (const ask of session?.asks ?? []) if ('tool' in ask && ask.tool) ids.add(ask.tool)
+    return ids
+  }, [session?.asks])
+  const cwd = session ? session.cwd || null : null
+  const busy = session ? BUSY[session.turn.state] : false
+  const showThoughts = state.settings.showThoughts
+  // Built from the session's stable parts only, so a streaming reply does not redraw every row.
+  const scope = useMemo<SessionScope>(
+    () => ({ id, cwd, asked, busy, showThoughts, post: host.post }),
+    [id, cwd, asked, busy, showThoughts, host],
+  )
+  if (!session) {
+    const row = state.sessions.find((entry) => entry.id === id)
+    return <Opening title={row?.title || 'Opening chat'} />
+  }
+  const harness = session.harness
+  const icon = state.connection.harnesses.find((h) => h.id === harness?.id)?.icon ?? null
+  return (
+    <SessionScopeProvider value={scope}>
+      <DropZone slot={slot} className="lx-session">
+        <SubagentsProvider all={subagentsOf(session)} items={session.items}>
+          <Transcript session={session} icon={icon} />
+          <Dock
+            session={session}
+            settings={state.settings}
+            harnesses={state.connection.harnesses}
+            limits={limitsFor(state, harness?.id ?? null)}
+          />
+        </SubagentsProvider>
+      </DropZone>
+    </SessionScopeProvider>
+  )
+}

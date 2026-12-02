@@ -1,0 +1,314 @@
+/* A session: the header, the conversation's rows, the turn's line and the jump button. */
+.lx-session {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: 38px;
+  padding: 0 var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-header-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding-left: var(--lx-space-1);
+}
+
+.lx-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+}
+
+.lx-session-opening .lx-title {
+  padding-left: var(--lx-space-3);
+  color: var(--lx-fg-soft);
+}
+
+.lx-title-field {
+  flex: 1;
+  min-width: 0;
+  height: var(--lx-control-md);
+  padding: 0 var(--lx-space-2);
+  border: 1px solid var(--lx-focus);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-field-bg);
+  font-weight: 600;
+}
+
+.lx-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  padding: 0 var(--lx-space-2) 0 var(--lx-space-4);
+  background: var(--lx-bg);
+}
+
+.lx-confirm-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.lx-transcript {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lx-scroller {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.lx-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  max-width: var(--lx-measure);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--lx-space-4) var(--lx-gutter) var(--lx-space-6);
+}
+
+.lx-log-skeleton {
+  gap: var(--lx-space-3);
+}
+
+.lx-skeleton-user {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--lx-space-4);
+}
+
+.lx-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+
+.lx-row[data-fresh] {
+  animation: lx-rise var(--lx-duration-section) var(--lx-ease-soft) both;
+}
+
+.lx-older {
+  display: flex;
+  justify-content: center;
+  min-height: 24px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-empty-chat {
+  margin: auto;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+/* The person's words: a card at the right, the ink at a few percent under them. */
+.lx-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--lx-space-1);
+  margin-left: auto;
+  max-width: min(88%, 560px);
+  transition: opacity var(--lx-duration-section) var(--lx-ease-soft);
+}
+
+.lx-user[data-echo='sent'] {
+  opacity: 0.72;
+}
+
+.lx-user-text {
+  padding: var(--lx-space-2) var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 0.5px var(--lx-line-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lx-user-text[data-folded] {
+  max-height: 11.5em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent);
+  mask-image: linear-gradient(to bottom, black 70%, transparent);
+}
+
+.lx-user-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--lx-space-1);
+}
+
+.lx-user .lx-link-button {
+  font-size: var(--lx-text-xs);
+}
+
+/* The agent's answer: a document, no frame. */
+.lx-agent {
+  position: relative;
+  min-width: 0;
+}
+
+.lx-agent-actions {
+  display: flex;
+  gap: var(--lx-space-1);
+  margin-top: var(--lx-space-1);
+  margin-left: calc(-1 * var(--lx-space-2));
+  opacity: 0;
+  transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-agent:hover .lx-agent-actions,
+.lx-agent:focus-within .lx-agent-actions,
+.lx-row:last-of-type .lx-agent-actions {
+  opacity: 1;
+}
+
+.lx-thought .lx-fold-line {
+  font-style: italic;
+}
+
+.lx-thought-time {
+  color: var(--lx-fg-faint);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-thought-body {
+  margin: var(--lx-space-1) 0 var(--lx-space-2) 6px;
+  padding: var(--lx-space-0) 0 var(--lx-space-0) var(--lx-space-4);
+  border-left: 1px dashed var(--lx-line-strong);
+  color: var(--lx-fg-soft);
+  font-style: italic;
+}
+
+.lx-notice {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  text-align: center;
+}
+
+.lx-notice .lx-icon {
+  position: relative;
+  top: 2px;
+}
+
+.lx-notice[data-level='warning'] .lx-icon {
+  color: var(--lx-warning);
+}
+
+.lx-notice[data-level='error'] {
+  color: var(--lx-fg-soft);
+}
+
+.lx-notice[data-level='error'] .lx-icon {
+  color: var(--lx-error);
+}
+
+.lx-retry {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--lx-space-2);
+}
+
+.lx-compaction > .lx-fold-line {
+  justify-content: center;
+  gap: var(--lx-space-3);
+}
+
+.lx-compaction > .lx-fold-line::before,
+.lx-compaction > .lx-fold-line::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--lx-line-soft);
+}
+
+.lx-compaction > .lx-fold-line > .lx-fold-chevron {
+  display: none;
+}
+
+.lx-compaction-body {
+  padding: var(--lx-space-3) var(--lx-space-4);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg-soft);
+}
+
+.lx-turn-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 22px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  animation: lx-fade var(--lx-duration-item) var(--lx-ease-soft) both;
+}
+
+.lx-turn-time {
+  color: var(--lx-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-turn-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.lx-jump {
+  position: absolute;
+  bottom: var(--lx-space-3);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: var(--lx-control-md);
+  padding: 0 var(--lx-space-4);
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-popover-bg);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-sm);
+  box-shadow: var(--lx-shadow-pop);
+}
+
+.lx-jump-icon {
+  transform: rotate(180deg);
+}

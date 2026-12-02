@@ -1,0 +1,77 @@
+/**
+ * The install over fake ports: the happy path places the build, and every refusal (a version that
+ * is not one, a bad signature, no build for this system, a hash that differs, an executable that
+ * does not print its version) raises an `InstallError` with nothing placed.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { InstallPorts } from '../src/daemon/install/run-install.ts'
+import { InstallError, runInstall } from '../src/daemon/install/run-install.ts'
+
+const BASE = 'https://dl.localix.ai/localixd'
+const BUILD = 'localixd-0.3.0-linux-x64.gz'
+const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
+
+interface Fake {
+  readonly ports: InstallPorts
+  readonly placed: string[]
+}
+
+function fake(change: Partial<InstallPorts> = {}): Fake {
+  const placed: string[] = []
+  const files: Readonly<Record<string, string>> = {
+    [`${BASE}/latest`]: '0.3.0\n',
+    [`${BASE}/0.3.0/SHA256SUMS`]: `hash-of-build  ${BUILD}\n`,
+    [`${BASE}/0.3.0/SHA256SUMS.sig`]: 'sig',
+    [`${BASE}/0.3.0/${BUILD}`]: 'build',
+  }
+  const ports: InstallPorts = {
+    system: () => Promise.resolve('linux-x64'),
+    fetch: (url) => Promise.resolve(bytes(files[url] ?? '')),
+    verify: () => Promise.resolve(true),
+    sha256: (data) => (new TextDecoder().decode(data) === 'build' ? 'hash-of-build' : 'other'),
+    gunzip: (data) => Promise.resolve(data),
+    stage: () => Promise.resolve('/w/localixd'),
+    runVersion: () => Promise.resolve('0.3.0\n'),
+    place: (staged, version) => {
+      placed.push(`${staged}@${version}`)
+      return Promise.resolve('/h/.local/bin/localixd')
+    },
+    progress: () => undefined,
+    ...change,
+  }
+  return { ports, placed }
+}
+
+async function refused(change: Partial<InstallPorts>, wanted: string | null = null): Promise<void> {
+  const { ports, placed } = fake(change)
+  const error: unknown = await runInstall(ports, wanted).then(
+    () => null,
+    (thrown: unknown) => thrown,
+  )
+  expect(error).toBeInstanceOf(InstallError)
+  expect(placed).toEqual([])
+}
+
+describe('an install', () => {
+  test('places the checked build', async () => {
+    const { ports, placed } = fake()
+    expect(await runInstall(ports)).toEqual({ version: '0.3.0', path: '/h/.local/bin/localixd' })
+    expect(placed).toEqual(['/w/localixd@0.3.0'])
+  })
+
+  test('refuses a latest that is not a version', () =>
+    refused({ fetch: () => Promise.resolve(bytes('../../etc')) }))
+
+  test('refuses a bad signature', () => refused({ verify: () => Promise.resolve(false) }))
+
+  test('refuses a system without a build', () =>
+    refused({ system: () => Promise.resolve('linux-arm64') }))
+
+  test('refuses a build whose hash differs', () => refused({ sha256: () => 'tampered' }))
+
+  test('refuses an executable that does not print its version', () =>
+    refused({ runVersion: () => Promise.resolve('0.2.9') }))
+
+  test('refuses a wanted version that is not one', () => refused({}, '0.3'))
+})

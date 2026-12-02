@@ -1,0 +1,91 @@
+/**
+ * The chat's glyphs are the editor's own codicons (`@vscode/codicons`, its font bundled with the
+ * page), so every button reads as the editor's does and takes the text's colour. Each name of
+ * ours maps to the codicon the editor uses for the same thing. Decorative by default: the control
+ * around it carries the name.
+ */
+import type { CSSProperties } from 'react'
+
+import type { IconName } from '../lib/icon-names.ts'
+
+/** Ours → the codicon's name (`codicon-<name>`). */
+const CODICONS: { readonly [N in IconName]: string } = {
+  'arrow-up': 'arrow-up',
+  enter: 'newline',
+  back: 'arrow-left',
+  check: 'check',
+  'chevron-down': 'chevron-down',
+  'chevron-right': 'chevron-right',
+  copy: 'copy',
+  cross: 'close',
+  dots: 'ellipsis',
+  edit: 'edit',
+  file: 'file',
+  folder: 'folder',
+  globe: 'globe',
+  image: 'file-media',
+  list: 'list-unordered',
+  paperclip: 'attach',
+  plus: 'add',
+  read: 'book',
+  retry: 'refresh',
+  run: 'terminal-cmd',
+  search: 'search',
+  shield: 'shield',
+  slash: 'symbol-keyword',
+  sparkle: 'sparkle',
+  split: 'split-horizontal',
+  stop: 'debug-stop',
+  symbol: 'symbol-misc',
+  terminal: 'terminal',
+  think: 'lightbulb',
+  tool: 'tools',
+  trash: 'trash',
+  warn: 'warning',
+  info: 'info',
+  move: 'arrow-right',
+  link: 'link',
+  open: 'link-external',
+  compact: 'fold',
+  gear: 'settings-gear',
+  doc: 'note',
+  eye: 'eye',
+  'eye-off': 'eye-closed',
+  at: 'mention',
+  sliders: 'settings',
+  undo: 'discard',
+  insert: 'insert',
+  diff: 'diff',
+  'file-plus': 'new-file',
+  history: 'history',
+  merge: 'merge',
+  pulse: 'pulse',
+}
+
+export interface IconProps {
+  readonly name: IconName
+  /** Pixels; 14 by default, the chat's text glyph size. */
+  readonly size?: number
+  readonly className?: string
+}
+
+/** A codicon by its own name, for the glyphs of context (`ref-glyph.tsx`). */
+export function Codicon({
+  name,
+  size = 14,
+  className,
+}: {
+  readonly name: string
+  readonly size?: number
+  readonly className?: string | undefined
+}) {
+  const style: CSSProperties = { fontSize: size, width: size, height: size }
+  const own = className ? ` ${className}` : ''
+  return (
+    <span className={`lx-icon codicon codicon-${name}${own}`} style={style} aria-hidden="true" />
+  )
+}
+
+export function Icon({ name, size = 14, className }: IconProps) {
+  return <Codicon name={CODICONS[name]} size={size} className={className} />
+}

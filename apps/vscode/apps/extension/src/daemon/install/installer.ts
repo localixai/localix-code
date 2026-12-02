@@ -1,0 +1,185 @@
+/**
+ * localixd installed by the extension (`localix.autoInstall`, on by default): when none is found
+ * it is installed at once under a cancellable "Installing localixd…" notification, then started.
+ * With the setting off, a missing daemon shows the Install button and a notification asking once.
+ * A failed install is shown with Retry and the terminal install; when nothing is installed and
+ * `npx` is there, the daemon runs through npx meanwhile (never in place of an installed one).
+ * Updates are `daemon-updates.ts`'s.
+ */
+import { homedir } from 'node:os'
+
+import * as vscode from 'vscode'
+
+import type { Log } from '../daemon-process.ts'
+import type { Found } from '../find-binary.ts'
+import { nodePorts } from './node-ports.ts'
+import { latestRelease } from './download.ts'
+import type { Runner } from './install-kind.ts'
+import { chooseRunner } from './install-kind.ts'
+import { npxRunner } from './npm-route.ts'
+import { linkOf } from './placement.ts'
+import type { Installed } from './run-install.ts'
+import { runInstall } from './run-install.ts'
+import { installInTerminal } from './terminal.ts'
+
+export interface InstallerDeps {
+  readonly log: Log
+  readonly autoInstall: () => boolean
+  /** Starts the daemon again (the core's `retry`). */
+  readonly retry: () => void
+  /** Shows the missing screen (the core's `missing`). */
+  readonly missing: (searched: readonly string[]) => void
+  readonly locate: () => Promise<Found>
+  /** Each install step for the pages ("Setting up localixd…"); null when done or failed. */
+  readonly setup: (step: string | null) => void
+  /** What to run while nothing is installed (npx), or null to run nothing. */
+  readonly useFallback: (
+    fallback: { readonly command: string; readonly args: readonly string[] } | null,
+  ) => void
+}
+
+/** Which runner choices start the npx fallback. */
+const RUNS_NPX: Readonly<Record<Runner, boolean>> = {
+  installed: false,
+  download: false,
+  npx: true,
+  missing: false,
+}
+
+const describe = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
+
+export class DaemonInstaller {
+  private tried = false
+  private asked = false
+  private npxShown = false
+
+  constructor(private readonly deps: InstallerDeps) {}
+
+  /** No daemon was found: install it (once a run, automatically), or show why and ask. */
+  onMissing(searched: readonly string[]): void {
+    if (this.deps.autoInstall() && !this.tried) {
+      this.tried = true
+      void this.install('Installing localixd…', searched)
+      return
+    }
+    this.deps.missing(searched)
+    if (this.asked || this.deps.autoInstall()) return
+    this.asked = true
+    const message = 'Localix needs localixd, the local daemon that runs your agents. Install it?'
+    void Promise.resolve(vscode.window.showInformationMessage(message, 'Install', 'Not now')).then(
+      (choice) => {
+        if (choice === 'Install') void this.install('Installing localixd…', searched)
+      },
+    )
+  }
+
+  /** The person asked (the screen's button, the command): their click is the consent. */
+  installNow(): void {
+    void this.install('Installing localixd…', [])
+  }
+
+  /** Installs the latest of ours for a daemon that speaks an older protocol, then starts it. */
+  updateForProtocol(): void {
+    void this.install('Updating localixd to work with this version of Localix Code', [])
+  }
+
+  private async install(title: string, searched: readonly string[]): Promise<void> {
+    try {
+      const installed = await this.download(null, vscode.ProgressLocation.Notification, title)
+      this.deps.log.info(`localixd ${installed.version} installed: ${installed.path}`)
+      this.deps.useFallback(null)
+      this.deps.retry()
+    } catch (error) {
+      await this.failed(describe(error), searched)
+    }
+  }
+
+  /** The signed download of `version` (null: the latest), placed; the progress where asked. */
+  download(
+    version: string | null,
+    location: vscode.ProgressLocation,
+    title: string,
+  ): Promise<Installed> {
+    return Promise.resolve(
+      vscode.window.withProgress(
+        { location, title, cancellable: true },
+        async (progress, token) => {
+          const abort = new AbortController()
+          const linked = token.onCancellationRequested(() => abort.abort())
+          this.deps.setup(title)
+          const report = (message: string): void => {
+            progress.report({ message })
+            this.deps.setup(message)
+          }
+          try {
+            const work = await nodePorts(abort.signal, report)
+            try {
+              return await runInstall(work.ports, version)
+            } finally {
+              await work.dispose()
+            }
+          } finally {
+            linked.dispose()
+            this.deps.setup(null)
+          }
+        },
+      ),
+    )
+  }
+
+  /** Asks, then installs ours and points `localix.daemonPath` at its link (relinking it). */
+  async installOursAsked(): Promise<void> {
+    const link = linkOf(homedir())
+    const confirm = await vscode.window.showWarningMessage(
+      `Install localixd into ~/.localixd and point ${link} at it?`,
+      {
+        modal: true,
+        detail:
+          'localix.daemonPath is set to it, so the extension starts that one even when another localixd comes first on your PATH.',
+      },
+      'Install',
+    )
+    if (confirm !== 'Install') return
+    await vscode.workspace
+      .getConfiguration('localix')
+      .update('daemonPath', link, vscode.ConfigurationTarget.Global)
+    this.installNow()
+  }
+
+  /** Nothing is installed and the download failed: run through npx if it is there. */
+  private async tryNpx(): Promise<boolean> {
+    const found = await this.deps.locate()
+    const latest = await latestRelease().catch(() => null)
+    const runner = found.found ? null : await npxRunner(latest)
+    const choice = chooseRunner({ found: found.found, downloaded: false, npx: runner !== null })
+    if (runner === null || !RUNS_NPX[choice]) return false
+    this.deps.log.info(`running localixd through ${runner.command} ${runner.args.join(' ')}`)
+    this.deps.useFallback(runner)
+    this.deps.retry()
+    if (this.npxShown) return true
+    this.npxShown = true
+    void Promise.resolve(
+      vscode.window.showInformationMessage(
+        'Running localixd through npx (not installed).',
+        'Install',
+      ),
+    ).then((pick) => {
+      if (pick === 'Install') this.installNow()
+    })
+    return true
+  }
+
+  private async failed(reason: string, searched: readonly string[]): Promise<void> {
+    this.deps.log.error(`installing localixd: ${reason}`)
+    if (await this.tryNpx().catch(() => false)) return
+    this.deps.missing(searched)
+    const message = `localixd could not be installed: ${reason}`
+    void Promise.resolve(
+      vscode.window.showErrorMessage(message, 'Retry', 'Install from a Terminal'),
+    ).then((choice) => {
+      if (choice === 'Retry') this.installNow()
+      if (choice === 'Install from a Terminal') void installInTerminal(() => this.deps.retry())
+    })
+  }
+}

@@ -1,0 +1,493 @@
+/* Buttons, menus, lists, fields and folds: the few controls every screen is made of. */
+.lx-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  height: var(--lx-control-md);
+  padding: 0 var(--lx-space-4);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft),
+    transform var(--lx-duration-fast) var(--lx-ease-soft),
+    opacity var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.lx-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lx-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-button-ink {
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
+}
+
+.lx-button-ink:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+}
+
+.lx-button-quiet {
+  color: var(--lx-fg-soft);
+}
+
+.lx-button-quiet:hover:not(:disabled) {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-button-theme {
+  background: var(--lx-button-bg);
+  color: var(--lx-button-fg);
+}
+
+.lx-button-theme:hover:not(:disabled) {
+  background: var(--lx-button-hover);
+}
+
+.lx-button-danger {
+  color: var(--lx-error);
+}
+
+.lx-button-danger:hover:not(:disabled) {
+  color: var(--lx-error);
+}
+
+.lx-kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-family: var(--lx-font);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.lx-kbd {
+  display: inline-grid;
+  place-items: center;
+}
+
+.lx-kbd .lx-icon {
+  font-size: 10px;
+}
+
+.lx-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-icon-button-md {
+  width: var(--lx-control-md);
+  height: var(--lx-control-md);
+}
+
+.lx-icon-button-sm {
+  width: var(--lx-control-sm);
+  height: var(--lx-control-sm);
+}
+
+.lx-icon-button:hover,
+.lx-icon-button[aria-expanded='true'] {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+/* A small text button under content: Copy, Open diff, Stop this call. */
+.lx-ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lx-ghost-button:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--lx-line-strong);
+  text-underline-offset: 3px;
+}
+
+.lx-link-button:hover {
+  color: var(--lx-fg);
+  text-decoration-color: currentColor;
+}
+
+/* Floating panels. */
+.lx-menu,
+.lx-usage {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.lx-popover {
+  position: absolute;
+  z-index: 40;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--lx-space-1);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-popover-bg);
+  color: var(--lx-popover-fg);
+  box-shadow: var(--lx-shadow-pop);
+  transform-origin: top left;
+}
+
+.lx-popover[data-side='bottom'] {
+  top: calc(100% + 4px);
+}
+
+.lx-popover[data-side='top'] {
+  bottom: calc(100% + 4px);
+  transform-origin: bottom left;
+}
+
+.lx-popover[data-align='start'] {
+  left: 0;
+}
+
+.lx-popover[data-align='end'] {
+  right: 0;
+}
+
+.lx-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.lx-list-heading {
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-0);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 500;
+}
+
+.lx-list-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  min-height: var(--lx-control-md);
+  padding: var(--lx-space-1) var(--lx-space-3);
+  border-radius: var(--lx-radius-1);
+  font-size: var(--lx-text-md);
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lx-list-entry[data-active] {
+  background: var(--lx-veil-3);
+}
+
+.lx-list-entry[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lx-list-entry[data-danger] {
+  color: var(--lx-error);
+}
+
+.lx-list-lead {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  color: var(--lx-fg-soft);
+}
+
+.lx-list-entry[data-danger] .lx-list-lead {
+  color: inherit;
+}
+
+.lx-list-label {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-list-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-list-check {
+  margin-left: auto;
+  color: var(--lx-fg);
+}
+
+.lx-list-empty {
+  padding: var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+/* A word that opens a picker, inline in a sentence: "New chat with [Claude Code ▾]". */
+.lx-chooser {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  max-width: 100%;
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+button.lx-chooser:hover,
+.lx-chooser[aria-expanded='true'] {
+  background: var(--lx-veil-3);
+}
+
+.lx-chooser-static {
+  background: transparent;
+  padding: 0 var(--lx-space-1);
+}
+
+.lx-chooser-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-chooser-chevron {
+  color: var(--lx-fg-faint);
+}
+
+.lx-harness-icon {
+  flex: none;
+  object-fit: contain;
+}
+
+/* Fields. */
+.lx-input {
+  width: 100%;
+  height: var(--lx-control-lg);
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-field-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-field-bg);
+  color: var(--lx-field-fg);
+}
+
+.lx-input:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-switch {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-3);
+  transition: background-color var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-switch[aria-checked='true'] {
+  background: var(--lx-ink);
+}
+
+.lx-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--lx-fg);
+  transition:
+    transform var(--lx-duration-item) var(--lx-ease-emphasized),
+    background-color var(--lx-duration-micro);
+}
+
+.lx-switch[aria-checked='true'] .lx-switch-thumb {
+  transform: translateX(12px);
+  background: var(--lx-on-ink);
+}
+
+.lx-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-0);
+  padding: var(--lx-space-0);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+}
+
+.lx-segment {
+  height: var(--lx-control-sm);
+  padding: 0 var(--lx-space-3);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-segment[aria-checked='true'] {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+/* Fold: a line that opens a body. */
+.lx-fold-line {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: var(--lx-space-0) var(--lx-space-2);
+  margin: 0 calc(-1 * var(--lx-space-2));
+  width: calc(100% + 2 * var(--lx-space-2));
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  text-align: left;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+button.lx-fold-line:hover,
+.lx-fold[data-open] > .lx-fold-line {
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+}
+
+.lx-fold-mark {
+  color: var(--lx-fg-faint);
+}
+
+.lx-fold-chevron {
+  flex: none;
+  margin-left: auto;
+  color: var(--lx-fg-faint);
+  opacity: 0;
+  transition:
+    transform var(--lx-duration-item) var(--lx-ease-soft),
+    opacity var(--lx-duration-fast);
+}
+
+button.lx-fold-line:hover > .lx-fold-chevron,
+button.lx-fold-line:focus-visible > .lx-fold-chevron,
+.lx-fold[data-open] > .lx-fold-line > .lx-fold-chevron {
+  opacity: 1;
+}
+
+.lx-fold[data-open] > .lx-fold-line > .lx-fold-chevron {
+  transform: rotate(90deg);
+}
+
+.lx-menu-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: min(56vh, 380px);
+  overflow: hidden;
+}
+
+.lx-menu-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lx-menu-filter {
+  flex: none;
+  height: var(--lx-control-md);
+  margin: 0 0 var(--lx-space-1);
+  padding: 0 var(--lx-space-3);
+  border: 0;
+  border-bottom: 1px solid var(--lx-line-soft);
+  border-radius: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  outline: none;
+}
+
+.lx-menu-filter::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-picker .lx-popover {
+  width: min(300px, calc(100vw - 16px));
+}
+
+/* A harness the daemon sends no mark for: its initials in a small square, in the icon colour. */
+.lx-harness-mono {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid var(--lx-icon-fg);
+  border-radius: 4px;
+  color: var(--lx-icon-fg);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}

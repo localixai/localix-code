@@ -1,0 +1,46 @@
+/* flowdown on the ui's tokens: the editor's ink, faces and code colours. */
+.lx-markdown.flowdown {
+  --fd-fg: var(--lx-fg);
+  --fd-fg-soft: var(--lx-fg-soft);
+  --fd-fg-faint: var(--lx-fg-faint);
+  --fd-bg: var(--lx-bg);
+  --fd-border: var(--lx-line);
+  --fd-border-subtle: var(--lx-line-soft);
+  --fd-border-strong: var(--lx-line-strong);
+  --fd-veil: var(--lx-veil-1);
+  --fd-veil-strong: var(--lx-veil-2);
+  --fd-link: var(--lx-link);
+  --fd-focus: var(--lx-focus);
+  --fd-code-bg: var(--lx-code-bg);
+  --fd-code-fg: var(--lx-fg);
+  --fd-code-comment: var(--lx-fg-faint);
+  --fd-code-keyword: var(--lx-code-keyword);
+  --fd-code-string: var(--lx-code-string);
+  --fd-code-number: var(--lx-code-number);
+  --fd-code-function: var(--lx-code-function);
+  --fd-code-type: var(--lx-code-type);
+  --fd-code-tag: var(--lx-code-tag);
+  --fd-success: var(--lx-ok);
+  --fd-warning: var(--lx-warning);
+  --fd-danger: var(--lx-error);
+  --fd-font-mono: var(--lx-mono);
+  --fd-radius: var(--lx-radius-3);
+  --fd-radius-small: var(--lx-radius-1);
+  font-size: var(--lx-text-md);
+  line-height: 1.6;
+}
+
+.lx-markdown.flowdown a {
+  text-decoration-color: color-mix(in srgb, var(--lx-link) 40%, transparent);
+}
+
+.lx-markdown.flowdown a:hover {
+  color: var(--lx-link-active);
+}
+
+.lx-thought-body .lx-markdown.flowdown,
+.lx-tool-text.flowdown,
+.lx-compaction-body .lx-markdown.flowdown {
+  --fd-fg: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}

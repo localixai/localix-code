@@ -1,0 +1,120 @@
+/**
+ * The agent asks leave to run a tool. The title says what, in a few words ("Run this command?"
+ * when the agent's own title only repeats the command); the command itself, whole and wrapped,
+ * or the files it would change (each opens the editor's diff view) stand under it. Then the
+ * agent's options, in its order, as a list the keyboard runs (`answer-rows.tsx`): a number picks
+ * one, ↑ ↓ move the mark, Enter picks the marked (allowing once, to begin with), Escape refuses
+ * once.
+ */
+import type { Ask, ItemId, SessionView, ToolItem } from '@localix-acp/contracts'
+import { useState } from 'react'
+
+import { Icon } from '../icons/icon.tsx'
+import { basename, relativeTo } from '../lib/paths.ts'
+import { KIND_FACES, toolSubject } from '../lib/tool-face.ts'
+import { useHost } from '../host.tsx'
+import type { AskViewProps } from './ask-frame.tsx'
+import { AskFrame } from './ask-frame.tsx'
+import { AnswerRows } from './answer-rows.tsx'
+import { choiceKey } from './choice-list.tsx'
+
+type PermissionAsk = Extract<Ask, { kind: 'permission' }>
+type Option = PermissionAsk['options'][number]
+
+/** Which options refuse: they read quieter, and Escape takes the first. */
+const REFUSES: { readonly [C in Option['choice']]: boolean } = {
+  allow_once: false,
+  allow_always: false,
+  reject_once: true,
+  reject_always: true,
+}
+
+function findTool(session: SessionView, id: ItemId | null): ToolItem | null {
+  if (id === null) return null
+  const item = session.items.find((entry) => entry.id === id)
+  return item && 'status' in item ? item : null
+}
+
+/** The files a call would change, from its diffs. */
+function changedFiles(tool: ToolItem | null): readonly string[] {
+  if (!tool) return []
+  return tool.body.flatMap((body) => ('files' in body ? body.files.map((file) => file.path) : []))
+}
+
+/** The title, unless it only says the subject again: then the kind's question. */
+function titleOf(ask: PermissionAsk, tool: ToolItem | null, subject: string, files: number) {
+  const title = ask.title.trim()
+  const repeats = subject !== '' && (title.includes(subject) || subject.includes(title))
+  if (!tool || !repeats) return title || 'Allow this?'
+  const face = KIND_FACES[tool.tool]
+  return files > 1 ? `${face.verb} ${files} ${face.unit}s?` : `${face.verb} this ${face.unit}?`
+}
+
+function Files(props: { session: SessionView; tool: ItemId; files: readonly string[] }) {
+  const { session, tool, files } = props
+  const host = useHost()
+  return (
+    <div className="lx-ask-files">
+      {files.map((path) => (
+        <button
+          key={path}
+          type="button"
+          className="lx-ask-file"
+          title={`Review ${path}`}
+          onClick={() => host.post({ type: 'diff.open', session: session.id, tools: [tool], path })}
+        >
+          <Icon name="diff" size={12} />
+          <span className="lx-ask-file-name">{basename(path)}</span>
+          <span className="lx-ask-file-dir">{relativeTo(path, session.cwd)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function PermissionAskCard({ ask, session, place }: AskViewProps<PermissionAsk>) {
+  const host = useHost()
+  const tool = findTool(session, ask.tool)
+  const subject = tool ? toolSubject(tool, session.cwd) : ''
+  const files = changedFiles(tool)
+  const first = ask.options.findIndex((option) => option.choice === 'allow_once')
+  const [marked, setMarked] = useState(Math.max(first, 0))
+  const send = (answer: { kind: 'option'; option: string } | { kind: 'cancel' }) =>
+    host.post({ type: 'answer', session: session.id, ask: ask.id, answer })
+  const answer = (option: Option | undefined) =>
+    option && send({ kind: 'option', option: option.id })
+  const out = ask.options.find((option) => REFUSES[option.choice])
+  return (
+    <AskFrame
+      place={place}
+      label="asks"
+      title={titleOf(ask, tool, subject, files.length)}
+      onSubmit={() => answer(ask.options[marked])}
+      onRefuse={() => (out ? answer(out) : send({ kind: 'cancel' }))}
+      refuseLabel={out?.name ?? 'Refuse'}
+      onKey={(key) => {
+        const act = choiceKey(key, marked, ask.options.length)
+        if (!act) return false
+        if ('mark' in act) setMarked(act.mark)
+        else answer(ask.options[act.pick])
+        return true
+      }}
+    >
+      {subject && files.length === 0 ? <pre className="lx-ask-subject">{subject}</pre> : null}
+      {tool && files.length > 0 ? <Files session={session} tool={tool.id} files={files} /> : null}
+      <AnswerRows
+        label="Answers"
+        role="button"
+        rows={ask.options.map((option) => ({
+          id: option.id,
+          label: option.name,
+          quiet: REFUSES[option.choice],
+        }))}
+        picked={[]}
+        marked={marked}
+        setMarked={setMarked}
+        pick={(id) => answer(ask.options.find((option) => option.id === id))}
+      />
+    </AskFrame>
+  )
+}

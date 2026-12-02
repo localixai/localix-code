@@ -1,0 +1,40 @@
+/**
+ * When to look for a newer localixd and what to do about a protocol the daemon does not share,
+ * pure: a check is due at most once per six hours (asked on events, never on a timer, S9); a
+ * daemon older than this extension's protocol is updated when it is ours and explained when it
+ * is not; a newer one needs a newer extension. And whether the extension itself was updated.
+ */
+import type { InstallKind } from './install-kind.ts'
+import { isNewer } from './release.ts'
+
+export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+
+/** Whether a check is due: never checked, six hours since the last, or a clock set back. */
+export function checkDue(lastAt: number | null, now: number): boolean {
+  return lastAt === null || now - lastAt >= CHECK_EVERY_MS || now < lastAt
+}
+
+const PROTOCOL_MOVES = ['none', 'update', 'npm', 'foreign', 'client'] as const
+/**
+ * `update`: install the latest of ours; `npm`: update it through npm; `foreign`: the daemon was installed another way, say how
+ * to update it (or install ours); `client`: the extension is the older one.
+ */
+export type ProtocolMove = (typeof PROTOCOL_MOVES)[number]
+
+/** For an older daemon, by how it was installed. */
+const OLDER: Readonly<Record<InstallKind, ProtocolMove>> = {
+  ours: 'update',
+  npm: 'npm',
+  other: 'foreign',
+}
+
+export function protocolMove(daemon: number | null, ours: number, kind: InstallKind): ProtocolMove {
+  if (daemon === ours) return 'none'
+  if (daemon !== null && daemon > ours) return 'client'
+  return OLDER[kind]
+}
+
+/** Whether the extension was updated since the last run; a first install is not an update. */
+export function wasUpdated(previous: string | null, current: string): boolean {
+  return previous !== null && isNewer(current, previous)
+}

@@ -1,0 +1,15 @@
+{
+  "name": "@localix-acp/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@localix-acp/contracts": "workspace:*",
+    "@localix-acp/patch": "workspace:*",
+    "@localix-acp/view": "workspace:*",
+    "@localix-ai/localixd-sdk": "0.2.0"
+  }
+}

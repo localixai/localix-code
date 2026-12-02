@@ -1,0 +1,283 @@
+/*
+ * The transcript working with the editor: file links in text and tools, a code block's actions and the theme's syntax hues, a change's actions, and a turn's
+ * summary of the files it changed.
+ */
+
+/* ─── A file or folder named in the transcript ─── */
+.lx-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  margin: 0 1px;
+  padding: 0 5px;
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: 0.92em;
+  line-height: 1.45;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-file-link:hover {
+  background: var(--lx-veil-3);
+}
+
+.lx-file-link:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 1px;
+}
+
+.lx-file-link .lx-icon {
+  flex: none;
+  color: var(--lx-fg-soft);
+}
+
+.lx-file-link[data-code] {
+  font-family: var(--lx-mono);
+  font-size: 0.88em;
+}
+
+.lx-file-link-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-file-link-lines {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+/* A Markdown link to a file keeps its words and reads as a link. */
+.lx-file-link[data-label] {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-link);
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--lx-link) 40%, transparent);
+  text-underline-offset: 2px;
+}
+
+.lx-file-link[data-label]:hover {
+  color: var(--lx-link-active);
+}
+
+/* ─── A code block's actions, and code in the theme's syntax hues ─── */
+.lx-markdown.flowdown {
+  --fd-code-comment: var(--lx-code-comment);
+}
+
+.lx-markdown.flowdown :is(.hljs-literal, .hljs-symbol) {
+  color: var(--lx-code-literal);
+}
+
+.lx-markdown.flowdown :is(.hljs-variable, .hljs-template-variable, .hljs-attr, .hljs-property) {
+  color: var(--lx-code-variable);
+}
+
+.lx-code .fd-code-bar {
+  padding-right: var(--lx-space-1);
+}
+
+.lx-code-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.lx-code:hover .lx-code-actions,
+.lx-code:focus-within .lx-code-actions {
+  opacity: 1;
+}
+
+.lx-code .fd-code-language + .lx-code-actions,
+.lx-code .fd-code-title + .lx-code-actions {
+  margin-left: 0;
+}
+
+.lx-code-action {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  cursor: pointer;
+}
+
+.lx-code-action:hover {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-code-action:focus-visible {
+  outline: 1px solid var(--lx-focus);
+}
+
+.lx-code .fd-code-title .lx-file-link {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* ─── A changed file's actions, in a diff and in a summary ─── */
+.lx-change-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+}
+
+.lx-change-actions[data-compact] .lx-ghost-button {
+  width: var(--lx-control-sm);
+  padding: 0;
+  justify-content: center;
+}
+
+.lx-ghost-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.lx-diff-path {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--lx-space-2);
+}
+
+.lx-diff-path .lx-file-link {
+  flex: none;
+  margin: 0;
+  font-family: var(--lx-mono);
+}
+
+.lx-diff-path .lx-diff-dir {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--lx-text-xs);
+}
+
+.lx-term-copy {
+  margin-left: auto;
+  align-self: center;
+  font-family: var(--lx-font);
+}
+
+/* In a side bar the folder would shrink to a letter: the hover on the name says it. */
+@media (max-width: 460px) {
+  .lx-diff-path .lx-diff-dir {
+    display: none;
+  }
+}
+
+/* ─── What a turn changed ─── */
+.lx-turn-summary {
+  border: 1px solid var(--lx-line-soft);
+  border-radius: var(--lx-radius-2);
+  overflow: hidden;
+}
+
+.lx-turn-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 30px;
+  padding: 0 var(--lx-space-1);
+  background: var(--lx-veil-1);
+}
+
+.lx-turn-toggle {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lx-turn-toggle .lx-icon {
+  color: var(--lx-fg-faint);
+}
+
+.lx-turn-files {
+  margin: 0;
+  padding: var(--lx-space-1);
+  list-style: none;
+}
+
+.lx-turn-file {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 26px;
+  padding-left: var(--lx-space-1);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-turn-file .lx-file-link {
+  flex: none;
+  max-width: 60%;
+  margin: 0;
+  border-color: transparent;
+  background: none;
+  font-family: var(--lx-mono);
+}
+
+.lx-turn-file .lx-file-link:hover {
+  background: var(--lx-veil-2);
+}
+
+.lx-turn-file[data-op='delete'] .lx-file-link-name {
+  text-decoration: line-through;
+  color: var(--lx-fg-soft);
+}
+
+.lx-turn-dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-turn-file .lx-diff-count {
+  margin-left: auto;
+  font-size: var(--lx-text-xs);
+}
+
+/* ─── Context a message sent, opened from its chip ─── */
+.lx-user-context {
+  max-height: 220px;
+  margin: var(--lx-space-2) 0 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  overflow: auto;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-code-bg);
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  white-space: pre-wrap;
+}

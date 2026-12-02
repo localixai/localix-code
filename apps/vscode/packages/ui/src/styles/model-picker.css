@@ -1,0 +1,533 @@
+/*
+ * The composer's mode and model: their chips in the toolbar, the model's picker (its settings,
+ * the rail of harnesses, the search and the list), the recent models and the modes. Every colour
+ * is a token; a harness's mark stays monochrome in the theme's icon colour.
+ */
+
+/* The chips: the model keeps its mark and cuts its name when the row runs out of room. */
+.lx-mode-chip,
+.lx-model-chip {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.lx-mode-chip {
+  flex: none;
+}
+
+.lx-model-chip {
+  flex: 0 1 auto;
+}
+
+.lx-model-trigger {
+  max-width: 100%;
+}
+
+.lx-model-trigger .lx-harness-icon,
+.lx-model-trigger .lx-icon {
+  flex: none;
+}
+
+.lx-model-short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lx-model-effort {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-mode-danger {
+  color: var(--lx-warning);
+}
+
+/* The model's picker: its place and size are set once on open (inline), so it never moves. */
+.lx-popover.lx-model-pop {
+  display: flex;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+.lx-popover.lx-model-pop[data-side='top'] {
+  bottom: calc(100% + 6px);
+}
+
+.lx-model-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--lx-text-md);
+}
+
+.lx-model-settings {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: var(--lx-space-1);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+/* Every setting row is 28px: switching, hovering or choosing never changes the area's height. */
+.lx-setting {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  text-align: left;
+}
+
+button.lx-setting:hover {
+  background: var(--lx-veil-2);
+}
+
+.lx-setting-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-setting-value {
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-setting-chevron {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+/* The effort: a small caption with the option's name, one segmented control under it. */
+.lx-setting-effort {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px var(--lx-space-2) 6px;
+}
+
+.lx-setting-caption {
+  height: 16px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  line-height: 16px;
+}
+
+.lx-effort {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  padding: 2px;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  outline: 0;
+}
+
+.lx-effort:focus-visible {
+  box-shadow: 0 0 0 1px var(--lx-focus);
+}
+
+/* Equal segments; the labels are chosen to fit (`effort-labels.ts`), never cut. */
+.lx-effort-tile {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-xs);
+  white-space: nowrap;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-effort-tile:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.lx-effort-tile[aria-checked='true'] {
+  background: var(--lx-veil-4);
+  color: var(--lx-fg);
+}
+
+/* A boolean as a small switch. */
+.lx-switch {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 14px;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-4);
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-switch[data-on] {
+  background: var(--lx-ink);
+}
+
+.lx-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lx-popover-fg);
+  transition: translate var(--lx-duration-fast) var(--lx-ease-standard);
+}
+
+.lx-switch[data-on] .lx-switch-knob {
+  translate: 12px 0;
+  background: var(--lx-on-ink);
+}
+
+/* The lower area: the rail and the list, or a select's values, in the same box. */
+.lx-model-lower {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lx-option-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: 0;
+}
+
+.lx-option-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: 34px;
+  padding: 0 var(--lx-space-3);
+  border: 0;
+  border-bottom: 1px solid var(--lx-line);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.lx-option-back:hover {
+  background: var(--lx-veil-2);
+}
+
+.lx-option-values {
+  flex: 1;
+  min-height: 0;
+  padding: var(--lx-space-1);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* The rail beside the search and the list. */
+.lx-model-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lx-model-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-1);
+  width: 44px;
+  padding: 6px 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--lx-line);
+}
+
+.lx-model-tab {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-fg);
+  opacity: 0.45;
+  transition:
+    background-color var(--lx-duration-fast) var(--lx-ease-soft),
+    opacity var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-model-tab:hover {
+  background: var(--lx-veil-2);
+  opacity: 1;
+}
+
+.lx-model-tab[aria-selected='true'] {
+  background: var(--lx-veil-4);
+  opacity: 1;
+}
+
+.lx-model-tab[aria-selected='true'] .lx-harness-mask {
+  background-color: var(--lx-fg);
+}
+
+.lx-model-tab[data-focused] {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-model-tab[data-off] {
+  opacity: 0.3;
+}
+
+.lx-model-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-model-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: 34px;
+  padding: 0 var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+  color: var(--lx-fg-faint);
+}
+
+.lx-model-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+}
+
+.lx-model-search input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+.lx-model-list {
+  flex: 1;
+  min-height: 0;
+  padding: var(--lx-space-1);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.lx-model-group {
+  padding: var(--lx-space-2) var(--lx-space-2) 2px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lx-model-row {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  flex: none;
+  height: 28px;
+  padding: 0 0 0 var(--lx-space-2);
+  border-radius: var(--lx-radius-1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.lx-model-row[data-active] {
+  background: var(--lx-veil-3);
+}
+
+.lx-model-row[aria-disabled='true'] {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.lx-model-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-model-desc,
+.lx-model-suffix {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-model-desc {
+  flex: 1 1 0;
+}
+
+/* Where a row comes from yields its room first; the name keeps it. */
+.lx-model-suffix {
+  flex: 0 6 auto;
+  max-width: 45%;
+  margin-left: auto;
+  padding-left: var(--lx-space-2);
+}
+
+.lx-model-suffix + .lx-model-star {
+  margin-left: 0;
+}
+
+.lx-model-star,
+.lx-model-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+}
+
+.lx-model-star + .lx-model-check {
+  margin-left: 0;
+}
+
+.lx-model-star {
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-faint);
+  opacity: 0;
+}
+
+.lx-model-row:hover .lx-model-star,
+.lx-model-star[data-on] {
+  opacity: 1;
+}
+
+.lx-model-star[data-on] {
+  color: var(--lx-fg-soft);
+}
+
+.lx-model-star:hover {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+}
+
+.lx-model-check {
+  color: var(--lx-fg);
+}
+
+.lx-model-empty {
+  padding: var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+/* The recent models and the modes. */
+.lx-popover.lx-recent-pop {
+  width: 260px;
+}
+
+.lx-recent-title {
+  padding: var(--lx-space-1) var(--lx-space-3) 2px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-popover.lx-mode-pop {
+  width: 288px;
+}
+
+.lx-mode-list {
+  display: flex;
+  flex-direction: column;
+  outline: 0;
+}
+
+.lx-mode-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-2);
+  border-radius: var(--lx-radius-1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.lx-mode-row[data-active] {
+  background: var(--lx-veil-3);
+}
+
+.lx-mode-row > .lx-icon {
+  margin-top: 2px;
+}
+
+.lx-mode-glyph {
+  color: var(--lx-fg-soft);
+}
+
+.lx-mode-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-mode-name {
+  font-size: var(--lx-text-md);
+  font-weight: 500;
+}
+
+.lx-mode-hint {
+  margin-top: 1px;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  line-height: 1.35;
+}
+
+.lx-mode-check {
+  color: var(--lx-fg-soft);
+}
+
+/* The plan's usage at the row's right end, before the context ring. */
+.lx-plan-slot {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+}

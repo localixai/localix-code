@@ -1,0 +1,179 @@
+# Changelog
+
+All notable changes to Localix Code for VS Code (Localix ACP Client until 0.2.0) are
+written here. The format follows Keep a Changelog, and versions follow Semantic Versioning.
+
+## [Unreleased]
+
+### Changed
+
+- Localix Code in the editor: the extension is **Localix Code for VS Code** (it was Localix ACP
+  Client), one product with the Localix Code app, both on localixd. The panel, its tab, the
+  commands' category, the log output and the status bar say **Localix Code**. Its id is now
+  `localix.code`: an install of 0.2.0 or before is another extension, uninstalled by hand.
+
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- Subagents that run as their own sessions (ACP v2 `subagent_update`, as Claude's adapter sends
+  them through localixd): a card in the chat where the subagent starts, its task, steps and
+  report in its own layer (drawn once when its last message already says it), its state apart
+  from the chat's turn, Stop by its session, and a question it asks shown in the chat (localixd
+  0.2.1 or later puts it there). No harness rule is needed for them any more.
+- Buy Us a Coffee, a cup after History in the chat's title bar (and in the command palette),
+  opens the lab's tip page.
+- Escape stops the turn while the agent works and the field is empty; the Stop button's tooltip
+  says so.
+- Retry under a reply that failed: it sends the message the agent did not take again, once,
+  while that failure is the last thing in the chat and no turn runs.
+- Merge in the queue: with two or more prompts waiting, the first row makes one message of them
+  all, the words in order with a blank line between and each file once.
+- Refresh in the usage card reads the plan's windows again now.
+
+### Fixed
+
+- When the newest localixd cannot be learned, the extension runs 0.2.1 through npx, not 0.1.0,
+  which this version cannot speak to.
+
+## [0.1.0] - 2026-12-01
+
+### Added
+
+- A queued prompt can be sent now: the first in the queue has Send now, which stops the running
+  turn and sends it next, and the rest of the queue goes on after it. Any queued prompt can be
+  taken back into the field to edit (when what it carries has a chip to come back as).
+- After a stop the queue is held, and a line in the composer says so, with Resume; writing again
+  ends the hold too, and the queue goes after the new turn. Before, a held queue had no way to
+  go on.
+
+- A new chat offers the agent's commands in `/` before it starts: the ones localixd says for the
+  folder (`session/options`), or those of a chat already open with the same agent.
+
+### Changed
+
+- Chips in the composer behave as the editor's own chat: Backspace or Delete on a focused chip
+  takes it out (the focus moves to the next one), a right click gives the editor's menu (Open,
+  Open to the Side, Reveal in Explorer, Copy Path, Copy Relative Path), and an image chip shows
+  a larger preview while pointed at or focused, in sent messages too.
+- A subagent stands on its own card in the conversation (its name, phase, time, the step it is
+  on, Open and Stop) instead of inside a folded run of tool calls.
+- Cmd/Ctrl+Enter answers a question from anywhere in it, a text field too.
+
+- "Working" stays at the foot of the conversation for the whole turn, through a question too
+  ("Waiting for you"). It used to hide whenever a step showed work itself or the turn waited for
+  a moment, so it came and went with every tool call and moved everything under it. Its seconds
+  count from the turn's start, as plain text (`2m 33s`), instead of restarting and rolling, and
+  it has no spinner of its own: the step at work keeps the one spinner on screen.
+
+- Every chip opens what it points at, in the composer and in sent messages: files at their
+  lines (Alt: beside), folders in the explorer, problems in the Problems view, a terminal brought
+  forward, changes, a branch or a commit in Source Control, issues and pull requests on GitHub,
+  another chat in the chat. Images open in the editor's preview, and the context a sent message
+  carried opens as the very text that was sent. Chips show they are clickable on hover.
+- Typing while a reply streams no longer jolts the conversation: the field grows by itself
+  instead of being measured on every key, and a conversation at its end stays there when the
+  composer grows.
+
+- A permission question says what in a few words ("Run this command?") with the command once,
+  under it, and lists the agent's options as numbered rows: Enter takes the marked one, Escape
+  refuses. Key hints draw Enter with the editor's own glyph.
+- Dragging onto the chat shows a marching outline and a tile that lifts, and a drop ripples from
+  where it fell. Files from the Finder drop without Shift, any kind: a webview gets no path, so a
+  file that is not an image is kept as a temporary file and attached as a file chip (up to 25 MB).
+  Files from VS Code's own views (Explorer, tabs) still need Shift held, as the editor decides.
+  An image dragged from the Explorer is attached once, not twice.
+
+- A question to the person takes the composer's place instead of standing over it: who asks
+  (the agent, or the subagent whose step it is) and where it stands among those waiting, Enter
+  for the main answer and Escape to refuse. The agent's own question tool shows each question as
+  a step: its answers with what they mean, several ticked where allowed, and an answer of your
+  own. Before, several answers were left out, and a set of questions was one long form.
+- The plan, queued prompts, subagents and background work are strips in the composer's top.
+  The subagents' strip lists the turn's subagents as a tree until your next message, finished
+  ones too; a background subagent is listed there once, not again as background work.
+- A subagent opens in the chat's place, with its task first and its report last; the composer
+  shows its state and Stop, and the way back is one press in the strip, Escape or Alt+←.
+
+- When localixd ends on purpose after it greeted (a new version taking over, `localixd stop`),
+  the extension connects again at once and quietly instead of reporting a stop and waiting.
+- "Restart Daemon" restarts the daemon every window shares (`localixd stop`, then a new start),
+  and asks first when chats are running, since they would stop in every window.
+- The extension speaks to localixd through `@localix-ai/localixd-sdk`, the daemon's own client:
+  every message from the daemon is checked against the daemon's schemas before it is used, and
+  the extension keeps no copy of the protocol of its own. A message that does not fit is logged
+  and not used; an answer that does not fit shows as an error, as a refusal does.
+- A prompt carries only ACP's own fields: no key of the extension's rides in its `_meta`. In the
+  window that sent it a prompt looks as before; in another window or after a reload a symbol's
+  chip reads as its file and lines (`name.ts:3-9`) and an image shows without its file name, as
+  they already did after a reload. An image another client sends with a `uri` is named by it.
+- A daemon is stopped by closing its input; one still running 3 seconds later is asked to stop
+  (`SIGTERM`), and one still running 2 seconds after that is killed (`SIGKILL`).
+
+### Fixed
+
+- The compact control no longer shows on a chat with nothing in it.
+- A question localixd withdraws (answered on another device, or its work ended) leaves the chat
+  and is answered as cancelled, as ACP asks. Before, it stayed until the turn ended.
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- The chat opens on the right (the Secondary Side Bar) by default; `localix.location` and
+  "Move Chat…" put it on the left or in the panel, and a view you drag yourself stays there.
+  `localix.openInEditorOnStart` opens it as an editor tab beside instead.
+- localixd installed with npm (`npm install -g localixd`) is recognised and updated through
+  npm; when nothing is installed and the signed download fails, the daemon runs through
+  `npx localixd` until it is installed. On macOS the login shell's `PATH` is read once so
+  version managers' `node`, `npm` and `npx` are found from an editor opened from the Dock.
+- localixd stays current: a newer release is looked for at start and when the window comes to
+  the front (at most every six hours) and whenever the daemon starts with another version. A
+  daemon of ours that speaks an older protocol is updated at once; one installed another way is
+  explained, with Install Ours; a newer one asks for an extension update. After the extension
+  itself updates, a note offers What's New. The status bar tooltip names both versions.
+- The chat's native title carries its actions: New Chat, Chat History and Open in Editor, and in
+  the overflow Rename Chat and Delete Chat (on a session, unless the device denies them), Show
+  Logs and Settings; the session's title is the view's description and an editor tab's title.
+- Commands "Fix Problems" and "Review Changes" put the workspace's problems or changes into the
+  chat with a request; the start page gets the problem and change counts as they change.
+- The status bar shows the plan limit (`~` when from before a reset, the harness's name when
+  several report), turns yellow at 80 % and red at 95 %, and its tooltip draws every harness's
+  windows with a bar and the time to reset, and the active chat's context and cost.
+- Starred models (`localix.favoriteModels`) and the last 8 models picked (kept across windows)
+  reach the page's model picker with the settings.
+- localixd installs itself: when the daemon is missing the extension downloads it from
+  dl.localix.ai, checks the release signature, the build's hash and its version, and places it
+  as the install script does; a newer release is installed once a run and the daemon restarted
+  when no turn runs. `localix.autoInstall` (on by default) turns it off; the command
+  "Localix: Install localixd" installs on demand.
+- The `@` list and Add Context… browse levels with a breadcrumb: folders, symbols, Git
+  (changes, branch against its base, commits, changed files), terminals, problems, chats and
+  GitHub issues and pull requests. Commits, branches, issues, pull requests and chats attach as
+  context.
+
+- Context chips read at send: selection, symbol, problems, a terminal's last command, a
+  repository's changes, folders and images. The `@` list offers open editors, context rows and
+  recent files, and searches files, folders and symbols within a time budget.
+- The composer collects context as chips in one scrolling row over the field (accepting an `@`
+  row turns it into a chip; Backspace at the start removes the last one), shows the focused
+  editor as a dimmed chip with an eye to leave it out, and lays its toolbar out to the width it
+  has: pickers fold from the right to a shorter name, then to their icon, never to a cut word.
+  "+" opens Add Context…, files from disk, or `@`; files dropped with Shift held become chips.
+- Add Context… picker, implicit focused-editor context (`localix.implicitContext`), clickable
+  paths, code block actions (insert at cursor, new file, terminal).
+- Add to Chat from the editor, its tabs, the explorer (folders too), the terminal, Source
+  Control and the Problems view; Fix with Localix and Ask Localix about This in the light bulb.
+- A turn's changes in one multi-file diff, undo of one file's change, and explorer marks for the
+  files agents changed in open sessions.
+
+### Fixed
+
+- No log lines are written to the output channel after it was closed on deactivation.
+
+### Also in 0.1.0
+
+- A chat talking to `localixd acp` over standard input and output (ACP v2); the extension starts
+  no agent itself. Agent edits open in the editor's diff view.
+- A notification when a question waits and no chat shows its session.
+- A "Localix ACP" log output with the daemon's messages. No telemetry.

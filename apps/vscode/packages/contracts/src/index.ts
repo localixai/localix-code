@@ -1,0 +1,14 @@
+/**
+ * The shapes every workspace agrees on: ids, the view model (the transcript, sessions, the whole
+ * state), the ops that change it, the bridge between host and page, and the decoders that parse
+ * what crosses an edge. No logic beyond each shape's own rules.
+ */
+export * from './brand.ts'
+export * from './context.ts'
+export * from './bridge.ts'
+export * from './decode.ts'
+export { decodeHostMessage, decodeIntent } from './decode-bridge.ts'
+export * from './ops.ts'
+export * from './session.ts'
+export * from './state.ts'
+export * from './transcript.ts'
