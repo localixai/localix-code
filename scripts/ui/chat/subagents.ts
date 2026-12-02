@@ -18,6 +18,13 @@ import {
 import { markerOf } from './protocol'
 import { createTranscript, tell, textOf, type Entry, type Tool, type Transcript } from './transcript'
 
+/** Whether a subagent's last entry is a message of its own that `report` already says. */
+function saidLast(entries: readonly Entry[], report: string): boolean {
+  const last = entries.at(-1)
+  const said = last?.kind === 'say' ? last.text.trim() : ''
+  return said !== '' && report.includes(said)
+}
+
 /** A subagent as the chat keeps it. */
 export interface Sub {
   readonly id: string
@@ -100,9 +107,10 @@ export function createSubagents(read: () => Subs, write: (subs: Subs) => void) {
     // Heard in the chat's session and again in the subagent's own: kept once.
     const key = `${sub.id}:${update.messageId}`
     if (update.messageId && sub.entries.some((entry) => entry.id === key)) return { launched: null }
-    put(sub.id, to
-      ? { task: sub.task ?? text, entries: [...sub.entries, { id: key, kind: 'you', text }] }
-      : { report: text, entries: [...sub.entries, { id: key, kind: 'say', text }] })
+    if (to) put(sub.id, { task: sub.task ?? text, entries: [...sub.entries, { id: key, kind: 'you', text }] })
+    // An agent may send its last word both as its own message and as the report: written once.
+    else if (saidLast(sub.entries, text)) put(sub.id, { report: text })
+    else put(sub.id, { report: text, entries: [...sub.entries, { id: key, kind: 'say', text }] })
     return { launched: null }
   }
   /** Keeps what an ACP subagent update says; null for any other update. `launched` names a

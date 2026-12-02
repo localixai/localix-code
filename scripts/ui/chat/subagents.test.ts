@@ -153,3 +153,13 @@ test('it can be stopped only when it offers cancel, and an update that leaves ca
 test('the task a line shows is its first line, without code marks', () => {
   expect(taskOf(partly({ task: 'Run the bash command `sleep 30`, then reply.\nMore.' }), undefined)).toBe('Run the bash command sleep 30, then reply.')
 })
+
+test('a report its own last message already says is not written again', () => {
+  const { model, one } = made()
+  model.native(started)
+  model.native(asked)
+  model.own('a286', { sessionUpdate: 'agent_message_chunk', messageId: 'r1', content: { type: 'text', text: 'привет' } })
+  model.native({ ...answered, content: [{ type: 'text', text: '<tools-used-before-summary>Bash</tools-used-before-summary>\n' }, { type: 'text', text: 'привет' }] })
+  expect(one('a286').report).toContain('привет')
+  expect(one('a286').entries.flatMap((entry) => entry.kind === 'say' ? [entry.text] : [])).toEqual(['привет'])
+})

@@ -10,8 +10,15 @@
 - The file a tab shows is picked in the Files view as the tab comes into view: the folders above
   it open (and stay open, as if you had opened them) and the tree scrolls to its row. A folder
   you shut stays shut until a file in it is shown again.
+
+## 0.4.1
+
 - A cup at the side's foot, beside Settings, opens the lab's tip page in your browser; so does
   Buy Us a Coffee in the app's menu, under Check for Updates….
+- A question a subagent asks from its own session (Claude's subagents through localixd) waits in
+  the chat for your answer (localixd 0.2.1 or later puts it there); it was turned down at once
+  before, so the subagent stopped there.
+- A subagent's report its own last message already says is shown once, not twice.
 
 ## 0.4.0
 

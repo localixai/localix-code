@@ -1,6 +1,6 @@
 [package]
 name = "llxcode"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.96"
 description = "Localix Code, the native workspace for many coding agents at once: work sessions across projects, each a chat with an agent beside its terminals, files, pages and board, that come back as you left them"
