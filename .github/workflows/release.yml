@@ -70,11 +70,19 @@ jobs:
           for attempt in $(seq 1 40); do
             runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
               --json conclusion,status)
+            # GitHub's search by commit can lag far behind the runs (v0.5.0's gate saw none for a
+            # commit with three, during an Actions incident); the newest runs, listed unfiltered,
+            # do not.
+            if [ "$(jq 'length' <<<"$runs")" -eq 0 ]; then
+              runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" --jq "[.workflow_runs[]
+                | select(.head_sha == \"$GITHUB_SHA\" and .path == \".github/workflows/ci.yml\")
+                | {conclusion, status}]")
+            fi
             [ "$(jq 'map(select(.conclusion == "success")) | length' <<<"$runs")" -eq 0 ] || exit 0
             running=$(jq 'map(select(.status != "completed")) | length' <<<"$runs")
             total=$(jq 'length' <<<"$runs")
-            # No run yet is given a minute or two to start.
-            if [ "$running" -eq 0 ] && { [ "$total" -gt 0 ] || [ "$attempt" -ge 4 ]; }; then break; fi
+            # No run yet is given a few minutes to start.
+            if [ "$running" -eq 0 ] && { [ "$total" -gt 0 ] || [ "$attempt" -ge 8 ]; }; then break; fi
             sleep 30
           done
           echo "CI for $GITHUB_SHA did not succeed: $(jq -c 'map(.conclusion // .status)' <<<"$runs")"
