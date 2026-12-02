@@ -16,7 +16,8 @@ import { listenTo } from '../composer/signals.ts'
 import type { UiHost } from '../host.tsx'
 import { useHost, usePlace } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
-import { KEYBINDINGS, keycaps, onMac } from '../lib/keycaps.ts'
+import { keycaps, onMac } from '../lib/keycaps.ts'
+import { useBindings } from '../slots.tsx'
 import { useHistoryToggle } from './history.tsx'
 import { startRows } from './start-rows.ts'
 import type { StartRow } from './start-rows.ts'
@@ -63,6 +64,7 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
   const editor = useEditor(host)
   const history = useHistoryToggle()
   const mac = onMac()
+  const bindings = useBindings()
   const insert = (parts: readonly DraftPart[]) => host.signal({ type: 'insert', parts })
   const rows = startRows({
     editor: editor ? implicitRef(editor) : null,
@@ -89,7 +91,7 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
         onKeyDown={onListKey}
       >
         {rows.map((row) => {
-          const binding = row.binding ? KEYBINDINGS[row.binding] : undefined
+          const binding = row.binding ? bindings[row.binding] : undefined
           const keys = binding ? keycaps(binding, mac) : row.keys
           return (
             <li key={row.id}>

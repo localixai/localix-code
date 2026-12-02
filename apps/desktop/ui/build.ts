@@ -93,11 +93,13 @@ if (!only || only === 'chat') {
 }
 
 /** The shared chat's one stylesheet: its `@import`s put in place as written (each package's sheet
- *  found from the sheet that imports it), and the fonts it names inside it, since the page is one
- *  string the window serves with nothing beside it; then the window's look on top. */
+ *  found from the sheet that imports it), and the fonts and pictures it names inside it, since the page is one
+ *  string the window serves with nothing beside it; then the window's look and the app's own
+ *  widgets on top. */
 async function chatSheet() {
   const css = await inlined(require.resolve('@localix-code/ui/styles.css'), new Set())
-  return `${css.trimEnd()}\n${await read(join(here, 'chat/style/tokens.css'))}`
+  const own = await Promise.all(['tokens.css', 'pills.css'].map((sheet) => read(join(here, 'chat/style', sheet))))
+  return [css.trimEnd(), ...own].join('\n')
 }
 
 async function inlined(path: string, seen: Set<string>): Promise<string> {
@@ -114,17 +116,18 @@ async function inlined(path: string, seen: Set<string>): Promise<string> {
     at = (found.index ?? 0) + found[0].length
   }
   parts.push(text.slice(at))
-  return fontsInside(parts.join(''), dirname(path))
+  return filesInside(parts.join(''), dirname(path))
 }
 
-/** A sheet's font files (`url("./x.ttf?hash")`) as data, so the page needs nothing beside it. */
-async function fontsInside(css: string, folder: string): Promise<string> {
-  const fonts = [...css.matchAll(/url\(["']?(\.\/[^"')?]+\.(?:ttf|woff2?))(?:\?[^"')]*)?["']?\)/g)]
+/** The files a sheet draws from beside it (`url("./x.ttf?hash")`, `url('./mark.svg')`): its fonts
+ *  and pictures, as data, so the page needs nothing beside it. */
+async function filesInside(css: string, folder: string): Promise<string> {
+  const types: Readonly<Record<string, string>> = { ttf: 'font/ttf', woff: 'font/woff', woff2: 'font/woff2', svg: 'image/svg+xml' }
+  const files = [...css.matchAll(/url\(["']?(\.\/[^"')?]+\.(ttf|woff2?|svg))(?:\?[^"')]*)?["']?\)/g)]
   let out = css
-  for (const [whole, file] of fonts) {
+  for (const [whole, file, ext] of files) {
     const bytes = Buffer.from(await Bun.file(join(folder, file ?? '')).arrayBuffer()).toString('base64')
-    const type = file?.endsWith('.ttf') ? 'font/ttf' : file?.endsWith('.woff2') ? 'font/woff2' : 'font/woff'
-    out = out.replace(whole, `url("data:${type};base64,${bytes}")`)
+    out = out.replace(whole, `url("data:${types[ext ?? ''] ?? 'application/octet-stream'};base64,${bytes}")`)
   }
   return out
 }

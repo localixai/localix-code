@@ -3,6 +3,8 @@
 //! (`style/tokens.css`), on the shared client run in this page (`host/client.ts`).
 import type { Intent } from '@localix-code/contracts'
 import { createPageStore, mount } from '@localix-code/ui'
+import { useSyncExternalStore } from 'react'
+import { Pills } from './pills/pills'
 import { createClient } from './host/client'
 import { joinFindRow } from './find-row'
 
@@ -29,6 +31,12 @@ window.A = (name, data, link) => {
 }
 // A tab of its own: the ui's editor place, which offers no move to another tab.
 document.documentElement.dataset['place'] = 'editor'
-mount(byId('chat', HTMLElement), store)
+/** The project's branch and changes over the composer, as the window last told them. */
+function ProjectPills() {
+  const sources = useSyncExternalStore(client.window.subscribe, client.window.sources)
+  return <Pills git={sources.git} count={sources.changes} menu={menuUnder} send={act} />
+}
+// The editor's commands and their keys are not the app's: no start row shows keys of its own.
+mount(byId('chat', HTMLElement), store, { overComposer: <ProjectPills />, bindings: {} })
 joinFindRow(document)
 post('r 0 0')

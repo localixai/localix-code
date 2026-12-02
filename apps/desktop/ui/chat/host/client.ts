@@ -168,8 +168,8 @@ export function createClient(deps: ClientDeps) {
       if (name === 'sources' && project) feed({ kind: 'workspace', workspace: workspaceOf(project, window.sources().changes) })
       return true
     },
-    /** What the window last told of the session's open file. */
-    editor: window.editor,
+    /** The window's side: what it last told (the open file, the sources) and who hears it. */
+    window,
     /** What the person did, as the core's intent from the tab. */
     act: (intent: Intent) => routeIntent(intents, TAB, intent),
     state: loop.state,

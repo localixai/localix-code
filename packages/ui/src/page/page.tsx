@@ -4,6 +4,7 @@
  * element: the side bar or an editor tab).
  */
 import type { Place } from '../host.tsx'
+import type { Slots } from '../slots.tsx'
 import { App } from '../app.tsx'
 import { PLACES } from '../host.tsx'
 import { StrictMode, useSyncExternalStore } from 'react'
@@ -11,9 +12,17 @@ import { createRoot } from 'react-dom/client'
 
 import type { PageStore } from './store.ts'
 
-function Page({ store, place }: { readonly store: PageStore; readonly place: Place }) {
+function Page({
+  store,
+  place,
+  slots,
+}: {
+  readonly store: PageStore
+  readonly place: Place
+  readonly slots: Slots
+}) {
   const snap = useSyncExternalStore(store.subscribe, store.snapshot)
-  return <App state={snap.view} route={snap.route} host={store.host} place={place} />
+  return <App state={snap.view} route={snap.route} host={store.host} place={place} slots={slots} />
 }
 
 /** Where the host drew this page; the side bar when it did not say. */
@@ -22,11 +31,12 @@ function placeOf(root: HTMLElement): Place {
   return PLACES.find((place) => place === said) ?? 'sidebar'
 }
 
-export function mount(element: HTMLElement, store: PageStore): void {
+/** Draws the ui with `store` in `element`; `slots` are the host's own widgets, where it has any. */
+export function mount(element: HTMLElement, store: PageStore, slots: Slots = {}): void {
   const place = placeOf(document.documentElement)
   createRoot(element).render(
     <StrictMode>
-      <Page store={store} place={place} />
+      <Page store={store} place={place} slots={slots} />
     </StrictMode>,
   )
 }

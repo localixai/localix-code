@@ -3,6 +3,7 @@
 //! and what it tells unasked (`editor`: the session's open file and its selection, or null;
 //! `sources`: the uncommitted changes, the session's terminal, the newest commits). An ask is a
 //! message with `llx` in it, which the window keeps and never passes to localixd.
+import { readGit, type Git } from '../pills/git-pills'
 
 /** A path the window found: where it is and whether it is a folder. */
 export interface Found {
@@ -23,12 +24,14 @@ export interface Sources {
   readonly folder: string
   readonly terminal: string | null
   readonly commits: readonly { readonly sha: string; readonly subject: string }[]
+  /** The project's Git for the pills over the composer; null where it is no repository. */
+  readonly git: Git | null
 }
 
 type Ask = { readonly llx: string } & Readonly<Record<string, unknown>>
 type Told = Readonly<Record<string, unknown>>
 
-const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [] }
+const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [], git: null }
 const told = (value: unknown): Told =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Told) : {}
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
@@ -56,6 +59,7 @@ function readSources(data: unknown): Sources {
     folder: text(changes.folder) ?? '',
     terminal: text(told(said.terminal).title),
     commits,
+    git: readGit(said.git),
   }
 }
 
@@ -64,6 +68,7 @@ export function createWindow(send: (ask: Ask) => void) {
   const waiting = new Map<unknown, { resolve: (data: Told) => void; reject: (error: Error) => void }>()
   let editor: Editor | null = null
   let sources = NO_SOURCES
+  const listeners = new Set<() => void>()
   const ask = (what: Ask): Promise<Told> => {
     const id = next++
     send({ ...what, id })
@@ -94,11 +99,19 @@ export function createWindow(send: (ask: Ask) => void) {
     },
     editor: () => editor,
     sources: () => sources,
+    /** Hears each new `sources` frame; returns how to stop. */
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
     /** One frame of the window's; false when it is not this side's. */
     frame(name: string, data: unknown): boolean {
       if (name === 'exists' || name === 'context') answered(data)
       else if (name === 'editor') editor = readEditor(data)
-      else if (name === 'sources') sources = readSources(data)
+      else if (name === 'sources') {
+        sources = readSources(data)
+        for (const listener of listeners) listener()
+      }
       else return false
       return true
     },

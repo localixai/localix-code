@@ -20,6 +20,7 @@ import { PromptSuggestions } from './prompt-suggestions.tsx'
 import { Queue } from './queue.tsx'
 import { SubagentPanel } from './subagent-panel.tsx'
 import { useSubagents } from '../session/subagents/subagents-context.tsx'
+import { OverComposer } from '../slots.tsx'
 
 export interface DockProps {
   readonly session: SessionView
@@ -62,6 +63,7 @@ export function Dock({ session, settings, harnesses, limits, draft, folder }: Do
         <PromptSuggestions session={session.id} suggestions={session.suggestions} />
       ) : null}
       <PlanWarning limits={limits} />
+      <OverComposer />
       <Composer
         key={session.id}
         session={session}

@@ -16,6 +16,8 @@ import { IconThemeProvider } from './controls/file-icon.tsx'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
+import type { Slots } from './slots.tsx'
+import { SlotsProvider } from './slots.tsx'
 
 type RouteViews = {
   readonly [K in Route['kind']]: FC<{
@@ -53,20 +55,24 @@ export interface AppProps {
   readonly route: Route
   readonly host: UiHost
   readonly place: Place
+  /** The host's own widgets, where it has any. */
+  readonly slots?: Slots
 }
 
-export function App({ state, route, host, place }: AppProps) {
+export function App({ state, route, host, place, slots = {} }: AppProps) {
   return (
     <MotionConfig reducedMotion="user">
       <HostProvider value={host}>
         <PlaceProvider value={place}>
-          <IconThemeProvider>
-            <div className="lx-app">
-              <HistoryProvider state={state}>
-                <Screen state={state} route={route} />
-              </HistoryProvider>
-            </div>
-          </IconThemeProvider>
+          <SlotsProvider value={slots}>
+            <IconThemeProvider>
+              <div className="lx-app">
+                <HistoryProvider state={state}>
+                  <Screen state={state} route={route} />
+                </HistoryProvider>
+              </div>
+            </IconThemeProvider>
+          </SlotsProvider>
         </PlaceProvider>
       </HostProvider>
     </MotionConfig>

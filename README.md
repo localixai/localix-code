@@ -152,7 +152,9 @@ page in a frame, so a window with many sessions open stays light.
   plan's windows and Compact Now when the agent offers it. What runs in the background of the
   chat (a subagent at work, a command left running, a watch) is a strip at the top of the
   composer, a line each, which opens its work or its steps. Unfold the agent's tool activity one step at a time, follow its plan, and
-  answer its questions over the composer. A new chat starts with the lab's mark and what to
+  answer its questions over the composer. Over it, two quiet pills say the project's branch
+  (press it to switch branches or start one) and its uncommitted changes with the lines added
+  and removed (press it for the Git view). A new chat starts with the lab's mark and what to
   start with: ask about the file in the editor, review the uncommitted changes (their chip in
   the field, with "Review these changes."), add context, commands, the chat history. A chat tab
   keeps its chat: after a reload or a restart it opens on the one it showed, and a new chat

@@ -1,0 +1,16 @@
+/*
+ * The pills over the composer (`pills/pills.tsx`), the app's own widget in the shared chat's
+ * slot: quiet buttons of the token radius, a tint at rest so the row reads as one.
+ */
+.pills{display:flex;align-items:center;gap:4px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:22px;padding:0 7px 0 5px;border:0;border-radius:var(--r-2);
+  background:var(--ov-1);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
+  transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+.pill:first-child{flex:0 1 auto}
+.pill:hover{background:var(--ov-2);color:var(--fg);transition:none}
+.pill:active{background:var(--ov-3)}
+.pill:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.pill .codicon{flex:none;font-size:13px}
+.pill .name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.pill .add{color:var(--green)}
+.pill .del{color:var(--red)}

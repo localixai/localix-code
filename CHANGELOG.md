@@ -8,8 +8,8 @@
   `cargo build --release && apps/desktop/scripts/bundle-macos.sh`; `install.sh` stays where it was.
 - The chat is the one Localix Code for VS Code draws, in the window's colours and type: the same
   transcript, composer, questions, subagents and changes in both places, and a fix to one is a
-  fix to both. The `@` list offers the uncommitted changes, the terminal, the newest commits and
-  the project's files.
+  fix to both. The branch and changes pills stay over the composer, and the `@` list offers the
+  uncommitted changes, the terminal, the newest commits and the project's files.
 
 ## 0.5.0
 

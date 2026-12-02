@@ -418,7 +418,10 @@ normal tests in CI.
   `intents.ts` answers the intents the runtime leaves to a host (a message's chips read as it
   goes, the `@` list from the window's sources and localixd's search of the project, written
   paths linked, a file opened), and `window.ts` is the window's side of it (its asks by id and
-  what it tells unasked). `entry.tsx` alone uses the native page kit. Each tab has its own
+  what it tells unasked). What the app has of its own in the chat goes into the ui's slots
+  (`packages/ui/src/slots.tsx`): the branch and changes pills over the composer
+  (`chat/pills/`, the window's menu for the branches), and no keys for the editor's commands.
+  `entry.tsx` alone uses the native page kit. Each tab has its own
   `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line,
   checked once and passed as written. A reader thread reads bytes (what is no text is replaced,
   a line past 16 MiB dropped) and hands every message one read brought to the page in one

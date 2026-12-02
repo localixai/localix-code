@@ -46,9 +46,20 @@ describe('createWindow', () => {
       commits: [{ sha: 'abc1234', subject: 'Fix', when: 1 }] })
     expect(window.editor()).toEqual({ path: '/p/a.ts', lines: { start: 3, end: 9 }, text: 'x' })
     expect(window.sources()).toEqual({ changes: 2, folder: '/p', terminal: 'zsh',
-      commits: [{ sha: 'abc1234', subject: 'Fix' }] })
+      commits: [{ sha: 'abc1234', subject: 'Fix' }], git: null })
     window.frame('editor', null)
     expect(window.editor()).toBeNull()
+  })
+
+  test('a new sources frame is heard by who listens, until they stop', () => {
+    const window = createWindow(() => {})
+    let heard = 0
+    const stop = window.subscribe(() => heard++)
+    window.frame('sources', { git: { branch: 'main', head: 'abc', branches: ['main'] } })
+    expect(window.sources().git?.branch).toBe('main')
+    stop()
+    window.frame('sources', {})
+    expect(heard).toBe(1)
   })
 
   test('a frame of another kind is not the window side\'s', () => {
