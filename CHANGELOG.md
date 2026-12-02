@@ -9,6 +9,7 @@
 - A question a subagent asks from its own session (Claude's subagents through localixd) waits in
   the chat for your answer (localixd 0.2.1 or later puts it there); it was turned down at once
   before, so the subagent stopped there.
+- A subagent's report its own last message already says is shown once, not twice.
 
 ## 0.4.0
 
