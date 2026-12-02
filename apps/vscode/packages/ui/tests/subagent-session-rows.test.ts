@@ -8,7 +8,7 @@ import { expect, test } from 'bun:test'
 import type { Item, SubagentView } from '@localix-acp/contracts'
 
 import { toRows } from '../src/lib/rows.ts'
-import { ownItems } from '../src/lib/subagents.ts'
+import { ownItems, reportOf } from '../src/lib/subagents.ts'
 import { text, tool } from './support/items.ts'
 
 const of = <T extends Item>(item: T, subagent: string | null): T => ({ ...item, subagent })
@@ -56,4 +56,15 @@ test('a subagent launched by a call keeps its card on that call', () => {
   const own = ownItems(items, launched, null)
   expect(own.items.map((item) => item.id as string)).toEqual(['L1'])
   expect(own.anchors.size).toBe(0)
+})
+
+test("a report its subagent's last message already says is not drawn again", () => {
+  const said = 'The command succeeded. It ran with no output.'
+  const report = `<tools-used-before-summary>Bash</tools-used-before-summary>\n\n${said}`
+  const items = [of(tool('c-run'), 'child'), of(text('c-said', said), 'child')]
+  expect(reportOf(items, { ...agent('child', null), report })).toBeNull()
+  // Its last message was something else: the report is drawn.
+  const other = [of(text('c-said', 'Running it now.'), 'child'), of(tool('c-run'), 'child')]
+  expect(reportOf(other, { ...agent('child', null), report })).toBe(report)
+  expect(reportOf(items, agent('child', null))).toBeNull()
 })

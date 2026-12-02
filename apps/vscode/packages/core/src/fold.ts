@@ -14,7 +14,7 @@ import { finalize, FOLD_TURN } from './fold-turn.ts'
 import type { Ctx, Fold, Folds, UpdateKind } from './fold-types.ts'
 import { FOLD_META } from './session-meta.ts'
 import { newLive } from './state.ts'
-import { chatOf, onChildUpdate, onSubagentUpdate } from './child-sessions.ts'
+import { chatOf, onChatMessage, onChildUpdate, onSubagentUpdate } from './child-sessions.ts'
 import { markSubagent, subagentOf } from './subagents.ts'
 import { FOLD_TERMINALS } from './terminals.ts'
 import { FOLD_TOOLS } from './tools.ts'
@@ -26,12 +26,12 @@ import { child, knownTag, metaOf, obj, sessionOf, str } from './wire.ts'
 const QUIETLY: Fold = () => undefined
 
 /**
- * Update kinds that are acknowledged and not shown (a subagent's are marked after every fold; a
- * message between the chat and a subagent session is read from the subagent's own copy).
+ * Update kinds that are acknowledged and not shown (a subagent's are marked after every fold); a
+ * message between the chat and a subagent session is that subagent's report or nothing.
  */
 const QUIET: Folds<'cursor_update' | 'session_message' | 'session_message_chunk'> = {
   cursor_update: QUIETLY,
-  session_message: QUIETLY,
+  session_message: onChatMessage,
   session_message_chunk: QUIETLY,
 }
 

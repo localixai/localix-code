@@ -141,6 +141,21 @@ const onChildMessage: Fold = (tx, ctx, update) => {
   changeMark(tx, ctx, (mark) => ({ ...mark, report: text.join('\n') || mark.report }))
 }
 
+/**
+ * A message on the chat's own session: one a subagent session of the chat sent back is its report
+ * (an agent may send it only in this copy). Its task is read from the subagent's own copy.
+ */
+export const onChatMessage: Fold = (tx, ctx, update) => {
+  const from = str(update, 'senderSessionId')
+  const to = str(update, 'recipientSessionId')
+  const live = tx.state.live[ctx.session]
+  if (from === null || !live?.marks[from]?.session) return
+  if (to !== null && childrenOf(live, from).has(to)) return
+  const text = list(update, 'content').flatMap((block) => str(block, 'text') ?? [])
+  if (text.length === 0) return
+  changeMark(tx, { ...ctx, subagent: from }, (mark) => ({ ...mark, report: text.join('\n') }))
+}
+
 const NOT_SHOWN: Fold = (tx, _ctx, update) =>
   log(tx, 'debug', `a subagent's ${str(update, 'sessionUpdate') ?? '?'} is not shown`)
 

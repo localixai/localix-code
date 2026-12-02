@@ -114,6 +114,21 @@ const itemsOf = (driver: Driver, subagent: string | null) =>
   (driver.view.open[SID]?.items ?? []).filter((item) => item.subagent === subagent)
 
 describe('subagent sessions', () => {
+  test("its report counts though only the chat's copy of it comes", () => {
+    const driver = opened()
+    launched(driver)
+    const report = message({
+      id: 'toolu_report',
+      from: CHILD,
+      to: SID,
+      text: 'pong',
+      side: 'senderMessageId',
+    })
+    driver.line(on(SID, report))
+    expect(subagents(driver)[0]).toMatchObject({ report: 'pong' })
+    expect(itemsOf(driver, null).some((item) => JSON.stringify(item).includes('pong'))).toBe(false)
+  })
+
   test('a subagent_update announces the child as a subagent of the open chat', () => {
     const driver = opened()
     launched(driver)

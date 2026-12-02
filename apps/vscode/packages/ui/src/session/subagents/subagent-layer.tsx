@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '../../controls/button.tsx'
 import { toRows } from '../../lib/rows.ts'
-import { neighbour, ownItems, subagentName, subagentPath } from '../../lib/subagents.ts'
+import { neighbour, ownItems, reportOf, subagentName, subagentPath } from '../../lib/subagents.ts'
 import { MOTION } from '../../motion/transitions.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { RowView } from '../row-view.tsx'
@@ -103,6 +103,7 @@ export function SubagentLayer(props: {
     const first = subagents.items.find((item) => item.subagent === subagent.id)
     return first !== undefined && 'parts' in first
   }, [subagents.items, subagent.id])
+  const report = useMemo(() => reportOf(subagents.items, subagent), [subagents.items, subagent])
   const previous = neighbour(subagents.all, subagent.id, -1)
   const next = neighbour(subagents.all, subagent.id, 1)
   const up = path.at(-2)
@@ -148,9 +149,9 @@ export function SubagentLayer(props: {
         {rows.map((row) => (
           <RowView key={row.id} row={row} fresh={false} />
         ))}
-        {subagent.report ? (
+        {report ? (
           <section className="lx-subagent-report" aria-label="Report">
-            <Markdown text={subagent.report} />
+            <Markdown text={report} />
           </section>
         ) : null}
       </div>

@@ -51,6 +51,22 @@ export function ownItems(
   return { items: items.filter((item) => item.subagent === owner || anchors.has(item.id)), anchors }
 }
 
+/** The items that are a subagent's own message to the person (a thought is not). */
+const SAYS: { readonly [K in Item['kind']]?: true } = { text: true }
+
+/**
+ * The report to draw under a subagent's own items: none when it has none, or when its last item
+ * is a message of its own that the report already says (an agent may send its last word both as
+ * a message and as the report).
+ */
+export function reportOf(items: readonly Item[], subagent: SubagentView): string | null {
+  const report = subagent.report
+  if (!report) return null
+  const last = items.findLast((item) => item.subagent === subagent.id)
+  const said = last && SAYS[last.kind] && 'markdown' in last ? last.markdown.trim() : ''
+  return said !== '' && report.includes(said) ? null : report
+}
+
 /** One subagent's own items, in order. */
 export function itemsOf(items: readonly Item[], subagent: string): Item[] {
   return items.filter((item) => item.subagent === subagent)
