@@ -6,7 +6,9 @@
  */
 import type { LinkHit } from '@localix-code/contracts'
 
-import { candidatesFor, parseLink } from './parse-link.ts'
+import { parseLink } from '@localix-code/runtime'
+
+import { candidatesFor } from './link-candidates.ts'
 
 const ON_DISK = ['file', 'folder', 'none'] as const
 export type OnDisk = (typeof ON_DISK)[number]

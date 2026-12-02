@@ -1,42 +1,14 @@
 /**
- * Links in the transcript: what each written form names (path and lines), the order the
- * candidates are tried in (absolute and `~/` as is, else the session's folder, then each
- * workspace folder), the first that exists winning, misses answered, and the bounded cache.
+ * Links in the transcript: the order the candidates are tried in (absolute and `~/` as is, else
+ * the session's folder, then each workspace folder), the first that exists winning, misses
+ * answered, and the bounded cache.
  */
 import { describe, expect, test } from 'bun:test'
 
 import { Lru } from '../src/links/lru.ts'
-import { candidatesFor, parseLink } from '../src/links/parse-link.ts'
+import { candidatesFor } from '../src/links/link-candidates.ts'
 import type { Lookups, OnDisk } from '../src/links/resolve-link.ts'
 import { resolveLink } from '../src/links/resolve-link.ts'
-
-describe('parseLink', () => {
-  test('a bare path has no lines', () => {
-    expect(parseLink('src/a.ts')).toEqual({ path: 'src/a.ts', lines: null })
-  })
-
-  test('line, line and column, a span, and the hash forms', () => {
-    expect(parseLink('./a.ts:12')).toEqual({ path: './a.ts', lines: { start: 12, end: 12 } })
-    expect(parseLink('a.ts:12:4')).toEqual({ path: 'a.ts', lines: { start: 12, end: 12 } })
-    expect(parseLink('a.ts:3-9')).toEqual({ path: 'a.ts', lines: { start: 3, end: 9 } })
-    expect(parseLink('a.ts#L3-L9')).toEqual({ path: 'a.ts', lines: { start: 3, end: 9 } })
-    expect(parseLink('a.ts#L7')).toEqual({ path: 'a.ts', lines: { start: 7, end: 7 } })
-  })
-
-  test('quotes and trailing punctuation are not part of the path', () => {
-    expect(parseLink('`src/a.ts`.')).toEqual({ path: 'src/a.ts', lines: null })
-  })
-
-  test('URLs, text with spaces and nothing are no path', () => {
-    expect(parseLink('https://x.dev/a.ts')).toBeNull()
-    expect(parseLink('two words')).toBeNull()
-    expect(parseLink('  ')).toBeNull()
-  })
-
-  test('a backwards span is one line', () => {
-    expect(parseLink('a.ts:9-3')).toEqual({ path: 'a.ts', lines: { start: 9, end: 9 } })
-  })
-})
 
 describe('candidatesFor', () => {
   const folders = ['/w/one', '/w/two']
