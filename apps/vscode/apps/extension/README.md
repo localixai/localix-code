@@ -91,6 +91,7 @@ editor, the terminal and other clients share the same sessions.
 | Localix: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
 | Localix: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
 | Localix: Open Daemon Settings        | The settings below                                                           |
+| Localix: Buy Us a Coffee             | Opens the lab's tip page; also the cup, last icon of the chat's title bar    |
 
 ## Settings
 
@@ -116,6 +117,11 @@ the editor's own GitHub sign-in to read issues and pull requests from api.github
 stays in the editor, is never logged and never reaches an agent; only the text of an issue or
 pull request you attach does. It has no telemetry and no account. What reaches an agent's provider is up to the agent
 and the daemon you configured; the extension adds nothing to it.
+
+## Support
+
+Localix ACP Client is free and made by a small lab without investors. If it saves you time, you
+can [buy us a coffee](https://buymeacoffee.com/localix).
 
 ## License
 

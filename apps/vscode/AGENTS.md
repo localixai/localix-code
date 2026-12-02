@@ -43,10 +43,10 @@ guards (`knownTag` in `packages/core/src/wire.ts`), so each registry covers ever
 knows. The daemon's `ai.localix/*` keys are read only with the SDK's `readMeta` (`metaOf`); the
 extension writes no `_meta` key of its own, since the daemon passes none on.
 
-**Until the SDK is published, it is a local link** (`link:@localix-ai/localixd-sdk` in
-`packages/core` and `apps/extension`): in `localixd/sdk`, `bun run build && bun link`; here,
-`bun install`. A tree that takes the SDK by a link is not pushed: CI cannot see the link. On its
-release the `link:` becomes its exact version.
+**The SDK comes from npm at an exact version**, the same in `packages/core` and
+`apps/extension`. To try an SDK change before its release, `bun run build && bun link` in
+`localixd/sdk` and `bun link @localix-ai/localixd-sdk` here; a tree that takes the SDK by a link
+is never pushed, since CI cannot see the link.
 
 ## Layout
 
@@ -68,8 +68,8 @@ release the `link:` becomes its exact version.
 - `bun run check:static`: every gate and the types, seconds; the pre-push hook runs it.
 - `bun run check`: `check:static`, then the tests: before a change is called done, and CI.
 - `bun test <file>`: one test file.
-- A protocol raise is the SDK's: a new `@localix-ai/localixd-sdk` (rebuilt and linked, later its
-  version), then what the types it changes ask for here.
+- A protocol raise is the SDK's: a new `@localix-ai/localixd-sdk` version pinned in both
+  workspaces, then what the types it changes ask for here.
 - `bun run build`: the page (Vite) and the extension (esbuild) into `apps/extension/dist/`.
 - `bun run package`: a `.vsix` in `apps/extension/`.
 

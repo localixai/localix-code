@@ -1,8 +1,8 @@
 /**
  * The `Localix:` commands: a new chat, a chat in an editor tab, context into the composer (the
  * selection, files and folders, a terminal's last command, a repository's changes, the
- * problems, and the light bulb's fix and ask), focus, and the daemon's restart, logs and
- * settings. Each only asks the `Chat`; every context command inserts chips through `insert`.
+ * problems, and the light bulb's fix and ask), focus, the daemon's restart, logs and settings,
+ * and the lab's tip page, the last icon of the chat's title bar. Each only asks the `Chat`; every context command inserts chips through `insert`.
  */
 import type { DraftPart } from '@localix-acp/contracts'
 import * as vscode from 'vscode'
@@ -16,6 +16,9 @@ import { actionArgs, scmRoot, terminalName } from './command-args.ts'
 import { changeRefs, fixProblemsParts, reviewChangesParts } from './request-parts.ts'
 import { selectionLines } from './selection.ts'
 import { webviewMenuCommands } from './webview-menus.ts'
+
+/** Where Buy Us a Coffee leads: the lab's tip page. */
+const SUPPORT_URL = 'https://buymeacoffee.com/localix'
 
 export interface CommandDeps {
   readonly chat: Chat
@@ -112,5 +115,6 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.installDaemon', () => deps.install()),
     run('localix.showLogs', () => chat.showLogs()),
     run('localix.openDaemonSettings', () => chat.openSettings()),
+    run('localix.support', () => vscode.env.openExternal(vscode.Uri.parse(SUPPORT_URL))),
   ]
 }

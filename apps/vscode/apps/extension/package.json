@@ -197,6 +197,12 @@
         "category": "Localix ACP"
       },
       {
+        "command": "localix.support",
+        "title": "Buy Us a Coffee",
+        "category": "Localix ACP",
+        "icon": "$(coffee)"
+      },
+      {
         "command": "localix.link.open",
         "title": "Open",
         "category": "Localix ACP"
@@ -288,6 +294,11 @@
           "command": "localix.openDaemonSettings",
           "when": "view == localix.chat",
           "group": "2_more@2"
+        },
+        {
+          "command": "localix.support",
+          "when": "view == localix.chat",
+          "group": "navigation@4"
         },
         {
           "command": "localix.addProblems",
@@ -513,6 +524,11 @@
           "command": "localix.openDaemonSettings",
           "when": "activeWebviewPanelId == 'localix.panel'",
           "group": "2_more@2"
+        },
+        {
+          "command": "localix.support",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "navigation@3"
         }
       ]
     },

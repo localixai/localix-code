@@ -5,6 +5,11 @@ Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Buy Us a Coffee, a cup after History in the chat's title bar (and in the command palette),
+  opens the lab's tip page.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added

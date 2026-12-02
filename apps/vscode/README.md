@@ -18,6 +18,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/localixai/localix-vscode/actions/workflows/ci.yml"><img src="https://github.com/localixai/localix-vscode/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="apps/extension/LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/VS%20Code%20%C2%B7%20Cursor%20%C2%B7%20Windsurf-black" alt="VS Code, Cursor and Windsurf">
+  <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="apps/extension/README.md">What it does</a> ·
   <a href="AGENTS.md">Architecture</a> ·
@@ -57,17 +64,25 @@ bun run package        # apps/extension/localix-acp-client-<version>.vsix
 ```
 
 `AGENTS.md` has the layers, the rules and what holds each. In short: the protocol is
-`@localix-ai/localixd-sdk`, the daemon's own client, linked locally until it is published
-(`bun run build && bun link` in `localixd/sdk`, then `bun install` here); the client is a pure function in
-`packages/core` from events to state, view ops and effects; the React ui in `packages/ui` draws a
-view model and never sees the wire; `apps/extension` is the only code that touches VS Code or a
-process.
+`@localix-ai/localixd-sdk`, the daemon's own client, taken from npm at an exact version; the
+client is a pure function in `packages/core` from events to state, view ops and effects; the
+React ui in `packages/ui` draws a view model and never sees the wire; `apps/extension` is the only
+code that touches VS Code or a process.
 
 To see the ui without VS Code: `bun run --cwd apps/webview dev` serves a page that plays scripted
 sessions in the editor's dark and light themes.
 
 A `v*` tag whose version matches `apps/extension/package.json` releases: CI runs `bun run check`,
 builds the `.vsix` and attaches it to a GitHub release with the CHANGELOG's section as notes.
+
+## Support
+
+Localix ACP Client is free and made by a small lab without investors. If it saves you time, you
+can [buy us a coffee](https://buymeacoffee.com/localix).
+
+## Contributing
+
+Start with [AGENTS.md](AGENTS.md): the layers, the rules and the checks, each with its id.
 
 ## License
 
