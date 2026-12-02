@@ -118,7 +118,7 @@ export function chatLine(title: string, usage: UsageView | null): string | null 
 }
 
 export interface UsageTooltip {
-  /** "Localix ACP Client 0.1.0 · localixd 0.1.0", in the footer. */
+  /** "Localix Code 0.1.0 · localixd 0.1.0", in the footer. */
   readonly versions: string
   readonly summary: string
   readonly plans: readonly PlanUsage[]

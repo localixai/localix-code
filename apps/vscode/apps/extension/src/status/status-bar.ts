@@ -30,7 +30,7 @@ function activeChatLine(state: ViewState): string | null {
 /** The footer's versions: this extension's, and the daemon's once it greeted. */
 function versionsLine(client: string, state: ViewState): string {
   const { daemon } = state.connection
-  return `Localix ACP Client ${client}${daemon === null ? '' : ` · localixd ${daemon.version}`}`
+  return `Localix Code ${client}${daemon === null ? '' : ` · localixd ${daemon.version}`}`
 }
 
 export function createStatusBar(
@@ -46,7 +46,7 @@ export function createStatusBar(
     vscode.StatusBarAlignment.Right,
     100,
   )
-  item.name = 'Localix ACP'
+  item.name = 'Localix Code'
   item.command = focusCommand
   const show = (status: StatusView): void => {
     const view = state()

@@ -43,7 +43,7 @@ export function onSpawned(tx: Tx): void {
 function mismatchProblem(version: string, newer: boolean) {
   return newer
     ? {
-        title: `localixd ${version} needs a newer Localix ACP Client`,
+        title: `localixd ${version} needs a newer Localix Code for VS Code`,
         actions: ['update-extension', 'show-extension', 'logs'] as const,
       }
     : {
@@ -151,7 +151,7 @@ export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>
     phase: 'missing',
     problem: {
       title: 'localixd is not installed',
-      detail: `Localix ACP Client works through localixd, the Localix daemon.${where}`,
+      detail: `Localix Code works through localixd, the Localix daemon.${where}`,
       actions: ['install', 'install-terminal', 'retry'],
     },
   })

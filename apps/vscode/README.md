@@ -1,11 +1,11 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo.svg">
-    <img src="assets/logo-light.svg" width="72" height="72" alt="Localix ACP Client">
+    <img src="assets/logo-light.svg" width="72" height="72" alt="Localix Code for VS Code">
   </picture>
 </p>
 
-<h1 align="center">Localix ACP Client</h1>
+<h1 align="center">Localix Code for VS Code</h1>
 
 <p align="center">
   <strong>Your coding agents in VS Code</strong>
@@ -44,11 +44,13 @@
 ## Install
 
 The extension needs `localixd` and installs it on first run if it is missing (the signed build
-from dl.localix.ai), and keeps it updated. Until it is in the editors' marketplaces, take the
-`.vsix` from the latest [release](../../releases/latest) and run:
+from dl.localix.ai), and keeps it updated. It is Localix Code in the editor: the same chat over
+the same daemon as the Localix Code app, which it does not need. Its id is `localix.code`; until it
+is in the editors' marketplaces, take the `.vsix` from the latest
+[release](../../releases/latest) and run:
 
 ```sh
-code --install-extension localix-acp-client-<version>.vsix
+code --install-extension code-<version>.vsix
 ```
 
 Cursor, Windsurf and other VS Code forks take the same file. The chat opens in the Secondary Side
@@ -60,7 +62,7 @@ Bar; `localix.location` moves it to the left or into the panel.
 bun install            # the workspaces and the git hooks
 bun run check:static   # every gate and the types, seconds
 bun run check          # the gates, then every test
-bun run package        # apps/extension/localix-acp-client-<version>.vsix
+bun run package        # apps/extension/code-<version>.vsix
 ```
 
 `AGENTS.md` has the layers, the rules and what holds each. In short: the protocol is
@@ -77,7 +79,7 @@ builds the `.vsix` and attaches it to a GitHub release with the CHANGELOG's sect
 
 ## Support
 
-Localix ACP Client is free and made by a small lab without investors. If it saves you time, you
+Localix Code for VS Code is free and made by a small lab without investors. If it saves you time, you
 can [buy us a coffee](https://buymeacoffee.com/localix).
 
 ## Contributing

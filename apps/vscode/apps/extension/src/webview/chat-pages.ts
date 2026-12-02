@@ -83,7 +83,7 @@ export class ChatPages implements vscode.WebviewViewProvider {
   /** The page's native title: the sidebar view's description, an editor tab's title. */
   describe(view: ViewId, title: string): void {
     const panel = this.open.get(view)
-    if (panel !== undefined) panel.title = title.length > 0 ? title : 'Localix ACP'
+    if (panel !== undefined) panel.title = title.length > 0 ? title : 'Localix Code'
     else if (view === SIDEBAR && this.sidebarView !== null) this.sidebarView.description = title
   }
 
@@ -98,7 +98,7 @@ export class ChatPages implements vscode.WebviewViewProvider {
     const id = makeViewId(`panel-${this.runId}-${this.panels}`)
     const panel = vscode.window.createWebviewPanel(
       PANEL_TYPE,
-      'Localix ACP',
+      'Localix Code',
       {
         viewColumn: beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active,
         preserveFocus: false,

@@ -81,7 +81,7 @@ export class DaemonInstaller {
 
   /** Installs the latest of ours for a daemon that speaks an older protocol, then starts it. */
   updateForProtocol(): void {
-    void this.install('Updating localixd to work with this version of Localix ACP Client', [])
+    void this.install('Updating localixd to work with this version of Localix Code', [])
   }
 
   private async install(title: string, searched: readonly string[]): Promise<void> {

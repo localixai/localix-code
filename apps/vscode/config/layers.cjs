@@ -46,8 +46,9 @@ module.exports = {
       '@types/react-dom',
     ],
   },
-  // The extension's manifest is its marketplace identity, so its name is `localix-acp-client`, unscoped.
-  'localix-acp-client': {
+  // The extension's manifest is its marketplace identity (`localix.code`), so its name is `code`,
+  // unscoped.
+  code: {
     dir: 'apps/extension',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}patch`, `${SCOPE}core`],

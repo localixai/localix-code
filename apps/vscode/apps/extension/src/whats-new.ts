@@ -16,7 +16,7 @@ export function announceUpdate(context: vscode.ExtensionContext, version: string
   void context.globalState.update(LAST_VERSION, version).then(undefined, () => undefined)
   if (!wasUpdated(previous, version)) return
   void Promise.resolve(
-    vscode.window.showInformationMessage(`Localix ACP Client updated to ${version}.`, "What's New"),
+    vscode.window.showInformationMessage(`Localix Code updated to ${version}.`, "What's New"),
   ).then((choice) => {
     if (choice !== "What's New") return undefined
     const changelog = vscode.Uri.joinPath(context.extensionUri, 'CHANGELOG.md')

@@ -14,7 +14,7 @@ import { SafeLog } from './safe-log.ts'
 let running: { readonly chat: Chat; readonly log: SafeLog } | null = null
 
 export function activate(context: vscode.ExtensionContext): void {
-  const log = new SafeLog(vscode.window.createOutputChannel('Localix ACP', { log: true }))
+  const log = new SafeLog(vscode.window.createOutputChannel('Localix Code', { log: true }))
   const deps = startHost(context, log)
   running = { chat: deps.chat, log }
   context.subscriptions.push(...registerCommands(deps))

@@ -45,7 +45,7 @@ export async function download(
       response = await fetch(at, {
         redirect: 'manual',
         signal,
-        headers: { 'User-Agent': 'localix-acp-client' },
+        headers: { 'User-Agent': 'localix-vscode' },
       })
     } catch (error) {
       if (cancel.aborted) throw new InstallError('cancelled: nothing was installed')

@@ -1,6 +1,6 @@
 {
-  "name": "localix-acp-client",
-  "displayName": "Localix ACP Client",
+  "name": "code",
+  "displayName": "Localix Code for VS Code",
   "version": "0.2.0",
   "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
   "categories": [
@@ -13,11 +13,11 @@
     "coding agent",
     "localixd"
   ],
-  "homepage": "https://github.com/localixai/localix-acp-client#readme",
+  "homepage": "https://github.com/localixai/localix-vscode#readme",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/localixai/localix-acp-client"
+    "url": "https://github.com/localixai/localix-vscode"
   },
   "publisher": "localix",
   "main": "./dist/extension.js",
@@ -40,21 +40,21 @@
       "activitybar": [
         {
           "id": "localix",
-          "title": "Localix ACP",
+          "title": "Localix Code",
           "icon": "media/localix.svg"
         }
       ],
       "secondarySidebar": [
         {
           "id": "localix-right",
-          "title": "Localix ACP",
+          "title": "Localix Code",
           "icon": "media/localix.svg"
         }
       ],
       "panel": [
         {
           "id": "localix-panel",
-          "title": "Localix ACP",
+          "title": "Localix Code",
           "icon": "media/localix.svg"
         }
       ]
@@ -72,190 +72,190 @@
       {
         "command": "localix.newChat",
         "title": "New Chat",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(add)"
       },
       {
         "command": "localix.openChatInEditor",
         "title": "Open Chat in Editor",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(link-external)"
       },
       {
         "command": "localix.moveChat",
         "title": "Move Chat…",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.history",
         "title": "Chat History",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(history)"
       },
       {
         "command": "localix.renameChat",
         "title": "Rename Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.deleteChat",
         "title": "Delete Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.newChat.editor",
         "title": "New Chat",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(add)"
       },
       {
         "command": "localix.history.editor",
         "title": "Chat History",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(history)"
       },
       {
         "command": "localix.renameChat.editor",
         "title": "Rename Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.deleteChat.editor",
         "title": "Delete Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.addSelection",
         "title": "Add Selection to Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.addFile",
         "title": "Add File to Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.addTerminal",
         "title": "Add Terminal Output to Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.addChanges",
         "title": "Add Changes to Chat",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(comment-discussion)"
       },
       {
         "command": "localix.addProblems",
         "title": "Add Problems to Chat",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(comment-discussion)"
       },
       {
         "command": "localix.fixWithLocalix",
         "title": "Fix with Localix",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.askAboutSelection",
         "title": "Ask Localix about This",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.fixProblems",
         "title": "Fix Problems",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.reviewChanges",
         "title": "Review Changes",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.focus",
         "title": "Focus Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.restartDaemon",
         "title": "Restart Daemon",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.installDaemon",
         "title": "Install localixd",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.showLogs",
         "title": "Show Logs",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.openDaemonSettings",
         "title": "Open Daemon Settings",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.support",
         "title": "Buy Us a Coffee",
-        "category": "Localix ACP",
+        "category": "Localix Code",
         "icon": "$(coffee)"
       },
       {
         "command": "localix.link.open",
         "title": "Open",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.link.openToSide",
         "title": "Open to the Side",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.link.reveal",
         "title": "Reveal in Explorer View",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.link.copyPath",
         "title": "Copy Path",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.link.copyRelativePath",
         "title": "Copy Relative Path",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.link.addToChat",
         "title": "Add to Chat",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.message.copy",
         "title": "Copy Message",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.code.copy",
         "title": "Copy",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.code.insert",
         "title": "Insert at Cursor",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.code.newFile",
         "title": "Insert into New File",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       },
       {
         "command": "localix.code.terminal",
         "title": "Insert into Terminal",
-        "category": "Localix ACP"
+        "category": "Localix Code"
       }
     ],
     "menus": {
@@ -546,7 +546,7 @@
       }
     ],
     "configuration": {
-      "title": "Localix ACP Client",
+      "title": "Localix Code",
       "properties": {
         "localix.daemonPath": {
           "type": "string",

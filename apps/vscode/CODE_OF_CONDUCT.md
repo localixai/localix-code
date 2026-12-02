@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Everyone who takes part in Localix ACP Client (issues, pull requests, discussions) is expected to keep it
+Everyone who takes part in Localix Code for VS Code (issues, pull requests, discussions) is expected to keep it
 respectful, constructive and safe, whatever their experience, identity, background or role.
 
 ## Expected

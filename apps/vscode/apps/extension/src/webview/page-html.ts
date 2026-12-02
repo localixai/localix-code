@@ -49,7 +49,7 @@ export function pageHtml(sources: PageSources): string {
     <meta http-equiv="Content-Security-Policy" content="${csp}" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="${escapeAttribute(sources.style)}" />
-    <title>Localix</title>
+    <title>Localix Code</title>
   </head>
   <body>
     <div id="root"></div>

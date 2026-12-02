@@ -93,7 +93,7 @@ describe('usage text', () => {
 
   test('the tooltip: a block per harness with windows, stale ones dim, the rest named once', () => {
     const markdown = usageMarkdown({
-      versions: 'Localix ACP Client 0.1.0 · localixd 0.1.0',
+      versions: 'Localix Code 0.1.0 · localixd 0.1.0',
       summary: '**localixd is running**',
       plans: [plan(claude, 'ok'), plan(codex, 'stale', 90), plan(other, 'unavailable')],
       names,
@@ -106,12 +106,12 @@ describe('usage text', () => {
     expect(markdown).toContain("*Gemini doesn't report plan usage*")
     expect(markdown).not.toContain('**Gemini**')
     expect(markdown).toContain('*Checked 1 min ago* · Click to open the chat')
-    expect(markdown).toContain('*Localix ACP Client 0.1.0 · localixd 0.1.0*')
+    expect(markdown).toContain('*Localix Code 0.1.0 · localixd 0.1.0*')
   })
 
   test('no harness with windows: no plan section at all', () => {
     const markdown = usageMarkdown({
-      versions: 'Localix ACP Client 0.1.0',
+      versions: 'Localix Code 0.1.0',
       summary: '**localixd is running**',
       plans: [plan(claude, 'unavailable'), plan(codex, 'unavailable')],
       names,
@@ -119,7 +119,7 @@ describe('usage text', () => {
       now: MIN,
     })
     expect(markdown).toBe(
-      '**localixd is running**\n\n**Fix login** · context 45% (90k of 200k)\n\n---\n\nClick to open the chat  \n*Localix ACP Client 0.1.0*',
+      '**localixd is running**\n\n**Fix login** · context 45% (90k of 200k)\n\n---\n\nClick to open the chat  \n*Localix Code 0.1.0*',
     )
   })
 })

@@ -94,7 +94,7 @@ describe('a greeting that does not go through', () => {
     expect(driver.view.connection.phase).toBe('failed')
     expect(driver.view.connection.problem?.detail).toContain('built for protocol 4')
     expect(driver.view.connection.problem).toMatchObject({
-      title: 'localixd 0.1.0 needs a newer Localix ACP Client',
+      title: 'localixd 0.1.0 needs a newer Localix Code for VS Code',
       actions: ['update-extension', 'show-extension', 'logs'],
     })
     expect(driver.count('session/list')).toBe(0)

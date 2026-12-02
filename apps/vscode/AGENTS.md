@@ -1,6 +1,6 @@
-# AGENTS.md — Localix ACP Client
+# AGENTS.md — Localix Code for VS Code
 
-The guide for any agent working in this repository. Localix ACP Client is an extension that
+The guide for any agent working in this repository. Localix Code for VS Code is an extension that
 puts a person's coding agents (Claude Code, Codex, any ACP agent they added) into VS Code and its
 forks, through `localixd`, the Localix daemon on their machine: one Agent Client Protocol endpoint
 over every agent, with the session list, history, permissions and usage. The extension is an ACP

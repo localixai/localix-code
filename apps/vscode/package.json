@@ -1,5 +1,5 @@
 {
-  "name": "localix-acp-client",
+  "name": "localix-vscode",
   "private": true,
   "workspaces": [
     "packages/*",

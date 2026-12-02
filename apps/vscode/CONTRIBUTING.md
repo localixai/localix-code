@@ -1,4 +1,4 @@
-# Contributing to Localix ACP Client
+# Contributing to Localix Code for VS Code
 
 Thank you for helping. A change that fits the project's rules goes in fastest, so here is how the
 repository works.

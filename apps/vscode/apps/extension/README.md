@@ -1,4 +1,4 @@
-# Localix ACP Client
+# Localix Code for VS Code
 
 Your coding agents in the editor. Localix talks to `localixd`, the Localix daemon on your
 machine, which puts every agent you added (Claude Code, Codex, any ACP agent) behind one
@@ -125,7 +125,7 @@ and the daemon you configured; the extension adds nothing to it.
 
 ## Support
 
-Localix ACP Client is free and made by a small lab without investors. If it saves you time, you
+Localix Code for VS Code is free and made by a small lab without investors. If it saves you time, you
 can [buy us a coffee](https://buymeacoffee.com/localix).
 
 ## License

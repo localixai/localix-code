@@ -10,7 +10,7 @@ otherwise.
 
 Only the latest release is supported.
 
-## What Localix ACP Client can reach
+## What Localix Code for VS Code can reach
 
 The extension runs in your editor as you. It speaks to `localixd`, the daemon on your machine, and
 to nothing else: it starts no agent and names none (`AGENTS.md`, rule S21). From

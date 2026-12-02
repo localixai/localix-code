@@ -7,7 +7,7 @@ import * as vscode from 'vscode'
 
 import { languageId } from './fence-language.ts'
 
-const TERMINAL_NAME = 'Localix'
+const TERMINAL_NAME = 'Localix Code'
 
 /** The editor to insert into: the active one, else the one visible on screen (a chat tab has focus). */
 function targetEditor(): vscode.TextEditor | undefined {

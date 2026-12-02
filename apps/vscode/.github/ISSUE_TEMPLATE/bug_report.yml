@@ -1,7 +1,7 @@
 # A bug report as a form: the version, the platform, the steps and the output are asked for up
 # front, so a report can be reproduced without a round of questions.
 name: Bug report
-description: 'Localix ACP Client did something wrong, crashed, or would not install.'
+description: 'Localix Code for VS Code did something wrong, crashed, or would not install.'
 labels: [bug]
 body:
   - type: markdown
@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: "The extension's version from the Extensions view, and the output of `localixd --version`."
-      placeholder: 'Localix ACP Client 0.1.0, localixd 0.2.0'
+      placeholder: 'Localix Code for VS Code 0.1.0, localixd 0.2.0'
     validations:
       required: true
   - type: input

@@ -1,5 +1,5 @@
 /**
- * Localix ACP Client's ui: React components that draw `contracts`' view model and emit its
+ * Localix Code for VS Code's ui: React components that draw `contracts`' view model and emit its
  * intents (S20), on the editor's theme through the `--lx-*` tokens (S23). A page mounts `App`
  * with the state, its route, a `UiHost` and where it is drawn, and imports `./styles.css` once.
  */

@@ -65,7 +65,7 @@ export class ProtocolGuard {
     },
     client: async ({ version }) => {
       const choice = await vscode.window.showErrorMessage(
-        `localixd ${version} needs a newer Localix ACP Client.`,
+        `localixd ${version} needs a newer Localix Code for VS Code.`,
         'Check for Extension Updates',
         'Show Extension',
       )

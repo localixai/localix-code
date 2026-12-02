@@ -1,9 +1,16 @@
 # Changelog
 
-All notable changes to Localix ACP Client are written here. The format follows Keep a
-Changelog, and versions follow Semantic Versioning.
+All notable changes to Localix Code for VS Code (Localix ACP Client until 0.2.0) are
+written here. The format follows Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
+
+### Changed
+
+- Localix Code in the editor: the extension is **Localix Code for VS Code** (it was Localix ACP
+  Client), one product with the Localix Code app, both on localixd. The panel, its tab, the
+  commands' category, the log output and the status bar say **Localix Code**. Its id is now
+  `localix.code`: an install of 0.2.0 or before is another extension, uninstalled by hand.
 
 ## [0.2.0] - 2026-12-02
 
