@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0
+
 - ⌘F finds in the chat: the window's find row opens above it, every match in the conversation
   is lit and counted ("3 of 12"), Return and ⇧Return walk them, and the count follows an answer
   as it streams in. ⌘G and ⇧⌘G work there as over a terminal or a page.
