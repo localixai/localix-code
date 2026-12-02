@@ -49,6 +49,7 @@ export function sources(): string[] {
 const options = [
   '--target', 'ES2023', '--lib', 'ES2023,DOM,DOM.Iterable', '--module', 'preserve',
   '--moduleDetection', 'legacy', '--moduleResolution', 'bundler', '--skipLibCheck', '--newLine', 'lf',
+  '--ignoreConfig',
 ]
 
 function run(args: readonly string[]): { ok: boolean; said: string } {

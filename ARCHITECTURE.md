@@ -21,6 +21,26 @@ desk/                         the window tool's actions over a project's tabs; t
 browser/  terminal/  board/          reach/  what the app's terminals are told: the command, the plugin, MCP
 ```
 
+## The TypeScript workspace
+
+Localix Code for VS Code, the extension, lives in the same repository as the app's other half,
+under its own layers and rules ([docs/typescript.md](docs/typescript.md), S1–S23), checked by its
+own gate (`bun run check` at the root, `.github/workflows/vscode.yml`):
+
+| Path                    | What it holds                                                               |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `packages/contracts`    | Layer 0: brands, the view model, ops, the bridge (host ↔ page), decoders    |
+| `packages/patch`        | Layer 1: unified diffs parsed and applied, sans I/O                         |
+| `packages/view`         | Layer 1: the view state's reducer and the selectors the ui draws by         |
+| `packages/core`         | Layer 1: the client of localixd, `step(state, input)`, sans I/O             |
+| `packages/ui`           | Layer 2: the React chat that draws the view model and emits intents         |
+| `apps/vscode/extension` | Layer 3: the VS Code host (the daemon's process, editors, diff, webviews)   |
+| `apps/vscode/page`      | Layer 3: the page inside the editor's webview: the bridge and the ui        |
+
+`config/layers.cjs` is the one table of which may depend on which; `packages/*` never import
+`apps/*`, and the two apps never import each other. The app's own chat (`src/acp`, built from
+`scripts/ui`) is the same client written apart, which the shared packages are to replace.
+
 ## Module boundaries
 
 The root of each layer wires its parts together; it does not accumulate every handler.

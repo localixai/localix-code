@@ -404,6 +404,24 @@ Localix Code has no approval prompt of its own: **the agent's permission to use 
 
 </details>
 
+## Localix Code for VS Code
+
+Localix Code is also an extension for VS Code and its forks (Cursor, Windsurf and others): the
+same chat with the same agents, beside your code, over the same daemon, localixd. It does not need
+the app. On its first run it installs `localixd` if it is missing (the signed build from
+dl.localix.ai, its signature checked) and keeps it updated; the chat opens in the Secondary Side
+Bar. Its id is `localix.code`. Until it is in the editors' marketplaces, take the `.vsix` from its
+latest [release](https://github.com/localixai/localix-code/releases?q=vscode-v) (tagged
+`vscode-v<version>`) and install it:
+
+```sh
+code --install-extension code-<version>.vsix
+```
+
+Its source is `apps/vscode/` and `packages/` here; what it does, its settings and its privacy are
+in [apps/vscode/extension/README.md](apps/vscode/extension/README.md), and how it is built in
+[docs/typescript.md](docs/typescript.md).
+
 ## Support
 
 Localix Code is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).

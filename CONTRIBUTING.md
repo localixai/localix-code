@@ -85,6 +85,36 @@ LLXCODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the 
 - A change a person sees follows [docs/ui.md](docs/ui.md) in every state of its matrix.
 - English only, in code, comments and docs.
 
+## Localix Code for VS Code: the TypeScript workspace
+
+The extension and the packages it is built from (`packages/`, `apps/vscode/`) are one Bun
+workspace at the root, under their own rules: [docs/typescript.md](docs/typescript.md) (the
+layers, what each part owns, rules S1–S23, each with the check that holds it). Name the rule ids a
+change touches.
+
+```sh
+bun install            # the workspace and its git hooks, at the root
+bun run check          # every gate, the types and every test: what CI (vscode.yml) runs
+```
+
+`bun run check:static` runs the gates and the types in seconds; the pre-push hook runs it when a
+push touches the workspace. `bun test <file>` runs one test file. `bun run build` builds the page
+and the extension into `apps/vscode/extension/dist/`, and `bun run package` makes the `.vsix` in
+`apps/vscode/extension/`. The protocol is `@localix-ai/localixd-sdk`, taken from npm at an exact
+version; a change to the wire is the SDK's, in the localixd repository. To see the ui without
+VS Code, `bun run --cwd apps/vscode/page dev`.
+
+A change a person of the extension would notice gets its line under `[Unreleased]` in
+[apps/vscode/extension/CHANGELOG.md](apps/vscode/extension/CHANGELOG.md). Its licence is
+[apps/vscode/extension/LICENSE](apps/vscode/extension/LICENSE).
+
+The extension releases on its own tag: set its version in `apps/vscode/extension/package.json`,
+name its CHANGELOG section after it, then `git tag vscode-v<version> && git push origin main
+vscode-v<version>`. The `vscode-release` workflow checks that the tag is on main and that
+`vscode.yml` passed on it, builds the `.vsix` and attaches it to a GitHub release with that
+section as its notes. The app's `v<version>` tags are the Release workflow's; neither starts the
+other.
+
 ## Releasing
 
 1. Set the new version in `Cargo.toml` and `plugins/claude-code/.claude-plugin/plugin.json`;

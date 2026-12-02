@@ -1,17 +1,26 @@
 # A bug report as a form: the version, the platform, the steps and the output are asked for up
 # front, so a report can be reproduced without a round of questions.
 name: Bug report
-description: "Localix Code did something wrong, crashed, or would not install."
+description: "Localix Code, the app or the VS Code extension, did something wrong, crashed, or would not install."
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: Thanks for reporting it. Remove keys, tokens and anything private from what you paste.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The app
+        - The VS Code extension (VS Code, Cursor, Windsurf or another fork)
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: Version
-      description: "The output of `llxcode --version`."
+      description: "The app: the output of `llxcode --version`. The extension: its version in the editor's Extensions view, and the editor's (Help → About)."
       placeholder: "llxcode 0.4.0"
     validations:
       required: true
@@ -44,5 +53,5 @@ body:
     id: output
     attributes:
       label: Output or logs
-      description: "The output, with the log lines from when it happened (`app.log` in the app's home, `LLXCODE_HOME`)."
+      description: "The output, with the log lines from when it happened: the app's `app.log` (in its home, `LLXCODE_HOME`); the extension's Output panel, Localix Code."
       render: text

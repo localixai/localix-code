@@ -1,0 +1,74 @@
+/**
+ * A chat started by its first prompt: once `session/new` answers, the session opens, the page
+ * is routed to it, the prompt is sent once under its key and the page hears `launch` with no
+ * error; when the session is not made, the page hears why and no prompt is sent.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { HostMessage } from '@localix-code/contracts'
+import { promptKey } from '@localix-code/contracts'
+
+import { Driver, must, SID, VIEW } from './support/driver.ts'
+import { NEW_RESULT } from './support/fixtures.ts'
+
+const KEY = must(promptKey('first-1'))
+const PROMPT = { key: KEY, parts: [{ kind: 'text' as const, text: 'fix the build' }] }
+
+function launching(driver: Driver): void {
+  driver.event({
+    kind: 'workspace',
+    workspace: {
+      folders: [{ name: 'w', path: '/w' }],
+      problems: { errors: 0, warnings: 0 },
+      changes: 0,
+    },
+  })
+  driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: PROMPT })
+}
+
+const launches = (driver: Driver): HostMessage[] =>
+  driver.effects.flatMap((effect) =>
+    'message' in effect && effect.view === VIEW && 'key' in effect.message ? [effect.message] : [],
+  )
+
+describe('a chat started by its first prompt', () => {
+  test('the session is made, the prompt sent once under its key, the page told', () => {
+    const driver = new Driver().ready()
+    launching(driver)
+    driver.answer('session/new', NEW_RESULT)
+    expect(driver.count('session/prompt')).toBe(1)
+    expect(driver.last('session/prompt')?.params).toMatchObject({
+      sessionId: SID,
+      idempotencyKey: 'first-1',
+      prompt: [{ type: 'text', text: 'fix the build' }],
+    })
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'user', echo: 'sent' })
+    expect(launches(driver)).toEqual([{ type: 'launch', key: KEY, error: null }])
+  })
+
+  test('a refused session/new tells the page why and sends no prompt', () => {
+    const driver = new Driver().ready()
+    launching(driver)
+    driver.fail('session/new', -32602, 'Invalid params', { reason: 'no such harness' })
+    expect(driver.count('session/prompt')).toBe(0)
+    expect(launches(driver)).toEqual([
+      { type: 'launch', key: KEY, error: 'Refused: Invalid params (no such harness)' },
+    ])
+  })
+
+  test('the daemon down, or ending before it answers, fails the launch', () => {
+    const early = new Driver()
+    launching(early)
+    expect(early.count('session/new')).toBe(0)
+    expect(launches(early)).toMatchObject([
+      { key: KEY, error: expect.stringContaining('not running') },
+    ])
+    const driver = new Driver().ready()
+    launching(driver)
+    driver.event({ kind: 'exited', code: 1, signal: null, stderr: '' })
+    expect(driver.count('session/prompt')).toBe(0)
+    expect(launches(driver)).toMatchObject([
+      { key: KEY, error: expect.stringContaining('stopped') },
+    ])
+  })
+})

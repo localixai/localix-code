@@ -1,0 +1,59 @@
+# A `vscode-v*` tag releases Localix Code for VS Code: the gate is the tag on main and the
+# workspace's CI passing on that commit (`bun run check` ran there; it is not run twice), then the
+# `.vsix` built from it, attached to a GitHub release with the extension's CHANGELOG section as
+# its notes. The app's own `v*` tags are release.yml's. Publishing to the editors' marketplaces is
+# a later step. Actions are pinned by commit; only this job may write, and only releases
+# (LS-SEC-6).
+name: vscode-release
+on:
+  push:
+    tags: ['vscode-v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: localix
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
+      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
+      - run: bun install --frozen-lockfile
+      # The gate: vscode.yml passed on this commit (waited for while it still runs).
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          run_id=$(gh run list --workflow vscode.yml --commit "$SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run_id" ] || { echo "vscode.yml never ran on $SHA: push it to main first"; exit 1; }
+          gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $SHA"; exit 1; }
+      - name: the tag names the extension's version
+        run: |
+          version="$(jq -r .version apps/vscode/extension/package.json)"
+          test "vscode-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, extension $version"; exit 1; }
+      - run: bun run package
+      - name: notes from the CHANGELOG
+        run: |
+          version="${GITHUB_REF_NAME#vscode-v}"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' \
+            apps/vscode/extension/CHANGELOG.md > notes.md
+          test -s notes.md || { echo "no CHANGELOG section for $version"; exit 1; }
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" apps/vscode/extension/*.vsix \
+            --title "Localix Code for VS Code ${GITHUB_REF_NAME#vscode-v}" --notes-file notes.md

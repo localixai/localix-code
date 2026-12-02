@@ -1,7 +1,0 @@
-node_modules/
-apps/extension/dist/
-apps/extension/*.vsix
-.DS_Store
-coverage/
-*.log
-.secrets/

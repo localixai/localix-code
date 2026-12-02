@@ -13,6 +13,17 @@ How every agent works in this repository. These rules hold for every change, sma
 - [docs/ui.md](docs/ui.md): how the window looks, moves and reads. It applies to every change a
   person sees: native AppKit code, the strip, the side, menus, Settings and notices.
 
+## The TypeScript workspace
+
+Localix Code is one product in two places: this app, and Localix Code for VS Code, the extension
+for VS Code and its forks. The extension and the packages it is built from are the repository's
+TypeScript workspace: `packages/` (contracts, patch, view, the sans-I/O core, the React ui) and
+`apps/vscode/` (the extension's host and its page), one Bun workspace at the root. Every change
+under `packages/` or `apps/vscode/` follows [docs/typescript.md](docs/typescript.md), its rules
+S1–S23 and its commands (`bun install`, then `bun run check` at the root), not the Rust rules of
+this file. The app's own TypeScript (`scripts/ui`, `scripts/editor`, `site/`, `plugins/`) keeps
+its checks here and in CONTRIBUTING.md.
+
 ## Always
 
 - **One mechanism, never copies.** Extend what exists: the one change feed, the one `window`

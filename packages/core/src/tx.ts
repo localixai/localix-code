@@ -1,0 +1,146 @@
+/**
+ * One step's transaction: the state as it changes, and the ops and effects the step gives. The
+ * view state changes only through `emit`, which applies the op by the pages' own reducer and
+ * queues it for every page (S11); a post to one page first flushes the queued ops, so each page
+ * sees ops and its own messages in the order the core made them.
+ */
+import type {
+  HostMessage,
+  Item,
+  ItemId,
+  SessionId,
+  SessionMeta,
+  ViewId,
+  ViewOp,
+} from '@localix-code/contracts'
+import { itemId } from '@localix-code/contracts'
+import type { AgentNotifications, AgentRequests, ParamsOf, RpcId } from '@localix-ai/localixd-sdk'
+import { apply } from '@localix-code/view'
+
+import type { Effect, LogLevel } from './api.ts'
+import type { CallError, CallMethod, DaemonCall, DaemonTell } from './link.ts'
+import type { Conn, CoreState, Live, Tag } from './state.ts'
+
+export interface Tx {
+  state: CoreState
+  readonly effects: Effect[]
+  readonly ops: ViewOp[]
+  readonly now: number
+}
+
+export function begin(state: CoreState, now: number): Tx {
+  return { state, effects: [], ops: [], now }
+}
+
+export function emit(tx: Tx, op: ViewOp): void {
+  tx.state = { ...tx.state, view: apply(tx.state.view, op) }
+  tx.ops.push(op)
+}
+
+/** The queued ops, posted to every page. */
+export function flush(tx: Tx): void {
+  if (tx.ops.length === 0) return
+  tx.effects.push({ kind: 'post', view: null, message: { type: 'ops', ops: tx.ops.splice(0) } })
+}
+
+export function post(tx: Tx, view: ViewId, message: HostMessage): void {
+  flush(tx)
+  tx.effects.push({ kind: 'post', view, message })
+}
+
+export function effect(tx: Tx, next: Effect): void {
+  tx.effects.push(next)
+}
+
+export function log(tx: Tx, level: LogLevel, text: string): void {
+  tx.effects.push({ kind: 'log', level, text })
+}
+
+/** Sends a request; its answer is handled by the entry for `tag`'s kind (`incoming.ts`). */
+export function call<M extends CallMethod>(
+  tx: Tx,
+  method: M,
+  params: ParamsOf<AgentRequests[M]>,
+  tag: Tag,
+): void {
+  const { next, pending } = tx.state.calls
+  tx.state = { ...tx.state, calls: { next: next + 1, pending: { ...pending, [next]: tag } } }
+  // A method and its own params: the union's member for `M`, which TS cannot pick for a generic.
+  const request = { method, params } as DaemonCall
+  tx.effects.push({ kind: 'call', call: next, ...request })
+}
+
+/** The tag of the request numbered `id`, taken out of those waiting; null when none waits. */
+export function settle(tx: Tx, id: number): Tag | null {
+  const { next, pending } = tx.state.calls
+  const tag = pending[id]
+  if (tag === undefined) return null
+  const { [id]: _done, ...rest } = pending
+  tx.state = { ...tx.state, calls: { next, pending: rest } }
+  return tag
+}
+
+/** Forgets every request waiting: the process they were sent to is gone and answers none. */
+export function forgetCalls(tx: Tx): void {
+  tx.state = { ...tx.state, calls: { next: tx.state.calls.next, pending: {} } }
+}
+
+export function tell<M extends keyof AgentNotifications>(
+  tx: Tx,
+  method: M,
+  params: AgentNotifications[M],
+): void {
+  const note = { method, params } as DaemonTell
+  tx.effects.push({ kind: 'tell', ...note })
+}
+
+export function reply(tx: Tx, ask: RpcId, result: unknown): void {
+  tx.effects.push({ kind: 'reply', ask, result })
+}
+
+export function refuse(tx: Tx, ask: RpcId, error: CallError): void {
+  tx.effects.push({ kind: 'refuse', ask, error })
+}
+
+export function setConn(tx: Tx, change: Partial<Conn>): void {
+  tx.state = { ...tx.state, conn: { ...tx.state.conn, ...change } }
+}
+
+export function liveOf(tx: Tx, id: SessionId): Live | undefined {
+  return tx.state.live[id]
+}
+
+export function setLive(tx: Tx, id: SessionId, change: (live: Live) => Partial<Live>): void {
+  const live = tx.state.live[id]
+  if (!live) return
+  tx.state = { ...tx.state, live: { ...tx.state.live, [id]: { ...live, ...change(live) } } }
+}
+
+export function meta(tx: Tx, id: SessionId, change: Partial<SessionMeta>): void {
+  if (tx.state.view.open[id]) emit(tx, { op: 'session.meta', id, meta: change })
+}
+
+export function findItem(tx: Tx, session: SessionId, id: ItemId): Item | undefined {
+  return tx.state.view.open[session]?.items.find((item) => item.id === id)
+}
+
+export function put(tx: Tx, session: SessionId, item: Item): void {
+  emit(tx, { op: 'item.put', session, item })
+}
+
+/** An id of the core's own, unique in this run (`notice:3`). */
+export function makeId(tx: Tx, prefix: string): ItemId {
+  const seq = tx.state.seq
+  tx.state = { ...tx.state, seq: seq + 1 }
+  return own(itemId, `${prefix}:${seq}`)
+}
+
+/**
+ * A brand for an id the core makes from a non-empty prefix: the constructor refuses only an
+ * empty string, so this never throws for one (S7: brands come only from their constructors).
+ */
+export function own<T>(make: (raw: string) => T | null, raw: string): T {
+  const id = make(raw)
+  if (id === null) throw new Error(`an id the core made is empty: '${raw}'`)
+  return id
+}

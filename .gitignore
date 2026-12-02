@@ -8,3 +8,11 @@ scripts/ui/node_modules/
 .localix/
 # The plugin API declarations Claude Code writes beside a plugin it loads from a folder.
 plugins/claude-code/.claude-plugin/types/
+# The TypeScript workspace (packages/, apps/vscode/): its installs, the extension's build and
+# package, coverage and logs.
+node_modules/
+apps/vscode/extension/dist/
+apps/vscode/extension/*.vsix
+coverage/
+*.log
+.secrets/
