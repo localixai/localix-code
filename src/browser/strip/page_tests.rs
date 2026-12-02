@@ -15,8 +15,8 @@ fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
 #[test]
 fn the_sides_foot_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
     let page = page("{}");
-    let foot = &page[page.find("id=\"side-footer\"").expect("the side's foot")..];
-    let foot = &foot[..foot.find("</div>").expect("the foot ends")];
+    let (_, foot) = page.split_once("id=\"side-footer\"").expect("the side's foot");
+    let (foot, _) = foot.split_once("</div>").expect("the foot ends");
     // The same quiet icon button as Settings, named for assistive tools and its tooltip.
     assert!(foot.contains(
         r#"class="btn plain ico b" id="cf" aria-label="Buy Us a Coffee" title="Buy Us a Coffee""#
