@@ -1,5 +1,5 @@
 //! The agent's questions to the person: `session/request_permission`, the one request localixd
-//! puts to the chat. Each waits as an ask over the composer until the person answers it, the
+//! puts to the chat, for its own session or a subagent's. Each waits as an ask over the composer until the person answers it, the
 //! chat's turn is stopped (every ask cancelled), or localixd withdraws it (`$/cancel_request`,
 //! or the link ended), which takes the ask away. The chat offers nothing else: an elicitation or
 //! a device's `_ai.localix/access/ask` has no handler here and is answered "method not found",
@@ -18,6 +18,8 @@ interface Chat {
   readonly linked: boolean
   readonly session: string | null
   readonly asks: readonly Ask[]
+  /** The chat's subagents by id: one that runs as its own session asks under that id. */
+  readonly subs: Readonly<Record<string, unknown>>
 }
 
 interface Given {
@@ -42,13 +44,16 @@ export function createAsks({ read, patch, tool }: Given) {
     drop(id)
     reply(outcome)
   }
-  /** The handler of `session/request_permission`: an ask for the chat's own session, waiting for
-   *  the person; any other is cancelled at once. */
+  /** The handler of `session/request_permission`: an ask for the chat's own session or for one of
+   *  its subagents' own sessions, waiting for the person; any other is cancelled at once. A
+   *  subagent's call is shown in its own transcript by its own updates, not in the chat's. */
   function asked(params: RequestPermissionRequest, { id, signal }: HandlerContext): Promise<RequestPermissionResponse> {
     const state = read()
-    if (!state.linked || (params.sessionId && params.sessionId !== state.session)) return Promise.resolve(cancelled)
+    const own = !params.sessionId || params.sessionId === state.session
+    const sub = !own && Object.hasOwn(state.subs, params.sessionId)
+    if (!state.linked || (!own && !sub)) return Promise.resolve(cancelled)
     const ask = askOf(id, params)
-    if (params.subject?.type === 'tool_call') tool(ask)
+    if (own && params.subject?.type === 'tool_call') tool(ask)
     patch({ asks: [...state.asks, ask] })
     return new Promise((resolve, reject) => {
       waiting.set(id, (outcome) => resolve({ outcome }))

@@ -240,3 +240,20 @@ test('a turn that ends in an error says why once, with a retry', async () => {
   expect(chat.snapshot().entries.at(-1)).toMatchObject({ kind: 'end', label: 'The reply did not finish',
     detail: 'The agent is not signed in.' })
 })
+
+test("a question a subagent's own session asks waits in the chat; another session's is cancelled", async () => {
+  const { sent, chat, start, update } = harness()
+  await start()
+  void chat.prompt('go')
+  update({ sessionUpdate: 'subagent_update', sessionId: 'child-1', title: 'Look around', description: 'explore',
+    capabilities: { cancel: {} }, state: { state: 'running', background: [] } })
+  const options = [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }]
+  chat.frame('recv', { jsonrpc: '2.0', id: 'sub-ask', method: 'session/request_permission',
+    params: { sessionId: 'child-1', title: 'Run ls', options } })
+  chat.frame('recv', { jsonrpc: '2.0', id: 'other-ask', method: 'session/request_permission',
+    params: { sessionId: 'someone-else', title: 'Run rm', options } })
+  await settle()
+  expect(chat.snapshot().asks.map((ask) => ask.id)).toEqual(['sub-ask'])
+  expect(sent.find((m) => m.id === 'other-ask')).toMatchObject({ result: { outcome: { outcome: 'cancelled' } } })
+  expect(sent.find((m) => m.id === 'sub-ask')).toBeUndefined()
+})
