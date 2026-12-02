@@ -54,7 +54,7 @@ export function Strip() {
     <div id="ft" role="tree" aria-label="Files" tabIndex={0}><div id="fr"></div></div>
   </div>
   <div id="git-view" className="side-body" role="tabpanel" aria-labelledby="sv-git" />
-  <div id="side-footer" className="tw:flex tw:items-center"><button type="button" className="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div>
+  <div id="side-footer" className="tw:flex tw:items-center"><button type="button" className="btn plain ico b" id="cf" aria-label="Buy Us a Coffee" title="Buy Us a Coffee"></button><button type="button" className="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button></div>
 </div>
 <svg id="fp" aria-hidden="true"></svg>
 <div id="grip" role="separator" aria-orientation="vertical" aria-label="Sidebar width" tabIndex={0} title="Drag or use arrow keys to resize; Home resets"></div>

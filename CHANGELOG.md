@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A cup at the side's foot, beside Settings, opens the lab's tip page in your browser; so does
+  Buy Us a Coffee in the app's menu, under Check for Updates….
+
 ## 0.4.0
 
 - A chat no longer fails, now and then, to start right after localixd was installed or updated:

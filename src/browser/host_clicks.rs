@@ -73,6 +73,11 @@ impl On<'_> {
         if said == crate::browser::updates::CHECK {
             return self.check_for_updates();
         }
+        #[cfg(target_os = "macos")]
+        if said == crate::browser::app_menu::SUPPORT {
+            crate::browser::appkit::open_outside(crate::browser::app_menu::SUPPORT_URL);
+            return;
+        }
         if let Some((key, words)) = crate::browser::strip::naming(said) {
             return (self.shared).heard(&key.name(), Heard::Named(&words));
         }

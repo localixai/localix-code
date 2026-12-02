@@ -1,4 +1,5 @@
-//! The app's menu bar (macOS): the app's own menu (About, Settings, Hide, Quit), Edit (the
+//! The app's menu bar (macOS): the app's own menu (About, updates, the lab's tip page, Settings,
+//! Hide, Quit), Edit (the
 //! system's editing, then the Edit group's shortcuts: Find), and a menu for each other group of
 //! the shortcuts (shortcuts.rs: Tabs, Page, Window), each item doing what its click on the strip
 //! does, so a key, a menu item and a button never do different things.
@@ -24,6 +25,10 @@ const APP: &str = "Localix Code";
 const EDIT: &str = "Edit";
 /// What the app's menu says of quitting, which it holds last.
 const QUIT: &str = "quit";
+/// What Buy Us a Coffee says: the host opens `SUPPORT_URL` in the person's browser.
+pub(super) const SUPPORT: &str = "support";
+/// The lab's tip page, asked for once in the app's menu and nowhere else in the app.
+pub(super) const SUPPORT_URL: &str = "https://buymeacoffee.com/localix";
 
 /// Each Edit item: its title, its action (sent to the first responder) and its key; an
 /// upper-case key takes Shift too.
@@ -232,7 +237,8 @@ impl Items<'_> {
     }
 }
 
-/// The app's own menu: About, its shortcuts (Settings), Hide, and Quit last.
+/// The app's own menu: About, updates and the tip page, its shortcuts (Settings), Hide, and Quit
+/// last.
 fn app_menu(items: &mut Items<'_>, mine: &[(&Shortcut, Option<Chord>)]) -> Retained<AnyObject> {
     let app = menu(APP);
     add(
@@ -245,6 +251,7 @@ fn app_menu(items: &mut Items<'_>, mine: &[(&Shortcut, Option<Chord>)]) -> Retai
     );
     let check = super::updates::CHECK.to_string();
     items.entry(&app, "Check for Updates…", "", 0, check);
+    items.entry(&app, "Buy Us a Coffee", "", 0, SUPPORT.to_string());
     separator(&app);
     for (shortcut, chord) in mine.iter().filter(|(s, _)| s.does != QUIT) {
         items.add(&app, shortcut, chord.as_ref());

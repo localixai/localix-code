@@ -13,6 +13,25 @@ fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
 }
 
 #[test]
+fn the_sides_foot_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
+    let page = page("{}");
+    let foot = &page[page.find("id=\"side-footer\"").expect("the side's foot")..];
+    let foot = &foot[..foot.find("</div>").expect("the foot ends")];
+    // The same quiet icon button as Settings, named for assistive tools and its tooltip.
+    assert!(foot.contains(
+        r#"class="btn plain ico b" id="cf" aria-label="Buy Us a Coffee" title="Buy Us a Coffee""#
+    ));
+    assert!(
+        foot.find("id=\"cf\"") < foot.find("id=\"sg\""),
+        "the cup comes before Settings"
+    );
+    // A click says what the app menu's item says, so both open the same page.
+    assert!(page.contains(
+        r#"getElementById("cf").addEventListener("click", () => window.ipc.postMessage("support"))"#
+    ));
+}
+
+#[test]
 fn the_page_runs_its_one_script_by_its_hash() {
     let page = page("{}");
     let script = page
