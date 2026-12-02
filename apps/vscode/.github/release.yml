@@ -11,4 +11,4 @@ changelog:
     - title: Security
       labels: [security]
     - title: Other changes
-      labels: ["*"]
+      labels: ['*']
