@@ -122,9 +122,10 @@ jobs:
   macos:
     needs: gate
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    # macOS goes to the lab's own Mac while the organisation's variable MACOS_RUNNER names it
-    # (JSON, e.g. ["self-hosted","macOS","ARM64"]); without it, and for a fork, to GitHub's.
-    runs-on: ${{ vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER) || 'macos-latest' }}
+    # The release is signed and notarized on GitHub's Mac, as localixd's is; CI goes to the lab's
+    # own Mac (MACOS_RUNNER). Its Tart image does not trust the Developer ID certificate's chain:
+    # v0.4.1's first run imported the identity and found none valid to sign with.
+    runs-on: macos-latest
     environment: release
     timeout-minutes: 60
     steps:
