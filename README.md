@@ -253,8 +253,8 @@ and screen (whose own terminal hears the report).
 - **Updates**: an app installed from a release updates itself. It downloads a newer release while you work, checks it as the script does (the checksum, and on macOS the Developer ID signature and the notarization), and installs it when you choose Restart to Update. A version that is ready is announced once, in a dialog that names both versions and lists what is new; Later puts it off, and its row under the toolbar comes back another day. Settings → Updates shows how far it is and can turn the looking off; a build from source is updated the way it was made. The same check keeps localixd up to date when the chats use a copy in `~/.localixd/bin` (installed by the app or by localixd's installer): a newer release is installed beside the old one, and `~/.local/bin/localixd` follows it where it links there. A chat already open keeps its localixd until it connects again. A localixd you put elsewhere is never changed. Settings → Updates says which localixd the chats use, and when its update failed, why.
 - **From Localix Terminal**: the app was called Localix Terminal (command `llxterm`) until this release. An app that updates itself takes the new name on its first start, and the project's data (`~/.local/share/llxterm`, its database included) and settings (`~/.config/llxterm`) are renamed `llxcode`, with everything in them; a Localix Terminal still running is stopped first. The command is `llxcode`, with no alias for the old name, and the variables are `LLXCODE_*` (`LLXTERM_*` are not read). An app installed beside the old one by the script or the disk image does the same on its first start; remove the old app by hand.
 - **Linux**: the program goes to `~/.local/share/llxcode`; `~/.local/share/llxcode/llxcode open` opens the app. Pages need WebKitGTK 4.1 and GTK 3 (`sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0`), glibc 2.35+ (Ubuntu 22.04+), and a display (X or Wayland). Without one, terminals still work. Terminals are drawn with Pango and Cairo, which GTK brings; a screen reader is told a terminal is one, not yet its text.
-- **The app from source** (macOS): `cargo build --release && scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
-- **From source**, Rust 1.96+ (on Linux also `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and Zig 0.17, which builds the terminal core: `scripts/install-zig.sh` installs the pinned one):
+- **The app from source** (macOS): `cargo build --release && apps/desktop/scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
+- **From source**, Rust 1.96+ (on Linux also `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and Zig 0.17, which builds the terminal core: `apps/desktop/scripts/install-zig.sh` installs the pinned one):
 
   ```sh
   cargo install --locked --git https://github.com/localixai/localix-code && llxcode open
@@ -428,7 +428,7 @@ Localix Code is free and made by a small lab without investors. If it saves you 
 
 ## Contributing
 
-Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More: [ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `demo/` · the landing page and docs site in `site/`
+Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More: [ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `apps/desktop/demo/` · the landing page and docs site in `site/`
 
 ## License
 

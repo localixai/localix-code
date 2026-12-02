@@ -1,7 +1,7 @@
 # A release from a tag (v0.1.0): the app, which is all there is to install. On macOS Localix Code.app
 # (for Apple silicon, the Claude Code plugin inside), signed with the project's
 # Developer ID and notarized by Apple, as a disk image (Localix-Code-macos.dmg) and as the zip that
-# install.sh fetches (Localix-Code-macos.zip), built on GitHub's Mac runner by scripts/dmg.sh; on Linux
+# install.sh fetches (Localix-Code-macos.zip), built on GitHub's Mac runner by apps/desktop/scripts/dmg.sh; on Linux
 # the program and its licence, built on the project's own runner, whose system is Ubuntu 22.04: the
 # job checks that the program needs no newer glibc than 2.35. SHA256SUMS lists them all, and
 # install.sh checks against it; each file also carries a build provenance attestation (`gh
@@ -22,7 +22,7 @@
 # named Localix Terminal.app, and llxterm-x86_64-unknown-linux-gnu.tar.gz, the same program named
 # llxterm. For LLX Desk: LLX-Desk-macos.zip (top folder LLX Desk.app) and
 # llx-desk-x86_64-unknown-linux-gnu.tar.gz (program llx-desk). Updated through them, the app
-# takes its own names on its first run (src/cli/former.rs, src/paths/former.rs, src/bundle.rs).
+# takes its own names on its first run (apps/desktop/src/cli/former.rs, apps/desktop/src/paths/former.rs, apps/desktop/src/bundle.rs).
 # They can go, with that code, once no one updates from those apps any more; nothing of this
 # app's reads them.
 #
@@ -41,7 +41,7 @@ permissions:
 concurrency: release-${{ github.ref }}
 
 env:
-  # Empty on a dry run, which has no tag for scripts/check-versions.sh to compare.
+  # Empty on a dry run, which has no tag for apps/desktop/scripts/check-versions.sh to compare.
   TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
   # Over rust-toolchain.toml's `stable`, for every cargo and rustup call of the builds.
   RUSTUP_TOOLCHAIN: 1.99.1
@@ -97,18 +97,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/check-versions.sh ${TAG:+"$TAG"}
+      - run: apps/desktop/scripts/check-versions.sh ${TAG:+"$TAG"}
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
       # The terminal core is built from source on Linux, with the Zig its bindings take.
       - name: Zig for the terminal core
-        run: scripts/install-zig.sh >> "$GITHUB_PATH"
+        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       - run: cargo build --release --locked
       - name: No newer glibc than 2.35
         run: |
           newest=$(objdump -T target/release/llxcode | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
           echo "needs $newest"
           [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -n 1)" = GLIBC_2.35 ]
-      - run: scripts/package.sh target/release/llxcode x86_64-unknown-linux-gnu
+      - run: apps/desktop/scripts/package.sh target/release/llxcode x86_64-unknown-linux-gnu
       # The bridge archives for the former apps' updaters (see the top): the same program, named
       # as each of them names it.
       - name: The bridge archives for Localix Terminal and LLX Desk 0.1.6
@@ -140,13 +140,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/check-versions.sh ${TAG:+"$TAG"}
+      - run: apps/desktop/scripts/check-versions.sh ${TAG:+"$TAG"}
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
       # Every dependency's build script and macro runs here, before the signing key, the notary's
-      # key or any secret is on this machine; scripts/dmg.sh's own build then finds it all built.
+      # key or any secret is on this machine; apps/desktop/scripts/dmg.sh's own build then finds it all built.
       # The target is Info.plist's minimum, which dmg.sh sets the same way.
       - name: Build the program
-        run: MACOSX_DEPLOYMENT_TARGET=$(plutil -extract LSMinimumSystemVersion raw packaging/macos/Info.plist) cargo build --release --locked
+        run: MACOSX_DEPLOYMENT_TARGET=$(plutil -extract LSMinimumSystemVersion raw apps/desktop/packaging/macos/Info.plist) cargo build --release --locked
       - name: The Apple secrets are all there
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -209,7 +209,7 @@ jobs:
           LLXCODE_SIGN: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: scripts/dmg.sh --notarize --out dist
+        run: apps/desktop/scripts/dmg.sh --notarize --out dist
       # What Gatekeeper decides on a user's Mac, asked again of the files that go up: the disk image,
       # the app inside it and the app in the zip are signed by this team, hold a stapled ticket, and
       # Gatekeeper accepts them. A signature that fell back to ad hoc fails here.

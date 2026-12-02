@@ -1,6 +1,6 @@
 # Third-party brand marks
 
-The Claude, OpenAI/Codex, Gemini, GitHub Copilot and OpenCode marks in `src/browser/marks/` (the
+The Claude, OpenAI/Codex, Gemini, GitHub Copilot and OpenCode marks in `apps/desktop/src/browser/marks/` (the
 coding agents "+" starts) are the SVG paths of the MIT-licensed
 [CodexBar](https://github.com/steipete/CodexBar) brand mark set. The marks identify their
 respective products; ownership of the brands remains with their owners. The Hermes mark is drawn
@@ -52,7 +52,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## File pictures
 
-The pictures of files and folders in `src/browser/file_icons/` are from the MIT-licensed
+The pictures of files and folders in `apps/desktop/src/browser/file_icons/` are from the MIT-licensed
 [vscode-icons](https://github.com/vscode-icons/vscode-icons) set. Where a picture is a
 product's mark, it identifies that product; ownership of the mark remains with its owner.
 
@@ -62,9 +62,9 @@ Licensed under the MIT License, whose text is above.
 
 ## The editor
 
-The scripts in `src/editor/vendor/` are built by `scripts/editor` from the MIT-licensed
+The scripts in `apps/desktop/src/editor/vendor/` are built by `apps/desktop/editor` from the MIT-licensed
 [CodeMirror](https://codemirror.net) packages (`@codemirror/*`) and the
-[Lezer](https://lezer.codemirror.net) parsers (`@lezer/*`), at the versions `scripts/editor/package.json` pins.
+[Lezer](https://lezer.codemirror.net) parsers (`@lezer/*`), at the versions `apps/desktop/editor/package.json` pins.
 
 Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 
@@ -72,7 +72,7 @@ Licensed under the MIT License, whose text is above.
 
 ## The terminal core
 
-The terminal core (`src/terminal/core.rs`) is [libghostty-vt](https://ghostty.org) 1.0.1, the
+The terminal core (`apps/desktop/src/terminal/core.rs`) is [libghostty-vt](https://ghostty.org) 1.0.1, the
 terminal emulation library of Ghostty (MIT), linked statically into the program through the
 `ghostty-vt-sys` crate's bindings (Apache-2.0). Built into the library are
 [simdutf](https://github.com/simdutf/simdutf) 9.0.0 (MIT or Apache-2.0, taken under MIT),

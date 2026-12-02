@@ -18,8 +18,8 @@ export function repoFiles(): string[] {
 
 /**
  * A workspace's own folder: the shared packages (`packages/*`) and the editor's apps
- * (`apps/vscode/*`). The app's own TypeScript (`scripts/ui`, `scripts/editor`, `site/`,
- * `plugins/`) is outside, under its own checks.
+ * (`apps/vscode/*`). The app's own TypeScript (`apps/desktop`: its pages, editor and plugin; `site/`)
+ * is outside, under its own checks.
  */
 export const WORKSPACE = /^(?:packages|apps\/vscode)\/[^/]+\//
 

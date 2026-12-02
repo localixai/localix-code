@@ -5,7 +5,7 @@ How every agent works in this repository. These rules hold for every change, sma
 ## Read first
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the module map and its rules. The lints and
-  `tests/architecture.rs` check them.
+  `apps/desktop/tests/architecture.rs` check them.
 - [CONTRIBUTING.md](CONTRIBUTING.md): build, lint and test commands, and what a change carries
   (README, CHANGELOG).
 - [docs/architecture.md](docs/architecture.md), [docs/windows.md](docs/windows.md) and
@@ -21,7 +21,7 @@ TypeScript workspace: `packages/` (contracts, patch, view, the sans-I/O core, th
 `apps/vscode/` (the extension's host and its page), one Bun workspace at the root. Every change
 under `packages/` or `apps/vscode/` follows [docs/typescript.md](docs/typescript.md), its rules
 S1–S23 and its commands (`bun install`, then `bun run check` at the root), not the Rust rules of
-this file. The app's own TypeScript (`scripts/ui`, `scripts/editor`, `site/`, `plugins/`) keeps
+this file. The app's own TypeScript (`apps/desktop/ui`, `apps/desktop/editor`, `apps/desktop/plugins/`, `site/`) keeps
 its checks here and in CONTRIBUTING.md.
 
 ## Always
@@ -79,22 +79,22 @@ build, not after the first screenshot.
 
 - **Reuse before drawing.** Look for the primitive first: the tokens, `.btn` and the text field
   (`.field`) in `frame.css`, the icon button, the dialog (`dialog.rs`, `dialog.css`,
-  `scripts/ui/shells/dialog.tsx`), the offer row, a menu's row. A page never defines its own
+  `apps/desktop/ui/shells/dialog.tsx`), the offer row, a menu's row. A page never defines its own
   copy of a shared control.
 - **A page never draws a dialog, a sheet, a veil or a menu of its own.** A tab's kind asks the
   person through `kind::Tab::ask` (a title, a sentence, points, fields to type into), which is
   the window's one dialog; a menu is the system's (`m` and its entries, as the board's page
   asks). If the primitive lacks what the question needs, extend the primitive for every
   caller; do not build beside it.
-- **A page's script starts from the pages' kit** (`src/page/kit.ts`: `post`, `act`, `el`,
+- **A page's script starts from the pages' kit** (`apps/desktop/src/page/kit.ts`: `post`, `act`, `el`,
   `svgPath`, `systemMenu`, `menuUnder`, `chosen`) and its module from `page.rs` (`escaped`,
   `json`, the hash check `digest`). A helper two pages need goes into the kit; neither page
   keeps a copy.
-- **A row that holds more than fits scrolls sideways** (`across` in `src/page/across.js`,
+- **A row that holds more than fits scrolls sideways** (`across` in `apps/desktop/src/page/across.js`,
   `.across` in `frame.css`): no bar of its own, an edge with more past it fades, the chosen
   one stays in view. It never wraps, narrows its items or puts the rest under a "More" menu.
 - **Before writing any control's CSS or markup, search for it**: `grep` `frame.css`, the
-  `src/browser/*.css` sheets and the other pages for the class or the look. Say in the
+  `apps/desktop/src/browser/*.css` sheets and the other pages for the class or the look. Say in the
   hand-back which primitive each new control reuses, and why where one was extended.
 - **A thing takes the size of what it holds.** A card or a dialog has a fixed width and a
   greatest height; what is long scrolls inside it, and its title and buttons stay put. Nothing
@@ -122,7 +122,7 @@ screen is not finished, and the person should not be the first to see it.
 
 - **From an agent's shell, look in a twin.** That shell may neither record the screen nor drive
   another app (System Events, assistive tools), and the person's screen is theirs:
-  `scripts/e2e-twin.sh [dark|light]` runs the end-to-end run below in a twin (a macOS virtual
+  `apps/desktop/scripts/e2e-twin.sh [dark|light]` runs the end-to-end run below in a twin (a macOS virtual
   machine of localix-twin, whose agent has those permissions from its image), at a Retina
   1512x982, and brings the pictures back to `target/e2e`. For a state the run has no scene for,
   use the twin it keeps (`llxcode-e2e`): `twin up llxcode-e2e --wait`, the app and a project in
@@ -138,7 +138,7 @@ screen is not finished, and the person should not be the first to see it.
   --compact --include-bounds` gives each control's name, role and rectangle: use it to check
   that a thing is centred, aligned, the size meant, and named for assistive tools. Its own
   `screenshot` does not work on this machine; its `click` does.
-- **Use what is there**: these two tools and the end-to-end run (`scripts/e2e.sh`, which
+- **Use what is there**: these two tools and the end-to-end run (`apps/desktop/scripts/e2e.sh`, which
   starts this tree's app beside the person's and pictures each scene in dark and light into
   `target/e2e`), nothing built for the occasion. No Swift scripts, no second capture harness.
   A scene a change adds is a step of that run, with its check.
@@ -190,7 +190,7 @@ The app is the server, in `~/Applications/Localix Code.app`; its terminals have 
 first on their `PATH`. Outside them, call the bundle's program:
 `~/Applications/"Localix Code.app"/Contents/MacOS/llxcode`.
 
-1. Build and bundle: `cargo build --release && scripts/bundle-macos.sh`.
+1. Build and bundle: `cargo build --release && apps/desktop/scripts/bundle-macos.sh`.
 2. Replace the bundle whole. `ditto` it to `Localix Code.app.new`, then move that over the old one.
    Never copy over the binary.
 3. Restart: run `llxcode quit`, wait until the old process is gone (`pgrep -f "Localix

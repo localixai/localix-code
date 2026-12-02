@@ -2,12 +2,15 @@
 .DS_Store
 .llx/
 dist/
-# The packages the editor's vendored scripts are built from (scripts/editor).
-scripts/editor/node_modules/
-scripts/ui/node_modules/
+# The packages the editor's vendored scripts are built from (apps/desktop/editor).
+apps/desktop/editor/node_modules/
+apps/desktop/ui/node_modules/
+# The benchmark crates are workspaces of their own, with their own builds.
+apps/desktop/bench/target/
+apps/desktop/bench/quick/target/
 .localix/
 # The plugin API declarations Claude Code writes beside a plugin it loads from a folder.
-plugins/claude-code/.claude-plugin/types/
+apps/desktop/plugins/claude-code/.claude-plugin/types/
 # The TypeScript workspace (packages/, apps/vscode/): its installs, the extension's build and
 # package, coverage and logs.
 node_modules/

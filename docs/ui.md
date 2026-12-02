@@ -206,7 +206,7 @@ define colours of its own beyond its `--ground`.
 
 - **Every size names its line** in whole points, from the table (a control that holds one line
   may take its box's height). Never a ratio: `1.35` of 13 pt is 17.55 pt, and a column of such
-  lines drifts off the pixel grid. `tests/typography.rs` checks the sizes and lines of every
+  lines drifts off the pixel grid. `apps/desktop/tests/typography.rs` checks the sizes and lines of every
   page's styles. Headings and short blocks of words balance their lines (`text-wrap`), and a
   face is never faked bold or italic (`font-synthesis:none`).
 - Nothing under 10 pt. Avoid Light, Thin and Ultralight. Hierarchy is weight, size and ink,
@@ -502,7 +502,7 @@ define colours of its own beyond its `--ground`.
   description is a second line only where the items are few (a mode's).
 - **Shortcuts** show in the menu bar's menus, never in context menus, and in the window's search
   beside the commands it finds (below).
-- **The window's search** (⌘P, the field in the bar's centre; `scripts/ui/shells/search/`) takes
+- **The window's search** (⌘P, the field in the bar's centre; `apps/desktop/ui/shells/search/`) takes
   what is typed in that field, as the address field does, and its list drops under it drawn as a
   menu is: the system's menu glass under it (`glass`, as the open list's), 28 pt rows with the
   picture of each type (the side's own: a session's agent mark or file picture, a command's

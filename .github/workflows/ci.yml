@@ -7,6 +7,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # The TypeScript workspace beside the app (Localix Code for VS Code) has its own (vscode.yml).
+    paths-ignore: ['packages/**', 'apps/vscode/**', '.github/workflows/vscode*.yml', 'docs/typescript.md']
   workflow_dispatch:
 
 permissions:
@@ -24,11 +26,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/check-versions.sh
-      - run: sh -n install.sh && sh -n plugins/claude-code/bin/llxcode
+      - run: apps/desktop/scripts/check-versions.sh
+      - run: sh -n install.sh && sh -n apps/desktop/plugins/claude-code/bin/llxcode
       # The terminal core is built from source on Linux, with the Zig its bindings take.
       - name: Zig for the terminal core
-        run: scripts/install-zig.sh >> "$GITHUB_PATH"
+        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       # ssh-keygen for the tests of localixd's install (they sign a test release); the lab's
       # runner image lacks it and allows apt-get through sudo for a workflow's own packages.
       - name: ssh-keygen on the lab's runners
@@ -46,10 +48,10 @@ jobs:
           persist-credentials: false
       # The terminal core is built from source on Linux, with the Zig its bindings take.
       - name: Zig for the terminal core
-        run: scripts/install-zig.sh >> "$GITHUB_PATH"
+        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       - name: cargo check on the rust-version of Cargo.toml
         run: |
-          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' apps/desktop/Cargo.toml)
           rustup toolchain install "$msrv" --profile minimal --no-self-update
           cargo "+$msrv" check --locked --all-targets
 
@@ -71,24 +73,25 @@ jobs:
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-deny,shellcheck
-      - run: scripts/check-versions.sh
-      - run: shellcheck install.sh scripts/*.sh plugins/claude-code/bin/llxcode
+      - run: apps/desktop/scripts/check-versions.sh
+      - run: shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/e2e/agent/home.sh apps/desktop/plugins/claude-code/bin/llxcode
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: bun test src/browser src/editor plugins/claude-code/hooks
+        working-directory: apps/desktop
       # The editor's packages first: the WebViews' typecheck checks its page and scripts with them.
       - name: The editor's packages
-        working-directory: scripts/editor
+        working-directory: apps/desktop/editor
         run: bun install --frozen-lockfile
       - name: React WebViews, the page scripts and their generated bundles
-        working-directory: scripts/ui
+        working-directory: apps/desktop/ui
         run: bun install --frozen-lockfile && bun run typecheck && bun test && bun run build --check
       # Advisories, licences and sources of the dependency tree, as deny.toml says.
       - run: cargo deny --locked check
       - name: The app bundles and its signature holds (ad hoc, nothing is notarized)
         run: |
           cargo build --locked
-          app=$(scripts/bundle-macos.sh target/debug/llxcode target/smoke)
+          app=$(apps/desktop/scripts/bundle-macos.sh target/debug/llxcode target/smoke)
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo -archs "$app/Contents/MacOS/llxcode"

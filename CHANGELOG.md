@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The repository is laid out by app: the app (the crate, its pages' sources, the Claude Code
+  plugin, packaging and its scripts) is in `apps/desktop`, beside the VS Code extension in
+  `apps/vscode` and the TypeScript they share in `packages/`. A build from source is
+  `cargo build --release && apps/desktop/scripts/bundle-macos.sh`; `install.sh` stays where it was.
+
 ## 0.5.0
 
 - ⌘F finds in the chat: the window's find row opens above it, every match in the conversation

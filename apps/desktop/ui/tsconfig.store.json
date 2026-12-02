@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "legacy",
+    "types": []
+  },
+  "include": [],
+  "files": [
+    "../src/page/kit.ts",
+    "../src/page/across.ts",
+    "../src/catalog/page.ts",
+    "../src/catalog/page_one.ts"
+  ]
+}

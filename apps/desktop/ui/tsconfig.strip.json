@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "moduleDetection": "legacy",
+    "types": []
+  },
+  "include": [],
+  "files": [
+    "../src/page/kit.ts",
+    "../src/page/across.ts",
+    "../src/page/find.ts",
+    "../src/browser/page_find.ts",
+    "../src/browser/resize.ts",
+    "../src/browser/tree.ts",
+    "../src/browser/tree_rows.ts",
+    "../src/browser/tree_keys.ts",
+    "../src/browser/tree_carry.ts"
+  ]
+}

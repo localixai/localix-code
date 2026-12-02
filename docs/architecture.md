@@ -76,7 +76,7 @@ idempotent consumers that reconcile from the owner, and clients that are poked a
 - **The window.** One consumer, `window` (`desk/layout_drawn.rs`), tells the window what it draws
   from the owners: the layout on a notice of it or of a pane, a project's past (its history menu,
   its address field) on a notice of its ledger, the project switcher on a notice of the projects.
-  Nothing else tells the window these (`tests/architecture.rs` holds it to that). `Ledger` and
+  Nothing else tells the window these (`apps/desktop/tests/architecture.rs` holds it to that). `Ledger` and
   `Projects` are the window's alone: the relay tells subscribers nothing of them, and the Event
   Center does not gather on them.
 - **Retention.** Notices every running consumer read a day ago go, and past 10 000 the oldest go
@@ -91,7 +91,7 @@ idempotent consumers that reconcile from the owner, and clients that are poked a
 One SQLite database (`store.rs`), `~/.local/share/llxcode/llxcode.sqlite` (`LLXCODE_DATA` moves it; a
 test build keeps it in its own directory; checks use one in memory). One connection, one writer:
 every write is a transaction under the store's lock. The schema is the list `STEPS` in
-`src/store/schema.rs`, applied in
+`apps/desktop/src/store/schema.rs`, applied in
 order and counted in `user_version`: a new table is a step at the end, never an edit of a step
 already shipped. A database a newer build wrote is left as it is, and the desk runs on one in
 memory, keeping nothing.
@@ -130,7 +130,7 @@ line an ask, a tab or a session, replaced rather than added to, keeps it from be
 and its line in `Entity::outlives_the_run`. The build then names every consumer that must say what
 it does with it. Its owner records its notices (P3).
 
-**A kept owner.** A step appended to `src/store/schema.rs` for its table, its rows written in `feed.write` with its
+**A kept owner.** A step appended to `apps/desktop/src/store/schema.rs` for its table, its rows written in `feed.write` with its
 notice, and a reader for consumers. Its state is the truth; nothing else writes its table.
 
 **A source of events for the person.** A type in `desk/center/sources.rs` implementing `Source`
