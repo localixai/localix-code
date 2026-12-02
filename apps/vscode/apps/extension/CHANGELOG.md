@@ -7,6 +7,10 @@ Changelog, and versions follow Semantic Versioning.
 
 ### Added
 
+- Subagents that run as their own sessions (ACP v2 `subagent_update`, as Claude's adapter sends
+  them through localixd): a card in the chat where the subagent starts, its task, steps and
+  report in its own layer, its state apart from the chat's turn, Stop by its session, and a
+  question it asks shown in the chat. No harness rule is needed for them any more.
 - Buy Us a Coffee, a cup after History in the chat's title bar (and in the command palette),
   opens the lab's tip page.
 - Escape stops the turn while the agent works and the field is empty; the Stop button's tooltip

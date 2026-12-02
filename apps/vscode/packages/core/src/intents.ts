@@ -7,6 +7,7 @@
 import type { CoreIntent, ViewId } from '@localix-acp/contracts'
 
 import { onAnswer } from './asks.ts'
+import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './connection.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
@@ -59,6 +60,7 @@ const INTENTS: Intents = {
   answer: (tx, _view, intent) => onAnswer(tx, intent),
   option: (tx, _view, intent) => onOptionIntent(tx, intent),
   'tool.cancel': (tx, _view, intent) => onToolCancel(tx, intent.session, intent.tool),
+  'subagent.stop': (tx, _view, intent) => onSubagentStop(tx, intent.session, intent.subagent),
   'terminal.cancel': (tx, _view, intent) => onTerminalCancel(tx, intent.session, intent.terminal),
   'diff.open': (tx, _view, intent) => onDiffOpen(tx, intent),
   'changes.open': (tx, _view, intent) => onChangesOpen(tx, intent),

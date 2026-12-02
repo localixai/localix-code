@@ -29,6 +29,8 @@ export type LoneItem = UserItem | TextItem | ThoughtItem | NoticeItem | Compacti
 export type Row =
   | { readonly kind: 'item'; readonly id: ItemId; readonly item: LoneItem }
   | { readonly kind: 'chain'; readonly id: ItemId; readonly steps: readonly Step[] }
+  /** A subagent that runs as its own session, drawn as its card where its first item is. */
+  | { readonly kind: 'subagent'; readonly id: ItemId; readonly subagent: string }
 
 interface Builder {
   readonly rows: Row[]
@@ -103,13 +105,26 @@ function nestedIds(children: ReadonlyMap<ItemId, readonly ToolItem[]>): Set<Item
   return new Set([...children.values()].flat().map((tool) => tool.id))
 }
 
-/** The rows of a transcript, in its order; `launches`: the calls that started a subagent. */
-export function toRows(items: readonly Item[], launches: ReadonlySet<string> = new Set()): Row[] {
+/**
+ * The rows of a transcript, in its order; `launches`: the calls that started a subagent;
+ * `anchors`: the items subagent sessions' cards stand on.
+ */
+export function toRows(
+  items: readonly Item[],
+  launches: ReadonlySet<string> = new Set(),
+  anchors: ReadonlyMap<ItemId, string> = new Map(),
+): Row[] {
   const children = childrenOf(items)
   const nested = nestedIds(children)
   const builder: Builder = { rows: [], chain: null, children, launches }
   for (const item of items) {
     if (nested.has(item.id)) continue
+    const subagent = anchors.get(item.id)
+    if (subagent !== undefined) {
+      close(builder)
+      builder.rows.push({ kind: 'subagent', id: item.id, subagent })
+      continue
+    }
     const place = PLACE[item.kind] as (b: Builder, item: Item) => void
     place(builder, item)
   }

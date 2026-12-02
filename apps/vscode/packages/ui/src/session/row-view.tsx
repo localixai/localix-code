@@ -13,6 +13,8 @@ import { Compaction } from './items/compaction.tsx'
 import { Notice } from './items/notice.tsx'
 import { Thought } from './items/thought.tsx'
 import { UserMessage } from './items/user-message.tsx'
+import { SubagentCard } from './subagents/subagent-card.tsx'
+import { useSubagents } from './subagents/subagents-context.tsx'
 
 type LoneViews = {
   readonly [K in LoneItem['kind']]: FC<{ readonly item: Extract<LoneItem, { kind: K }> }>
@@ -34,6 +36,13 @@ const ROWS: RowViews = {
     return <View item={row.item} />
   },
   chain: ({ row }) => <ActivityLine id={row.id} steps={row.steps} />,
+  subagent: SessionCard,
+}
+
+/** The card of a subagent that runs as its own session; nothing once it is no longer listed. */
+function SessionCard({ row }: { readonly row: Extract<Row, { kind: 'subagent' }> }) {
+  const subagent = useSubagents().byId.get(row.subagent)
+  return subagent ? <SubagentCard subagent={subagent} /> : null
 }
 
 export const RowView = memo(function RowView({

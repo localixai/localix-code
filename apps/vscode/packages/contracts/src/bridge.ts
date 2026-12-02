@@ -110,6 +110,7 @@ export const INTENTS = [
   'answer',
   'option',
   'tool.cancel',
+  'subagent.stop',
   'terminal.cancel',
   'diff.open',
   'changes.open',
@@ -192,6 +193,8 @@ export type Intent =
       readonly value: string | boolean
     }
   | { readonly type: 'tool.cancel'; readonly session: SessionId; readonly tool: ItemId }
+  /** Stop a subagent that runs as its own session (`SubagentView.stop` is `session`). */
+  | { readonly type: 'subagent.stop'; readonly session: SessionId; readonly subagent: string }
   /** Stop one background terminal alone (`terminal/cancel`); the turn and the rest go on. */
   | { readonly type: 'terminal.cancel'; readonly session: SessionId; readonly terminal: string }
   /**

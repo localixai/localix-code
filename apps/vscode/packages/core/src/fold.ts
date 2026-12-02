@@ -14,6 +14,7 @@ import { finalize, FOLD_TURN } from './fold-turn.ts'
 import type { Ctx, Fold, Folds, UpdateKind } from './fold-types.ts'
 import { FOLD_META } from './session-meta.ts'
 import { newLive } from './state.ts'
+import { chatOf, onChildUpdate, onSubagentUpdate } from './child-sessions.ts'
 import { markSubagent, subagentOf } from './subagents.ts'
 import { FOLD_TERMINALS } from './terminals.ts'
 import { FOLD_TOOLS } from './tools.ts'
@@ -24,12 +25,12 @@ import { child, knownTag, metaOf, obj, sessionOf, str } from './wire.ts'
 
 const QUIETLY: Fold = () => undefined
 
-/** Update kinds that are acknowledged and not shown (a subagent's are marked after every fold). */
-const QUIET: Folds<
-  'cursor_update' | 'subagent_update' | 'session_message' | 'session_message_chunk'
-> = {
+/**
+ * Update kinds that are acknowledged and not shown (a subagent's are marked after every fold; a
+ * message between the chat and a subagent session is read from the subagent's own copy).
+ */
+const QUIET: Folds<'cursor_update' | 'session_message' | 'session_message_chunk'> = {
   cursor_update: QUIETLY,
-  subagent_update: QUIETLY,
   session_message: QUIETLY,
   session_message_chunk: QUIETLY,
 }
@@ -42,6 +43,7 @@ const FOLDS: Folds<UpdateKind> = {
   ...FOLD_TERMINALS,
   ...FOLD_META,
   ...QUIET,
+  subagent_update: onSubagentUpdate,
 }
 
 type Place = Omit<Ctx, 'subagent'>
@@ -61,11 +63,19 @@ export function onSessionUpdate(tx: Tx, params: UpdateSessionNotification): void
   const session = sessionOf(body)
   const update = child(body, 'update')
   const view = session ? tx.state.view.open[session] : undefined
+  const at = metaOf('UpdateSessionNotification', body, 'ai.localix/at')
+  const chat = session && !view ? chatOf(tx.state, session) : null
+  if (session && update && chat) {
+    return onChildUpdate(
+      tx,
+      { session: chat, at, cursor: null, params: body, subagent: session },
+      update,
+    )
+  }
   if (!session || !update || !view) {
     return log(tx, 'debug', `an update for a session not open here (${session ?? '?'})`)
   }
   const cursor = metaOf('UpdateSessionNotification', body, 'ai.localix/cursor')
-  const at = metaOf('UpdateSessionNotification', body, 'ai.localix/at')
   if (view.open === 'opening') meta(tx, session, { open: 'replaying' })
   foldOne(tx, { session, at, cursor, params: body }, update)
   if (cursor) setLive(tx, session, () => ({ cursor }))

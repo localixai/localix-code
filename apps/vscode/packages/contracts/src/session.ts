@@ -204,6 +204,13 @@ export const SUBAGENT_PHASES = ['running', 'waiting', 'done', 'failed', 'stopped
 export type SubagentPhase = (typeof SUBAGENT_PHASES)[number]
 
 /**
+ * How a subagent is stopped: its launching tool call cancelled (`call`), its own session
+ * cancelled (`session`, an ACP v2 subagent session that allows it), or not at all (`none`).
+ */
+export const SUBAGENT_STOPS = ['call', 'session', 'none'] as const
+export type SubagentStop = (typeof SUBAGENT_STOPS)[number]
+
+/**
  * A subagent the agent ran in this session (`ai.localix/subagent`): launched by a tool call
  * (`id` is that call's id), its own steps are the session's items whose `subagent` is `id`, its
  * `report` what it handed back. `parent`: the subagent that launched it, for nested ones.
@@ -219,6 +226,7 @@ export interface SubagentView {
   readonly startedAt: number | null
   readonly endedAt: number | null
   readonly report: string | null
+  readonly stop: SubagentStop
 }
 
 export const BACKGROUND_KINDS = ['tool', 'terminal', 'subagent'] as const

@@ -3,7 +3,7 @@
  * its name, its time (counting while it works), the step it is on, and Open, which shows its own
  * steps in the subagent layer; while it works, Stop cancels its launching call alone.
  */
-import type { SubagentView } from '@localix-acp/contracts'
+import type { Intent, SessionId, SubagentStop, SubagentView } from '@localix-acp/contracts'
 import { itemId } from '@localix-acp/contracts'
 
 import { Icon } from '../../icons/icon.tsx'
@@ -24,16 +24,28 @@ export function PhaseMark({ subagent }: { readonly subagent: SubagentView }) {
 }
 
 /** Stop, for a subagent at work: cancels its launching call. */
+type Stopping = (session: SessionId, subagent: SubagentView) => Intent | null
+
+/** How each kind of subagent is stopped: its launching call, its own session, or not at all. */
+const STOPS: { readonly [K in SubagentStop]: Stopping } = {
+  call: (session, subagent) => {
+    const tool = itemId(subagent.id)
+    return tool ? { type: 'tool.cancel', session, tool } : null
+  },
+  session: (session, subagent) => ({ type: 'subagent.stop', session, subagent: subagent.id }),
+  none: () => null,
+}
+
 export function StopSubagent({ subagent }: { readonly subagent: SubagentView }) {
   const scope = useSessionScope()
-  const tool = itemId(subagent.id)
-  if (!tool || !PHASES[subagent.phase].live) return null
+  const stop = STOPS[subagent.stop](scope.id, subagent)
+  if (!stop || !PHASES[subagent.phase].live) return null
   return (
     <button
       type="button"
       className="lx-ghost-button lx-subagent-stop"
       aria-label={`Stop ${subagentName(subagent)}`}
-      onClick={() => scope.post({ type: 'tool.cancel', session: scope.id, tool })}
+      onClick={() => scope.post(stop)}
     >
       <Icon name="stop" size={12} />
       Stop

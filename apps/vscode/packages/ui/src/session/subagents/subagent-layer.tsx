@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '../../controls/button.tsx'
 import { toRows } from '../../lib/rows.ts'
-import { itemsOf, neighbour, subagentName, subagentPath } from '../../lib/subagents.ts'
+import { neighbour, ownItems, subagentName, subagentPath } from '../../lib/subagents.ts'
 import { MOTION } from '../../motion/transitions.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { RowView } from '../row-view.tsx'
@@ -94,10 +94,15 @@ export function SubagentLayer(props: {
   const still = useReducedMotion() ?? false
   const back = useRef<HTMLButtonElement>(null)
   const path = useMemo(() => subagentPath(subagents.all, subagent.id), [subagents.all, subagent.id])
-  const rows = useMemo(
-    () => toRows(itemsOf(subagents.items, subagent.id), new Set(subagents.byId.keys())),
-    [subagents.items, subagents.byId, subagent.id],
-  )
+  const rows = useMemo(() => {
+    const own = ownItems(subagents.items, subagents.all, subagent.id)
+    return toRows(own.items, new Set(subagents.byId.keys()), own.anchors)
+  }, [subagents.items, subagents.byId, subagent.id])
+  // A subagent session's task is its first item; a launched one's is only its call's title.
+  const tasked = useMemo(() => {
+    const first = subagents.items.find((item) => item.subagent === subagent.id)
+    return first !== undefined && 'parts' in first
+  }, [subagents.items, subagent.id])
   const previous = neighbour(subagents.all, subagent.id, -1)
   const next = neighbour(subagents.all, subagent.id, 1)
   const up = path.at(-2)
@@ -134,7 +139,7 @@ export function SubagentLayer(props: {
         />
       </header>
       <div className="lx-activity-body lx-log">
-        {subagent.title.trim() ? (
+        {subagent.title.trim() && !tasked ? (
           <div className="lx-row lx-subagent-task-row">
             <p className="lx-subagent-given">{subagent.title}</p>
           </div>

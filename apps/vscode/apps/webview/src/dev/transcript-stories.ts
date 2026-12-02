@@ -10,6 +10,7 @@ import type { Item, SessionView } from '@localix-acp/contracts'
 import { CWD, listState, session, terminal, text, tool, user } from './fixtures.ts'
 import { planLimits, silentLimits } from './fake-usage.ts'
 import { longTurn } from './long-turn.ts'
+import { subagentSessionTurn } from './subagent-session-story.ts'
 import { subagentTurn } from './subagents-story.ts'
 import { editBody, TEST_OUTPUT } from './scenes.ts'
 import type { Story } from './story-types.ts'
@@ -157,6 +158,10 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
   'long-turn': (now) => story(now, session('s1', longTurn(now))),
   subagents: (now) => {
     const turn = subagentTurn(now)
+    return story(now, session('s1', turn.items, turn))
+  },
+  'subagent-session': (now) => {
+    const turn = subagentSessionTurn(now)
     return story(now, session('s1', turn.items, turn))
   },
   links: (now) =>

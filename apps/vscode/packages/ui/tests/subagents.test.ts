@@ -34,6 +34,7 @@ function agent(id: string, fields: Partial<SubagentView> = {}): SubagentView {
     startedAt: 1000,
     endedAt: 13_000,
     report: null,
+    stop: 'call',
     ...fields,
   }
 }

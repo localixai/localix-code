@@ -94,13 +94,21 @@ function adopt(
 }
 
 /** The tool call it runs under and the subagent that made it, from the update's own `_meta`. */
-function lineageOf(prior: ToolItem, update: Obj): Pick<ToolItem, 'parent' | 'subagent'> {
+/**
+ * Who made the call: a marked subagent names its launching call as the parent; a subagent session
+ * (`made`, the session the update came on) has none, the call is simply its.
+ */
+function lineageOf(
+  prior: ToolItem,
+  update: Obj,
+  made: string | null,
+): Pick<ToolItem, 'parent' | 'subagent'> {
   const parent = subagentOf(update)
-  if (parent === null) return { parent: prior.parent, subagent: prior.subagent }
+  if (parent === null) return { parent: prior.parent, subagent: prior.subagent ?? made }
   return { parent: itemId(parent), subagent: prior.subagent ?? parent }
 }
 
-function merged(prior: ToolItem, update: Obj, at: number | null): ToolItem {
+function merged(prior: ToolItem, update: Obj, at: number | null, made: string | null): ToolItem {
   const status =
     STATUS[str(update, 'status') ?? ''] ?? (update['status'] ? 'running' : prior.status)
   const kind = str(update, 'kind')
@@ -121,17 +129,21 @@ function merged(prior: ToolItem, update: Obj, at: number | null): ToolItem {
     input: 'rawInput' in update ? pretty(update['rawInput']) : prior.input,
     output: 'rawOutput' in update ? pretty(update['rawOutput']) : prior.output,
     cancellable: DONE[status] ? false : capabilities ? 'cancel' in capabilities : prior.cancellable,
-    ...lineageOf(prior, update),
+    ...lineageOf(prior, update, made),
     endedAt: DONE[status] && !DONE[prior.status] ? at : prior.endedAt,
   }
 }
 
 /** A tool call created or merged; also how a permission's tool call is shown. */
-export function mergeTool(tx: Tx, ctx: Pick<Ctx, 'session' | 'at'>, update: Obj): ItemId | null {
+export function mergeTool(
+  tx: Tx,
+  ctx: Pick<Ctx, 'session' | 'at' | 'subagent'>,
+  update: Obj,
+): ItemId | null {
   const id = itemId(str(update, 'toolCallId') ?? '')
   if (!id) return null
   const prior = toolOf(tx, ctx.session, id, ctx.at)
-  const next = merged(prior, update, ctx.at)
+  const next = merged(prior, update, ctx.at, ctx.subagent)
   const content = Array.isArray(update['content'])
     ? list(update, 'content').flatMap((entry) => shownOf(entry) ?? [])
     : null

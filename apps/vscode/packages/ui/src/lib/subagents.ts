@@ -9,6 +9,7 @@ import type {
   BackgroundWork,
   Intent,
   Item,
+  ItemId,
   SessionId,
   SessionView,
   SubagentPhase,
@@ -28,6 +29,26 @@ export const backgroundOf = (session: SessionView): readonly BackgroundWork[] =>
 /** The session's own conversation: what no subagent made. */
 export function mainItems(items: readonly Item[]): Item[] {
   return items.filter((item) => item.subagent === null)
+}
+
+/**
+ * The items `owner` shows (the chat when null, else a subagent's layer): its own, and for each
+ * subagent of its that runs as its own session (no launching call among them) the first item of
+ * that subagent's, where its card stands (`anchors`: that item's id → the subagent's).
+ */
+export function ownItems(
+  items: readonly Item[],
+  subagents: readonly SubagentView[],
+  owner: string | null,
+): { readonly items: Item[]; readonly anchors: ReadonlyMap<ItemId, string> } {
+  const ids = new Set<string>(items.map((item) => item.id))
+  const anchors = new Map<ItemId, string>()
+  for (const subagent of subagents) {
+    if (subagent.parent !== owner || ids.has(subagent.id)) continue
+    const first = items.find((item) => item.subagent === subagent.id)
+    if (first) anchors.set(first.id, subagent.id)
+  }
+  return { items: items.filter((item) => item.subagent === owner || anchors.has(item.id)), anchors }
 }
 
 /** One subagent's own items, in order. */

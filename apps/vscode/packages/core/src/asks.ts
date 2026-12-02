@@ -25,6 +25,7 @@ import type {
 import { askId, CHOICES } from '@localix-acp/contracts'
 
 import { fieldsOf } from './ask-form.ts'
+import { chatOf } from './child-sessions.ts'
 import type { AskRef } from './state.ts'
 import { without } from './state.ts'
 import { mergeTool } from './tools.ts'
@@ -83,13 +84,17 @@ const CANCELLED: RequestPermissionResponse = { outcome: { outcome: 'cancelled' }
 
 export function onPermission(tx: Tx, rpc: RpcId, params: unknown): void {
   const body = obj(params)
-  const session = sessionOf(body)
-  if (!session || !tx.state.view.open[session]) {
-    log(tx, 'warn', `a permission for a session not open here (${session ?? '?'})`)
+  const asked = sessionOf(body)
+  // A subagent session's question is its chat's, about a call of that subagent's.
+  const open = asked && tx.state.view.open[asked] ? asked : null
+  const session = open ?? (asked ? chatOf(tx.state, asked) : null)
+  if (!asked || !session) {
+    log(tx, 'warn', `a permission for a session not open here (${asked ?? '?'})`)
     return reply(tx, rpc, CANCELLED)
   }
+  const subagent = open ? null : asked
   const call = child(child(body, 'subject'), 'toolCall')
-  const tool = call ? mergeTool(tx, { session, at: tx.now }, call) : null
+  const tool = call ? mergeTool(tx, { session, at: tx.now, subagent }, call) : null
   const title = str(body, 'title') ?? 'Permission'
   const options = list(body, 'options').flatMap((option) => {
     const id = str(option, 'optionId')

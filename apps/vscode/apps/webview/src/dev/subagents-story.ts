@@ -89,6 +89,7 @@ function subagents(at: (s: number) => number): SubagentView[] {
       startedAt: at(2),
       endedAt: null,
       report: null,
+      stop: 'call',
     },
     {
       id: 'L2',
@@ -101,6 +102,7 @@ function subagents(at: (s: number) => number): SubagentView[] {
       endedAt: at(40),
       report:
         'Cap the wait with `options.maxMs`, add half jitter, keep five attempts. One file: `src/sync/retry.ts`.',
+      stop: 'call',
     },
     {
       id: 'L3',
@@ -112,6 +114,7 @@ function subagents(at: (s: number) => number): SubagentView[] {
       startedAt: at(10),
       endedAt: null,
       report: null,
+      stop: 'session',
     },
   ]
 }

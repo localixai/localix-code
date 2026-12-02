@@ -18,7 +18,7 @@ import type {
 } from '@localix-acp/contracts'
 
 import type { Ctx } from './fold-types.ts'
-import type { Live, SubagentMark } from './state.ts'
+import type { ChildSession, Live, SubagentMark } from './state.ts'
 import type { Tx } from './tx.ts'
 import { setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -38,13 +38,23 @@ export function subagentOf(update: Obj): string | null {
 }
 
 function launched(prior: SubagentMark | undefined, marker: SubagentMeta, ctx: Ctx): SubagentMark {
+  const base = prior ?? BLANK_MARK
   return {
-    name: marker.launch?.name ?? prior?.name ?? null,
-    background: marker.background ?? prior?.background ?? false,
-    parent: prior?.parent ?? ctx.subagent,
-    report: prior?.report ?? null,
-    startedAt: prior?.startedAt ?? ctx.at,
+    ...base,
+    name: marker.launch?.name ?? base.name,
+    background: marker.background ?? base.background,
+    parent: base.parent ?? ctx.subagent,
+    startedAt: base.startedAt ?? ctx.at,
   }
+}
+
+const BLANK_MARK: SubagentMark = {
+  name: null,
+  background: false,
+  parent: null,
+  report: null,
+  startedAt: null,
+  session: null,
 }
 
 /** The marks of one update kept: a launch, a report, whether it runs in the background. */
@@ -111,18 +121,38 @@ function fromCall(tool: ToolItem | null, mark: SubagentMark) {
   }
 }
 
-function viewOf(id: string, mark: SubagentMark, { items, asks }: Seen): SubagentView {
+/** A subagent that runs as its own session: its state is its own, not a launching call's. */
+function fromSession(mark: SubagentMark, session: ChildSession) {
+  return {
+    phase: session.phase,
+    title: session.title ?? mark.name ?? '',
+    startedAt: mark.startedAt,
+    endedAt: session.endedAt,
+    report: mark.report,
+    stop: session.cancel ? ('session' as const) : ('none' as const),
+  }
+}
+
+function fromLaunch(id: string, mark: SubagentMark, items: readonly Item[]) {
   const call = items.find((item) => item.id === id)
   const tool = call && 'tool' in call ? call : null
+  return {
+    phase: tool ? PHASES[tool.status] : 'running',
+    ...fromCall(tool, mark),
+    stop: 'call' as const,
+  }
+}
+
+function viewOf(id: string, mark: SubagentMark, { items, asks }: Seen): SubagentView {
   const steps = new Set(items.filter((item) => item.subagent === id).map((item) => item.id))
-  const phase = tool ? PHASES[tool.status] : 'running'
+  const own = mark.session ? fromSession(mark, mark.session) : fromLaunch(id, mark, items)
   return {
     id,
     name: mark.name,
-    phase: ASKABLE[phase] && waits(asks, id, steps) ? 'waiting' : phase,
     background: mark.background,
     parent: mark.parent,
-    ...fromCall(tool, mark),
+    ...own,
+    phase: ASKABLE[own.phase] && waits(asks, id, steps) ? 'waiting' : own.phase,
   }
 }
 

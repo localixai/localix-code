@@ -17,7 +17,7 @@ import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import { toRows } from '../lib/rows.ts'
 import { RUNNING } from '../lib/session-facts.ts'
-import { mainItems } from '../lib/subagents.ts'
+import { mainItems, ownItems } from '../lib/subagents.ts'
 import type { TurnChanges } from '../lib/turn-changes.ts'
 import { turnChanges } from '../lib/turn-changes.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
@@ -123,8 +123,12 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const content = useRef<HTMLDivElement>(null)
   const items = useMemo(() => mainItems(session.items), [session.items])
   const subagents = useSubagents()
+  const own = useMemo(
+    () => ownItems(session.items, subagents.all, null),
+    [session.items, subagents.all],
+  )
   const launches = useMemo(() => new Set(subagents.byId.keys()), [subagents.byId])
-  const rows = useMemo(() => toRows(items, launches), [items, launches])
+  const rows = useMemo(() => toRows(own.items, launches, own.anchors), [own, launches])
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, session.items[0]?.id)

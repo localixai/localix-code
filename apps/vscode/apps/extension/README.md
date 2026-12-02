@@ -54,7 +54,9 @@ editor, the terminal and other clients share the same sessions.
   Merge makes one message of all that wait, Edit takes one back into the field; after a stop the
   queue waits for Resume), the subagents of the turn as a tree
   (what each is doing, its steps and time, Stop), and the work left running in the background.
-  A subagent opens in the chat's place, with a trail back up and its task and report.
+  A subagent opens in the chat's place, with a trail back up and its task and report. A
+  subagent that runs as its own session (ACP v2) shows the same way, and its questions come to
+  the chat.
 - `@` to attach context: open editors, the selection, problems, a terminal's last command and
   its output, a repository's changes, recent files; typing searches files, folders, symbols and
   chats. Kind rows open levels you browse with a breadcrumb: Files & Folders (folder by folder),

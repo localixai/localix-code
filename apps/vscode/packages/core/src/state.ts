@@ -12,6 +12,7 @@ import type {
   PromptPart,
   Route,
   SessionId,
+  SubagentPhase,
   ToolBody,
   ViewId,
   ViewState,
@@ -85,7 +86,10 @@ export interface Live {
   /** Each tool's patch per file, `tool \0 path`, for the diff view. */
   readonly patches: Readonly<Record<string, PatchFile>>
   readonly planId: string | null
-  /** Subagents launched in the session, by their launching tool call's id (`ai.localix/subagent`). */
+  /**
+   * Subagents launched in the session: by their launching tool call's id (`ai.localix/subagent`),
+   * or by their own session's id (an ACP v2 `subagent_update`).
+   */
   readonly marks: Readonly<Record<string, SubagentMark>>
   /** The work the agent keeps running after its turn, as the last `state_update` listed it. */
   readonly background: readonly WorkRef[]
@@ -121,6 +125,17 @@ export interface SubagentMark {
   readonly parent: string | null
   readonly report: string | null
   readonly startedAt: number | null
+  /** Its own session's state, for a subagent that runs as one; null for a marked one. */
+  readonly session: ChildSession | null
+}
+
+/** A subagent's own ACP v2 session, as its parent's `subagent_update` and its own updates say. */
+export interface ChildSession {
+  readonly title: string | null
+  readonly phase: SubagentPhase
+  readonly endedAt: number | null
+  /** `capabilities.cancel`: `session/cancel` on it stops it alone. */
+  readonly cancel: boolean
 }
 
 /** One piece of background work as ACP lists it: its kind and its id. */

@@ -118,6 +118,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     value: anyOf<string | boolean>([string, boolean]),
   }),
   'tool.cancel': fields({ type: literal('tool.cancel'), session, tool: branded(itemId) }),
+  'subagent.stop': fields({ type: literal('subagent.stop'), session, subagent: string }),
   'terminal.cancel': fields({ type: literal('terminal.cancel'), session, terminal: string }),
   'diff.open': fields({
     type: literal('diff.open'),

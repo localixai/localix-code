@@ -69,6 +69,7 @@ export function intentHandlers(
       toCore(view, intent)
     },
     'tool.cancel': toCore,
+    'subagent.stop': toCore,
     'terminal.cancel': toCore,
     'diff.open': toCore,
     'changes.open': toCore,
