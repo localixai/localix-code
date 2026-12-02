@@ -102,6 +102,46 @@ describe('session actions', () => {
   })
 })
 
+describe('a chat not listed yet', () => {
+  test('a chat not listed yet opens in the workspace’s one folder, and is resumed there', () => {
+    const driver = new Driver()
+    driver.event({
+      kind: 'workspace',
+      workspace: {
+        folders: [{ name: 'shop', path: '/home/ana/shop' }],
+        problems: { errors: 0, warnings: 0 },
+        changes: 0,
+      },
+    })
+    driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.last('session/resume')?.params).toMatchObject({
+      sessionId: SID,
+      cwd: '/home/ana/shop',
+    })
+  })
+
+  test('with two folders open, a chat not listed waits for the list to say where it is', () => {
+    const driver = new Driver()
+    driver.event({
+      kind: 'workspace',
+      workspace: {
+        folders: [
+          { name: 'shop', path: '/home/ana/shop' },
+          { name: 'api', path: '/home/ana/api' },
+        ],
+        problems: { errors: 0, warnings: 0 },
+        changes: 0,
+      },
+    })
+    driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult())
+    expect(driver.count('session/resume')).toBe(0)
+  })
+})
+
 describe('session options', () => {
   test('options are set by their type; a refusal becomes a notice', () => {
     const driver = new Driver().ready()

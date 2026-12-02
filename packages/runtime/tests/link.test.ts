@@ -9,7 +9,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { HostEvent } from '@localix-code/core'
-import type { TransportListener } from '@localix-ai/localixd-sdk'
+import type { ClientCapabilities, TransportListener } from '@localix-ai/localixd-sdk'
 
 import { DaemonLink, watched } from '../src/link.ts'
 
@@ -54,7 +54,10 @@ function memory() {
 }
 
 /** The extension's link over a transport whose other end is this test; `core` answers events. */
-async function connected(core: (event: HostEvent, link: DaemonLink) => void = () => {}) {
+async function connected(
+  core: (event: HostEvent, link: DaemonLink) => void = () => {},
+  capabilities?: ClientCapabilities,
+) {
   const events: HostEvent[] = []
   const ended: unknown[] = []
   const { written, stdio, at, closed } = memory()
@@ -66,6 +69,7 @@ async function connected(core: (event: HostEvent, link: DaemonLink) => void = ()
     },
     log: quiet,
     client: { name: 'test', version: '0.0.0' },
+    ...(capabilities === undefined ? {} : { capabilities }),
   })
   const drained = link.open(wire)
   const say = (...messages: object[]) => {
@@ -87,6 +91,26 @@ describe('the connection', () => {
       capabilities: { elicitation: { form: {}, url: {} }, _meta: { 'ai.localix/protocol': 4 } },
     })
     expect(events).toEqual([{ kind: 'connected', answer: GREETING }])
+  })
+
+  test('a host that shows no forms says so: its own capabilities go to initialize', async () => {
+    const { hello } = await connected(() => {}, {})
+    expect(hello?.params?.['capabilities']).toEqual({ _meta: { 'ai.localix/protocol': 4 } })
+  })
+
+  test('a request of the host’s own goes out apart from the core and comes back to it', async () => {
+    const { events, written, link, say } = await connected()
+    const answered = link.request('_ai.localix/files/search', { root: '/w', query: 'cart' })
+    const asked = written.at(-1)
+    expect(asked?.method).toBe('_ai.localix/files/search')
+    say({ id: asked?.id, result: { matches: [], truncated: false } })
+    expect(await answered).toEqual({ matches: [], truncated: false })
+    expect(events.map((event) => event.kind)).toEqual(['connected'])
+  })
+
+  test('a request with no connection is refused at once', async () => {
+    const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
+    expect(link.request('session/list', {})).rejects.toThrow('not connected')
   })
 
   test('an answer and the notification right after it are fed in the order they came', async () => {

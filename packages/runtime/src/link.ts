@@ -59,6 +59,8 @@ export interface LinkDeps {
   readonly log: Log
   /** Who this client is, as `initialize` names it. */
   readonly client: Implementation
+  /** What it can show besides ACP's base; forms and links the person answers when left out. */
+  readonly capabilities?: ClientCapabilities
 }
 
 /** A question of the daemon waiting for the core's answer. */
@@ -98,7 +100,7 @@ export class DaemonLink {
     return connect({
       transport,
       client: this.deps.client,
-      capabilities: CAPABILITIES,
+      capabilities: this.deps.capabilities ?? CAPABILITIES,
       handlers: this.handlers(mine),
       notifications: this.notifications(mine),
       onIssue: (issue) => this.issue(issue),
@@ -129,6 +131,19 @@ export class DaemonLink {
     if (conn === null)
       return this.deps.log.warn(`localixd is not connected; ${effect.method} was dropped`)
     ;(conn.acp as unknown as Untyped).notify(effect.method, effect.params)
+  }
+
+  /**
+   * A request of the host's own, outside the core: what a host asks the daemon for its own parts
+   * (the files an `@` lists in the app). Rejects when there is no connection, or with the daemon's
+   * error.
+   */
+  request(method: string, params: unknown): Promise<unknown> {
+    const conn = this.conn
+    if (conn === null) return Promise.reject(new Error('localixd is not connected'))
+    const api = this.apiOf(conn, method)
+    if (api === null) return Promise.reject(new Error(`${method} is not a method of localixd`))
+    return api.request(method, params)
   }
 
   reply(effect: Extract<Effect, { kind: 'reply' }>): void {

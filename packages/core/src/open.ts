@@ -70,7 +70,11 @@ function resume(tx: Tx, id: SessionId): void {
 export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
   if (liveOf(tx, id)) return
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
-  const folder = row?.cwd ?? cwd
+  // A chat not listed yet (the list comes after the connection) opens in the workspace's folder
+  // when it has one: the app's tab is one folder, and so is an editor's single-folder window.
+  const only =
+    tx.state.view.workspace.folders.length === 1 ? tx.state.view.workspace.folders[0] : null
+  const folder = row?.cwd ?? cwd ?? only?.path ?? null
   if (folder === null) return log(tx, 'warn', `session ${id} is not listed; it cannot be opened`)
   const place = row ?? { title: '', cwd: folder, harness: null }
   tx.state = { ...tx.state, live: { ...tx.state.live, [id]: newLive(folder) } }

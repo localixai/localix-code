@@ -7,8 +7,8 @@ name: CI
 on:
   push:
     branches: [main]
-    # The TypeScript workspace beside the app (Localix Code for VS Code) has its own (vscode.yml).
-    paths-ignore: ['packages/**', 'apps/vscode/**', '.github/workflows/vscode*.yml', 'docs/typescript.md']
+    # The extension has its own (vscode.yml); the shared packages are the app's chat too.
+    paths-ignore: ['apps/vscode/**', '.github/workflows/vscode*.yml']
   workflow_dispatch:
 
 permissions:
@@ -84,9 +84,11 @@ jobs:
       - name: The editor's packages
         working-directory: apps/desktop/editor
         run: bun install --frozen-lockfile
+      # The WebViews' packages are the root workspace's: the chat takes the shared client from it.
+      - run: bun install --frozen-lockfile
       - name: React WebViews, the page scripts and their generated bundles
         working-directory: apps/desktop/ui
-        run: bun install --frozen-lockfile && bun run typecheck && bun test && bun run build --check
+        run: bun run typecheck && bun test && bun run build --check
       # Advisories, licences and sources of the dependency tree, as deny.toml says.
       - run: cargo deny --locked check
       - name: The app bundles and its signature holds (ad hoc, nothing is notarized)

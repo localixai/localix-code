@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/vscode/*"
+    "apps/vscode/*",
+    "apps/desktop/ui"
   ],
   "type": "module",
   "scripts": {
