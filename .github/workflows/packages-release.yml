@@ -1,5 +1,5 @@
 # A `packages-v*` tag publishes the chat's packages to npm as `@localix-ai/code-*`, all at the
-# tag's version, so the lab's other apps take the same chat (Localix Studio). The gate is the
+# tag's version, so the lab's other apps can take the same chat. The gate is the
 # extension's: the tag on main and the workspace's CI passing on the last commit up to it that
 # changed the workspace (vscode.yml, waited for while it still runs; not run twice). Then
 # `scripts/npm-pack.ts` builds and checks them, `scripts/npm-smoke.sh` installs them into an empty

@@ -1,5 +1,5 @@
 /**
- * The chat is embedded in other apps' pages (Localix Studio draws it beside its editor), so its
+ * The chat is embedded in other apps' pages (beside an editor, say), so its
  * stylesheet styles only the chat: every rule reaches the page through `.lx-app` or one of the
  * chat's own classes. What a page that IS the chat needs (the document's box model, the body's
  * face) lives in `page.css`, which only such a host imports.

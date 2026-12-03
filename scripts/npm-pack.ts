@@ -3,7 +3,7 @@
  *
  * In this workspace the packages are `@localix-code/<name>` and export their TypeScript sources;
  * on npm they are `@localix-ai/code-<name>` and export JavaScript with declarations, so another
- * of the lab's apps (Localix Studio) takes the same chat by version instead of a copy. All six
+ * of the lab's apps takes the same chat by version instead of a copy. All six
  * compile in one program (`tsconfig.npm.json`), so a package's import of another stays a package
  * import; here those names take their npm form, a declaration's relative `.ts` import becomes
  * `.js` (the compiler rewrites JavaScript's, not declarations'), and each package gets its
@@ -121,7 +121,7 @@ function readme(name: Name, version: string): string {
 ${DESCRIPTIONS[name]}
 
 One of the packages of the chat that [Localix Code](https://github.com/localixai/localix-code)
-draws, published so the lab's other apps (Localix Studio) take the same chat by version. They
+draws, published so the lab's other apps take the same chat by version. They
 follow the chat and change with it: take every \`@localix-ai/code-*\` package at one exact
 version, here ${version}. MIT.
 `

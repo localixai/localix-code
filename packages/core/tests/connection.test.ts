@@ -121,7 +121,7 @@ describe('a greeting that does not go through', () => {
     ])
   })
 
-  // The chat is embedded under other products' names (Localix Studio), and the folders searched
+  // The chat is embedded under other products' names, and the folders searched
   // are a dozen system paths a person who never installed localixd has no use for: the problem
   // says what to do, the log keeps where it looked.
   test('a missing daemon is explained without a product name or the folders searched', () => {
