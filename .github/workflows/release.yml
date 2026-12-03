@@ -130,9 +130,7 @@ jobs:
   macos:
     needs: gate
     if: ${{ !cancelled() && needs.gate.result != 'failure' }}
-    # The release is signed and notarized on GitHub's Mac, as localixd's is; CI goes to the lab's
-    # own Mac (MACOS_RUNNER). Its Tart image does not trust the Developer ID certificate's chain:
-    # v0.4.1's first run imported the identity and found none valid to sign with.
+    # The release is signed and notarized on GitHub's Mac, as localixd's is.
     runs-on: macos-latest
     environment: release
     timeout-minutes: 60
