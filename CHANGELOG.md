@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0
+
 - Agents are added, removed and signed in from the chat, with no terminal: **Manage Agents** (the
   `+` under the agents in the model picker, or the command) lists the agents on this machine and
   the ACP registry's, each added with its button while the steps of installing it show; one added

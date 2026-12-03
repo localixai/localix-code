@@ -1,7 +1,7 @@
 {
   "name": "code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
   "categories": [
     "AI",

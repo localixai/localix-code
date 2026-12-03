@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 - Every empty or waiting place in the chat stands in the middle: "Loading earlier messages" in a
   chat whose history is still being read (no longer at the top, and no longer beside "Ask anything
   to start"), "Starting localixd", and the chat list's "No chats yet" and "No chats match".
