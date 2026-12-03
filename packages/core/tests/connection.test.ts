@@ -120,6 +120,20 @@ describe('a greeting that does not go through', () => {
       'retry',
     ])
   })
+
+  // The chat is embedded under other products' names (Localix Studio), and the folders searched
+  // are a dozen system paths a person who never installed localixd has no use for: the problem
+  // says what to do, the log keeps where it looked.
+  test('a missing daemon is explained without a product name or the folders searched', () => {
+    const driver = new Driver()
+    const effects = driver.event({ kind: 'missing', searched: ['/usr/local/bin/localixd'] })
+    const detail = driver.view.connection.problem?.detail ?? ''
+    expect(detail).toContain('localixd')
+    expect(detail).not.toContain('Localix Code')
+    expect(detail).not.toContain('/usr/local/bin')
+    const logged = effects.filter((effect) => effect.kind === 'log').map((effect) => effect.text)
+    expect(logged.join('\n')).toContain('/usr/local/bin/localixd')
+  })
 })
 
 describe('restarts', () => {

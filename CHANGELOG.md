@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When localixd is not installed, the chat says so in one line and offers Install; the folders
+  it searched are in the log instead of on screen, and the chat no longer names Localix Code when
+  another app shows it.
+
 ## 0.7.0
 
 - Agents are added, removed and signed in from the chat, with no terminal: **Manage Agents** (the

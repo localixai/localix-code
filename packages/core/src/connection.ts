@@ -146,12 +146,16 @@ export function onRefused(tx: Tx, failure: ConnectFailure): void {
 export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>): void {
   setConn(tx, { restarting: false, alive: false, replacing: false })
   effect(tx, { kind: 'timer', at: null })
-  const where = event.searched.length > 0 ? ` Looked in: ${event.searched.join(', ')}.` : ''
+  // The folders searched go to the log: on screen they are a dozen system paths to someone who
+  // never installed localixd, and the chat is shown under more than one product's name.
+  if (event.searched.length > 0)
+    log(tx, 'info', `localixd not found in: ${event.searched.join(', ')}`)
   setConnection(tx, {
     phase: 'missing',
     problem: {
       title: 'localixd is not installed',
-      detail: `Localix Code works through localixd, the Localix daemon.${where}`,
+      detail:
+        'The chat runs your coding agent through localixd, the Localix daemon. Install it to start.',
       actions: ['install', 'install-terminal', 'retry'],
     },
   })
