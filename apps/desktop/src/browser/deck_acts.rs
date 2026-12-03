@@ -302,13 +302,13 @@ impl Deck {
         }
     }
 
-    /// The glass under the strip's open list at `rect` of the strip, or none.
-    pub(crate) fn glass(&self, rect: Option<(u32, u32, u32, u32)>) {
-        // Under the list that is open: the address field's suggestions are the browser's
-        // toolbar's, the menus the strip's.
+    /// The window's glass under what the strip lifts over the pages, or none.
+    pub(crate) fn glass(&self, under: Option<super::super::strip::Under>) {
+        // Under what is lifted: the address field's suggestions are the browser's toolbar's,
+        // the dialog, the search and the menus the strip's.
         let over = if self.typing { &self.nav } else { &self.strip };
         if let (Some(pane), Some(view)) = (&self.pane, over) {
-            pane.place(view, rect);
+            pane.place(view, under, &self.frame);
         }
     }
 

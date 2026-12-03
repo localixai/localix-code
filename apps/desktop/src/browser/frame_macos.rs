@@ -15,7 +15,7 @@ use tao::platform::macos::WindowBuilderExtMacOS;
 use tao::window::{Window, WindowBuilder};
 
 use super::super::appkit::masks::{ABOVE, BELOW, HEIGHT_SIZABLE, WIDTH_SIZABLE};
-use super::super::capture::{CGRect, CGSize};
+use super::super::capture::{CGPoint, CGRect, CGSize};
 
 /// Width and height follow the frame view.
 const SIZABLE: usize = WIDTH_SIZABLE | HEIGHT_SIZABLE;
@@ -111,6 +111,12 @@ fn name() -> Retained<AnyObject> {
     crate::browser::appkit::text("desk.glass")
 }
 
+/// What names the window's ground laid again under a lifted surface (`Glass::inside`): never
+/// counted among the frame view's own.
+fn lifted_name() -> Retained<AnyObject> {
+    crate::browser::appkit::text("desk.lifted")
+}
+
 /// What names the coat over it.
 fn coat_name() -> Retained<AnyObject> {
     crate::browser::appkit::text("desk.coat")
@@ -128,7 +134,7 @@ fn frame_view(window: &Window) -> Option<Retained<AnyObject>> {
 
 /// A window's material, and the coat over it. Kept, so a new tint changes these two and never
 /// adds another.
-pub(super) struct Glass {
+pub(in super::super) struct Glass {
     effect: Retained<AnyObject>,
     coat: Retained<AnyObject>,
 }
@@ -168,10 +174,60 @@ impl Glass {
         Some(Self { effect, coat })
     }
 
+    /// The window's ground again, inside `parent` and filling it: the same material sampling
+    /// the desktop behind the window, under the same coat, so what stands on it is the window's
+    /// own tone wherever it is laid (`pane.rs`). Laid out by `fit`, tinted by `tint`.
+    pub(in super::super) fn inside(parent: &AnyObject) -> Self {
+        let none = CGRect {
+            origin: CGPoint { x: 0.0, y: 0.0 },
+            size: CGSize {
+                width: 0.0,
+                height: 0.0,
+            },
+        };
+        let effect = view(class!(NSVisualEffectView), none, &lifted_name());
+        // SAFETY: an NSVisualEffectView takes an NSInteger blending mode: behind the window.
+        let _: () = unsafe { msg_send![&*effect, setBlendingMode: 0isize] };
+        // SAFETY: an NSVisualEffectView takes an NSInteger state: active, as the window's is.
+        let _: () = unsafe { msg_send![&*effect, setState: 1isize] };
+        let coat = view(class!(NSBox), none, &lifted_name());
+        // SAFETY: an NSBox takes a box type, a title position and a border width (custom, none,
+        // none), as the window's coat does.
+        let _: () = unsafe { msg_send![&*coat, setBoxType: 4usize] };
+        // SAFETY: as above.
+        let _: () = unsafe { msg_send![&*coat, setTitlePosition: 0usize] };
+        // SAFETY: as above.
+        let _: () = unsafe { msg_send![&*coat, setBorderWidth: 0.0f64] };
+        let none: Option<&AnyObject> = None;
+        // SAFETY: `parent`, `effect` and `coat` are live views; the coat goes over the material.
+        let _: () =
+            unsafe { msg_send![parent, addSubview: &*effect, positioned: BELOW, relativeTo: none] };
+        // SAFETY: as above.
+        let _: () = unsafe {
+            msg_send![parent, addSubview: &*coat, positioned: ABOVE, relativeTo: &*effect]
+        };
+        Self { effect, coat }
+    }
+
+    /// Both layers at `width` by `height`, from their parent's corner.
+    pub(in super::super) fn fit(&self, width: f64, height: f64) {
+        let frame = CGRect {
+            origin: CGPoint { x: 0.0, y: 0.0 },
+            size: CGSize { width, height },
+        };
+        // SAFETY: an NSView takes an NSRect frame, which `CGRect` lays out.
+        let _: () = unsafe { msg_send![&*self.effect, setFrame: frame] };
+        // SAFETY: as above.
+        let _: () = unsafe { msg_send![&*self.coat, setFrame: frame] };
+    }
+
     /// The material `material`, under the coat `[red, green, blue]` at `alpha`. A coat too thin
     /// to see is hidden, and a material under one too thick to see through is: a hidden view
     /// costs no compositing, and a material nobody sees would still sample the desktop.
-    pub(super) fn tint(&self, material: isize, [red, green, blue]: [u8; 3], alpha: f64) {
+    pub(in super::super) fn tint(
+        &self,
+        (material, [red, green, blue], alpha): (isize, [u8; 3], f64),
+    ) {
         let part = |value: u8| f64::from(value) / 255.0;
         // SAFETY: an NSVisualEffectView takes an NSInteger material.
         let _: () = unsafe { msg_send![&*self.effect, setMaterial: material] };

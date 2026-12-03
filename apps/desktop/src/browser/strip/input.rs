@@ -56,6 +56,34 @@ impl Tool {
     }
 }
 
+/// Where the window's glass goes under a surface the strip lifts over the pages: its rectangle
+/// of the strip (x, y, width, height), its corners' radius, and whether only its bottom corners
+/// are round (the search's list hangs under its field).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in super::super) struct Under {
+    pub(in super::super) rect: (u32, u32, u32, u32),
+    pub(in super::super) radius: u32,
+    pub(in super::super) bottom: bool,
+}
+
+/// `x y w h r`, and `bottom` where only the bottom corners are round: where the glass goes.
+fn under(said: &str) -> Option<Under> {
+    let mut parts = said.split(' ');
+    let mut next = || parts.next()?.parse().ok();
+    let rect = (next()?, next()?, next()?, next()?);
+    let radius = next()?;
+    let bottom = match parts.next() {
+        None => false,
+        Some("bottom") => true,
+        Some(_) => return None,
+    };
+    parts.next().is_none().then_some(Under {
+        rect,
+        radius,
+        bottom,
+    })
+}
+
 /// What the person did on the strip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in super::super) enum Click {
@@ -121,9 +149,9 @@ pub(in super::super) enum Click {
     /// "»" at these points of the strip, with the buttons it holds (`Tool::bit`s): one of them,
     /// as the person picks.
     More(u32, u32, u8),
-    /// The strip's open list (the address field's suggestions, the history menu) is at this
-    /// rectangle of it (x, y, width, height), or none is open: the system's glass goes under it.
-    Glass(Option<(u32, u32, u32, u32)>),
+    /// What the strip lifts over the pages (a dialog's card, the search's list, a menu, the
+    /// address field's suggestions) is here, or nothing is: the window's glass goes under it.
+    Glass(Option<Under>),
     /// A tab's menu (a right click on it), at these points of the strip.
     Menu(Key, u32, u32),
     /// The address field opens (its suggestions need the window) or shuts.
@@ -248,12 +276,7 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             at.parse().ok().map(Click::Visit)
         }
         ("glass", Some("none")) => Some(Click::Glass(None)),
-        ("glass", Some(rest)) => {
-            let mut parts = rest.split(' ');
-            let mut next = || parts.next()?.parse().ok();
-            let rect = (next()?, next()?, next()?, next()?);
-            parts.next().is_none().then_some(Click::Glass(Some(rect)))
-        }
+        ("glass", Some(rest)) => under(rest).map(|under| Click::Glass(Some(under))),
         ("menu", Some(rest)) => {
             let mut parts = rest.split(' ');
             let key = Key::parse(parts.next()?)?;
@@ -323,7 +346,9 @@ pub(in super::super) fn moved(body: &str, (x, y): (f64, f64)) -> String {
         ["more", px, py, rest @ ..] => {
             point(px, py).map(|p| [&["more", p.as_str()][..], rest].concat().join(" "))
         }
-        ["glass", px, py, w, h] => point(px, py).map(|p| format!("glass {p} {w} {h}")),
+        ["glass", px, py, rest @ ..] if rest.len() >= 3 => {
+            point(px, py).map(|p| [&["glass", p.as_str()][..], rest].concat().join(" "))
+        }
         _ => None,
     };
     moved.unwrap_or_else(|| body.to_string())

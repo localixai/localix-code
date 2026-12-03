@@ -3,6 +3,10 @@
 use super::super::input::Seeking;
 use super::*;
 
+/// What the page says of the window's glass under what it lifts.
+#[path = "glass_tests.rs"]
+mod glass;
+
 #[test]
 fn a_click_names_a_tab_and_what_to_do_with_it() {
     assert_eq!(click("show w3"), Some(Click::Show(Key::Web(3))));
@@ -107,20 +111,11 @@ fn a_tabs_menu_is_asked_for_by_its_key_and_where() {
 }
 
 #[test]
-fn where_the_strip_wants_glass_is_a_rectangle_or_none() {
-    assert_eq!(
-        click("glass 150 104 1240 212"),
-        Some(Click::Glass(Some((150, 104, 1240, 212))))
-    );
-    assert_eq!(click("glass none"), Some(Click::Glass(None)));
+fn the_bar_s_crumbs_open_the_project_s_and_the_tab_s_menus() {
     // The bar's crumbs: the project's and the tab's menus.
     assert_eq!(click("projects 92 34"), Some(Click::Projects(92, 34)));
     assert_eq!(click("tabs 210 34"), Some(Click::Tabs(210, 34)));
     assert_eq!(click("tabs 210"), None);
-    assert_eq!(click("glass 1 2 3"), None);
-    assert_eq!(click("glass 1 2 3 4 5"), None);
-    assert_eq!(click("glass 1 2 3 4 invalid"), None);
-    assert_eq!(click("glass"), None);
 }
 
 #[test]
@@ -160,10 +155,6 @@ fn the_side_says_what_the_strip_says_its_menus_placed_below_the_strip() {
     assert_eq!(moved("show w2", (0.0, 38.0)), "show w2");
     assert_eq!(moved("menu t3 40 no", (0.0, 38.0)), "menu t3 40 no");
     assert_eq!(moved("frame 100 30", (264.0, 38.0)), "frame 364 68");
-    assert_eq!(
-        moved("glass 10 40 300 200", (264.0, 38.0)),
-        "glass 274 78 300 200"
-    );
     assert_eq!(moved("tabs 10 20", (5.0, 5.0)), "tabs 15 25");
     let drawn = script(
         &[item(Key::Web(1), "Docs", "proj")],

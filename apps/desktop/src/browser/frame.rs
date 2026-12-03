@@ -357,13 +357,20 @@ impl Frame {
     pub(super) fn retint(&self) {
         #[cfg(target_os = "macos")]
         if let Some(glass) = &self.glass {
-            let dark = self.native.theme() == Theme::Dark;
-            let chosen = super::settings::now().transparency;
-            let solid =
-                native::reduced() || native::increased() || self.native.fullscreen().is_some();
-            let (colour, alpha) = coat(dark, glass_level(chosen, solid));
-            glass.tint(material(dark), colour, alpha);
+            glass.tint(self.tint_now());
         }
+    }
+
+    /// What the window's glass is tinted with now: its material, its coat's colour and how much
+    /// of the coat covers. A surface lifted over the pages stands on the same (`pane.rs`), so it
+    /// is the window's own tone in every appearance, transparency and full screen.
+    #[cfg(target_os = "macos")]
+    pub(super) fn tint_now(&self) -> (isize, Rgb, f64) {
+        let dark = self.native.theme() == Theme::Dark;
+        let solid = native::reduced() || native::increased() || self.native.fullscreen().is_some();
+        let level = glass_level(super::settings::now().transparency, solid);
+        let (colour, alpha) = coat(dark, level);
+        (material(dark), colour, alpha)
     }
 
     /// The window and its pages in the person's `theme`, the glass tinted again, its
@@ -389,7 +396,7 @@ pub(super) fn dressed(window: &Window) -> (usize, isize, bool, f64, bool) {
 
 #[cfg(target_os = "macos")]
 #[path = "frame_macos.rs"]
-mod native;
+pub(super) mod native;
 #[cfg(not(target_os = "macos"))]
 mod native {
     pub(super) fn clear(builder: tao::window::WindowBuilder) -> tao::window::WindowBuilder {

@@ -19,7 +19,7 @@ pub use made::made;
 use made::{MADE, made_of};
 
 pub(super) use history::{Row, State, menu};
-pub(super) use input::{Click, Finding, Keyed, Seek, Seeking, Tool, click, moved, naming};
+pub(super) use input::{Click, Finding, Keyed, Seek, Seeking, Tool, Under, click, moved, naming};
 pub(super) use marks::Marks;
 pub use marks::Working;
 pub(super) use page_calls::{Found, comment, find, found};

@@ -1,6 +1,6 @@
 //! The window's search, in the window's tokens (frame.css): the field in the bar's centre, which
 //! takes what is typed in place, and the list under it drawn as the window's menus are (#menu):
-//! the system's menu glass under it, 28 pt rows, a section heading per type, the pick in the
+//! the window's own glass under it, 28 pt rows, a section heading per type, the pick in the
 //! accent. Light and dark, key and inactive (the accent turns grey), solid without glass, Increase
 //! Contrast's lines; what moves is motion's (palette.tsx), stilled under Reduce Motion.
 export const searchStyle = `
@@ -66,5 +66,8 @@ export const searchStyle = `
 .sx-none button{padding:0;border:0;background:none;color:var(--ink-2);font:inherit;text-decoration:underline;text-underline-offset:2px}
 .sx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-color-scheme: dark){.sx-drop{box-shadow:0 12px 28px rgba(0,0,0,.40)}}
+/* On glass the open field and its list are the window's own ground, the list's laid under it
+   natively (pane.rs): the tone of the window and of the chat's composer, never a grey card. */
+html[data-glass] .sx-field.open,html[data-glass] .sx-drop{background:transparent}
 @media (prefers-contrast:more){.sx-drop{box-shadow:0 0 0 1px var(--line),var(--sh-pop)}.sx-field.open{box-shadow:inset 0 0 0 1px var(--line)}}
 `

@@ -1,11 +1,15 @@
 /* The window's dialog (dialog.rs): a veil over the whole window and one card on it, as wide as a
    system alert and no taller than its words; its list scrolls inside it. Its mark draws once
    as it arrives; under Reduce Motion it stands drawn. Its buttons are the shared ones. */
-#dlg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.18);animation:dlg-veil var(--t-fade) var(--ease) both}
-@media (prefers-color-scheme: dark){#dlg{background:rgba(0,0,0,.34)}}
+#dlg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;--veil:rgba(0,0,0,.06);--lift:0 12px 32px rgba(0,0,0,.16);animation:dlg-veil var(--t-fade) var(--ease) both}
+@media (prefers-color-scheme: dark){#dlg{--veil:rgba(0,0,0,.22);--lift:0 12px 32px rgba(0,0,0,.42)}}
 html[data-part] #dlg{display:none}
-#dlg .card{--tone:var(--ink-2);--line:var(--surface-edge);width:min(360px,calc(100vw - 32px));max-height:min(480px,calc(100vh - 48px));display:flex;flex-direction:column;box-sizing:border-box;border-radius:var(--r-5);background:var(--ground);color:var(--ink);border:1px solid var(--surface-edge);box-shadow:0 12px 32px rgba(0,0,0,.16);font:13px/18px var(--ui-font,var(--ui-sys));overflow:hidden;animation:dlg-in .26s var(--spring) both}
-@media (prefers-color-scheme: dark){#dlg .card{box-shadow:0 12px 32px rgba(0,0,0,.42)}}
+#dlg .card{--tone:var(--ink-2);--line:var(--surface-edge);width:min(360px,calc(100vw - 32px));max-height:min(480px,calc(100vh - 48px));display:flex;flex-direction:column;box-sizing:border-box;border-radius:var(--r-5);background:var(--ground);color:var(--ink);border:1px solid var(--surface-edge);box-shadow:0 0 0 100vmax var(--veil),var(--lift);font:13px/18px var(--ui-font,var(--ui-sys));overflow:hidden;animation:dlg-in var(--t-fade) var(--ease) both}
+/* On glass the card is the window's own ground, laid under it natively (pane.rs), so it is the
+   tone of the window and of the chat's composer; the veil is the card's shadow, round the card
+   alone, and faint: what is behind is out of reach, not greyed. Its entrance is a fade alone,
+   so the card never stands apart from the glass under it. */
+html[data-glass] #dlg .card{background:transparent}
 #dlg .card[data-tone=danger]{--tone:-apple-system-red}
 /* The stage: the mark, and under it the version on its way from the one that runs. A short
    window keeps its height for the words. */
@@ -50,7 +54,7 @@ html[data-part] #dlg{display:none}
 #dlg .btn:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #dlg .acts .other{margin-right:auto}
 @keyframes dlg-veil{from{opacity:0}}
-@keyframes dlg-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes dlg-in{from{opacity:0}}
 @keyframes dlg-fade{from{opacity:0}}
 @keyframes dlg-rise{from{opacity:0;transform:translateY(8px) scale(.92)}}
 @keyframes dlg-draw{to{stroke-dashoffset:0}}

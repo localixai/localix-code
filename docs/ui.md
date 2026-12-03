@@ -38,13 +38,16 @@ The window has two layers, and nothing mixes them.
   window's glass. Chrome is always in the window's theme, never in a page's colours.
 - No glass on glass. A thing on the chrome (a row, a field, a button) uses a fill, never another
   material or blur.
-- Menus, suggestions and the Events list sit on the system's menu material (`pane.rs`), as the
-  system's own menus do. Under Reduce Transparency they are solid. A notice, an inspector field
-  or anything else floating is solid with a hairline. Nothing takes a CSS blur of its own over
-  the glass. The bar's search and the chat's suggestions are not menus: each is one frame with
-  its field (the search's field, the composer) on the window's own ground (`--surface-base`),
-  never the menu material or a grey of its own. The window's dialog, the chat's panels and its
-  notices lie on that ground too, framed by the composer's line (`--surface-focus`).
+- **What the strip lifts over the pages stands on the window's own glass** (owner, 2026-12-03:
+  the dialogs were "grey", unlike the composer): the dialog's card, the search's list, the
+  strip's menus and the Event Center, the address field's suggestions. The window's ground is
+  laid again under it natively, the same material and coat (`pane.rs`, `frame::Glass`), so it
+  is exactly the window's tone, as the composer is, in light and dark, at every transparency
+  and solid where the window is; the page draws it clear and frames it with the composer's line
+  (`--surface-edge`) and a soft shadow. The page says where it is and how round (`glass x y w h
+  r [bottom]`), one at a time, the dialog first. A notice or an inspector field is solid with a
+  hairline. Nothing takes a CSS blur of its own over the glass, and nothing floating is a grey
+  card of its own.
 
 ## Glass
 
@@ -443,8 +446,8 @@ define colours of its own beyond its `--ground`.
   - `--sh-lift` for a carried tab and notices.
 
   The window's own menus (the strip's, the Event Center), the search's list and the dialog's card
-  carry the composer's edge (`--surface-edge`, a full point) and a soft shadow under it instead
-  of a hairline.
+  stand on the window's glass ([Glass](#glass)) and carry the composer's edge (`--surface-edge`,
+  a full point) and a soft shadow under it instead of a hairline.
 
   Dark needs about twice the shadow alpha, and its hairline carries the edge.
 
@@ -516,7 +519,7 @@ define colours of its own beyond its `--ground`.
   beside the commands it finds (below).
 - **The window's search** (⌘P, the field in the bar's centre; `apps/desktop/ui/shells/search/`) takes
   what is typed in that field, as the address field does, and its list drops under it drawn as a
-  menu is: the system's menu glass under it (`glass`, as the open list's), 28 pt rows with the
+  menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
   picture of each type (the side's own: a session's agent mark or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
   pick in the selection's grey. It is the one list that moves, as the owner asked (2026-11-30): the pick
@@ -605,8 +608,10 @@ define colours of its own beyond its `--ground`.
   - asked again while it is up, it is not stacked; another waits its turn behind it;
   - one the person asked for takes the keys, on its default button. One the app raises on its
     own leaves the keys where they are, so a Return typed into a terminal never answers it;
-  - the card is the window's ground framed as the composer is (`--surface-edge`), over a veil,
-    and takes no blur; its buttons are 28 pt and their words stay on one line;
+  - the card stands on the window's own glass, framed as the composer is (`--surface-edge`),
+    and takes no blur; a faint veil round it (the card's own shadow) keeps what is behind out of
+    reach without greying it; it comes in as a fade; its buttons are 28 pt and their words stay
+    on one line;
   - a question may list what the act does (an install's steps), under the sentence, and ask
     for what it needs typed: each field under its name, in the window's one text field
     (`.field`). The default button waits for what is required, the keys going to the first

@@ -317,7 +317,8 @@ impl Pane {
     pub(in super::super) fn place(
         &self,
         _strip: &wry::WebView,
-        _rect: Option<(u32, u32, u32, u32)>,
+        _under: Option<super::super::strip::Under>,
+        _frame: &super::super::frame::Frame,
     ) {
     }
 }

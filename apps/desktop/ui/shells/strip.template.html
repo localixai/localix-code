@@ -1723,17 +1723,52 @@ function suggest(zero) {
   Object.assign(sug.style, { left: box.left + "px", top: box.bottom + 6 + "px", width: box.width + "px", display: parts.length ? "block" : "none" });
   glass();
 }
-// The system's glass under the open list (pane.rs): where it is, said once each time it moves.
+// The window's own glass under what this page lifts over the pages (pane.rs): the dialog's card
+// first, as it is over everything, then the search's list, a menu or the Event Center, the
+// address field's suggestions. Where it is and how round, said once each time it changes, so
+// what floats is the window's tone, as the chat's composer is, and never a grey of its own.
 let glassed = "";
+const shown = (el) => !!el && el.getClientRects().length > 0;
+function lifted() {
+  const menu = document.getElementById("menu");
+  const lists = [document.querySelector("#dlg .card"), document.querySelector(".sx-drop")].filter(shown);
+  return lists[0] || [sug, menu].find((list) => list && opened(list)) || null;
+}
+let sized = null;
+const resized = new ResizeObserver(() => glass());
 function glass() {
-  const open = [sug, document.getElementById("menu")].find(opened);
-  const box = open && open.getBoundingClientRect();
-  const said = box ? "glass " + [box.left, box.top, box.width, box.height].map(Math.round).join(" ") : "glass none";
+  const open = lifted();
+  if (open !== sized) {
+    if (sized) resized.unobserve(sized);
+    if (open) resized.observe(open);
+    sized = open;
+  }
+  let said = "glass none";
+  if (open) {
+    const box = open.getBoundingClientRect();
+    const look = getComputedStyle(open);
+    const radius = Math.round(parseFloat(look.borderBottomLeftRadius) || 0);
+    const bottom = (parseFloat(look.borderTopLeftRadius) || 0) === 0 && radius > 0;
+    said = "glass " + [box.left, box.top, box.width, box.height].map(Math.round).join(" ") + " " + radius + (bottom ? " bottom" : "");
+  }
   if (said !== glassed) {
     glassed = said;
     window.ipc.postMessage(said);
   }
 }
+// Said again when the window's look changes under it (its appearance, its transparency), so the
+// glass takes the tint of the moment; and on any change of what is shown, as a dialog or the
+// search's list comes and goes on its own.
+function reglass() {
+  // Only the part that lifts something says it again: the strip's other parts (the side, the
+  // toolbar) share the one pane, and a "none" of theirs would take it from under this one.
+  if (!lifted()) return;
+  glassed = "";
+  glass();
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", reglass);
+new MutationObserver(reglass).observe(document.documentElement, { attributes: true });
+new MutationObserver(() => glass()).observe(document.body, { childList: true, subtree: true });
 addEventListener("resize", glass);
 function mark() {
   sug.querySelectorAll(".q").forEach((line, at) => { line.className = at === picked ? "q on" : "q"; });

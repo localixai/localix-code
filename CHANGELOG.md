@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- What floats over the pages (the dialog, the search's list, the strip's menus, the Event Center,
+  the address field's suggestions) stands on the window's own glass, laid under it natively with
+  the same material and coat, so it is exactly the window's and the composer's tone instead of a
+  grey card; the dialog's veil is faint and round the card alone.
 - Dialogs, the search, the Event Center, menus and Settings share the chat composer's look: a
   control is framed, not filled, its edge darkening when pointed at, and only the act asked about
   keeps the accent. The dialog's mark is an outlined circle, its buttons' words stay on one line,

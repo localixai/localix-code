@@ -1,7 +1,9 @@
-//! The glass under the strip's open list (macOS): the address field's suggestions and the
-//! history menu are drawn by the strip's page, over the page shown, on the system's menu
-//! material (on macOS 26, the system's glass, as its own menus have), rounded as a menu is. The
-//! page says where its list is (`glass x y w h`); the pane follows it, hidden while none is open.
+//! The window's glass under what the strip lifts over the pages (macOS): a dialog's card, the
+//! search's list, the strip's menus and the Event Center, the address field's suggestions. Each
+//! is drawn by a strip's page over the page shown, and stands on the window's own ground laid
+//! again under it (the same material and coat, `frame::Glass`), so it is the tone of the window
+//! and of the chat's composer, never a grey of its own. The page says where it is and how round
+//! (`glass x y w h r [bottom]`); the pane follows it, hidden while nothing is lifted.
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool};
@@ -9,22 +11,8 @@ use objc2::{class, msg_send};
 use wry::{WebView, WebViewExtMacOS};
 
 use super::capture::{CGPoint, CGRect, CGSize};
-
-/// A view of AppKit's `material`, blurring what of the window is behind it.
-pub(super) fn material(material: isize) -> Retained<AnyObject> {
-    /// NSVisualEffectBlendingModeWithinWindow, NSVisualEffectStateActive.
-    const WITHIN: isize = 1;
-    const ACTIVE: isize = 1;
-    // SAFETY: `new` on NSVisualEffectView answers a retained view, laid out by its owner.
-    let view: Retained<AnyObject> = unsafe { msg_send![class!(NSVisualEffectView), new] };
-    // SAFETY: an NSVisualEffectView takes NSInteger modes.
-    let _: () = unsafe { msg_send![&*view, setBlendingMode: WITHIN] };
-    // SAFETY: as above.
-    let _: () = unsafe { msg_send![&*view, setState: ACTIVE] };
-    // SAFETY: as above.
-    let _: () = unsafe { msg_send![&*view, setMaterial: material] };
-    view
-}
+use super::frame::Frame;
+use super::strip::Under;
 
 /// Put `view` just below the strip, among its siblings: over the pages, under the strip's page.
 pub(super) fn below(view: &AnyObject, strip: &WebView) -> Option<()> {
@@ -80,43 +68,44 @@ pub(super) fn stack(views: &[&WebView]) -> bool {
     true
 }
 
-/// The glass under the strip's open list.
-pub(super) struct Pane(Retained<AnyObject>);
+/// The window's glass under what the strip lifts over the pages.
+pub(super) struct Pane {
+    /// Rounded and clipping, so the layers inside take the surface's corners.
+    holder: Retained<AnyObject>,
+    ground: super::frame::native::Glass,
+}
 
 impl Pane {
     /// A pane under `strip`, hidden.
     pub(super) fn under(strip: &WebView) -> Option<Self> {
-        /// NSVisualEffectMaterialMenu, and a menu's corners.
-        const MENU: isize = 5;
-        const ROUND: f64 = 10.0;
         // A material, not an NSGlassEffectView: that one's own layout holds the window's size
         // where it is, and the window could no longer be made smaller.
-        let pane = {
-            let pane = material(MENU);
-            // SAFETY: an NSView takes a BOOL: drawn into a layer, which rounds its corners.
-            let _: () = unsafe { msg_send![&*pane, setWantsLayer: Bool::YES] };
-            // SAFETY: a view that wants a layer answers it.
-            let layer: Option<Retained<AnyObject>> = unsafe { msg_send![&*pane, layer] };
-            if let Some(layer) = layer {
-                // SAFETY: a CALayer takes a CGFloat radius.
-                let _: () = unsafe { msg_send![&*layer, setCornerRadius: ROUND] };
-                // SAFETY: a CALayer takes a BOOL.
-                let _: () = unsafe { msg_send![&*layer, setMasksToBounds: Bool::YES] };
-            }
-            pane
-        };
+        // SAFETY: `new` on NSView answers a retained view, laid out by its owner.
+        let holder: Retained<AnyObject> = unsafe { msg_send![class!(NSView), new] };
+        // SAFETY: an NSView takes a BOOL: drawn into a layer, which rounds and clips its corners.
+        let _: () = unsafe { msg_send![&*holder, setWantsLayer: Bool::YES] };
+        if let Some(layer) = layer(&holder) {
+            // SAFETY: a CALayer takes a BOOL.
+            let _: () = unsafe { msg_send![&*layer, setMasksToBounds: Bool::YES] };
+        }
+        let ground = super::frame::native::Glass::inside(&holder);
         // SAFETY: an NSView takes a BOOL.
-        let _: () = unsafe { msg_send![&*pane, setHidden: Bool::YES] };
-        below(&pane, strip)?;
-        Some(Self(pane))
+        let _: () = unsafe { msg_send![&*holder, setHidden: Bool::YES] };
+        below(&holder, strip)?;
+        Some(Self { holder, ground })
     }
 
-    /// The pane at `rect` of the strip (its points, from its top left), just under it; hidden
-    /// for none.
-    pub(super) fn place(&self, strip: &WebView, rect: Option<(u32, u32, u32, u32)>) {
-        let Some((x, y, width, height)) = rect else {
+    /// The pane under `under` of the strip (its points, from its top left), just under it and
+    /// tinted as `window`'s glass is now (`Frame::tint_now`); hidden for none.
+    pub(super) fn place(&self, strip: &WebView, under: Option<Under>, window: &Frame) {
+        let Some(Under {
+            rect: (x, y, width, height),
+            radius,
+            bottom,
+        }) = under
+        else {
             // SAFETY: an NSView takes a BOOL.
-            let _: () = unsafe { msg_send![&*self.0, setHidden: Bool::YES] };
+            let _: () = unsafe { msg_send![&*self.holder, setHidden: Bool::YES] };
             return;
         };
         let view = strip.webview();
@@ -129,7 +118,7 @@ impl Pane {
         let bounds: CGRect = unsafe { msg_send![&*parent, bounds] };
         // SAFETY: as above.
         let flipped: Bool = unsafe { msg_send![&*parent, isFlipped] };
-        let (y, height) = (f64::from(y), f64::from(height));
+        let (y, height, width) = (f64::from(y), f64::from(height), f64::from(width));
         let frame = CGRect {
             origin: CGPoint {
                 x: f64::from(x),
@@ -139,16 +128,37 @@ impl Pane {
                     bounds.size.height - y - height
                 },
             },
-            size: CGSize {
-                width: f64::from(width),
-                height,
-            },
+            size: CGSize { width, height },
         };
         // SAFETY: an NSView takes a frame.
-        let _: () = unsafe { msg_send![&*self.0, setFrame: frame] };
+        let _: () = unsafe { msg_send![&*self.holder, setFrame: frame] };
+        self.ground.fit(width, height);
+        self.ground.tint(window.tint_now());
+        if let Some(layer) = layer(&self.holder) {
+            // SAFETY: a CALayer takes a CGFloat radius, and a CACornerMask (an NSUInteger) of
+            // the corners it rounds.
+            let _: () = unsafe { msg_send![&*layer, setCornerRadius: f64::from(radius)] };
+            // SAFETY: as above.
+            let _: () = unsafe { msg_send![&*layer, setMaskedCorners: corners(bottom)] };
+        }
         // Over a page built since: just under the strip again.
-        let _ = below(&self.0, strip);
+        let _ = below(&self.holder, strip);
         // SAFETY: an NSView takes a BOOL.
-        let _: () = unsafe { msg_send![&*self.0, setHidden: Bool::NO] };
+        let _: () = unsafe { msg_send![&*self.holder, setHidden: Bool::NO] };
     }
+}
+
+/// The corners a pane rounds (CACornerMask): all four, or the two at its bottom only. A view's
+/// layer is not flipped, so its bottom is the side of the least y.
+const fn corners(bottom: bool) -> usize {
+    /// kCALayerMinXMinYCorner and kCALayerMaxXMinYCorner; the top two are 4 and 8.
+    const BOTTOM: usize = 1 | 2;
+    const ALL: usize = 1 | 2 | 4 | 8;
+    if bottom { BOTTOM } else { ALL }
+}
+
+/// A view's layer, once it wants one.
+fn layer(view: &AnyObject) -> Option<Retained<AnyObject>> {
+    // SAFETY: a view that wants a layer answers it, or nil.
+    unsafe { msg_send![view, layer] }
 }

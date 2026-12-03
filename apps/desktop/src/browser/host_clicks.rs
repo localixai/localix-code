@@ -131,9 +131,9 @@ impl On<'_> {
             Some(Click::Key(keyed)) => return self.keyed(keyed),
             Some(Click::Agent(id)) => return self.start_agent(id),
             // The strip says it on its own refreshes: answered without one.
-            Some(Click::Glass(rect)) => {
+            Some(Click::Glass(under)) => {
                 if let Some(open) = self.deck.as_ref() {
-                    open.glass(rect);
+                    open.glass(under);
                 }
                 return;
             }
