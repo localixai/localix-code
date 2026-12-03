@@ -12,9 +12,7 @@
 </p>
 
 <p align="center">
-  A work session for each task, across all your projects: a chat with Claude Code, Codex or any<br>
-  ACP agent, beside its terminals, files, pages and board. A native app for macOS and Linux,<br>
-  and the same chat in VS Code, Cursor and Windsurf.
+  Claude Code, Codex or any ACP agent, a task per session. macOS, Linux and VS Code.
 </p>
 
 <p align="center">
@@ -35,11 +33,13 @@
 </p>
 
 <p align="center">
-  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer">
+  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
+  <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
 </p>
 
 <p align="center">
-  <img src="assets/vscode-chat-dark.png" width="860" alt="The same chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices">
+  <img src="assets/vscode-chat-dark.png" width="860" alt="The same chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices"><br>
+  <sub>The extension in VS Code: a new chat, attachments, an answer with its changes, a question</sub>
 </p>
 
 ## What it is
@@ -106,7 +106,8 @@ references), sends a selection or a failed test to the chat in one click, and wr
 messages from the staged changes.
 
 <p align="center">
-  <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's edit, and the Localix Code chat in the Secondary Side Bar after the agent edited two files and ran the tests">
+  <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's edit, and the Localix Code chat in the Secondary Side Bar after the agent edited two files and ran the tests"><br>
+  <sub>VS Code with the chat in the Secondary Side Bar</sub>
 </p>
 
 It is not in the marketplaces yet. Take `code-<version>.vsix` from the newest
