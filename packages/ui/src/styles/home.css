@@ -13,9 +13,9 @@
   align-items: center;
   gap: var(--lx-space-3) var(--lx-space-4);
   padding: var(--lx-space-4);
-  border: 1px solid var(--lx-line);
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-4);
-  background: var(--lx-veil-1);
+  background: var(--lx-composer-bg);
 }
 
 .lx-new-chat-skeleton {
@@ -55,11 +55,15 @@
   gap: var(--lx-space-2);
   height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-3);
-  background: var(--lx-veil-1);
+  background: transparent;
   color: var(--lx-fg-faint);
   transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-search:hover {
+  border-color: var(--lx-composer-border-hover);
 }
 
 .lx-search:focus-within {

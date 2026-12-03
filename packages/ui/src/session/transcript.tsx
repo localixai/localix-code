@@ -15,7 +15,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
-import { toRows } from '../lib/rows.ts'
+import { lastAnswer, toRows } from '../lib/rows.ts'
 import { RUNNING } from '../lib/session-facts.ts'
 import { mainItems, ownItems } from '../lib/subagents.ts'
 import type { TurnChanges } from '../lib/turn-changes.ts'
@@ -129,6 +129,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   )
   const launches = useMemo(() => new Set(subagents.byId.keys()), [subagents.byId])
   const rows = useMemo(() => toRows(own.items, launches, own.anchors), [own, launches])
+  const answer = useMemo(() => lastAnswer(rows), [rows])
   const opened = subagents.shown ? subagents.byId.get(subagents.shown) : undefined
   const settled = useSettledIds(session)
   const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
@@ -147,7 +148,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
             {rows.map((row) => (
               <Fragment key={row.id}>
                 {placed(changes.get(row.id))}
-                <RowView row={row} fresh={!settled.has(row.id)} />
+                <RowView row={row} fresh={!settled.has(row.id)} last={row.id === answer} />
               </Fragment>
             ))}
             {placed(changes.get(END))}

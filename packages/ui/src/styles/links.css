@@ -195,7 +195,6 @@
   gap: var(--lx-space-2);
   min-height: 30px;
   padding: 0 var(--lx-space-1);
-  background: var(--lx-veil-1);
 }
 
 .lx-turn-toggle {
@@ -220,7 +219,10 @@
   color: var(--lx-fg-faint);
 }
 
+/* The head stands on the card's own ground, as the composer's does; a hairline parts it from
+   the files once they are shown. */
 .lx-turn-files {
+  border-top: 1px solid var(--lx-line-soft);
   margin: 0;
   padding: var(--lx-space-1);
   list-style: none;

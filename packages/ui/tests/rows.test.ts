@@ -4,7 +4,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { chainTools, toRows } from '../src/lib/rows.ts'
+import { chainTools, lastAnswer, toRows } from '../src/lib/rows.ts'
 import { id, text, thought, tool, user } from './support/items.ts'
 
 const shape = (items: Parameters<typeof toRows>[0]) =>
@@ -68,4 +68,15 @@ test('items keep their identity in rows', () => {
   const row = toRows([item])[0]
   const drawn: unknown = row && 'item' in row ? row.item : null
   expect(drawn).toBe(item)
+})
+
+const answerOf = (items: Parameters<typeof toRows>[0]) => lastAnswer(toRows(items))
+
+test("the last answer is the agent's last words, whatever follows them", () => {
+  // A turn's changes card or a chain of calls after the words does not take their place.
+  expect(answerOf([user('u'), text('t1'), tool('a'), text('t2'), tool('b')])).toBe(id('t2'))
+  expect(answerOf([user('u'), text('t1')])).toBe(id('t1'))
+  // Words still streaming keep no actions yet, so they are not the last answer.
+  expect(answerOf([user('u'), text('t1'), text('t2', 'more', true)])).toBe(id('t1'))
+  expect(answerOf([user('u'), tool('a')])).toBeNull()
 })

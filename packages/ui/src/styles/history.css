@@ -111,7 +111,7 @@
   border: 1px solid var(--lx-line-strong);
   border-bottom-width: 2px;
   border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-1);
+  background: transparent;
   color: var(--lx-fg-soft);
   font-family: var(--lx-font);
   font-size: var(--lx-text-xs);

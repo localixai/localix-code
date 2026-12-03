@@ -187,7 +187,7 @@
   margin-left: var(--lx-space-1);
   padding: 0 var(--lx-space-1);
   border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   font-variant-numeric: tabular-nums;
 }
 
@@ -356,7 +356,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;

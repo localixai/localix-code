@@ -135,3 +135,30 @@ export function toRows(
 export function chainTools(steps: readonly Step[]): ToolItem[] {
   return steps.flatMap((step) => ('tool' in step ? [step.tool] : []))
 }
+
+/**
+ * The row of the agent's last settled words: the answer whose actions stay in sight at the end
+ * of the transcript. A chain of calls or a turn's changes after them does not take their place.
+ */
+export function lastAnswer(rows: readonly Row[]): ItemId | null {
+  for (let at = rows.length - 1; at >= 0; at -= 1) {
+    const row = rows[at]
+    if (
+      row &&
+      'item' in row &&
+      ANSWERS[row.item.kind] &&
+      !('streaming' in row.item && row.item.streaming)
+    )
+      return row.id
+  }
+  return null
+}
+
+/** Which lone items are the agent's words, the ones an answer's actions belong to. */
+const ANSWERS: Readonly<Record<LoneItem['kind'], boolean>> = {
+  user: false,
+  text: true,
+  thought: false,
+  notice: false,
+  compaction: false,
+}

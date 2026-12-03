@@ -25,6 +25,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Fixed
 
+- The last answer keeps its Copy in sight when the turn's changes card comes after it; before,
+  the card took its place as the transcript's last row and the Copy hid.
 - The message field no longer sits on a grey fill: it stands on the panel with a thin edge, a little
   brighter when pointed at and more when typed in, as in the app. A high contrast theme still draws
   its own edges.
@@ -42,6 +44,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Changed
 
+
+- The chat's controls are framed as the composer is, with no grey fill: attachments, the
+  agent chooser, the new chat card, the history search, a question's own answer field, its
+  counter and choice numbers, key hints, keycaps and the head of the changes card.
 - The status bar says Localix Code, as the panel and the commands do (it said Localix).
 - It names itself `localix.code`, its id, to localixd and in the requests it makes to
   dl.localix.ai and GitHub (it was `localix-vscode`, the old repository's name).

@@ -48,20 +48,25 @@ function SessionCard({ row }: { readonly row: Extract<Row, { kind: 'subagent' }>
 export const RowView = memo(function RowView({
   row,
   fresh,
+  last = false,
 }: {
   readonly row: Row
   readonly fresh: boolean
+  /** The agent's last settled words (`lastAnswer`): their actions stay in sight. */
+  readonly last?: boolean
 }) {
   const View = ROWS[row.kind] as FC<{ readonly row: Row }>
   return (
-    <div className="lx-row" data-fresh={fresh ? '' : undefined}>
+    <div className="lx-row" data-fresh={fresh ? '' : undefined} data-last={last ? '' : undefined}>
       <View row={row} />
     </div>
   )
 }, sameRow)
 
-function sameRow(a: { row: Row; fresh: boolean }, b: { row: Row; fresh: boolean }): boolean {
-  if (a.fresh !== b.fresh || a.row.id !== b.row.id) return false
+type Props = { row: Row; fresh: boolean; last?: boolean }
+
+function sameRow(a: Props, b: Props): boolean {
+  if (a.fresh !== b.fresh || a.last !== b.last || a.row.id !== b.row.id) return false
   if ('item' in a.row && 'item' in b.row) return a.row.item === b.row.item
   // A chain compares its steps inside the activity line's own memo.
   return false

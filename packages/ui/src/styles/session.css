@@ -48,7 +48,7 @@
   padding: 0 var(--lx-space-2);
   border: 1px solid var(--lx-focus);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-field-bg);
+  background: var(--lx-composer-bg);
   font-weight: 600;
 }
 
@@ -186,7 +186,7 @@
 
 .lx-agent:hover .lx-agent-actions,
 .lx-agent:focus-within .lx-agent-actions,
-.lx-row:last-of-type .lx-agent-actions {
+.lx-row[data-last] .lx-agent-actions {
   opacity: 1;
 }
 
