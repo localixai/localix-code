@@ -17,3 +17,14 @@ test('the composer has no fill and the surface edges of the window', () => {
 test("the window's other fields keep their fill", () => {
   expect(tokens).toContain('--lx-field-bg: var(--ov-1);')
 })
+
+test("every code hue the shared chat reads is the window's, in light and in dark", () => {
+  const shared = readFileSync(
+    join(import.meta.dir, '../../../../../packages/ui/src/styles/tokens.css'),
+    'utf8',
+  )
+  const names = [...shared.matchAll(/(--lx-code-[a-z]+):/g)].map((m) => m[1])
+  expect(names.length).toBeGreaterThan(5)
+  for (const name of new Set(names))
+    expect(tokens).toMatch(new RegExp(`${name}: (var|light-dark)\\(`))
+})

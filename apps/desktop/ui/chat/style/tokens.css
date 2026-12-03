@@ -78,6 +78,17 @@
   --lx-added-bg: var(--add);
   --lx-removed-bg: var(--del);
   --lx-code-bg: var(--ov-1);
+  /* Code's hues, one pair for light and dark: the window has no editor theme to take them from,
+     and the ui's fallbacks are pale on a light ground. */
+  --lx-code-keyword: light-dark(#cf222e, #ff7b72);
+  --lx-code-string: light-dark(#0a3069, #a5d6ff);
+  --lx-code-number: light-dark(#0550ae, #79c0ff);
+  --lx-code-literal: light-dark(#0550ae, #79c0ff);
+  --lx-code-function: light-dark(#8250df, #d2a8ff);
+  --lx-code-type: light-dark(#953800, #ffa657);
+  --lx-code-variable: light-dark(#953800, #ffa657);
+  --lx-code-tag: light-dark(#116329, #7ee787);
+  --lx-code-comment: var(--ink-3);
 
   --lx-radius-1: var(--r-1);
   --lx-radius-2: var(--r-2);
