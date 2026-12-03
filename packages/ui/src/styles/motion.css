@@ -165,9 +165,9 @@
     transform: none;
     filter: none;
   }
-  *,
-  *::before,
-  *::after {
+  :where(.lx-app) *,
+  :where(.lx-app) *::before,
+  :where(.lx-app) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }

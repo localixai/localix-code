@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The chat's package styles only its own elements (`@localix-code/ui/styles.css`): an app that
+  embeds the chat keeps its own page's look. A host that gives the chat the whole page imports
+  `@localix-code/ui/page.css` beside it, as the VS Code extension's page and this app's do.
+
 - The rest of the window's controls lose their grey fill and take the composer's edge: the pills
   over the chat's composer, the board's new card field, its key hint and its pills, the editor's
   notice and find buttons. Settings' pop-ups are one width, so their column is straight; a

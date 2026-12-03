@@ -1,33 +1,23 @@
-/* The page: the editor's ground, face and size; one column the full height of the view. */
-*,
-*::before,
-*::after {
+/*
+ * The chat's own ground: everything here reaches the page through `.lx-app`, so a host that embeds
+ * the chat keeps its own look outside it. `:where()` keeps each reset as weak as the bare element
+ * it stands for, so the chat's own classes win over it as before. The document itself is
+ * `page.css`'s, for a host whose page is the chat.
+ */
+:where(.lx-app),
+:where(.lx-app) *,
+:where(.lx-app) *::before,
+:where(.lx-app) *::after {
   box-sizing: border-box;
 }
 
-html,
-body {
+.lx-app {
   height: 100%;
-}
-
-body {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: var(--lx-bg);
   color: var(--lx-fg);
   font-family: var(--lx-font);
   font-size: var(--lx-text-base);
   line-height: var(--lx-leading);
   -webkit-font-smoothing: antialiased;
-}
-
-#root,
-.lx-app {
-  height: 100%;
-}
-
-.lx-app {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -44,27 +34,27 @@ body {
   padding: 6px 8px 0;
 }
 
-button,
-input,
-textarea,
-select {
+:where(.lx-app) button,
+:where(.lx-app) input,
+:where(.lx-app) textarea,
+:where(.lx-app) select {
   font: inherit;
   color: inherit;
 }
 
-button {
+:where(.lx-app) button {
   cursor: pointer;
 }
 
-::selection {
+:where(.lx-app) ::selection {
   background: var(--lx-selection);
 }
 
-:focus {
+:where(.lx-app) :focus {
   outline: none;
 }
 
-:focus-visible {
+:where(.lx-app) :focus-visible {
   outline: 1px solid var(--lx-focus);
   outline-offset: 1px;
 }
@@ -106,8 +96,8 @@ button {
   font-size: var(--lx-text-sm);
 }
 
-code,
-kbd,
-pre {
+:where(.lx-app) code,
+:where(.lx-app) kbd,
+:where(.lx-app) pre {
   font-family: var(--lx-mono);
 }

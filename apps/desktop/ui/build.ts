@@ -99,7 +99,8 @@ if (!only || only === 'chat') {
 async function chatSheet() {
   const css = await inlined(require.resolve('@localix-code/ui/styles.css'), new Set())
   const own = await Promise.all(['tokens.css', 'page.css', 'pills.css'].map((sheet) => read(join(here, 'chat/style', sheet))))
-  return [css.trimEnd(), ...own].join('\n')
+  const page = await inlined(require.resolve('@localix-code/ui/page.css'), new Set())
+  return [css.trimEnd(), page.trimEnd(), ...own].join('\n')
 }
 
 async function inlined(path: string, seen: Set<string>): Promise<string> {

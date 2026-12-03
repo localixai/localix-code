@@ -12,6 +12,8 @@
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
 import '@localix-code/ui/styles.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import '@localix-code/ui/page.css'
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
 import './themes.css'

@@ -1,0 +1,39 @@
+/*
+ * The document, for a host whose whole page is the chat (the VS Code panel, Localix Code's chat
+ * window): its box model, the body's ground, face and size, and the root filling the view. A host
+ * that embeds the chat beside its own UI leaves this sheet out; `styles.css` styles only the chat.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+  font-family: var(--lx-font);
+  font-size: var(--lx-text-base);
+  line-height: var(--lx-leading);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  height: 100%;
+}
+
+/* The theme says light or dark on the body; flowdown and form controls follow it. */
+:root {
+  color-scheme: dark;
+}
+body.vscode-light {
+  color-scheme: light;
+}

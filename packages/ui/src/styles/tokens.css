@@ -214,11 +214,3 @@
 :root[data-place='editor'] {
   --lx-bg: var(--vscode-editor-background, #0b0b0b);
 }
-
-/* The theme says light or dark on the body; flowdown and form controls follow it. */
-:root {
-  color-scheme: dark;
-}
-body.vscode-light {
-  color-scheme: light;
-}
