@@ -49,6 +49,15 @@ export function refused(tx: Tx, what: string, session: SessionId | null, error: 
   effect(tx, { kind: 'notify', level: 'error', text, session })
 }
 
+/**
+ * A prompt answered "not offered": every agent takes a prompt, so what was not offered is opening
+ * the chat again, which the daemon does in a new process of an agent that ended. One that does
+ * not reopen chats never will, so the words say what to do and there is no Retry.
+ */
+const CANNOT_REOPEN = -32601
+const REOPEN_TEXT =
+  'The agent cannot open this chat again: it restarted and does not reopen chats. Start a new chat to go on.'
+
 /** The agent did not take the person's message: refused as above, the message kept for Retry. */
 export function failedPrompt(
   tx: Tx,
@@ -56,10 +65,12 @@ export function failedPrompt(
   error: CallError,
   parts: readonly PromptPart[] | null,
 ): void {
-  const text = `The prompt was not sent: ${describe(error)}`
-  log(tx, 'warn', `${text} [${error.code}]`)
+  const gone = error.code === CANNOT_REOPEN
+  const text = gone ? REOPEN_TEXT : `The prompt was not sent: ${describe(error)}`
+  log(tx, 'warn', `The prompt was not sent: ${describe(error)} [${error.code}]`)
   if (!tx.state.view.open[session])
     return effect(tx, { kind: 'notify', level: 'error', text, session })
   const id = makeId(tx, 'notice')
-  put(tx, session, { kind: 'notice', id, level: 'error', text, subagent: null, retry: parts })
+  const retry = gone ? null : parts
+  put(tx, session, { kind: 'notice', id, level: 'error', text, subagent: null, retry })
 }

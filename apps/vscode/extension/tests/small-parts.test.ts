@@ -39,7 +39,7 @@ describe('statusText', () => {
       plans: [],
     })
     expect(view.text).toBe(
-      '$(comment-discussion) Localix $(bell-dot) 1 $(sync~spin) 2 $(dashboard) 42%',
+      '$(comment-discussion) Localix Code $(bell-dot) 1 $(sync~spin) 2 $(dashboard) 42%',
     )
     expect(view.tone).toBe('warning')
     expect(view.summary).toContain('1 question waits for you')
@@ -48,7 +48,7 @@ describe('statusText', () => {
   test('a failed daemon is an error; a quiet one is plain', () => {
     expect(statusText({ phase: 'failed', ...quiet }).tone).toBe('error')
     expect(statusText({ phase: 'ready', ...quiet })).toMatchObject({
-      text: '$(comment-discussion) Localix',
+      text: '$(comment-discussion) Localix Code',
       tone: 'normal',
     })
   })

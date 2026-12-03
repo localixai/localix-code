@@ -23,11 +23,15 @@ export interface StatusText {
 
 const PHASE_TEXT: Readonly<Record<StatusView['phase'], { text: string; tip: string; tone: Tone }>> =
   {
-    starting: { text: '$(loading~spin) Localix', tip: 'Starting localixd', tone: 'normal' },
-    ready: { text: '$(comment-discussion) Localix', tip: 'localixd is running', tone: 'normal' },
-    missing: { text: '$(warning) Localix', tip: 'localixd is not installed', tone: 'warning' },
-    failed: { text: '$(error) Localix', tip: 'localixd failed', tone: 'error' },
-    stopped: { text: '$(debug-disconnect) Localix', tip: 'localixd stopped', tone: 'warning' },
+    starting: { text: '$(loading~spin) Localix Code', tip: 'Starting localixd', tone: 'normal' },
+    ready: {
+      text: '$(comment-discussion) Localix Code',
+      tip: 'localixd is running',
+      tone: 'normal',
+    },
+    missing: { text: '$(warning) Localix Code', tip: 'localixd is not installed', tone: 'warning' },
+    failed: { text: '$(error) Localix Code', tip: 'localixd failed', tone: 'error' },
+    stopped: { text: '$(debug-disconnect) Localix Code', tip: 'localixd stopped', tone: 'warning' },
   }
 
 function plural(count: number, one: string, many: string): string {

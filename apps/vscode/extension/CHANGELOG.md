@@ -10,12 +10,16 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 - A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
   makes every row of the conversation be checked again (the work a word costs stays flat, a
   quarter less in all over forty answers).
+- A chat whose agent restarted and cannot open it again says so and to start a new chat, instead
+  of "Not offered: session/resume is not offered" on every message sent, each with a Retry that
+  could only fail again.
 - A message is sent, and a new chat started, in an editor that loads the page without the
   browser's `crypto.randomUUID` (a page that is not a secure context): the prompt's key is made
   from random bytes there.
 
 ### Changed
 
+- The status bar says Localix Code, as the panel and the commands do (it said Localix).
 - It names itself `localix.code`, its id, to localixd and in the requests it makes to
   dl.localix.ai and GitHub (it was `localix-vscode`, the old repository's name).
 - Its source moved into the Localix Code repository

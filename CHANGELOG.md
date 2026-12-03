@@ -15,6 +15,9 @@
 - A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
   makes the whole conversation be checked again, so the work each word costs stays the same
   however long the chat grows (a quarter less in all over forty answers).
+- A chat whose agent restarted and cannot open it again says so and to start a new chat, instead
+  of "Not offered: session/resume is not offered" on every message sent, each with a Retry that
+  could only fail again.
 
 ## 0.5.0
 

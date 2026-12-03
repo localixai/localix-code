@@ -219,6 +219,19 @@ describe('a failed reply', () => {
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: text('list the files') })
   })
 
+  test('a chat its agent cannot open again says so and offers no Retry', () => {
+    // The agent's process ended and the one started in its place does not reopen chats: the
+    // daemon's call to reopen it is answered "not offered", and sending again would only fail.
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32601, 'session/resume is not offered')
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: null })
+    expect(last && 'text' in last ? last.text : '').toBe(
+      'The agent cannot open this chat again: it restarted and does not reopen chats. Start a new chat to go on.',
+    )
+  })
+
   test('Retry sends that message again under a new key, once', () => {
     const driver = opened()
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
