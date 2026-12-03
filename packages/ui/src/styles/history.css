@@ -16,6 +16,12 @@
   animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
+/* The draft while the daemon starts: its one line in the middle, as every empty place. */
+.lx-draft-waiting {
+  align-items: center;
+  justify-content: center;
+}
+
 .lx-empty-draft {
   display: flex;
   flex-direction: column;
@@ -123,6 +129,14 @@
   position: relative;
 }
 
+/* What the history covers is put away while it is open: on a window of glass the page has no
+   ground of its own, so the chat would show through the panel; and what is under it must take
+   no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
+   stay, as they open and close it. */
+.lx-app:has(> .lx-history) > :not(.lx-history, .lx-corner) {
+  visibility: hidden;
+}
+
 .lx-history {
   position: absolute;
   inset: 0;
@@ -139,6 +153,16 @@
 
 .lx-history-list .lx-sessions {
   margin-top: 0;
+}
+
+/* A panel with nothing to show: its one quiet line in the middle, as every empty place. */
+.lx-history-list:has(> .lx-panel-empty) {
+  display: flex;
+}
+
+.lx-panel-empty {
+  margin: auto;
+  text-align: center;
 }
 
 /* ─── Agents' marks, light like the editor's icons ─── */

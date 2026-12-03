@@ -104,9 +104,17 @@ interface NotesProps {
 function ListNotes({ query, empty, partial, start, showAll }: NotesProps) {
   return (
     <>
-      {query ? <p className="lx-quiet lx-list-note">No chats match “{query}”.</p> : null}
+      {query ? (
+        <p className="lx-quiet lx-list-note" data-empty="">
+          No chats match “{query}”.
+        </p>
+      ) : null}
       {empty === 'workspace' ? <EmptyWorkspace start={start} showAll={showAll} /> : null}
-      {empty === 'all' ? <p className="lx-quiet lx-list-note">No chats yet.</p> : null}
+      {empty === 'all' ? (
+        <p className="lx-quiet lx-list-note" data-empty="">
+          No chats yet.
+        </p>
+      ) : null}
       {partial ? (
         <p className="lx-quiet lx-list-note">
           <ShimmerText>Loading more chats</ShimmerText>

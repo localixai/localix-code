@@ -235,21 +235,11 @@
   min-width: 0;
 }
 
-/* ─── Plan usage atop the history ─── */
+/* ─── Plan usage, the usage panel's body ─── */
 .lx-quota-usage {
   display: flex;
   flex-direction: column;
   gap: var(--lx-space-3);
-  margin-bottom: var(--lx-space-5);
-  padding-bottom: var(--lx-space-4);
-  border-bottom: 1px solid var(--lx-line-soft);
-}
-
-.lx-quota-usage-title {
-  margin: 0;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-weight: 500;
 }
 
 .lx-quota-narrow {

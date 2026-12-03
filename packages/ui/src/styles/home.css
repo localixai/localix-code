@@ -42,7 +42,7 @@
 }
 
 .lx-starting {
-  margin: var(--lx-space-5) 0 var(--lx-space-2);
+  margin: 0;
 }
 
 .lx-sessions {
@@ -285,8 +285,15 @@
   margin: var(--lx-space-4) auto 0;
 }
 
+/* What the list says when it has nothing, or more on its way: one quiet line, centred like every
+   empty place. */
 .lx-list-note {
   padding: var(--lx-space-4) var(--lx-space-2);
+  text-align: center;
+}
+
+.lx-list-note[data-empty] {
+  padding-block: var(--lx-space-7);
 }
 
 .lx-empty-list {

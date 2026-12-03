@@ -121,6 +121,11 @@
   font-size: var(--lx-text-sm);
 }
 
+.lx-older[data-alone] {
+  /* Nothing to read yet: the line stands in the middle of the chat, as every empty place does. */
+  margin: auto 0;
+}
+
 .lx-empty-chat {
   margin: auto;
   color: var(--lx-fg-faint);

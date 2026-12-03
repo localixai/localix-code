@@ -1,9 +1,9 @@
 /**
- * The chat history: the view's History action (the host's `show`) or the new chat's start page
- * opens the session list as a panel over the screen (plan usage of every harness on top, then
- * search, this workspace or every folder, grouped by day), and picking a chat routes to it.
- * Escape, the back button or a pick closes it. The page opens on a new chat; the history is
- * where earlier ones are found.
+ * The panels over the screen. The chat history: the view's History action (the host's `show`) or
+ * the new chat's start page opens the session list (search, this workspace or every folder,
+ * grouped by day), and picking a chat routes to it. The usage: a press on the composer's usage
+ * ring opens every harness's plan usage. Escape, the back button or a pick closes either. The
+ * page opens on a new chat; the history is where earlier ones are found.
  */
 import type { SessionRow, ViewState } from '@localix-code/contracts'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
@@ -16,10 +16,12 @@ import { denies } from '../lib/session-facts.ts'
 import { PlanUsageBlock } from './plan-usage.tsx'
 import { SessionList } from './session-list.tsx'
 
+/** Which panel is over the screen. */
+type Shown = 'chats' | 'usage'
+
 interface History {
-  readonly open: boolean
   readonly toggle: () => void
-  readonly close: () => void
+  readonly showUsage: () => void
 }
 
 const HistoryContext = createContext<History | null>(null)
@@ -35,7 +37,26 @@ export function useHistoryToggle(): () => void {
   return useHistory().toggle
 }
 
-function Panel({ state, close }: { readonly state: ViewState; readonly close: () => void }) {
+/** Opens the usage panel; none where no panels are drawn (a part drawn alone). */
+export function useShowUsage(): (() => void) | null {
+  return useContext(HistoryContext)?.showUsage ?? null
+}
+
+/** Every harness's plan usage, or the one quiet line of an empty place. */
+function Usage({ state }: { readonly state: ViewState }) {
+  if (state.limits.length === 0) {
+    return <p className="lx-quiet lx-panel-empty">No agent reports plan usage.</p>
+  }
+  return <PlanUsageBlock limits={state.limits} harnesses={state.connection.harnesses} />
+}
+
+interface PanelProps {
+  readonly shown: Shown
+  readonly state: ViewState
+  readonly close: () => void
+}
+
+function Panel({ shown, state, close }: PanelProps) {
   const host = useHost()
   const still = useReducedMotion() ?? false
   const box = useRef<HTMLDivElement>(null)
@@ -67,7 +88,7 @@ function Panel({ state, close }: { readonly state: ViewState; readonly close: ()
       ref={box}
       className="lx-history"
       role="dialog"
-      aria-label="Chat history"
+      aria-label={shown === 'chats' ? 'Chat history' : 'Usage'}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       initial={{ opacity: 0, x: still ? 0 : 12 }}
@@ -75,19 +96,25 @@ function Panel({ state, close }: { readonly state: ViewState; readonly close: ()
       exit={{ opacity: 0, x: still ? 0 : 8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
     >
       <header className="lx-header">
-        <IconButton icon="back" label="Close history" onClick={close} />
-        <h1 className="lx-title lx-history-title">Chats</h1>
+        <IconButton
+          icon="back"
+          label={shown === 'chats' ? 'Close history' : 'Close usage'}
+          onClick={close}
+        />
+        <h1 className="lx-title lx-history-title">{shown === 'chats' ? 'Chats' : 'Usage'}</h1>
       </header>
       <div className="lx-home lx-history-list">
-        <PlanUsageBlock limits={state.limits} harnesses={state.connection.harnesses} />
-        <SessionList
-          rows={state.sessions}
-          listing={state.listing}
-          harnesses={state.connection.harnesses}
-          folders={folders}
-          open={open}
-          start={start}
-        />
+        {shown === 'usage' ? <Usage state={state} /> : null}
+        {shown === 'chats' ? (
+          <SessionList
+            rows={state.sessions}
+            listing={state.listing}
+            harnesses={state.connection.harnesses}
+            folders={folders}
+            open={open}
+            start={start}
+          />
+        ) : null}
       </div>
     </motion.div>
   )
@@ -99,16 +126,22 @@ export function HistoryProvider(props: {
   readonly children: ReactNode
 }) {
   const host = useHost()
-  const [open, setOpen] = useState(false)
-  const close = useCallback(() => setOpen(false), [])
-  const toggle = useCallback(() => setOpen((value) => !value), [])
+  const [shown, setShown] = useState<Shown | null>(null)
+  const close = useCallback(() => setShown(null), [])
+  const toggle = useCallback(() => setShown((now) => (now === 'chats' ? null : 'chats')), [])
+  const showUsage = useCallback(() => setShown('usage'), [])
   // The view's own History action (VS Code's title bar) asks for it by `show`.
-  useEffect(() => host.listen((signal) => ('screen' in signal ? setOpen(true) : undefined)), [host])
-  const value = useMemo(() => ({ open, toggle, close }), [open, toggle, close])
+  useEffect(
+    () => host.listen((signal) => ('screen' in signal ? setShown('chats') : undefined)),
+    [host],
+  )
+  const value = useMemo(() => ({ toggle, showUsage }), [toggle, showUsage])
   return (
     <HistoryContext.Provider value={value}>
       {props.children}
-      <AnimatePresence>{open ? <Panel state={props.state} close={close} /> : null}</AnimatePresence>
+      <AnimatePresence>
+        {shown ? <Panel key={shown} shown={shown} state={props.state} close={close} /> : null}
+      </AnimatePresence>
     </HistoryContext.Provider>
   )
 }

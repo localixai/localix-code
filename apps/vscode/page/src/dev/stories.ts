@@ -73,6 +73,15 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
       beats: [],
     }
   },
+  // The chat list, as the History action opens it: full, with nothing in this workspace, and a
+  // search that finds nothing.
+  chats: (now) => ({ ...story('list', now), screen: 'history' }),
+  'chats-empty': (now) => ({ ...story('list-empty', now), screen: 'history' }),
+  'chats-no-match': (now) => ({
+    ...story('list', now),
+    screen: 'history',
+    keys: ['wait', '=zzzz'],
+  }),
   starting: () => ({ state: EMPTY_STATE, route: { kind: 'home' }, beats: [] }),
   missing: () => ({
     state: { ...EMPTY_STATE, connection: { ...EMPTY_STATE.connection, phase: 'missing' } },

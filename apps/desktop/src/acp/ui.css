@@ -3227,7 +3227,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-starting {
-  margin: var(--lx-space-5) 0 var(--lx-space-2);
+  margin: 0;
 }
 
 .lx-sessions {
@@ -3470,8 +3470,15 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   margin: var(--lx-space-4) auto 0;
 }
 
+/* What the list says when it has nothing, or more on its way: one quiet line, centred like every
+   empty place. */
 .lx-list-note {
   padding: var(--lx-space-4) var(--lx-space-2);
+  text-align: center;
+}
+
+.lx-list-note[data-empty] {
+  padding-block: var(--lx-space-7);
 }
 
 .lx-empty-list {
@@ -3675,6 +3682,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   min-height: 24px;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
+}
+
+.lx-older[data-alone] {
+  /* Nothing to read yet: the line stands in the middle of the chat, as every empty place does. */
+  margin: auto 0;
 }
 
 .lx-empty-chat {
@@ -6464,6 +6476,12 @@ button.lx-setting:hover {
   animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
+/* The draft while the daemon starts: its one line in the middle, as every empty place. */
+.lx-draft-waiting {
+  align-items: center;
+  justify-content: center;
+}
+
 .lx-empty-draft {
   display: flex;
   flex-direction: column;
@@ -6571,6 +6589,14 @@ button.lx-setting:hover {
   position: relative;
 }
 
+/* What the history covers is put away while it is open: on a window of glass the page has no
+   ground of its own, so the chat would show through the panel; and what is under it must take
+   no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
+   stay, as they open and close it. */
+.lx-app:has(> .lx-history) > :not(.lx-history, .lx-corner) {
+  visibility: hidden;
+}
+
 .lx-history {
   position: absolute;
   inset: 0;
@@ -6587,6 +6613,16 @@ button.lx-setting:hover {
 
 .lx-history-list .lx-sessions {
   margin-top: 0;
+}
+
+/* A panel with nothing to show: its one quiet line in the middle, as every empty place. */
+.lx-history-list:has(> .lx-panel-empty) {
+  display: flex;
+}
+
+.lx-panel-empty {
+  margin: auto;
+  text-align: center;
 }
 
 /* ─── Agents' marks, light like the editor's icons ─── */
@@ -6952,21 +6988,11 @@ img.lx-file-icon {
   min-width: 0;
 }
 
-/* ─── Plan usage atop the history ─── */
+/* ─── Plan usage, the usage panel's body ─── */
 .lx-quota-usage {
   display: flex;
   flex-direction: column;
   gap: var(--lx-space-3);
-  margin-bottom: var(--lx-space-5);
-  padding-bottom: var(--lx-space-4);
-  border-bottom: 1px solid var(--lx-line-soft);
-}
-
-.lx-quota-usage-title {
-  margin: 0;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-weight: 500;
 }
 
 .lx-quota-narrow {
@@ -7289,6 +7315,12 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
 }
 
 /* ─── The layer of one subagent's steps ─── */
+/* The chat under a subagent's layer or a step list is put away while either is open, as under the
+   history (history.css): on glass it would show through, and it must take no pointer. */
+.lx-transcript:has(> .lx-subagent-layer, > .lx-activity) > .lx-scroller {
+  visibility: hidden;
+}
+
 .lx-subagent-layer {
   position: absolute;
   inset: 0;

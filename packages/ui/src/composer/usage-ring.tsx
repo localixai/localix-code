@@ -2,15 +2,17 @@
  * The session's usage by the send button: a 14px ring that fills with the context in use (or,
  * when the agent gives no context figure, with the fullest plan window, drawn with a dashed
  * track so it reads as the plan), in the warning tone from 75 % and the error tone from 90 %.
- * A card opens on hover or focus and stays on a click: `69% context used` over `176K / 256K
- * tokens`, then the last turn, this chat and the harness's plan windows, and `Compact now` when
- * the agent offers that command. Escape or a press outside closes it.
+ * A card opens on hover or focus: `69% context used` over `176K / 256K tokens`, then the last
+ * turn, this chat and the harness's plan windows, and `Compact now` when the agent offers that
+ * command. A press opens the usage panel, every harness's plan usage over the screen; drawn alone
+ * (no panels), a press keeps the card open instead. Escape or a press outside closes the card.
  */
 import type { PlanUsage, UsageView } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
 import { useCallback, useRef, useState } from 'react'
 
 import { Popover } from '../controls/popover.tsx'
+import { useShowUsage } from '../home/history.tsx'
 import { useHost } from '../host.tsx'
 import { contextShare } from '../lib/session-facts.ts'
 import { ringLevel, worstWindow } from '../lib/usage.ts'
@@ -90,6 +92,7 @@ export interface UsageRingProps {
 export function UsageRing({ usage, limits, compact = null }: UsageRingProps) {
   const card = useCardOpen()
   const host = useHost()
+  const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const plan = limits[0] ?? null
   const { share, worst, shown, label } = ringFace(usage, plan)
@@ -109,7 +112,11 @@ export function UsageRing({ usage, limits, compact = null }: UsageRingProps) {
         aria-expanded={card.open}
         aria-haspopup="dialog"
         data-level={shown === null ? undefined : ringLevel(shown)}
-        onClick={card.toggle}
+        onClick={() => {
+          if (!showUsage) return card.toggle()
+          card.close()
+          showUsage()
+        }}
         onFocus={(event) => (event.target.matches(':focus-visible') ? card.enter() : undefined)}
         onBlur={card.leave}
       >

@@ -20,7 +20,6 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Slot } from '../composer/composer-handle.tsx'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
-import { SkeletonBar } from '../controls/skeleton.tsx'
 import { Dock } from '../dock/dock.tsx'
 import type { Draft, UiHost } from '../host.tsx'
 import { HostProvider, useHost } from '../host.tsx'
@@ -104,8 +103,7 @@ function Starting() {
     )
   }
   return (
-    <div className="lx-draft-body" aria-busy="true">
-      <SkeletonBar width="70%" height={12} />
+    <div className="lx-draft-body lx-draft-waiting" aria-busy="true">
       <p className="lx-quiet lx-starting" role="status">
         <ShimmerText>Starting localixd</ShimmerText>
       </p>

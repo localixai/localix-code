@@ -1,5 +1,5 @@
 /**
- * Plan usage at the top of the history: every harness whose plan localixd reads, its windows as
+ * Plan usage, the usage panel's body: every harness whose plan localixd reads, its windows as
  * cards (one line of label and share per harness when the panel is narrow), and those that report
  * none folded into one dim line at the end. Nothing at all when no harness reports.
  */
@@ -21,7 +21,6 @@ export function PlanUsageBlock(props: {
   const silent = silentText(props.limits.filter((usage) => !reports(usage)).map(name))
   return (
     <section className="lx-quota-usage" aria-label="Plan usage">
-      <h2 className="lx-quota-usage-title">Plan usage</h2>
       {shown.map((usage) => (
         <div key={usage.harness} className="lx-quota-usage-item">
           <div className="lx-quota-wide">

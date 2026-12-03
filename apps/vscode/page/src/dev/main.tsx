@@ -95,13 +95,12 @@ if (query.get('probe') === 'picker') {
   setTimeout(() => probePicker(Number(query.get('stop') ?? 99)), 900)
 }
 // The view's History action, as the host sends it.
-if (query.get('show') === 'history') {
-  setTimeout(() => store.receive({ type: 'show', screen: 'history' }), 600)
-}
+const screen = query.get('show') === 'history' ? 'history' : chosen.screen
+if (screen) setTimeout(() => store.receive({ type: 'show', screen }), 600)
 const drag = query.get('drag')
 if (drag) setTimeout(() => dragDev(drag === 'drop'), 900)
-const keys = query.get('keys')
-if (keys) setTimeout(() => pressKeys(keys.split(',')), 900)
+const keys = query.get('keys')?.split(',') ?? chosen.keys
+if (keys) setTimeout(() => pressKeys(keys), 900)
 
 // `open=<label>` presses the control whose name starts with it, to see a menu open;
 // `menu=<label>` right-presses it instead (the model's recent models).

@@ -178,4 +178,8 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
         text('a2', 'Renamed all seven views.'),
       ]),
     ),
+  // A chat opened from the list whose earlier messages are still being read: the line alone.
+  'history-loading': (now) => story(now, session('s1', [], { history: 'loading' })),
+  'history-more': (now) => story(now, session('s1', [], { history: 'more' })),
+  'chat-new': (now) => story(now, session('s1', [], { history: 'complete' })),
 }

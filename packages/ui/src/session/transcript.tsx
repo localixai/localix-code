@@ -10,7 +10,7 @@
  * Activity panel over it (`activity/`). Only the session's own items are here; an opened
  * subagent's take the chat's place (`subagents/`).
  */
-import type { ItemId, SessionView } from '@localix-code/contracts'
+import type { HistoryState, ItemId, OpenState, SessionView } from '@localix-code/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
@@ -63,7 +63,26 @@ function placed(changes: TurnChanges | undefined) {
   ) : null
 }
 
-function Older({ session }: { readonly session: SessionView }) {
+/**
+ * What a chat with `rows` shown says around them: the earlier messages alone in the middle while
+ * nothing else is there to read (`alone`), and the invitation to ask in a chat with all its
+ * history, nothing said and no turn under way (`ask`).
+ */
+export function emptyFace(
+  rows: number,
+  history: HistoryState,
+  open: OpenState,
+  running: boolean,
+): { readonly alone: boolean; readonly ask: boolean } {
+  const none = rows === 0
+  return {
+    alone: none && history !== 'complete',
+    ask: none && history === 'complete' && open === 'live' && !running,
+  }
+}
+
+function Older(props: { readonly session: SessionView; readonly alone: boolean }) {
+  const { session, alone } = props
   const scope = useSessionScope()
   const sentinel = useRef<HTMLDivElement>(null)
   const more = session.history === 'more'
@@ -80,7 +99,7 @@ function Older({ session }: { readonly session: SessionView }) {
   }, [more, scope])
   if (session.history === 'complete') return null
   return (
-    <div ref={sentinel} className="lx-older">
+    <div ref={sentinel} className="lx-older" data-alone={alone ? '' : undefined}>
       {more ? (
         <button
           type="button"
@@ -135,7 +154,7 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
-  const empty = rows.length === 0 && session.open === 'live' && !running
+  const face = emptyFace(rows.length, session.history, session.open, running)
   const activity = useActivityHost()
   const shown = activity.shown ? rows.find((row) => row.id === activity.shown) : undefined
   return (
@@ -143,8 +162,8 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
       <div className="lx-transcript">
         <div ref={scroller} className="lx-scroller" onScroll={follow.onScroll}>
           <div ref={content} className="lx-log" aria-busy={running}>
-            <Older session={session} />
-            {empty ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
+            <Older session={session} alone={face.alone} />
+            {face.ask ? <p className="lx-empty-chat">Ask anything to start.</p> : null}
             {rows.map((row) => (
               <Fragment key={row.id}>
                 {placed(changes.get(row.id))}

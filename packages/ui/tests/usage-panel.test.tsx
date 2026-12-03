@@ -1,0 +1,101 @@
+/**
+ * The usage ring's press opens the usage panel over the screen (its hover keeps the card), and the
+ * chat history holds the chats alone: plan usage is the usage panel's.
+ */
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import type { UsageView } from '@localix-code/contracts'
+import { EMPTY_STATE } from '@localix-code/view'
+
+import { UsageRing } from '../src/composer/usage-ring.tsx'
+import { HistoryProvider, useHistoryToggle } from '../src/home/history.tsx'
+import { HostProvider } from '../src/host.tsx'
+import type { UiHost } from '../src/host.tsx'
+
+const page = new Window()
+
+beforeAll(() => {
+  Object.assign(globalThis, {
+    window: page,
+    document: page.document,
+    // What the panels' motion reads of a page.
+    HTMLElement: page.HTMLElement,
+    SVGElement: page.SVGElement,
+    Element: page.Element,
+    Node: page.Node,
+    getComputedStyle: page.getComputedStyle.bind(page),
+    requestAnimationFrame: page.requestAnimationFrame.bind(page),
+    cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+})
+afterAll(async () => {
+  await page.happyDOM.close()
+})
+
+/** A host every member of which is a function doing nothing, however deep it is reached. */
+const idle = (): unknown =>
+  new Proxy(() => undefined, { get: () => idle(), apply: () => undefined })
+
+const usage: UsageView = {
+  contextUsed: 69_000,
+  contextSize: 100_000,
+  cost: null,
+  lastTurn: null,
+  seen: null,
+}
+
+function ChatsButton() {
+  const toggle = useHistoryToggle()
+  return (
+    <button type="button" className="chats" onClick={toggle}>
+      Chats
+    </button>
+  )
+}
+
+async function drawn() {
+  const element = page.document.createElement('div')
+  page.document.body.appendChild(element)
+  const root = createRoot(element as unknown as Element)
+  await act(async () => {
+    root.render(
+      <HostProvider value={idle() as UiHost}>
+        <HistoryProvider state={EMPTY_STATE}>
+          <ChatsButton />
+          <UsageRing usage={usage} limits={[]} />
+        </HistoryProvider>
+      </HostProvider>,
+    )
+  })
+  return { element, root }
+}
+
+/** Presses the button `selector` names inside `element`, as a person's click would. */
+const press = (element: { querySelector: (selector: string) => unknown }, selector: string) =>
+  (element.querySelector(selector) as HTMLButtonElement | null)?.click()
+
+const dialog = (name: string) =>
+  page.document.querySelector(`[role="dialog"][aria-label="${name}"]`)
+
+test('a press on the ring opens the usage panel', async () => {
+  const { element, root } = await drawn()
+  await act(async () => press(element, '.lx-usage-button'))
+  expect(dialog('Usage')).not.toBeNull()
+  expect(dialog('Chat history')).toBeNull()
+  await act(async () => root.unmount())
+  element.remove()
+})
+
+test('the chat history no longer shows plan usage', async () => {
+  const { element, root } = await drawn()
+  await act(async () => press(element, '.chats'))
+  const history = dialog('Chat history')
+  expect(history).not.toBeNull()
+  expect(history?.textContent ?? '').not.toContain('Plan usage')
+  await act(async () => root.unmount())
+  element.remove()
+})

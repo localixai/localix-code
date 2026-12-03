@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Every empty or waiting place in the chat stands in the middle: "Loading earlier messages" in a
+  chat whose history is still being read (no longer at the top, and no longer beside "Ask anything
+  to start"), "Starting localixd", and the chat list's "No chats yet" and "No chats match".
+- A press on the usage ring by the send button opens Usage: every agent's plan usage over the
+  chat; pointing at the ring still shows its card. The chat history holds the chats alone.
+- The chat no longer shows through the chat history, a subagent's view or a step list on a window
+  of glass: what they cover is put away while they are open.
+
 ## 0.6.0
 
 - A turn the agent could not finish says why in the chat, in the agent's own words (not signed
