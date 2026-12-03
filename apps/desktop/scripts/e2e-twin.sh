@@ -38,6 +38,10 @@ if ! twin sh "$name" -- true >/dev/null 2>&1; then
   exit 2
 fi
 twin sh "$name" -- 'twin guest display --set 1512x982' >/dev/null
+# macOS's "what's new" tip comes as a notification on a fresh system and would sit in a picture:
+# its service is kept from running again (the one already shown is answered once by hand).
+# shellcheck disable=SC2016 # $(id -u) is the twin's user, expanded in the twin.
+twin sh "$name" -- 'launchctl disable gui/$(id -u)/com.apple.tipsd; launchctl bootout gui/$(id -u)/com.apple.tipsd 2>/dev/null; true' >/dev/null
 
 # The tree as e2e.sh reads it: the script, the demo project, and assets/ for --update.
 guest=/Users/twin/llxcode

@@ -399,9 +399,10 @@ scenes() {
   has "the chat's agent edits the file" "$(cat "$demo/src/cart.ts")" "CODES"
   has "the chat's agent edits the test" "$(cat "$demo/src/cart.test.ts")" "SAVE10 takes 10% off"
   # The README's picture: the project's files on the left, the file the agent edited in the
-  # centre, its chat on the right with the turn done. The Store an earlier scene left in sight
-  # goes first.
-  for tab in $(call '{"action":"list"}' | grep -oE '(^|[[:space:]])p[0-9]+ \(store\)' | grep -oE 'p[0-9]+'); do
+  # centre, its chat on the right with the turn done. What an earlier scene left open in the
+  # session (the Store, the board) goes first: only the chat and the files stay.
+  for tab in $(call '{"action":"list"}' | grep -oE '(^|[[:space:]])[a-z][0-9]+ \([a-z]+\)' |
+    grep -vE '\((chat|file)\)' | grep -oE '[a-z][0-9]+'); do
     call "{\"action\":\"close\",\"tab\":\"$tab\"}" >/dev/null
   done
   press_named Files tab || press_named Files || true
