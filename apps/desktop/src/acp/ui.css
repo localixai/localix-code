@@ -2772,7 +2772,9 @@ pre {
   height: 16px;
   padding: 0 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  /* An edge in the button's own colour, as a key is drawn, not a fill: it reads on a quiet
+     button and on the accent alike. */
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent);
   font-family: var(--lx-font);
   font-size: 10px;
   font-weight: 500;
@@ -2984,15 +2986,21 @@ pre {
   padding: 0 var(--lx-space-2);
   border: 0;
   border-radius: var(--lx-radius-2);
-  background: var(--lx-veil-1);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg);
   font-weight: 500;
   white-space: nowrap;
 }
 
+/* Framed as the composer is: its edge firmer pointed at, a faint fill while its picker is open. */
 button.lx-chooser:hover,
 .lx-chooser[aria-expanded='true'] {
-  background: var(--lx-veil-3);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+}
+
+.lx-chooser[aria-expanded='true'] {
+  background: var(--lx-veil-1);
 }
 
 .lx-chooser-static {
@@ -3014,15 +3022,19 @@ button.lx-chooser:hover,
   object-fit: contain;
 }
 
-/* Fields. */
+/* Fields: framed as the composer is, on their panel with no fill, the edge darker pointed at. */
 .lx-input {
   width: 100%;
   height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
-  border: 1px solid var(--lx-field-border);
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-field-bg);
+  background: var(--lx-composer-bg);
   color: var(--lx-field-fg);
+}
+
+.lx-input:hover {
+  border-color: var(--lx-composer-border-hover);
 }
 
 .lx-input:focus-visible {
@@ -3204,9 +3216,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   align-items: center;
   gap: var(--lx-space-3) var(--lx-space-4);
   padding: var(--lx-space-4);
-  border: 1px solid var(--lx-line);
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-4);
-  background: var(--lx-veil-1);
+  background: var(--lx-composer-bg);
 }
 
 .lx-new-chat-skeleton {
@@ -3246,11 +3258,15 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   gap: var(--lx-space-2);
   height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
-  border: 1px solid transparent;
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-3);
-  background: var(--lx-veil-1);
+  background: transparent;
   color: var(--lx-fg-faint);
   transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-search:hover {
+  border-color: var(--lx-composer-border-hover);
 }
 
 .lx-search:focus-within {
@@ -3606,7 +3622,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   padding: 0 var(--lx-space-2);
   border: 1px solid var(--lx-focus);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-field-bg);
+  background: var(--lx-composer-bg);
   font-weight: 600;
 }
 
@@ -3744,7 +3760,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-agent:hover .lx-agent-actions,
 .lx-agent:focus-within .lx-agent-actions,
-.lx-row:last-of-type .lx-agent-actions {
+.lx-row[data-last] .lx-agent-actions {
   opacity: 1;
 }
 
@@ -4397,7 +4413,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   margin-left: var(--lx-space-1);
   padding: 0 var(--lx-space-1);
   border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   font-variant-numeric: tabular-nums;
 }
 
@@ -4566,7 +4582,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;
@@ -4924,7 +4940,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   height: 22px;
   padding: 0 var(--lx-space-1);
   border-radius: var(--lx-radius-2);
-  background: var(--lx-veil-2);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-xs);
 }
@@ -4950,7 +4966,7 @@ button.lx-chip-main {
 }
 
 .lx-chip:has(> button.lx-chip-main:hover) {
-  background: color-mix(in srgb, var(--lx-fg) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
 }
 
 button.lx-chip-main:hover .lx-chip-name {
@@ -6359,7 +6375,6 @@ button.lx-setting:hover {
   gap: var(--lx-space-2);
   min-height: 30px;
   padding: 0 var(--lx-space-1);
-  background: var(--lx-veil-1);
 }
 
 .lx-turn-toggle {
@@ -6384,7 +6399,10 @@ button.lx-setting:hover {
   color: var(--lx-fg-faint);
 }
 
+/* The head stands on the card's own ground, as the composer's does; a hairline parts it from
+   the files once they are shown. */
 .lx-turn-files {
+  border-top: 1px solid var(--lx-line-soft);
   margin: 0;
   padding: var(--lx-space-1);
   list-style: none;
@@ -6559,7 +6577,7 @@ button.lx-setting:hover {
   border: 1px solid var(--lx-line-strong);
   border-bottom-width: 2px;
   border-radius: var(--lx-radius-1);
-  background: var(--lx-veil-1);
+  background: transparent;
   color: var(--lx-fg-soft);
   font-family: var(--lx-font);
   font-size: var(--lx-text-xs);
@@ -7794,15 +7812,16 @@ body {
 
 /*
  * The pills over the composer (`pills/pills.tsx`), the app's own widget in the shared chat's
- * slot: quiet buttons of the token radius, a tint at rest so the row reads as one.
+ * slot: quiet buttons of the token radius, framed as the composer under them is (no fill: an edge
+ * at rest, firmer pointed at), so the row reads as one with it.
  */
 .pills{display:flex;align-items:center;gap:4px;min-width:0}
 .pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:22px;padding:0 7px 0 5px;border:0;border-radius:var(--r-2);
-  background:var(--ov-1);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
-  transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+  background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
+  transition:box-shadow var(--t-out) var(--ease),color var(--t-out) var(--ease)}
 .pill:first-child{flex:0 1 auto}
-.pill:hover{background:var(--ov-2);color:var(--fg);transition:none}
-.pill:active{background:var(--ov-3)}
+.pill:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);color:var(--fg);transition:none}
+.pill:active{background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover)}
 .pill:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .pill .codicon{flex:none;font-size:13px;line-height:1}
 .pill .name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}

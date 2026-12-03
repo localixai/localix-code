@@ -237,7 +237,10 @@ html[data-inactive] .i.pic{opacity:.6}
    whatever the ground is, where a ring of one colour would show on the glass. */
 #ev:has(.d:not([hidden])) svg{-webkit-mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px);mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px)}
 /* A tab that waits for the person, out of sight: the same dot, on its icon's corner. */
-:is(#sl,#gh) .ic .d{top:-1px;right:-1px}
+:is(#sl,#gh) .ic .d{top:3px;right:3px}
+/* At the glyph's top right corner (16 pt, centred in its box), as a badge sits on its icon, not
+   at the box's, where it hung over the row above. */
+html[data-part=side] :is(#sl,#gh) .ic .d{top:5px;right:5px}
 /* A terminal whose program says it is at work (OSC 7501): a still ring in the dot's place, in the
    quiet ink, its share done firmer than the rest when it says how far. It never turns. */
 :is(#sl,#gh) .ic .ring,#tabs .t .ring{position:absolute;top:-2px;right:-2px;width:8px;height:8px;color:var(--ink-2)}
@@ -1111,6 +1114,11 @@ function patchRow(item, tab, half) {
   // A name being typed over stays as the person types it.
   if (!item.querySelector(".nm")) set(item.querySelector(".n"), tab.work || tab.name || tab.title);
   set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? sessionNow(tab) : holds(tab));
+  // Its name for assistive tools: what it is called, what it holds and what waits in it, as the
+  // row shows them to the eye (the icon is the kind's picture, which a reader cannot see).
+  const said = [tab.work || tab.name || tab.title, holds(tab), sessionNow(tab), waits].filter((words, at, all) => words && all.indexOf(words) === at).join(", ");
+  if (item.getAttribute("aria-label") !== said) item.setAttribute("aria-label", said);
+  if (item.getAttribute("aria-selected") !== String(!!on)) item.setAttribute("aria-selected", String(!!on));
   item.dataset.session = tab.session ?? "";
   // Its tab zoomed on it: the mark before its close button, of the panes put by.
   const zoom = item.querySelector(":scope > .zm");
@@ -1163,6 +1171,8 @@ function rename(item) {
 function sideRow(tab, half) {
   const item = document.createElement("div");
   item.dataset.key = tab.key;
+  // An option of the sessions' list box (strip.tsx), so assistive tools read and choose it.
+  item.setAttribute("role", "option");
   const icon = document.createElement("span");
   icon.className = "i ic";
   const text = document.createElement("span");
@@ -1188,6 +1198,7 @@ function sideRow(tab, half) {
 // menu is its own), a hairline between two, the one in use lit.
 function pairRow(tabs) {
   const item = document.createElement("div");
+  item.setAttribute("role", "group");
   tabs.forEach((tab, at) => {
     if (at > 0) {
       const cut = document.createElement("span");
