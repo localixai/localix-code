@@ -425,6 +425,10 @@ Secondary Side Bar, and as many more as you like in editor tabs. Its id is `loca
   <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's promo-code edit, and on the right the Localix Code chat in the Secondary Side Bar, where the agent searched, read the files, edited two and ran the tests">
 </p>
 
+<p align="center">
+  <img src="assets/vscode-chat-dark.png" width="860" alt="The chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices.">
+</p>
+
 It is not in the editors' marketplaces yet. Until it is, build its `.vsix` from this repository
 (Bun 1.4+) and install it:
 
