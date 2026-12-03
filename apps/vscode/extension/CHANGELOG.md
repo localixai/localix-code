@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - The editor's context menu has a Localix Code submenu on a selection: Explain, Review and Write
@@ -25,6 +27,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Fixed
 
+- A turn the agent could not finish says why in the chat, in the agent's own words (not signed
+  in, a model it cannot reach), instead of a bare "Ended: error".
+- The model chip names the effort only when one is chosen: an effort left at the agent's default
+  no longer reads "Default Default".
 - The last answer keeps its Copy in sight when the turn's changes card comes after it; before,
   the card took its place as the transcript's last row and the Copy hid.
 - The message field no longer sits on a grey fill: it stands on the panel with a thin edge, a little
@@ -44,6 +50,7 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Changed
 
+- Built on localixd's SDK 0.2.1.
 - The chat's controls are framed as the composer is, with no grey fill: attachments, the
   agent chooser, the new chat card, the history search, a question's own answer field, its
   counter and choice numbers, key hints, keycaps and the head of the changes card.
