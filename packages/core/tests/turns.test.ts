@@ -275,40 +275,63 @@ describe('a failed reply', () => {
     )
   })
 
-  // ACP's -32000 is "authentication required": an agent just added and not signed in yet. The
-  // reason alone leaves the person to find the agents panel; the notice offers its sign-in.
-  test('a turn that needs the agent signed in offers Sign In', () => {
-    const driver = opened()
-    driver.line(state('running', 1000))
-    driver.line(
-      update({
-        sessionUpdate: 'state_update',
-        state: 'idle',
-        stopReason: 'error',
-        error: { code: -32000, message: 'Authentication required' },
-      }),
-    )
-    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
-  })
-
-  test('a prompt refused for want of sign-in offers Sign In too', () => {
-    const driver = opened()
-    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32000, 'Authentication required')
-    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
-  })
-
-  test('any other failure offers no sign-in', () => {
-    const driver = opened()
-    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
-    driver.fail('session/prompt', -32603, 'The agent stopped')
-    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
-  })
-
   test('a notice no prompt failed for offers no Retry', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })
     driver.fail('session/resume', -32002, 'Resource not found')
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', retry: null })
+  })
+})
+
+// ACP's -32000 is "authentication required": an agent just added and not signed in yet. The
+// reason alone leaves the person to find the agents panel; the notice offers its sign-in, when
+// the agent has a way to sign in there (one that names none is signed in in its own terminal).
+const withSignIn = (methods: readonly object[]) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/harnesses/changed',
+  params: {
+    changed: [],
+    harnesses: [{ id: 'claude-acp', name: 'Claude Code', state: 'ready', authMethods: methods }],
+  },
+})
+const BROWSER = { id: 'browser', name: 'Sign in with a browser', kind: 'agent' }
+const authFailed = update({
+  sessionUpdate: 'state_update',
+  state: 'idle',
+  stopReason: 'error',
+  error: { code: -32000, message: 'Authentication required' },
+})
+
+describe('signing in', () => {
+  test('a turn that needs the agent signed in offers Sign In', () => {
+    const driver = opened()
+    driver.line(withSignIn([BROWSER]))
+    driver.line(state('running', 1000))
+    driver.line(authFailed)
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+  })
+
+  test('a prompt refused for want of sign-in offers Sign In too', () => {
+    const driver = opened()
+    driver.line(withSignIn([BROWSER]))
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32000, 'Authentication required')
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+  })
+
+  test('no Sign In when the agent offers no way to sign in here', () => {
+    const driver = opened()
+    driver.line(withSignIn([]))
+    driver.line(state('running', 1000))
+    driver.line(authFailed)
+    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
+  })
+
+  test('any other failure offers no sign-in', () => {
+    const driver = opened()
+    driver.line(withSignIn([BROWSER]))
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32603, 'The agent stopped')
+    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
   })
 })

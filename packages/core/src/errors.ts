@@ -32,8 +32,17 @@ export function describe(error: CallError): string {
 /** ACP's "authentication required": the agent must be signed in first. */
 const AUTH_REQUIRED = -32000
 
-/** `signIn` when the failure is the agent's want of a sign-in, so the notice offers one. */
-const signInOf = (code: number | null) => (code === AUTH_REQUIRED ? { signIn: true as const } : {})
+/**
+ * `signIn` when the failure is the agent's want of a sign-in and the session's agent has a way
+ * to sign in from the agents panel; one that names none signs in in its own terminal, so the
+ * notice's reason is all there is to say.
+ */
+function signInOf(tx: Tx, session: SessionId, code: number | null) {
+  if (code !== AUTH_REQUIRED) return {}
+  const harness = tx.state.view.open[session]?.harness?.id
+  const entry = tx.state.view.connection.harnesses.find((known) => known.id === harness)
+  return entry && entry.signIn.length > 0 ? { signIn: true as const } : {}
+}
 
 export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: string): void {
   if (!tx.state.view.open[session]) return
@@ -57,7 +66,7 @@ export function errorNotice(tx: Tx, session: SessionId, text: string, code: numb
     text,
     subagent: null,
     retry: null,
-    ...signInOf(code),
+    ...signInOf(tx, session, code),
   })
 }
 
@@ -109,6 +118,6 @@ export function failedPrompt(
     text,
     subagent: null,
     retry,
-    ...signInOf(error.code),
+    ...signInOf(tx, session, error.code),
   })
 }
