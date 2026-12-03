@@ -24,16 +24,6 @@ S1–S23 and its commands (`bun install`, then `bun run check` at the root), not
 this file. The app's own TypeScript (`apps/desktop/ui`, `apps/desktop/editor`, `apps/desktop/plugins/`, `site/`) keeps
 its checks here and in CONTRIBUTING.md.
 
-The packages are also on npm, as `@localix-ai/code-<name>` (contracts, patch, view, core,
-runtime, ui), so the lab's other apps can take this chat by version and keep no copy of it. Here they stay `@localix-code/<name>` and export
-their sources; `bun scripts/npm-pack.ts <version>` builds what npm gets into `.npm/` (JavaScript
-with declarations, the npm names, siblings at the same version, React as a peer) and checks it,
-and `sh scripts/npm-smoke.sh` installs it into an empty project, imports it and type-checks a
-program that uses it. A `packages-v<version>` tag on main publishes all six at that version
-(`.github/workflows/packages-release.yml`), after the workspace's CI passed as tagged. A change to
-what a package exports is a change to its consumers: take the new version in each app that uses it, then remove
-what nothing uses.
-
 ## Always
 
 - **One mechanism, never copies.** Extend what exists: the one change feed, the one `window`

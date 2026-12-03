@@ -18,6 +18,4 @@ apps/vscode/extension/dist/
 apps/vscode/extension/*.vsix
 coverage/
 *.log
-# The packages as npm gets them, written by scripts/npm-pack.ts.
-.npm/
 .secrets/
