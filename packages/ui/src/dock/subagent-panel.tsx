@@ -11,13 +11,13 @@ import { stepCount } from '../lib/agent-tree.ts'
 import { PHASES, subagentName, subagentPath, subagentTime } from '../lib/subagents.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { PhaseMark, StopSubagent } from '../session/subagents/subagent-card.tsx'
-import { useSubagents } from '../session/subagents/subagents-context.tsx'
+import { useSubagentItems, useSubagents } from '../session/subagents/subagents-context.tsx'
 
 export function SubagentPanel({ subagent }: { readonly subagent: SubagentView }) {
   const subagents = useSubagents()
   const face = PHASES[subagent.phase]
   const now = useClock(face.live)
-  const steps = stepCount(subagents.items, subagent.id)
+  const steps = stepCount(useSubagentItems(), subagent.id)
   const up = subagentPath(subagents.all, subagent.id).at(-2)
   const time = subagentTime(subagent, now)
   return (

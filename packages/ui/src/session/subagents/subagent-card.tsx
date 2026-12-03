@@ -11,7 +11,7 @@ import { currentStep, PHASES, subagentName, subagentTime } from '../../lib/subag
 import { ShimmerText } from '../../motion/shimmer-text.tsx'
 import { useClock } from '../../motion/use-clock.ts'
 import { useSessionScope } from '../session-context.tsx'
-import { useSubagents } from './subagents-context.tsx'
+import { useSubagentItems, useSubagents } from './subagents-context.tsx'
 
 export function PhaseMark({ subagent }: { readonly subagent: SubagentView }) {
   const face = PHASES[subagent.phase]
@@ -58,7 +58,7 @@ export function SubagentCard({ subagent }: { readonly subagent: SubagentView }) 
   const live = PHASES[subagent.phase].live
   const now = useClock(live)
   const name = subagentName(subagent)
-  const step = currentStep(subagents.items, subagent.id)
+  const step = currentStep(useSubagentItems(), subagent.id)
   const time = subagentTime(subagent, now)
   return (
     <div className="lx-subagent-card" data-phase={subagent.phase}>

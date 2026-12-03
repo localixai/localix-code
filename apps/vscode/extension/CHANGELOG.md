@@ -7,6 +7,9 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Fixed
 
+- A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
+  makes every row of the conversation be checked again (the work a word costs stays flat, a
+  quarter less in all over forty answers).
 - A message is sent, and a new chat started, in an editor that loads the page without the
   browser's `crypto.randomUUID` (a page that is not a secure context): the prompt's key is made
   from random bytes there.

@@ -18,7 +18,7 @@ import { neighbour, ownItems, reportOf, subagentName, subagentPath } from '../..
 import { MOTION } from '../../motion/transitions.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { RowView } from '../row-view.tsx'
-import { useSubagents } from './subagents-context.tsx'
+import { useSubagentItems, useSubagents } from './subagents-context.tsx'
 
 /** A key pressed while typing, or in the composer, belongs there. */
 const theirs = (target: EventTarget | null): boolean =>
@@ -91,19 +91,20 @@ export function SubagentLayer(props: {
 }) {
   const { subagent, turn } = props
   const subagents = useSubagents()
+  const items = useSubagentItems()
   const still = useReducedMotion() ?? false
   const back = useRef<HTMLButtonElement>(null)
   const path = useMemo(() => subagentPath(subagents.all, subagent.id), [subagents.all, subagent.id])
   const rows = useMemo(() => {
-    const own = ownItems(subagents.items, subagents.all, subagent.id)
+    const own = ownItems(items, subagents.all, subagent.id)
     return toRows(own.items, new Set(subagents.byId.keys()), own.anchors)
-  }, [subagents.items, subagents.byId, subagent.id])
+  }, [items, subagents.all, subagents.byId, subagent.id])
   // A subagent session's task is its first item; a launched one's is only its call's title.
   const tasked = useMemo(() => {
-    const first = subagents.items.find((item) => item.subagent === subagent.id)
+    const first = items.find((item) => item.subagent === subagent.id)
     return first !== undefined && 'parts' in first
-  }, [subagents.items, subagent.id])
-  const report = useMemo(() => reportOf(subagents.items, subagent), [subagents.items, subagent])
+  }, [items, subagent.id])
+  const report = useMemo(() => reportOf(items, subagent), [items, subagent])
   const previous = neighbour(subagents.all, subagent.id, -1)
   const next = neighbour(subagents.all, subagent.id, 1)
   const up = path.at(-2)

@@ -54,6 +54,8 @@ module.exports = {
       '@vscode/codicons',
       '@types/react',
       '@types/react-dom',
+      // A DOM for the tests that draw and redraw (tests/ only).
+      'happy-dom',
     ],
   },
   // The extension's manifest is its marketplace identity (`localix.code`), so its name is `code`,

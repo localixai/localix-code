@@ -16,14 +16,14 @@ import { agentTree, headOf, listedSubagents, reportLine, stepCount } from '../li
 import { currentStep, PHASES, subagentName, subagentPath, subagentTime } from '../lib/subagents.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { PhaseMark, StopSubagent } from '../session/subagents/subagent-card.tsx'
-import { useSubagents } from '../session/subagents/subagents-context.tsx'
+import { useSubagentItems, useSubagents } from '../session/subagents/subagents-context.tsx'
 import { Strip } from './strip.tsx'
 
 /** Dots drawn before they fold into `+N`. */
 const DOTS = 5
 
 function Doing({ subagent }: { readonly subagent: SubagentView }) {
-  const { items } = useSubagents()
+  const items = useSubagentItems()
   const face = PHASES[subagent.phase]
   if (face.waits) return <>waits for you</>
   if (face.live) return <>{currentStep(items, subagent.id) ?? subagent.title}</>
@@ -35,7 +35,7 @@ function Row(props: { readonly node: AgentNode; readonly now: number; readonly f
   const subagents = useSubagents()
   const { subagent, depth } = node
   const name = subagentName(subagent)
-  const steps = stepCount(subagents.items, subagent.id)
+  const steps = stepCount(useSubagentItems(), subagent.id)
   return (
     <li
       className="lx-strip-row"
@@ -108,11 +108,9 @@ function markOf(listed: readonly SubagentView[]) {
 
 export function AgentsStrip() {
   const subagents = useSubagents()
+  const items = useSubagentItems()
   const [open, setOpen] = useState(false)
-  const listed = useMemo(
-    () => listedSubagents(subagents.all, subagents.items),
-    [subagents.all, subagents.items],
-  )
+  const listed = useMemo(() => listedSubagents(subagents.all, items), [subagents.all, items])
   const live = listed.some((one) => PHASES[one.phase].live)
   const now = useClock(live)
   const head = headOf(listed)
