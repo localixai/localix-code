@@ -144,12 +144,12 @@ button.pill:active{background:var(--ov-3)}
 .act:active{filter:brightness(.93);transition:none}
 
 /* Push buttons and fields, as the system draws them. */
-/* A push button's body is the raised ground; pointed at it takes the ladder's 10%, pressed 15%, mixed
-   into the body so it fades back out. The filled ones (main, go, danger) keep a brightness step. */
-.btn{height:24px;padding:0 12px;border-radius:var(--r-2);border:0;background:var(--raised);box-shadow:0 0 0 .5px var(--ov-4),0 .5px 1px rgba(0,0,0,.08);
+/* A push button is framed, not filled, as the window's own are (frame.css .btn): the surface edge at
+   rest, darker pointed at, a faint fill pressed. The filled ones (go, danger) keep a brightness step. */
+.btn{height:24px;padding:0 12px;border-radius:var(--r-2);border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);
   font-size:12px;line-height:15px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:filter var(--t-out),background var(--t-out)}
-.btn:hover{background:color-mix(in srgb,var(--raised),currentColor 10%);transition:none}
-.btn:active{background:color-mix(in srgb,var(--raised),currentColor 15%);transition:none}
+.btn:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
+.btn:active{background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 .btn.go:hover,.btn.danger:hover{filter:brightness(1.06)}
 .btn.go:active,.btn.danger:active{filter:brightness(.93)}
 .btn.go{background:var(--accent);color:var(--on-acc);box-shadow:none}
@@ -160,7 +160,7 @@ button.pill:active{background:var(--ov-3)}
 .btn.danger{background:var(--red);color:#fff;box-shadow:none;animation:pop var(--t-out) var(--ease)}
 /* An icon alone: a square, quiet until pointed at. */
 .btn.ico{width:28px;height:28px;padding:0;justify-content:center}
-textarea{width:100%;border:0;border-radius:var(--r-2);padding:7px 9px;background:var(--raised);box-shadow:0 0 0 .5px var(--ov-4);
+textarea{width:100%;border:0;border-radius:var(--r-2);padding:7px 9px;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);
   outline:none;resize:none;user-select:text;-webkit-user-select:text;line-height:16px;transition:background var(--t-out)}
 textarea:focus{box-shadow:var(--field-on)!important}
 textarea::placeholder{color:-apple-system-placeholder-text}
@@ -170,6 +170,9 @@ aside{position:fixed;top:8px;right:8px;bottom:8px;width:min(340px,calc(100vw - 1
   background:color-mix(in srgb,var(--solid) 93%,transparent);-webkit-backdrop-filter:blur(30px) saturate(1.6);backdrop-filter:blur(30px) saturate(1.6);
   box-shadow:var(--sh-lift);transform:translateX(calc(100% + 16px));transition:transform .26s var(--spring),visibility 0s .26s;visibility:hidden}
 aside.on{transform:none;visibility:visible;transition:transform .26s var(--spring)}
+/* On glass the inspector and the toast are the window's coat over its glass (frame.css
+   --glass-tone), not a grey of their own; solid windows keep the ground. */
+html[data-glass]:not([data-reduced]) aside{background:var(--glass-tone)}
 @media (prefers-reduced-motion:reduce){aside{transform:none;opacity:0;transition:opacity var(--t-fade),visibility 0s var(--t-fade)}aside.on{opacity:1;transition:opacity var(--t-fade)}}
 aside .top{flex:none;display:flex;align-items:center;gap:6px;padding:9px 8px 9px 14px;border-bottom:.5px solid var(--ov-3);min-width:0}
 @media (prefers-contrast:more){aside .top{border-bottom-width:1px}}
@@ -188,7 +191,7 @@ aside .body{flex:1;min-height:0;overflow-y:auto;padding:12px 14px 16px;display:f
 aside .body>*{flex:none}
 aside .title{font-size:15px;font-weight:600;padding:6px 8px;margin:0 -8px;width:calc(100% + 16px);line-height:20px;overflow:hidden;background:transparent;box-shadow:none}
 aside .title:hover{background:var(--ov-1)}
-aside .title:focus{background:var(--raised)}
+aside .title:focus{background:transparent;box-shadow:var(--field-on)!important}
 .sec>.section-label{display:block;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-2);margin:0 0 6px}
 .box{border-radius:var(--r-3);padding:8px 10px;background:var(--ov-1);overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .box.blocked{background:color-mix(in srgb,var(--red) 12%,transparent)}
@@ -211,3 +214,4 @@ aside .title:focus{background:var(--raised)}
 #toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);opacity:0;visibility:hidden;z-index:9;max-width:80vw;
   padding:8px 14px;border-radius:var(--r-4);background:var(--solid);box-shadow:var(--sh-pop);transition:opacity var(--t-out),visibility 0s var(--t-out)}
 #toast.on{opacity:1;visibility:visible;transition:opacity var(--t-in)}
+html[data-glass]:not([data-reduced]) #toast{background:var(--glass-tone);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}

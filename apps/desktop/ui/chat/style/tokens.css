@@ -101,3 +101,14 @@ html[data-glass],
 html[data-glass][data-place='editor'] {
   --lx-bg: transparent;
 }
+
+/* What floats over the chat (the model picker, a menu, the `/` and `@` list) stands on the
+   window's glass, framed as the composer is, and never on a grey of its own: the window's coat
+   over the glass (frame.css --glass-tone), what is under it in the chat blurred away (page.css).
+   Under Reduce Transparency the window is solid, and so is what floats. */
+html[data-glass]:not([data-reduced]) {
+  --lx-popover-bg: var(--glass-tone);
+  --lx-suggest-bg: var(--glass-tone);
+  --lx-popover-border: var(--surface-edge);
+  --lx-suggest-border: var(--surface-edge);
+}

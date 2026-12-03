@@ -28,3 +28,16 @@ test("every code hue the shared chat reads is the window's, in light and in dark
   for (const name of new Set(names))
     expect(tokens).toMatch(new RegExp(`${name}: (var|light-dark)\\(`))
 })
+
+test("what floats over the chat stands on the window's glass, framed like the composer", () => {
+  const glass = tokens.slice(tokens.indexOf('html[data-glass]:not([data-reduced])'))
+  expect(glass).toContain('--lx-popover-bg: var(--glass-tone);')
+  expect(glass).toContain('--lx-suggest-bg: var(--glass-tone);')
+  expect(glass).toContain('--lx-popover-border: var(--surface-edge);')
+  expect(glass).toContain('--lx-suggest-border: var(--surface-edge);')
+  const page = readFileSync(join(import.meta.dir, 'page.css'), 'utf8')
+  expect(page).toMatch(
+    /html\[data-glass\]:not\(\[data-reduced\]\) :is\(\.lx-popover, \.lx-sw, \.lx-drop-note, \.lx-jump\) \{[^}]*backdrop-filter: var\(--glass-blur\)/,
+  )
+  expect(page).toMatch(/\.lx-sw \{[^}]*font-family: var\(--lx-font\)/)
+})

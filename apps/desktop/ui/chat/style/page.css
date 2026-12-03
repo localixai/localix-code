@@ -47,3 +47,16 @@ body {
 ::highlight(llxcode-find-shown) {
   background-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
+
+/* On glass, what floats over the chat blurs the chat under it, so the window's glass shows
+   through its coat as it does round the composer (tokens.css). */
+html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx-jump) {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The `/` and `@` list is the window's own, as its search's list is: the interface's font, not
+   an editor's (the extension keeps the editor's suggest widget). */
+.lx-sw {
+  font-family: var(--lx-font);
+}

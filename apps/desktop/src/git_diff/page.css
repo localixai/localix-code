@@ -27,6 +27,9 @@ html[data-inactive] :is(.glyph,.fi){opacity:.6}
 .db[data-pick]{box-shadow:inset 2px 0 0 var(--ink-2)}
 .db-acts{position:absolute;top:0;right:6px;display:flex;gap:0;height:18px;align-items:center;padding:0 1px;visibility:hidden;border-radius:var(--r-1);background:var(--ground);box-shadow:var(--sh-hair)}
 .db:hover .db-acts,.db[data-pick] .db-acts,.db-acts:focus-within{visibility:visible}
+/* On glass the bar over a hunk is the window's coat over its glass (frame.css --glass-tone), the
+   lines under it blurred, never a grey of its own. */
+html[data-glass]:not([data-reduced]) .db-acts{background:var(--glass-tone);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
 .db-acts .btn.ico{width:20px;height:16px;padding:0;border-radius:3px}
 .db-acts .glyph{width:14px;height:14px}
 .diff-empty{margin:0;padding:12px;color:var(--ink-2);font-size:12px;line-height:15px}

@@ -6661,13 +6661,17 @@ img.lx-file-icon {
 }
 
 /* ─── A new chat's first prompt: starting, or why it did not ─── */
+/* Over the composer, in its column (dock.css), its text on the line the composer's text starts at:
+   the dock's inset, the composer's border and its field's inset. */
 .lx-launch-note {
   display: flex;
   flex: none;
   align-items: baseline;
   gap: var(--lx-space-3);
-  margin: 0;
-  padding: 0 var(--lx-gutter) var(--lx-space-2);
+  width: 100%;
+  max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
+  margin: 0 auto;
+  padding: 0 calc(var(--lx-gutter) - 4px + 1px + var(--lx-space-4)) var(--lx-space-2);
   font-size: var(--lx-text-sm);
 }
 
@@ -6801,6 +6805,16 @@ img.lx-file-icon {
   margin: 0;
   color: var(--lx-fg-faint);
   font-size: 10px;
+}
+
+/* Under an agent's windows: the plan its account says, and whose account it is. */
+.lx-quota-account {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* One window: a faint card with an inset ring, title and share, a bar, what remains. */
@@ -7149,10 +7163,24 @@ img.lx-file-icon {
   font-weight: 500;
 }
 
+/* A new chat with no folder open: what is needed, and the button that opens one. */
+.lx-no-folder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.lx-no-folder > .lx-quiet {
+  margin: 0;
+}
+
 /*
- * Activity: a chain of tool calls as one line in the conversation, the Activity panel its line
- * opens over the transcript (a right pane in a wide editor tab), and tools' code bodies with a
- * gutter of line numbers in the editor's font.
+ * Activity: a chain of tool calls as one line in the conversation that unfolds its steps under it,
+ * and tools' code bodies with a gutter of line numbers in the editor's font.
  */
 
 /* ─── The chain's line ─── */
@@ -7215,7 +7243,9 @@ button.lx-activity-line:hover {
   flex: none;
   color: var(--lx-fg-faint);
   opacity: 0;
-  transition: opacity var(--lx-duration-fast);
+  transition:
+    opacity var(--lx-duration-fast),
+    transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
 button.lx-activity-line:hover > .lx-activity-chevron,
@@ -7223,66 +7253,14 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   opacity: 1;
 }
 
-/* ─── The panel ─── */
-.lx-activity {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--lx-bg);
+/* ─── The steps it unfolds ─── */
+.lx-activity-line[aria-expanded='true'] > .lx-activity-chevron {
+  opacity: 1;
+  transform: rotate(90deg);
 }
 
-.lx-activity-head {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
-  border-bottom: 1px solid var(--lx-line-soft);
-  font-size: var(--lx-text-sm);
-}
-
-.lx-activity-title {
-  flex: none;
-  margin: 0;
-  color: var(--lx-fg);
-  font-size: var(--lx-text-sm);
-  font-weight: 600;
-}
-
-.lx-activity-sep {
-  flex: none;
-  color: var(--lx-fg-faint);
-}
-
-.lx-activity-summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--lx-fg-soft);
-}
-
-.lx-activity-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
-}
-
-.lx-activity-steps {
-  margin-top: 0;
-}
-
-@container lx (min-width: 700px) {
-  .lx-activity {
-    left: auto;
-    width: min(52%, 560px);
-    border-left: 1px solid var(--lx-line);
-  }
+.lx-activity-fold .lx-activity-steps {
+  margin: var(--lx-space-1) 0 0;
 }
 
 /* ─── A tool's code ─── */
@@ -7425,9 +7403,9 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
 }
 
 /* ─── The layer of one subagent's steps ─── */
-/* The chat under a subagent's layer or a step list is put away while either is open, as under the
-   history (history.css): on glass it would show through, and it must take no pointer. */
-.lx-transcript:has(> .lx-subagent-layer, > .lx-activity) > .lx-scroller {
+/* The chat under a subagent's layer is put away while it is open, as under the history
+   (history.css): on glass it would show through, and it must take no pointer. */
+.lx-transcript:has(> .lx-subagent-layer) > .lx-scroller {
   visibility: hidden;
 }
 
@@ -7439,6 +7417,23 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   flex-direction: column;
   min-height: 0;
   background: var(--lx-bg);
+}
+
+.lx-layer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-layer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
 }
 
 .lx-subagent-trail {
@@ -7923,6 +7918,17 @@ html[data-glass][data-place='editor'] {
   --lx-bg: transparent;
 }
 
+/* What floats over the chat (the model picker, a menu, the `/` and `@` list) stands on the
+   window's glass, framed as the composer is, and never on a grey of its own: the window's coat
+   over the glass (frame.css --glass-tone), what is under it in the chat blurred away (page.css).
+   Under Reduce Transparency the window is solid, and so is what floats. */
+html[data-glass]:not([data-reduced]) {
+  --lx-popover-bg: var(--glass-tone);
+  --lx-suggest-bg: var(--glass-tone);
+  --lx-popover-border: var(--surface-edge);
+  --lx-suggest-border: var(--surface-edge);
+}
+
 /*
  * The chat's page in the window: the find row above the chat and the chat filling the rest, as
  * the shared ui fills its own root. The ui sizes `#root`; the window's page names its root
@@ -7971,6 +7977,19 @@ body {
 }
 ::highlight(llxcode-find-shown) {
   background-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* On glass, what floats over the chat blurs the chat under it, so the window's glass shows
+   through its coat as it does round the composer (tokens.css). */
+html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx-jump) {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The `/` and `@` list is the window's own, as its search's list is: the interface's font, not
+   an editor's (the extension keeps the editor's suggest widget). */
+.lx-sw {
+  font-family: var(--lx-font);
 }
 
 /*
