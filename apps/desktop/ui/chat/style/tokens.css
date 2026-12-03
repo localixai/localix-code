@@ -34,6 +34,12 @@
   --lx-field-fg: var(--ink);
   --lx-field-border: var(--surface-edge);
   --lx-field-placeholder: var(--ink-3);
+  /* The composer stands on the window's material with no fill, as the window's own did: its
+     edge darkens when pointed at and when it holds the keyboard. */
+  --lx-composer-bg: transparent;
+  --lx-composer-border: var(--surface-edge);
+  --lx-composer-border-hover: var(--surface-hover);
+  --lx-composer-border-focus: var(--surface-focus);
 
   --lx-popover-bg: var(--surface-raised);
   --lx-popover-fg: var(--ink);

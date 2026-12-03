@@ -12,6 +12,8 @@
   uncommitted changes, the terminal, the newest commits and the project's files. New Chat and
   Chat History sit in the chat's top corner, a code block's Copy reaches the system's pasteboard,
   and ⌘F still finds in the conversation.
+- The chat's field stands on the window's material with no fill, its edge darkening when pointed
+  at and when typed in, as the chat's own field did before it was the shared one (it was grey).
 - A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
   makes the whole conversation be checked again, so the work each word costs stays the same
   however long the chat grows (a quarter less in all over forty answers).

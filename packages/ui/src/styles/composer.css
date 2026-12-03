@@ -3,14 +3,18 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--lx-field-border);
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-4);
-  background: var(--lx-field-bg);
+  background: var(--lx-composer-bg);
   transition: border-color var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
+.lx-composer:hover {
+  border-color: var(--lx-composer-border-hover);
+}
+
 .lx-composer:focus-within {
-  border-color: var(--lx-focus);
+  border-color: var(--lx-composer-border-focus);
 }
 
 .lx-composer-input {

@@ -2229,6 +2229,11 @@
   --lx-field-fg: var(--vscode-input-foreground, var(--lx-fg));
   --lx-field-border: var(--vscode-input-border, var(--lx-line));
   --lx-field-placeholder: var(--vscode-input-placeholderForeground, var(--lx-fg-faint));
+  /* The composer is a field unless its host draws it otherwise (the app: no fill). */
+  --lx-composer-bg: var(--lx-field-bg);
+  --lx-composer-border: var(--lx-field-border);
+  --lx-composer-border-hover: var(--lx-composer-border);
+  --lx-composer-border-focus: var(--lx-focus);
 
   /* Floating panels: menus, pickers, popovers. */
   --lx-popover-bg: var(--vscode-editorWidget-background, #161615);
@@ -4655,14 +4660,18 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--lx-field-border);
+  border: 1px solid var(--lx-composer-border);
   border-radius: var(--lx-radius-4);
-  background: var(--lx-field-bg);
+  background: var(--lx-composer-bg);
   transition: border-color var(--lx-duration-micro) var(--lx-ease-soft);
 }
 
+.lx-composer:hover {
+  border-color: var(--lx-composer-border-hover);
+}
+
 .lx-composer:focus-within {
-  border-color: var(--lx-focus);
+  border-color: var(--lx-composer-border-focus);
 }
 
 .lx-composer-input {
@@ -7658,6 +7667,12 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   --lx-field-fg: var(--ink);
   --lx-field-border: var(--surface-edge);
   --lx-field-placeholder: var(--ink-3);
+  /* The composer stands on the window's material with no fill, as the window's own did: its
+     edge darkens when pointed at and when it holds the keyboard. */
+  --lx-composer-bg: transparent;
+  --lx-composer-border: var(--surface-edge);
+  --lx-composer-border-hover: var(--surface-hover);
+  --lx-composer-border-focus: var(--surface-focus);
 
   --lx-popover-bg: var(--surface-raised);
   --lx-popover-fg: var(--ink);
