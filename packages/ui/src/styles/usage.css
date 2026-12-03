@@ -40,9 +40,17 @@
   font-size: 10px;
 }
 
-/* Under an agent's windows: the plan its account says, and whose account it is. */
-.lx-quota-account {
-  margin: 4px 0 0;
+/* An agent's name, and beside it the plan and account it says it uses. */
+.lx-quota-who {
+  display: flex;
+  align-items: baseline;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.lx-quota-whose {
+  min-width: 0;
   overflow: hidden;
   color: var(--lx-fg-soft);
   font-size: 11px;

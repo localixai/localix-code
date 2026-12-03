@@ -45,12 +45,11 @@ export function PlanUsageBlock(props: {
       {shown.map((usage) => (
         <div key={usage.harness} className="lx-quota-usage-item">
           <div className="lx-quota-wide">
-            <PlanBars usage={usage} now={now} name={harnessName(usage)} />
+            <PlanBars usage={usage} now={now} name={harnessName(usage)} whose={whose(usage)} />
           </div>
           <div className="lx-quota-narrow">
             <PlanBars usage={usage} now={now} name={harnessName(usage)} compact />
           </div>
-          {whose(usage) ? <p className="lx-quota-account">{whose(usage)}</p> : null}
         </div>
       ))}
       {waiting ? <p className="lx-quota-note">{waiting}</p> : null}

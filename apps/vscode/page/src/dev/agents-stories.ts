@@ -62,8 +62,31 @@ function agentsStory(now: number, agents: Partial<AgentsView>): Story {
   }
 }
 
+/** Accounts as the harnesses said them: a plan and an email, and one that says only its plan. */
+const ACCOUNTS: Partial<AgentsView> = {
+  signedIn: {
+    [must(harnessId('claude'))]: 'authenticated',
+    [must(harnessId('codex'))]: 'authenticated',
+  },
+  accounts: {
+    [must(harnessId('claude'))]: [
+      {
+        label: 'Claude Max',
+        active: true,
+        email: 'dev@example.com',
+        name: null,
+        organization: null,
+      },
+    ],
+    [must(harnessId('codex'))]: [
+      { label: 'ChatGPT Plus', active: true, email: null, name: null, organization: null },
+    ],
+  },
+}
+
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   agents: (now) => agentsStory(now, {}),
+  'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
   'agents-installing': (now) =>
     agentsStory(now, {
       busy: { id: must(harnessId('kimi')), action: 'add' },

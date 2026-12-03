@@ -25,6 +25,8 @@ export interface PlanBarsProps {
   readonly compact?: boolean
   /** Names the harness in front, for a list of several. */
   readonly name?: string | null
+  /** Beside the name: the plan and account the harness says it uses ("Claude Max · a@b.c"). */
+  readonly whose?: string | null
 }
 
 function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now: number }) {
@@ -55,7 +57,13 @@ function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now
   )
 }
 
-export function PlanBars({ usage, now, compact = false, name = null }: PlanBarsProps) {
+export function PlanBars({
+  usage,
+  now,
+  compact = false,
+  name = null,
+  whose = null,
+}: PlanBarsProps) {
   const stale = STALE[usage.state]
   if (!REPORTS[usage.state] || usage.windows.length === 0) {
     return (
@@ -85,9 +93,16 @@ export function PlanBars({ usage, now, compact = false, name = null }: PlanBarsP
   return (
     <div className="lx-quota" data-stale={stale ? '' : undefined}>
       {name ? (
-        <span className="lx-quota-name" title={name}>
-          {name}
-        </span>
+        <p className="lx-quota-who">
+          <span className="lx-quota-name" title={name}>
+            {name}
+          </span>
+          {whose ? (
+            <span className="lx-quota-whose" title={whose}>
+              {whose}
+            </span>
+          ) : null}
+        </p>
       ) : null}
       {usage.windows.map((window) => (
         <WindowCard key={window.id} window={window} now={now} />
