@@ -209,7 +209,7 @@ impl View {
         if let Some((window, handler)) = watching
             && let Some(window) = window.upgrade()
         {
-            gtk::glib::ObjectExt::disconnect(&window, handler);
+            gtk::glib::prelude::ObjectExt::disconnect(&window, handler);
         }
     }
 

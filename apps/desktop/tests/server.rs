@@ -595,7 +595,20 @@ fn a_board_is_planned_from_the_cli_and_what_the_person_does_on_it_reaches_the_fo
     call(
         r#"{"action":"interact","tab":"b1","op":"review","card":"c1","who":"tests","note":"fixed the overlap"}"#,
     );
-    assert!(project.join(".localix/board.json").is_file());
+    // The board file is written by its projector after the change, not by the call itself.
+    let file = project.join(".localix/board.json");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a backoff: the file gives no event to wait on"
+    )]
+    while !file.is_file() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the board file was never written"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 
     let mut follow = home
         .command(&project, &["window", "--said", "--follow", "--json"])
