@@ -275,6 +275,36 @@ describe('a failed reply', () => {
     )
   })
 
+  // ACP's -32000 is "authentication required": an agent just added and not signed in yet. The
+  // reason alone leaves the person to find the agents panel; the notice offers its sign-in.
+  test('a turn that needs the agent signed in offers Sign In', () => {
+    const driver = opened()
+    driver.line(state('running', 1000))
+    driver.line(
+      update({
+        sessionUpdate: 'state_update',
+        state: 'idle',
+        stopReason: 'error',
+        error: { code: -32000, message: 'Authentication required' },
+      }),
+    )
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+  })
+
+  test('a prompt refused for want of sign-in offers Sign In too', () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32000, 'Authentication required')
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+  })
+
+  test('any other failure offers no sign-in', () => {
+    const driver = opened()
+    driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
+    driver.fail('session/prompt', -32603, 'The agent stopped')
+    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
+  })
+
   test('a notice no prompt failed for offers no Retry', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })

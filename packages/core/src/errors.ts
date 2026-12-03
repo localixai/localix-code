@@ -29,6 +29,12 @@ export function describe(error: CallError): string {
   return extra.length > 0 ? `${head} (${extra.join(', ')})` : head
 }
 
+/** ACP's "authentication required": the agent must be signed in first. */
+const AUTH_REQUIRED = -32000
+
+/** `signIn` when the failure is the agent's want of a sign-in, so the notice offers one. */
+const signInOf = (code: number | null) => (code === AUTH_REQUIRED ? { signIn: true as const } : {})
+
 export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: string): void {
   if (!tx.state.view.open[session]) return
   put(tx, session, {
@@ -41,11 +47,25 @@ export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: str
   })
 }
 
+/** An error notice for a failure with an ACP code: Sign In offered when the code asks for one. */
+export function errorNotice(tx: Tx, session: SessionId, text: string, code: number | null): void {
+  if (!tx.state.view.open[session]) return
+  put(tx, session, {
+    kind: 'notice',
+    id: makeId(tx, 'notice'),
+    level: 'error',
+    text,
+    subagent: null,
+    retry: null,
+    ...signInOf(code),
+  })
+}
+
 /** A refused request about one session: a notice there, else a notification; always a log. */
 export function refused(tx: Tx, what: string, session: SessionId | null, error: CallError): void {
   const text = `${what}: ${describe(error)}`
   log(tx, 'warn', `${text} [${error.code}]`)
-  if (session && tx.state.view.open[session]) return notice(tx, session, 'error', text)
+  if (session && tx.state.view.open[session]) return errorNotice(tx, session, text, error.code)
   effect(tx, { kind: 'notify', level: 'error', text, session })
 }
 
@@ -82,5 +102,13 @@ export function failedPrompt(
     return effect(tx, { kind: 'notify', level: 'error', text, session })
   const id = makeId(tx, 'notice')
   const retry = gone ? null : parts
-  put(tx, session, { kind: 'notice', id, level: 'error', text, subagent: null, retry })
+  put(tx, session, {
+    kind: 'notice',
+    id,
+    level: 'error',
+    text,
+    subagent: null,
+    retry,
+    ...signInOf(error.code),
+  })
 }

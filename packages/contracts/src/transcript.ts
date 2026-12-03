@@ -219,6 +219,11 @@ export interface NoticeItem {
    * offers Retry once, while it is the last thing in the chat and no turn runs. Null otherwise.
    */
   readonly retry: readonly PromptPart[] | null
+  /**
+   * The agent answered that it must be signed in (ACP's `-32000`): the ui offers Sign In, which
+   * opens the agents panel where its ways to sign in are. Absent otherwise.
+   */
+  readonly signIn?: true
 }
 
 /** The agent compacted its context; the summary it wrote, as it streams. */

@@ -5,6 +5,8 @@
 - On a machine with no agent that runs, a new chat offers the agents to add from the ACP registry
   in its place, instead of a refusal after the first prompt. Once an agent is added, the new chat
   takes its models without a reload.
+- An agent that must be signed in first says so in the chat with Sign In, which opens the agents
+  panel where it signs in.
 - When localixd is not installed, the chat says so in one line and offers Install; the folders
   it searched are in the log instead of on screen, and the chat no longer names Localix Code when
   another app shows it.
