@@ -7126,6 +7126,29 @@ img.lx-file-icon {
   overflow-wrap: anywhere;
 }
 
+/* A new chat where no agent runs (`home/no-agent.tsx`): what is needed in one line, then the panel,
+   in a column the width of the composer's, from the top: the list is longer than the draft, and a
+   column held to the bottom could not scroll up to its first rows. */
+.lx-draft-body.lx-draft-agents {
+  justify-content: flex-start;
+}
+
+.lx-no-agent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.lx-no-agent-head {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+  font-weight: 500;
+}
+
 /*
  * Activity: a chain of tool calls as one line in the conversation, the Activity panel its line
  * opens over the transcript (a right pane in a wide editor tab), and tools' code bodies with a
