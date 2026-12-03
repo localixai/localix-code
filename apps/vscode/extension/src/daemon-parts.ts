@@ -20,7 +20,8 @@ import type { ViewHub } from './webview/view-hub.ts'
 
 const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('localix')
 const autoInstall = (): boolean => config().get('autoInstall', true)
-const locate = (): Promise<Found> => locateDaemon(config().get('daemonPath', ''))
+/** The daemon's binary: the setting's path, else where it is installed. */
+export const locate = (): Promise<Found> => locateDaemon(config().get('daemonPath', ''))
 
 const pkg = fields({ version: string })
 

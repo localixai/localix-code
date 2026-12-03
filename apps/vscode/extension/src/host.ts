@@ -17,7 +17,8 @@ import * as vscode from 'vscode'
 import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
-import { clientVersion, daemonParts } from './daemon-parts.ts'
+import { daemonOnce } from './commit/daemon-once.ts'
+import { clientVersion, daemonParts, locate } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
 import type { ProtocolGuard } from './daemon/install/protocol-guard.ts'
@@ -274,10 +275,12 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const persisted = decodePersisted(context.workspaceState.get(PERSISTED_KEY))
   loop.start(init(persisted, Date.now()))
   subscribe({ context, feed, features, models, log })
+  const client = { name: 'localix.code', version: clientVersion(context) }
   return {
     chat,
     repositories: () => features.git.repositories(),
     log,
     install: () => installer.installNow(),
+    once: daemonOnce({ locate, client, log }),
   }
 }

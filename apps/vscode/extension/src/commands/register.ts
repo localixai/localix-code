@@ -8,6 +8,8 @@ import type { DraftPart } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import { partOf } from '../attach/pick-files.ts'
+import type { OnceConnect } from '../commit/ask-once.ts'
+import { generateCommitCommand } from '../commit/generate-commit.ts'
 import type { RepoSummary } from '../context/git.ts'
 import type { Chat } from '../chat.ts'
 import type { Log } from '@localix-code/runtime'
@@ -27,6 +29,8 @@ export interface CommandDeps {
   readonly log: Log
   /** Installs localixd now. */
   readonly install: () => void
+  /** A connection of its own for one turn that leaves nothing behind (a commit message). */
+  readonly once: OnceConnect
 }
 
 function selectionParts(editor: vscode.TextEditor): readonly DraftPart[] {
@@ -111,6 +115,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.openChatInEditor', () => chat.openInEditor({ kind: 'home' })),
     ...contextCommands(deps),
     ...editorRequestCommands(chat),
+    generateCommitCommand(deps.once, deps.log),
     ...webviewMenuCommands(chat, deps.log),
     run('localix.focus', () => chat.focus()),
     run('localix.restartDaemon', () => chat.restart()),

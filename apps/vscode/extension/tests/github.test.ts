@@ -87,6 +87,7 @@ function fakeRepo(commit: GitCommit, patch: string): { repo: GitRepository; aske
     rootUri: { fsPath: '/w' },
     state: { workingTreeChanges: [], indexChanges: [] },
     diff: async () => '',
+    inputBox: { value: '' },
     getCommit: async () => commit,
     diffBetween: async (from, to, path) => {
       asked.push(`${from}..${to}${path === undefined ? '' : ` ${path}`}`)

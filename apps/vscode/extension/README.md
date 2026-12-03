@@ -75,6 +75,9 @@ editor, the terminal and other clients share the same sessions.
 - Ask from where the code is: the editor's **Localix Code** menu on a selection explains,
   reviews or writes tests for it, and a failed test's message in the Test Explorer offers
   **Fix with Localix**. Each puts the lines and what to do into the chat, ready to send.
+- The sparkle in the Source Control title writes the commit message from the staged changes
+  (every change when none is staged), in the repository's style. It runs no tool and commits
+  nothing; the chat it took is deleted after.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
   or the terminal (typed, not run).
 - Attach files and images (up to 5 MB each).
@@ -96,6 +99,7 @@ editor, the terminal and other clients share the same sessions.
 | Localix Code: Write Tests                 | The selection and "write tests for this code" into the composer              |
 | Localix Code: Add File to Chat            | Puts the file or folder into the composer                                    |
 | Localix Code: Add Terminal Output to Chat | Puts the terminal's last command and its output into the composer            |
+| Localix Code: Generate Commit Message     | Writes the commit message for the staged changes into the commit box         |
 | Localix Code: Add Changes to Chat         | Puts a repository's changes (and staged changes) into the composer           |
 | Localix Code: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
 | Localix Code: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |

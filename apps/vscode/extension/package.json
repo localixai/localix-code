@@ -151,6 +151,12 @@
         "icon": "$(comment-discussion)"
       },
       {
+        "command": "localix.generateCommitMessage",
+        "title": "Generate Commit Message",
+        "category": "Localix Code",
+        "icon": "$(sparkle)"
+      },
+      {
         "command": "localix.addProblems",
         "title": "Add Problems to Chat",
         "category": "Localix Code",
@@ -376,6 +382,11 @@
       ],
       "scm/title": [
         {
+          "command": "localix.generateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation@1"
+        },
+        {
           "command": "localix.addChanges",
           "when": "scmProvider == git",
           "group": "localix@1"
@@ -481,6 +492,10 @@
         {
           "command": "localix.fixTestFailure",
           "when": "false"
+        },
+        {
+          "command": "localix.generateCommitMessage",
+          "when": "gitOpenRepositoryCount != 0"
         }
       ],
       "webview/context": [

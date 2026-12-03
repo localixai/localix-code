@@ -39,6 +39,8 @@ export interface GitRepository {
     readonly onDidChange?: vscode.Event<void>
   }
   diff(cached?: boolean): Promise<string>
+  /** The commit box of this repository in the Source Control view. */
+  readonly inputBox: { value: string }
   log?(options: { readonly maxEntries?: number; readonly range?: string }): Promise<GitCommit[]>
   getMergeBase?(ref1: string, ref2: string): Promise<string | undefined>
   /** Without a path the files changed; with one, that file's patch. */

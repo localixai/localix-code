@@ -11,6 +11,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
   Tests put the lines and what to do into the chat, ready to send.
 - A failed test's message in the Test Explorer offers "Fix with Localix": the test's lines, its
   message (cut at 4,000 characters) and what to do go into the chat.
+- Generate Commit Message, the sparkle in the Source Control title: the agent reads the staged
+  changes (every uncommitted change when nothing is staged) and the repository's recent subjects,
+  and writes the message into the commit box in a few seconds. It runs in a session of its own
+  that is deleted after, may run no tool, and commits nothing.
 
 ### Fixed
 
