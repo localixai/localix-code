@@ -7,8 +7,9 @@ name: CI
 on:
   push:
     branches: [main]
-    # The extension has its own (vscode.yml); the shared packages are the app's chat too.
-    paths-ignore: ['apps/vscode/**', '.github/workflows/vscode*.yml']
+    # The extension has its own (vscode.yml); the shared packages are the app's chat too. The site
+    # is deployed by site.yml and nothing here reads it.
+    paths-ignore: ['apps/vscode/**', '.github/workflows/vscode*.yml', 'site/**', '.github/workflows/site.yml']
   workflow_dispatch:
 
 permissions:
@@ -72,7 +73,7 @@ jobs:
           bun-version: 1.4.5
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
-          tool: cargo-deny,shellcheck
+          tool: cargo-deny@0.20.2,shellcheck@0.11.0
       - run: apps/desktop/scripts/check-versions.sh
       - run: shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/e2e/agent/home.sh apps/desktop/plugins/claude-code/bin/llxcode
       - run: cargo fmt --check

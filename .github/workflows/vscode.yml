@@ -9,6 +9,8 @@ on:
     paths:
       - 'packages/**'
       - 'apps/vscode/**'
+      # The app's own TypeScript is in the workspace's dead-code check (knip.json).
+      - 'apps/desktop/ui/**'
       - 'scripts/*.ts'
       - 'config/**'
       - 'package.json'
@@ -23,6 +25,9 @@ on:
       - '.github/workflows/vscode.yml'
 permissions:
   contents: read
+concurrency:
+  group: vscode-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: localix
@@ -38,6 +43,9 @@ jobs:
       - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - run: bun run check
+      # The extension and its page as a release builds them, so a broken build fails here and
+      # not at the tag.
+      - run: bun run build
   secrets:
     # LS-SEC-2: no secret in the workspace's files, the whole history (a shallow clone would hide
     # one). The app's own tests hold secret-shaped fixtures on purpose, so the scan is the

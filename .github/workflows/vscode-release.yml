@@ -1,7 +1,9 @@
 # A `vscode-v*` tag releases Localix Code for VS Code: the gate is the tag on main and the
-# workspace's CI passing on that commit (`bun run check` ran there; it is not run twice), then the
-# `.vsix` built from it, attached to a GitHub release with the extension's CHANGELOG section as
-# its notes. The app's own `v*` tags are release.yml's. Publishing to the editors' marketplaces is
+# workspace's CI passing on the last commit up to it that changed the workspace (`bun run check`
+# ran there; it is not run twice), then the `.vsix` built from it, with a build provenance
+# attestation (`gh attestation verify FILE -R localixai/localix-code`), attached to a GitHub
+# release with the extension's CHANGELOG section as its notes. The `.vsix` is one for every
+# platform: the extension has no native code, and it installs localixd for the platform itself. The app's own `v*` tags are release.yml's. Publishing to the editors' marketplaces is
 # a later step. Actions are pinned by commit; only this job may write, and only releases
 # (LS-SEC-6).
 name: vscode-release
@@ -17,6 +19,9 @@ jobs:
     permissions:
       contents: write
       actions: read
+      # The build provenance attestation: a token to sign it with, and where it is kept.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,21 +35,31 @@ jobs:
       # On our runner Bun's package cache is a folder on the CI server's disk, kept between jobs.
       - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
-      # The gate: vscode.yml passed on this commit (waited for while it still runs).
-      - name: CI passed on this commit
+      # The gate: vscode.yml passed (waited for while it still runs) on the last commit up to the
+      # tag that changed one of its paths, read from vscode.yml itself: a tag on a commit that
+      # changed only the app's Rust takes the workspace's CI from the commit before it.
+      - name: CI passed on the workspace as tagged
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          run_id=$(gh run list --workflow vscode.yml --commit "$SHA" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$run_id" ] || { echo "vscode.yml never ran on $SHA: push it to main first"; exit 1; }
-          gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $SHA"; exit 1; }
+          paths=$(awk '/^    paths:/ { on = 1; next } on && /^      - / { sub(/^      - /, ""); print ":(glob)" $0; next } on && !/^      #/ { on = 0 }' .github/workflows/vscode.yml | tr -d "'")
+          [ -n "$paths" ] || { echo "no paths read from vscode.yml"; exit 1; }
+          checked=$(git log -1 --format=%H "$SHA" -- $paths)
+          echo "the workspace as tagged is $checked"
+          run_id=$(gh run list --workflow vscode.yml --commit "$checked" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run_id" ] || { echo "vscode.yml never ran on $checked: push it to main first"; exit 1; }
+          gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $checked"; exit 1; }
       - name: the tag names the extension's version
         run: |
           version="$(jq -r .version apps/vscode/extension/package.json)"
           test "vscode-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, extension $version"; exit 1; }
       - run: bun run package
+      # Which workflow run, commit and tag made the .vsix, signed for the repository.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: apps/vscode/extension/*.vsix
       - name: notes from the CHANGELOG
         run: |
           version="${GITHUB_REF_NAME#vscode-v}"
