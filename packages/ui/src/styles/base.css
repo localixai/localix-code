@@ -35,6 +35,15 @@ body {
   container-name: lx;
 }
 
+/* A host's own actions, at the chat's top right, when it has no title bar to put them in. */
+.lx-corner {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 6px 8px 0;
+}
+
 button,
 input,
 textarea,

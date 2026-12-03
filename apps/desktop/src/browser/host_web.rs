@@ -8,7 +8,8 @@ use tao::event_loop::EventLoopProxy;
 use super::super::capture::{Clip, capture};
 use super::super::deck::{Deck, Shown};
 use super::super::strip::Key;
-use super::{Cmd, Shared, WINDOW_CLOSED};
+use super::super::tabs::Tabs;
+use super::{Cmd, Noted, Shared, WINDOW_CLOSED};
 
 /// The browser is closed: a script or a load waiting on it fails now.
 pub(super) fn closed(command: &Cmd, shared: &Shared) {
@@ -87,6 +88,19 @@ fn zoomed(clip: Option<Clip>, zoom: f64) -> Option<Clip> {
     })
 }
 
+/// A comment the person made: of the tab shown in the window it was made in (this one: it is
+/// routed to the window in use), not of whichever tab the app acted on last, pictured where it
+/// points.
+fn note(mut noted: Noted, tabs: &mut Tabs, shared: &Arc<Shared>, proxy: &EventLoopProxy<Cmd>) {
+    noted.tab = tabs.active_id();
+    let (reply, shot) = std::sync::mpsc::sync_channel(1);
+    if let (Some(_), Some(webview)) = (noted.clip, tabs.at(Some(noted.tab))) {
+        let clip = zoomed(noted.clip, tabs.zoom(Some(noted.tab)));
+        capture(webview, clip, reply);
+    }
+    crate::browser::comments::pictured(noted, shot, shared, proxy);
+}
+
 /// A command of the browser's own, on its tabs in the window.
 pub(super) fn on_browser(
     command: Cmd,
@@ -123,17 +137,7 @@ pub(super) fn on_browser(
                 return;
             }
         },
-        // The comment is of the tab shown in the window it was made in (this one: it is routed to
-        // the window in use), not of whichever tab the app acted on last.
-        Cmd::Noted(mut noted) => {
-            noted.tab = tabs.active_id();
-            let (reply, shot) = std::sync::mpsc::sync_channel(1);
-            if let (Some(_), Some(webview)) = (noted.clip, tabs.at(Some(noted.tab))) {
-                let clip = zoomed(noted.clip, tabs.zoom(Some(noted.tab)));
-                capture(webview, clip, reply);
-            }
-            return crate::browser::comments::pictured(noted, shot, shared, proxy);
-        }
+        Cmd::Noted(noted) => return note(noted, tabs, shared, proxy),
         // What the agent does in the browser is shown: the window goes back to it, unless it
         // works in a tab of its own beside the one shown.
         Cmd::Navigate { url, tab, reply } => {
@@ -193,6 +197,7 @@ pub(super) fn on_browser(
         | Cmd::Presence(_)
         | Cmd::Pressed(..)
         | Cmd::Opened
+        | Cmd::Copy(_)
         | Cmd::Presented(_)
         | Cmd::Confirm(..)
         | Cmd::Ask(..)

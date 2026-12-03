@@ -107,6 +107,12 @@ impl crate::kind::Tab for Held {
             desk.chat_git(&self.key, &self.group, words);
         }
     }
+
+    fn copy(&self, text: &str) {
+        if let Some(desk) = self.desk.upgrade() {
+            desk.chat_copy(text);
+        }
+    }
 }
 
 /// A tab of a kind that draws itself, found by its key: the tab as its kind sees it, its kind,

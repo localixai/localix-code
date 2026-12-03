@@ -5,6 +5,12 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Fixed
+
+- A message is sent, and a new chat started, in an editor that loads the page without the
+  browser's `crypto.randomUUID` (a page that is not a secure context): the prompt's key is made
+  from random bytes there.
+
 ### Changed
 
 - Its source moved into the Localix Code repository

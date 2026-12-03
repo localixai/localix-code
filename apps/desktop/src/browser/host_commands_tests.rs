@@ -124,6 +124,8 @@ fn unnamed_too() -> Vec<(Cmd, Route, Drawn)> {
         (Cmd::Act(Click::Back, acted), Route::Current, Drawn::Settles),
         (Cmd::Presence(Event::Acting), Route::Current, Drawn::Itself),
         (Cmd::Opened, Route::Current, Drawn::Itself),
+        // Text a page copies goes on the pasteboard: it changes no tab.
+        (Cmd::Copy("bun test".into()), Route::Current, Drawn::Itself),
         (Cmd::Presented(presented), Route::Current, Drawn::Itself),
         (Cmd::Confirm(confirm, asked), Route::Current, Drawn::Itself),
         (Cmd::Exit(0), Route::Current, Drawn::Itself),

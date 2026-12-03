@@ -9,7 +9,6 @@
  * alone, then the model drops its effort, and past that its name is cut.
  */
 import type { HarnessView, PlanUsage, SessionView, SettingsView } from '@localix-code/contracts'
-import { promptKey } from '@localix-code/contracts'
 
 import { useHost } from '../host.tsx'
 import { chipText } from '../lib/usage.ts'
@@ -29,6 +28,7 @@ import { SendButton } from './send-button.tsx'
 import type { SendButtonProps } from './send-button.tsx'
 import { UsageRing } from './usage-ring.tsx'
 import { useToolbarFit } from './use-toolbar-fit.ts'
+import { newPromptKey } from '../lib/prompt-key.ts'
 
 /** What the toolbar knows of a new chat beyond its options. */
 export interface DraftSlot {
@@ -99,7 +99,7 @@ function useCompact(session: SessionView): (() => void) | null {
   if (session.items.length === 0) return null
   if (!session.commands.some((command) => command.name === 'compact')) return null
   return () => {
-    const key = promptKey(crypto.randomUUID())
+    const key = newPromptKey()
     if (key)
       host.post({
         type: 'prompt',

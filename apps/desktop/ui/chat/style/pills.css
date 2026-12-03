@@ -10,7 +10,7 @@
 .pill:hover{background:var(--ov-2);color:var(--fg);transition:none}
 .pill:active{background:var(--ov-3)}
 .pill:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.pill .codicon{flex:none;font-size:13px}
+.pill .codicon{flex:none;font-size:13px;line-height:1}
 .pill .name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .pill .add{color:var(--green)}
 .pill .del{color:var(--red)}

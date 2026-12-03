@@ -149,3 +149,19 @@ fn the_chat_a_tab_shows_is_kept_and_a_new_one_keeps_none() {
         Some(Ask::Other("keep 7".into()))
     );
 }
+
+#[test]
+fn text_the_person_copies_is_an_ask_of_the_pasteboard() {
+    assert_eq!(
+        read(r#"{"llx":"copy","text":"bun test"}"#),
+        Some(Ask::Copy("bun test".into()))
+    );
+    assert_eq!(
+        read(r#"{"llx":"copy","text":""}"#),
+        Some(Ask::Other("copy with no text".into()))
+    );
+    assert_eq!(
+        read(r#"{"llx":"copy"}"#),
+        Some(Ask::Other("copy with no text".into()))
+    );
+}

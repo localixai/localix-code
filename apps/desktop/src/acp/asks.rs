@@ -5,7 +5,8 @@
 //! attached holds now (the uncommitted changes, the session's terminal, a commit), as the
 //! message goes. `show`: what a source's chip leads to, brought in front. `git`: the branch the
 //! branch pill's menu switches to, or a new one, done in the project's Git. `keep`: the chat the
-//! tab shows, kept with it so it opens on it again after a restart. What reads the disk,
+//! tab shows, kept with it so it opens on it again after a restart. `copy`: text the person
+//! copied, put on the system's pasteboard. What reads the disk,
 //! Git or a terminal runs on a thread of its own, so it holds back neither the window nor what
 //! the chat sends.
 
@@ -48,6 +49,9 @@ pub(super) enum Ask {
     /// An operation of the project's Git, in the side's words (`{"op":"checkout",...}`): a
     /// switch of branch or a new branch, as the branch pill offers; nothing else.
     Git(String),
+    /// Text the person copied in the page (a code block, a command), for the system's pasteboard,
+    /// which a page loaded as the chat is cannot reach itself.
+    Copy(String),
     /// The chat it shows now (`Some`: its session, once it has one a person sent to; `None`: a
     /// new one not sent yet): kept with the tab, the chat it opens on after a restart.
     Keep(Option<String>),
@@ -111,6 +115,10 @@ pub(super) fn read(body: &str) -> Option<Ask> {
                 _ => Ask::Other(format!("git {}", name.unwrap_or("?"))),
             }
         }
+        Some("copy") => match text("text").filter(|text| !text.is_empty()) {
+            Some(text) => Ask::Copy(text),
+            None => Ask::Other("copy with no text".into()),
+        },
         Some("keep") => match said.get("session") {
             Some(Value::String(session)) if !session.is_empty() => Ask::Keep(Some(session.clone())),
             Some(Value::Null) | None => Ask::Keep(None),
@@ -160,6 +168,7 @@ pub(super) fn answer(ask: Ask, tab: &Arc<dyn Tab>) {
         }
         Ask::Show(what) => tab.show(what),
         Ask::Git(words) => tab.git(&words),
+        Ask::Copy(text) => tab.copy(&text),
         Ask::Keep(session) => tab.keep(session.as_deref()),
         Ask::Other(what) => log::debug!("chat: the page asked what is not known: {what}"),
     }

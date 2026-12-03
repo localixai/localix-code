@@ -12,3 +12,6 @@ export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'
 export { mount } from './page/page.tsx'
 export { createPageStore } from './page/store.ts'
 export type { PageStore, Saved, StoreOptions } from './page/store.ts'
+
+// A host's own controls, drawn as the chat's are.
+export { IconButton } from './controls/button.tsx'

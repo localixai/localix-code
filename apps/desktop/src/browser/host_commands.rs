@@ -157,6 +157,9 @@ pub(in super::super) enum Cmd {
     /// The person opened the app (its Dock icon, `llxcode open`): the window back, and the app
     /// they use from then on.
     Opened,
+    /// Text a page copied, for the system's pasteboard (written on the window's thread, where the
+    /// pasteboard is reached).
+    Copy(String),
     /// For checks: the window's state, `hidden`, `away` or `expanded`.
     Presented(SyncSender<&'static str>),
     /// Ask the person; the reply is whether they went on.
@@ -239,6 +242,7 @@ impl Cmd {
             | Cmd::Presence(_)
             | Cmd::NewWindow(_)
             | Cmd::Opened
+            | Cmd::Copy(_)
             | Cmd::Presented(_)
             | Cmd::Confirm(..)
             | Cmd::Ask(..)
@@ -291,6 +295,7 @@ impl Cmd {
             | Cmd::Presence(_)
             | Cmd::Pressed(..)
             | Cmd::Opened
+            | Cmd::Copy(_)
             | Cmd::Presented(_)
             | Cmd::Confirm(..)
             | Cmd::Ask(..)

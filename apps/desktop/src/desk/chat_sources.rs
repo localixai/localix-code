@@ -110,6 +110,13 @@ impl Desk {
     /// The operation `words` a chat `key`'s branch pill asked (a switch of branch, a new one),
     /// done in the Git the chat follows (its project's own) as the side's Git view's are, on a
     /// thread of its own: it may wait for the person's answer in the window's dialog.
+    /// Text a chat's person copied, on the system's pasteboard.
+    pub(super) fn chat_copy(&self, text: &str) {
+        if let Some(browser) = &self.browser {
+            browser.copy(text);
+        }
+    }
+
     pub(super) fn chat_git(self: &Arc<Self>, key: &str, group: &str, words: &str) {
         let Some(repo) = self.chat_repo(key) else {
             return;

@@ -6,10 +6,10 @@
  * and a Retry. Success clears the draft, as the route takes the page to the new chat.
  */
 import type { DraftPart, HarnessId, PromptKey } from '@localix-code/contracts'
-import { promptKey } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { EMPTY_DRAFT, useHost } from '../host.tsx'
+import { newPromptKey } from '../lib/prompt-key.ts'
 
 interface Launching {
   readonly key: PromptKey
@@ -77,7 +77,7 @@ export function useFirstPrompt(
   )
 
   const retry = useCallback(() => {
-    const key = promptKey(crypto.randomUUID())
+    const key = newPromptKey()
     if (failed && key) send(key, failed.parts)
   }, [failed, send])
 

@@ -13,6 +13,9 @@ import { KEYBINDINGS } from './lib/keycaps.ts'
 export interface Slots {
   /** Over the composer, under the transcript, on every screen that has a composer. */
   readonly overComposer?: ReactNode
+  /** The chat's top corner, over every screen: a host with no title bar of its own puts its
+   *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
+  readonly corner?: ReactNode
   /** The keys of the host's commands, by command; the editor's when not given. */
   readonly bindings?: Readonly<Record<string, Binding>>
 }
@@ -27,6 +30,11 @@ export function OverComposer() {
 }
 
 /** The keys the host gives its commands, by command. */
+export function Corner() {
+  const corner = useContext(SlotsContext).corner
+  return corner ? <div className="lx-corner">{corner}</div> : null
+}
+
 export function useBindings(): Readonly<Record<string, Binding>> {
   return useContext(SlotsContext).bindings ?? KEYBINDINGS
 }

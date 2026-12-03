@@ -9,7 +9,9 @@
 - The chat is the one Localix Code for VS Code draws, in the window's colours and type: the same
   transcript, composer, questions, subagents and changes in both places, and a fix to one is a
   fix to both. The branch and changes pills stay over the composer, and the `@` list offers the
-  uncommitted changes, the terminal, the newest commits and the project's files.
+  uncommitted changes, the terminal, the newest commits and the project's files. New Chat and
+  Chat History sit in the chat's top corner, a code block's Copy reaches the system's pasteboard,
+  and ⌘F still finds in the conversation.
 
 ## 0.5.0
 

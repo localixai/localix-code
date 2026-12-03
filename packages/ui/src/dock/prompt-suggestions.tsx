@@ -3,11 +3,11 @@
  * between turns. A click sends the suggestion as the person's prompt.
  */
 import type { SessionId } from '@localix-code/contracts'
-import { promptKey } from '@localix-code/contracts'
 import { motion } from 'motion/react'
 
 import { useHost } from '../host.tsx'
 import { MOTION } from '../motion/transitions.ts'
+import { newPromptKey } from '../lib/prompt-key.ts'
 
 export function PromptSuggestions({
   session,
@@ -18,7 +18,7 @@ export function PromptSuggestions({
 }) {
   const host = useHost()
   const send = (text: string) => {
-    const key = promptKey(crypto.randomUUID())
+    const key = newPromptKey()
     if (key) host.post({ type: 'prompt', session, key, parts: [{ kind: 'text', text }] })
   }
   return (

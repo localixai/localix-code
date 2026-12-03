@@ -4,6 +4,7 @@
 import type { Intent } from '@localix-code/contracts'
 import { createPageStore, mount } from '@localix-code/ui'
 import { useSyncExternalStore } from 'react'
+import { ChatCorner } from './corner'
 import { Pills } from './pills/pills'
 import { createClient } from './host/client'
 import { joinFindRow } from './find-row'
@@ -23,7 +24,8 @@ const client = createClient({
   send: act,
   wire: (text) => post(`k${text}`),
   relink: () => post('k"relink"'),
-  copy: (text) => void navigator.clipboard.writeText(text).catch((error: unknown) => console.warn('copy:', error)),
+  // The page is no secure context, so it has no clipboard of its own: the window writes it.
+  copy: (text) => act({ llx: 'copy', text }),
 })
 intents.act = client.act
 window.A = (name, data, link) => {
@@ -37,6 +39,10 @@ function ProjectPills() {
   return <Pills git={sources.git} count={sources.changes} menu={menuUnder} send={act} />
 }
 // The editor's commands and their keys are not the app's: no start row shows keys of its own.
-mount(byId('chat', HTMLElement), store, { overComposer: <ProjectPills />, bindings: {} })
+mount(byId('chat', HTMLElement), store, {
+  overComposer: <ProjectPills />,
+  corner: <ChatCorner tell={store.receive} />,
+  bindings: {},
+})
 joinFindRow(document)
 post('r 0 0')

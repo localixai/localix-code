@@ -103,6 +103,8 @@ pub trait Tab: Send + Sync {
     /// An operation of its project's Git in the side's words (`{"op":"checkout",...}`), checked,
     /// asked first in the window's dialog where it must be, then done, as the side's Git view's.
     fn git(&self, _words: &str) {}
+    /// Text the person copied in its page, put on the system's pasteboard.
+    fn copy(&self, _text: &str) {}
 }
 
 /// What the desk tells a session's companion ([`Kind::companion`]) of its session and its

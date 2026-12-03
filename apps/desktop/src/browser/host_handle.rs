@@ -172,6 +172,11 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Opened);
     }
 
+    /// `text` on the system's pasteboard, in place of what was there.
+    pub fn copy(&self, text: &str) {
+        let _ = self.proxy.send_event(Cmd::Copy(text.to_string()));
+    }
+
     /// For checks: what the person's click on the strip says (`show t1`, `close w2`).
     #[doc(hidden)]
     pub fn click(&self, said: &str) {

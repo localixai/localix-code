@@ -124,6 +124,7 @@ impl On<'_> {
             Cmd::NewWindow(_) => {}
             Cmd::Presence(event) => self.presence(event),
             Cmd::Opened => self.opened(),
+            Cmd::Copy(text) => platform::copy(&text),
             Cmd::Presented(reply) => {
                 let _ = reply.send(self.presenter.name());
             }

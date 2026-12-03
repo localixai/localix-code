@@ -4,10 +4,10 @@
  * again as a new prompt. The new message then follows the notice, so the button goes with it.
  */
 import type { Item, PromptPart, SessionId } from '@localix-code/contracts'
-import { promptKey } from '@localix-code/contracts'
 
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { newPromptKey } from '../lib/prompt-key.ts'
 
 /** The message to send again: the last item's, when it is a notice that holds one. */
 export function retryOf(items: readonly Item[]): readonly PromptPart[] | null {
@@ -24,7 +24,7 @@ export function RetryFailed(props: {
   const parts = props.idle ? retryOf(props.items) : null
   if (!parts || parts.length === 0) return null
   const retry = () => {
-    const key = promptKey(crypto.randomUUID())
+    const key = newPromptKey()
     if (key) host.post({ type: 'prompt.retry', session: props.session, key })
   }
   return (

@@ -98,7 +98,7 @@ if (!only || only === 'chat') {
  *  widgets on top. */
 async function chatSheet() {
   const css = await inlined(require.resolve('@localix-code/ui/styles.css'), new Set())
-  const own = await Promise.all(['tokens.css', 'pills.css'].map((sheet) => read(join(here, 'chat/style', sheet))))
+  const own = await Promise.all(['tokens.css', 'page.css', 'pills.css'].map((sheet) => read(join(here, 'chat/style', sheet))))
   return [css.trimEnd(), ...own].join('\n')
 }
 

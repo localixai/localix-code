@@ -420,7 +420,11 @@ normal tests in CI.
   paths linked, a file opened), and `window.ts` is the window's side of it (its asks by id and
   what it tells unasked). What the app has of its own in the chat goes into the ui's slots
   (`packages/ui/src/slots.tsx`): the branch and changes pills over the composer
-  (`chat/pills/`, the window's menu for the branches), and no keys for the editor's commands.
+  (`chat/pills/`, the window's menu for the branches), New Chat and Chat History in the corner
+  (`chat/corner.tsx`; the editor puts them in its view's title bar), and no keys for the
+  editor's commands. The page is loaded from a string, so it is no secure context: a copy goes
+  through the window (`copy`, the system's pasteboard), and a prompt's key is made from random
+  bytes where `crypto.randomUUID` is missing (`packages/ui/src/lib/prompt-key.ts`).
   `entry.tsx` alone uses the native page kit. Each tab has its own
   `localixd acp` child in its project (`acp/pipe.rs`): only JSON crosses, one message a line,
   checked once and passed as written. A reader thread reads bytes (what is no text is replaced,

@@ -5,7 +5,6 @@
  * the start), the keys, and attaching. `composer.tsx` draws it.
  */
 import type { DraftPart, SessionView } from '@localix-code/contracts'
-import { promptKey } from '@localix-code/contracts'
 import type { RefObject } from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
 
@@ -19,6 +18,7 @@ import { useDraft } from './use-draft.ts'
 import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
 import { useSuggest } from './use-suggest.ts'
+import { newPromptKey } from '../lib/prompt-key.ts'
 
 /** Puts the caret where an edit left it, once the field shows the edit. */
 function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
@@ -74,7 +74,7 @@ export function useComposer(session: SessionView, options: ComposerOptions) {
     suggest.refresh(next.text, next.caret)
   }
   const send = () => {
-    const key = promptKey(crypto.randomUUID())
+    const key = newPromptKey()
     if (!ready || !key) return
     host.post({ type: 'prompt', session: session.id, key, parts })
     setSent((value) => value + 1)

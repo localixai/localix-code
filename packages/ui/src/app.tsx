@@ -17,7 +17,7 @@ import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
-import { SlotsProvider } from './slots.tsx'
+import { Corner, SlotsProvider } from './slots.tsx'
 
 type RouteViews = {
   readonly [K in Route['kind']]: FC<{
@@ -67,6 +67,7 @@ export function App({ state, route, host, place, slots = {} }: AppProps) {
           <SlotsProvider value={slots}>
             <IconThemeProvider>
               <div className="lx-app">
+                <Corner />
                 <HistoryProvider state={state}>
                   <Screen state={state} route={route} />
                 </HistoryProvider>
