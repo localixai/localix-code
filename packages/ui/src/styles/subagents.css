@@ -77,9 +77,9 @@
 }
 
 /* ─── The layer of one subagent's steps ─── */
-/* The chat under a subagent's layer or a step list is put away while either is open, as under the
-   history (history.css): on glass it would show through, and it must take no pointer. */
-.lx-transcript:has(> .lx-subagent-layer, > .lx-activity) > .lx-scroller {
+/* The chat under a subagent's layer is put away while it is open, as under the history
+   (history.css): on glass it would show through, and it must take no pointer. */
+.lx-transcript:has(> .lx-subagent-layer) > .lx-scroller {
   visibility: hidden;
 }
 
@@ -91,6 +91,23 @@
   flex-direction: column;
   min-height: 0;
   background: var(--lx-bg);
+}
+
+.lx-layer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-layer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
 }
 
 .lx-subagent-trail {

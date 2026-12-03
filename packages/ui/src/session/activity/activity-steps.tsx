@@ -1,5 +1,5 @@
 /**
- * A chain's steps as the Activity panel lists them, in the order they came on one rail: each call
+ * A chain's steps as its line unfolds them, in the order they came on one rail: each call
  * a line that opens its body (code highlighted with its line numbers, a diff with Open diff and
  * Undo, a terminal's output), each thought a line that opens its words. A call that failed opens
  * by itself, and so does the only call of a chain. A call that launched a subagent is its card.

@@ -191,13 +191,17 @@ img.lx-file-icon {
 }
 
 /* ─── A new chat's first prompt: starting, or why it did not ─── */
+/* Over the composer, in its column (dock.css), its text on the line the composer's text starts at:
+   the dock's inset, the composer's border and its field's inset. */
 .lx-launch-note {
   display: flex;
   flex: none;
   align-items: baseline;
   gap: var(--lx-space-3);
-  margin: 0;
-  padding: 0 var(--lx-gutter) var(--lx-space-2);
+  width: 100%;
+  max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
+  margin: 0 auto;
+  padding: 0 calc(var(--lx-gutter) - 4px + 1px + var(--lx-space-4)) var(--lx-space-2);
   font-size: var(--lx-text-sm);
 }
 

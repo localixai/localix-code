@@ -5,8 +5,8 @@
  * session (also ← and →); then the task it was given, as the message that started it, its steps
  * drawn as the chat draws its own (the subagents it launched as cards), and its report as its
  * answer once it is done. The composer under it shows the subagent's panel in the field's place
- * (`dock/subagent-panel.tsx`). Escape goes up a level, unless the Activity panel is over it or
- * the key belongs to the composer (a question there takes Escape as its refusal).
+ * (`dock/subagent-panel.tsx`). Escape goes up a level, unless the key belongs to the composer (a
+ * question there takes Escape as its refusal).
  */
 import type { SubagentView, TurnState } from '@localix-code/contracts'
 import { motion, useReducedMotion } from 'motion/react'
@@ -34,7 +34,7 @@ function useLayerKeys(keys: Readonly<Record<string, (() => void) | null>>) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey) return
-      if (theirs(event.target) || document.querySelector('.lx-activity')) return
+      if (theirs(event.target)) return
       const key = event.altKey && event.key === 'ArrowLeft' ? 'Escape' : event.key
       const run = latest.current[key]
       if (!run) return
@@ -123,7 +123,7 @@ export function SubagentLayer(props: {
       animate={{ opacity: 1, x: 0 }}
       transition={MOTION.settle}
     >
-      <header className="lx-activity-head lx-subagent-bar">
+      <header className="lx-layer-head lx-subagent-bar">
         <IconButton ref={back} icon="back" label="Back" onClick={goBack} />
         <Trail path={path} turn={turn} />
         <IconButton
@@ -140,7 +140,7 @@ export function SubagentLayer(props: {
           onClick={() => next && subagents.open(next)}
         />
       </header>
-      <div className="lx-activity-body lx-log">
+      <div className="lx-layer-body lx-log">
         {subagent.title.trim() && !tasked ? (
           <div className="lx-row lx-subagent-task-row">
             <p className="lx-subagent-given">{subagent.title}</p>

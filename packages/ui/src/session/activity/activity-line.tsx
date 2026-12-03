@@ -3,12 +3,12 @@
  * while a call works the line names it and shimmers, with `3/12` beside it; when all are done the
  * summary ("Read 4 files, searched 2 patterns, ran 1 command") rises into its place out of a blur,
  * with how long the calls took. A failure count stands in the error tone, a wait for permission
- * says so. Pressed, the line opens the Activity panel on its steps; none of their bodies is drawn
- * here. A lone call with nothing to show is the line alone; a lone call that launched a subagent
- * is that subagent's card.
+ * says so. Pressed, the line unfolds its steps under it, in the conversation, and pressed again
+ * folds them away; they are drawn only once first opened. A lone call with nothing to show is the
+ * line alone; a lone call that launched a subagent is that subagent's card.
  */
 import type { ItemId } from '@localix-code/contracts'
-import { memo, useRef } from 'react'
+import { memo, useId, useRef, useState } from 'react'
 
 import { Icon } from '../../icons/icon.tsx'
 import type { Step } from '../../lib/rows.ts'
@@ -17,15 +17,16 @@ import type { ChainFacts } from '../../lib/tool-face.ts'
 import { chainFace, chainFacts, hasDetail } from '../../lib/tool-face.ts'
 import { toolTime } from '../../lib/time.ts'
 import { BlurWords } from '../../motion/blur-words.tsx'
+import { Collapse } from '../../motion/collapse.tsx'
 import { ShimmerText } from '../../motion/shimmer-text.tsx'
 import { useSessionScope } from '../session-context.tsx'
 import { SubagentCard } from '../subagents/subagent-card.tsx'
 import { useSubagents } from '../subagents/subagents-context.tsx'
 import { ToolFace } from '../tools/tool-face.tsx'
-import { useActivity } from './activity-context.tsx'
+import { ActivitySteps } from './activity-steps.tsx'
 
 /** What a chain's line says beside its words: progress, a wait, failures, then its time. */
-export function FactsView(props: {
+function FactsView(props: {
   readonly facts: ChainFacts
   readonly live: boolean
   readonly elapsed: number
@@ -52,7 +53,7 @@ export function FactsView(props: {
 }
 
 /** The chain's words: the call at work shimmering, or the summary settling once it is done. */
-export function useChainTitle(steps: readonly Step[]) {
+function useChainTitle(steps: readonly Step[]) {
   const scope = useSessionScope()
   const face = chainFace(steps, scope.asked, scope.cwd)
   const facts = chainFacts(steps, scope.asked)
@@ -67,15 +68,16 @@ export function useChainTitle(steps: readonly Step[]) {
   return { face, facts, title }
 }
 
-function LineView({ id, steps }: { readonly id: ItemId; readonly steps: readonly Step[] }) {
-  const activity = useActivity()
+function LineView({ steps }: { readonly id: ItemId; readonly steps: readonly Step[] }) {
   const subagents = useSubagents()
+  const [open, setOpen] = useState(false)
+  const body = useId()
   const { face, facts, title } = useChainTitle(steps)
   const tools = chainTools(steps)
   const only = tools.length === 1 && steps.length === 1 ? tools[0] : undefined
   const launched = only ? subagents.byId.get(only.id) : undefined
   if (launched) return <SubagentCard subagent={launched} />
-  const still = !activity || (only !== undefined && !hasDetail(only))
+  const still = only !== undefined && !hasDetail(only)
   const content = (
     <>
       <ToolFace {...face} title={title} elapsed={0} />
@@ -85,16 +87,21 @@ function LineView({ id, steps }: { readonly id: ItemId; readonly steps: readonly
   )
   if (still) return <div className="lx-activity-line">{content}</div>
   return (
-    <button
-      type="button"
-      className="lx-activity-line"
-      data-state={face.state}
-      aria-haspopup="dialog"
-      onClick={(event) => activity.open(id, event.currentTarget)}
-    >
-      {content}
-      <span className="lx-sr">, show activity</span>
-    </button>
+    <div className="lx-activity-chain">
+      <button
+        type="button"
+        className="lx-activity-line"
+        data-state={face.state}
+        aria-expanded={open}
+        aria-controls={body}
+        onClick={() => setOpen((was) => !was)}
+      >
+        {content}
+      </button>
+      <Collapse open={open} id={body} lazy className="lx-activity-fold">
+        <ActivitySteps steps={steps} />
+      </Collapse>
+    </div>
   )
 }
 

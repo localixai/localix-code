@@ -1,7 +1,6 @@
 /*
- * Activity: a chain of tool calls as one line in the conversation, the Activity panel its line
- * opens over the transcript (a right pane in a wide editor tab), and tools' code bodies with a
- * gutter of line numbers in the editor's font.
+ * Activity: a chain of tool calls as one line in the conversation that unfolds its steps under it,
+ * and tools' code bodies with a gutter of line numbers in the editor's font.
  */
 
 /* ─── The chain's line ─── */
@@ -64,7 +63,9 @@ button.lx-activity-line:hover {
   flex: none;
   color: var(--lx-fg-faint);
   opacity: 0;
-  transition: opacity var(--lx-duration-fast);
+  transition:
+    opacity var(--lx-duration-fast),
+    transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
 button.lx-activity-line:hover > .lx-activity-chevron,
@@ -72,66 +73,14 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   opacity: 1;
 }
 
-/* ─── The panel ─── */
-.lx-activity {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--lx-bg);
+/* ─── The steps it unfolds ─── */
+.lx-activity-line[aria-expanded='true'] > .lx-activity-chevron {
+  opacity: 1;
+  transform: rotate(90deg);
 }
 
-.lx-activity-head {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
-  border-bottom: 1px solid var(--lx-line-soft);
-  font-size: var(--lx-text-sm);
-}
-
-.lx-activity-title {
-  flex: none;
-  margin: 0;
-  color: var(--lx-fg);
-  font-size: var(--lx-text-sm);
-  font-weight: 600;
-}
-
-.lx-activity-sep {
-  flex: none;
-  color: var(--lx-fg-faint);
-}
-
-.lx-activity-summary {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--lx-fg-soft);
-}
-
-.lx-activity-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
-}
-
-.lx-activity-steps {
-  margin-top: 0;
-}
-
-@container lx (min-width: 700px) {
-  .lx-activity {
-    left: auto;
-    width: min(52%, 560px);
-    border-left: 1px solid var(--lx-line);
-  }
+.lx-activity-fold .lx-activity-steps {
+  margin: var(--lx-space-1) 0 0;
 }
 
 /* ─── A tool's code ─── */

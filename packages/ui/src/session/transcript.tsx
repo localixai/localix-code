@@ -6,8 +6,8 @@
  * were there, or came with the history's replay, do not. A finished turn that changed files ends
  * with its summary (`turn-summary.tsx`), and the last one with its footer (`turn-footer.tsx`:
  * the harness, when it ended, its tokens). Each row skips layout and paint while
- * off screen (`content-visibility`), so a long session stays fast. A chain's line opens the
- * Activity panel over it (`activity/`). Only the session's own items are here; an opened
+ * off screen (`content-visibility`), so a long session stays fast. A chain's line unfolds its
+ * steps where it stands (`activity/`). Only the session's own items are here; an opened
  * subagent's take the chat's place (`subagents/`).
  */
 import type { HistoryState, ItemId, OpenState, SessionView } from '@localix-code/contracts'
@@ -23,7 +23,6 @@ import { turnChanges } from '../lib/turn-changes.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { MOTION } from '../motion/transitions.ts'
 import { ActivityProvider, useActivityHost } from './activity/activity-context.tsx'
-import { ActivityPanel } from './activity/activity-panel.tsx'
 import { RetryFailed } from './retry-failed.tsx'
 import { RowView } from './row-view.tsx'
 import { SubagentLayer } from './subagents/subagent-layer.tsx'
@@ -156,9 +155,8 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
   const face = emptyFace(rows.length, session.history, session.open, running)
   const activity = useActivityHost()
-  const shown = activity.shown ? rows.find((row) => row.id === activity.shown) : undefined
   return (
-    <ActivityProvider value={activity.control}>
+    <ActivityProvider value={activity}>
       <div className="lx-transcript">
         <div ref={scroller} className="lx-scroller" onScroll={follow.onScroll}>
           <div ref={content} className="lx-log" aria-busy={running}>
@@ -190,9 +188,6 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
         <Jump away={follow.away} jump={follow.jump} />
         {opened ? (
           <SubagentLayer key={opened.id} subagent={opened} turn={session.turn.state} />
-        ) : null}
-        {shown && 'steps' in shown ? (
-          <ActivityPanel steps={shown.steps} close={activity.close} />
         ) : null}
       </div>
     </ActivityProvider>

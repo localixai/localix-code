@@ -369,12 +369,11 @@ define colours of its own beyond its `--ground`.
   draws both still, in the quiet ink.
 - **A chain of calls is one line** in the chat: its mark, what is at work (or the summary), the
   count while it works (2/5), how many failed and its time, and a chevron that shows while it is
-  pointed at. A press opens its steps in place of the chat (Activity), a trail at the top back to
-  it (Chat, Escape) whose arrow stands over the steps' marks; there the steps sit at the chat's
-  edge with no rail, a row never wider than the column (a long command ends in an ellipsis), and
-  every step that holds anything opens, starting under its name: a failed one, and the only call
-  of a chain, open already. A row names its file once (Read and the file's chip, not "Read
-  src/a.ts" beside it). Nothing of a chain opens inside the chat.
+  pointed at. A press unfolds its steps under it, in the chat, and turns the chevron down; a
+  second press folds them away. Nothing opens over the chat. The steps keep to the column (a long
+  command ends in an ellipsis), and every step that holds anything opens, starting under its
+  name: a failed one, and the only call of a chain, open already. A row names its file once (Read
+  and the file's chip, not "Read src/a.ts" beside it).
 - **What a step holds is drawn as what it is**, on one surface (the faintest fill on a hairline,
   `--r-3`, at most 320 pt, scrolling inside; a wide line scrolls sideways): a file the agent read
   is its code, coloured by flowdown's highlighter line by line, its own line numbers in a quiet
