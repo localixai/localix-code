@@ -17,6 +17,8 @@ on:
       - 'bun.lock'
       - 'bunfig.toml'
       - 'tsconfig.json'
+      - 'tsconfig.npm.json'
+      - 'scripts/npm-smoke.sh'
       - 'knip.json'
       - '.oxfmtrc.json'
       - '.oxlintrc.json'

@@ -1,0 +1,72 @@
+# A `packages-v*` tag publishes the chat's packages to npm as `@localix-ai/code-*`, all at the
+# tag's version, so the lab's other apps take the same chat (Localix Studio). The gate is the
+# extension's: the tag on main and the workspace's CI passing on the last commit up to it that
+# changed the workspace (vscode.yml, waited for while it still runs; not run twice). Then
+# `scripts/npm-pack.ts` builds and checks them, `scripts/npm-smoke.sh` installs them into an empty
+# project as npm will serve them, and each is published with provenance, in dependency order; a
+# version npm has already is left alone, so a failed run is re-run as it is. Provenance needs a
+# runner GitHub hosts. The token is the organisation's NPM_TOKEN; only the publish step sees it.
+# Actions are pinned by commit (LS-SEC-6).
+name: packages-release
+on:
+  push:
+    tags: ['packages-v*']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: packages-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the tag is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: CI passed on the workspace as tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          paths=$(awk '/^    paths:/ { on = 1; next } on && /^      - / { sub(/^      - /, ""); print ":(glob)" $0; next } on && !/^      #/ { on = 0 }' .github/workflows/vscode.yml | tr -d "'")
+          [ -n "$paths" ] || { echo "no paths read from vscode.yml"; exit 1; }
+          checked=$(git log -1 --format=%H "$SHA" -- $paths)
+          echo "the workspace as tagged is $checked"
+          run_id=$(gh run list --workflow vscode.yml --commit "$checked" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$run_id" ] || { echo "vscode.yml never ran on $checked: push it to main first"; exit 1; }
+          gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $checked"; exit 1; }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: pack
+        run: bun scripts/npm-pack.ts "${GITHUB_REF_NAME#packages-v}"
+      - name: install them as a stranger would
+        run: sh scripts/npm-smoke.sh
+      - name: publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "the secret NPM_TOKEN is not set" >&2; exit 1; }
+          version="${GITHUB_REF_NAME#packages-v}"
+          for name in contracts patch view core runtime ui; do
+            if npm view "@localix-ai/code-$name@$version" version > /dev/null 2>&1; then
+              echo "npm has @localix-ai/code-$name@$version already"
+            else
+              npm publish "./.npm/$name" --provenance --access public
+            fi
+          done
