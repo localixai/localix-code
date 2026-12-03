@@ -155,6 +155,19 @@ call() {
   (cd "$demo" && "${apart[@]}" "$cli" window "$1" --project "$demo" ${who[@]+"${who[@]}"}) 2>&1 || true
 }
 
+# What a call answers once it holds WORDS, asked again for up to five seconds: the window
+# settles a move after the call that asked for it returns. A state that never comes still fails
+# the check that reads it.
+settled() {
+  local words=$1 said
+  for _ in $(seq 20); do
+    said=$(call "$2")
+    grep -qF -- "$words" <<<"$said" && break
+    sleep 0.25
+  done
+  printf '%s\n' "$said"
+}
+
 # A check: `has WHAT TEXT WORDS` passes when TEXT holds WORDS, and says what it read when not.
 has() {
   if grep -qF -- "$3" <<<"$2"; then
@@ -281,7 +294,8 @@ scenes() {
   sleep 2
   if command -v agent-desktop >/dev/null; then
     has "a file made on disk shows in the tree" "$(offered)" "NOTES.md"
-    # The side shows one view at a time: its sessions (Search Sessions, its key) name the board.
+    # The side shows one view at a time: its sessions (Search Sessions, its key), each row named
+    # for assistive tools with what it holds, name the board.
     press 0 'shift down, command'
     press 53
     sleep 1
@@ -318,13 +332,14 @@ scenes() {
 
   # Settings, as the person opens them with the keyboard: a tab, shut as any tab is.
   press 43 command
-  has "Settings open on the key" "$(call '{"action":"list"}' ; offered)" "Appearance and shortcuts"
+  sleep 1
+  has "Settings open on the key" "$(offered | grep -o '"name":"Settings","ref_id":"[^"]*","role":"radiobutton"' || true)" "radiobutton"
   shot settings
   press 13 command
   sleep 1
   if command -v agent-desktop >/dev/null; then
     said=$(offered)
-    has "the key that shuts a tab shuts Settings" "$(grep -c 'Appearance and shortcuts' <<<"$said" || true)" "0"
+    has "the key that shuts a tab shuts Settings" "$(grep -c '"name":"Settings","ref_id":"[^"]*","role":"radiobutton"' <<<"$said" || true)" "0"
   fi
 
   # A tab closed is gone from the list, and the others stay.
@@ -332,17 +347,25 @@ scenes() {
   said=$(call '{"action":"list"}')
   has "the other tabs stay when one is closed" "$said" "f1 (file)"
 
-  # The editor: the session closed, and its documents with it. Files opened in a project with
-  # no terminal are one tab of their own, a row of them over the editor, the first in sight.
+  # The editor: what an agent outside the window opens goes into the session its first pane
+  # started. An agent whose first pane is a shell has its file there, and the file closes with
+  # that last terminal, since the session has no chat. Files opened with no session of their own
+  # in sight are one tab of them, a row over the editor, the first in sight.
+  local term doc
+  term=$(call as styler '{"action":"open","kind":"terminal"}' | grep -o 't[0-9][0-9]*' | head -1)
+  doc=$(call as styler '{"action":"open","kind":"file","path":"styles.css"}' | grep -o 'f[0-9][0-9]*' | head -1)
   call '{"action":"close","tab":"t1"}' >/dev/null
-  has "a session closing closes its documents" "$(call '{"action":"list"}' | grep -c '(file)' || true)" "0"
+  has "an agent's file joins its shell's session" "$(call as styler '{"action":"list"}')" "$doc (file) in tab"
+  call as styler "{\"action\":\"close\",\"tab\":\"$term\"}" >/dev/null
+  sleep 1
+  has "a session closing closes its documents" "$(call as styler '{"action":"list"}' | grep -c "^$doc " || true)" "0"
   said=$(call '{"action":"open","kind":"file","path":"src/cart.ts"}')
   shown=$(grep -o 'f[0-9][0-9]*' <<<"$said" | head -1)
   for path in src/cart.test.ts src/products.ts src/checkout.ts; do
     call "{\"action\":\"open\",\"kind\":\"file\",\"path\":\"$path\"}" >/dev/null
   done
   call "{\"action\":\"show\",\"tab\":\"$shown\"}" >/dev/null
-  said=$(call '{"action":"list"}')
+  said=$(settled "$shown (file) [shown]" '{"action":"list"}')
   has "files opened with no session stay open together" "$said" "src/checkout.ts"
   # The list names each file's tab too ("f2 (file) [shown] in tab 3: src/cart.ts").
   has "the file asked for is the one in sight" "$(grep -F ': src/cart.ts' <<<"$said")" "$shown (file) [shown]"
@@ -365,12 +388,19 @@ scenes() {
   shot document
   call "{\"action\":\"close\",\"tab\":\"$doc\"}" >/dev/null
 
-  # A shell next to a chat has a shared tab line, but no empty toolbar below it.
+  # A new work session is its chat alone; a terminal asked in it takes the centre, the chat
+  # beside it on the right. A shell next to a chat has a shared tab line, but no empty toolbar
+  # below it.
   press 45 'option down, command'
+  sleep 1
+  said=$(call '{"action":"list"}')
+  has "the new work session starts its chat alone" "$(grep -c '(chat) \[shown\]' <<<"$said" || true)" "1"
+  press 17 'option down, command'
+  sleep 1
   said=$(call '{"action":"list"}')
   local shell
-  shell=$(sed -n 's/^[^ ]* (chat) \[shown\].*, \(t[0-9][0-9]*\) on its left:.*/\1/p' <<<"$said" | head -1)
-  has "the new work session starts both a shell and a chat" "$shell" "t"
+  shell=$(sed -n 's/^[^ ]* (chat).*, \(t[0-9][0-9]*\) on its left:.*/\1/p' <<<"$said" | head -1)
+  has "a terminal asked in it joins it" "$shell" "t"
   has "the chat opens to the right of the shell" "$(grep '(chat)' <<<"$said" || true)" "$shell on its left"
   press 40 'shift down, command'
   has "Open Chat reuses the pane" "$(call '{"action":"list"}' | grep -c '(chat)' || true)" "1"

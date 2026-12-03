@@ -278,9 +278,9 @@ define colours of its own beyond its `--ground`.
 - **The pills over the composer** say the project's Git, left over the field's corner: the
   branch (its name, else the commit HEAD is at) and, while anything is uncommitted, the
   changes (their count, then the lines added in `--green` and removed in `--red` when Git
-  counted all of them). Each is a 22 pt button of `--r-2` with `--ov-1` at rest, so it reads as
-  one thing without being a round pill; pointed at, `--ov-2` and the text colour, pressed
-  `--ov-3`. The branch opens the window's menu of branches (the current checked, then New
+  counted all of them). Each is a 22 pt button of `--r-2` framed as the composer under it is
+  (`--surface-edge`, no fill), so it reads as one thing without being a round pill; pointed at,
+  `--surface-hover` and the text colour, pressed `--ov-1`. The branch opens the window's menu of branches (the current checked, then New
   Branch…), done as the side's Git view does it, its questions in the window's dialog; the
   changes show the side's Git view, where each file opens its comparison. A folder that is no
   repository has no row.

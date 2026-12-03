@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The rest of the window's controls lose their grey fill and take the composer's edge: the pills
+  over the chat's composer, the board's new card field, its key hint and its pills, the editor's
+  notice and find buttons. Settings' pop-ups are one width, so their column is straight; a
+  session's waiting dot sits on its glyph, not over the row above; each session in the side is
+  an option named with what it holds, for VoiceOver.
+
 - What floats over the pages (the dialog, the search's list, the strip's menus, the Event Center,
   the address field's suggestions) stands on the window's own glass, laid under it natively with
   the same material and coat, so it is exactly the window's and the composer's tone instead of a

@@ -26,9 +26,9 @@ body{margin:0;display:flex;flex-direction:column;color:var(--fg);font:13px/16px 
    do about it. */
 #bar{display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 8px 6px 16px;box-shadow:0 .5px 0 var(--ov-3);color:var(--ink-2)}
 #said{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#bar button{font:inherit;color:var(--ink);background:var(--ov-2);border:0;border-radius:var(--r-2);height:24px;padding:0 10px;cursor:default}
-#bar button:hover{background:var(--ov-3)}
-#bar button:active{background:var(--ov-4)}
+#bar button{font:inherit;color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);border:0;border-radius:var(--r-2);height:24px;padding:0 10px;cursor:default}
+#bar button:hover{box-shadow:inset 0 0 0 1px var(--surface-hover)}
+#bar button:active{background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover)}
 #bar button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 /* The file's place: its text, or the document drawn from it, and over their corner the one
    button that turns between them. */
@@ -91,9 +91,9 @@ html[data-inactive] #e .cm-focused>.cm-scroller>.cm-selectionLayer .cm-selection
 #e .cm-search label{display:inline-flex;align-items:center;gap:4px;font-size:12px}
 #e .cm-textfield{font:inherit;color:var(--fg);background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--surface-edge);border-radius:var(--r-2);height:24px;padding:0 8px;margin:0}
 #e .cm-textfield:focus{outline:0;box-shadow:var(--field-on)}
-#e .cm-button{font:inherit;color:var(--ink);background:var(--ov-2);background-image:none;border:0;border-radius:var(--r-2);height:24px;padding:0 10px;margin:0;cursor:default}
-#e .cm-button:hover{background:var(--ov-3)}
-#e .cm-button:active{background:var(--ov-4);background-image:none}
+#e .cm-button{font:inherit;color:var(--ink);background:transparent;background-image:none;box-shadow:inset 0 0 0 1px var(--surface-edge);border:0;border-radius:var(--r-2);height:24px;padding:0 10px;margin:0;cursor:default}
+#e .cm-button:hover{box-shadow:inset 0 0 0 1px var(--surface-hover)}
+#e .cm-button:active{background:var(--ov-1);background-image:none;box-shadow:inset 0 0 0 1px var(--surface-hover)}
 #e .cm-panel.cm-search [name=close]{top:8px;right:8px;width:24px;height:24px;border-radius:var(--r-2);color:var(--ink-2);font-size:16px;cursor:default}
 #e .cm-panel.cm-search [name=close]:hover{background:var(--ov-2);color:var(--fg)}
 </style>

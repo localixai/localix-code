@@ -47,11 +47,12 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:
 .ring .fill{stroke:var(--green);stroke-linecap:round;transition:stroke-dashoffset var(--t-move) var(--ease)}
 .count{color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .new{flex:1;min-width:140px;max-width:440px;margin-left:auto;display:flex;align-items:center;gap:7px;height:28px;padding:0 6px 0 10px;
-  border-radius:var(--r-3);background:var(--ov-1);color:var(--ink-2);transition:background var(--t-out)}
-.new:focus-within{background:var(--raised);box-shadow:var(--field-on);color:var(--fg)}
+  border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);color:var(--ink-2);transition:box-shadow var(--t-out)}
+.new:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
+.new:focus-within{box-shadow:var(--field-on);color:var(--fg)}
 .new input{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:0;box-shadow:none!important}
 .new input::placeholder{color:-apple-system-placeholder-text}
-kbd{font:500 10px/13px var(--ui-font,var(--ui-sys));color:var(--ink-2);padding:3px 5px;border-radius:var(--r-1);background:var(--ov-1)}
+kbd{font:500 10px/13px var(--ui-font,var(--ui-sys));color:var(--ink-2);padding:3px 5px;border-radius:var(--r-1);box-shadow:inset 0 0 0 1px var(--surface-edge)}
 .new:focus-within kbd{opacity:0}
 
 /* The columns: troughs side by side, cards lifted on them; a folded one is a slim rail. */
@@ -80,8 +81,8 @@ main{flex:1;min-height:0;display:flex;gap:10px;padding:0 12px 12px;overflow-x:au
 .dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c,var(--gray))}
 [data-col=backlog]{--c:var(--purple)}[data-col=todo]{--c:var(--gray)}[data-col=doing]{--c:var(--orange)}[data-col=review]{--c:var(--blue)}[data-col=done]{--c:var(--green)}[data-col=discarded]{--c:color-mix(in srgb,var(--red) 70%,var(--gray))}
 .pill{font-size:11px;line-height:14px;font-weight:500;color:var(--ink-2);height:20px;padding:0 8px;border-radius:var(--r-pill);
-  display:inline-flex;align-items:center;background:var(--ov-1);border:0;white-space:nowrap;transition:background var(--t-out),color var(--t-out)}
-button.pill:hover{background:var(--ov-2);color:var(--fg);transition:none}
+  display:inline-flex;align-items:center;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);border:0;white-space:nowrap;transition:box-shadow var(--t-out),color var(--t-out)}
+button.pill:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);color:var(--fg);transition:none}
 button.pill:active{background:var(--ov-3)}
 .list{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 10px;display:flex;flex-direction:column;gap:8px}
 /* An empty column: one quiet line of what would be in it, no frame and no glyph. */
