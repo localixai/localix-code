@@ -15,7 +15,8 @@ const SHOTS = {
   store: 'The Store: plugins, skills and MCP servers for coding agents, in one list with a search field',
   editor: 'A file of the project in the editor, three more open in tabs over it, with the project’s tree in the side',
   git: 'Git in the side: the branch, the commit message, and the staged and changed files as a tree, each with its counts and status',
-  chat: 'A shell and a chat with a coding agent side by side: the new chat offers what to start with under the lab’s mark',
+  chat: 'The chat beside the code: the project’s files on the left, cart.ts open in the centre, and on the right an agent that searched, read three files, edited two and ran the tests, with the changed files and their lines under its answer',
+  vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
 
@@ -52,6 +53,13 @@ const CARDS: Card[] = [
     media: shot('editor'),
   },
   {
+    tag: 'VS Code',
+    title: 'The same chat in your editor',
+    text: 'Localix Code is also an extension for VS Code, Cursor and Windsurf: the same chat, the same agents and the same sessions, over the same local daemon, beside your code. It installs that daemon on its first run and keeps it up to date, and it does not need the app.',
+    links: [{ href: `${GITHUB}#localix-code-for-vs-code`, label: 'The extension' }],
+    media: shot('vscode'),
+  },
+  {
     tag: 'Native',
     title: 'No model, no account, no network port',
     text: 'One small Rust program with the system’s own WebView, no Electron. The agents are the ones you already run; the app takes commands only on a socket of your own user, and serves a page you open from disk on the loopback.',
@@ -80,7 +88,7 @@ const landing: LandingContent = {
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     tour: {
-      label: 'The app’s window on a project, in six stills',
+      label: 'The app’s window on a project, and the extension in VS Code, in seven stills',
       ...SHOT,
       scenes: [
         { label: 'Sessions', src: '/shots/window.jpg', alt: SHOTS.window },
@@ -89,12 +97,13 @@ const landing: LandingContent = {
         { label: 'Editor', src: '/shots/editor.jpg', alt: SHOTS.editor },
         { label: 'Git', src: '/shots/git.jpg', alt: SHOTS.git },
         { label: 'Chat', src: '/shots/chat.jpg', alt: SHOTS.chat },
+        { label: 'VS Code', src: '/shots/vscode.jpg', alt: SHOTS.vscode },
       ],
     },
   },
   loop: {
     title: 'Built for many tasks at once',
-    aside: 'Five things in the window',
+    aside: 'Six things, in the window and the editor',
     cards: CARDS,
   },
   docs: { title: 'Documentation' },
