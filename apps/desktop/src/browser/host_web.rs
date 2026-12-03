@@ -201,6 +201,7 @@ pub(super) fn on_browser(
         | Cmd::Presented(_)
         | Cmd::Confirm(..)
         | Cmd::Ask(..)
+        | Cmd::Link(..)
         | Cmd::Exit(_) => return,
     }
     open.refresh(shared);

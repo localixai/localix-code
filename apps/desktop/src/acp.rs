@@ -233,8 +233,8 @@ impl Kind for Agents {
 
     fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
         // The page's own asks, beside the messages it relays: of the window (`llx`), link
-        // again, or open a web address in the person's browser (a link in an answer, the place
-        // localixd is installed from).
+        // again, or follow a web address (a link in an answer, the place localixd is installed
+        // from) where the window opens links.
         if let Some(ask) = asks::read(body) {
             asks::answer(ask, tab);
             return;
@@ -244,12 +244,7 @@ impl Kind for Agents {
             return;
         }
         if let Some(address) = web_address(body) {
-            if let Err(why) = std::process::Command::new("/usr/bin/open")
-                .arg(&address)
-                .spawn()
-            {
-                log::warn!("{}: {address} not opened: {why}", tab.key());
-            }
+            tab.follow(&address);
             return;
         }
         // The pipe is taken out of the lock before it is written to: no other tab waits on it.

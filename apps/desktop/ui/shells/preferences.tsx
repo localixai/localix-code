@@ -100,7 +100,7 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
         note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters." />
       <Choice {...state} id="ligatures" title="Ligatures" choices={ligatures} note="Letters the code font joins, such as -> and !=, drawn joined." />
       <Choice {...state} id="open_links" title="Open links" choices={links}
-        note="Where a link Command-clicked in a terminal opens: asked each time, in a tab of this window, or in the default browser." />
+        note="Where a web link opens, Command-clicked in a terminal or clicked in a chat's answer: asked each time, in a tab of this window, or in the default browser." />
       <Choice {...state} id="resume_agents" title="Resume agents" choices={resumes}
         note="A coding agent left running in a terminal goes on in its session there when the app opens again." />
       <Choice {...state} id="command_notice" title="Finished commands" choices={notices}

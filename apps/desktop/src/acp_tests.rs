@@ -12,7 +12,8 @@ struct Painted {
     folder: std::path::PathBuf,
     frames: Mutex<Vec<String>>,
     more: Condvar,
-    /// What the tab was asked besides its frames: `ready`, `open <path> <line> <col>`.
+    /// What the tab was asked besides its frames: `ready`, `open <path> <line> <col>`,
+    /// `follow <url>`.
     asked: Mutex<Vec<String>>,
 }
 
@@ -37,6 +38,9 @@ impl Tab for Painted {
     }
     fn ready(&self) {
         crate::lock(&self.asked).push("ready".into());
+    }
+    fn follow(&self, url: &str) {
+        crate::lock(&self.asked).push(format!("follow {url}"));
     }
 }
 
@@ -235,7 +239,19 @@ fn the_pages_own_asks_are_answered_here_and_never_reach_localixd() {
     let open = json!({"llx": "open", "path": "src/a.rs", "line": 12, "col": 4});
     agents.posted(&open.to_string(), &tab);
     let opened = format!("open {} Some(12) Some(4)", dir.join("src/a.rs").display());
-    assert_eq!(*crate::lock(&painted.asked), ["ready".to_string(), opened]);
+    assert_eq!(
+        *crate::lock(&painted.asked),
+        ["ready".to_string(), opened.clone()]
+    );
+    // A web link in an answer goes where the window opens links (Settings › Open links, or the
+    // person's answer), not straight to the default browser; a file's address goes nowhere.
+    agents.posted(r#"{"open":"https://example.com/a?b=1"}"#, &tab);
+    agents.posted(r#"{"open":"file:///etc/passwd"}"#, &tab);
+    let followed = "follow https://example.com/a?b=1".to_string();
+    assert_eq!(
+        *crate::lock(&painted.asked),
+        ["ready".to_string(), opened, followed]
+    );
     // An ask the host does not know is dropped here too; localixd, which echoes all it is
     // sent, never says any of them back.
     agents.posted(r#"{"llx":"other"}"#, &tab);

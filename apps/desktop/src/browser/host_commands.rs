@@ -86,6 +86,10 @@ pub(in super::super) enum Cmd {
     /// A web address the person Command-clicked in a terminal: opened where Settings says, or
     /// where they answer (term_links.rs).
     TermLink(u32, String),
+    /// A web address the person followed in a tab of project `.0` (a link in a chat's answer):
+    /// opened where Settings › Terminal › Open links says, or where they answer, as a
+    /// terminal's link is.
+    Link(String, String),
     /// A command the person typed in a panel's terminal ended, after so long, with its code if
     /// the shell said one: news for them if they were not looking (`panel::unattended`).
     CommandEnded(u32, Option<i32>, std::time::Duration),
@@ -246,6 +250,7 @@ impl Cmd {
             | Cmd::Presented(_)
             | Cmd::Confirm(..)
             | Cmd::Ask(..)
+            | Cmd::Link(..)
             | Cmd::Exit(_) => Route::Current,
         }
     }
@@ -299,6 +304,7 @@ impl Cmd {
             | Cmd::Presented(_)
             | Cmd::Confirm(..)
             | Cmd::Ask(..)
+            | Cmd::Link(..)
             | Cmd::Exit(_) => Drawn::Itself,
         }
     }

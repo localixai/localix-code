@@ -17,6 +17,9 @@
 - A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
   makes the whole conversation be checked again, so the work each word costs stays the same
   however long the chat grows (a quarter less in all over forty answers).
+- A web link in a chat's answer opens as a terminal's link does: the window asks "Open Link?",
+  in a tab beside the chat or in the default browser, unless Settings → Terminal → Open links
+  chose one place.
 - Code in the chat's answers is coloured again, as in the editor: 0.5.0 drew every fenced block in
   the text's one colour. The hues are the window's own pair for light and dark.
 - A chat whose agent restarted and cannot open it again says so and to start a new chat, instead

@@ -62,6 +62,12 @@ pub trait Tab: Send + Sync {
     fn paint(&self, frame: &str);
     /// Open `url` in a page of the person's, beside it.
     fn browse(&self, url: &str);
+    /// A web link the person followed in it: opened where the window opens links (Settings ›
+    /// Terminal › Open links), or, while that says Ask, where the person answers. A tab with
+    /// no window has nowhere else to open it but beside itself.
+    fn follow(&self, url: &str) {
+        self.browse(url);
+    }
     /// `question` put to the person in the window's dialog, the one every question of the app is
     /// asked in: what they gave for its fields when they went on, none when they did not. It
     /// waits for them, however long: never called on a thread that must go on.

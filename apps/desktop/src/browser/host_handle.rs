@@ -172,6 +172,12 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Opened);
     }
 
+    /// A web address the person followed in a tab of `project` (a link in a chat's answer):
+    /// opened where Settings › Terminal › Open links says, or where they answer.
+    pub fn link(&self, project: &str, url: &str) {
+        let _ = (self.proxy).send_event(Cmd::Link(project.to_string(), url.to_string()));
+    }
+
     /// `text` on the system's pasteboard, in place of what was there.
     pub fn copy(&self, text: &str) {
         let _ = self.proxy.send_event(Cmd::Copy(text.to_string()));

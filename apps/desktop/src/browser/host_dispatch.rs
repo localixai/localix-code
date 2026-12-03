@@ -91,6 +91,7 @@ impl On<'_> {
             Cmd::PanelMenu(id, at, items, above) => self.panel_menu(id, at, &items, above),
             Cmd::PanelLink(id, url) => term::in_tab(shared, id, url),
             Cmd::TermLink(id, url) => self.term_link(id, url),
+            Cmd::Link(project, url) => self.link(Some(project), url),
             Cmd::CommandEnded(id, code, took) => self.command_ended(id, code, took),
             Cmd::Reveal(id) => self.reveal(id),
             Cmd::Unanswered(id, at) => self.unanswered(id, at),

@@ -587,9 +587,9 @@ define colours of its own beyond its `--ground`.
   - the default button names the act (Quit, Restart, Close), never OK or Yes, and is the
     dialog's one accent; the other is quiet, second, and Esc;
   - a second act, where a question offers one, is a quiet button apart on the left, as the
-    system's alert puts its third, and takes neither Return nor Esc: a link Command-clicked in
-    a terminal asks "Open Link?" with its address, Open in Tab, Open in Browser and Cancel,
-    unless Settings → Terminal → Open links chose one place;
+    system's alert puts its third, and takes neither Return nor Esc: a web link Command-clicked
+    in a terminal or clicked in a chat's answer asks "Open Link?" with its address, Open in Tab,
+    Open in Browser and Cancel, unless Settings → Terminal → Open links chose one place;
   - asked again while it is up, it is not stacked; another waits its turn behind it;
   - one the person asked for takes the keys, on its default button. One the app raises on its
     own leaves the keys where they are, so a Return typed into a terminal never answers it;

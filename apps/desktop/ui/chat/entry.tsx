@@ -8,6 +8,7 @@ import { ChatCorner } from './corner'
 import { Pills } from './pills/pills'
 import { createClient } from './host/client'
 import { joinFindRow } from './find-row'
+import { followWebLinks } from './web-links'
 
 declare global {
   /** What the window calls on the chat's page: a frame of localixd's or of the host's. */
@@ -45,4 +46,6 @@ mount(byId('chat', HTMLElement), store, {
   bindings: {},
 })
 joinFindRow(document)
+// A web link in an answer opens where the window opens links: the page itself goes nowhere.
+followWebLinks(document, (url) => act({ open: url }))
 post('r 0 0')

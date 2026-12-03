@@ -20,18 +20,27 @@ use super::super::On;
 /// person asks for, in that panel's project, so it joins the session they look at and opens
 /// where the window has no page yet.
 pub(super) fn in_tab(shared: &Shared, id: u32, url: String) {
-    let project = crate::lock(&shared.groups)
+    in_project(shared, project_of(shared, id), url);
+}
+
+/// The project terminal `id` works in, when the window knows it.
+fn project_of(shared: &Shared, id: u32) -> Option<String> {
+    crate::lock(&shared.groups)
         .get(&Key::Term(id).name())
-        .cloned();
+        .cloned()
+}
+
+/// `url` as a page asked of `project`, beside the session the person looks at.
+fn in_project(shared: &Shared, project: Option<String>, url: String) {
     if let Some(project) = project {
         shared.heard(&project, Heard::Asked(Asked::Page(Some(url))));
     }
 }
 
-/// `url` opened in `place`: a tab of terminal `id`'s project, or the person's default browser.
-fn open_in(place: Place, shared: &Shared, id: u32, url: String) {
+/// `url` opened in `place`: a tab of `project`, or the person's default browser.
+fn open_in(place: Place, shared: &Shared, project: Option<String>, url: String) {
     match place {
-        Place::Tab => in_tab(shared, id, url),
+        Place::Tab => in_project(shared, project, url),
         Place::Browser => {
             if !platform::open_outside(&url) {
                 log::warn!("window: the system did not open {url}");
@@ -44,14 +53,21 @@ impl On<'_> {
     /// A web address the person Command-clicked in terminal `id`: opened where Settings ›
     /// Terminal › Open links says, or, while it says Ask, where they answer the window's dialog.
     pub(super) fn term_link(&mut self, id: u32, url: String) {
+        let project = project_of(self.shared, id);
+        self.link(project, url);
+    }
+
+    /// A web address the person followed in `project` (a terminal's, a chat's answer): opened
+    /// where Settings › Terminal › Open links says, or, while it says Ask, where they answer.
+    pub(super) fn link(&mut self, project: Option<String>, url: String) {
         let setting = crate::browser::settings::now().open_links;
         match term_links::clicked(setting, &url) {
-            Some(Clicked::Open(place)) => open_in(place, self.shared, id, url),
+            Some(Clicked::Open(place)) => open_in(place, self.shared, project, url),
             Some(Clicked::Ask) => {
                 let shared = Arc::clone(self.shared);
                 self.choose(&term_links::question(&url), move |answer| {
                     if let Some(place) = term_links::answered(answer) {
-                        open_in(place, &shared, id, url);
+                        open_in(place, &shared, project, url);
                     }
                 });
             }

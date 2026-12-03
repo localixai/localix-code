@@ -49,6 +49,14 @@ impl crate::kind::Tab for Held {
         }
     }
 
+    fn follow(&self, url: &str) {
+        let desk = self.desk.upgrade();
+        match desk.as_ref().and_then(|desk| desk.browser.as_ref()) {
+            Some(browser) => browser.link(&self.group, url),
+            None => self.browse(url),
+        }
+    }
+
     fn ask(&self, question: &crate::kind::Question) -> Option<crate::kind::Given> {
         let desk = self.desk.upgrade()?;
         desk.browser.as_ref()?.ask(question)
