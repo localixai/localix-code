@@ -10,12 +10,12 @@ const terminal = (blocks: Block[], label: string): Media => ({ kind: 'terminal',
 const SHOT = { width: 1720, height: 1134 };
 const SHOTS = {
   window:
-    'A window on a project: the side lists its board and its session, Claude Code, over the tree of the project’s files; Claude Code runs in a terminal, and the page and the file opened in its session are tabs on the terminal’s right',
+    'A work session on a shop’s project: the project’s files on the left, cart.ts open in the centre beside the other sources, and on the right the session’s chat, where Claude Code searched, read three files, edited two and ran the tests',
   board: 'The project’s board: cards in Todo, one an agent is doing, one handed in for review',
   store: 'The Store: plugins, skills and MCP servers for coding agents, in one list with a search field',
-  editor: 'A file of the project in the editor, three more open in tabs over it, with the project’s tree in the side',
+  editor: 'A file of the project in the editor, more open in tabs beside it, with the work sessions in the side',
   git: 'Git in the side: the branch, the commit message, and the staged and changed files as a tree, each with its counts and status',
-  chat: 'The chat beside the code: the project’s files on the left, cart.ts open in the centre, and on the right an agent that searched, read three files, edited two and ran the tests, with the changed files and their lines under its answer',
+  chat: 'The chat beside the project’s files: Claude Code looked at how the cart adds up, edited two files and ran the tests, with the two changed files and their lines under its answer and the branch and changes over the composer',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
