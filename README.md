@@ -14,7 +14,7 @@
 <p align="center">
   Work sessions across all your projects: a chat with Claude Code, Codex or any ACP agent,<br>
   its terminals, files, pages and board, kept together and apart from the rest.<br>
-  Switch between them in a keystroke; each comes back as you left it.
+  A native app for the Mac, and the same chat in VS Code, Cursor and Windsurf.
 </p>
 
 <p align="center">
@@ -29,19 +29,28 @@
   <a href="https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg"><strong>Download for macOS</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#localix-code-for-vs-code">VS Code extension</a> ·
   <a href="ARCHITECTURE.md">Architecture</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://code.localix.ai">code.localix.ai</a>
 </p>
 
 <p align="center">
-  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a project: the side lists its board and its session, Claude Code, over the tree of the project's files; Claude Code runs in a terminal, and the page and the file opened in its session are tabs on the terminal's right">
+  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre beside its test and the other sources, and on the right a chat in which Claude Code searched the code, read three files, edited two and ran the tests, with the two changed files and their lines under its answer">
 </p>
 
-<p align="center">
-  <a href="assets/chat-dark.png"><img src="assets/chat-dark.png" width="430" alt="A shell and a chat with a coding agent side by side: the new chat offers what to start with under the lab's mark"></a>
-  <a href="assets/git-dark.png"><img src="assets/git-dark.png" width="430" alt="Git in the side: the branch, the commit message, and the project's staged and changed files as a tree, each with its counts and status"></a>
-</p>
+## One chat, in the app and in the editor
+
+- **The app** (macOS 13+ on Apple Silicon, or Linux): work sessions across your projects, each
+  with its chat, terminals, files, pages, board and Git, in one native window.
+- **The extension** ([Localix Code for VS Code](#localix-code-for-vs-code), for VS Code, Cursor,
+  Windsurf and the other editors built on it): the same chat beside your code, with nothing else
+  to install.
+
+Both draw one chat on one client: the transcript and its tool steps, the agent's questions,
+subagents, the plan, the queue, `@` context and the changes a turn made look and behave the same
+in both, and a fix to one is a fix to both. Under both is [localixd](https://localixd.localix.ai),
+the daemon on your machine that runs the agents, so every chat it knows is in each one's history.
 
 ## Many tasks at once
 
@@ -406,20 +415,23 @@ Localix Code has no approval prompt of its own: **the agent's permission to use 
 
 ## Localix Code for VS Code
 
-Localix Code is also an extension for VS Code and its forks (Cursor, Windsurf and others): the
-same chat with the same agents, beside your code, over the same daemon, localixd. It does not need
-the app. On its first run it installs `localixd` if it is missing (the signed build from
-dl.localix.ai, its signature checked) and keeps it updated; the chat opens in the Secondary Side
-Bar. Its id is `localix.code`. Until it is in the editors' marketplaces, take the `.vsix` from its
-latest [release](https://github.com/localixai/localix-code/releases?q=vscode-v) (tagged
-`vscode-v<version>`) and install it:
+Localix Code is also an extension for VS Code and the editors built on it (Cursor, Windsurf and
+others): the app's chat with the same agents, beside your code, over the same daemon, localixd.
+It does not need the app. On its first run it installs `localixd` if it is missing (the signed
+build from dl.localix.ai, its signature checked) and keeps it updated; the chat opens in the
+Secondary Side Bar, and as many more as you like in editor tabs. Its id is `localix.code`.
+
+It is not in the editors' marketplaces yet. Until it is, build its `.vsix` from this repository
+(Bun 1.4+) and install it:
 
 ```sh
-code --install-extension code-<version>.vsix
+bun install && bun run package
+code --install-extension apps/vscode/extension/code-*.vsix
 ```
 
-Its source is `apps/vscode/` and `packages/` here; what it does, its settings and its privacy are
-in [apps/vscode/extension/README.md](apps/vscode/extension/README.md), and how it is built in
+Its releases will be tagged `vscode-v<version>`, each with its `.vsix`. Its source is
+`apps/vscode/` and `packages/` here; what it does, its commands, settings and privacy are in
+[apps/vscode/extension/README.md](apps/vscode/extension/README.md), and how it is built in
 [docs/typescript.md](docs/typescript.md).
 
 ## Support

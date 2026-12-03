@@ -1,7 +1,8 @@
 //! A stand-in ACP v2 agent for the end-to-end run's chat: it speaks to localixd on stdio as an
 //! agent does and plays one written turn (`turns.json`) for whatever is asked, calling no model.
-//! What the turn edits it writes into the session's folder, so the editor and Git see the change
-//! as they would an agent's. The run's pictures of the chat come from it, the same every time.
+//! A turn is its steps: words said or thought, a plan and its progress, files read, searched and
+//! edited, a command run. What the turn edits it writes into the session's folder, so the editor
+//! and Git see the change as they would an agent's. The run's pictures of the chat come from it, the same every time.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -65,6 +66,21 @@ async function play(session, step, ids) {
     await pause(700)
     update(id, { sessionUpdate: 'tool_call_update', toolCallId, status: 'completed',
       content: [{ type: 'content', content: { type: 'text', text: step.output } }] })
+  } else if (step.plan) {
+    update(id, { sessionUpdate: 'plan_update', plan: { type: 'items', planId: `${id}-plan`,
+      entries: step.plan.map(([content, status]) => ({ content, status, priority: 'medium' })) } })
+    await pause(120)
+  } else if (step.search) {
+    const toolCallId = `call-${++ids.calls}`
+    update(id, { sessionUpdate: 'tool_call_update', toolCallId, title: `Search ${step.search}`, kind: 'search',
+      status: 'in_progress', rawInput: { pattern: step.search, path: step.in ?? '.' } })
+    await pause(260)
+    update(id, { sessionUpdate: 'tool_call_update', toolCallId, status: 'completed',
+      content: [{ type: 'content', content: { type: 'text', text: step.output ?? '' } }] })
+  } else if (step.think !== undefined) {
+    const messageId = `${id}-${session.turns}-t${++ids.said}`
+    update(id, { sessionUpdate: 'agent_thought_chunk', messageId, content: { type: 'text', text: step.think } })
+    await pause(160)
   } else if (step.usage) {
     update(id, { sessionUpdate: 'usage_update', ...step.usage })
   }

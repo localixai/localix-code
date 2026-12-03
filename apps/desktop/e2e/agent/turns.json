@@ -1,27 +1,120 @@
 {
-  "agent": { "name": "Claude Code", "version": "2.1.330" },
+  "agent": {
+    "name": "Claude Code",
+    "version": "2.1.330"
+  },
   "models": [
-    { "value": "sonnet", "name": "Claude Sonnet 5.5" },
-    { "value": "opus", "name": "Claude Opus 5.5" },
-    { "value": "haiku", "name": "Claude Haiku 5.5" }
+    {
+      "value": "sonnet",
+      "name": "Claude Sonnet 5.5"
+    },
+    {
+      "value": "opus",
+      "name": "Claude Opus 5.5"
+    },
+    {
+      "value": "haiku",
+      "name": "Claude Haiku 5.5"
+    }
   ],
   "model": "sonnet",
   "modes": [
-    { "value": "default", "name": "Ask", "description": "Asks before editing a file or running a command" },
-    { "value": "acceptEdits", "name": "Accept Edits", "description": "Edits files without asking" },
-    { "value": "plan", "name": "Plan", "description": "Reads and plans, changes nothing" }
+    {
+      "value": "default",
+      "name": "Ask",
+      "description": "Asks before editing a file or running a command"
+    },
+    {
+      "value": "acceptEdits",
+      "name": "Accept Edits",
+      "description": "Edits files without asking"
+    },
+    {
+      "value": "plan",
+      "name": "Plan",
+      "description": "Reads and plans, changes nothing"
+    }
   ],
   "mode": "acceptEdits",
   "turn": [
-    { "say": "I'll look at how the cart adds up first." },
-    { "read": "src/cart.ts", "line": 20 },
-    { "read": "src/cart.test.ts" },
-    { "say": "`total()` adds delivery to the goods. A code takes its share off the goods alone, so delivery stays free from $30 as before." },
+    {
+      "think": "A promo code changes the total, so it belongs in cart.ts; the receipt in checkout.ts reads total() too, and must not take the code off delivery."
+    },
+    {
+      "plan": [
+        [
+          "Read how the cart adds up",
+          "in_progress"
+        ],
+        [
+          "Add SAVE10 to `total()`",
+          "pending"
+        ],
+        [
+          "Cover the codes with tests",
+          "pending"
+        ]
+      ]
+    },
+    {
+      "say": "I'll look at how the cart adds up first."
+    },
+    {
+      "search": "\"total(\"",
+      "in": "src",
+      "output": "src/cart.ts:20\nsrc/checkout.ts:17\nsrc/cart.test.ts:9\nsrc/cart.test.ts:13\nsrc/cart.test.ts:17"
+    },
+    {
+      "read": "src/cart.ts",
+      "line": 20
+    },
+    {
+      "read": "src/checkout.ts",
+      "line": 12
+    },
+    {
+      "read": "src/cart.test.ts"
+    },
+    {
+      "plan": [
+        [
+          "Read how the cart adds up",
+          "completed"
+        ],
+        [
+          "Add SAVE10 to `total()`",
+          "in_progress"
+        ],
+        [
+          "Cover the codes with tests",
+          "pending"
+        ]
+      ]
+    },
+    {
+      "say": "`total()` adds delivery to the goods. A code takes its share off the goods alone, so delivery stays free from $30 as before."
+    },
     {
       "edit": "src/cart.ts",
       "line": 20,
       "find": "/** What a cart costs, delivery included: free from $30. */\nexport function total(lines: Line[]): number {\n  return goods(lines) + delivery(lines);\n}",
       "replace": "/** Promo codes, and the share of the goods each takes off. */\nconst CODES: Record<string, number> = { SAVE10: 0.1 };\n\n/** What a cart costs, delivery included: free from $30, less a promo code's share. */\nexport function total(lines: Line[], code?: string): number {\n  const off = code ? (CODES[code.toUpperCase()] ?? 0) : 0;\n  return goods(lines) * (1 - off) + delivery(lines);\n}"
+    },
+    {
+      "plan": [
+        [
+          "Read how the cart adds up",
+          "completed"
+        ],
+        [
+          "Add SAVE10 to `total()`",
+          "completed"
+        ],
+        [
+          "Cover the codes with tests",
+          "in_progress"
+        ]
+      ]
     },
     {
       "edit": "src/cart.test.ts",
@@ -33,7 +126,34 @@
       "run": "bun test src/cart.test.ts",
       "output": "bun test v1.4.5\n\nsrc/cart.test.ts:\n✓ delivery is free from $30\n✓ delivery is $4 under $30\n✓ an empty cart costs nothing\n✓ SAVE10 takes 10% off the goods, not off delivery\n✓ an unknown code takes nothing off\n✓ a product added twice is one line of two\n✓ the last one removed takes its line with it\n✓ the receipt names what is bought and says delivery is free\n\n 8 pass\n 0 fail\n 10 expect() calls\nRan 8 tests across 1 file. [14.00ms]"
     },
-    { "say": "Done. `total()` takes an optional promo code:\n\n- **SAVE10** takes 10% off the goods; delivery is worked out on the full price, so it stays free from $30.\n- A code is read in any case, and an unknown one takes nothing off.\n\nTwo tests cover both, and all 8 in `src/cart.test.ts` pass. The checkout doesn't pass a code yet: say if you want a field for it on the page." },
-    { "usage": { "used": 38400, "size": 200000, "cost": { "amount": 0.21, "currency": "USD" } } }
+    {
+      "plan": [
+        [
+          "Read how the cart adds up",
+          "completed"
+        ],
+        [
+          "Add SAVE10 to `total()`",
+          "completed"
+        ],
+        [
+          "Cover the codes with tests",
+          "completed"
+        ]
+      ]
+    },
+    {
+      "say": "Done. `total()` takes an optional promo code:\n\n- **SAVE10** takes 10% off the goods; delivery is worked out on the full price, so it stays free from $30.\n- A code is read in any case, and an unknown one takes nothing off.\n\nTwo tests cover both, and all 8 in `src/cart.test.ts` pass. The checkout doesn't pass a code yet: say if you want a field for it on the page."
+    },
+    {
+      "usage": {
+        "used": 38400,
+        "size": 200000,
+        "cost": {
+          "amount": 0.21,
+          "currency": "USD"
+        }
+      }
+    }
   ]
 }

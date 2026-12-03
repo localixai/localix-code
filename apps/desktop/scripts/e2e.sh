@@ -6,9 +6,9 @@
 # the desktop around it, as it is on the screen. Run it at a Mac before a release and after a
 # change a person sees; it ends with the number of checks that failed, and fails if any did.
 #   apps/desktop/scripts/e2e.sh [--update] [dark|light]
-# The pictures are written to target/e2e; `--update` also copies the README's (the session, Git
-# and the chat, in dark: what is shown of the app is dark only) to assets/, to be looked at and
-# committed. The chat talks to localixd (on PATH, as the app finds it) in a home of the run's
+# The pictures are written to target/e2e; `--update` also copies the README's one (the project's
+# files, the file an agent just edited and its chat at work, in dark: what is shown of the app is
+# dark only) to assets/, to be looked at and committed. The chat talks to localixd (on PATH, as the app finds it) in a home of the run's
 # own, whose one agent is a stand-in that plays a written turn (apps/desktop/e2e/agent, node needed):
 # no model is asked, and the chat's pictures are the same each run.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
@@ -28,7 +28,7 @@ out=$PWD/target/e2e
 update=0
 if [ "${1:-}" = --update ]; then update=1; shift; fi
 if [ "$update" = 1 ] && [ "${1:-dark}" != dark ]; then
-  echo "e2e: --update takes the README's pictures from the dark scenes; run it without light" >&2
+  echo "e2e: --update takes the README's picture from the dark scenes; run it without light" >&2
   exit 2
 fi
 # The window's place and size on the screen, in points, and how much of the desktop around it a
@@ -398,6 +398,15 @@ scenes() {
   sleep 3
   has "the chat's agent edits the file" "$(cat "$demo/src/cart.ts")" "CODES"
   has "the chat's agent edits the test" "$(cat "$demo/src/cart.test.ts")" "SAVE10 takes 10% off"
+  # The README's picture: the project's files on the left, the file the agent edited in the
+  # centre, its chat on the right with the turn done. The Store an earlier scene left in sight
+  # goes first.
+  for tab in $(call '{"action":"list"}' | grep -oE '(^|[[:space:]])p[0-9]+ \(store\)' | grep -oE 'p[0-9]+'); do
+    call "{\"action\":\"close\",\"tab\":\"$tab\"}" >/dev/null
+  done
+  press_named Files tab || press_named Files || true
+  sleep 1
+  has "the agent's file is in sight beside its chat" "$(call '{"action":"list"}')" "on its right: src/cart.ts"
   shot code
   # The chat alone: the session's file closed, its conversation fills the window.
   for tab in $(call '{"action":"list"}' | sed -n 's/^\(f[0-9][0-9]*\) (file).*/\1/p'); do
@@ -438,8 +447,7 @@ reopening() {
 reopening
 
 if [ "$update" = 1 ]; then
-  for name in window git; do cp "$out/$name-dark.png" assets/; done
-  cp "$out/shell-with-chat-dark.png" assets/chat-dark.png
+  cp "$out/code-dark.png" assets/window-dark.png
 fi
 if [ "$failed" = 0 ]; then
   echo "e2e: every check passed; the pictures are in $out"
