@@ -76,6 +76,11 @@ export function intentHandlers(
     'change.undo': toCore,
     'history.older': toCore,
     'usage.refresh': toCore,
+    'agents.catalog': toCore,
+    'agent.add': toCore,
+    'agent.remove': toCore,
+    'agent.signin': toCore,
+    'agent.signout': toCore,
     'draft.option': (view, intent) => {
       optionSet(null, intent.option, intent.value)
       toCore(view, intent)

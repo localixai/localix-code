@@ -14,6 +14,15 @@ import { refused } from './errors.ts'
 import type { RpcId, UpdateSessionNotification } from '@localix-ai/localixd-sdk'
 
 import type { AskMethod, CallError, DaemonAsk, DaemonNote, NoteMethod } from './link.ts'
+import {
+  onAgentFailed,
+  onAgentResult,
+  onCatalogFailed,
+  onCatalogResult,
+  onPreparing,
+  onSignedIn,
+  onSignInChanged,
+} from './agents.ts'
 import { onSessionUpdate } from './fold.ts'
 import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
@@ -48,6 +57,19 @@ const ANSWERS: Answers = {
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
     fail: (tx, _tag, error) => log(tx, 'warn', `usage could not be read: ${error.message}`),
+  },
+  catalog: {
+    ok: (tx, _tag, result) => onCatalogResult(tx, result),
+    fail: (tx, _tag, error) => onCatalogFailed(tx, error),
+  },
+  agent: {
+    ok: (tx, tag, result) => onAgentResult(tx, tag.id, tag.action, result),
+    fail: (tx, tag, error) => onAgentFailed(tx, tag.id, tag.action, error),
+  },
+  signedIn: {
+    ok: (tx, tag, result) => onSignedIn(tx, tag.id, result),
+    fail: (tx, tag, error) =>
+      log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`),
   },
   watch: {
     ok: quiet,
@@ -142,6 +164,8 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
   '_ai.localix/harnesses/changed': onHarnesses,
+  '_ai.localix/harnesses/preparing': onPreparing,
+  'auth/status_update': onSignInChanged,
   '_ai.localix/access/changed': onAccess,
   '_ai.localix/session/gap': onGap,
 }

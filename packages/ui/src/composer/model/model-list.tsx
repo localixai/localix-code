@@ -22,42 +22,58 @@ export interface RailProps {
   /** The keys are on the rail. */
   readonly focused: boolean
   readonly select: (index: number) => void
+  /** Opens the agents panel, to add or sign in an agent; none where no panels are drawn. */
+  readonly manage?: (() => void) | null
 }
 
-export function ModelRail({ tabs, harnesses, selected, focused, select }: RailProps) {
+export function ModelRail({ tabs, harnesses, selected, focused, select, manage }: RailProps) {
   return (
-    <div
-      className="lx-model-rail"
-      role="tablist"
-      aria-label="Harnesses"
-      aria-orientation="vertical"
-    >
-      {tabs.map((id, index) => {
-        const harness = harnesses.find((each) => each.id === id)
-        const name = harness?.name ?? 'Favourites'
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            tabIndex={-1}
-            className="lx-model-tab"
-            aria-selected={index === selected}
-            aria-label={name}
-            title={harness?.hint ?? name}
-            data-focused={focused && index === selected ? '' : undefined}
-            data-off={harness && !harness.available ? '' : undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => select(index)}
-          >
-            {id === FAVOURITES ? (
-              <Codicon name={index === selected ? 'star-full' : 'star-empty'} size={15} />
-            ) : (
-              <HarnessIcon svg={harness?.icon ?? null} name={name} size={16} />
-            )}
-          </button>
-        )
-      })}
+    <div className="lx-model-rail">
+      <div
+        className="lx-model-tabs"
+        role="tablist"
+        aria-label="Harnesses"
+        aria-orientation="vertical"
+      >
+        {tabs.map((id, index) => {
+          const harness = harnesses.find((each) => each.id === id)
+          const name = harness?.name ?? 'Favourites'
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              tabIndex={-1}
+              className="lx-model-tab"
+              aria-selected={index === selected}
+              aria-label={name}
+              title={harness?.hint ?? name}
+              data-focused={focused && index === selected ? '' : undefined}
+              data-off={harness && !harness.available ? '' : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => select(index)}
+            >
+              {id === FAVOURITES ? (
+                <Codicon name={index === selected ? 'star-full' : 'star-empty'} size={15} />
+              ) : (
+                <HarnessIcon svg={harness?.icon ?? null} name={name} size={16} />
+              )}
+            </button>
+          )
+        })}
+      </div>
+      {manage ? (
+        <button
+          type="button"
+          className="lx-model-tab lx-model-manage"
+          aria-label="Manage Agents"
+          title="Manage Agents"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={manage}
+        >
+          <Codicon name="add" size={15} />
+        </button>
+      ) : null}
     </div>
   )
 }

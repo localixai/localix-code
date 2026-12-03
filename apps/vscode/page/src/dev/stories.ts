@@ -8,6 +8,7 @@ import type { Route, SessionView } from '@localix-code/contracts'
 import { askId, promptKey } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { AGENTS_STORIES } from './agents-stories.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
 import { CWD, iid, listState, must, session, sid, terminal, tool, user } from './fixtures.ts'
@@ -44,6 +45,7 @@ function chainItems(now: number) {
 const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...COMPOSER_STORIES,
   ...TRANSCRIPT_STORIES,
+  ...AGENTS_STORIES,
   ...ASK_STORIES,
   list: (now) => ({ state: listState(now), route: { kind: 'home' }, beats: [] }),
   'list-empty': (now) => ({

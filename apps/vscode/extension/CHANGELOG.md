@@ -8,6 +8,11 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 - Every empty or waiting place in the chat stands in the middle: "Loading earlier messages" in a
   chat whose history is still being read (no longer at the top, and no longer beside "Ask anything
   to start"), "Starting localixd", and the chat list's "No chats yet" and "No chats match".
+- Agents are added, removed and signed in from the chat, with no terminal: **Localix Code: Manage Agents** (the
+  `+` under the agents in the model picker, or the command) lists the agents on this machine and
+  the ACP registry's, each added with its button while the steps of installing it show; one added
+  from the registry is removed with its own, and an agent that signs itself in does it with Sign
+  In. Needs localixd 0.3.0.
 - A press on the usage ring by the send button opens Usage: every agent's plan usage over the
   chat; pointing at the ring still shows its card. The chat history holds the chats alone.
 

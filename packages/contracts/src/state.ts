@@ -31,6 +31,25 @@ export interface Problem {
   readonly actions: readonly Action[]
 }
 
+export const HARNESS_SOURCES = ['installed', 'config', 'detected'] as const
+/** Where a harness comes from: added from the registry, `harnesses.toml`, or found on PATH. */
+export type HarnessSource = (typeof HARNESS_SOURCES)[number]
+
+export const SIGN_IN_KINDS = ['agent', 'terminal', 'other'] as const
+/**
+ * `agent`: the harness signs the person in itself when asked; `terminal`: the person runs its
+ * command in a terminal; `other`: a way this client does not know.
+ */
+export type SignInKind = (typeof SIGN_IN_KINDS)[number]
+
+/** One way a harness signs in, as its own `initialize` said. */
+export interface SignInMethod {
+  readonly id: string
+  readonly name: string
+  readonly description: string | null
+  readonly kind: SignInKind
+}
+
 export interface HarnessView {
   readonly id: HarnessId
   readonly name: string
@@ -38,6 +57,64 @@ export interface HarnessView {
   readonly state: string
   /** A standalone SVG (inert by the daemon's S5), drawn as an image; null for none. */
   readonly icon: string | null
+  /** Null when the daemon does not say. */
+  readonly source: HarnessSource | null
+  /** Its ways to sign in, known once the daemon has started it; empty before. */
+  readonly signIn: readonly SignInMethod[]
+}
+
+/** One agent the ACP registry lists (`_ai.localix/harnesses/available`). */
+export interface RegistryAgentView {
+  readonly id: HarnessId
+  readonly name: string
+  readonly version: string
+  readonly description: string | null
+  readonly icon: string | null
+  /** How it would be installed here; null when it cannot be (`unavailable` says why). */
+  readonly install: string | null
+  readonly unavailable: string | null
+  readonly added: boolean
+}
+
+export const CATALOG_PHASES = ['idle', 'loading', 'ready', 'failed'] as const
+/** The registry's list: not asked yet, being fetched, here, or it could not be fetched. */
+export type CatalogPhase = (typeof CATALOG_PHASES)[number]
+
+export const PREP_STATES = ['waiting', 'running', 'done', 'failed'] as const
+export type PrepState = (typeof PREP_STATES)[number]
+
+/** One step of making harnesses ready, as `_ai.localix/harnesses/preparing` last told it. */
+export interface PrepStep {
+  /** `registry`, `runtime`, `adapter` or `install`, as the daemon says. */
+  readonly kind: string
+  readonly harness: HarnessId | null
+  readonly name: string | null
+  readonly version: string | null
+  readonly state: PrepState
+  readonly error: string | null
+}
+
+export const AGENT_ACTIONS = ['add', 'remove', 'signin', 'signout'] as const
+/** What the person asked of one agent that is not answered yet. */
+export type AgentAction = (typeof AGENT_ACTIONS)[number]
+
+/** Whether a harness is signed in, by ACP's `auth/status` (an agent may say other words). */
+export type SignInState = 'authenticated' | 'unauthenticated' | 'not_required' | 'unknown'
+
+/** The agents panel: the registry's list, what is being done and what came of it. */
+export interface AgentsView {
+  readonly catalog: CatalogPhase
+  readonly available: readonly RegistryAgentView[]
+  /** Why the list could not be fetched; null when it was. */
+  readonly catalogError: string | null
+  readonly preparing: readonly PrepStep[]
+  /** The one change being made, at most one at a time as the daemon has it. */
+  readonly busy: { readonly id: HarnessId; readonly action: AgentAction } | null
+  /** What the last change said the person should know, or why it failed. */
+  readonly notes: readonly string[]
+  readonly failed: { readonly id: HarnessId; readonly message: string } | null
+  /** Each harness's sign-in as it last said it; a harness not here was not asked. */
+  readonly signedIn: Readonly<Record<HarnessId, SignInState>>
 }
 
 export interface ConnectionView {
@@ -128,6 +205,7 @@ export interface ViewState {
   readonly limits: readonly PlanUsage[]
   readonly workspace: WorkspaceView
   readonly settings: SettingsView
+  readonly agents: AgentsView
 }
 
 export const ROUTE_KINDS = ['home', 'session'] as const

@@ -4,11 +4,36 @@
  * harness lists. Harnesses are opaque data here: nothing branches on one (S21, localixd D1).
  */
 import type { DaemonMeta } from '@localix-ai/localixd-sdk'
-import type { HarnessView } from '@localix-code/contracts'
-import { harnessId } from '@localix-code/contracts'
+import type { HarnessSource, HarnessView, SignInKind, SignInMethod } from '@localix-code/contracts'
+import { HARNESS_SOURCES, harnessId, SIGN_IN_KINDS } from '@localix-code/contracts'
 
 import type { Obj } from './wire.ts'
-import { child, str } from './wire.ts'
+import { child, list, str } from './wire.ts'
+
+const SOURCES: readonly string[] = HARNESS_SOURCES
+const KINDS: readonly string[] = SIGN_IN_KINDS
+
+function sourceOf(entry: Obj): HarnessSource | null {
+  const source = str(entry, 'source')
+  return source !== null && SOURCES.includes(source) ? (source as HarnessSource) : null
+}
+
+/** A harness's ways to sign in; one without an id is left out, an unknown kind reads `other`. */
+function signInOf(entry: Obj): SignInMethod[] {
+  return list(entry, 'authMethods').flatMap((method) => {
+    const id = str(method, 'id')
+    if (!id) return []
+    const kind = str(method, 'kind') ?? 'other'
+    return [
+      {
+        id,
+        name: str(method, 'name') ?? id,
+        description: str(method, 'description'),
+        kind: (KINDS.includes(kind) ? kind : 'other') as SignInKind,
+      },
+    ]
+  })
+}
 
 interface DaemonInfo {
   readonly version: string
@@ -27,6 +52,8 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
         name: str(entry, 'name') ?? id,
         state: str(entry, 'state') ?? 'ready',
         icon: str(entry, 'icon'),
+        source: sourceOf(entry),
+        signIn: signInOf(entry),
       },
     ]
   })

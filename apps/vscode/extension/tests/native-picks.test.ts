@@ -101,8 +101,15 @@ const id = (raw: string) => {
 describe('harness and folder rows', () => {
   test('ready harnesses first and pickable; the others show their state', () => {
     const harnesses: HarnessView[] = [
-      { id: id('codex'), name: 'Codex', state: 'missing', icon: null },
-      { id: id('claude'), name: 'Claude Code', state: 'ready', icon: '<svg/>' },
+      { id: id('codex'), name: 'Codex', state: 'missing', icon: null, source: null, signIn: [] },
+      {
+        id: id('claude'),
+        name: 'Claude Code',
+        state: 'ready',
+        icon: '<svg/>',
+        source: null,
+        signIn: [],
+      },
     ]
     expect(harnessRows(harnesses).map((row) => [row.label, row.value, row.description])).toEqual([
       ['Claude Code', 'claude', ''],

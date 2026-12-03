@@ -78,9 +78,30 @@ const must = <T>(value: T | null): T => {
 }
 
 const HARNESSES: HarnessView[] = [
-  { id: must(harnessId('claude')), name: 'Claude Code', state: 'ready', icon: null },
-  { id: must(harnessId('codex')), name: 'Codex', state: 'missing', icon: null },
-  { id: must(harnessId('opencode')), name: 'OpenCode', state: 'ready', icon: null },
+  {
+    id: must(harnessId('claude')),
+    name: 'Claude Code',
+    state: 'ready',
+    icon: null,
+    source: null,
+    signIn: [],
+  },
+  {
+    id: must(harnessId('codex')),
+    name: 'Codex',
+    state: 'missing',
+    icon: null,
+    source: null,
+    signIn: [],
+  },
+  {
+    id: must(harnessId('opencode')),
+    name: 'OpenCode',
+    state: 'ready',
+    icon: null,
+    source: null,
+    signIn: [],
+  },
 ]
 
 const value = (v: string, name: string) => ({ value: v, name, description: null })

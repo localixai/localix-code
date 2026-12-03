@@ -34,10 +34,38 @@ const ICON_B =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#9d9d9d" stroke-width="1.6"/><path d="M5.5 8h5" stroke="#9d9d9d" stroke-width="1.6" stroke-linecap="round"/></svg>'
 
 const HARNESSES: readonly HarnessView[] = [
-  { id: must(harnessId('claude')), name: 'Claude Code', state: 'ready', icon: ICON_A },
-  { id: must(harnessId('codex')), name: 'Codex', state: 'ready', icon: ICON_B },
-  { id: must(harnessId('opencode')), name: 'OpenCode', state: 'ready', icon: null },
-  { id: must(harnessId('gemini')), name: 'Gemini CLI', state: 'missing', icon: null },
+  {
+    id: must(harnessId('claude')),
+    name: 'Claude Code',
+    state: 'ready',
+    icon: ICON_A,
+    source: 'installed',
+    signIn: [{ id: 'claude-login', name: 'Sign in', description: null, kind: 'agent' }],
+  },
+  {
+    id: must(harnessId('codex')),
+    name: 'Codex',
+    state: 'ready',
+    icon: ICON_B,
+    source: 'installed',
+    signIn: [],
+  },
+  {
+    id: must(harnessId('opencode')),
+    name: 'OpenCode',
+    state: 'ready',
+    icon: null,
+    source: 'detected',
+    signIn: [],
+  },
+  {
+    id: must(harnessId('gemini')),
+    name: 'Gemini CLI',
+    state: 'missing',
+    icon: null,
+    source: 'detected',
+    signIn: [],
+  },
 ]
 
 const READY: ConnectionView = {

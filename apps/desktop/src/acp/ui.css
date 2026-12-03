@@ -5860,6 +5860,16 @@ button.lx-setting:hover {
   border-right: 1px solid var(--lx-line);
 }
 
+/* The tabs keep the rail's column; the button to manage agents sits under the last. */
+.lx-model-tabs {
+  display: contents;
+}
+
+.lx-model-manage {
+  margin-top: var(--lx-space-1);
+  color: var(--lx-fg-soft);
+}
+
 .lx-model-tab {
   display: grid;
   flex: none;
@@ -7037,6 +7047,83 @@ img.lx-file-icon {
 
 .lx-plan-chip-card {
   gap: var(--lx-space-2);
+}
+
+/* The agents panel (`home/agents-panel.tsx`): two lists of rows, each an agent's mark, its name
+   and what is said of it, and its actions at the end; the words of a section quiet above it. */
+.lx-agents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+}
+
+.lx-agents-head {
+  margin: var(--lx-space-3) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+}
+
+.lx-agents-list,
+.lx-agents-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-agents-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2);
+  border-radius: var(--lx-radius-3);
+}
+
+.lx-agents-row > .lx-harness-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.lx-agents-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lx-agents-name {
+  overflow: hidden;
+  color: var(--lx-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-agents-version,
+.lx-agents-said {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-agents-said {
+  overflow-wrap: anywhere;
+}
+
+.lx-agents-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+.lx-agents-failed {
+  margin: 0;
+  color: var(--lx-error);
+  font-size: var(--lx-text-sm);
+  overflow-wrap: anywhere;
 }
 
 /*

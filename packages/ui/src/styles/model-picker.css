@@ -267,6 +267,16 @@ button.lx-setting:hover {
   border-right: 1px solid var(--lx-line);
 }
 
+/* The tabs keep the rail's column; the button to manage agents sits under the last. */
+.lx-model-tabs {
+  display: contents;
+}
+
+.lx-model-manage {
+  margin-top: var(--lx-space-1);
+  color: var(--lx-fg-soft);
+}
+
 .lx-model-tab {
   display: grid;
   flex: none;

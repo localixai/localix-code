@@ -117,6 +117,7 @@ const HANDLERS: Handlers = {
       return { ...session, items: [...older, ...session.items] }
     }),
   limits: (state, op) => ({ ...state, limits: op.limits }),
+  agents: (state, op) => ({ ...state, agents: op.agents }),
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
 }

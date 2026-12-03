@@ -52,7 +52,8 @@ left it, even after a restart.
 
 - Any agent. Claude Code, Codex, OpenCode or any ACP agent talks in the chat, through
   [localixd](https://localixd.localix.ai) on your machine; any command-line agent runs in a
-  terminal as its maker ships it.
+  terminal as its maker ships it. Agents of the ACP registry are added, and signed in, from the
+  chat's Manage Agents, without a terminal.
 - One window for the task. Terminals, a browser, the editor, Git, the project's board, and a
   Store of plugins, skills and MCP servers for your agents.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and

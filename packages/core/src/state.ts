@@ -4,9 +4,11 @@
  * hold (the last cursor, the history mark, prompts waiting for their echo, terminals, patches).
  */
 import type {
+  AgentAction,
   AskId,
   AskKind,
   BackgroundKind,
+  HarnessId,
   ItemId,
   PromptKey,
   PromptPart,
@@ -31,6 +33,9 @@ export type Tag =
   | { readonly kind: 'list'; readonly page: number }
   | { readonly kind: 'since' }
   | { readonly kind: 'usage' }
+  | { readonly kind: 'catalog' }
+  | { readonly kind: 'agent'; readonly id: HarnessId; readonly action: AgentAction }
+  | { readonly kind: 'signedIn'; readonly id: HarnessId }
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'

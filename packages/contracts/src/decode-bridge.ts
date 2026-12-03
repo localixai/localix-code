@@ -39,6 +39,7 @@ import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
 
 const session = branded(sessionId)
+const harness = branded(harnessId)
 const range = fields({ start: number, end: number })
 const lines = orNull(range)
 
@@ -149,6 +150,11 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'text.show': fields({ type: literal('text.show'), title: string, text: string }),
   'history.older': fields({ type: literal('history.older'), session }),
   'usage.refresh': fields({ type: literal('usage.refresh') }),
+  'agents.catalog': fields({ type: literal('agents.catalog') }),
+  'agent.add': fields({ type: literal('agent.add'), id: harness, force: boolean }),
+  'agent.remove': fields({ type: literal('agent.remove'), id: harness }),
+  'agent.signin': fields({ type: literal('agent.signin'), id: harness, method: string }),
+  'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
   mentions: fields({
     type: literal('mentions'),
     query: number,

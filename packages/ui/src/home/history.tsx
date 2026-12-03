@@ -2,7 +2,9 @@
  * The panels over the screen. The chat history: the view's History action (the host's `show`) or
  * the new chat's start page opens the session list (search, this workspace or every folder,
  * grouped by day), and picking a chat routes to it. The usage: a press on the composer's usage
- * ring opens every harness's plan usage. Escape, the back button or a pick closes either. The
+ * ring opens every harness's plan usage. The agents: the model picker's Manage Agents or the
+ * host's `show` of `agents` opens the harnesses and the ACP registry's agents to add (no terminal
+ * needed). Escape, the back button or a pick closes any. The
  * page opens on a new chat; the history is where earlier ones are found.
  */
 import type { SessionRow, ViewState } from '@localix-code/contracts'
@@ -11,17 +13,28 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import { IconButton } from '../controls/button.tsx'
+import { AgentsPanel } from './agents-panel.tsx'
 import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
 import { PlanUsageBlock } from './plan-usage.tsx'
 import { SessionList } from './session-list.tsx'
 
 /** Which panel is over the screen. */
-type Shown = 'chats' | 'usage'
+type Shown = 'chats' | 'usage' | 'agents'
+
+/** Each panel's title and the name its back button says. */
+const PANELS: {
+  readonly [S in Shown]: { readonly title: string; readonly label: string; readonly close: string }
+} = {
+  chats: { title: 'Chats', label: 'Chat history', close: 'Close history' },
+  usage: { title: 'Usage', label: 'Usage', close: 'Close usage' },
+  agents: { title: 'Agents', label: 'Agents', close: 'Close agents' },
+}
 
 interface History {
   readonly toggle: () => void
   readonly showUsage: () => void
+  readonly showAgents: () => void
 }
 
 const HistoryContext = createContext<History | null>(null)
@@ -40,6 +53,11 @@ export function useHistoryToggle(): () => void {
 /** Opens the usage panel; none where no panels are drawn (a part drawn alone). */
 export function useShowUsage(): (() => void) | null {
   return useContext(HistoryContext)?.showUsage ?? null
+}
+
+/** Opens the agents panel; none where no panels are drawn (a part drawn alone). */
+export function useShowAgents(): (() => void) | null {
+  return useContext(HistoryContext)?.showAgents ?? null
 }
 
 /** Every harness's plan usage, or the one quiet line of an empty place. */
@@ -88,7 +106,7 @@ function Panel({ shown, state, close }: PanelProps) {
       ref={box}
       className="lx-history"
       role="dialog"
-      aria-label={shown === 'chats' ? 'Chat history' : 'Usage'}
+      aria-label={PANELS[shown].label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       initial={{ opacity: 0, x: still ? 0 : 12 }}
@@ -96,15 +114,12 @@ function Panel({ shown, state, close }: PanelProps) {
       exit={{ opacity: 0, x: still ? 0 : 8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
     >
       <header className="lx-header">
-        <IconButton
-          icon="back"
-          label={shown === 'chats' ? 'Close history' : 'Close usage'}
-          onClick={close}
-        />
-        <h1 className="lx-title lx-history-title">{shown === 'chats' ? 'Chats' : 'Usage'}</h1>
+        <IconButton icon="back" label={PANELS[shown].close} onClick={close} />
+        <h1 className="lx-title lx-history-title">{PANELS[shown].title}</h1>
       </header>
       <div className="lx-home lx-history-list">
         {shown === 'usage' ? <Usage state={state} /> : null}
+        {shown === 'agents' ? <AgentsPanel state={state} /> : null}
         {shown === 'chats' ? (
           <SessionList
             rows={state.sessions}
@@ -130,12 +145,16 @@ export function HistoryProvider(props: {
   const close = useCallback(() => setShown(null), [])
   const toggle = useCallback(() => setShown((now) => (now === 'chats' ? null : 'chats')), [])
   const showUsage = useCallback(() => setShown('usage'), [])
-  // The view's own History action (VS Code's title bar) asks for it by `show`.
+  const showAgents = useCallback(() => setShown('agents'), [])
+  // The host's actions (VS Code's title bar and commands, the app's menu) ask for one by `show`.
   useEffect(
-    () => host.listen((signal) => ('screen' in signal ? setShown('chats') : undefined)),
+    () =>
+      host.listen((signal) =>
+        'screen' in signal ? setShown(signal.screen === 'agents' ? 'agents' : 'chats') : undefined,
+      ),
     [host],
   )
-  const value = useMemo(() => ({ toggle, showUsage }), [toggle, showUsage])
+  const value = useMemo(() => ({ toggle, showUsage, showAgents }), [toggle, showUsage, showAgents])
   return (
     <HistoryContext.Provider value={value}>
       {props.children}

@@ -49,6 +49,7 @@ type Action = (deps: TitleDeps, view: ViewId) => Promise<void> | void
 
 const ACTIONS: Readonly<Record<string, Action>> = {
   'localix.history': (deps, view) => deps.post(view, { type: 'show', screen: 'history' }),
+  'localix.agents': (deps, view) => deps.post(view, { type: 'show', screen: 'agents' }),
   'localix.renameChat': rename,
   'localix.deleteChat': remove,
 }

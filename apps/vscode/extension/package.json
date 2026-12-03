@@ -30,7 +30,7 @@
     "package": "bun run --cwd ../../.. build && vsce package --no-dependencies"
   },
   "devDependencies": {
-    "@localix-ai/localixd-sdk": "0.2.1",
+    "@localix-ai/localixd-sdk": "0.3.0",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/runtime": "workspace:*",
@@ -96,6 +96,18 @@
         "title": "Chat History",
         "category": "Localix Code",
         "icon": "$(history)"
+      },
+      {
+        "command": "localix.agents",
+        "title": "Manage Agents",
+        "category": "Localix Code",
+        "icon": "$(extensions)"
+      },
+      {
+        "command": "localix.agents.editor",
+        "title": "Manage Agents",
+        "category": "Localix Code",
+        "icon": "$(extensions)"
       },
       {
         "command": "localix.renameChat",
@@ -459,6 +471,10 @@
         },
         {
           "command": "localix.history.editor",
+          "when": "false"
+        },
+        {
+          "command": "localix.agents.editor",
           "when": "false"
         },
         {

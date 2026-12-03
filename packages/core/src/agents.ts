@@ -1,0 +1,206 @@
+/**
+ * The agents panel, read from the wire: the ACP registry's list (`_ai.localix/harnesses/available`),
+ * adding and removing one (`harnesses/add`, `remove`), the daemon's steps as it makes them ready
+ * (`harnesses/preparing`), and a harness's sign-in passed through the daemon (ACP's `auth/login`,
+ * `auth/logout`, `auth/status`, `auth/status_update`, each naming the harness in
+ * `_meta["ai.localix/harness"]`). One change at a time, as the daemon runs them. Harnesses are
+ * opaque data: nothing branches on one (S21).
+ */
+import type {
+  AgentAction,
+  AgentsView,
+  HarnessId,
+  PrepState,
+  PrepStep,
+  RegistryAgentView,
+  SignInState,
+} from '@localix-code/contracts'
+import { harnessId, PREP_STATES } from '@localix-code/contracts'
+
+import { harnessViews } from './daemon.ts'
+import type { CallError } from './link.ts'
+import type { Tx } from './tx.ts'
+import { call, emit, log } from './tx.ts'
+import type { Obj } from './wire.ts'
+import { bool, child, list, obj, str } from './wire.ts'
+
+/** The device's decision the panel's changes need; a device without it sees why, not a button. */
+const MANAGE = 'daemon.update'
+const LOGIN = 'agents.login'
+const STATES: readonly string[] = PREP_STATES
+/** Which steps stay in sight once every step has ended: a failure alone. */
+const KEPT: { readonly [S in PrepState]: boolean } = {
+  waiting: false,
+  running: false,
+  done: false,
+  failed: true,
+}
+const SIGNED: Readonly<Record<string, SignInState>> = {
+  authenticated: 'authenticated',
+  unauthenticated: 'unauthenticated',
+  not_required: 'not_required',
+}
+
+function agents(tx: Tx): AgentsView {
+  return tx.state.view.agents
+}
+
+function put(tx: Tx, change: Partial<AgentsView>): void {
+  emit(tx, { op: 'agents', agents: { ...agents(tx), ...change } })
+}
+
+function denied(tx: Tx, decision: string): boolean {
+  return tx.state.view.connection.denied.includes(decision)
+}
+
+/** `_meta` naming the harness a sign-in call is for. */
+function about(id: HarnessId) {
+  return { _meta: { 'ai.localix/harness': { id } } }
+}
+
+function agentOf(entry: Obj): RegistryAgentView[] {
+  const id = harnessId(str(entry, 'id') ?? '')
+  if (!id) return []
+  return [
+    {
+      id,
+      name: str(entry, 'name') ?? id,
+      version: str(entry, 'version') ?? '',
+      description: str(entry, 'description'),
+      icon: str(entry, 'icon'),
+      install: str(entry, 'install'),
+      unavailable: str(entry, 'unavailable'),
+      added: bool(entry, 'added') ?? false,
+    },
+  ]
+}
+
+function stepOf(entry: Obj): PrepStep[] {
+  const state = str(entry, 'state') ?? ''
+  if (!STATES.includes(state)) return []
+  const harness = str(entry, 'harness')
+  return [
+    {
+      kind: str(entry, 'kind') ?? '',
+      harness: harness ? harnessId(harness) : null,
+      name: str(entry, 'name'),
+      version: str(entry, 'version'),
+      state: state as PrepState,
+      error: str(entry, 'error'),
+    },
+  ]
+}
+
+/** Opens the panel: the registry's list, and each harness that signs in asked whether it is. */
+export function onCatalog(tx: Tx): void {
+  for (const harness of tx.state.view.connection.harnesses) {
+    if (harness.signIn.length > 0 && !denied(tx, LOGIN)) {
+      call(tx, 'auth/status', about(harness.id), { kind: 'signedIn', id: harness.id })
+    }
+  }
+  if (denied(tx, MANAGE)) {
+    return put(tx, { catalog: 'failed', catalogError: 'This device may not add agents.' })
+  }
+  put(tx, { catalog: 'loading', catalogError: null })
+  call(tx, '_ai.localix/harnesses/available', {}, { kind: 'catalog' })
+}
+
+export function onCatalogResult(tx: Tx, result: unknown): void {
+  const available = list(obj(result), 'agents').flatMap(agentOf)
+  put(tx, { catalog: 'ready', available, catalogError: null })
+}
+
+/** A daemon older than these methods answers that it has none (JSON-RPC's method not found). */
+const NOT_OFFERED = -32601
+const TOO_OLD = 'Update localixd to 0.3.0 or later to add agents here.'
+
+export function onCatalogFailed(tx: Tx, error: CallError): void {
+  const said = error.code === NOT_OFFERED ? TOO_OLD : error.message
+  put(tx, { catalog: 'failed', catalogError: said })
+}
+
+/** Starts one change; a second while one runs is not sent (the daemon would queue it unseen). */
+function begin(tx: Tx, id: HarnessId, action: AgentAction): boolean {
+  if (agents(tx).busy) {
+    log(tx, 'debug', `${action} ${id} waits: ${agents(tx).busy?.action} runs`)
+    return false
+  }
+  put(tx, { busy: { id, action }, notes: [], failed: null })
+  return true
+}
+
+export function onAgentAdd(tx: Tx, id: HarnessId, force: boolean): void {
+  if (!begin(tx, id, 'add')) return
+  call(tx, '_ai.localix/harnesses/add', { id, force }, { kind: 'agent', id, action: 'add' })
+}
+
+export function onAgentRemove(tx: Tx, id: HarnessId): void {
+  if (!begin(tx, id, 'remove')) return
+  call(tx, '_ai.localix/harnesses/remove', { id }, { kind: 'agent', id, action: 'remove' })
+}
+
+export function onSignIn(tx: Tx, id: HarnessId, method: string): void {
+  if (!begin(tx, id, 'signin')) return
+  call(
+    tx,
+    'auth/login',
+    { methodId: method, ...about(id) },
+    { kind: 'agent', id, action: 'signin' },
+  )
+}
+
+export function onSignOut(tx: Tx, id: HarnessId): void {
+  if (!begin(tx, id, 'signout')) return
+  call(tx, 'auth/logout', about(id), { kind: 'agent', id, action: 'signout' })
+}
+
+/** A change answered: the new harness list where it has one, the catalog's mark kept true. */
+export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result: unknown): void {
+  const answer = obj(result)
+  if (action === 'add' || action === 'remove') {
+    const harnesses = harnessViews(list(answer, 'harnesses'))
+    emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
+  }
+  const notes = (Array.isArray(answer?.['notes']) ? answer['notes'] : []).filter(
+    (note): note is string => typeof note === 'string',
+  )
+  const available = agents(tx).available.map((agent) =>
+    agent.id === id && (action === 'add' || action === 'remove')
+      ? { ...agent, added: action === 'add' }
+      : agent,
+  )
+  put(tx, { busy: null, notes, available })
+  if (action === 'signin' || action === 'signout') {
+    call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
+  }
+}
+
+export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error: CallError): void {
+  log(tx, 'warn', `${action} ${id} failed: ${error.message}`)
+  put(tx, { busy: null, failed: { id, message: error.message } })
+}
+
+function signed(tx: Tx, id: HarnessId, state: string | null): void {
+  const said = SIGNED[state ?? ''] ?? 'unknown'
+  put(tx, { signedIn: { ...agents(tx).signedIn, [id]: said } })
+}
+
+export function onSignedIn(tx: Tx, id: HarnessId, result: unknown): void {
+  signed(tx, id, str(obj(result), 'state'))
+}
+
+/** What a harness said of its sign-in unasked, named by the daemon. */
+export function onSignInChanged(tx: Tx, params: unknown): void {
+  const said = obj(params)
+  const id = harnessId(str(child(child(said, '_meta'), 'ai.localix/harness'), 'id') ?? '')
+  if (!id) return log(tx, 'debug', 'a sign-in update for no harness')
+  signed(tx, id, str(said, 'state'))
+}
+
+export function onPreparing(tx: Tx, params: unknown): void {
+  const said = obj(params)
+  const steps = list(said, 'steps').flatMap(stepOf)
+  // Once every step ended, only a failure is worth keeping in sight.
+  const preparing = bool(said, 'done') ? steps.filter((step) => KEPT[step.state]) : steps
+  put(tx, { preparing })
+}

@@ -19,4 +19,14 @@ export const EMPTY_STATE: ViewState = {
     favoriteModels: [],
     recentModels: [],
   },
+  agents: {
+    catalog: 'idle',
+    available: [],
+    catalogError: null,
+    preparing: [],
+    busy: null,
+    notes: [],
+    failed: null,
+    signedIn: {},
+  },
 }

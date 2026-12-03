@@ -10,6 +10,7 @@ import type { OptionView, SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useEffect, useId, useState } from 'react'
 
+import { useShowAgents } from '../../home/history.tsx'
 import { Codicon } from '../../icons/icon.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import { ModelList, ModelRail, rowId } from './model-list.tsx'
@@ -40,10 +41,11 @@ interface BrowserProps {
   readonly picker: ModelPicker
   readonly face: ModelFace
   readonly favourites: readonly string[]
+  readonly manage: (() => void) | null
 }
 
 /** The rail, the search field and the list. */
-function Browser({ picker, face, favourites }: BrowserProps) {
+function Browser({ picker, face, favourites, manage }: BrowserProps) {
   const prefix = useId()
   const { field, focus, rows } = picker
   useEffect(() => {
@@ -60,6 +62,7 @@ function Browser({ picker, face, favourites }: BrowserProps) {
         selected={picker.query.trim() === '' ? focus.tab : -1}
         focused={focus.zone === 'rail'}
         select={picker.showTab}
+        manage={manage}
       />
       <div className="lx-model-main">
         <label className="lx-model-search">
@@ -100,6 +103,13 @@ export function ModelPanel(props: ModelPanelProps) {
   const picker = useModelPicker({ session, face, favourites, close })
   const [open, setOpen] = useState<string | null>(null)
   const shown = settings.find((option) => option.id === open)
+  const showAgents = useShowAgents()
+  const manage = showAgents
+    ? () => {
+        close()
+        showAgents()
+      }
+    : null
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
@@ -112,7 +122,7 @@ export function ModelPanel(props: ModelPanelProps) {
         {shown && 'choices' in shown ? (
           <OptionPage session={session} option={shown} back={() => setOpen(null)} />
         ) : (
-          <Browser picker={picker} face={face} favourites={favourites} />
+          <Browser picker={picker} face={face} favourites={favourites} manage={manage} />
         )}
       </div>
     </div>

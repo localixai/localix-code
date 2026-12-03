@@ -61,6 +61,8 @@ export const NOTE_METHODS = [
   '_ai.localix/sessions/pending',
   '_ai.localix/usage/changed',
   '_ai.localix/harnesses/changed',
+  '_ai.localix/harnesses/preparing',
+  'auth/status_update',
   '_ai.localix/access/changed',
   '_ai.localix/session/gap',
 ] as const satisfies readonly (keyof ClientNotifications)[]

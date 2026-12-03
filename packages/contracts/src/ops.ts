@@ -7,6 +7,7 @@
 import type { ItemId, SessionId } from './brand.ts'
 import type { SessionMeta, SessionRow, SessionView } from './session.ts'
 import type {
+  AgentsView,
   ConnectionView,
   DraftView,
   PlanUsage,
@@ -33,6 +34,7 @@ export const OP_NAMES = [
   'workspace',
   'settings',
   'draft',
+  'agents',
 ] as const
 export type OpName = (typeof OP_NAMES)[number]
 
@@ -70,3 +72,4 @@ export type ViewOp =
   | { readonly op: 'workspace'; readonly workspace: WorkspaceView }
   | { readonly op: 'settings'; readonly settings: SettingsView }
   | { readonly op: 'draft'; readonly draft: DraftView }
+  | { readonly op: 'agents'; readonly agents: AgentsView }

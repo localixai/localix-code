@@ -35,7 +35,7 @@ export const HOST_MESSAGES = [
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
-export const SCREENS = ['history'] as const
+export const SCREENS = ['history', 'agents'] as const
 /** A layer a page opens over its chat when a view title action asks: the chat history. */
 export type Screen = (typeof SCREENS)[number]
 
@@ -122,6 +122,11 @@ export const INTENTS = [
   'text.show',
   'history.older',
   'usage.refresh',
+  'agents.catalog',
+  'agent.add',
+  'agent.remove',
+  'agent.signin',
+  'agent.signout',
   'mentions',
   'links',
   'attach',
@@ -247,6 +252,15 @@ export type Intent =
   | { readonly type: 'history.older'; readonly session: SessionId }
   /** Read every harness's plan windows again now, not when the daemon next reads them. */
   | { readonly type: 'usage.refresh' }
+  /** Fetch the ACP registry's list of agents for the agents panel (`ViewState.agents`). */
+  | { readonly type: 'agents.catalog' }
+  /** Install one of the registry's agents as a harness; `force` installs it again. */
+  | { readonly type: 'agent.add'; readonly id: HarnessId; readonly force: boolean }
+  /** Take away a harness added from the registry. */
+  | { readonly type: 'agent.remove'; readonly id: HarnessId }
+  /** Sign a harness in by one of its ways (`HarnessView.signIn`). */
+  | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
+  | { readonly type: 'agent.signout'; readonly id: HarnessId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
       readonly type: 'mentions'
