@@ -156,3 +156,27 @@ describe('the new chat’s options', () => {
     expect(driver.count('session/options')).toBe(2)
   })
 })
+
+describe('the folder a new chat drafts in', () => {
+  test("a page drafting in another of the workspace's folders gets that folder's options", () => {
+    // A host with several projects shows each page its own folder: the options a new chat there
+    // starts with are that folder's (a project can set its own model), asked once per change.
+    const driver = new Driver().ready()
+    driver.event({
+      kind: 'workspace',
+      workspace: {
+        folders: [
+          { name: 'w', path: '/w' },
+          { name: 'p', path: '/p' },
+        ],
+        problems: { errors: 0, warnings: 0 },
+        changes: 0,
+      },
+    })
+    driver.intent({ type: 'draft.folder', cwd: '/p' })
+    expect(driver.last('session/options')?.params).toEqual({ cwd: '/p' })
+    const asked = driver.count('session/options')
+    driver.intent({ type: 'draft.folder', cwd: '/p' })
+    expect(driver.count('session/options')).toBe(asked)
+  })
+})

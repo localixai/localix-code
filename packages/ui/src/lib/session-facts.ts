@@ -32,6 +32,8 @@ const STOP_WORDS: Readonly<Record<string, string | null>> = {
   max_tokens: 'Stopped at the output limit',
   max_turn_requests: 'Stopped at the turn limit',
   refusal: 'The agent declined to go on',
+  // A failed turn is told by the core's notice, with the agent's reason.
+  error: null,
 }
 
 export function stopWords(reason: string | null): string | null {

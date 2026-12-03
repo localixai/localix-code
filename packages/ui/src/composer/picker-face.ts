@@ -57,12 +57,16 @@ function modeFace(option: OptionView): ModeFace {
   return { option, name, look: modeLook(value, name), title: `${option.name}: ${name}` }
 }
 
+/** An effort left at the harness's own default says nothing beside the model. */
+const isDefault = (option: OptionView): boolean =>
+  typeof option.value === 'string' && option.value.trim().toLowerCase() === 'default'
+
 function modelFace(option: OptionView, effort: OptionView | null, context: PlanContext): ModelFace {
   const catalog = catalogOf(option, context.harnesses, context.own)
   const entry = catalog.current
   const tab = entry?.tab ?? catalog.tabs[0] ?? null
   const short = entry?.short ?? valueName(option) ?? option.name
-  const effortName = effort ? valueName(effort) : null
+  const effortName = effort && !isDefault(effort) ? valueName(effort) : null
   const title = [tab?.name, entry?.name ?? short, effortName].filter(Boolean).join(' · ')
   return { option, catalog, entry, short, effort: effortName, tab, title }
 }

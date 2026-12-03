@@ -28,6 +28,7 @@ import { draftCommands } from '../lib/draft-commands.ts'
 import { denies, limitsFor } from '../lib/session-facts.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { folderName } from '../lib/paths.ts'
+import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
@@ -172,6 +173,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
   const [folder, setFolder] = useState<string | null>(null)
   const harness = state.connection.harnesses.find((h) => h.id === state.draft.harness) ?? null
   const cwd = folder ?? state.workspace.folders[0]?.path ?? null
+  useDraftFolder((intent) => host.post(intent), cwd)
   const allowed = !denies(state, 'sessions.start')
   const first = useFirstPrompt(DRAFT ?? 'draft', { harness: null, cwd })
   const { host: draftHost, empty } = useDraftHost(first.send)

@@ -80,6 +80,7 @@ export function intentHandlers(
       optionSet(null, intent.option, intent.value)
       toCore(view, intent)
     },
+    'draft.folder': toCore,
   }
 }
 

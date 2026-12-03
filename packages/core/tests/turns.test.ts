@@ -255,6 +255,26 @@ describe('a failed reply', () => {
     expect(driver.count('session/prompt')).toBe(2)
   })
 
+  test("a turn the agent could not finish says why, in the agent's own words", () => {
+    // The daemon ends a failed turn as idle with stopReason `error` and the agent's message: an
+    // agent not signed in, a model it cannot reach. The person reads the reason, not a bare code.
+    const driver = opened()
+    driver.line(state('running', 1000))
+    driver.line(
+      update({
+        sessionUpdate: 'state_update',
+        state: 'idle',
+        stopReason: 'error',
+        error: { code: -32603, message: 'Invalid API key · Please run /login' },
+      }),
+    )
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', level: 'error' })
+    expect(last && 'text' in last ? last.text : '').toBe(
+      'The agent could not finish: Invalid API key · Please run /login',
+    )
+  })
+
   test('a notice no prompt failed for offers no Retry', () => {
     const driver = new Driver().ready()
     driver.intent({ type: 'session.open', id: SID })

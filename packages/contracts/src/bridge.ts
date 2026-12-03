@@ -135,6 +135,7 @@ export const INTENTS = [
   'problems.fix',
   'changes.review',
   'draft.option',
+  'draft.folder',
   'daemon',
   'copy',
 ] as const
@@ -295,6 +296,8 @@ export type Intent =
    * chat's harness (the daemon is asked for its options again).
    */
   | { readonly type: 'draft.option'; readonly option: string; readonly value: string | boolean }
+  /** The page drafts a new chat in this folder of the workspace: its options are that folder's. */
+  | { readonly type: 'draft.folder'; readonly cwd: string }
   | { readonly type: 'daemon'; readonly action: Action }
   | { readonly type: 'copy'; readonly text: string }
 

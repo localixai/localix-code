@@ -89,7 +89,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     reviews: {},
     writes: {},
     peeks: {},
-    draft: { fetch: -1, chosen: {} },
+    draft: { fetch: -1, chosen: {}, cwd: null },
     seq: 0,
     said: { status: '', persist: '' },
   }

@@ -231,6 +231,8 @@ export interface CoreState {
   readonly draft: {
     readonly fetch: number
     readonly chosen: Readonly<Record<string, string | boolean>>
+    /** The folder a page drafts in (`draft.folder`); null for the workspace's first. */
+    readonly cwd: string | null
   }
   /** Chats resumed only to be read for a held prompt, by id. */
   readonly peeks: Readonly<Record<SessionId, Peek>>

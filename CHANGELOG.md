@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A turn the agent could not finish says why in the chat, in the agent's own words (not signed
+  in, a model it cannot reach), instead of a bare "Ended: error".
+- The model chip names the effort only when one is chosen: an effort left at the agent's default
+  no longer reads "Default Default".
+- A new chat's options (model, mode) are the folder's it starts in, when the window offers several
+  folders.
+
+## 0.6.0
+
+- Built on the newest releases of everything it takes: the window's web views and windows (wry
+  0.58, tao 0.38, and on Linux the GTK bindings they need), its database (rusqlite 0.43), and the
+  chat's localixd SDK 0.2.1.
 - The chat's package styles only its own elements (`@localix-code/ui/styles.css`): an app that
   embeds the chat keeps its own page's look. A host that gives the chat the whole page imports
   `@localix-code/ui/page.css` beside it, as the VS Code extension's page and this app's do.

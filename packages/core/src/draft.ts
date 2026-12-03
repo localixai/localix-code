@@ -35,7 +35,7 @@ function setDraft(tx: Tx, change: Partial<DraftView>): void {
 
 /** Ask what a new chat would start with, when the daemon is ready and a folder is open. */
 export function fetchDraft(tx: Tx): void {
-  const cwd = tx.state.view.workspace.folders[0]?.path
+  const cwd = draftFolder(tx)
   if (!tx.state.conn.greeted || cwd === undefined) return
   const fetch = nextSeq(tx)
   tx.state = { ...tx.state, draft: { ...tx.state.draft, fetch } }
@@ -48,10 +48,24 @@ export function fetchDraft(tx: Tx): void {
   call(tx, 'session/options', params, { kind: 'draft', fetch })
 }
 
+/** Where the new chat's options are asked: the folder a page drafts in, else the first. */
+function draftFolder(tx: Tx): string | undefined {
+  const folders = tx.state.view.workspace.folders
+  const picked = tx.state.draft.cwd
+  return folders.find((folder) => folder.path === picked)?.path ?? folders[0]?.path
+}
+
 export function onWorkspace(tx: Tx, workspace: WorkspaceView): void {
-  const before = tx.state.view.workspace.folders[0]?.path
+  const before = draftFolder(tx)
   emit(tx, { op: 'workspace', workspace })
-  if (workspace.folders[0]?.path !== before) fetchDraft(tx)
+  if (draftFolder(tx) !== before) fetchDraft(tx)
+}
+
+/** A page drafts in `cwd`: the options are asked again when that is another folder. */
+export function onDraftFolder(tx: Tx, intent: Extract<CoreIntent, { type: 'draft.folder' }>): void {
+  const before = draftFolder(tx)
+  tx.state = { ...tx.state, draft: { ...tx.state.draft, cwd: intent.cwd } }
+  if (draftFolder(tx) !== before) fetchDraft(tx)
 }
 
 /** The harness a model select's value belongs to: the id of the group that offers it. */

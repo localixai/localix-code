@@ -125,3 +125,21 @@ test('tags that would read the same keep their whole names', () => {
   )
   expect(plan.tags.map((tag) => tag.label)).toEqual(['Fast mode', 'Fast apply', 'Ultracode'])
 })
+
+const effortOf = (value: string): OptionView => ({
+  ...select(value, [
+    ['default', 'Default'],
+    ['high', 'High'],
+  ]),
+  id: 'effort',
+  category: 'thought_level',
+})
+
+test("the model chip names an effort only when one is chosen, not the harness's default", () => {
+  const model = { ...select('default', [['default', 'Default']]), id: 'model', category: 'model' }
+  expect(toolbarPlan([model, effortOf('default')], none).model).toMatchObject({
+    short: 'Default',
+    effort: null,
+  })
+  expect(toolbarPlan([model, effortOf('high')], none).model?.effort).toBe('High')
+})

@@ -10,13 +10,14 @@ import type { KnownStateUpdate } from '@localix-ai/localixd-sdk'
 import { isKnownStateUpdate } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, TurnState } from '@localix-code/contracts'
 
+import { notice } from './errors.ts'
 import type { Ctx, Folds } from './fold-types.ts'
 import { sendNext } from './prompts.ts'
 import type { Tx } from './tx.ts'
 import { workOf } from './work.ts'
 import { liveOf, log, meta, put, setLive } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { knownTag, metaOf, str } from './wire.ts'
+import { knownTag, metaOf, obj, str } from './wire.ts'
 
 /** The item done streaming, or null when it was not streaming. */
 function stopped(item: Item, at: number | null): Item | null {
@@ -59,10 +60,22 @@ function turn(tx: Tx, ctx: Ctx, state: TurnState, stopReason: string | null): vo
 /** Stop reasons after which the queue waits for the person. */
 const HOLDS_QUEUE = ['cancelled']
 
+/** A turn the daemon ended as failed: the agent's reason, as a notice in the chat. */
+function failed(tx: Tx, session: SessionId, update: Obj): void {
+  const reason = str(obj(update['error']) ?? {}, 'message')?.trim()
+  notice(
+    tx,
+    session,
+    'error',
+    reason ? `The agent could not finish: ${reason}` : 'The agent could not finish its turn.',
+  )
+}
+
 function idle(tx: Tx, ctx: Ctx, update: Obj): void {
   const stopReason = str(update, 'stopReason')
   finalize(tx, ctx.session, ctx.at)
   turn(tx, ctx, 'idle', stopReason ?? 'end_turn')
+  if (stopReason === 'error') failed(tx, ctx.session, update)
   const asks = Object.fromEntries(
     Object.entries(tx.state.asks).filter(([, ask]) => ask.session !== ctx.session),
   ) as typeof tx.state.asks

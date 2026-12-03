@@ -177,6 +177,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     option: string,
     value: anyOf<string | boolean>([string, boolean]),
   }),
+  'draft.folder': fields({ type: literal('draft.folder'), cwd: string }),
   daemon: fields({ type: literal('daemon'), action: oneOf(ACTIONS) }),
   copy: fields({ type: literal('copy'), text: string }),
 })

@@ -11,7 +11,7 @@ import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './connection.ts'
 import { onChangesOpen } from './changes.ts'
 import { onDiffOpen } from './diff.ts'
-import { onDraftOption } from './draft.ts'
+import { onDraftFolder, onDraftOption } from './draft.ts'
 import { openSession, requestOlder } from './open.ts'
 import { onOptionIntent } from './options.ts'
 import {
@@ -85,6 +85,7 @@ const INTENTS: Intents = {
   'problems.fix': hosts,
   'changes.review': hosts,
   'draft.option': (tx, _view, intent) => onDraftOption(tx, intent),
+  'draft.folder': (tx, _view, intent) => onDraftFolder(tx, intent),
   daemon: (tx, view, intent) => (intent.action === 'retry' ? onRetry(tx) : hosts(tx, view, intent)),
   copy: hosts,
 }
