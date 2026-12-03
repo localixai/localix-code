@@ -5,6 +5,7 @@
 //! core posts to its view goes to the page's store (`@localix-code/ui`), and what the person does
 //! comes back from it as intents. What only an editor does (its diff editors, its status bar,
 //! writing a file back) is nothing here.
+import { iconTheme } from './icons'
 import type { ActiveEditor, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
 import { sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
@@ -159,6 +160,10 @@ export function createClient(deps: ClientDeps) {
     /** One frame of the window's: the link's, or the window side's; false for neither. */
     frame: (name: string, data: unknown, from?: number) => {
       if (frames.frame(name, data, from)) return true
+      if (name === 'icons') {
+        deps.post({ type: 'icons', theme: iconTheme(data) })
+        return true
+      }
       if (name === 'dropped') {
         deps.post({ type: 'insert', parts: droppedPaths(data).map((path) => ({ kind: 'ref', ref: { kind: 'file', path, lines: null } })) })
         return true

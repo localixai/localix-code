@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The app's chat draws each file with its kind's picture again (a Markdown file, a TypeScript one,
+  `package.json`), the same the side's tree draws; since the shared chat it showed a plain outline.
 - The agents panel and Usage show each agent's account as it says it (ACP `auth/status`): its plan
   and email, for every agent that runs, not only those that sign in from the chat. Opening Usage
   asks localixd for fresh figures.

@@ -101,7 +101,35 @@ describe('the client over the window’s pipe', () => {
 
   test('a frame neither the link’s nor the window side’s is left to the page', () => {
     const { client } = tab()
-    expect(client.frame('icons', {})).toBe(false)
+    expect(client.frame('unknown', {})).toBe(false)
+  })
+
+  test('the window’s file pictures reach the chat as its icon theme, each drawing as data', () => {
+    const { client, posted } = tab()
+    const table = {
+      file: 'file',
+      folder: 'folder',
+      folderOpen: 'folder-open',
+      names: { 'package.json': 'npm' },
+      starts: { 'tsconfig.': 'tsconfig' },
+      exts: { md: 'markdown', ts: 'ts' },
+      svgs: { file: '<svg id="f"/>', folder: '<svg/>', 'folder-open': '<svg/>', npm: '<svg/>', markdown: '<svg id="m"/>', ts: '<svg/>' },
+    }
+    expect(client.frame('icons', table)).toBe(true)
+    const message = posted.at(-1)
+    if (message?.type !== 'icons' || !message.theme) throw new Error('no icon theme posted')
+    const { theme } = message
+    expect(theme.extensions['md']).toBe('markdown')
+    expect(theme.names['package.json']).toBe('npm')
+    expect(theme.file).toBe('file')
+    expect(theme.folderOpen).toBe('folder-open')
+    expect(theme.icons['markdown']).toEqual({ kind: 'image', src: `data:image/svg+xml,${encodeURIComponent('<svg id="m"/>')}` })
+  })
+
+  test('a table with no drawings is no theme', () => {
+    const { client, posted } = tab()
+    client.frame('icons', { exts: { md: 'markdown' } })
+    expect(posted.at(-1)).toEqual({ type: 'icons', theme: null })
   })
 
   test('the window’s count of uncommitted changes reaches the core’s workspace', () => {
