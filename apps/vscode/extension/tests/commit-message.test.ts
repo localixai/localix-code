@@ -10,6 +10,24 @@ import type { OnceConnect } from '../src/commit/ask-once.ts'
 import { commitPrompt, messageOf, MAX_DIFF } from '../src/commit/commit-prompt.ts'
 
 describe('the prompt', () => {
+  test("the person's own rules come first and win over the repository's style", () => {
+    const prompt = commitPrompt({
+      diff: 'd',
+      recent: ['add a thing'],
+      staged: true,
+      rules: 'Conventional Commits; the ticket from the branch name in brackets.',
+    })
+    const rules = prompt.indexOf('Conventional Commits; the ticket')
+    expect(rules).toBeGreaterThan(-1)
+    expect(rules).toBeLessThan(prompt.indexOf('add a thing'))
+    expect(prompt).toContain('these rules win')
+  })
+
+  test('blank rules add nothing', () => {
+    const plain = commitPrompt({ diff: 'd', recent: [], staged: true })
+    expect(commitPrompt({ diff: 'd', recent: [], staged: true, rules: '  \n ' })).toBe(plain)
+  })
+
   test('carries the diff, the recent subjects for their style, and asks for the message alone', () => {
     const prompt = commitPrompt({
       diff: '+a\n-b',
@@ -48,7 +66,11 @@ interface Sent {
 }
 
 /** A daemon that answers the turn by sending `words` (or failing the prompt) and then going idle. */
-function fakeDaemon(words: readonly (readonly [string, string])[], failPrompt = false) {
+function fakeDaemon(
+  words: readonly (readonly [string, string])[],
+  failPrompt = false,
+  made: Record<string, unknown> = { sessionId: 's1' },
+) {
   const sent: Sent[] = []
   let closed = false
   let permission: unknown = null
@@ -57,9 +79,7 @@ function fakeDaemon(words: readonly (readonly [string, string])[], failPrompt = 
       options.notifications['session/update']({ sessionId, update: value })
     const request = async (method: string, params: Record<string, unknown>) => {
       sent.push({ method, params })
-      if (method === 'session/new') {
-        return { sessionId: 's1' }
-      }
+      if (method === 'session/new') return made
       if (method === 'session/prompt') {
         permission = await options.handlers['session/request_permission']({
           sessionId: 's1',
@@ -114,6 +134,36 @@ describe('one turn of its own', () => {
       ['m2', 'feat: promo codes'],
     ])
     expect(await askOnce(daemon.connect, { cwd: '/shop', text: 't' })).toBe('feat: promo codes')
+  })
+
+  test('the turn runs in the mode that changes nothing, when the agent offers one', async () => {
+    const mode = {
+      configId: 'mode',
+      category: 'mode',
+      currentValue: 'bypassPermissions',
+      options: [
+        { value: 'default', name: 'Ask' },
+        { value: 'plan', name: 'Plan' },
+        { value: 'bypassPermissions', name: 'Auto' },
+      ],
+    }
+    const daemon = fakeDaemon([['m1', 'feat: x']], false, {
+      sessionId: 's1',
+      configOptions: [mode],
+    })
+    await askOnce(daemon.connect, { cwd: '/shop', text: 't' })
+    expect(daemon.sent.map((s) => s.method)).toEqual([
+      'session/new',
+      'session/set_config_option',
+      'session/prompt',
+      'session/delete',
+    ])
+    expect(daemon.sent[1]?.params).toEqual({
+      sessionId: 's1',
+      configId: 'mode',
+      type: 'id',
+      value: 'plan',
+    })
   })
 
   test('no tool is allowed: a permission is refused', async () => {

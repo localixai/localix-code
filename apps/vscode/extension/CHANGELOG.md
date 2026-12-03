@@ -14,7 +14,14 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 - Generate Commit Message, the sparkle in the Source Control title: the agent reads the staged
   changes (every uncommitted change when nothing is staged) and the repository's recent subjects,
   and writes the message into the commit box in a few seconds. It runs in a session of its own
-  that is deleted after, may run no tool, and commits nothing.
+  that is deleted after, in the agent's Plan mode when it has one, may run no tool, and commits
+  nothing.
+  It follows the style of the repository's recent subjects, and your own rules over it when
+  `localix.commitMessage.instructions` sets some (a convention, a language, a ticket).
+- The agent can use this window's tools through a local MCP server (`localix.editorTools`, on):
+  problems, definition, references, hover and symbols from the language servers, which find a
+  symbol's uses exactly where a text search guesses, and the tools other installed extensions
+  declare. The server listens on 127.0.0.1 with a token of its own and refuses web pages.
 
 ### Fixed
 

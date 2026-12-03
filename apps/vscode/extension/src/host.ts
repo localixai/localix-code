@@ -18,6 +18,7 @@ import type { Chat } from './chat.ts'
 import type { CommandDeps } from './commands/register.ts'
 import type { DaemonProcess } from './daemon/daemon-process.ts'
 import { daemonOnce } from './commit/daemon-once.ts'
+import { startEditorMcp } from './mcp/editor-mcp.ts'
 import { clientVersion, daemonParts, locate } from './daemon-parts.ts'
 import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
@@ -242,6 +243,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     onError: (effect, error) => log.error(`carrying out ${effect.kind}: ${describeError(error)}`),
   })
   queue.feed = (event) => loop.feed(event)
+  startEditorMcp(context, feed, log)
   route.intents = intentHandlers(
     hostIntents({
       feed,

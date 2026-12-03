@@ -20,7 +20,7 @@
     "check:deadcode": "knip --no-config-hints",
     "check:static": "bun run format:check && bun run lint && bun run check:files && bun run check:layers && bun run check:quality && bun run check:timers && bun run check:test-layout && bun run check:deadcode && bun run typecheck",
     "build": "bun run --cwd apps/vscode/page build && bun run --cwd apps/vscode/extension build",
-    "package": "bun run build && bun run --cwd apps/vscode/extension package",
+    "package": "bun run --cwd apps/vscode/extension package",
     "test": "bun test ./packages ./apps/vscode",
     "check": "bun run check:static && bun run test",
     "prepare": "lefthook install"

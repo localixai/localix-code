@@ -33,7 +33,10 @@ async function write(repo: GitRepository, connect: OnceConnect, log: Log): Promi
   }
   const commits = (await repo.log?.({ maxEntries: RECENT })) ?? []
   const recent = commits.map((commit) => commit.message.split('\n')[0] ?? '').filter(Boolean)
-  const text = commitPrompt({ diff, recent, staged: staged.trim() !== '' })
+  const rules = vscode.workspace
+    .getConfiguration('localix', vscode.Uri.file(repo.rootUri.fsPath))
+    .get<string>('commitMessage.instructions', '')
+  const text = commitPrompt({ diff, recent, staged: staged.trim() !== '', rules })
   const reply = await askOnce(connect, {
     cwd: repo.rootUri.fsPath,
     text,

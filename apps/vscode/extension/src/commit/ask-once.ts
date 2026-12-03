@@ -2,10 +2,13 @@
  * One turn of the agent that leaves nothing behind: a connection of its own to the daemon, a new
  * session, the prompt, the agent's words collected, and the session deleted and the connection
  * closed whatever happened. No tool is allowed (every permission is refused), so a turn that only
- * writes text cannot change the person's files. The reply is the agent's last message: one that
+ * writes text cannot change the person's files; and since an agent in a mode that runs without
+ * asking never asks, the turn runs in the agent's Plan mode, which reads and changes nothing,
+ * whenever the agent offers it. The reply is the agent's last message: one that
  * writes a draft and then the answer gives the answer alone. The connection is a port
  * (`OnceConnect`), so the turn is tested without a daemon.
  */
+import type { SetSessionConfigOptionRequest } from '@localix-ai/localixd-sdk'
 
 interface OnceOptions {
   readonly handlers: {
@@ -44,6 +47,25 @@ const textOf = (content: unknown): string => {
   return typeof text === 'string' ? text : ''
 }
 
+/** The value that sets an agent's mode to Plan, when its `session/new` offers one. */
+const PLAN = 'plan'
+
+/** The option of `session/new` that sets the mode, when it offers Plan and is not on it. */
+function planOption(made: unknown): string | null {
+  const list = field(made, 'configOptions')
+  if (!Array.isArray(list)) return null
+  const mode = list.find((o: unknown) => field(o, 'category') === 'mode')
+  const id = field(mode, 'configId')
+  const values = field(mode, 'options')
+  if (typeof id !== 'string' || !Array.isArray(values)) return null
+  const flat = values.flatMap((v: unknown) => {
+    const group = field(v, 'options')
+    return Array.isArray(group) ? group : [v]
+  })
+  const offered = flat.some((v: unknown) => field(v, 'value') === PLAN)
+  return offered && field(mode, 'currentValue') !== PLAN ? id : null
+}
+
 export async function askOnce(connect: OnceConnect, ask: OnceAsk): Promise<string> {
   let session: string | null = null
   let message: unknown = null
@@ -74,6 +96,16 @@ export async function askOnce(connect: OnceConnect, ask: OnceAsk): Promise<strin
     const id = field(made, 'sessionId')
     if (typeof id !== 'string') throw new Error('localixd did not start a session')
     session = id
+    const mode = planOption(made)
+    if (mode !== null) {
+      const plan: SetSessionConfigOptionRequest = {
+        sessionId: id,
+        configId: mode,
+        type: 'id',
+        value: PLAN,
+      }
+      await conn.request('session/set_config_option', plan)
+    }
     const prompt = [{ type: 'text', text: ask.text }]
     const answer = await conn.request('session/prompt', { sessionId: id, prompt })
     // A daemon that answers the prompt before the turn ends says the end as the state going idle.
