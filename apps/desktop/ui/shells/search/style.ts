@@ -32,7 +32,7 @@ export const searchStyle = `
 /* The list as the composer's suggestions are: rows of 28 pt, the name in 13 pt with what was typed
    in bold, what it is in 11 pt of the quiet ink beside it, the pick a grey fill of the ink. */
 .sx-drop{position:fixed;z-index:9;box-sizing:border-box;padding:4px;border:1px solid var(--surface-focus);border-top:.5px solid var(--line);
-  border-radius:0 0 var(--r-4) var(--r-4);box-shadow:0 12px 28px rgba(0,0,0,.18);
+  border-radius:0 0 var(--r-4) var(--r-4);box-shadow:0 12px 28px rgba(0,0,0,.16);
   background:var(--surface-base);color:var(--ink);font:13px/16px var(--ui-font,var(--ui-sys));overflow:hidden}
 .sx-scopes{position:relative;display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:.5px solid var(--ov-3);overflow-x:auto;scrollbar-width:none}
 .sx-scope{position:relative;display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:0;border-radius:var(--r-2);background:transparent;
@@ -65,5 +65,6 @@ export const searchStyle = `
 .sx-none{margin:0;padding:6px 8px;color:var(--ink-2)}
 .sx-none button{padding:0;border:0;background:none;color:var(--ink-2);font:inherit;text-decoration:underline;text-underline-offset:2px}
 .sx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-color-scheme: dark){.sx-drop{box-shadow:0 12px 28px rgba(0,0,0,.40)}}
 @media (prefers-contrast:more){.sx-drop{box-shadow:0 0 0 1px var(--line),var(--sh-pop)}.sx-field.open{box-shadow:inset 0 0 0 1px var(--line)}}
 `

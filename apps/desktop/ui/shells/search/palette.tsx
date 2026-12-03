@@ -84,6 +84,9 @@ export function Search({ told, open, host, setOpen }: { told: Told; open: boolea
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<Scope | 'All'>('All')
   const [at, setAt] = useState(0)
+  // Whether the pick last moved under the pointer: it then stands where pointed at once and
+  // scrolls nothing, as a menu's does; a key moves it with a glide and keeps it in view.
+  const pointed = useRef(false)
   const field = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -98,7 +101,7 @@ export function Search({ told, open, host, setOpen }: { told: Told; open: boolea
   const active = choosable.length ? Math.min(at, choosable.length - 1) : -1
   const place = useUnder(field, open)
   const { body, height } = useHeight(open)
-  useEffect(() => setAt(0), [typed, scope])
+  useEffect(() => { pointed.current = false; setAt(0) }, [typed, scope])
   useEffect(() => {
     if (!open) { setQuery(''); setScope('All'); input.current?.blur(); return }
     requestAnimationFrame(() => input.current?.focus())
@@ -129,10 +132,17 @@ export function Search({ told, open, host, setOpen }: { told: Told; open: boolea
     setOpen(false)
     host.post(entry.does)
   }, [host, setOpen])
-  const listing: Listing = useMemo(() => ({ at: active, point: setAt, choose, pictures: host }), [active, choose, host])
+  const point = useCallback((index: number) => { pointed.current = true; setAt(index) }, [])
+  const listing: Listing = useMemo(
+    () => ({ at: active, point, choose, pictures: host, pointed: () => pointed.current }),
+    [active, point, choose, host])
   function keyed(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
-    const step = (by: number) => { event.preventDefault(); if (choosable.length) setAt((active + by + choosable.length) % choosable.length) }
+    const step = (by: number) => {
+      event.preventDefault()
+      pointed.current = false
+      if (choosable.length) setAt((active + by + choosable.length) % choosable.length)
+    }
     if (event.key === 'ArrowDown') step(1)
     else if (event.key === 'ArrowUp') step(-1)
     else if (event.altKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {

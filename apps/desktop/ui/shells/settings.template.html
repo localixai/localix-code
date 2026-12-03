@@ -23,19 +23,19 @@ main{max-width:680px;margin:0 auto;padding:26px 28px 48px}
 h1{font-size:22px;line-height:26px;font-weight:600;text-wrap:balance;margin:0 0 4px}
 .lead{text-wrap:pretty;color:var(--ink-2);margin:0 0 22px}
 h2{font-size:15px;line-height:20px;font-weight:600;text-wrap:balance;color:var(--fg);margin:28px 4px 8px}
-.card{background:var(--ov-1);border-radius:var(--r-5);box-shadow:var(--sh-hair);overflow:hidden}
+.card{background:transparent;border-radius:var(--r-5);box-shadow:inset 0 0 0 1px var(--surface-edge);overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;box-sizing:border-box}
 .row+.row{box-shadow:0 -.5px 0 var(--ov-3)}
 @media (prefers-contrast:more){.row+.row{box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
 .row .l{flex:1;min-width:0}
 .row .l b{display:block;font-weight:500}
 .row .l small{display:block;color:var(--ink-2);font-size:11px;line-height:14px;margin-top:2px}
-select{font:inherit;font-size:13px;line-height:16px;color:inherit;background:var(--ov-1);border:0;box-shadow:var(--hair-in);border-radius:var(--r-2);height:var(--ctl);padding:0 28px 0 10px;-webkit-appearance:none;appearance:none;
+select{font:inherit;font-size:13px;line-height:16px;color:inherit;background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--surface-edge);border-radius:var(--r-2);height:var(--ctl);padding:0 28px 0 10px;-webkit-appearance:none;appearance:none;
   background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
   background-position:calc(100% - 13px) 52%,calc(100% - 9px) 52%;background-size:4px 4px;background-repeat:no-repeat;min-width:160px;transition:background-color var(--t-out) var(--ease)}
-select:hover{background-color:var(--ov-2);transition:none}
-select:active{background-color:var(--ov-3)}
-.step{display:inline-flex;align-items:center;gap:2px;height:var(--ctl);border-radius:var(--r-3);background:var(--ov-1);box-shadow:var(--hair-in)}
+select:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
+select:active{background-color:var(--ov-1)}
+.step{display:inline-flex;align-items:center;gap:2px;height:var(--ctl);border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
 .step button{font:inherit;font-size:15px;line-height:1;width:28px;height:calc(var(--ctl) - 4px);border:0;background:none;color:inherit;border-radius:var(--r-2);transition:background-color var(--t-out) var(--ease)}
 .step button:hover:not(:disabled){background:var(--ov-2);transition:none}
 .step button:active{background:var(--ov-3)}
@@ -46,8 +46,8 @@ select:active{background-color:var(--ov-3)}
 /* Shortcuts. */
 /* The search is a text field as the controls above are: a fill and a hairline on the window's
    own ground, never a ground of its own. */
-#find{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 10px;height:28px;border-radius:var(--r-3);background:var(--ov-1);box-shadow:var(--hair-in);cursor:text;transition:background-color var(--t-out) var(--ease)}
-#find:hover{background:var(--ov-2);transition:none}
+#find{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 10px;height:28px;border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);cursor:text;transition:background-color var(--t-out) var(--ease)}
+#find:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 #find:focus-within{box-shadow:var(--field-on)}
 #find input{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;padding:0;user-select:text;-webkit-user-select:text}
 #find input::placeholder{color:-apple-system-placeholder-text}
@@ -57,9 +57,9 @@ select:active{background-color:var(--ov-3)}
 .row.k{transition:background-color var(--t-out) var(--ease)}
 .row.k:hover{background:var(--ov-1);transition:none}
 .row.k:active:not(:has(.ic:active)){background:var(--ov-2);transition:none}
-.chip{font:inherit;font-size:12px;line-height:15px;color:inherit;min-width:64px;height:24px;padding:0 9px;border-radius:var(--r-2);border:0;background:var(--ov-1);box-shadow:var(--hair-in);font-variant-numeric:tabular-nums;transition:background-color var(--t-out) var(--ease)}
-.chip:hover{background:var(--ov-2);transition:none}
-.chip:active{background:var(--ov-3);transition:none}
+.chip{font:inherit;font-size:12px;line-height:15px;color:inherit;min-width:64px;height:24px;padding:0 9px;border-radius:var(--r-2);border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);font-variant-numeric:tabular-nums;transition:background-color var(--t-out) var(--ease)}
+.chip:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
+.chip:active{background:var(--ov-1);transition:none}
 .chip.has,.chip.has:hover{min-width:0;height:auto;padding:0;background:none;box-shadow:none}
 .chip.none{color:var(--ink-2)}
 /* Recording keys: it is typed in, so it takes a field's line (frame.css, --field-on) and a

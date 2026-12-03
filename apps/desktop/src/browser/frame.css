@@ -149,16 +149,19 @@ html[data-reduced] body{background:transparent}
 .across[data-more=left]{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px)}
 .across[data-more=right]{-webkit-mask-image:linear-gradient(to left,transparent,#000 24px);mask-image:linear-gradient(to left,transparent,#000 24px)}
 .across[data-more=both]{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 24px),transparent)}
-/* A text field: one look wherever words are typed (a dialog's field, a page's search). */
-:where(.field){display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:var(--r-3);background:var(--ov-1);box-shadow:var(--hair-in);cursor:text}
+/* A text field: one look wherever words are typed (a dialog's field, a page's search), framed as
+   the chat's composer is: no fill, an edge that darkens when pointed at and when typed in. */
+:where(.field){display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);cursor:text;transition:box-shadow var(--t-out) var(--ease)}
+:where(.field:hover){box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 :where(.field):focus-within{box-shadow:var(--field-on)}
 :where(.field) input{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;padding:0;box-shadow:none;user-select:text;-webkit-user-select:text}
 :where(.field) input::placeholder{color:var(--ink-3);opacity:1}
-/* The push button, one for every page: quiet, with a hairline; `.go` is a place's one accent.
+/* The push button, one for every page, framed as the chat's composer is: no fill, an edge that
+   darkens when pointed at, a faint fill pressed; `.go` is a place's one accent.
    In :where(), so a page that stands its buttons on another ground says only what differs. */
-:where(.btn){font:inherit;font-size:13px;line-height:16px;font-weight:500;height:24px;padding:0 12px;display:inline-flex;align-items:center;border:0;border-radius:var(--r-2);color:inherit;background:var(--ov-1);box-shadow:var(--hair-in);transition:background-color var(--t-out) var(--ease)}
-:where(.btn:hover:not(:disabled)){background:var(--ov-2);transition:none}
-:where(.btn:active:not(:disabled)){background:var(--ov-3);transition:none}
+:where(.btn){font:inherit;font-size:13px;line-height:16px;font-weight:500;height:24px;padding:0 12px;display:inline-flex;align-items:center;border:0;border-radius:var(--r-2);color:inherit;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);transition:background-color var(--t-out) var(--ease),box-shadow var(--t-out) var(--ease)}
+:where(.btn:hover:not(:disabled)){box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
+:where(.btn:active:not(:disabled)){background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 /* A quiet one (`.plain`): no fill or hairline at rest, the quiet ink; pointed at, a fill and the
    text's colour. An icon alone (`.ico`) is a square, its words its tooltip and name. */
 :where(.btn.plain){background:transparent;box-shadow:none;color:var(--ink-2)}
@@ -171,7 +174,7 @@ html[data-reduced] body{background:transparent}
 /* Off: the words in the faint ink and no fill of a state; an accent button turns a plain fill, as
    the system's default button does when it cannot act. */
 :where(.btn:disabled){color:var(--ink-3)}
-:where(.btn.go:disabled){background:var(--ov-2);color:var(--ink-3)}
+:where(.btn.go:disabled){background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);color:var(--ink-3)}
 /* The find row (src/page/find.html), one look wherever a tab finds: the window's field, the
    count in Callout with a width that does not change as it counts, and quiet icon buttons, Close
    at the end. Each page places it and draws its hairline toward what it finds in. */

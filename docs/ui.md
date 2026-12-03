@@ -164,6 +164,13 @@ define colours of its own beyond its `--ground`.
 
   Text up to 17 pt keeps 4.5:1 against what is behind it; aim for 7:1 for small text.
 - **Fills** mix `currentColor`, so one rule suits light and dark: `--ov-1` 5% to `--ov-4` 20%.
+- **A control is framed, not filled** (owner, 2026-12-03: "like our composer, not grey"): a
+  push button (`.btn`), a text field (`.field`, the address bar, Settings' search), a pop-up, a
+  chip, an event's button, the dialog's card and a floating menu's frame stand on what is behind
+  them with no fill: one point of `--surface-edge` at rest, `--surface-hover` pointed at, a
+  field's `--field-on` typed in, and `--ov-1` while pressed, as the chat's composer is framed.
+  The place's one accent (`.btn.go`) stays filled; an icon alone (`.btn.plain`) stays quiet with
+  no frame.
 - **Lines**: every separator, seam and divider is `--line` (the text's colour at 20% in light,
   16% in dark, 45% under Increase Contrast, fainter in an inactive window), 0.5 pt, or
   `.pane-seam` for a pane's header. No page draws a separator of another colour or weight.
@@ -432,8 +439,12 @@ define colours of its own beyond its `--ground`.
   menu. The window's row of documents and the Store's tabs, categories and facts are this row.
 - **Elevation** has three steps, each with the hairline:
   - `--sh-hair` for every floating surface;
-  - `--sh-pop` for menus, suggestions and popovers;
+  - `--sh-pop` for popovers;
   - `--sh-lift` for a carried tab and notices.
+
+  The window's own menus (the strip's, the Event Center), the search's list and the dialog's card
+  carry the composer's edge (`--surface-edge`, a full point) and a soft shadow under it instead
+  of a hairline.
 
   Dark needs about twice the shadow alpha, and its hairline carries the edge.
 
@@ -441,7 +452,8 @@ define colours of its own beyond its `--ground`.
 
 - **Hover** lights a row or a button at once, and the light goes out over `--t-out`. Only a
   colour moves. Rows in a list don't otherwise move on hover.
-- **Press.** Every custom button has a pressed state (`--ov-3`), shown at once.
+- **Press.** Every custom button has a pressed state, shown at once: `--ov-1` inside a framed
+  one, `--ov-3` for an icon alone.
 - **Selection:**
   - The shown tab's row is a neutral fill with a hairline, as a browser's tab list is.
   - The keyboard's pick in a list (the side's arrows, the tree's) is the row in the keyboard's
@@ -578,7 +590,7 @@ define colours of its own beyond its `--ground`.
   tooltip. It stays until the next turn (the agent acting on a page, the person commenting
   again); no timer takes it away.
 - **A question is a dialog**, the window's own (`dialog.rs`), one look for everything the app
-  asks or announces: a mark that draws itself, a title, a sentence, and two buttons, or three
+  asks or announces: a mark (its glyph in an outlined circle), a title, a sentence, and two buttons, or three
   for a question that offers a second act beside the one it asks about. With the window away
   (put away, in the Dock) a question is the system's alert in front instead, with the same
   buttons.
@@ -593,7 +605,8 @@ define colours of its own beyond its `--ground`.
   - asked again while it is up, it is not stacked; another waits its turn behind it;
   - one the person asked for takes the keys, on its default button. One the app raises on its
     own leaves the keys where they are, so a Return typed into a terminal never answers it;
-  - the card is solid with a hairline over a veil, and takes no blur;
+  - the card is the window's ground framed as the composer is (`--surface-edge`), over a veil,
+    and takes no blur; its buttons are 28 pt and their words stay on one line;
   - a question may list what the act does (an install's steps), under the sentence, and ask
     for what it needs typed: each field under its name, in the window's one text field
     (`.field`). The default button waits for what is required, the keys going to the first
