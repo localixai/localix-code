@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The agents panel and Usage show each agent's account as it says it (ACP `auth/status`): its plan
+  and email, for every agent that runs, not only those that sign in from the chat. Opening Usage
+  asks localixd for fresh figures.
+- Usage names an agent that has not said its windows yet instead of drawing nothing.
+- Popovers, the switcher, the board's inspector and the diff's bar stand on the window's glass
+  instead of a grey of their own.
 - A chain of tool calls unfolds its steps where it stands in the chat, and a second press folds
   them away; the Activity panel that opened over the chat is gone.
 - "Starting the chat…" stands over the composer in its column, its text where the composer's
