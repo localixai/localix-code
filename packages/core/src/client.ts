@@ -53,6 +53,9 @@ const EVENTS: Events = {
   'view.closed': (tx, event) => onViewClosed(tx, event.view, event.returns),
   workspace: (tx, event) => onWorkspace(tx, event.workspace),
   settings: (tx, event) => emit(tx, { op: 'settings', settings: event.settings }),
+  mcp: (tx, event) => {
+    tx.state = { ...tx.state, mcp: event.servers }
+  },
   file: (tx, event) => onFile(tx, event.request, event.text),
   written: (tx, event) => onWritten(tx, event.request, event.ok),
 }
@@ -80,6 +83,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     live: {},
     asks: {},
     routes: persisted?.routes ?? {},
+    mcp: [],
     views: [],
     reads: {},
     reviews: {},

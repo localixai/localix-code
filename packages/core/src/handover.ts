@@ -11,7 +11,7 @@ import { sessionId } from '@localix-code/contracts'
 import type { Hole, Peek } from './state.ts'
 import { transcriptText } from './transcript-text.ts'
 import type { Tx } from './tx.ts'
-import { call } from './tx.ts'
+import { call, mcpServers } from './tx.ts'
 
 /** Turns of a closed chat read for it. */
 const TURNS = 10
@@ -70,6 +70,6 @@ export function askChat(tx: Tx, hole: Hole, part: PromptPart): void {
   if (peek) return
   const cwd = tx.state.view.sessions.find((entry) => entry.id === chat)?.cwd ?? ''
   const replayFrom: ReplayFrom = { type: '_ai.localix/tail', turns: TURNS }
-  const params = { sessionId: chat, cwd, mcpServers: [], replayFrom }
+  const params = { sessionId: chat, cwd, mcpServers: mcpServers(tx), replayFrom }
   call(tx, 'session/resume', params, { kind: 'peek', chat })
 }

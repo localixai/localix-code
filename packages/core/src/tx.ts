@@ -14,7 +14,13 @@ import type {
   ViewOp,
 } from '@localix-code/contracts'
 import { itemId } from '@localix-code/contracts'
-import type { AgentNotifications, AgentRequests, ParamsOf, RpcId } from '@localix-ai/localixd-sdk'
+import type {
+  AgentNotifications,
+  AgentRequests,
+  McpServer,
+  ParamsOf,
+  RpcId,
+} from '@localix-ai/localixd-sdk'
 import { apply } from '@localix-code/view'
 
 import type { Effect, LogLevel } from './api.ts'
@@ -46,6 +52,11 @@ export function flush(tx: Tx): void {
 export function post(tx: Tx, view: ViewId, message: HostMessage): void {
   flush(tx)
   tx.effects.push({ kind: 'post', view, message })
+}
+
+/** The MCP servers the host set, for a session request's `mcpServers`. */
+export function mcpServers(tx: Tx): McpServer[] {
+  return [...tx.state.mcp]
 }
 
 export function effect(tx: Tx, next: Effect): void {

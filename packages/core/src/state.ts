@@ -17,7 +17,7 @@ import type {
   ViewId,
   ViewState,
 } from '@localix-code/contracts'
-import type { RpcId } from '@localix-ai/localixd-sdk'
+import type { McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-code/patch'
 
 /** The first prompt a new session is to send (`session.new` with a prompt). */
@@ -222,6 +222,8 @@ export interface CoreState {
   readonly live: Readonly<Record<SessionId, Live>>
   readonly asks: Readonly<Record<AskId, AskRef>>
   readonly routes: Readonly<Record<ViewId, Route>>
+  /** The MCP servers the host set (`mcp` event): sent in every `session/new` and `session/resume`. */
+  readonly mcp: readonly McpServer[]
   readonly views: readonly ViewId[]
   readonly reads: Readonly<Record<number, FileRead>>
   readonly reviews: Readonly<Record<number, Review>>

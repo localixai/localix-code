@@ -19,7 +19,7 @@ import { harnessOf } from './session-meta.ts'
 import type { Tag } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, post } from './tx.ts'
+import { call, effect, emit, mcpServers, post } from './tx.ts'
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
 
@@ -38,7 +38,7 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   const configOptions = initialOptions(tx)
   const params: NewSessionRequest = {
     cwd,
-    mcpServers: [],
+    mcpServers: mcpServers(tx),
     ...(configOptions.length > 0 ? { configOptions } : {}),
     ...(harness ? { _meta: { 'ai.localix/harness': { id: harness } satisfies HarnessPick } } : {}),
   }

@@ -5,7 +5,7 @@
  * the editors, the webviews, the clock and the one timer the core asks for. Every kind is told
  * apart through a registry typed over its union.
  */
-import type { ConnectFailure, InitializeResponse, RpcId } from '@localix-ai/localixd-sdk'
+import type { ConnectFailure, InitializeResponse, McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type {
   HarnessId,
   HostMessage,
@@ -52,6 +52,7 @@ export const EVENT_KINDS = [
   'view.closed',
   'workspace',
   'settings',
+  'mcp',
   'file',
 ] as const
 export type EventKind = (typeof EVENT_KINDS)[number]
@@ -107,6 +108,13 @@ export type HostEvent =
   | { readonly kind: 'view.closed'; readonly view: ViewId; readonly returns: boolean }
   | { readonly kind: 'workspace'; readonly workspace: WorkspaceView }
   | { readonly kind: 'settings'; readonly settings: SettingsView }
+  /**
+   * The MCP servers every session this core opens, resumes or reads from now on gets, as the host
+   * sets them (a server it hosts itself, say): they replace the earlier list, and sessions
+   * already open keep what they were opened with. A host that sets none sends none (the list
+   * starts empty).
+   */
+  | { readonly kind: 'mcp'; readonly servers: readonly McpServer[] }
   /** The answer to a `read` effect: the file's text, or null when it does not exist. */
   | { readonly kind: 'file'; readonly request: number; readonly text: string | null }
   /** The answer to a `write` effect: whether the edit was applied. */

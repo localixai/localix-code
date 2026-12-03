@@ -14,7 +14,7 @@ import { commandsOf, optionsOf } from './options.ts'
 import { harnessOf } from './session-meta.ts'
 import { newLive, without } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, liveOf, log, meta, setLive } from './tx.ts'
+import { call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
 import { list, obj, sessionOf, str } from './wire.ts'
 
 /** How many turns a cold open shows, and a page of older history holds. */
@@ -58,7 +58,7 @@ function resume(tx: Tx, id: SessionId): void {
   call(
     tx,
     'session/resume',
-    { sessionId: id, cwd: live.cwd, mcpServers: [], replayFrom },
+    { sessionId: id, cwd: live.cwd, mcpServers: mcpServers(tx), replayFrom },
     {
       kind: 'resume',
       session: id,
