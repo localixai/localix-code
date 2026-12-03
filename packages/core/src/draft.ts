@@ -14,6 +14,7 @@ import type {
   CoreIntent,
   DraftView,
   HarnessId,
+  HarnessView,
   OptionView,
   WorkspaceView,
 } from '@localix-code/contracts'
@@ -59,6 +60,27 @@ export function onWorkspace(tx: Tx, workspace: WorkspaceView): void {
   const before = draftFolder(tx)
   emit(tx, { op: 'workspace', workspace })
   if (draftFolder(tx) !== before) fetchDraft(tx)
+}
+
+/** The daemon's states in which a harness starts. */
+const RUNS: readonly string[] = ['ready', 'outdated']
+
+const running = (harnesses: readonly HarnessView[]): string =>
+  harnesses
+    .filter((harness) => RUNS.includes(harness.state))
+    .map((harness) => harness.id)
+    .toSorted()
+    .join('\n')
+
+/**
+ * The daemon's harnesses changed (one added from the agents panel, one found or gone): the view
+ * takes the list, and when the harnesses that run are others, the new chat's options are asked
+ * again. Before the first agent there are none to ask for, and the draft would keep that refusal.
+ */
+export function harnessesChanged(tx: Tx, harnesses: readonly HarnessView[]): void {
+  const before = running(tx.state.view.connection.harnesses)
+  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
+  if (running(harnesses) !== before) fetchDraft(tx)
 }
 
 /** A page drafts in `cwd`: the options are asked again when that is another folder. */

@@ -29,6 +29,7 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { folderName } from '../lib/paths.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
+import { canStartChat, NoAgent } from './no-agent.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
@@ -140,6 +141,13 @@ interface BodyProps {
 
 function Body(props: BodyProps) {
   if (props.state.connection.phase === 'starting') return <Starting />
+  if (props.allowed && !canStartChat(props.state.connection.harnesses)) {
+    return (
+      <div className="lx-draft-body lx-draft-agents">
+        <NoAgent state={props.state} />
+      </div>
+    )
+  }
   return (
     <div className="lx-draft-body">
       {props.allowed ? (

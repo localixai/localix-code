@@ -19,6 +19,7 @@ import { harnessId, PREP_STATES } from '@localix-code/contracts'
 
 import { harnessViews } from './daemon.ts'
 import type { CallError } from './link.ts'
+import { harnessesChanged } from './draft.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -159,7 +160,7 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
   const answer = obj(result)
   if (action === 'add' || action === 'remove') {
     const harnesses = harnessViews(list(answer, 'harnesses'))
-    emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
+    harnessesChanged(tx, harnesses)
   }
   const notes = (Array.isArray(answer?.['notes']) ? answer['notes'] : []).filter(
     (note): note is string => typeof note === 'string',

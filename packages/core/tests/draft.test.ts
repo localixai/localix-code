@@ -180,3 +180,36 @@ describe('the folder a new chat drafts in', () => {
     expect(driver.count('session/options')).toBe(asked)
   })
 })
+
+/** `harnesses/changed` with one harness per state given. */
+const harnesses = (...states: string[]) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/harnesses/changed',
+  params: {
+    changed: [],
+    harnesses: states.map((state, at) => ({ id: `agent-${at}`, name: `Agent ${at}`, state })),
+  },
+})
+
+// A machine with no agent: the daemon refuses the new chat's options. Adding one from the agents
+// panel, or one appearing on its own, must bring the options (and with them the model and the
+// harness a first prompt starts in) without a reload; before, the draft kept the refusal's empty
+// options and a first prompt went nowhere.
+describe('the new chat’s options when an agent comes', () => {
+  test('asked again when the first agent that runs appears', () => {
+    const driver = drafted()
+    driver.fail('session/options', -32602, 'Invalid params', 'no harness can run on this machine')
+    const before = driver.count('session/options')
+    driver.line(harnesses('ready'))
+    expect(driver.count('session/options')).toBe(before + 1)
+  })
+
+  test('not asked again when the agents that run stay the same', () => {
+    const driver = drafted()
+    driver.line(harnesses('ready'))
+    driver.answer('session/options', optionsFor('agent-0', 'agent-0/fast', []))
+    const before = driver.count('session/options')
+    driver.line(harnesses('ready', 'missing'))
+    expect(driver.count('session/options')).toBe(before)
+  })
+})

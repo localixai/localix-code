@@ -9,6 +9,7 @@ import { harnessId, TURN_STATES } from '@localix-code/contracts'
 
 import { harnessViews, deniedOf } from './daemon.ts'
 import { closeLocal } from './open.ts'
+import { harnessesChanged } from './draft.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log, meta, setConn } from './tx.ts'
 import type { Obj } from './wire.ts'
@@ -129,7 +130,7 @@ export function onSince(tx: Tx, result: unknown): void {
 
 export function onHarnesses(tx: Tx, params: unknown): void {
   const harnesses = harnessViews(list(obj(params), 'harnesses'))
-  emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
+  harnessesChanged(tx, harnesses)
 }
 
 export function onAccess(tx: Tx, params: unknown): void {
