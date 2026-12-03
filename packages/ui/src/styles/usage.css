@@ -40,6 +40,16 @@
   font-size: 10px;
 }
 
+/* Under an agent's windows: the plan its account says, and whose account it is. */
+.lx-quota-account {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* One window: a faint card with an inset ring, title and share, a bar, what remains. */
 .lx-quota-card {
   display: flex;

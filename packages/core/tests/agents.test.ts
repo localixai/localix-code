@@ -12,6 +12,7 @@ import { Driver, must, plain } from './support/driver.ts'
 
 const OTHER = must(harnessId('other-agent'))
 const CLAUDE = must(harnessId('claude-acp'))
+const CODEX = must(harnessId('codex-acp'))
 
 const AVAILABLE = {
   agents: [
@@ -171,5 +172,66 @@ describe('signing in and the daemon steps', () => {
     expect(driver.view.agents.preparing.map((each) => each.error)).toEqual([
       'its digest did not match',
     ])
+  })
+})
+
+describe('the accounts harnesses say they use', () => {
+  test('the account a harness says it uses is kept: its plan, email and organization', () => {
+    const driver = catalogued()
+    driver.answer('auth/status', {
+      state: 'authenticated',
+      accounts: [
+        { label: 'Claude Max', active: true, email: 'a@example.com', organization: 'Example' },
+        { label: 'Old key', active: false },
+        { email: 'no label' },
+      ],
+    })
+    expect(driver.view.agents.signedIn[CODEX]).toBe('authenticated')
+    expect(driver.view.agents.accounts[CODEX]).toEqual([
+      {
+        label: 'Claude Max',
+        active: true,
+        email: 'a@example.com',
+        organization: 'Example',
+        name: null,
+      },
+      { label: 'Old key', active: false, email: null, organization: null, name: null },
+    ])
+  })
+
+  test('signed out, a harness has no account left', () => {
+    const driver = new Driver().ready()
+    driver.line({
+      jsonrpc: '2.0',
+      method: 'auth/status_update',
+      params: {
+        state: 'authenticated',
+        accounts: [{ label: 'ChatGPT Plus' }],
+        _meta: { 'ai.localix/harness': { id: 'codex-acp' } },
+      },
+    })
+    expect(driver.view.agents.accounts[CODEX]?.[0]?.label).toBe('ChatGPT Plus')
+    driver.line({
+      jsonrpc: '2.0',
+      method: 'auth/status_update',
+      params: { state: 'unauthenticated', _meta: { 'ai.localix/harness': { id: 'codex-acp' } } },
+    })
+    expect(driver.view.agents.accounts[CODEX]).toEqual([])
+  })
+
+  test('the panel and the usage asked again ask every harness that runs for its account', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'agents.catalog' })
+    const asked = () =>
+      driver
+        .sent()
+        .filter((message) => message.method === 'auth/status')
+        .map((message) => JSON.stringify(message.params))
+    expect(asked()).toEqual([
+      JSON.stringify({ _meta: { 'ai.localix/harness': { id: 'claude-acp' } } }),
+      JSON.stringify({ _meta: { 'ai.localix/harness': { id: 'codex-acp' } } }),
+    ])
+    driver.intent({ type: 'usage.refresh' })
+    expect(asked()).toHaveLength(4)
   })
 })

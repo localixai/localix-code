@@ -101,6 +101,19 @@ export type AgentAction = (typeof AGENT_ACTIONS)[number]
 /** Whether a harness is signed in, by ACP's `auth/status` (an agent may say other words). */
 export type SignInState = 'authenticated' | 'unauthenticated' | 'not_required' | 'unknown'
 
+/**
+ * An account a harness says it uses (ACP's `auth/status`): what it is called (its plan, as
+ * "Claude Max"), whose it is and in which organization. For display only, never a credential.
+ */
+export interface AccountView {
+  readonly label: string
+  /** Whether the harness uses it now; several may be, one per provider. */
+  readonly active: boolean
+  readonly email: string | null
+  readonly name: string | null
+  readonly organization: string | null
+}
+
 /** The agents panel: the registry's list, what is being done and what came of it. */
 export interface AgentsView {
   readonly catalog: CatalogPhase
@@ -115,6 +128,8 @@ export interface AgentsView {
   readonly failed: { readonly id: HarnessId; readonly message: string } | null
   /** Each harness's sign-in as it last said it; a harness not here was not asked. */
   readonly signedIn: Readonly<Record<HarnessId, SignInState>>
+  /** The accounts each harness last said it uses; none once it is signed out. */
+  readonly accounts: Readonly<Record<HarnessId, readonly AccountView[]>>
 }
 
 export interface ConnectionView {

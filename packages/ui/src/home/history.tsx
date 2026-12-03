@@ -60,12 +60,25 @@ export function useShowAgents(): (() => void) | null {
   return useContext(HistoryContext)?.showAgents ?? null
 }
 
-/** Every harness's plan usage, or the one quiet line of an empty place. */
+/**
+ * Every harness's plan usage, or the one quiet line of an empty place. Opening it asks localixd
+ * to read the figures again and each harness which account it uses.
+ */
 function Usage({ state }: { readonly state: ViewState }) {
+  const host = useHost()
+  useEffect(() => {
+    host.post({ type: 'usage.refresh' })
+  }, [host])
   if (state.limits.length === 0) {
     return <p className="lx-quiet lx-panel-empty">No agent reports plan usage.</p>
   }
-  return <PlanUsageBlock limits={state.limits} harnesses={state.connection.harnesses} />
+  return (
+    <PlanUsageBlock
+      limits={state.limits}
+      harnesses={state.connection.harnesses}
+      accounts={state.agents.accounts}
+    />
+  )
 }
 
 interface PanelProps {

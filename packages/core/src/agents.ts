@@ -7,6 +7,7 @@
  * opaque data: nothing branches on one (S21).
  */
 import type {
+  AccountView,
   AgentAction,
   AgentsView,
   HarnessId,
@@ -92,13 +93,26 @@ function stepOf(entry: Obj): PrepStep[] {
   ]
 }
 
-/** Opens the panel: the registry's list, and each harness that signs in asked whether it is. */
-export function onCatalog(tx: Tx): void {
+/** The daemon's states in which a harness starts: `ready`, and `outdated`, which still runs. */
+const RUNS: readonly string[] = ['ready', 'outdated']
+
+/**
+ * Each harness that runs asked whether it is signed in and with which account (`auth/status`).
+ * Every one is asked, not only those that sign in from the chat: an agent signed in by its own
+ * CLI still says its plan and email. One that has no such call answers with an error, kept quiet.
+ */
+export function askAccounts(tx: Tx): void {
+  if (denied(tx, LOGIN)) return
   for (const harness of tx.state.view.connection.harnesses) {
-    if (harness.signIn.length > 0 && !denied(tx, LOGIN)) {
+    if (RUNS.includes(harness.state)) {
       call(tx, 'auth/status', about(harness.id), { kind: 'signedIn', id: harness.id })
     }
   }
+}
+
+/** Opens the panel: the registry's list, and each harness asked for its sign-in. */
+export function onCatalog(tx: Tx): void {
+  askAccounts(tx)
   if (denied(tx, MANAGE)) {
     return put(tx, { catalog: 'failed', catalogError: 'This device may not add agents.' })
   }
@@ -181,13 +195,34 @@ export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error:
   put(tx, { busy: null, failed: { id, message: error.message } })
 }
 
-function signed(tx: Tx, id: HarnessId, state: string | null): void {
-  const said = SIGNED[state ?? ''] ?? 'unknown'
-  put(tx, { signedIn: { ...agents(tx).signedIn, [id]: said } })
+/** One account as the harness said it; none without a label, which is all a person reads. */
+function accountOf(entry: unknown): AccountView[] {
+  const said = obj(entry)
+  const label = str(said, 'label')
+  if (!label) return []
+  return [
+    {
+      label,
+      active: bool(said, 'active') ?? false,
+      email: str(said, 'email'),
+      name: str(said, 'name'),
+      organization: str(said, 'organization'),
+    },
+  ]
+}
+
+/** A harness's `auth/status` answer or update: its state, and its accounts while signed in. */
+function signed(tx: Tx, id: HarnessId, status: Obj | null): void {
+  const said = SIGNED[str(status, 'state') ?? ''] ?? 'unknown'
+  const accounts = said === 'authenticated' ? list(status, 'accounts').flatMap(accountOf) : []
+  put(tx, {
+    signedIn: { ...agents(tx).signedIn, [id]: said },
+    accounts: { ...agents(tx).accounts, [id]: accounts },
+  })
 }
 
 export function onSignedIn(tx: Tx, id: HarnessId, result: unknown): void {
-  signed(tx, id, str(obj(result), 'state'))
+  signed(tx, id, obj(result))
 }
 
 /** What a harness said of its sign-in unasked, named by the daemon. */
@@ -195,7 +230,7 @@ export function onSignInChanged(tx: Tx, params: unknown): void {
   const said = obj(params)
   const id = harnessId(str(child(child(said, '_meta'), 'ai.localix/harness'), 'id') ?? '')
   if (!id) return log(tx, 'debug', 'a sign-in update for no harness')
-  signed(tx, id, str(said, 'state'))
+  signed(tx, id, said)
 }
 
 export function onPreparing(tx: Tx, params: unknown): void {

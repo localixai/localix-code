@@ -28,5 +28,6 @@ export const EMPTY_STATE: ViewState = {
     notes: [],
     failed: null,
     signedIn: {},
+    accounts: {},
   },
 }

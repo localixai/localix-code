@@ -60,6 +60,7 @@ describe('intent router', () => {
       { type: 'model.favorite' as const, value: 'opus', on: true },
       { type: 'problems.fix' as const },
       { type: 'changes.review' as const },
+      { type: 'folder.open' as const },
     ]
     for (const intent of samples) routeIntent(handlers, view, intent)
     expect(host).toEqual([...HOST_HANDLED])

@@ -5,6 +5,7 @@
  * as the prompt's answer counts them (ACP `Usage`) and their sum over the turns seen here.
  * Harnesses are opaque data: nothing branches on one (S21).
  */
+import { askAccounts } from './agents.ts'
 import type {
   HarnessId,
   PlanUsage,
@@ -143,8 +144,12 @@ export function worstWindow(state: CoreState): ShownWindow | null {
   return { harness: plan.harness, state: plan.state, label, percent, resetsAt }
 }
 
-/** The person asked for usage read again now: the answer is a whole list, as `usage/list`'s. */
+/**
+ * The person asked for usage read again now: the answer is a whole list, as `usage/list`'s, and
+ * each harness says again which account and plan it uses.
+ */
 export function onUsageRefresh(tx: Tx): void {
+  askAccounts(tx)
   if (tx.state.view.connection.denied.includes('usage.read')) return
   call(tx, '_ai.localix/usage/refresh', {}, { kind: 'usage' })
 }

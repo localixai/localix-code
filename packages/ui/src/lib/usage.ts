@@ -144,12 +144,27 @@ export function turnMetrics(tokens: TokenUsage): string {
 export const reports = (usage: PlanUsage): boolean =>
   REPORTS[usage.state] && usage.windows.length > 0
 
+/** Names in one phrase: `Codex`, `Codex and Gemini CLI`, `Codex, Gemini CLI and OpenCode`. */
+function listed(names: readonly string[]): string {
+  const last = names.at(-1) ?? ''
+  return names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`
+}
+
+/** Whether a harness's plan is read but it has said no window yet (localixd fresh, no reply since). */
+export const unsaid = (usage: PlanUsage): boolean =>
+  REPORTS[usage.state] && usage.windows.length === 0
+
+/** Those not heard from yet, in one line: `Claude Code shows its plan usage after its next reply`. */
+export function unsaidText(names: readonly string[]): string {
+  if (names.length === 0) return ''
+  const one = names.length === 1
+  return `${listed(names)} ${one ? 'shows its' : 'show their'} plan usage after ${one ? 'its' : 'their'} next reply`
+}
+
 /** Those that report none, in one line: `Codex, Gemini CLI and OpenCode don't report plan usage`. */
 export function silentText(names: readonly string[]): string {
   if (names.length === 0) return ''
-  const last = names.at(-1) ?? ''
-  const list = names.length === 1 ? last : `${names.slice(0, -1).join(', ')} and ${last}`
-  return `${list} ${names.length === 1 ? "doesn't" : "don't"} report plan usage`
+  return `${listed(names)} ${names.length === 1 ? "doesn't" : "don't"} report plan usage`
 }
 
 /** The fullest window of a harness; null when it reports none. */

@@ -150,6 +150,7 @@ export function appIntents(deps: AppIntentDeps): HostIntents {
     daemon: nothing,
     'model.favorite': nothing,
     'problems.fix': nothing,
+    'folder.open': nothing,
     'changes.review': () => {
       const sources = deps.window.sources()
       if (sources.changes === 0) return

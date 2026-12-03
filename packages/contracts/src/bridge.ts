@@ -139,6 +139,7 @@ export const INTENTS = [
   'model.favorite',
   'problems.fix',
   'changes.review',
+  'folder.open',
   'draft.option',
   'draft.folder',
   'daemon',
@@ -303,6 +304,8 @@ export type Intent =
   | { readonly type: 'problems.fix' }
   /** Add the workspace's changes to the message with "Review these changes." (host). */
   | { readonly type: 'changes.review' }
+  /** Open a folder in this window: a new chat needs one to start in (host). */
+  | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */
   | { readonly type: 'model.favorite'; readonly value: string; readonly on: boolean }
   /**

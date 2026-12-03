@@ -59,7 +59,14 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
   const locked = agents.busy !== null
   const signed = agents.signedIn[harness.id] ?? 'unknown'
   const ways = harness.signIn.filter((way) => ASKS_ITSELF[way.kind])
-  const said = [QUIET_STATES.has(harness.state) ? null : harness.state, SIGNED_WORDS[signed]]
+  const accounts = agents.accounts[harness.id] ?? []
+  const account = accounts.find((each) => each.active) ?? accounts[0]
+  // Signed in with a known account, its plan and email say more than "Signed in".
+  const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
+  const said = [
+    QUIET_STATES.has(harness.state) ? null : harness.state,
+    sign ?? SIGNED_WORDS[signed],
+  ]
     .filter(Boolean)
     .join(' · ')
   return (

@@ -90,6 +90,7 @@ const INTENTS: Intents = {
   'model.favorite': hosts,
   'problems.fix': hosts,
   'changes.review': hosts,
+  'folder.open': hosts,
   'draft.option': (tx, _view, intent) => onDraftOption(tx, intent),
   'draft.folder': (tx, _view, intent) => onDraftFolder(tx, intent),
   daemon: (tx, view, intent) => (intent.action === 'retry' ? onRetry(tx) : hosts(tx, view, intent)),

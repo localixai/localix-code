@@ -97,3 +97,18 @@
   font-size: var(--lx-text-md);
   font-weight: 500;
 }
+
+/* A new chat with no folder open: what is needed, and the button that opens one. */
+.lx-no-folder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.lx-no-folder > .lx-quiet {
+  margin: 0;
+}

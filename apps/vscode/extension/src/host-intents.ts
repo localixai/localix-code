@@ -162,6 +162,10 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
     'model.favorite': (_view, intent) => deps.favorite(intent.value, intent.on),
     // Removed from the contracts next; nothing uses it.
     daemon: (_view, intent) => actions[intent.action](),
+    'folder.open': () =>
+      void Promise.resolve(vscode.commands.executeCommand('vscode.openFolder')).catch(
+        logFailure(log, 'folder.open'),
+      ),
     'problems.fix': (view) => {
       insert(view)(fixProblemsParts())
       hub.postFromHost(view, { type: 'focus' })

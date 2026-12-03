@@ -39,6 +39,7 @@ export const HOST_HANDLED = [
   'model.favorite',
   'problems.fix',
   'changes.review',
+  'folder.open',
 ] as const
 type HostHandled = (typeof HOST_HANDLED)[number]
 

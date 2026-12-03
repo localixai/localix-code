@@ -177,6 +177,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   'problems.fix': fields({ type: literal('problems.fix') }),
   'changes.review': fields({ type: literal('changes.review') }),
+  'folder.open': fields({ type: literal('folder.open') }),
   'model.favorite': fields({ type: literal('model.favorite'), value: string, on: boolean }),
   'draft.option': fields({
     type: literal('draft.option'),

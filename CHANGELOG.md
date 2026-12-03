@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A chain of tool calls unfolds its steps where it stands in the chat, and a second press folds
+  them away; the Activity panel that opened over the chat is gone.
+- "Starting the chat…" stands over the composer in its column, its text where the composer's
+  starts, instead of at the chat's left edge in a wide window.
+- A new chat in a window with no folder says to open one and opens it from its button, instead of
+  a composer with no model or mode: a chat starts in a folder.
 - On a machine with no agent that runs, a new chat offers the agents to add from the ACP registry
   in its place, instead of a refusal after the first prompt. Once an agent is added, the new chat
   takes its models without a reload.

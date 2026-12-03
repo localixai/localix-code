@@ -52,6 +52,7 @@ function agentsStory(now: number, agents: Partial<AgentsView>): Story {
         catalog: 'ready',
         available: REGISTRY,
         signedIn: { [must(harnessId('claude'))]: 'unauthenticated' },
+        accounts: {},
         ...agents,
       },
     },
