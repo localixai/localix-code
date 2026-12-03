@@ -26,6 +26,7 @@ import type { DraftSlot } from './toolbar.tsx'
 import { ChipRow } from './chip-row.tsx'
 import { ComposerField } from './composer-field.tsx'
 import { useComposerHandle } from './composer-handle.tsx'
+import { attachedAlready } from './draft-parts.ts'
 import { ImplicitChip, RefChip } from './ref-chip.tsx'
 import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
@@ -57,14 +58,18 @@ interface ChipsProps {
   readonly post: (intent: Intent) => void
 }
 
-/** The row of chips: the implicit editor first, then what was attached; none when empty. */
+/**
+ * The row of chips: the implicit editor first, then what was attached; none when empty. The
+ * editor's chip steps aside when the same lines are attached already, so one thing is one chip.
+ */
 function Chips({ implicit, parts, detach, post }: ChipsProps) {
-  if (implicit.ref === null && parts.length === 0) return null
+  const editor = attachedAlready(implicit.ref, parts) ? null : implicit.ref
+  if (editor === null && parts.length === 0) return null
   return (
     <ChipRow>
-      {implicit.ref ? (
+      {editor ? (
         <ImplicitChip
-          target={implicit.ref}
+          target={editor}
           included={implicit.included}
           toggle={implicit.toggle}
           post={post}

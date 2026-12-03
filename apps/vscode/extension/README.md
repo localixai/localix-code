@@ -72,6 +72,9 @@ editor, the terminal and other clients share the same sessions.
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
   the terminal, the Source Control title and the Problems view. The light bulb offers
   **Fix with Localix** on problems and **Ask Localix about This** on a selection.
+- Ask from where the code is: the editor's **Localix Code** menu on a selection explains,
+  reviews or writes tests for it, and a failed test's message in the Test Explorer offers
+  **Fix with Localix**. Each puts the lines and what to do into the chat, ready to send.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
   or the terminal (typed, not run).
 - Attach files and images (up to 5 MB each).
@@ -83,22 +86,25 @@ editor, the terminal and other clients share the same sessions.
 
 ## Commands
 
-| Command                              | What it does                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------------- |
-| Localix: New Chat                    | Opens the chat on a new session                                              |
-| Localix: Open Chat in Editor         | Opens a chat in an editor tab                                                |
-| Localix: Add Selection to Chat       | Puts the selected lines into the composer                                    |
-| Localix: Add File to Chat            | Puts the file or folder into the composer                                    |
-| Localix: Add Terminal Output to Chat | Puts the terminal's last command and its output into the composer            |
-| Localix: Add Changes to Chat         | Puts a repository's changes (and staged changes) into the composer           |
-| Localix: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
-| Localix: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
-| Localix: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
-| Localix: Restart Daemon              | Restarts the daemon every window shares; asks first while chats are running  |
-| Localix: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
-| Localix: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
-| Localix: Open Daemon Settings        | The settings below                                                           |
-| Localix: Buy Us a Coffee             | Opens the lab's tip page; also the cup, last icon of the chat's title bar    |
+| Command                                   | What it does                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| Localix Code: New Chat                    | Opens the chat on a new session                                              |
+| Localix Code: Open Chat in Editor         | Opens a chat in an editor tab                                                |
+| Localix Code: Add Selection to Chat       | Puts the selected lines into the composer                                    |
+| Localix Code: Explain                     | The selection and "explain this code" into the composer                      |
+| Localix Code: Review                      | The selection and "review this code" into the composer                       |
+| Localix Code: Write Tests                 | The selection and "write tests for this code" into the composer              |
+| Localix Code: Add File to Chat            | Puts the file or folder into the composer                                    |
+| Localix Code: Add Terminal Output to Chat | Puts the terminal's last command and its output into the composer            |
+| Localix Code: Add Changes to Chat         | Puts a repository's changes (and staged changes) into the composer           |
+| Localix Code: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
+| Localix Code: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
+| Localix Code: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
+| Localix Code: Restart Daemon              | Restarts the daemon every window shares; asks first while chats are running  |
+| Localix Code: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
+| Localix Code: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
+| Localix Code: Open Daemon Settings        | The settings below                                                           |
+| Localix Code: Buy Us a Coffee             | Opens the lab's tip page; also the cup, last icon of the chat's title bar    |
 
 ## Settings
 

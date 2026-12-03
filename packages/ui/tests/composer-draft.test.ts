@@ -6,7 +6,14 @@ import { expect, test } from 'bun:test'
 
 import type { ContextRef, DraftPart, Suggestion } from '@localix-code/contracts'
 
-import { addParts, draftParts, dropLast, insertParts, refKey } from '../src/composer/draft-parts.ts'
+import {
+  addParts,
+  attachedAlready,
+  draftParts,
+  dropLast,
+  insertParts,
+  refKey,
+} from '../src/composer/draft-parts.ts'
 import { byGroup } from '../src/composer/use-mentions.ts'
 
 const ref = (r: ContextRef): DraftPart => ({ kind: 'ref', ref: r })
@@ -81,4 +88,21 @@ test('the @ rows keep the host order of groups, each group together, each ref on
   expect(
     shown([row('/a', 'editors'), row('/c', 'context'), row('/r', 'files'), row('/b', 'editors')]),
   ).toEqual(['editors:/a', 'editors:/b', 'context:/c', 'files:/r'])
+})
+
+test('the editor chip steps aside when the same lines are attached already', () => {
+  const lines = { start: 14, end: 22 }
+  const editor: ContextRef = { kind: 'selection', path: '/shop/src/cart.ts', lines }
+  const same: DraftPart = {
+    kind: 'ref',
+    ref: { kind: 'selection', path: '/shop/src/cart.ts', lines },
+  }
+  const other: DraftPart = {
+    kind: 'ref',
+    ref: { kind: 'selection', path: '/shop/src/cart.ts', lines: { start: 1, end: 3 } },
+  }
+  expect(attachedAlready(editor, [same])).toBe(true)
+  expect(attachedAlready(editor, [other])).toBe(false)
+  expect(attachedAlready(editor, [{ kind: 'text', text: 'x' }])).toBe(false)
+  expect(attachedAlready(null, [same])).toBe(false)
 })

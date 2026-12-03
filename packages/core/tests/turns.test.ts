@@ -91,6 +91,17 @@ describe('opening', () => {
       driver.of('log').some((effect) => 'text' in effect && effect.text.includes('-32002')),
     ).toBe(true)
   })
+
+  test('a chat its agent cannot open again says so in plain words', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'session.open', id: SID })
+    driver.fail('session/resume', -32601, 'session/resume is not offered')
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last).toMatchObject({ kind: 'notice', level: 'error' })
+    const said = last && 'text' in last ? last.text : ''
+    expect(said).toContain('cannot open this chat again')
+    expect(said).not.toContain('not offered')
+  })
 })
 
 describe('a turn', () => {
@@ -228,7 +239,7 @@ describe('a failed reply', () => {
     const last = driver.view.open[SID]?.items.at(-1)
     expect(last).toMatchObject({ kind: 'notice', level: 'error', retry: null })
     expect(last && 'text' in last ? last.text : '').toBe(
-      'The agent cannot open this chat again: it restarted and does not reopen chats. Start a new chat to go on.',
+      'The agent cannot open this chat again: it does not reopen chats after it restarts. Start a new chat to go on.',
     )
   })
 

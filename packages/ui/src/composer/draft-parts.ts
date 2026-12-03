@@ -72,6 +72,13 @@ export function insertParts(draft: Draft, parts: readonly DraftPart[]): Draft {
   return { text, parts: addParts(draft.parts, parts) }
 }
 
+/** Whether the editor's chip names what an attached chip already does: then only that one shows. */
+export function attachedAlready(implicit: ContextRef | null, parts: readonly DraftPart[]): boolean {
+  if (implicit === null) return false
+  const key = refKey(implicit)
+  return parts.some((part) => 'ref' in part && refKey(part.ref) === key)
+}
+
 /** The draft without its last chip (Backspace at the start of the field). */
 export function dropLast(draft: Draft): Draft {
   return draft.parts.length === 0 ? draft : { ...draft, parts: draft.parts.slice(0, -1) }

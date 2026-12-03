@@ -5,6 +5,13 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+### Added
+
+- The editor's context menu has a Localix Code submenu on a selection: Explain, Review and Write
+  Tests put the lines and what to do into the chat, ready to send.
+- A failed test's message in the Test Explorer offers "Fix with Localix": the test's lines, its
+  message (cut at 4,000 characters) and what to do go into the chat.
+
 ### Fixed
 
 - The message field no longer sits on a grey fill: it stands on the panel with a thin edge, a little
@@ -15,7 +22,9 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
   quarter less in all over forty answers).
 - A chat whose agent restarted and cannot open it again says so and to start a new chat, instead
   of "Not offered: session/resume is not offered" on every message sent, each with a Retry that
-  could only fail again.
+  could only fail again, and on the chat VS Code opens again at its start.
+- Pointing at the same lines twice shows one chip: the editor's chip steps aside when those lines
+  are attached already.
 - A message is sent, and a new chat started, in an editor that loads the page without the
   browser's `crypto.randomUUID` (a page that is not a secure context): the prompt's key is made
   from random bytes there.

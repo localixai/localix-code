@@ -8,7 +8,7 @@ import type { ReplayFrom } from '@localix-ai/localixd-sdk'
 import type { Item, SessionId, SessionRow, SessionView } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
-import { refused } from './errors.ts'
+import { refused, refusedOpen } from './errors.ts'
 import { foldInto } from './fold.ts'
 import { commandsOf, optionsOf } from './options.ts'
 import { harnessOf } from './session-meta.ts'
@@ -104,7 +104,7 @@ export function onResumed(tx: Tx, id: SessionId, result: unknown): void {
 
 export function onResumeFailed(tx: Tx, id: SessionId, error: CallError): void {
   meta(tx, id, { open: 'live', history: 'complete' })
-  refused(tx, 'The session could not be opened', id, error)
+  refusedOpen(tx, id, error)
 }
 
 export function requestOlder(tx: Tx, id: SessionId): void {

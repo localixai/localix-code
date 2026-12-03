@@ -167,6 +167,26 @@
         "category": "Localix Code"
       },
       {
+        "command": "localix.explainSelection",
+        "title": "Explain",
+        "category": "Localix Code"
+      },
+      {
+        "command": "localix.reviewSelection",
+        "title": "Review",
+        "category": "Localix Code"
+      },
+      {
+        "command": "localix.testSelection",
+        "title": "Write Tests",
+        "category": "Localix Code"
+      },
+      {
+        "command": "localix.fixTestFailure",
+        "title": "Fix with Localix",
+        "category": "Localix Code"
+      },
+      {
         "command": "localix.fixProblems",
         "title": "Fix Problems",
         "category": "Localix Code"
@@ -318,9 +338,14 @@
           "group": "localix@1"
         },
         {
+          "submenu": "localix.editor",
+          "when": "editorTextFocus && editorHasSelection && resourceScheme == file",
+          "group": "localix@2"
+        },
+        {
           "command": "localix.addFile",
           "when": "editorTextFocus && !editorHasSelection && resourceScheme == file",
-          "group": "localix@2"
+          "group": "localix@3"
         }
       ],
       "editor/title/context": [
@@ -440,6 +465,22 @@
         {
           "command": "localix.deleteChat",
           "when": "localix.chat.route == session && localix.canDelete"
+        },
+        {
+          "command": "localix.explainSelection",
+          "when": "editorHasSelection && resourceScheme == file"
+        },
+        {
+          "command": "localix.reviewSelection",
+          "when": "editorHasSelection && resourceScheme == file"
+        },
+        {
+          "command": "localix.testSelection",
+          "when": "editorHasSelection && resourceScheme == file"
+        },
+        {
+          "command": "localix.fixTestFailure",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -535,8 +576,34 @@
           "when": "activeWebviewPanelId == 'localix.panel'",
           "group": "navigation@3"
         }
+      ],
+      "localix.editor": [
+        {
+          "command": "localix.explainSelection",
+          "group": "1_ask@1"
+        },
+        {
+          "command": "localix.reviewSelection",
+          "group": "1_ask@2"
+        },
+        {
+          "command": "localix.testSelection",
+          "group": "1_ask@3"
+        }
+      ],
+      "testing/message/context": [
+        {
+          "command": "localix.fixTestFailure",
+          "group": "localix@1"
+        }
       ]
     },
+    "submenus": [
+      {
+        "id": "localix.editor",
+        "label": "Localix Code"
+      }
+    ],
     "keybindings": [
       {
         "command": "localix.focus",

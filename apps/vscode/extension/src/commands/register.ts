@@ -1,7 +1,7 @@
 /**
  * The `Localix:` commands: a new chat, a chat in an editor tab, context into the composer (the
  * selection, files and folders, a terminal's last command, a repository's changes, the
- * problems, and the light bulb's fix and ask), focus, the daemon's restart, logs and settings,
+ * problems, the light bulb's fix and ask, and the editor's and the Test Explorer's requests), focus, the daemon's restart, logs and settings,
  * and the lab's tip page, the last icon of the chat's title bar. Each only asks the `Chat`; every context command inserts chips through `insert`.
  */
 import type { DraftPart } from '@localix-code/contracts'
@@ -13,6 +13,7 @@ import type { Chat } from '../chat.ts'
 import type { Log } from '@localix-code/runtime'
 import { ASK_COMMAND, askParts, FIX_COMMAND, fixParts } from './code-actions.ts'
 import { actionArgs, scmRoot, terminalName } from './command-args.ts'
+import { editorRequestCommands } from './editor-requests.ts'
 import { changeRefs, fixProblemsParts, reviewChangesParts } from './request-parts.ts'
 import { selectionLines } from './selection.ts'
 import { webviewMenuCommands } from './webview-menus.ts'
@@ -109,6 +110,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.newChat', () => chat.reveal({ kind: 'home' }).then(() => chat.focus())),
     run('localix.openChatInEditor', () => chat.openInEditor({ kind: 'home' })),
     ...contextCommands(deps),
+    ...editorRequestCommands(chat),
     ...webviewMenuCommands(chat, deps.log),
     run('localix.focus', () => chat.focus()),
     run('localix.restartDaemon', () => chat.restart()),
