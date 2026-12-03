@@ -14,7 +14,7 @@ const NETWORK = new Set(['fetch', 'pull', 'push'])
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
 
 // What the sync button does: pull what is behind first, else push what is ahead, else fetch.
-export function syncing(state: State): { op: Op; name: string } {
+function syncing(state: State): { op: Op; name: string } {
   if (state.behind) return { op: { op: 'pull' }, name: `Pull ${plural(state.behind, 'Commit')}` }
   if (state.ahead) return { op: { op: 'push' }, name: `Push ${plural(state.ahead, 'Commit')}` }
   return { op: { op: 'fetch' }, name: 'Fetch' }

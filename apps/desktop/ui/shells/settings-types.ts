@@ -17,7 +17,7 @@ export interface SettingsFrame {
 }
 
 /** An agent localixd can run here, as it says it. */
-export interface DaemonAgent {
+interface DaemonAgent {
   id: string
   name: string
   says: string

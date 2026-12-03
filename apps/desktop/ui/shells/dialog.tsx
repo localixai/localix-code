@@ -7,10 +7,10 @@ import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 
 /** A line of what is new: a group's heading, a point under it, or a sentence. */
-export type Note = { head: string } | { item: string } | { text: string }
+type Note = { head: string } | { item: string } | { text: string }
 
 /** One thing the dialog needs typed (`kind::Field`). */
-export interface Field {
+interface Field {
   name: string
   label: string
   hint: string

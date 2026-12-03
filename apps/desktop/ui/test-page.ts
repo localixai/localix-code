@@ -4,7 +4,7 @@
 import { Window as HappyWindow } from 'happy-dom'
 
 /** What a page posts to the window, as its native channel takes it. */
-export interface Ipc {
+interface Ipc {
   postMessage(text: string): void
 }
 

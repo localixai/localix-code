@@ -29,7 +29,7 @@ export interface Card {
 }
 
 /** A coding agent installed that a card can be run by. */
-export interface Agent {
+interface Agent {
   id: string
   name: string
 }

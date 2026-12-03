@@ -6,7 +6,7 @@ import { Glyph, type GlyphName } from './git-glyphs'
 import { nth } from '../shared/nth'
 
 export type SectionId = 'staged' | 'changes' | 'untracked'
-export const TITLES: Record<SectionId, string> = { staged: 'Staged', changes: 'Changes', untracked: 'Untracked' }
+const TITLES: Record<SectionId, string> = { staged: 'Staged', changes: 'Changes', untracked: 'Untracked' }
 // The icon buttons a block offers in its section: the action each posts, its name and glyph.
 const ACTS: Record<SectionId, [string, string, GlyphName][]> = {
   changes: [['stage', 'Stage Change', 'plus'], ['revert', 'Revert Change', 'discard']],
@@ -56,7 +56,7 @@ const SIGN = { ' ': '', '-': '−', '+': '+' } as const
 const KIND = { ' ': 'dl', '-': 'dl dl-del', '+': 'dl dl-add' } as const
 
 // Inline: both numbers, the sign, the code. The chat's Activity draws a call's patch with it too.
-export const inline = (line: Line, at: number, all: Read) =>
+const inline = (line: Line, at: number, all: Read) =>
   <div className={KIND[line.kind]} key={at}>
     <span className="dn">{line.old || ''}</span><span className="dn">{line.new || ''}</span>
     <span className="dg" aria-hidden="true">{SIGN[line.kind]}</span>{code(line.text, all.marks[at])}

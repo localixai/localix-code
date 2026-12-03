@@ -93,7 +93,7 @@ export class GitHub {
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'localix-vscode',
+      'User-Agent': 'localix.code',
       ...(signed === null ? {} : { Authorization: `Bearer ${signed.token}` }),
     }
     const response = await fetch(`${API}${path}`, { headers, signal })

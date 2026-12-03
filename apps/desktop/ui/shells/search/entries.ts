@@ -4,13 +4,13 @@
 //! and the one strip message that opens it; none is a copy of an owner's list.
 import { contains, match, type Range } from './match'
 
-export interface Tab {
+interface Tab {
   key: string; kind: string; title: string; name?: string; work?: string; agent?: string
   picture?: string; group: string; of?: string; waits?: string
 }
-export interface Place { key: string; name: string; folder: string; marked?: boolean }
-export interface Command { id: string; title: string; group: string; does: string }
-export interface Agent { id: string; name: string }
+interface Place { key: string; name: string; folder: string; marked?: boolean }
+interface Command { id: string; title: string; group: string; does: string }
+interface Agent { id: string; name: string }
 
 export interface Told {
   tabs: Tab[]; shown: string | null; project: string; places: Place[]

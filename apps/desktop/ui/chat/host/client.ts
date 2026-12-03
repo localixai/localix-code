@@ -50,7 +50,7 @@ const consoleLog: Log = {
 }
 
 /** The tab's folder as the core's workspace: the one folder new chats start in. */
-export const workspaceOf = (folder: string, changes = 0): WorkspaceView => ({
+const workspaceOf = (folder: string, changes = 0): WorkspaceView => ({
   folders: folder ? [{ name: folder.split('/').filter(Boolean).at(-1) ?? folder, path: folder }] : [],
   problems: { errors: 0, warnings: 0 },
   changes,
@@ -176,4 +176,4 @@ export function createClient(deps: ClientDeps) {
   }
 }
 
-export type Client = ReturnType<typeof createClient>
+type Client = ReturnType<typeof createClient>

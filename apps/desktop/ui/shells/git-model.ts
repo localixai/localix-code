@@ -5,7 +5,7 @@ export type Entry = {
   path: string; from: string | null; status: Status; picture: string | null
   added: number | null; removed: number | null
 }
-export type Group = 'conflicts' | 'staged' | 'changes'
+type Group = 'conflicts' | 'staged' | 'changes'
 export type Failure = { title: string; line: string; output: string; hint?: string | null }
 export type State = {
   seq: number; repo: 'ok' | 'none' | 'no-git'
@@ -33,7 +33,7 @@ export const LETTERS: Record<Status, { word: string; colour: string }> = {
   '!': { word: 'Conflict', colour: 'red' },
 }
 
-export const GROUPS: { id: Group; title: string }[] = [
+const GROUPS: { id: Group; title: string }[] = [
   { id: 'conflicts', title: 'Merge Changes' },
   { id: 'staged', title: 'Staged Changes' },
   { id: 'changes', title: 'Changes' },
@@ -53,7 +53,7 @@ type Folder = { name: string; path: string; folders: Map<string, Folder>; files:
 const folderOf = (name: string, path: string): Folder => ({ name, path, folders: new Map(), files: [], count: 0 })
 const byName = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true })
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-export const dirname = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+const dirname = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
 function arrange(entries: Entry[]) {
   const root = folderOf('', '')

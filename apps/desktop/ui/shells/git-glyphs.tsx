@@ -2,7 +2,7 @@
 import React from 'react'
 
 // Each a single path, so crossing lines never paint twice (docs/ui.md, Glyphs).
-export const PATHS = {
+const PATHS = {
   down: 'm4.5 6.5 3.5 3.5 3.5-3.5',
   branch: 'M5 3v10M5 10.5c0-2.5 6-1.5 6-4M11 3.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z',
   pull: 'M8 3v9M4.5 8.5 8 12l3.5-3.5',

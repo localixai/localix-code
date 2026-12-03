@@ -8,7 +8,7 @@ import { nth } from '../shared/nth'
 const changes = (count: number) => `${count} ${count === 1 ? 'Change' : 'Changes'}`
 
 // What a repository's menu row says under its name: its branch, and what changed in it.
-export const repoDetail = (repo: Repo) =>
+const repoDetail = (repo: Repo) =>
   `${repo.branch ?? 'Detached'}${repo.changes ? ` · ${changes(repo.changes)}` : ''}`
 
 export function RepoPicker({ repos, at, pick, off }: {

@@ -6,25 +6,20 @@
       "project": ["scripts/*.ts"]
     },
     "packages/*": {
-      "entry": ["src/index.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"]
     },
     "apps/vscode/extension": {
-      "entry": ["src/extension.ts"],
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
     "apps/vscode/page": {
-      "entry": ["src/main.tsx", "src/dev/main.tsx"],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["react", "react-dom"]
+    },
+    "apps/desktop/ui": {
+      "entry": ["scripts.ts", "chat/entry.tsx", "board/entry.tsx", "shells/*-entry.{ts,tsx}"],
+      "project": ["**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@localix-ai/flowdown", "@tailwindcss/cli", "tailwindcss"]
     }
   },
-  "ignoreDependencies": [
-    "@swc/core",
-    "oxlint-tsgolint",
-    "@vscode/codicons",
-    "@types/react",
-    "@types/react-dom"
-  ],
-  "ignoreWorkspaces": ["apps/desktop/ui"]
+  "ignoreDependencies": ["@swc/core", "@types/react", "@types/react-dom"]
 }

@@ -16,6 +16,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Changed
 
+- It names itself `localix.code`, its id, to localixd and in the requests it makes to
+  dl.localix.ai and GitHub (it was `localix-vscode`, the old repository's name).
 - Its source moved into the Localix Code repository
   ([localixai/localix-code](https://github.com/localixai/localix-code), `apps/vscode/` and
   `packages/`): one product, one repository. Its issues and releases are there now, its releases

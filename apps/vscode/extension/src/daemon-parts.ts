@@ -42,7 +42,7 @@ export function daemonParts(
   feed: (event: HostEvent) => void,
   log: SafeLog,
 ): DaemonParts {
-  const client = { name: 'localix-vscode', version: clientVersion(context) }
+  const client = { name: 'localix.code', version: clientVersion(context) }
   const link = new DaemonLink({ feed, log, client })
   const installer = new DaemonInstaller({
     log,

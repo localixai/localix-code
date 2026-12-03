@@ -3,7 +3,7 @@ import { nth } from '../shared/nth'
 
 // A line of the comparison: kept (' '), removed ('-') or added ('+'), with its number on each side
 // it is on (0 on the side it is not), and whether the file ends after it with no newline.
-export type Kind = ' ' | '-' | '+'
+type Kind = ' ' | '-' | '+'
 export type Line = { kind: Kind; old: number; new: number; text: string; noEol?: boolean }
 
 // A run of changed lines, as `git apply --unidiff-zero` takes it: a side with no lines starts at
@@ -110,7 +110,7 @@ export type Part =
   | { type: 'fold'; from: number; to: number; key: number }
   | { type: 'gap' }
 
-export const CONTEXT = 3, LONG = 8
+const CONTEXT = 3, LONG = 8
 
 export function fold(lines: Line[], gaps: Set<number>, open: ReadonlySet<number>): Part[] {
   const parts: Part[] = []

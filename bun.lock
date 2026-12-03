@@ -28,12 +28,12 @@
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
         "@localix-code/ui": "workspace:*",
-        "@localix-code/view": "workspace:*",
         "motion": "14.14.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
       },
       "devDependencies": {
+        "@localix-code/view": "workspace:*",
         "@tailwindcss/cli": "4.3.5",
         "@types/bun": "1.4.5",
         "@types/react": "19.3.3",

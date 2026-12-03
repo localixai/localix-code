@@ -13,7 +13,7 @@ const UNSTAGE: Action = { ask: 'unstage', name: 'Unstage Changes', glyph: 'minus
 const DISCARD: Action = { ask: 'discard', name: 'Discard Changes', glyph: 'discard' }
 
 // The icon buttons a row offers when pointed at or picked, in their order at the trailing edge.
-export function actions(row: Row): Action[] {
+function actions(row: Row): Action[] {
   if (row.kind === 'group') {
     if (row.group === 'staged') return [{ ...UNSTAGE, name: 'Unstage All' }]
     if (row.group === 'changes') return [{ ...DISCARD, name: 'Discard All' }, { ...STAGE, name: 'Stage All' }]
@@ -24,8 +24,8 @@ export function actions(row: Row): Action[] {
 }
 
 // What Space does on a row (stage or unstage), and what ⌫ does (discard, in Changes alone).
-export const spaced = (row: Row): Ask | null => actions(row).find((one) => one.ask === 'stage' || one.ask === 'unstage')?.ask ?? null
-export const erased = (row: Row): Ask | null => actions(row).some((one) => one.ask === 'discard') ? 'discard' : null
+const spaced = (row: Row): Ask | null => actions(row).find((one) => one.ask === 'stage' || one.ask === 'unstage')?.ask ?? null
+const erased = (row: Row): Ask | null => actions(row).some((one) => one.ask === 'discard') ? 'discard' : null
 
 const rowId = (at: number) => `git-row-${at}`
 

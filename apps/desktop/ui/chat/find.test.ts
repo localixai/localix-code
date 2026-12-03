@@ -48,8 +48,8 @@ test('Next and Previous walk the matches round, and the one shown is brought int
 })
 
 test('a match may run across the parts of one line: bold, code, a link', () => {
-  const { root } = chat('<p>Run <code>bun test</code> from <b>scripts</b>/ui</p>')
-  expect(words(matchesIn(root, 'run bun test from scripts/ui'))).toEqual(['Run bun test from scripts/ui'])
+  const { root } = chat('<p>Run <code>bun test</code> from <b>apps</b>/desktop</p>')
+  expect(words(matchesIn(root, 'run bun test from apps/desktop'))).toEqual(['Run bun test from apps/desktop'])
 })
 
 test('what a person does not read is not searched: the field typed in, what is hidden', () => {
