@@ -44,7 +44,6 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Changed
 
-
 - The chat's controls are framed as the composer is, with no grey fill: attachments, the
   agent chooser, the new chat card, the history search, a question's own answer field, its
   counter and choice numbers, key hints, keycaps and the head of the changes card.

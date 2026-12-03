@@ -15,8 +15,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 base64 = "0.23.1"
 log = "0.4"
-tao = "0.37"
-wry = "0.57"
+tao = "0.38"
+wry = "0.58"
 # Already in the tree through tao and wry: an address is checked as the system will read it.
 url = "2.5.9"
 # The few unix calls std has no wrapper for: the PTY, signals, locks.
@@ -31,7 +31,7 @@ sha2 = "0.11.1"
 ghostty-vt-sys = "=0.9.0"
 # What the desk keeps across restarts: the change feed, the boards, the Event Center's journal. Built
 # in, so the binary needs no SQLite of the system.
-rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 percent-encoding = "2"
 # Already in the tree through serde_json: the marks of a held frame are looked for in every read
 # of a program's output, by a search that takes many bytes at a time (src/terminal/core/frames.rs).
@@ -56,9 +56,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # A page's place in the window's GTK box, and the WebView's own snapshot for a screenshot; the
 # terminal's view, its text laid out by Pango and drawn into Cairo (libraries GTK links already).
 [target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.18"
-pangocairo = "0.18"
-webkit2gtk = "2.0"
+gtk = "0.19"
+pangocairo = "0.22"
+webkit2gtk = "3"
 
 # Test builds only: a server with no window, whose lock and socket are in `LLXCODE_TEST_DIR`,
 # and the harness that runs one. Only the self dev-dependency below turns it on, so no
