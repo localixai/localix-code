@@ -11,6 +11,13 @@ It works in VS Code 1.96 and later and in editors built on it.
 
 ![The chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices](https://raw.githubusercontent.com/localixai/localix-code/main/assets/vscode-chat-dark.png)
 
+## Install
+
+Until it is in the marketplaces, take `code-<version>.vsix` from the newest `vscode-v` release
+on [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true) and
+install it: **Extensions: Install from VSIX…** in the command palette, or
+`code --install-extension code-0.3.0.vsix` (`cursor` or `windsurf` for those editors).
+
 ## What you need
 
 `localixd`, the local daemon, on the same machine (macOS or Linux). On first run, when none is

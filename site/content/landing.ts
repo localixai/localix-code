@@ -55,7 +55,7 @@ const CARDS: Card[] = [
   {
     tag: 'VS Code',
     title: 'The same chat in your editor',
-    text: 'Localix Code is also an extension for VS Code, Cursor and Windsurf: the same chat, the same agents and the same sessions, over the same local daemon, beside your code. It installs that daemon on its first run and keeps it up to date, and it does not need the app.',
+    text: 'Localix Code is also an extension for VS Code, Cursor and Windsurf: the same chat, the same agents and the same sessions, over the same local daemon, beside your code. The agent reads what your editor knows (problems, definitions, references), a selection or a failed test goes to the chat in one click, and the sparkle in Source Control writes the commit message in your team’s style. It installs the daemon on its first run and does not need the app.',
     links: [{ href: `${GITHUB}#localix-code-for-vs-code`, label: 'The extension' }],
     media: shot('vscode'),
   },

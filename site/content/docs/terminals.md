@@ -8,7 +8,7 @@ A terminal's screen is kept by a terminal core in the app, with its history, as 
 
 Drag to select, double-click a word, triple-click a line; the wheel and the trackpad scroll the history. A right click offers Copy, Paste, Select All and Clear. A program that takes the mouse (an editor, tmux with `mouse on`) gets it. An input method (Japanese, Chinese, Korean, a dead key's accent) composes at the cursor, and the program gets only what you commit. While a program reads a password, macOS's secure input keeps other apps from reading your keys.
 
-While ⌘ is held, an http or https address in the output, or a link a program gave (OSC 8), is underlined under the pointer; ⌘-click opens it in a tab.
+While ⌘ is held, an http or https address in the output, or a link a program gave (OSC 8), is underlined under the pointer; ⌘-click asks where to open it, in a tab beside the terminal or in your browser, unless Settings → Terminal → Open links chose one place for every link. A link in a chat's answer opens the same way.
 
 A program can copy to the pasteboard (OSC 52, as tmux and vim over ssh do), only from the terminal you are typing in and up to 1 MiB of text. No program can read the pasteboard.
 

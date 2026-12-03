@@ -83,6 +83,8 @@ page in a frame, so a window with many sessions open stays light.
 - **Keep typing while it works.** Return queues the message; a queued one can be edited, removed
   or sent at once.
 - **The project's chats** are under the clock, newest first.
+- **A web link in an answer** asks where to open, in a tab beside the chat or in your browser, as
+  a terminal's link does, unless Settings → Terminal → Open links chose one place.
 - **⌘F finds in the conversation**: the window's find row above the chat, "3 of 12", every
   match lit, Return and ⇧Return to walk them; the count follows an answer as it streams in.
 
@@ -421,6 +423,15 @@ It does not need the app. On its first run it installs `localixd` if it is missi
 build from dl.localix.ai, its signature checked) and keeps it updated; the chat opens in the
 Secondary Side Bar, and as many more as you like in editor tabs. Its id is `localix.code`.
 
+In the editor it also:
+
+- gives the agent what the editor knows of the code: the problems, definitions, references,
+  hover text and symbols of its language servers, through a local MCP server;
+- puts a selection or a failed test into the chat from where you are: the editor's Localix Code
+  menu (Explain, Review, Write Tests) and Fix with Localix in the Test Explorer;
+- writes the commit message from the staged changes, in the repository's style or your team's
+  rules, from the sparkle in the Source Control title.
+
 <p align="center">
   <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's promo-code edit, and on the right the Localix Code chat in the Secondary Side Bar, where the agent searched, read the files, edited two and ran the tests">
 </p>
@@ -429,15 +440,17 @@ Secondary Side Bar, and as many more as you like in editor tabs. Its id is `loca
   <img src="assets/vscode-chat-dark.png" width="860" alt="The chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices.">
 </p>
 
-It is not in the editors' marketplaces yet. Until it is, build its `.vsix` from this repository
-(Bun 1.4+) and install it:
+It is not in the editors' marketplaces yet. Each of its releases is tagged `vscode-v<version>`
+and carries its `.vsix`: take `code-<version>.vsix` from the newest one on the
+[releases page](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true) and
+install it (`cursor` or `windsurf` in place of `code` for those editors):
 
 ```sh
-bun install && bun run package
-code --install-extension apps/vscode/extension/code-*.vsix
+code --install-extension code-0.3.0.vsix
 ```
 
-Its releases will be tagged `vscode-v<version>`, each with its `.vsix`. Its source is
+Or build it from this repository (Bun 1.4+): `bun install && bun run package`, then install
+`apps/vscode/extension/code-*.vsix` the same way. Its source is
 `apps/vscode/` and `packages/` here; what it does, its commands, settings and privacy are in
 [apps/vscode/extension/README.md](apps/vscode/extension/README.md), and how it is built in
 [docs/typescript.md](docs/typescript.md).
