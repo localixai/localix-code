@@ -46,11 +46,18 @@
   --lx-field-fg: var(--vscode-input-foreground, var(--lx-fg));
   --lx-field-border: var(--vscode-input-border, var(--lx-line));
   --lx-field-placeholder: var(--vscode-input-placeholderForeground, var(--lx-fg-faint));
-  /* The composer is a field unless its host draws it otherwise (the app: no fill). */
-  --lx-composer-bg: var(--lx-field-bg);
-  --lx-composer-border: var(--lx-field-border);
-  --lx-composer-border-hover: var(--lx-composer-border);
-  --lx-composer-border-focus: var(--lx-focus);
+  /* The composer stands on its panel with no fill: its edge is the field's, darker when pointed
+     at and more when typed in. A high contrast theme draws both edges itself. */
+  --lx-composer-bg: transparent;
+  --lx-composer-border: var(--vscode-contrastBorder, var(--lx-field-border));
+  --lx-composer-border-hover: var(
+    --vscode-contrastBorder,
+    color-mix(in srgb, var(--lx-fg) 23%, transparent)
+  );
+  --lx-composer-border-focus: var(
+    --vscode-contrastActiveBorder,
+    color-mix(in srgb, var(--lx-fg) 36%, transparent)
+  );
 
   /* Floating panels: menus, pickers, popovers. */
   --lx-popover-bg: var(--vscode-editorWidget-background, #161615);

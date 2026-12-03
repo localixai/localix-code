@@ -7,6 +7,9 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ### Fixed
 
+- The message field no longer sits on a grey fill: it stands on the panel with a thin edge, a little
+  brighter when pointed at and more when typed in, as in the app. A high contrast theme still draws
+  its own edges.
 - A long chat streams as fast at its fortieth answer as at its first: a streamed word no longer
   makes every row of the conversation be checked again (the work a word costs stays flat, a
   quarter less in all over forty answers).

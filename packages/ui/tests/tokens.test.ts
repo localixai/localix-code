@@ -40,14 +40,25 @@ test('the tokens file maps colours to the theme', () => {
   expect(bare).toEqual([])
 })
 
-test("the composer has tokens of its own, the field's by default", () => {
-  // A host may draw its composer unlike its other fields (the app's has no fill, as the window's
-  // own composer had); where it sets nothing, the composer is the field it always was.
+test('the composer stands on its panel with no fill, its edge darkening as it is used', () => {
+  // A grey field over the chat stood out more than anything in it: the composer is the panel's
+  // ground, its edge the field's, a little darker when pointed at and more when typed in. A high
+  // contrast theme draws both edges itself.
+  // The formatter wraps a long value, so the sheet is read with its whitespace folded.
   const tokens = readFileSync(join(SRC, TOKENS), 'utf8')
-  expect(tokens).toContain('--lx-composer-bg: var(--lx-field-bg);')
-  expect(tokens).toContain('--lx-composer-border: var(--lx-field-border);')
-  expect(tokens).toContain('--lx-composer-border-hover: var(--lx-composer-border);')
-  expect(tokens).toContain('--lx-composer-border-focus: var(--lx-focus);')
+    .replace(/\(\s+/g, '(')
+    .replace(/,\s+/g, ', ')
+    .replace(/\s+\)/g, ')')
+  expect(tokens).toContain('--lx-composer-bg: transparent;')
+  expect(tokens).toContain(
+    '--lx-composer-border: var(--vscode-contrastBorder, var(--lx-field-border));',
+  )
+  expect(tokens).toContain(
+    '--lx-composer-border-hover: var(--vscode-contrastBorder, color-mix(in srgb, var(--lx-fg) 23%, transparent));',
+  )
+  expect(tokens).toContain(
+    '--lx-composer-border-focus: var(--vscode-contrastActiveBorder, color-mix(in srgb, var(--lx-fg) 36%, transparent));',
+  )
   const composer = readFileSync(join(SRC, 'styles', 'composer.css'), 'utf8')
   const frame = composer.slice(
     composer.indexOf('.lx-composer {'),
