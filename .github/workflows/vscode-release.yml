@@ -1,11 +1,13 @@
 # A `vscode-v*` tag releases Localix Code for VS Code: the gate is the tag on main and the
-# workspace's CI passing on the last commit up to it that changed the workspace (`bun run check`
-# ran there; it is not run twice), then the `.vsix` built from it, with a build provenance
-# attestation (`gh attestation verify FILE -R localixai/localix-code`), attached to a GitHub
-# release with the extension's CHANGELOG section as its notes. The `.vsix` is one for every
-# platform: the extension has no native code, and it installs localixd for the platform itself. The app's own `v*` tags are release.yml's. Publishing to the editors' marketplaces is
-# a later step. Actions are pinned by commit; only this job may write, and only releases
-# (LS-SEC-6).
+# workspace's CI passing on the last commit up to it that changed the workspace (`bun run check` ran
+# there; it is not run twice), then the `.vsix` built from it, with a build provenance attestation
+# (`gh attestation verify FILE -R localixai/localix-code`), attached to a GitHub release with the
+# extension's CHANGELOG section as its notes. The `.vsix` is one for every platform: the extension
+# has no native code, and it installs localixd for the platform itself. The app's own `v*` tags are
+# release.yml's. Publishing to the editors' marketplaces is a later step. The release is never
+# marked Latest: install.sh and the app's updater read the app's files from releases/latest, which
+# must stay the app's own `v*` release. Actions are pinned by commit; only this job may write, and
+# only releases (LS-SEC-6).
 name: vscode-release
 on:
   push:
@@ -71,4 +73,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" apps/vscode/extension/*.vsix \
-            --title "Localix Code for VS Code ${GITHUB_REF_NAME#vscode-v}" --notes-file notes.md
+            --title "Localix Code for VS Code ${GITHUB_REF_NAME#vscode-v}" --notes-file notes.md \
+            --latest=false
