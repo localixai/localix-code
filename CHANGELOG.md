@@ -10,6 +10,7 @@
   control is framed, not filled, its edge darkening when pointed at, and only the act asked about
   keeps the accent. The dialog's mark is an outlined circle, its buttons' words stay on one line,
   and the search's highlight follows the pointer at once, scrolling the list only for the keys.
+  The highlight sits on its row when the search opens; it stood 4 pt above it.
 - The repository is laid out by app: the app (the crate, its pages' sources, the Claude Code
   plugin, packaging and its scripts) is in `apps/desktop`, beside the VS Code extension in
   `apps/vscode` and the TypeScript they share in `packages/`. A build from source is

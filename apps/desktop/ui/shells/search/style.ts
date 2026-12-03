@@ -48,7 +48,10 @@ export const searchStyle = `
 .sx-body{overflow:hidden}
 .sx-list{max-height:min(420px,calc(100vh - 120px));overflow-y:auto;scrollbar-width:thin}
 .sx-head-row{padding:6px 8px 2px;color:var(--ink-2);font-size:11px;line-height:14px;font-weight:600}
-.sx-rows>[role=group]:first-of-type .sx-head-row{padding-top:2px}
+/* The first section's heading, counted among the sections alone: the pick is a sibling before
+   them, and a rule that counted it would move every row by the heading's difference the moment
+   the pick is drawn, after the pick had measured where its row was. */
+.sx-rows>[role=group]:nth-child(1 of [role=group]) .sx-head-row{padding-top:2px}
 .sx-row{position:relative;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-2);color:var(--fg);font-size:13px;line-height:16px;cursor:default}
 .sx-rows{position:relative}
 .sx-pick{position:absolute;top:0;left:0;right:0;border-radius:var(--r-2);background:var(--acc-sel);pointer-events:none}
