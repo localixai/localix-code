@@ -13,7 +13,7 @@
 	<key>CFBundleIconFile</key>
 	<string>localix-code</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.rsaryev.localix-code</string>
+	<string>ai.localix.code</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundlePackageType</key>
@@ -32,7 +32,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 rsaryev. MIT License.</string>
+	<string>© 2026 the Localix Code authors. MIT License.</string>
 	<!-- What macOS says when a page in a tab asks for these: without them it would refuse, or end
 	     the app. -->
 	<key>NSCameraUsageDescription</key>

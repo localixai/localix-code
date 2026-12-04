@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The app's bundle identifier is `ai.localix.code` (a build of this tree: `ai.localix.code.dev`).
+  macOS takes it for a new app: it asks again for the folders and devices it was allowed, and
+  the pages' sign-ins and storage start empty. The disk image opens as "Localix Code", and the
+  Homebrew cask, which no tap carried, is gone.
 - A chat whose agent asks a question before it says the turn has started (a permission, a
   form) counts the turn's time from that question. It counted from the end of the last turn,
   so a turn begun after a pause read "Working 54m" from its first second.

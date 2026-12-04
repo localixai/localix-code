@@ -375,7 +375,6 @@ normal tests in CI.
   entitlements in `apps/desktop/packaging/macos`);
   `apps/desktop/scripts/dmg.sh` makes the release files from it, the disk image and the zip (notarized with
   `--notarize`, as the release workflow does). The app is for Apple Silicon only.
-  `apps/desktop/packaging/homebrew/localix-code.rb` is the cask a tap takes, filled in per release.
 - **`kind.rs`** is the port of a kind of tab that draws itself: a page of its own in a panel,
   painted by frames, acted on by `window` calls and by what the person does in its page. A kind
   says all the window and the desk need of it in one description (`About`: its name, the letter

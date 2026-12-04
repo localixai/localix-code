@@ -25,7 +25,7 @@ mkdir -p "$out"
 mkdir -p "$stage/Contents/MacOS" "$stage/Contents/Resources"
 sed "s/@VERSION@/$version/g" apps/desktop/packaging/macos/Info.plist > "$stage/Contents/Info.plist"
 if [ "${LOCALIX_CODE_SIGN:--}" = - ]; then
-  plutil -replace CFBundleIdentifier -string io.github.rsaryev.localix-code.dev "$stage/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string ai.localix.code.dev "$stage/Contents/Info.plist"
 fi
 plutil -lint "$stage/Contents/Info.plist" >/dev/null
 cp "$binary" "$stage/Contents/MacOS/localix-code"

@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: [self-hosted, linux, x64, llxterm]
+    runs-on: [self-hosted, linux, x64, localix-code]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,7 +41,7 @@ jobs:
       - run: cargo test --locked
 
   msrv:
-    runs-on: [self-hosted, linux, x64, llxterm]
+    runs-on: [self-hosted, linux, x64, localix-code]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,7 +59,7 @@ jobs:
   # What is the same on every system and needs no Rust build: the scripts, the dependency tree's
   # advisories and licences, and the TypeScript of the WebViews and the editor.
   web:
-    runs-on: [self-hosted, linux, x64, llxterm]
+    runs-on: [self-hosted, linux, x64, localix-code]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
