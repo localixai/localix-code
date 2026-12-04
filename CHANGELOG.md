@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.8.0
+
+- Usage shows Claude Code's and Codex's plan windows out of the box, kept across restarts
+  (localixd 0.4.0).
 - The app's chat draws each file with its kind's picture again (a Markdown file, a TypeScript one,
   `package.json`), the same the side's tree draws; since the shared chat it showed a plain outline.
 - The agents panel and Usage show each agent's account as it says it (ACP `auth/status`): its plan

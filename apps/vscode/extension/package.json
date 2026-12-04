@@ -1,7 +1,7 @@
 {
   "name": "code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
   "categories": [
     "AI",
@@ -30,7 +30,7 @@
     "package": "bun run --cwd ../../.. build && vsce package --no-dependencies"
   },
   "devDependencies": {
-    "@localix-ai/localixd-sdk": "0.3.0",
+    "@localix-ai/localixd-sdk": "0.4.0",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/runtime": "workspace:*",

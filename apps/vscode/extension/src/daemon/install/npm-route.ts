@@ -13,7 +13,7 @@ import { runLiteral } from './spawn-literal.ts'
 
 const NPM_TIMEOUT_MS = 180_000
 /** The version npx runs when the latest cannot be learned (dl.localix.ai unreachable). */
-const NPX_FALLBACK_VERSION = '0.3.0'
+const NPX_FALLBACK_VERSION = '0.4.0'
 
 export type NpmResult = { readonly ok: true } | { readonly ok: false; readonly reason: string }
 

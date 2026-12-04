@@ -23,7 +23,7 @@
       "name": "llxcode-ui",
       "dependencies": {
         "@localix-ai/flowdown": "0.10.0",
-        "@localix-ai/localixd-sdk": "0.3.0",
+        "@localix-ai/localixd-sdk": "0.4.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
@@ -45,9 +45,9 @@
     },
     "apps/vscode/extension": {
       "name": "code",
-      "version": "0.3.0",
+      "version": "0.5.0",
       "devDependencies": {
-        "@localix-ai/localixd-sdk": "0.3.0",
+        "@localix-ai/localixd-sdk": "0.4.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
@@ -81,7 +81,7 @@
       "name": "@localix-code/core",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.3.0",
+        "@localix-ai/localixd-sdk": "0.4.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/patch": "workspace:*",
         "@localix-code/view": "workspace:*",
@@ -95,7 +95,7 @@
       "name": "@localix-code/runtime",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.3.0",
+        "@localix-ai/localixd-sdk": "0.4.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
       },
@@ -221,7 +221,7 @@
 
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
-    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.3.0", "", {}, "sha512-0vO//oCb9m6QCODCuiAzz8C82IcorGbPq7Em6o3UDfRMpqpuaf3SNbTMtHHnWvAA/KR43A2yBlQKNLq2JQymLA=="],
+    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.4.0", "", {}, "sha512-K5ZcUNOzWdTmryIiDVBYD1TLnjQyWoDnCE4tKQdtl55aOreg46+l5ackAHTlER9UJhDbThVEg0aAK8tJjF5ekQ=="],
 
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 

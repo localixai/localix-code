@@ -5,6 +5,20 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
+- Usage shows Claude Code's and Codex's plan windows out of the box, kept across restarts
+  (localixd 0.4.0, which a new install takes), and each agent's plan and account beside its name;
+  the agents panel shows them too. Usage names an agent that has not said its windows yet instead
+  of drawing nothing, and opening it asks for fresh figures.
+- A chain of tool calls unfolds its steps where it stands in the chat; the Activity panel that
+  opened over it is gone.
+- A new chat in a window with no folder says to open one and opens it from its button, instead of
+  a composer with no model or mode.
+- "Starting the chat…" stands over the composer in its column.
+- On a machine with no agent that runs, a new chat offers the agents to add; an agent that must
+  sign in first says so with Sign In; a missing localixd is said in one line with Install.
+
 ## [0.4.0] - 2026-12-03
 
 - Every empty or waiting place in the chat stands in the middle: "Loading earlier messages" in a
