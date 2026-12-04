@@ -28,6 +28,8 @@ async function askWindow(server) {
 const write = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
 const update = (sessionId, change) => write({ method: 'session/update', params: { sessionId, update: change } })
 const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+/** How long a new session takes to start. */
+const STARTING_MS = 4000
 
 /** The session's options, as every answer that carries them gives them. */
 function options(session) {
@@ -168,7 +170,13 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     return
   }
   const result = answer(message.method, message.params)
-  if (result === undefined) write({ id: message.id, error: { code: -32601, message: `${message.method} is not offered` } })
-  else if (result === null) write({ id: message.id, error: { code: -32002, message: 'no such session' } })
-  else write({ id: message.id, result })
+  const reply = () => {
+    if (result === undefined) write({ id: message.id, error: { code: -32601, message: `${message.method} is not offered` } })
+    else if (result === null) write({ id: message.id, error: { code: -32002, message: 'no such session' } })
+    else write({ id: message.id, result })
+  }
+  // A session starts after a moment, as a real agent's does: the run pictures a new chat while
+  // it starts.
+  if (message.method === 'session/new') setTimeout(reply, STARTING_MS)
+  else reply()
 })

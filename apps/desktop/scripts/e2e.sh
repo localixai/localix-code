@@ -477,6 +477,10 @@ scenes() {
   has "a file opens beside the chat" "$said" "f"
   press 40 'shift down, command'
   ask "Add a promo code: SAVE10 takes 10% off the goods. Test it."
+  # Until its agent's session has started, the new chat says so in one quiet line in its middle.
+  has "a new chat says it is starting" \
+    "$(agent-desktop find --app "Localix Code" --name "Starting the chat" 2>/dev/null || true)" "Starting the chat"
+  shot starting
   for _ in $(seq 30); do grep -q 'SAVE10' "$demo/src/cart.test.ts" 2>/dev/null && break; sleep 0.5; done
   sleep 3
   has "the chat's agent edits the file" "$(cat "$demo/src/cart.ts")" "CODES"
@@ -534,6 +538,20 @@ scenes() {
     "$(agent-desktop find --app "Localix Code" --role dialog --name "Usage" 2>/dev/null || true)" '"Usage"'
   tell_app -e "set frontmost to true" >/dev/null 2>&1 || true
   screencapture -x -R "$x,$y,$width,$height" "$out/usage-card-$theme.png" 2>/dev/null || true
+  # A chat opened again from the history stands at its end: its last turn in sight, nothing to
+  # jump to.
+  press_named "New Chat" || true
+  sleep 1
+  press_named "Chat History" || true
+  sleep 1
+  has "the history lists the chat" "$(offered)" "Untitled chat"
+  shot history
+  point_click "Untitled chat" || true
+  sleep 2
+  has "a chat opened again shows its last turn" \
+    "$(agent-desktop find --app "Localix Code" --name "Review all" --state offscreen=false 2>/dev/null || true)" '"Review all'
+  has "a chat opened again stands at its end" "jumps $(offered | grep -c 'Jump to latest' || true)" "jumps 0"
+  shot reopened
   if command -v agent-desktop >/dev/null; then
     # One count of the files uncommitted, as the picture shows them: the chip's and the status
     # bar's.
