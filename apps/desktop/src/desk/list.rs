@@ -1,62 +1,60 @@
 //! What is open: an owner's tabs, a line each, with what the window says of each and where it
-//! lies (`list`); the session a chat's agent works in and the tabs it opened (`state`, the
-//! agent's first look); and the window and every owner's tabs (`app/status`).
+//! lies; for a chat's agent, the session its chat is in and the tabs it opened, under a version
+//! (`list`); and the window and every owner's tabs (`app/status`).
 
 use std::fmt::Write as _;
 
-use super::Desk;
 use super::actions::{Kind, parse};
+use super::listed::Entry;
+use super::{Call, Desk};
 
 impl Desk {
-    /// The owner's tabs, one per line.
-    pub(super) fn list(&self, owner: &str) -> String {
+    /// What is open, as `call`'s caller reads it. The person's API reads the owner's tabs, a
+    /// line each. A chat's agent reads the panes of its chat's session (the chat marked
+    /// `this chat`, its own `yours`), then its tabs elsewhere, under a version: given that
+    /// version back as `since`, it reads only what changed (`listed.rs`).
+    pub(super) fn list(&self, call: &Call, since: Option<u64>) -> String {
         self.prune_pages();
-        let keys = crate::lock(&self.registry).tabs_of(owner);
-        if keys.is_empty() {
-            return "No tabs open.".into();
-        }
         let window = self.window_listing();
-        let lines: Vec<String> = (keys.iter())
-            .filter_map(|key| self.line(key, &window))
-            .collect();
-        lines.join("\n")
+        let Some(from) = call.from else {
+            let keys = crate::lock(&self.registry).tabs_of(call.owner);
+            let lines: Vec<String> = (keys.iter())
+                .filter_map(|key| self.line(key, &window))
+                .collect();
+            return match lines.is_empty() {
+                true => "No tabs open.".into(),
+                false => lines.join("\n"),
+            };
+        };
+        let entries = self.entries(call.owner, from, &window);
+        let empty = "Nothing is open for you yet: `open` puts a page, a terminal or a file \
+                     beside this chat.";
+        crate::lock(&self.listings).answer(from, entries, since, empty)
     }
 
-    /// What an agent working from pane `from` (a chat) sees of the window, a line a pane: the
-    /// panes of the session `from` is in, it marked `this chat`, each one of `owner`'s marked
-    /// `yours`; then `owner`'s tabs elsewhere. Short text, read by a model on every turn.
-    pub fn state(&self, owner: &str, from: &str) -> String {
-        self.prune_pages();
-        let window = self.window_listing();
+    /// The panes of the session `from` is in, marked, then `owner`'s tabs elsewhere.
+    fn entries(&self, owner: &str, from: &str, window: &[crate::WindowTab]) -> Vec<Entry> {
         let session = self.panes_beside(from);
         let registry = crate::lock(&self.registry);
         let mine = registry.tabs_of(owner);
-        let marked = |key: &str| {
-            let mark = match () {
-                () if key == from => " [this chat]",
-                () if registry.owner_named(key).as_deref() == Some(owner) => " [yours]",
-                () => "",
-            };
-            self.line(key, &window)
-                .map(|line| line.replacen(':', &format!("{mark}:"), 1))
+        let mark = |key: &str| match () {
+            () if key == from => " [this chat]",
+            () if registry.owner_named(key).as_deref() == Some(owner) => " [yours]",
+            () => "",
         };
-        let here: Vec<String> = session.iter().filter_map(|key| marked(key)).collect();
-        let elsewhere: Vec<String> = (mine.iter())
+        let entry = |section, key: &String, mark: &str| {
+            let line = self.line(key, window)?;
+            Some(Entry {
+                section,
+                key: key.clone(),
+                line: line.replacen(':', &format!("{mark}:"), 1),
+            })
+        };
+        let here = (session.iter()).filter_map(|key| entry("This session:", key, mark(key)));
+        let elsewhere = (mine.iter())
             .filter(|key| !session.contains(key))
-            .filter_map(|key| self.line(key, &window))
-            .collect();
-        drop(registry);
-        let sections = [("This session:", here), ("Yours elsewhere:", elsewhere)];
-        let said: Vec<String> = (sections.into_iter())
-            .filter(|(_, lines)| !lines.is_empty())
-            .map(|(title, lines)| format!("{title}\n{}", lines.join("\n")))
-            .collect();
-        match said.is_empty() {
-            true => "Nothing is open for you yet: `window` opens a page, a terminal or a file \
-                     beside this chat."
-                .into(),
-            false => said.join("\n"),
-        }
+            .filter_map(|key| entry("Yours elsewhere:", key, ""));
+        here.chain(elsewhere).collect()
     }
 
     /// The keys of the panes in the tab pane `key` is in, in the tab's order; only `key` when

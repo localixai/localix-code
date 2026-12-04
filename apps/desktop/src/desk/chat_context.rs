@@ -138,6 +138,7 @@ impl Desk {
     /// Chat `key` is told nothing more: its tab closed. Its project's Git is let go of.
     pub(super) fn forget_chat(&self, key: &str) {
         self.agent_gone(key);
+        crate::lock(&self.listings).forget(key);
         let gone = crate::lock(&self.chats.0).remove(key);
         // Let go of past the lock: the last holder of a project's Git ends its worker.
         drop(gone);

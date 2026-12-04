@@ -122,7 +122,7 @@ pub fn guide(topic: Option<&str>, kinds: &[&'static About]) -> Result<String, St
 
 /// The tool's description with the kinds of tab the app listed.
 pub fn description() -> String {
-    described(&crate::kind::abouts())
+    described(&crate::kind::tooled())
 }
 
 /// The tool's description: the overview up to its first example, then a line a topic (`kinds`

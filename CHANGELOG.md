@@ -6,11 +6,14 @@
   form) counts the turn's time from that question. It counted from the end of the last turn,
   so a turn begun after a pause read "Working 54m" from its first second.
 - The agent in the app's chat controls the window: every chat session is given the window's
-  tools as an MCP server of the app's, on 127.0.0.1, with a token of that chat's own, taken back
-  when its tab closes. `state` says in a few lines what is open beside the chat; `window` opens
-  pages, terminals and files there, acts in them and works the board. What the agent opens is
-  its chat's and lands beside it; it cannot see or touch another chat's tabs or another
-  project. `state` with ten tabs answers in under a millisecond.
+  tool as an MCP server of the app's, on 127.0.0.1, with a token of that chat's own, taken back
+  when its tab closes. `window` opens pages, terminals and files there, acts in them and works
+  the board. What the agent opens is its chat's and lands beside it; it cannot see or touch
+  another chat's tabs or another project. What is open, with ten tabs, is answered in under a millisecond.
+- The chat's agent has one tool, `window`: what it does is its `action` and what it works on
+  the tab's `kind`. `list` says what is open beside the chat and ends with a version; asked
+  again with `since` and that version, it says only what changed (32 bytes when nothing did).
+  The Store is yours alone: an agent no longer searches it or asks to install from it.
 - The window tool's guide shows its calls as the tool's arguments, and short steps as strings
   in a `steps` call.
 - A terminal of the app is a plain terminal: the app puts nothing of its own in it, no

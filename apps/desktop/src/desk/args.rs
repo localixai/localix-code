@@ -27,6 +27,10 @@ pub fn schema() -> Value {
         "open: several tabs at once, each an object with `kind` and its fields; close: several tab ids."}),
     );
     put(
+        "since",
+        json!({"type": "integer", "minimum": 1, "description": "list: the version the last listing ended with: only what changed since it is said."}),
+    );
+    put(
         "tab",
         json!({"type": "string", "description": "A tab's id, as `open` or `list` gave it: `w1`, `t2`."}),
     );
@@ -107,7 +111,7 @@ pub fn schema() -> Value {
     p.extend(board_fields());
     p.extend(said_fields());
     p.extend(steps::fields());
-    (crate::kind::abouts().into_iter()).for_each(|about| kinds::fields(&mut p, about));
+    (crate::kind::tooled().into_iter()).for_each(|about| kinds::fields(&mut p, about));
     json!({"type": "object", "required": ["action"], "properties": p})
 }
 

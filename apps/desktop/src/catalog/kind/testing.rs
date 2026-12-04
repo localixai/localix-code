@@ -77,9 +77,6 @@ impl Target for Keeps {
     }
 }
 
-/// What a test runs while a question is up.
-type During = Box<dyn Fn() + Send + Sync>;
-
 /// A tab that keeps what was painted in it, what it was asked to browse and what it asked the
 /// person, who answers as the test said they would: with nothing said, a no.
 #[derive(Default)]
@@ -88,7 +85,6 @@ pub(super) struct Seen {
     pub(super) browsed: Mutex<Vec<String>>,
     pub(super) asked: Mutex<Vec<Question>>,
     answers: Mutex<VecDeque<Given>>,
-    during: Mutex<Option<During>>,
 }
 
 impl Tab for Seen {
@@ -110,9 +106,6 @@ impl Tab for Seen {
 
     fn ask(&self, question: &Question) -> Option<Given> {
         crate::lock(&self.asked).push(question.clone());
-        if let Some(during) = crate::lock(&self.during).as_ref() {
-            during();
-        }
         crate::lock(&self.answers).pop_front()
     }
 }
@@ -124,11 +117,6 @@ impl Seen {
             .iter()
             .map(|(name, value)| ((*name).to_string(), (*value).to_string()));
         crate::lock(&self.answers).push_back(given.collect());
-    }
-
-    /// `run` while each question is up.
-    pub(super) fn while_asked(&self, run: impl Fn() + Send + Sync + 'static) {
-        *crate::lock(&self.during) = Some(Box::new(run));
     }
 
     /// The last question asked.

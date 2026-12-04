@@ -3,7 +3,7 @@
 //! A turn is its steps: words said or thought, a plan and its progress, files read, searched and
 //! edited, a command run. What the turn edits it writes into the session's folder, so the editor
 //! and Git see the change as they would an agent's. The run's pictures of the chat come from it, the same every time.
-//! A session given the window's tools (the MCP server `localix-code`) asks them for `state` as it
+//! A session given the window's tools (the MCP server `localix-code`) asks `window` for its `list` as it
 //! starts, as an agent would first, and writes the answer to the file its first argument names:
 //! the run reads there that the chat's agent reached the window.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,11 +14,11 @@ const script = JSON.parse(readFileSync(new URL('./turns.json', import.meta.url),
 const sessions = new Map()
 let made = 0
 
-/** The window's `state`, asked of its MCP server with the token the session was given, written to
+/** What is open (`window`'s `list`), asked of its MCP server with the token the session was given, written to
  *  the run's file. */
 async function askWindow(server) {
   const headers = Object.fromEntries((server.headers ?? []).map(({ name, value }) => [name, value]))
-  const body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'state', arguments: {} } }
+  const body = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'window', arguments: { action: 'list' } } }
   const said = await fetch(server.url, { method: 'POST', body: JSON.stringify(body),
     headers: { ...headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream' } })
   const text = said.ok ? (await said.json()).result?.content?.[0]?.text ?? '' : `HTTP ${said.status}`

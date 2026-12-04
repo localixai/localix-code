@@ -104,6 +104,13 @@ impl Desk {
         session: bool,
     ) -> Result<Output, Failure> {
         let (at, kind) = self.kind_of(about)?;
+        if !kind.tooled() && !call.person {
+            return Err(format!(
+                "the {} is the person's alone: no tool acts in it",
+                about.title
+            )
+            .into());
+        }
         let held = {
             let mut made = crate::lock(&self.made.held);
             let one = (call.project.id, about.id.to_string());

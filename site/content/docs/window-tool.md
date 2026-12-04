@@ -1,6 +1,6 @@
 # Agents in the window
 
-The agent in the app's chat works in the window through its tools: `state`, what is open beside the chat, and `window`, which opens what you would open and acts in it while you watch.
+The agent in the app's chat works in the window through one tool, `window`: it opens what you would open and acts in it while you watch. What it does is its `action` (`open`, `interact`, `screenshot`, `list`, `close`…), and what it works on is the tab's `kind` (a page, a terminal, a file, the board). `list` says what is open beside the chat and ends with a version; asked again with that version, it says only what changed.
 
 ## How an agent reaches it
 
@@ -8,7 +8,7 @@ Nothing to set up: each chat session is given the window's tools as an MCP serve
 
 ## The guide
 
-How to use the tool is one text, read a topic at a time with the tool's `guide` action: the overview and the topics, and `commands`, `pages`, `terminals`, `panes`, `board`, `files`, `person` (your comments, its asks, secrets) and `store` each give one. The tool's description is built from it, a short lead and a line a topic, so an agent's context holds little until it needs a topic. The text always matches the app's version.
+How to use the tool is one text, read a topic at a time with the tool's `guide` action: the overview and the topics, and `commands`, `pages`, `terminals`, `panes`, `board`, `files` and `person` (your comments, its asks, secrets) each give one. The tool's description is built from it, a short lead and a line a topic, so an agent's context holds little until it needs a topic. The text always matches the app's version.
 
 ## Steps
 
@@ -36,7 +36,7 @@ An agent plans on the project's [board](board.md): it adds cards, takes one into
 
 ## The Store
 
-An agent can search the [Store](store.md) and read a listing. What it asks to install is shown to you first, as yours is: nothing is installed on an agent's word.
+The [Store](store.md) is yours alone: an agent neither searches it nor installs from it.
 
 ## You and the agent
 

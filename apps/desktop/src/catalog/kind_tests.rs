@@ -106,10 +106,10 @@ fn an_install_is_asked_in_the_windows_dialog_done_and_noted_and_a_remove_forgets
         &json!({"do": "search", "text": "", "show": "installed", "seq": 1}),
     );
     assert_eq!(seen.last("found")["listings"][0]["has"], true);
-    assert!(store.text().contains("installed: reg/weather"));
+    assert!(store.text().contains("1 installed"), "{}", store.text());
     assert!(
         !store.text().contains("s3cret"),
-        "a secret is never in what an agent reads"
+        "a secret is never in its text"
     );
 
     post(

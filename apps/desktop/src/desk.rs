@@ -42,6 +42,7 @@ mod layout_split;
 mod ledger;
 mod lifecycle;
 mod list;
+mod listed;
 mod made;
 mod open;
 mod registry;
@@ -108,6 +109,8 @@ pub struct Desk {
     asks: Mutex<HashMap<center::Subject, center::Ask>>,
     /// Each web tab's page as the caller last read it whole.
     seen: Mutex<HashMap<u32, Arc<Mutex<changes::Seen>>>>,
+    /// What each chat's agent last read of what is open (`listed.rs`).
+    listings: Mutex<listed::Listings>,
     /// One lock per web tab: work in one never waits on another's.
     locks: Mutex<HashMap<u32, Arc<Mutex<()>>>>,
     /// Opening and closing tabs, one at a time.
@@ -190,6 +193,7 @@ impl Desk {
                 painting: Mutex::new(()),
                 asks: Mutex::default(),
                 seen: Mutex::default(),
+                listings: Mutex::default(),
                 locks: Mutex::default(),
                 tabs_change: Mutex::new(()),
                 shots,

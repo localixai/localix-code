@@ -33,10 +33,16 @@ the desk knows the other.
 
 ## Tools
 
-- `state`: what is open, in a few lines: the panes of this chat's session (the chat itself
-  marked `[this chat]`, the agent's own `[yours]`), then the agent's tabs elsewhere. Reads only.
-- `window`: the window tool, its description and schema the desk's own (`desk::description`,
-  `desk::schema`), its guide a topic at a time with the `guide` action.
+One tool, `window`: what it does is its `action`, what it works on the tab's `kind`, and each
+kind says its own fields (`kind::About`); a new thing in the window is a new kind, never a new
+tool. A kind that is the person's alone (`Kind::tooled`, the Store) is left out of it.
+
+- Its description and schema are the desk's own (`desk::description`, `desk::schema`), its guide
+  a topic at a time with the `guide` action.
+- `list` for a chat's agent: the panes of this chat's session (the chat itself marked
+  `[this chat]`, the agent's own `[yours]`), then its tabs elsewhere, ending `Version N.`. Given
+  `since: N` back, it says only the tabs new or changed and the ones closed, or that nothing
+  changed (`desk/listed.rs`).
 
 ## Measured
 
@@ -45,11 +51,12 @@ silicon laptop (2026-12-04):
 
 | What | Budget | Measured |
 | --- | --- | --- |
-| `state` with 10 tabs, 200 calls on one connection, p50 | 5 ms | 0.46 ms |
-| the same, p95 | 20 ms | 0.50 ms |
-| `state` with 10 tabs, its size | 1500 bytes | 667 bytes |
-| a grant to its first `tools/list` answered | 50 ms | 0.9 ms |
+| `list` with 10 tabs, 200 calls on one connection, p50 | 5 ms | 0.50 ms |
+| the same, p95 | 20 ms | 0.52 ms |
+| `list` with 10 tabs, its size | 1500 bytes | 678 bytes |
+| `list` again with `since`, nothing changed | 64 bytes | 32 bytes |
+| a grant to its first `tools/list` answered | 50 ms | 0.4 ms |
 
 The end-to-end run checks the whole way: its stand-in agent, given the server by localixd in
-`session/new`, calls `state` and the answer names its chat (`apps/desktop/scripts/e2e.sh`, "the
+`session/new`, calls `window` with `list` and the answer names its chat (`apps/desktop/scripts/e2e.sh`, "the
 chat's agent reaches the window's tools").

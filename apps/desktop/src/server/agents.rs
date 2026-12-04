@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, Weak};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::agent::{Door, Grant, Grants, Output, Tool, Toolbox};
 use crate::desk::{Call, Desk, Failure, chat_agent};
@@ -79,13 +79,10 @@ struct Tools {
 const INSTRUCTIONS: &str = "The Localix Code window the person watches, which this chat is in: \
     web pages (check a page you build, play a UI flow, size it as a phone, take a screenshot), \
     real terminals (a dev server, a REPL, an installer's questions, another agent's interface), \
-    files opened for the person, and the project's board of cards. Call `state` first: what is \
-    open in this chat's session and beside it. `window` opens, acts in, pictures and closes \
-    tabs; what you open lands beside this chat and is yours.";
-
-const STATE: &str = "What is open now, in a few lines: the panes of this chat's session (this \
-    chat, and what is yours), then your tabs elsewhere. Call it first, and after the person may \
-    have changed the window.";
+    files opened for the person, and the project's board of cards. One tool, `window`: start \
+    with `{\"action\": \"list\"}`, what is open in this chat's session and beside it; later \
+    give its version back as `since` to read only what changed. What you open lands beside \
+    this chat and is yours.";
 
 impl Toolbox for Tools {
     fn instructions(&self) -> String {
@@ -93,25 +90,16 @@ impl Toolbox for Tools {
     }
 
     fn tools(&self) -> Vec<Tool> {
-        vec![
-            Tool {
-                name: "state",
-                title: "What is open",
-                description: STATE.into(),
-                input: json!({"type": "object", "properties": {}, "additionalProperties": false}),
-                reads_only: true,
-            },
-            Tool {
-                name: "window",
-                title: "Localix Code Window",
-                description: crate::desk::description(),
-                input: crate::desk::schema(),
-                reads_only: false,
-            },
-        ]
+        vec![Tool {
+            name: "window",
+            title: "Localix Code Window",
+            description: crate::desk::description(),
+            input: crate::desk::schema(),
+            reads_only: false,
+        }]
     }
 
-    fn call(&self, grant: &Grant, name: &str, args: &Value) -> Output {
+    fn call(&self, grant: &Grant, _name: &str, args: &Value) -> Output {
         let Some(desk) = self.desk.upgrade() else {
             return Output::failed("The window is closing.");
         };
@@ -121,12 +109,6 @@ impl Toolbox for Tools {
         };
         let agent = chat_agent(&grant.chat);
         let owner = Desk::chat_owner(&project, &grant.chat);
-        if name == "state" {
-            return Output {
-                text: desk.state(&owner, &grant.chat),
-                ..Output::default()
-            };
-        }
         let call = Call {
             owner: &owner,
             project: &project,

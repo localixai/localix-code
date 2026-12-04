@@ -63,11 +63,16 @@ impl Desk {
                     ..read
                 })
             }
-            Some("list") => Ok(self.list(call.owner).into()),
+            Some("list") => Ok(self
+                .list(call, args.get("since").and_then(Value::as_u64))
+                .into()),
             Some("steps") => self.steps(call, args),
             // The guide, for a caller that has no shell to print it with.
             Some("guide") => {
-                let kinds: Vec<_> = self.made.kinds.iter().map(|kind| kind.about()).collect();
+                let kinds: Vec<_> = (self.made.kinds.iter())
+                    .filter(|kind| kind.tooled())
+                    .map(|kind| kind.about())
+                    .collect();
                 Ok(super::args::guide(text(args, "topic"), &kinds)?.into())
             }
             // The window is the person's: where it is and how large stay theirs. A page takes a

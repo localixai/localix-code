@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::Store;
 use crate::catalog::Listing;
@@ -16,13 +16,11 @@ use crate::kind::{Field, Given, Question, Tab};
 
 impl Store {
     /// The person is asked to install listing `id` in agent `agent`, and with a yes it is
-    /// done. `from_agent`, an agent asked for it: it reads that the answer is waited for, and
-    /// then what it was. What is said back is what the install would do.
+    /// done. What is said back is what the install would do.
     pub(super) fn ask_install(
         &self,
         id: &str,
         agent: &str,
-        from_agent: bool,
         tab: &Arc<dyn Tab>,
     ) -> Result<Vec<String>, String> {
         let listing = self.listing(id)?;
@@ -35,48 +33,29 @@ impl Store {
             return Err(format!("{} was not found on this Mac", target.name()));
         }
         let plan = target.plan(&listing, env)?;
-        let lead = if from_agent {
-            "An agent asks to install"
-        } else {
-            "Install"
-        };
         let does = if listing.runs_code() {
             "It puts code on this Mac that the agent runs."
         } else {
             "It adds this to the agent."
         };
         let question = Question {
-            title: format!("{lead} {} in {}?", listing.title, target.name()),
+            title: format!("Install {} in {}?", listing.title, target.name()),
             detail: [does, plan.after.as_str()].join(" ").trim().to_string(),
             heading: "What It Does".into(),
             points: plan.steps.clone(),
             fields: listing.needs().iter().map(field).collect(),
             yes: "Install".into(),
             danger: false,
-            asked: !from_agent,
+            asked: true,
         };
         let key = format!("install {id} {agent}");
-        let waits = json!({"id": listing.id, "agent": target.id()});
         let tab = Arc::clone(tab);
-        self.asking(
-            key,
-            &tab,
-            question,
-            move |store, given| {
-                if from_agent {
-                    crate::lock(&store.state).asked = None;
-                }
-                let Some(given) = given else {
-                    if from_agent {
-                        let (id, agent) = (&listing.id, target.id());
-                        store.note(format!("The person declined to install {id} in {agent}."));
-                    }
-                    return Ok(());
-                };
-                store.install_with(listing, target, &given)
-            },
-            from_agent.then_some(waits),
-        );
+        self.asking(key, &tab, question, move |store, given| {
+            let Some(given) = given else {
+                return Ok(());
+            };
+            store.install_with(listing, target, &given)
+        });
         Ok(plan.steps)
     }
 
@@ -131,7 +110,6 @@ impl Store {
             tab,
             question,
             move |store, given| given.map_or(Ok(()), |_| store.remove_source(&id)),
-            None,
         );
     }
 
@@ -153,36 +131,25 @@ impl Store {
             asked: true,
             ..Question::default()
         };
-        self.asking(
-            "source-add".into(),
-            tab,
-            question,
-            |store, given| {
-                let Some(given) = given else { return Ok(()) };
-                store.add_source(given.get("repo").map_or("", String::as_str))
-            },
-            None,
-        );
+        self.asking("source-add".into(), tab, question, |store, given| {
+            let Some(given) = given else { return Ok(()) };
+            store.add_source(given.get("repo").map_or("", String::as_str))
+        });
     }
 
     /// `question` asked in `tab`'s window off this thread, unless the one named `key` is up
     /// already; `then` takes the person's answer, and what it could not do the page is told.
-    /// `waits`, what an agent reads as waited for until they answer.
     fn asking(
         &self,
         key: String,
         tab: &Arc<dyn Tab>,
         question: Question,
         then: impl FnOnce(&Store, Option<Given>) -> Result<(), String> + Send + 'static,
-        waits: Option<Value>,
     ) {
         {
             let mut state = crate::lock(&self.state);
             if !state.asking.insert(key.clone()) {
                 return;
-            }
-            if waits.is_some() {
-                state.asked = waits;
             }
         }
         let tab = Arc::clone(tab);

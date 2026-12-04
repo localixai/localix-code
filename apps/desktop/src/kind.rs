@@ -236,6 +236,13 @@ pub trait Kind: Send + Sync {
         false
     }
 
+    /// The window tool offers it: an agent opens, reads and acts on its tabs. A kind that is the
+    /// person's alone (the Store) is left out of the tool's description and schema, and the desk
+    /// refuses a call on it that is not the person's.
+    fn tooled(&self) -> bool {
+        true
+    }
+
     /// Its tabs compare a file of the project with Git: the side's Git view opens one for a
     /// path it picks. At most one kind does.
     fn compares(&self) -> bool {
@@ -269,6 +276,14 @@ pub fn lettered(letter: char) -> Option<(usize, Arc<dyn Kind>)> {
 /// What each kind says of itself.
 pub fn abouts() -> Vec<&'static About> {
     all().iter().map(|kind| kind.about()).collect()
+}
+
+/// What each kind the window tool offers says of itself (`Kind::tooled`).
+pub fn tooled() -> Vec<&'static About> {
+    (all().into_iter())
+        .filter(|kind| kind.tooled())
+        .map(|kind| kind.about())
+        .collect()
 }
 
 /// The kinds a person opens a tab of from the Create menu, in their order: not the companion

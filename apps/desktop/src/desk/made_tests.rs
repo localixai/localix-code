@@ -1,5 +1,7 @@
 //! Tests of `made`: a kind that draws itself, as an agent calls it over a desk with no window.
 
+use std::sync::Arc;
+
 use serde_json::json;
 
 use super::super::tests::{caller, desk};
@@ -164,4 +166,23 @@ fn a_document_kind_opens_a_new_tab_each_time_in_the_session_beside_its_terminal(
     );
     desk.window(&me, &json!({"action": "close", "tab": "t1"}))
         .unwrap();
+}
+
+#[test]
+fn a_kind_that_is_the_persons_alone_is_not_offered_and_a_tools_call_on_it_is_refused() {
+    let echo = Arc::new(Echo {
+        personal: true,
+        ..Echo::default()
+    });
+    crate::kind::install(vec![Arc::clone(&echo) as Arc<dyn crate::kind::Kind>]);
+    assert!(crate::kind::tooled().is_empty());
+    assert!(crate::desk::schema()["properties"].get("say").is_none());
+    let (desk, scratch) = (desk(), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    let refused = (desk.window(&mine.call(), &json!({"action": "open", "kind": "echo"}))).unwrap();
+    assert!(
+        refused.contains("not opened: the Echo is the person's alone"),
+        "{refused}"
+    );
+    assert!(echo.heard().is_empty());
 }

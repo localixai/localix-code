@@ -1,10 +1,9 @@
 //! The Store's tab: a kind of tab that draws itself (`crate::kind`). One Store serves every
 //! tab of it: the index it searches, the note of what it installed, and what it is doing now.
-//! The person searches, reads and installs in its page (kind/person.rs); an agent searches and
-//! reads, and what it asks to install is put to the person first (kind/agent.rs). Whatever
-//! takes time, a read of the sources or an install, is done off the tab's thread (kind/work.rs).
+//! The person searches, reads and installs in its page (kind/person.rs); it is theirs alone, and
+//! no tool acts in it (`Kind::tooled`). Whatever takes time, a read of the sources or an
+//! install, is done off the tab's thread (kind/work.rs).
 
-mod agent;
 mod asking;
 mod person;
 mod sourced;
@@ -21,25 +20,20 @@ use serde_json::{Value, json};
 use super::installed::Installed;
 use super::page;
 use super::sources::Sources;
-use super::{Env, Fetch, Index, Listing, Source, What, target::Target};
+use super::{Env, Fetch, Index, Listing, Source, target::Target};
 use crate::kind::{About, Kind, Said, Tab};
 
-/// What the Store says of itself, read without opening it (the guide's topic `store`).
+/// What the Store says of itself, read without opening it.
 pub static ABOUT: About = About {
     id: "store",
     letter: 'p',
     title: "Store",
     holds: "Plugins, skills and MCP servers",
     glyph: "M3.5 5.5h9l-.7 8H4.2zM6 5.5v-1a2 2 0 0 1 4 0v1",
-    fields: &[(
-        "store",
-        r#"{"type": "object", "description": "store: {\"search\": \"words\", \"what\": \"plugin|skill|server\", \"limit\": 20} lists what matches; {\"show\": \"<id>\"} reads one listing and which agents have it; {\"install\": \"<id>\", \"agent\": \"claude|codex|gemini|copilot|opencode\"} asks the person to install it.", "additionalProperties": true}"#,
-    )],
-    guide: "The catalogue of plugins, skills and MCP servers for coding agents. Search and \
-            read it with `store`. An install is the person's to allow: `install` shows them what \
-            it would write or run, in the Store's tab, and the tab read again says what they \
-            answered. Only the person removes.",
-    instead: "The Store is acted on with `store`: {\"search\": …}, {\"show\": …} or {\"install\": …, \"agent\": …}.",
+    fields: &[],
+    guide: "The catalogue of plugins, skills and MCP servers for coding agents, the person's \
+            alone: they search, read and install there, and no tool acts in it.",
+    instead: "The Store is the person's alone: no tool acts in it.",
     closed: "The person closed the Store's tab.",
     keys: "cmd+shift+s",
     document: false,
@@ -78,8 +72,6 @@ struct State {
     doing: BTreeMap<(String, String), String>,
     /// How the last of that ended, until the next is asked.
     ended: BTreeMap<(String, String), String>,
-    /// What an agent asked to install, waiting for the person's answer.
-    asked: Option<Value>,
     /// The questions up in the window's dialog, by what each is about: none is asked twice.
     asking: BTreeSet<String>,
     /// The last things that happened, for an agent reading the tab.
@@ -316,11 +308,12 @@ impl Kind for Store {
         self.read_sources(false);
     }
 
-    fn call(&self, args: &Value, tab: &Arc<dyn Tab>) -> Result<Said, String> {
-        self.remember(tab);
-        // An agent may be the first to use the Store, with no page of it ever loaded.
-        self.read_sources(false);
-        self.asked_by_agent(args, tab)
+    fn call(&self, _args: &Value, _tab: &Arc<dyn Tab>) -> Result<Said, String> {
+        Err("the Store is the person's alone: no tool acts in it".into())
+    }
+
+    fn tooled(&self) -> bool {
+        false
     }
 
     fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
@@ -329,7 +322,7 @@ impl Kind for Store {
     }
 
     fn text(&self) -> String {
-        self.as_text()
+        format!("Store: {}.", self.summary())
     }
 
     fn summary(&self) -> String {
@@ -340,15 +333,6 @@ impl Kind for Store {
             count("all"),
             count("installed")
         )
-    }
-}
-
-/// What a listing is, in the page's words.
-fn what_word(what: What) -> &'static str {
-    match what {
-        What::Plugin => "plugin",
-        What::Skill => "skill",
-        What::Server => "MCP server",
     }
 }
 

@@ -59,7 +59,7 @@ fn call(access: &Access, tool: &str, args: &Value) -> (u16, String) {
 }
 
 #[test]
-fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_in_state() {
+fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_listed_then_only_changes() {
     let (scratch, _desk, agents) = served();
     let access = agents.grant("c1", &scratch.path().join("shop")).unwrap();
     assert!(
@@ -73,9 +73,20 @@ fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_in_state() {
     let (status, said) = call(&access, "window", &open);
     assert_eq!(status, 200);
     assert!(said.contains("t1"), "{said}");
-    let (_, state) = call(&access, "state", &json!({}));
+    let (_, state) = call(&access, "window", &json!({"action": "list"}));
     // No chat tab is open here, so the terminal is the agent's elsewhere.
     assert!(state.contains("Yours elsewhere:\nt1 (terminal)"), "{state}");
+    assert!(state.ends_with("Version 1."), "{state}");
+    // Looked at again with that version, nothing changed.
+    let again = json!({"action": "list", "since": 1});
+    assert_eq!(
+        call(&access, "window", &again).1,
+        "Nothing changed since version 1."
+    );
+    let close = json!({"action": "close", "tab": "t1"});
+    assert_eq!(call(&access, "window", &close).0, 200);
+    let (_, closed) = call(&access, "window", &again);
+    assert_eq!(closed, "Since version 1, now 2:\nClosed: t1");
 }
 
 #[test]
@@ -95,6 +106,9 @@ fn another_chats_agent_neither_sees_nor_touches_what_one_opened() {
     assert!(mine.contains("t1 (terminal)"), "{mine}");
 }
 
+/// What is open, asked.
+static LIST: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| json!({"action": "list"}));
+
 #[test]
 fn a_chat_that_closed_is_refused_and_a_new_grant_takes_the_old_ones_place() {
     let (scratch, _desk, agents) = served();
@@ -103,21 +117,25 @@ fn a_chat_that_closed_is_refused_and_a_new_grant_takes_the_old_ones_place() {
     let new = agents.grant("c1", &shop).unwrap();
     assert_ne!(old.token, new.token);
     assert_eq!(old.url, new.url, "one server for every chat");
-    assert_eq!(call(&old, "state", &json!({})).0, 401);
-    assert_eq!(call(&new, "state", &json!({})).0, 200);
+    assert_eq!(call(&old, "window", &LIST).0, 401);
+    assert_eq!(call(&new, "window", &LIST).0, 200);
     agents.revoke("c1");
-    assert_eq!(call(&new, "state", &json!({})).0, 401);
+    assert_eq!(call(&new, "window", &LIST).0, 401);
 }
 
 #[test]
-fn the_tools_are_state_and_window_and_window_is_described_by_the_desk() {
+fn the_one_tool_is_window_described_by_the_desk() {
     let (_scratch, _desk, agents) = served();
     let tools = agents.tools.tools();
     let names: Vec<&str> = tools.iter().map(|tool| tool.name).collect();
-    assert_eq!(names, ["state", "window"]);
-    assert!(tools[0].reads_only && !tools[1].reads_only);
-    assert_eq!(tools[1].input, crate::desk::schema());
-    assert!(agents.tools.instructions().contains("Call `state` first"));
+    assert_eq!(names, ["window"]);
+    assert_eq!(tools[0].input, crate::desk::schema());
+    assert!(
+        agents
+            .tools
+            .instructions()
+            .contains(r#"{"action": "list"}"#)
+    );
 }
 
 /// One request on a connection kept open: the time it took, and the status.
@@ -144,7 +162,7 @@ fn timed(stream: &mut TcpStream, access: &Access, body: &str) -> (std::time::Dur
     (began.elapsed(), head.get(9..12).unwrap().parse().unwrap())
 }
 
-/// The budgets of the agent's way in, measured: `state` with ten tabs open (p50 within 5 ms, p95
+/// The budgets of the agent's way in, measured: `list` with ten tabs open (p50 within 5 ms, p95
 /// within 20 ms over 200 calls), and a grant to its first `tools/list` within 50 ms. Run alone,
 /// with `--ignored`, so other tests do not share the machine with it.
 #[test]
@@ -169,16 +187,29 @@ fn the_agents_way_in_is_within_its_budgets() {
             "command": format!("printf 'up{n}'; exec sleep 60"), "wait_for": format!("up{n}")});
         assert_eq!(call(&access, "window", &open).0, 200);
     }
-    let (_, said) = call(&access, "state", &json!({}));
-    println!("agent: state with 10 tabs is {} bytes", said.len());
+    let (_, said) = call(&access, "window", &LIST);
+    println!("agent: list with 10 tabs is {} bytes", said.len());
     assert!(said.len() <= 1500, "{said}");
-    let state = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"state"}}"#;
+    let version: u64 = (said.rsplit_once("Version "))
+        .and_then(|(_, n)| n.trim_end_matches('.').parse().ok())
+        .unwrap();
+    let (_, again) = call(
+        &access,
+        "window",
+        &json!({"action": "list", "since": version}),
+    );
+    println!(
+        "agent: list again with nothing changed is {} bytes",
+        again.len()
+    );
+    assert!(again.len() <= 64, "{again}");
+    let list = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"window","arguments":{"action":"list"}}}"#;
     let mut took: Vec<std::time::Duration> = (0..200)
-        .map(|_| timed(&mut stream, &access, state).0)
+        .map(|_| timed(&mut stream, &access, list).0)
         .collect();
     took.sort();
     let (p50, p95) = (took[100], took[190]);
-    println!("agent: grant to tools/list {first:?}; state with 10 tabs p50 {p50:?}, p95 {p95:?}");
+    println!("agent: grant to tools/list {first:?}; list with 10 tabs p50 {p50:?}, p95 {p95:?}");
     assert!(first <= std::time::Duration::from_millis(50), "{first:?}");
     assert!(p50 <= std::time::Duration::from_millis(5), "{p50:?}");
     assert!(p95 <= std::time::Duration::from_millis(20), "{p95:?}");

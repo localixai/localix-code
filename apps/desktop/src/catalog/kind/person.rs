@@ -29,9 +29,7 @@ impl Store {
                 // Showing it set the note right: the counts may have moved.
                 tab.paint(&super::page::frame("begun", &self.begun(false)));
             }),
-            "plan" => self
-                .ask_install(text("id"), text("agent"), false, tab)
-                .map(|_| ()),
+            "plan" => self.ask_install(text("id"), text("agent"), tab).map(|_| ()),
             "remove" => self.listing(text("id")).and_then(|listing| {
                 let target = self.target(text("agent"))?;
                 self.change(listing, target, None);
