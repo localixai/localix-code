@@ -228,7 +228,7 @@ fn the_row_says_which_localixd_the_chats_use_and_a_failed_update_of_it() {
     let own = with(Some(used(None, Origin::Named)), None);
     assert_eq!(
         own.localixd.as_deref(),
-        Some("localixd, from LLXCODE_LOCALIXD.")
+        Some("localixd, from LOCALIX_CODE_LOCALIXD.")
     );
     let failed = with(
         Some(used(Some(Version(0, 1, 0)), Origin::Path)),

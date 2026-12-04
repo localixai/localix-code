@@ -3,12 +3,12 @@
 # full-size workload file `run.sh` wrote), watched by macOS's own sampler for four seconds, and
 # the functions it was found in most, by their own time.
 #
-#   ./profile.sh ascii                 # llxcode on ascii
+#   ./profile.sh ascii                 # localix-code on ascii
 #   ./profile.sh tui rio-vt            # another engine (rio-vt runs in engine-apart)
 set -eu
 cd "$(dirname "$0")"
 workload=${1:-ascii}
-engine=${2:-llxcode}
+engine=${2:-localix-code}
 file=target/workloads/$workload.bin
 [ -f "$file" ] || { echo "no $file: run ./run.sh once first" >&2; exit 1; }
 binary=target/release/engine

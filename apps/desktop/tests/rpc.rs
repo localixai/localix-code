@@ -7,13 +7,13 @@ use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use llxcode::client::{Client, Error, Link};
-use llxcode::harness::{Home, asked};
-use llxcode::wire::{PROTOCOL, code};
+use localix_code::client::{Client, Error, Link};
+use localix_code::harness::{Home, asked};
+use localix_code::wire::{PROTOCOL, code};
 use serde_json::{Value, json};
 
 fn home(name: &str) -> Home {
-    Home::new(env!("CARGO_BIN_EXE_llxcode"), name)
+    Home::new(env!("CARGO_BIN_EXE_localix-code"), name)
 }
 
 /// Agent `agent` of the project at /tmp.
@@ -48,7 +48,7 @@ const OPEN_SLEEPER: &str =
 #[test]
 fn the_handshake_comes_first_and_says_protocol_build_and_capabilities() {
     let home = home("hello");
-    home.start(&[("LLXCODE_BUILD", "build-a")]);
+    home.start(&[("LOCALIX_CODE_BUILD", "build-a")]);
     // Without `initialize` nothing is served.
     let raw = Link::open(
         UnixStream::connect(home.socket()).unwrap(),

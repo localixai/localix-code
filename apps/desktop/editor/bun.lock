@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "llxcode-editor-vendor",
+      "name": "localix-code-editor-vendor",
       "dependencies": {
         "@codemirror/autocomplete": "6.20.4",
         "@codemirror/commands": "6.11.1",

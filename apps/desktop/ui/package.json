@@ -1,5 +1,5 @@
 {
-  "name": "llxcode-ui",
+  "name": "localix-code-ui",
   "private": true,
   "scripts": {
     "build": "bun build.ts",

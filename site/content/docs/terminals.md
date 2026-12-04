@@ -51,7 +51,7 @@ A command you typed at a shell that ran 30 seconds or more, and finished while y
 
 ## tmux
 
-A terminal says it is `xterm-256color` with true colour, and `llxcode` and its version to a program that asks (XTVERSION). tmux gives a terminal it does not know the features its `TERM` names, so tell it what this one draws, in `~/.tmux.conf`:
+A terminal says it is `xterm-256color` with true colour, and `localix-code` and its version to a program that asks (XTVERSION). tmux gives a terminal it does not know the features its `TERM` names, so tell it what this one draws, in `~/.tmux.conf`:
 
 ```sh
 set -g default-terminal "tmux-256color"  # where `infocmp tmux-256color` finds it; else screen-256color

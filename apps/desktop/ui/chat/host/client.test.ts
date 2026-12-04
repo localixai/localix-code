@@ -48,7 +48,7 @@ describe('the client over the window’s pipe', () => {
     const { client, sent, answer, shown } = tab()
     client.frame('begun', { folder: '/w/shop', version: '0.5.0' }, 1)
     expect(sent[0]?.method).toBe('initialize')
-    expect(sent[0]?.params?.['info']).toEqual({ name: 'llxcode', title: 'Localix Code', version: '0.5.0' })
+    expect(sent[0]?.params?.['info']).toEqual({ name: 'localix-code', title: 'Localix Code', version: '0.5.0' })
     expect(sent[0]?.params?.['capabilities']).toEqual({ _meta: { 'ai.localix/protocol': 4 } })
     answer('initialize', hello([agent('claude-acp')]))
     await settle()

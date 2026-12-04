@@ -4,8 +4,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use llxcode::board::{Board, Worker};
-use llxcode::browser::{BOARD, Browser};
+use localix_code::board::{Board, Worker};
+use localix_code::browser::{BOARD, Browser};
 use serde_json::json;
 
 fn until(what: &str, want: impl Fn() -> bool) {
@@ -18,7 +18,7 @@ fn until(what: &str, want: impl Fn() -> bool) {
 
 pub(crate) fn scenario(browser: &Browser) {
     let title = "desk · board · shop";
-    let panel = browser.panel(BOARD + 1, title, llxcode::board::page(title));
+    let panel = browser.panel(BOARD + 1, title, localix_code::board::page(title));
     let posted: Arc<Mutex<Vec<String>>> = Arc::default();
     let kept = Arc::clone(&posted);
     panel.keyboard(Arc::new(move |text: &str| {
@@ -41,10 +41,10 @@ pub(crate) fn scenario(browser: &Browser) {
     }
     board.take(Some("c2"), Worker(Some("tests"))).unwrap();
     board.review("c2", Worker(Some("tests")), "fixed").unwrap();
-    panel.paint(&llxcode::board::frame(
+    panel.paint(&localix_code::board::frame(
         &board,
         ("b1", "shop"),
-        llxcode::board::now(),
+        localix_code::board::now(),
         &json!([{"id": "codex", "name": "Codex"}]),
         None,
     ));
@@ -90,7 +90,9 @@ pub(crate) fn scenario(browser: &Browser) {
             .any(|text| text == r#"{"op":"accept","card":"c2"}"#)
     });
     // A refusal is said in the page.
-    panel.paint(&llxcode::board::refused("there is no card c9 on the board"));
+    panel.paint(&localix_code::board::refused(
+        "there is no card c9 on the board",
+    ));
     until("the refusal was never shown", || {
         browser.peek(&panel, "document.getElementById('toast').textContent")
             == Ok(json!("there is no card c9 on the board"))
@@ -101,19 +103,19 @@ pub(crate) fn scenario(browser: &Browser) {
 /// The person closes the board's tab, the window's last: the window stays with no tab, and the
 /// agent's `show` gives the board a tab again, painted as it is.
 pub(crate) fn reopened(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxcode-board-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("localix-code-board-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
     let shots = home.join("shots");
-    let desk = llxcode::desk::Desk::new(
+    let desk = localix_code::desk::Desk::new(
         Some(browser.clone()),
         true,
         shots,
-        Arc::new(llxcode::desk::Quiet),
-        Arc::new(llxcode::store::Store::memory().unwrap()),
+        Arc::new(localix_code::desk::Quiet),
+        Arc::new(localix_code::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxcode::projects::owner(&project, None);
-    let call = llxcode::desk::Call {
+    let owner = localix_code::projects::owner(&project, None);
+    let call = localix_code::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -156,18 +158,18 @@ pub(crate) fn reopened(browser: &Browser) {
 /// button for it), sees it, and accepts the card from there, which moves it to Done on the board.
 #[cfg(target_os = "macos")]
 pub(crate) fn center(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxcode-center-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("localix-code-center-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxcode::desk::Desk::new(
+    let desk = localix_code::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxcode::desk::Quiet),
-        Arc::new(llxcode::store::Store::memory().unwrap()),
+        Arc::new(localix_code::desk::Quiet),
+        Arc::new(localix_code::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxcode::projects::owner(&project, None);
-    let call = llxcode::desk::Call {
+    let owner = localix_code::projects::owner(&project, None);
+    let call = localix_code::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,

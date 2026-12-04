@@ -112,6 +112,6 @@ jobs:
       - name: The app bundles and its signature holds (ad hoc, nothing is notarized)
         run: |
           cargo build --locked
-          app=$(apps/desktop/scripts/bundle-macos.sh target/debug/llxcode target/smoke)
+          app=$(apps/desktop/scripts/bundle-macos.sh target/debug/localix-code target/smoke)
           codesign --verify --deep --strict --verbose=2 "$app"
-          lipo -archs "$app/Contents/MacOS/llxcode"
+          lipo -archs "$app/Contents/MacOS/localix-code"

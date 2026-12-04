@@ -6,10 +6,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{Arranged, Arranging, Browser, Drawn, Panel};
-use llxcode::layout::Tree;
-use llxcode::surface::Surface;
-use llxcode::terminal::Session;
+use localix_code::browser::{Arranged, Arranging, Browser, Drawn, Panel};
+use localix_code::layout::Tree;
+use localix_code::surface::Surface;
+use localix_code::terminal::Session;
 
 use super::terminal_view::seen_in;
 

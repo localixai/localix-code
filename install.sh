@@ -1,9 +1,10 @@
 #!/bin/sh
 # Installs Localix Code, the app, which is all there is to install:
 #   curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
-# macOS: Localix Code.app into ~/Applications. Linux: the program into ~/.local/share/llxcode.
+# macOS: Localix Code.app into ~/Applications. Linux: the program into ~/.local/share/localix-code
+# and its entry into the applications menu.
 # Nothing else is put anywhere.
-# LLXCODE_VERSION=0.1.0 picks a release. The download's checksum is verified against the
+# LOCALIX_CODE_VERSION=0.1.0 picks a release. The download's checksum is verified against the
 # release's SHA256SUMS before anything is written.
 set -eu
 
@@ -13,7 +14,7 @@ REPO=localixai/localix-code
 # Apple notarized passes. The release workflow checks that it names the team that signs releases.
 TEAM_ID=64V3JT9A64
 
-say() { printf 'llxcode: %s\n' "$*" >&2; }
+say() { printf 'localix-code: %s\n' "$*" >&2; }
 
 fetch() {
   if command -v curl >/dev/null 2>&1; then
@@ -43,16 +44,15 @@ main() {
 
   case "$(uname -s)/$arch" in
     Darwin/arm64) archive=Localix-Code-macos.zip ;;
-    Linux/x86_64) archive=llxcode-x86_64-unknown-linux-gnu.tar.gz ;;
+    Linux/x86_64) archive=localix-code-x86_64-unknown-linux-gnu.tar.gz ;;
     *)
-      say "there is no release build for $(uname -s) $arch; build it from source:"
-      say "  cargo install --locked --git https://github.com/$REPO && llxcode open"
+      say "there is no release build for $(uname -s) $arch; build it from source (https://github.com/$REPO)"
       exit 1
       ;;
   esac
 
-  if [ -n "${LLXCODE_VERSION:-}" ]; then
-    url=https://github.com/$REPO/releases/download/v${LLXCODE_VERSION#v}
+  if [ -n "${LOCALIX_CODE_VERSION:-}" ]; then
+    url=https://github.com/$REPO/releases/download/v${LOCALIX_CODE_VERSION#v}
   else
     url=https://github.com/$REPO/releases/latest/download
   fi
@@ -96,22 +96,26 @@ main() {
         exit 1
       }
       rm -rf "$HOME/Applications/Localix Code.app.old"
-      program="$HOME/Applications/Localix Code.app/Contents/MacOS/llxcode"
       ;;
     *)
       tar -xzf "$tmp/$archive" -C "$tmp"
-      dir=${XDG_DATA_HOME:-$HOME/.local/share}/llxcode
+      dir=${XDG_DATA_HOME:-$HOME/.local/share}/localix-code
       mkdir -p "$dir"
-      mv -f "$tmp/llxcode" "$dir/llxcode"
-      chmod 0755 "$dir/llxcode"
-      program="$dir/llxcode"
+      mv -f "$tmp/localix-code" "$dir/localix-code"
+      chmod 0755 "$dir/localix-code"
+      program="$dir/localix-code"
+      # Opened from the applications menu, as any app is: the program has no command line.
+      apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+      mkdir -p "$apps"
+      printf '[Desktop Entry]\nType=Application\nName=Localix Code\nExec="%s"\nTerminal=false\nCategories=Development;\n' \
+        "$program" > "$apps/localix-code.desktop"
       if command -v ldd >/dev/null 2>&1 && ldd "$program" 2>/dev/null | grep -q 'not found'; then
         say "pages need WebKitGTK 4.1 and GTK 3; on Debian and Ubuntu: sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0"
       fi
       ;;
   esac
 
-  say "installed $("$program" --version). Open Localix Code (or run \`\"$program\" open\`): your coding agents reach it from its own terminals."
+  say "installed. Open Localix Code from your applications."
 }
 
 main "$@"

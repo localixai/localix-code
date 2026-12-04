@@ -23,7 +23,7 @@ define_class!(
     // no Drop of its own (its ivars are dropped by objc2).
     #[unsafe(super(NSView, NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "LlxCodeView"]
+    #[name = "LocalixCodeView"]
     #[ivars = Mutex<State>]
     pub(crate) struct TermView;
 

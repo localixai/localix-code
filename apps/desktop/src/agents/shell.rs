@@ -242,7 +242,7 @@ pub(crate) fn run_fed(
 /// and for its owner only, under a name no other user can guess: the shared temporary directory
 /// is another user's to write in too.
 fn private_file() -> Result<(PathBuf, std::fs::File), String> {
-    let path = std::env::temp_dir().join(format!("llxcode-run-{}", crate::token()));
+    let path = std::env::temp_dir().join(format!("localix-code-run-{}", crate::token()));
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)

@@ -1,8 +1,8 @@
-# The engines that cannot share a binary with llxcode's core: rio-vt, whose copy of the simdutf
+# The engines that cannot share a binary with localix-code's core: rio-vt, whose copy of the simdutf
 # library has the same symbols as the one inside libghostty-vt, so one binary would run one copy
 # for both. Its `engine-apart` is started by `throughput` and `memory` as `engine` is.
 [package]
-name = "llxcode-bench-apart"
+name = "localix-code-bench-apart"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -14,7 +14,7 @@ name = "engine-apart"
 path = "src/main.rs"
 
 [dependencies]
-llxcode-bench = { path = "..", default-features = false, features = ["rio"] }
+localix-code-bench = { path = "..", default-features = false, features = ["rio"] }
 
 # As the bench crate is built, so the two share what they build (.cargo/config.toml).
 [profile.release]

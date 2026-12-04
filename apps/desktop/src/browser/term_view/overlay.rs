@@ -88,7 +88,7 @@ pub(crate) fn cursor(frame: &Frame, theme: Theme) -> Option<CursorPaint> {
 
 /// The address of the link an offer is to the view's pointer: a click on it is taken by the
 /// terminal (`Surface::take_offer`), never opened.
-pub(crate) const OFFER: &str = "llxcode:offer";
+pub(crate) const OFFER: &str = "localix-code:offer";
 
 /// The note over the rows, in the ink of dim text, and the row it is on: the line that says the
 /// program ended ("(the program exited with 0)"), on the cursor's row where the cursor is at a

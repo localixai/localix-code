@@ -24,8 +24,8 @@ use std::net::TcpListener;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{self, Driver, Observation, WebviewDriver, Window};
-use llxcode::view::{Action, ViewError};
+use localix_code::browser::{self, Driver, Observation, WebviewDriver, Window};
+use localix_code::view::{Action, ViewError};
 
 #[path = "support/board.rs"]
 mod board;
@@ -1320,19 +1320,19 @@ fn drifted(driver: &WebviewDriver, origin: &str) {
 /// The event loop takes the main thread once per process, so the chosen ones run in one loop.
 fn main() {
     // Real windows: only when asked for (a display is needed, and the screen is shared).
-    if std::env::var_os("LLXCODE_DISPLAY_TESTS").is_none() {
+    if std::env::var_os("LOCALIX_CODE_DISPLAY_TESTS").is_none() {
         return;
     }
     // The panel's and the glass's windows are shown ones: rendered, and never over what the
     // person is watching.
     // A test build's home is the one it is given (paths.rs): its own, for the pictures of
     // comments and the like.
-    let home = std::env::temp_dir().join(format!("llxcode-display-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("localix-code-display-{}", std::process::id()));
     std::fs::create_dir_all(&home).unwrap();
     // SAFETY: the first thing the process does, before any thread starts.
     unsafe { std::env::set_var("DESK_WINDOWS", "unseen") };
     // SAFETY: as above.
-    unsafe { std::env::set_var("LLXCODE_TEST_DIR", &home) };
+    unsafe { std::env::set_var("LOCALIX_CODE_TEST_DIR", &home) };
     // The settings a scene changes are the run's own, never the person's (paths.rs `config`).
     // SAFETY: as above.
     unsafe { std::env::set_var("XDG_CONFIG_HOME", home.join("config")) };

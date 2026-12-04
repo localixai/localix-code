@@ -41,10 +41,10 @@ body {
   width: auto;
   min-width: 0;
 }
-::highlight(llxcode-find) {
+::highlight(localix-code-find) {
   background-color: color-mix(in srgb, var(--accent) 25%, transparent);
 }
-::highlight(llxcode-find-shown) {
+::highlight(localix-code-find-shown) {
   background-color: color-mix(in srgb, var(--accent) 60%, transparent);
 }
 

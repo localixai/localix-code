@@ -54,7 +54,7 @@ fn installed() -> Result<PathBuf, String> {
     let data = data
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
-    let installed = data.map(|data| data.join("llxcode/llxcode"));
+    let installed = data.map(|data| data.join("localix-code/localix-code"));
     match installed.and_then(|installed| std::fs::canonicalize(installed).ok()) {
         Some(installed) if installed == exe => Ok(exe),
         _ => Err(NOT_A_RELEASE.into()),
@@ -85,7 +85,7 @@ impl Again {
         };
         let script = format!(r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; {open}"#);
         Command::new("/bin/sh")
-            .args(["-c", &script, "llxcode-update"])
+            .args(["-c", &script, "localix-code-update"])
             .arg(std::process::id().to_string())
             .arg(&self.old)
             .arg(&self.place)

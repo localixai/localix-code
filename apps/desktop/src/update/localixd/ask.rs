@@ -18,7 +18,7 @@ pub fn ask(
     path: Option<&OsStr>,
     most: Duration,
 ) -> Result<Vec<u8>, String> {
-    let out = std::env::temp_dir().join(format!("llxcode-localixd-said-{}", crate::token()));
+    let out = std::env::temp_dir().join(format!("localix-code-localixd-said-{}", crate::token()));
     let file = std::fs::File::create(&out).map_err(|why| format!("{}: {why}", out.display()))?;
     let mut command = Command::new(program);
     command.args(args);

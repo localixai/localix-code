@@ -76,7 +76,7 @@ change_events, change_cursors                          -- the feed, as now
 - Every call names its project by path: `project` (absolute) replaces `owner`, with `agent`
   (optional) and `cwd`. The server canonicalizes it and finds or makes its row.
 - A client resolves the project as `root_of(folder)` (`client::Caller`).
-- `llxcode open [path]`: the app, showing the project of `path` (as `code .` opens a folder).
+- `window/present` with `go`: the window on the project of `cwd`.
 - A note (`comment/added`) carries the project's path and the agent's name. It reaches the
   tab's owner and, as well, the session in the terminal of the app's that the opening call came
   from (its watcher is known by its process's lineage): a session's Bash that went into another
@@ -119,8 +119,7 @@ do not.
 - On launch the project used last (the one the window showed last) opens with the tabs it had
   open; the tabs other windows had gather into the first window, each in its project's workspace
   there (windows are not opened again across a restart); another project's come back the first
-  time the person goes to it (the switcher,
-  `llxcode open DIR`).
+  time the person goes to it (the switcher).
 - A page reopens at its address.
 - A terminal opens a new shell in its last folder, with its last screen shown above the new
   prompt, dimmed. The program that ran is not run again (an agent's tab says how to resume it).

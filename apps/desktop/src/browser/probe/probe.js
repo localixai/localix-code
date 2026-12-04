@@ -1517,8 +1517,8 @@ ${stringify(plain(message))}`);
   //! Find in the page: the toolbar's query matched in the text a person can see, the matches lit by
   //! highlights and the one shown brought into view, through builtins kept as the probe started.
   var FIND_MOST = 1000;
-  var LIT = "llxcode-find";
-  var SHOWN = "llxcode-find-shown";
+  var LIT = "localix-code-find";
+  var SHOWN = "localix-code-find-shown";
   var ACCENT = "#0a84ff";
   var SHOW_TEXT = 4;
   var UNREAD = { __proto__: null, script: 1, style: 1, noscript: 1, template: 1, textarea: 1, title: 1 };

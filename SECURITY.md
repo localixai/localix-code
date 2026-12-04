@@ -21,7 +21,7 @@ The README's Security section has the full list; the main facts:
   a page served from disk is open.
 - Pages are untrusted: only `http` and `https` load, plus the project's files served on loopback
   under an unguessable prefix, with no dot-files and nothing outside the project.
-- Passwords an agent should not see are saved secrets in `~/.config/llxcode/secrets/` (0600); the
+- Passwords an agent should not see are saved secrets in `~/.config/localix-code/secrets/` (0600); the
   agent sees only their names. A key an answer would carry is shown to the agent as
   `[hidden: GitHub token]`.
 - A terminal an agent opens runs with the agent's environment.

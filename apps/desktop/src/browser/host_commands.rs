@@ -160,7 +160,7 @@ pub(in super::super) enum Cmd {
         expect(dead_code, reason = "only macOS tells of presses in its windows")
     )]
     Pressed(usize, f64, f64),
-    /// The person opened the app (its Dock icon, `llxcode open`): the window back, and the app
+    /// The person opened the app (its Dock icon): the window back, and the app
     /// they use from then on.
     Opened,
     /// Text a page copied, for the system's pasteboard (written on the window's thread, where the

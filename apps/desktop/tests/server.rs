@@ -1,25 +1,20 @@
-//! The binary end to end against a server of its own (terminals only, no window): `open` starts
-//! it, the API keeps two projects' tabs apart and stops it. Nothing here opens a window.
+//! The app end to end against a home of its own (terminals only, no window): opened as the
+//! person opens it, with no argument, it serves; a second one opened asks it for the window;
+//! the API keeps two projects' tabs apart and stops it. Nothing here opens a window.
 
 use std::path::Path;
 
-use llxcode::harness::{Home, asked};
+use localix_code::harness::{Home, asked};
 use serde_json::{Value, json};
 
 fn home(name: &str) -> Home {
-    Home::new(env!("CARGO_BIN_EXE_llxcode"), name)
+    Home::new(env!("CARGO_BIN_EXE_localix-code"), name)
 }
 
 /// `method` asked of `home`'s server, which runs.
 fn api(home: &Home, method: &str, params: Value) -> Value {
     let (client, _) = home.client();
     asked(&client, method, params)
-}
-
-/// Whether `open` reached the server: a test build's server has no window to show, and says so,
-/// which is an answer from it.
-fn reached(out: &std::process::Output) -> bool {
-    out.status.success() || String::from_utf8_lossy(&out.stderr).contains("no window here")
 }
 
 /// What `app/status` says.
@@ -98,16 +93,18 @@ fn the_server_stops_and_its_socket_goes() {
 }
 
 #[test]
-fn a_second_serve_is_quiet_and_there_stays_one_server() {
+fn an_app_opened_while_it_runs_asks_it_for_the_window_and_there_stays_one() {
     let home = home("second");
     let tmp = Path::new("/tmp");
     assert!(home.window(tmp, r#"{"action":"list"}"#).0);
     let pid = home.pid().unwrap();
     for _ in 0..3 {
-        let again = home.run(tmp, &["serve"]);
-        assert_eq!(again.status.code(), Some(0));
-        assert!(again.stdout.is_empty(), "{:?}", again.stdout);
-        assert!(again.stderr.is_empty(), "{:?}", again.stderr);
+        // A test build's app has no window to show, and the second says so in its log only.
+        let again = home.run(tmp);
+        assert!(
+            again.stdout.is_empty() && again.stderr.is_empty(),
+            "{again:?}"
+        );
     }
     assert_eq!(home.pid(), Some(pid));
     assert!(Home::alive(pid));
@@ -115,24 +112,21 @@ fn a_second_serve_is_quiet_and_there_stays_one_server() {
 }
 
 #[test]
-fn clients_racing_to_start_a_server_end_with_one() {
+fn apps_opened_at_once_end_with_one() {
     let home = home("race");
     let tmp = Path::new("/tmp");
-    let calls: Vec<_> = (0..8)
-        .map(|_| {
-            home.command(tmp, &["open", "/tmp"])
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::piped())
-                .spawn()
-                .unwrap()
-        })
-        .collect();
-    for call in calls {
-        let out = call.wait_with_output().unwrap();
-        assert!(reached(&out), "{:?}", out);
-    }
-    // The lock names the one that serves; every client reached it.
+    let opened: Vec<_> = (0..8).map(|_| home.command(tmp).spawn().unwrap()).collect();
+    let opened = std::sync::Mutex::new(opened);
+    let running = || {
+        let mut opened = opened.lock().unwrap();
+        (opened.iter_mut())
+            .filter_map(|app| app.try_wait().unwrap().is_none().then(|| app.id()))
+            .collect::<Vec<u32>>()
+    };
+    // All but the one that serves end; it holds the lock and answers.
+    Home::until("all but one ended", || running().len() == 1);
     let pid = home.pid().unwrap();
+    assert_eq!(running(), [u32::try_from(pid).unwrap()]);
     let text = status(&home);
     assert!(text.contains(&format!("pid {pid}")), "{text}");
 }
@@ -143,9 +137,7 @@ fn the_home_places_files_only_and_the_socket_stays_where_every_client_finds_it()
     let other =
         std::path::PathBuf::from(format!("/tmp/ldk-{}-files-elsewhere", std::process::id()));
     std::fs::create_dir_all(&other).unwrap();
-    let mut call = home.command(Path::new("/tmp"), &["open", "/tmp"]);
-    let out = Home::finish(call.env("LLXCODE_HOME", &other));
-    assert!(reached(&out), "{out:?}");
+    home.start(&[("LOCALIX_CODE_HOME", other.to_str().unwrap())]);
     assert!(home.socket().exists(), "the socket moved with the home");
     assert!(!other.join("desk.sock").exists());
     assert!(!other.join("desk.lock").exists());
@@ -157,88 +149,28 @@ fn the_home_places_files_only_and_the_socket_stays_where_every_client_finds_it()
 #[test]
 fn a_test_build_without_its_directory_reaches_nothing() {
     let home = home("unset");
-    let mut call = home.command(Path::new("/tmp"), &["open", "/tmp"]);
+    let mut app = home.command(Path::new("/tmp"));
     let out = Home::finish(
-        call.env_remove("LLXCODE_TEST_DIR")
-            .env_remove("LLXCODE_HOME"),
+        app.env_remove("LOCALIX_CODE_TEST_DIR")
+            .env_remove("LOCALIX_CODE_HOME"),
     );
-    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
     assert!(!Path::new("/nonexistent").exists());
 }
 
 #[test]
-fn a_server_of_another_build_is_reached_and_a_second_serve_starts_nothing() {
+fn an_app_of_another_build_opened_takes_the_place_of_the_one_that_runs() {
     let home = home("builds");
     let tmp = Path::new("/tmp");
-    home.start(&[("LLXCODE_BUILD", "build-a")]);
-    let pid = home.pid().unwrap();
-    let mut again = home.command(tmp, &["serve"]);
-    let again = Home::finish(again.env("LLXCODE_BUILD", "build-b"));
-    assert_eq!(again.status.code(), Some(0));
-    assert!(
-        again.stdout.is_empty() && again.stderr.is_empty(),
-        "{again:?}"
-    );
-    // The clients reach the one that runs; it is not replaced.
-    let (ok, text) = home.window(tmp, r#"{"action":"list"}"#);
-    assert!(ok, "{text}");
-    let status = status(&home);
-    assert!(
-        status.contains(&format!("pid {pid}")) && status.contains("build: build-a"),
-        "{status}"
-    );
-}
-
-#[test]
-fn a_server_of_another_protocol_is_named_and_never_joined_by_a_second() {
-    use std::io::{BufRead, BufReader, Write};
-    use std::os::unix::net::UnixListener;
-    let home = home("older");
-    let tmp = Path::new("/tmp");
-    // What a server of another protocol does with a line it does not know: says so, and closes.
-    let listener = UnixListener::bind(home.socket()).unwrap();
-    let old = std::thread::Builder::new()
-        .name("old-app".into())
-        .spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut line = String::new();
-            BufReader::new(&stream).read_line(&mut line).unwrap();
-            let said = "{\"ok\":false,\"text\":\"not a frame: expected value\"}\n";
-            (&stream).write_all(said.as_bytes()).unwrap();
-        })
-        .unwrap();
-    let out = home.run(tmp, &["open", "/tmp"]);
-    let (ok, text) = (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stderr).to_string(),
-    );
-    assert!(!ok && text.contains("another protocol"), "{text}");
-    // No second server was started beside it.
-    assert_eq!(home.pid(), None);
-    old.join().unwrap();
-}
-
-#[test]
-fn a_listener_that_closes_without_a_word_is_not_called_another_protocol() {
-    use std::os::unix::net::UnixListener;
-    let home = home("silent");
-    let tmp = Path::new("/tmp");
-    let listener = UnixListener::bind(home.socket()).unwrap();
-    let hang_up = std::thread::Builder::new()
-        .name("silent-listener".into())
-        .spawn(move || {
-            // Accepts and closes, as a server dying in its handshake would.
-            let _ = listener.accept();
-        })
-        .unwrap();
-    let out = home.run(tmp, &["open", "/tmp"]);
-    let (ok, text) = (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stderr).to_string(),
-    );
-    assert!(!ok, "{text}");
-    assert!(!text.contains("another protocol"), "{text}");
-    hang_up.join().unwrap();
+    home.start(&[("LOCALIX_CODE_BUILD", "build-a")]);
+    let old = home.pid().unwrap();
+    home.start(&[("LOCALIX_CODE_BUILD", "build-b")]);
+    Home::until("the new build serves", || {
+        home.pid().is_some_and(|pid| pid != old) && status(&home).contains("build: build-b")
+    });
+    Home::wait_gone(old);
+    assert!(!Home::alive(old), "the old build still runs");
+    assert!(home.window(tmp, r#"{"action":"list"}"#).0);
 }
 
 #[test]
@@ -256,7 +188,7 @@ fn a_terminal_is_a_plain_terminal_with_nothing_of_the_app_in_it() {
     let home = home("plain");
     let project = home.dir().join("shop");
     std::fs::create_dir_all(project.join(".git")).unwrap();
-    let command = r#"printf 'is=%s:%s:%s.' "${LLXCODE_PANE-none}" "${LLXCODE_PANE_PROJECT-none}" "$(command -v llxcode || echo none)"; sleep 20"#;
+    let command = r#"printf 'is=%s:%s:%s.' "${LOCALIX_CODE_PANE-none}" "${LOCALIX_CODE_PANE_PROJECT-none}" "$(command -v localix-code || echo none)"; sleep 20"#;
     let open = json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "."});
     let (ok, text) = home.window(&project, &open.to_string());
     assert!(ok, "{text}");

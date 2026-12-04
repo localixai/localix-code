@@ -1,10 +1,10 @@
-//! llxcode's core (`llxcode::terminal::Core`, libghostty-vt), fed as a session feeds it; and the
+//! localix-code's core (`localix_code::terminal::Core`, libghostty-vt), fed as a session feeds it; and the
 //! same with a view's frame (`Render::frame`) taken after every read, which is what the app pays
 //! each time it wakes before anything is drawn: the rows that changed, copied out of the core's
 //! render state.
 
-use llxcode::surface::Frame;
-use llxcode::terminal::{Core, Render};
+use localix_code::surface::Frame;
+use localix_code::terminal::{Core, Render};
 
 use crate::{COLUMNS, Engine, ROWS, Screen};
 

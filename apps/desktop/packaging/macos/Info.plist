@@ -9,9 +9,9 @@
 	<key>CFBundleName</key>
 	<string>Localix Code</string>
 	<key>CFBundleExecutable</key>
-	<string>llxcode</string>
+	<string>localix-code</string>
 	<key>CFBundleIconFile</key>
-	<string>llxcode</string>
+	<string>localix-code</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.rsaryev.localix-code</string>
 	<key>CFBundleInfoDictionaryVersion</key>

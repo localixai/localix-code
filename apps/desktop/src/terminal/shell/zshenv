@@ -4,9 +4,9 @@
 # The app's command stays first on PATH: the files read after this one (macOS's /etc/zprofile,
 # which runs path_helper, and the person's) may set a PATH of their own, so it is put first
 # again at the first prompt.
-if [[ -n ${LLXCODE_ZDOTDIR+x} ]]; then
-  export ZDOTDIR=$LLXCODE_ZDOTDIR
-  unset LLXCODE_ZDOTDIR
+if [[ -n ${LOCALIX_CODE_ZDOTDIR+x} ]]; then
+  export ZDOTDIR=$LOCALIX_CODE_ZDOTDIR
+  unset LOCALIX_CODE_ZDOTDIR
 else
   unset ZDOTDIR
 fi
@@ -14,17 +14,17 @@ if [[ -r ${ZDOTDIR-$HOME}/.zshenv ]]; then
   builtin source -- ${ZDOTDIR-$HOME}/.zshenv
 fi
 if [[ -o interactive ]]; then
-  _llxcode_preexec() {
-    _llxcode_ran=1
+  _localix_code_preexec() {
+    _localix_code_ran=1
     builtin print -n '\e]133;C\a'
   }
-  _llxcode_precmd() {
+  _localix_code_precmd() {
     builtin local code=$?
-    [[ -n $_llxcode_ran ]] && builtin print -n "\e]133;D;$code\a"
-    _llxcode_ran=
+    [[ -n $_localix_code_ran ]] && builtin print -n "\e]133;D;$code\a"
+    _localix_code_ran=
     builtin print -n '\e]133;A\a'
   }
   builtin typeset -ga preexec_functions precmd_functions
-  preexec_functions+=(_llxcode_preexec)
-  precmd_functions=(_llxcode_precmd $precmd_functions)
+  preexec_functions+=(_localix_code_preexec)
+  precmd_functions=(_localix_code_precmd $precmd_functions)
 fi

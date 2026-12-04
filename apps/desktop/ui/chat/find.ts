@@ -20,8 +20,8 @@ export interface Lights {
   clear(name: string): void
 }
 
-const LIT = 'llxcode-find'
-const SHOWN = 'llxcode-find-shown'
+const LIT = 'localix-code-find'
+const SHOWN = 'localix-code-find-shown'
 const SHOW_TEXT = 4
 const NONE: Found = { at: -1, of: 0 }
 // Range's own names for comparing where two ranges start and end.

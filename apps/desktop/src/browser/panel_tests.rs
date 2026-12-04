@@ -215,7 +215,7 @@ fn a_command_that_ended_is_news_only_when_it_ran_long_and_the_person_was_not_loo
 
 #[test]
 fn files_let_go_over_a_page_are_said_by_path_but_the_pictures_it_reads_itself() {
-    let dir = std::env::temp_dir().join(format!("llxcode-dropped-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("localix-code-dropped-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("shots.png")).unwrap();
     for name in ["a.PNG", "b.webp", "c.rs", "d.svg"] {
         std::fs::write(dir.join(name), "").unwrap();

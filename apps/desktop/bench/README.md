@@ -1,6 +1,6 @@
 # Benchmark
 
-How fast llxcode's terminal core takes in a program's output and what it holds, measured the same
+How fast localix-code's terminal core takes in a program's output and what it holds, measured the same
 way for it and for the cores other terminals are built on. This is what the core is held to:
 [`budgets.json`](budgets.json) states the rules, `cargo run --release --bin check` fails when a
 run breaks one, and every run's results are committed under [`results/`](results/).
@@ -14,8 +14,8 @@ a view's frame is made.
 
 | Engine | What it is |
 | --- | --- |
-| `llxcode` | This tree's core: libghostty-vt behind `llxcode::terminal::Core`, fed with `Core::feed` |
-| `llxcode, framed` | The same, and a view's frame (`Render::frame`) taken after every read, as the app takes one each time it wakes |
+| `localix-code` | This tree's core: libghostty-vt behind `localix_code::terminal::Core`, fed with `Core::feed` |
+| `localix-code, framed` | The same, and a view's frame (`Render::frame`) taken after every read, as the app takes one each time it wakes |
 | `alacritty_terminal` | alacritty's core with its own `vte` parser, the core several Rust terminals embed |
 | `wezterm-term` | wezterm's core, from its repository at a pinned commit (it is not released on crates.io) |
 | `rio-vt` | rio's core without its renderer, window and clipboard (`rio-backend` is this crate and those) |
@@ -25,7 +25,7 @@ a view's frame is made.
 
 | Benchmark | What it runs | Results |
 | --- | --- | --- |
-| `throughput` | Every workload into every engine: MB/s (the median of 5 rounds after one thrown away, and the best), the instructions retired per byte, and the last screen held to llxcode's | `throughput.json`, `throughput.md` |
+| `throughput` | Every workload into every engine: MB/s (the median of 5 rounds after one thrown away, and the best), the instructions retired per byte, and the last screen held to localix-code's | `throughput.json`, `throughput.md` |
 | `memory` | Every workload into every engine once, in a process of its own: the most memory the process held resident, less what the same binary holds feeding nothing | `memory.json`, `memory.md` |
 
 The workloads, made by `src/workloads*` from fixed seeds, 16 MiB each, every one ending where a
@@ -61,7 +61,7 @@ line or a frame ends:
   file a read at a time. Each binary's process feeding nothing is its floor, subtracted.
 - **The last screen.** After its last round every engine's screen is read as text (a wide
   character once, combining marks with their letter, trailing spaces left out) with its cursor,
-  and held to llxcode's. Every difference is listed with the first row it is found in; on
+  and held to localix-code's. Every difference is listed with the first row it is found in; on
   `ascii` the budgets require none, so the engines are known to do the same work.
 
 Timings depend on the machine; `results/latest.md` says which one ran them. The ratios between
@@ -84,7 +84,7 @@ the machine's whole attention for a few minutes: nothing else should run meanwhi
 
 ## The quick loop
 
-A change to the core is measured first by `quick/`, a crate of its own with llxcode alone (the
+A change to the core is measured first by `quick/`, a crate of its own with localix-code alone (the
 references are the `references` feature, off there), which shares the bench's `target/`:
 
 ```sh
@@ -93,7 +93,7 @@ cargo run --release -- --save                # keep this run as the one to compa
 cargo run --release -- --save-as start       # or under a name: compare with --against start
 ```
 
-Every workload, 2 MiB each, into `llxcode` and `llxcode, framed`, counted rather than timed: the
+Every workload, 2 MiB each, into `localix-code` and `localix-code, framed`, counted rather than timed: the
 instructions retired per byte, the same on every run; the CPU cycles per byte, the fewest of
 three rounds; and a fingerprint of the last screen, so a change that draws otherwise says so and
 the run exits with 2. A change is kept when it does less work and the fingerprints hold; the
@@ -104,10 +104,10 @@ published figures still come from `run.sh`.
 | Rule | Holds |
 | --- | --- |
 | `every-engine-runs` | Every engine takes in every workload without a panic, timed and in a process of its own |
-| `same-screen` | On `ascii` every engine ends on llxcode's screen and cursor |
-| `above-floor` | On every workload llxcode is at least as fast as `vt100` |
-| `above-reference` | On every workload llxcode is at least as fast as `alacritty_terminal` |
-| `reference-level` | On every workload llxcode is at least 0.6 of the fastest reference (the gap left is inside the core library; `budgets.json` says why) |
-| `memory` | llxcode's core holds at most 24 MiB over its process's floor, on every workload |
+| `same-screen` | On `ascii` every engine ends on localix-code's screen and cursor |
+| `above-floor` | On every workload localix-code is at least as fast as `vt100` |
+| `above-reference` | On every workload localix-code is at least as fast as `alacritty_terminal` |
+| `reference-level` | On every workload localix-code is at least 0.6 of the fastest reference (the gap left is inside the core library; `budgets.json` says why) |
+| `memory` | localix-code's core holds at most 24 MiB over its process's floor, on every workload |
 
 A number changes only together with its reason, in the change that moves it.

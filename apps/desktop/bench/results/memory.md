@@ -1,6 +1,6 @@
 What a terminal holds, in MiB: the most memory a process held resident as it fed one engine one workload from a file, 4 KiB at a time, less what the same binary holds feeding nothing (its floor, the last columns).
 
-| workload | llxcode | llxcode, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 | llxcode vs alacritty_terminal | floor: engine | floor: engine-apart |
+| workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 | localix-code vs alacritty_terminal | floor: engine | floor: engine-apart |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | ascii | 10.6 | 12.4 | 32.1 | 4.4 | 10.5 | 7.8 | 0.33x | 9.0 | 1.5 |
 | dense | 14.7 | 17.3 | 19.4 | 75.0 | 15.6 | 20.4 | 0.76x | 9.0 | 1.5 |

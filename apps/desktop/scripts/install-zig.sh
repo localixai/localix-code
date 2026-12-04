@@ -5,7 +5,7 @@
 #
 #   apps/desktop/scripts/install-zig.sh [DIR]
 #
-# Unpacks into DIR (by default ~/.cache/llxcode/zig), once per version, and prints the folder
+# Unpacks into DIR (by default ~/.cache/localix-code/zig), once per version, and prints the folder
 # that holds `zig`: CI puts it on the PATH (`apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"`). A
 # version already there is checked by `zig version` and used as it is.
 set -eu
@@ -26,7 +26,7 @@ case "$(uname -s)/$(uname -m)" in
     ;;
 esac
 
-root=${1:-${HOME}/.cache/llxcode/zig}
+root=${1:-${HOME}/.cache/localix-code/zig}
 name=zig-$arch-linux-$version
 dir=$root/$name
 if [ -x "$dir/zig" ] && [ "$("$dir/zig" version)" = "$version" ]; then

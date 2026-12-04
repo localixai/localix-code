@@ -77,7 +77,7 @@ fn only_a_newer_release_is_an_update() {
 #[test]
 fn a_file_s_checksum_is_the_one_listed_for_its_name() {
     let sums = "\
-0f3a  llxcode-x86_64-unknown-linux-gnu.tar.gz
+0f3a  localix-code-x86_64-unknown-linux-gnu.tar.gz
 a3b1c5d7e9f00112233445566778899aabbccddeeff001122334455667788990  Localix-Code-macos.zip
 ffff  Localix-Code-macos.dmg
 ";
@@ -99,7 +99,7 @@ fn each_system_has_its_archive_or_none() {
     assert_eq!(archive("macos", "aarch64"), Some("Localix-Code-macos.zip"));
     assert_eq!(
         archive("linux", "x86_64"),
-        Some("llxcode-x86_64-unknown-linux-gnu.tar.gz")
+        Some("localix-code-x86_64-unknown-linux-gnu.tar.gz")
     );
     assert_eq!(archive("macos", "x86_64"), None);
     assert_eq!(archive("linux", "aarch64"), None);

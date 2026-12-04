@@ -1,6 +1,6 @@
 //! Test support, compiled only into test builds (the `test-server` feature, which nothing but
 //! this crate's own dev-dependency turns on): a server directory of a test's own, and the binary
-//! run against it. The lock and the socket live in `LLXCODE_TEST_DIR`, and a server of a test
+//! run against it. The lock and the socket live in `LOCALIX_CODE_TEST_DIR`, and a server of a test
 //! build never opens a window, so no test touches the person's server or shows a thing.
 #![expect(
     clippy::unwrap_used,
@@ -28,7 +28,7 @@ pub struct Home {
 }
 
 impl Home {
-    /// `exe` is the binary under test (`env!("CARGO_BIN_EXE_llxcode")`).
+    /// `exe` is the binary under test (`env!("CARGO_BIN_EXE_localix-code")`).
     pub fn new(exe: &'static str, name: &str) -> Self {
         // Short: a unix socket's path is limited to about a hundred bytes.
         let dir = PathBuf::from(format!("/tmp/ldk-{}-{name}", std::process::id()));
@@ -49,26 +49,26 @@ impl Home {
         self.dir.join("desk.sock")
     }
 
-    /// The binary with this home's environment: its directory for the lock and the socket, and
-    /// the same for the files, so nothing reaches the person's.
-    pub fn command(&self, cwd: &Path, args: &[&str]) -> Command {
-        self.command_of(Path::new(self.exe), cwd, args)
+    /// The app with this home's environment, as the person opens it (it takes no argument): its
+    /// directory for the lock and the socket, and the same for the files, so nothing reaches
+    /// the person's.
+    pub fn command(&self, cwd: &Path) -> Command {
+        self.command_of(Path::new(self.exe), cwd)
     }
 
     /// `command` for the binary at `exe` (a copy a test replaces).
-    pub fn command_of(&self, exe: &Path, cwd: &Path, args: &[&str]) -> Command {
+    pub fn command_of(&self, exe: &Path, cwd: &Path) -> Command {
         let mut command = Command::new(exe);
         command
-            .args(args)
             .current_dir(cwd)
-            .env("LLXCODE_TEST_DIR", &self.dir)
-            .env("LLXCODE_HOME", &self.dir)
+            .env("LOCALIX_CODE_TEST_DIR", &self.dir)
+            .env("LOCALIX_CODE_HOME", &self.dir)
             .env("XDG_CONFIG_HOME", &self.dir);
         command
     }
 
-    pub fn run(&self, cwd: &Path, args: &[&str]) -> Output {
-        Self::finish(&mut self.command(cwd, args))
+    pub fn run(&self, cwd: &Path) -> Output {
+        Self::finish(&mut self.command(cwd))
     }
 
     /// `command` run to its end. The test's own timeout is the harness's: a call that hangs is
@@ -101,17 +101,17 @@ impl Home {
         }
     }
 
-    /// A server started now, with `envs` added to its environment (a build of another name); it
-    /// is not this test's child (it ends with `quit`, or when the test does). Returns once
-    /// it listens.
+    /// The app opened now, as the person opens it, with `envs` added to its environment (a
+    /// build of another name); it is not this test's child (it ends with `quit`, or when the
+    /// test does). Returns once it listens.
     pub fn start(&self, envs: &[(&str, &str)]) {
         let mut command = Command::new("sh");
         command
             .arg("-c")
-            .arg("\"$0\" serve </dev/null >/dev/null 2>&1 &")
+            .arg("\"$0\" </dev/null >/dev/null 2>&1 &")
             .arg(self.exe)
-            .env("LLXCODE_TEST_DIR", &self.dir)
-            .env("LLXCODE_HOME", &self.dir)
+            .env("LOCALIX_CODE_TEST_DIR", &self.dir)
+            .env("LOCALIX_CODE_HOME", &self.dir)
             .env("XDG_CONFIG_HOME", &self.dir);
         for (name, value) in envs {
             command.env(name, value);

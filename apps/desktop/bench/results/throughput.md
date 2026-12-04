@@ -13,7 +13,7 @@ Each workload fed 4 KiB at a time into a fresh 120 by 40 terminal with 10,000 ro
 
 ### MB/s, the median
 
-| workload | llxcode | llxcode, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 | llxcode vs alacritty_terminal | llxcode vs the fastest other |
+| workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 | localix-code vs alacritty_terminal | localix-code vs the fastest other |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | ascii | 347 | 127 | 148 | 30 | 210 | 40 | 2.35x | 1.66x (rio-vt) |
 | dense | 369 | 60 | 330 | 176 | 313 | 366 | 1.12x | 1.01x (vt100) |
@@ -26,7 +26,7 @@ Each workload fed 4 KiB at a time into a fresh 120 by 40 terminal with 10,000 ro
 
 ### MB/s, the best round
 
-| workload | llxcode | llxcode, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
+| workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
 |---|---:|---:|---:|---:|---:|---:|
 | ascii | 368 | 132 | 151 | 38 | 228 | 41 |
 | dense | 374 | 63 | 347 | 178 | 316 | 369 |
@@ -39,7 +39,7 @@ Each workload fed 4 KiB at a time into a fresh 120 by 40 terminal with 10,000 ro
 
 ### Instructions retired per byte (the same on every run)
 
-| workload | llxcode | llxcode, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
+| workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
 |---|---:|---:|---:|---:|---:|---:|
 | ascii | 72.1 | 214.8 | 109.6 | 586.9 | 61.3 | 587.7 |
 | dense | 48.5 | 455.0 | 61.4 | 130.7 | 71.0 | 62.8 |
@@ -50,15 +50,15 @@ Each workload fed 4 KiB at a time into a fresh 120 by 40 terminal with 10,000 ro
 | long-line | 30.4 | 213.6 | 103.3 | 523.7 | 29.9 | 187.4 |
 | recorded | 82.5 | 234.4 | 111.6 | 888.9 | 64.3 | 466.0 |
 
-### The last screen, against llxcode's
+### The last screen, against localix-code's
 
 | workload | last screen |
 |---|---|
-| ascii | every engine ends on llxcode's screen and cursor |
-| dense | every engine ends on llxcode's screen and cursor |
-| scroll-region | every engine ends on llxcode's screen and cursor |
-| cursor | other than llxcode's: vt100 (row 1: "c/main.rsailets     matcompilingh   Ok(())                                   mwarning passed", not "c/main.rsailets    matccompilingh   Ok(())                                   mwarning passed") |
-| unicode | other than llxcode's: wezterm-term (row 38: "한국어 naïve Привет 終端機 a\u{308}\u{323} 🏳\u{fe0f}\u{200d}🌈 🏳\u{fe0f}🌈 👍🏽 👨\u{200d}👩\u{200d}👧\u{200d}👦 👍🏽 😀", not "한국어 naïve Привет 終端機 a\u{308}\u{323} 🏳\u{fe0f}\u{200d}🌈 🏳\u{fe0f}\u{200d}🌈 👍🏽 👨\u{200d}👩\u{200d}👧\u{200d}👦 👍🏽 😀") |
-| tui | every engine ends on llxcode's screen and cursor |
-| long-line | every engine ends on llxcode's screen and cursor |
-| recorded | every engine ends on llxcode's screen and cursor |
+| ascii | every engine ends on localix-code's screen and cursor |
+| dense | every engine ends on localix-code's screen and cursor |
+| scroll-region | every engine ends on localix-code's screen and cursor |
+| cursor | other than localix-code's: vt100 (row 1: "c/main.rsailets     matcompilingh   Ok(())                                   mwarning passed", not "c/main.rsailets    matccompilingh   Ok(())                                   mwarning passed") |
+| unicode | other than localix-code's: wezterm-term (row 38: "한국어 naïve Привет 終端機 a\u{308}\u{323} 🏳\u{fe0f}\u{200d}🌈 🏳\u{fe0f}🌈 👍🏽 👨\u{200d}👩\u{200d}👧\u{200d}👦 👍🏽 😀", not "한국어 naïve Привет 終端機 a\u{308}\u{323} 🏳\u{fe0f}\u{200d}🌈 🏳\u{fe0f}\u{200d}🌈 👍🏽 👨\u{200d}👩\u{200d}👧\u{200d}👦 👍🏽 😀") |
+| tui | every engine ends on localix-code's screen and cursor |
+| long-line | every engine ends on localix-code's screen and cursor |
+| recorded | every engine ends on localix-code's screen and cursor |

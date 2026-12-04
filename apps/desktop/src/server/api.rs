@@ -140,7 +140,7 @@ pub(super) fn describe(build: &str) -> Value {
         .collect();
     json!({
         "protocolVersion": PROTOCOL,
-        "server": {"name": "llxcode", "version": env!("CARGO_PKG_VERSION"), "build": build},
+        "server": {"name": "localix-code", "version": env!("CARGO_PKG_VERSION"), "build": build},
         "methods": methods,
         "events": EVENTS,
         "window": {
@@ -202,7 +202,7 @@ fn present_params() -> Value {
             "project": string(PROJECT),
             "cwd": string("Where a terminal starts when the window has no tab."),
             "env": environment(),
-            "go": {"type": "boolean", "description": "The window goes to the project (`llxcode open DIR`)."},
+            "go": {"type": "boolean", "description": "The window goes to the project."},
         }),
         &["project", "cwd"],
     )

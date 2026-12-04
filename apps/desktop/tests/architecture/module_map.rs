@@ -83,13 +83,12 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
             "wire",
         ],
     ),
-    // The adapters. `cli/app.rs` is the program opened as the app: the server with its window.
+    // The adapters. `start/app.rs` is the program opened as the app: the server with its window.
     ("client", &["bundle", "paths", "projects", "wire"]),
     (
-        "cli",
+        "start",
         &[
-            "acp", "board", "browser", "bundle", "catalog", "client", "git_diff", "kind", "out",
-            "paths", "secrets", "server", "short", "shots",
+            "acp", "browser", "catalog", "client", "git_diff", "kind", "paths", "server",
         ],
     ),
     // The agent's way into the window: it knows no window, desk or transport of the app's.

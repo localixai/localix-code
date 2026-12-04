@@ -21,7 +21,7 @@ const SAYS_MOST: Duration = Duration::from_secs(10);
 /// Where the copy the chats use came from: what Settings says of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
-    /// `LLXCODE_LOCALIXD` names it: a build of the person's own, never changed.
+    /// `LOCALIX_CODE_LOCALIXD` names it: a build of the person's own, never changed.
     Named,
     /// The person chose it in Settings: theirs, never changed.
     Chosen,
@@ -37,7 +37,7 @@ impl Origin {
     /// Where it is from, in the person's words.
     pub fn words(self) -> &'static str {
         match self {
-            Self::Named => "from LLXCODE_LOCALIXD",
+            Self::Named => "from LOCALIX_CODE_LOCALIXD",
             Self::Chosen => "chosen in Settings",
             Self::Path => "from your PATH",
             Self::LocalBin => "from ~/.local/bin",
@@ -149,7 +149,7 @@ pub(super) fn first(
 /// What `program --version` prints, run within a deadline; `home`, where given, is its
 /// `LOCALIXD_HOME` (a copy not yet installed is run so, as localixd's installer does).
 pub(super) fn asked(program: &Path, home: Option<&Path>) -> Result<String, String> {
-    let out = std::env::temp_dir().join(format!("llxcode-localixd-says-{}", crate::token()));
+    let out = std::env::temp_dir().join(format!("localix-code-localixd-says-{}", crate::token()));
     let failed = |why: std::io::Error| format!("{}: {why}", out.display());
     let file = std::fs::File::create(&out).map_err(failed)?;
     let mut command = Command::new(program);

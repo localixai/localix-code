@@ -21,7 +21,7 @@ const site: SiteConfig = {
     {
       os: 'linux',
       label: 'Download for Linux',
-      href: `${RELEASE}/llxcode-x86_64-unknown-linux-gnu.tar.gz`,
+      href: `${RELEASE}/localix-code-x86_64-unknown-linux-gnu.tar.gz`,
       note: 'x86_64, with WebKitGTK 4.1',
       also: 'Also for Linux',
     },

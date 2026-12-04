@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxcode::browser::Browser;
+use localix_code::browser::Browser;
 use serde_json::{Value, json};
 
 const ID: &str = "0b8f6a52-6c1e-4b5e-9a57-3d5f0c2e9a11";
@@ -31,7 +31,7 @@ fn stand_in(bin: &Path) {
 }
 
 pub(crate) fn scenario(browser: &Browser) {
-    let home = std::env::temp_dir().join(format!("llxcode-resume-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("localix-code-resume-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
     let bin = home.join("bin");
     stand_in(&bin);
@@ -46,13 +46,13 @@ pub(crate) fn scenario(browser: &Browser) {
             format!("{}:/usr/bin:/bin", bin.display()),
         ),
     ];
-    let store = Arc::new(llxcode::store::Store::memory().unwrap());
-    let desk = |store: &Arc<llxcode::store::Store>| {
-        let desk = llxcode::desk::Desk::new(
+    let store = Arc::new(localix_code::store::Store::memory().unwrap());
+    let desk = |store: &Arc<localix_code::store::Store>| {
+        let desk = localix_code::desk::Desk::new(
             Some(browser.clone()),
             true,
             home.join("shots"),
-            Arc::new(llxcode::desk::Quiet),
+            Arc::new(localix_code::desk::Quiet),
             Arc::clone(store),
         );
         desk.keep_shell_files_in(home.join("shell"));
@@ -60,8 +60,8 @@ pub(crate) fn scenario(browser: &Browser) {
     };
     let first = desk(&store);
     let project = first.project(&home).unwrap();
-    let owner = llxcode::projects::owner(&project, None);
-    let call = llxcode::desk::Call {
+    let owner = localix_code::projects::owner(&project, None);
+    let call = localix_code::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,

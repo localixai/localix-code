@@ -115,10 +115,10 @@ impl Shared {
 }
 
 /// This build: its version and the binary's size and time, so a rebuilt binary of the same
-/// version is another build. A test build may name one in `LLXCODE_BUILD`.
+/// version is another build. A test build may name one in `LOCALIX_CODE_BUILD`.
 pub fn build() -> String {
     if cfg!(feature = "test-server")
-        && let Some(named) = std::env::var("LLXCODE_BUILD")
+        && let Some(named) = std::env::var("LOCALIX_CODE_BUILD")
             .ok()
             .filter(|b| !b.is_empty())
     {
@@ -139,21 +139,11 @@ pub fn build() -> String {
     format!("{}+{stamp}", env!("CARGO_PKG_VERSION"))
 }
 
-/// How the server begins.
-#[derive(Debug, Clone, Copy)]
-pub struct Begin {
-    /// Its pages drawn out of sight.
-    pub headless: bool,
-    /// The person opened the app: the window comes to them at once, empty when nothing was left
-    /// open.
-    pub opened: bool,
-}
-
 /// The size of `app.log` past which the next start moves it aside.
 const LOG_MOST: u64 = 1 << 20;
 
 /// The server's output (its warnings, a panic's words) into `app.log` in the home when no
-/// terminal shows it: started by LaunchServices or by a client, it has nowhere else to go.
+/// terminal shows it: opened from the Finder or the Dock, it has nowhere else to go.
 pub fn log_to_home() {
     said::listen();
     // SAFETY: isatty only asks what descriptor 2 is.
@@ -180,14 +170,14 @@ pub fn log_to_home() {
 
 /// Serve until the server stops (`app/quit`, or the person quits the app); the exit code.
 /// `browser` is the window's handle, none for a server with terminals only.
-pub fn run(bound: &Bound, browser: Option<Browser>, begin: Begin) -> i32 {
+pub fn run(bound: &Bound, browser: Option<Browser>) -> i32 {
     let hub = Arc::new(Hub::default());
     let events: Arc<dyn crate::desk::Events> = Arc::<Hub>::clone(&hub);
     // What the desk keeps across restarts; without its database it still works, keeping nothing.
     let store = crate::store::Store::open(&crate::paths::database()).or_else(|why| {
         log::warn!(
             "desk: its database could not be opened, nothing is kept across restarts (move the \
-             file aside, or update llxcode): {why}"
+             file aside, or update localix-code): {why}"
         );
         // Kept in the store itself, so `app/status` can tell the person and the agents.
         crate::store::Store::memory_instead(&why)
@@ -201,7 +191,7 @@ pub fn run(bound: &Bound, browser: Option<Browser>, begin: Begin) -> i32 {
     };
     let desk = Desk::new(
         browser,
-        begin.headless,
+        false,
         crate::paths::shots(),
         events,
         Arc::new(store),
@@ -226,9 +216,9 @@ pub fn run(bound: &Bound, browser: Option<Browser>, begin: Begin) -> i32 {
             shared.stop();
         }
     });
-    if begin.opened {
-        shared.desk.reopened();
-    }
+    // The person opened the app: the window comes to them at once, empty when nothing was
+    // left open.
+    shared.desk.reopened();
     let mut failing = false;
     for stream in bound.listener.incoming() {
         if shared.stopping.load(Ordering::SeqCst) {

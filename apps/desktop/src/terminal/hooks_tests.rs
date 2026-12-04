@@ -11,7 +11,7 @@ struct Home(PathBuf);
 impl Home {
     fn new(name: &str) -> Self {
         let home =
-            std::env::temp_dir().join(format!("llxcode-shell-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("localix-code-shell-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&home).unwrap();
         Self(home)
     }
@@ -26,7 +26,7 @@ impl Drop for Home {
 /// Where the shells of this test run keep the app's files: a folder of this process's own, so
 /// two runs of the tests at once never write over each other's.
 fn shell_files() -> PathBuf {
-    std::env::temp_dir().join(format!("llxcode-test-shell-{}", std::process::id()))
+    std::env::temp_dir().join(format!("localix-code-test-shell-{}", std::process::id()))
 }
 
 /// A zsh of the person's in `home`, whose `.zshrc` (in `zdotdir`, when it has one) names its
@@ -88,7 +88,10 @@ fn a_zsh_with_a_folder_of_its_own_keeps_it() {
         return;
     };
     session
-        .type_in("echo zdot=${ZDOTDIR:t} kept=${LLXCODE_ZDOTDIR-no}\n", &[])
+        .type_in(
+            "echo zdot=${ZDOTDIR:t} kept=${LOCALIX_CODE_ZDOTDIR-no}\n",
+            &[],
+        )
         .unwrap();
     let until = session.wait(None, 0, DEFAULT_WAIT);
     assert!(matches!(until, Until::Finished(_)), "{until:?}");
@@ -99,7 +102,7 @@ fn a_zsh_with_a_folder_of_its_own_keeps_it() {
 #[test]
 fn a_shell_told_not_to_is_left_unmarked() {
     let home = Home::new("off");
-    let Some(session) = zsh(&home.0, None, &[("LLXCODE_SHELL_MARKS", "0")]) else {
+    let Some(session) = zsh(&home.0, None, &[("LOCALIX_CODE_SHELL_MARKS", "0")]) else {
         return;
     };
     session.type_in("echo done\n", &[]).unwrap();

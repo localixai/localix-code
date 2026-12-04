@@ -8,47 +8,47 @@
 if [ -r /etc/profile ]; then
   . /etc/profile
 fi
-for _llxcode_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
-  if [ -r "$_llxcode_file" ]; then
-    . "$_llxcode_file"
+for _localix_code_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+  if [ -r "$_localix_code_file" ]; then
+    . "$_localix_code_file"
     break
   fi
 done
-unset _llxcode_file
+unset _localix_code_file
 # A shell with a DEBUG trap of its own is left as it is: there is one such trap.
 if [[ $- == *i* && -z $(trap -p DEBUG) ]]; then
   # Set from the start, and read as `${name-}`: a profile may make an unset name an error.
-  _llxcode_ran=
-  _llxcode_armed=
+  _localix_code_ran=
+  _localix_code_armed=
   # First at each prompt: the command the person ran, if one, ended with this code.
-  _llxcode_prompt() {
+  _localix_code_prompt() {
     local code=$?
-    [[ -n ${_llxcode_ran-} ]] && builtin printf '\e]133;D;%s\a' "$code"
-    _llxcode_ran=
+    [[ -n ${_localix_code_ran-} ]] && builtin printf '\e]133;D;%s\a' "$code"
+    _localix_code_ran=
     return "$code"
   }
   # Last at each prompt: the next command to run is the person's, and the prompt is ready.
-  _llxcode_arm() {
+  _localix_code_arm() {
     builtin printf '\e]133;A\a'
-    _llxcode_armed=1
+    _localix_code_armed=1
   }
   # Before each command. The first after a prompt is the person's, unless it is the next
   # prompt's own: Enter alone ran nothing. It is handed `$_`, which stays what it was. A line
   # that is one subshell alone, `( … )`, runs no command here, and is not said to start or end.
-  _llxcode_debug() {
-    [[ -z ${_llxcode_armed-} || -n ${COMP_LINE-} ]] && return
-    _llxcode_armed=
-    [[ $BASH_COMMAND == _llxcode_prompt ]] && return
-    _llxcode_ran=1
+  _localix_code_debug() {
+    [[ -z ${_localix_code_armed-} || -n ${COMP_LINE-} ]] && return
+    _localix_code_armed=
+    [[ $BASH_COMMAND == _localix_code_prompt ]] && return
+    _localix_code_ran=1
     builtin printf '\e]133;C\a'
   }
   if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
-    PROMPT_COMMAND=(_llxcode_prompt "${PROMPT_COMMAND[@]}" _llxcode_arm)
+    PROMPT_COMMAND=(_localix_code_prompt "${PROMPT_COMMAND[@]}" _localix_code_arm)
   else
     # Each on a line of its own: the person's may end in `;` or a newline.
-    PROMPT_COMMAND="_llxcode_prompt${PROMPT_COMMAND:+
+    PROMPT_COMMAND="_localix_code_prompt${PROMPT_COMMAND:+
 $PROMPT_COMMAND}
-_llxcode_arm"
+_localix_code_arm"
   fi
-  trap '_llxcode_debug "$_"' DEBUG
+  trap '_localix_code_debug "$_"' DEBUG
 fi

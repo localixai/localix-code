@@ -43,12 +43,12 @@ test('typing finds what a person can see, case ignored, and says which is shown 
   const said = await find(p, 'type')
   expect(said!.sealed).toBe(true)
   expect(said!.message.found).toEqual({ tab: 3, query: 'needle', at: 0, of: 3 })
-  expect(lit(p, 'llxcode-find')).toEqual([
+  expect(lit(p, 'localix-code-find')).toEqual([
     ['A needle and a NEEDLE.', 2], ['A needle and a NEEDLE.', 15], ['The last needle', 9],
   ])
   // The one shown is lit apart, over the others.
-  expect(lit(p, 'llxcode-find-shown')).toEqual([['A needle and a NEEDLE.', 2]])
-  expect(p.run(`CSS.highlights.get('llxcode-find-shown').priority`)).toBeGreaterThan(0)
+  expect(lit(p, 'localix-code-find-shown')).toEqual([['A needle and a NEEDLE.', 2]])
+  expect(p.run(`CSS.highlights.get('localix-code-find-shown').priority`)).toBeGreaterThan(0)
 })
 
 test('next and previous walk the matches, round from the last to the first', async () => {
@@ -59,7 +59,7 @@ test('next and previous walk the matches, round from the last to the first', asy
   expect(await at('next')).toBe(2)
   expect(await at('next')).toBe(0)
   expect(await at('previous')).toBe(2)
-  expect(lit(p, 'llxcode-find-shown')).toEqual([['The last needle', 9]])
+  expect(lit(p, 'localix-code-find-shown')).toEqual([['The last needle', 9]])
 })
 
 test('the match shown is scrolled to only when it is out of sight', async () => {
@@ -81,13 +81,13 @@ test('the page is never changed: the marks are highlights, their look an adopted
   expect(p.run('document.body.childNodes.length')).toBe(nodes)
   expect(p.run('first.childNodes.length')).toBe(1)
   const sheet = p.run('document.adoptedStyleSheets.map((s) => s.text).join("")') as string
-  expect(sheet).toContain('::highlight(llxcode-find){background-color:rgb(10 132 255 / 25%)}')
-  expect(sheet).toContain('::highlight(llxcode-find-shown){background-color:rgb(10 132 255 / 60%)}')
+  expect(sheet).toContain('::highlight(localix-code-find){background-color:rgb(10 132 255 / 25%)}')
+  expect(sheet).toContain('::highlight(localix-code-find-shown){background-color:rgb(10 132 255 / 60%)}')
   // Closed, nothing of it is left.
   p.call('find', { tab: 3, step: 'clear', query: '' })
   await settled()
-  expect(lit(p, 'llxcode-find')).toBe(null)
-  expect(lit(p, 'llxcode-find-shown')).toBe(null)
+  expect(lit(p, 'localix-code-find')).toBe(null)
+  expect(lit(p, 'localix-code-find-shown')).toBe(null)
   expect(p.run('document.adoptedStyleSheets.length')).toBe(0)
 })
 
@@ -107,7 +107,7 @@ test('none found says so, and an empty query lights nothing', async () => {
   expect((await find(p, 'type', 'haystack'))!.message.found).toEqual({ tab: 3, query: 'haystack', at: -1, of: 0 })
   await find(p, 'type')
   expect((await find(p, 'type', ''))!.message.found).toEqual({ tab: 3, query: '', at: -1, of: 0 })
-  expect(lit(p, 'llxcode-find')).toBe(null)
+  expect(lit(p, 'localix-code-find')).toBe(null)
 })
 
 test('the query is words, never a pattern', async () => {
@@ -152,7 +152,7 @@ test("a page's own call to find does nothing, and finds out nothing", async () =
   await settled()
   expect([...said]).toEqual([false, false])
   expect(p.posted()).toEqual([])
-  expect(lit(p, 'llxcode-find')).toBe(null)
+  expect(lit(p, 'localix-code-find')).toBe(null)
 })
 
 test('a call nobody waits for (id 0) is not answered, so what the page told waits for a real reply', async () => {

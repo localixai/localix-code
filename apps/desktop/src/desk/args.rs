@@ -1,6 +1,7 @@
 //! What the `window` tool says of itself (its description and JSON Schema) and the small readers
 //! of its arguments.
 
+mod fields;
 mod guide;
 mod kinds;
 mod steps;
@@ -106,40 +107,13 @@ pub fn schema() -> Value {
         "yield_ms",
         json!({"type": "integer", "minimum": 100, "maximum": MAX_YIELD_MS, "description": "The longest the call waits, in ms (a page waits at most 15000)."}),
     );
-    p.extend(file_fields());
+    p.extend(fields::file());
     p.extend(layout_fields());
     p.extend(board_fields());
-    p.extend(said_fields());
+    p.extend(fields::said());
     p.extend(steps::fields());
     (crate::kind::tooled().into_iter()).for_each(|about| kinds::fields(&mut p, about));
     json!({"type": "object", "required": ["action"], "properties": p})
-}
-
-/// `interact`'s fields of what an agent says: its ask of the person, and its session's id.
-fn said_fields() -> Map<String, Value> {
-    let ask = json!({"type": "string", "description": "interact, any tab: what only the person can do there \
-        (sign in, a code, a decision), as one line. It waits in their Event Center until they press \
-        Done, which reaches you as their note, or comment; one a tab, a new one replaces it, \
-        `\"\"` takes it back. Never for news or progress: the Event Center is for what wants them."});
-    let session = super::restore::agent_resume::session_field();
-    Map::from_iter([("ask".into(), ask), ("session".into(), session)])
-}
-
-/// The fields of opening a file in an editor's tab.
-fn file_fields() -> Map<String, Value> {
-    let mut p = Map::new();
-    let mut put = |name: &str, value: Value| {
-        p.insert(name.to_string(), value);
-    };
-    put(
-        "path",
-        json!({"type": "string", "description": "file: a text file of the project (UTF-8, up to 2 MB) to open in an editor, relative to the caller's directory; a file has one tab, shown when opened again."}),
-    );
-    put(
-        "line",
-        json!({"type": "integer", "description": "file, open: the line to show the person."}),
-    );
-    p
 }
 
 /// The fields of where a tab goes in the window: a new one beside another, one zoomed.

@@ -1304,7 +1304,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
-name = "llxcode"
+name = "localix-code"
 version = "0.1.9"
 dependencies = [
  "base64",
@@ -1334,19 +1334,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "llxcode-bench"
+name = "localix-code-bench"
 version = "0.0.0"
 dependencies = [
  "libc",
- "llxcode",
+ "localix-code",
  "serde_json",
 ]
 
 [[package]]
-name = "llxcode-quick"
+name = "localix-code-quick"
 version = "0.0.0"
 dependencies = [
- "llxcode-bench",
+ "localix-code-bench",
  "serde_json",
 ]
 

@@ -2,7 +2,7 @@
 //! on by an agent's `window` calls and by what the person does in its page. A kind says
 //! everything the window and the desk need of it in one description ([`About`]) and answers
 //! through one port ([`Kind`]); neither names a kind, and a kind names neither. The kinds there
-//! are are listed once, where the app is put together (`list_kinds` in `cli.rs`).
+//! are are listed once, where the app is put together (`list_kinds` in `start.rs`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

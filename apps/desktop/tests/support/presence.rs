@@ -1,12 +1,12 @@
 //! The window's three states, through real windows (unseen, as every test's): a shown window
 //! opens as the window, it is put away only when the person asks and comes back only when they
 //! open the app, the agent's acts never change which, putting it away never reflows the page nor
-//! stops it drawing, and llxcode is never the active app.
+//! stops it drawing, and localix-code is never the active app.
 
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{Browser, Driver, WebviewDriver, Window};
-use llxcode::view::Action;
+use localix_code::browser::{Browser, Driver, WebviewDriver, Window};
+use localix_code::view::Action;
 use serde_json::json;
 
 /// Until `want` holds, within ten seconds.

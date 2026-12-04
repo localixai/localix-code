@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use llxcode::browser::{Arranged, Arranging, Asked, Browser, Drawn, Heard, Side};
-use llxcode::layout::Tree;
+use localix_code::browser::{Arranged, Arranging, Asked, Browser, Drawn, Heard, Side};
+use localix_code::layout::Tree;
 
 #[track_caller]
 fn wait(mut ready: impl FnMut() -> bool) {
@@ -269,7 +269,7 @@ fn opened(
     id: u32,
     tree: &mut Drawn,
     (beside, side): (&str, Side),
-) -> llxcode::browser::Panel {
+) -> localix_code::browser::Panel {
     let page = "<html><body style='margin:0'>A pane of keys</body></html>";
     let key = format!("t{id}");
     browser.group(&key, "ui");
@@ -342,18 +342,18 @@ pub(crate) fn keys(browser: &Browser) {
 }
 
 fn board(browser: &Browser) {
-    let mut state = llxcode::board::Board::default();
+    let mut state = localix_code::board::Board::default();
     state.add("First", "", None, "person").unwrap();
     browser.group("b72", "ui");
     let panel = browser.panel(
-        llxcode::browser::BOARD + 72,
+        localix_code::browser::BOARD + 72,
         "UI",
-        llxcode::board::page("UI"),
+        localix_code::board::page("UI"),
     );
     browser.go("ui");
     browser.act("b72", false).unwrap();
     wait(|| browser.peek(&panel, "typeof B") == Ok(json!("function")));
-    panel.paint(&llxcode::board::frame(
+    panel.paint(&localix_code::board::frame(
         &state,
         ("b72", "UI"),
         1,
@@ -381,7 +381,7 @@ fn board(browser: &Browser) {
         )
         .unwrap();
     state.cards[0].title = "Changed elsewhere".to_string();
-    panel.paint(&llxcode::board::frame(
+    panel.paint(&localix_code::board::frame(
         &state,
         ("b72", "UI"),
         2,
@@ -424,7 +424,7 @@ fn board(browser: &Browser) {
             "window.__same = document.querySelector('.card'); true",
         )
         .unwrap();
-    panel.paint(&llxcode::board::frame(
+    panel.paint(&localix_code::board::frame(
         &state,
         ("b72", "UI"),
         3,

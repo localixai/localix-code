@@ -14,6 +14,6 @@ card and a program that ended are already there.
 
 Never type a real password or card number you can read into a page or a terminal, and never ask
 the person to paste one into the chat. Ask them to save it once, as a file of its own named
-NAME in `secrets` of Localix Code's config folder (`~/.config/llxcode/secrets`, mode 0600), then
+NAME in `secrets` of Localix Code's config folder (`~/.config/localix-code/secrets`, mode 0600), then
 name it as `{{secret:NAME}}` in a `fill` or a terminal's `input`: the app types it, and every
 answer shows only `{{secret:NAME}}`.

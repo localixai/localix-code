@@ -1,5 +1,5 @@
 [package]
-name = "llxcode"
+name = "localix-code"
 version = "0.8.0"
 edition = "2024"
 rust-version = "1.96"
@@ -60,21 +60,21 @@ gtk = "0.19"
 pangocairo = "0.22"
 webkit2gtk = "3"
 
-# Test builds only: a server with no window, whose lock and socket are in `LLXCODE_TEST_DIR`,
+# Test builds only: a server with no window, whose lock and socket are in `LOCALIX_CODE_TEST_DIR`,
 # and the harness that runs one. Only the self dev-dependency below turns it on, so no
 # `cargo build` or `cargo install` has it.
 [features]
 test-server = []
 
 [dev-dependencies]
-llxcode = { path = ".", features = ["test-server"] }
+localix-code = { path = ".", features = ["test-server"] }
 
 # The terminal canvas's pixel tests (tests/view_pixels.rs) read and write their pictures as PNG.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFData", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"] }
 
-# Opens a real window: run with LLXCODE_DISPLAY_TESTS=1.
+# Opens a real window: run with LOCALIX_CODE_DISPLAY_TESTS=1.
 [[test]]
 name = "browser"
 harness = false

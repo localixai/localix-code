@@ -2,7 +2,7 @@
 // One call of the app's API (apps/desktop/src/server/api.rs) over its socket, for scripts and the
 // end-to-end run: the handshake, then `method` with `params` (JSON, `{}` when none), and the
 // answer's `text` printed (the whole result with --json). The socket is the one given with
-// --socket, else in $LLXCODE_RUNTIME, else where the app keeps it (src/paths.rs: `llxcode-<uid>`
+// --socket, else in $LOCALIX_CODE_RUNTIME, else where the app keeps it (src/paths.rs: `localix-code-<uid>`
 // in the user's temporary directory). Exit 0 when answered, 1 when the app said no, 3 when no
 // app answers.
 //   node apps/desktop/scripts/api.mjs [--json] [--socket PATH] METHOD [PARAMS]
@@ -13,7 +13,7 @@ import { join } from 'node:path'
 const args = process.argv.slice(2)
 let json = false
 let socket = join(
-  process.env.LLXCODE_RUNTIME || join(userTemp(), `llxcode-${process.getuid()}`),
+  process.env.LOCALIX_CODE_RUNTIME || join(userTemp(), `localix-code-${process.getuid()}`),
   'desk.sock',
 )
 while (args[0]?.startsWith('--')) {

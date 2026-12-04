@@ -62,7 +62,7 @@ export function emitted(): Map<string, string> {
   const files = sources()
   const out = new Map<string, string>()
   if (!files.length) return out
-  const dir = mkdtempSync(join(tmpdir(), 'llxcode-scripts-'))
+  const dir = mkdtempSync(join(tmpdir(), 'localix-code-scripts-'))
   try {
     const done = run(['--noCheck', '--outDir', dir, '--rootDir', root, ...files])
     if (!done.ok) throw new Error(`the page scripts did not emit:\n${done.said}`)

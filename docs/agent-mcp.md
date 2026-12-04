@@ -46,7 +46,7 @@ tool. A kind that is the person's alone (`Kind::tooled`, the Store) is left out 
 
 ## Measured
 
-`cargo test -p llxcode --release --lib -- --ignored --nocapture the_agents_way_in`, on an Apple
+`cargo test -p localix-code --release --lib -- --ignored --nocapture the_agents_way_in`, on an Apple
 silicon laptop (2026-12-04):
 
 | What | Budget | Measured |

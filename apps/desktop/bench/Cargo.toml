@@ -1,7 +1,7 @@
-# The terminal core's benchmark: llxcode's core against other terminals' cores, fed the same bytes.
+# The terminal core's benchmark: localix-code's core against other terminals' cores, fed the same bytes.
 # A crate of its own, outside the app's build: the cores it is compared with never reach the app.
 [package]
-name = "llxcode-bench"
+name = "localix-code-bench"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
-llxcode = { path = "..", optional = true }
+localix-code = { path = "..", optional = true }
 serde_json = "1.0.154"
 # getrusage of each child the memory benchmark starts (wait4), and the kernel's counters.
 libc = "0.2"
@@ -24,13 +24,13 @@ rio-vt = { version = "=0.5.32", default-features = false, optional = true }
 # commit.
 wezterm-term = { git = "https://github.com/wezterm/wezterm", rev = "89e01990a5ad0b30e67d84d68b2fc4ad4eb71276", optional = true }
 
-# Which cores a build links. llxcode's and most references share this crate's binaries; rio-vt
+# Which cores a build links. localix-code's and most references share this crate's binaries; rio-vt
 # is built apart (apart/), as its copy of the simdutf library has the same symbols as the one
 # inside libghostty-vt, and one binary would run one copy for both. The quick loop (quick/) links
-# llxcode alone.
+# localix-code alone.
 [features]
 default = ["ours", "references"]
-ours = ["dep:llxcode"]
+ours = ["dep:localix-code"]
 references = ["dep:alacritty_terminal", "dep:vt100", "dep:wezterm-term"]
 rio = ["dep:rio-vt"]
 

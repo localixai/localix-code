@@ -18,14 +18,18 @@ pub(in crate::update) fn published(
     std::fs::create_dir_all(&files).unwrap();
     let made = dir.join(format!("made-{version}"));
     std::fs::create_dir_all(&made).unwrap();
-    std::fs::write(made.join("llxcode"), format!("#!/bin/sh\necho {says}\n")).unwrap();
+    std::fs::write(
+        made.join("localix-code"),
+        format!("#!/bin/sh\necho {says}\n"),
+    )
+    .unwrap();
     let archive = files.join(name);
     let packed = [
         "-czf".as_ref(),
         archive.as_os_str(),
         "-C".as_ref(),
         made.as_os_str(),
-        "llxcode".as_ref(),
+        "localix-code".as_ref(),
     ];
     run("tar", &packed).unwrap();
     let sum = sha256(&files.join(name)).unwrap();
@@ -42,7 +46,7 @@ pub(in crate::update) fn published(
     (from, release)
 }
 
-const NAME: &str = "llxcode-x86_64-unknown-linux-gnu.tar.gz";
+const NAME: &str = "localix-code-x86_64-unknown-linux-gnu.tar.gz";
 
 #[test]
 fn an_update_is_fetched_checked_and_unpacked() {
@@ -51,7 +55,7 @@ fn an_update_is_fetched_checked_and_unpacked() {
     let heard = Mutex::new(Vec::new());
     let told = |so_far: u64| heard.lock().unwrap().push(so_far);
     let staged = stage(&from, &release, NAME, &dir.join("staging"), &told).unwrap();
-    assert_eq!(staged, dir.join("staging/unpacked/llxcode"));
+    assert_eq!(staged, dir.join("staging/unpacked/localix-code"));
     assert!(
         std::fs::read_to_string(&staged)
             .unwrap()

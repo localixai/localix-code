@@ -64,7 +64,7 @@ fn run(program: &str, args: &[&std::ffi::OsStr]) -> Result<(), String> {
 pub(super) fn unpacked(name: &str) -> &'static str {
     match name.ends_with(".zip") {
         true => "Localix Code.app",
-        false => "llxcode",
+        false => "localix-code",
     }
 }
 

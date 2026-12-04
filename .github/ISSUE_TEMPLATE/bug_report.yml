@@ -20,8 +20,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: "The app: the output of `llxcode --version`. The extension: its version in the editor's Extensions view, and the editor's (Help → About)."
-      placeholder: "llxcode 0.4.0"
+      description: "The app: its version in Localix Code → About Localix Code. The extension: its version in the editor's Extensions view, and the editor's (Help → About)."
+      placeholder: "localix-code 0.4.0"
     validations:
       required: true
   - type: input
@@ -53,5 +53,5 @@ body:
     id: output
     attributes:
       label: Output or logs
-      description: "The output, with the log lines from when it happened: the app's `app.log` (in its home, `LLXCODE_HOME`); the extension's Output panel, Localix Code."
+      description: "The output, with the log lines from when it happened: the app's `app.log` (in its home, `LOCALIX_CODE_HOME`); the extension's Output panel, Localix Code."
       render: text

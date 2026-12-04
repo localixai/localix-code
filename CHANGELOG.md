@@ -16,17 +16,21 @@
   The Store is yours alone: an agent no longer searches it or asks to install from it.
 - The window tool's guide shows its calls as the tool's arguments, and short steps as strings
   in a `steps` call.
-- A terminal of the app is a plain terminal: the app puts nothing of its own in it, no
-  `llxcode` on its `PATH`, no variables, no Claude Code plugin. The `llxcode` command keeps
-  `open [DIR]`, `serve` and `--version`; `window`, `guide`, `status`, `quit`, `mcp`, `secret`
-  and `hook` are gone, and so is the Claude Code plugin. What went with them: an agent in a
-  terminal no longer controls the window; a terminal agent's permission requests are no longer
-  answered in the Event Center; Claude Code's session id no longer comes from its hooks (the
-  command line and "+" still give it); a page's comments no longer reach an agent in a
-  terminal as a turn. The agent in the app's chat will control the window instead, through MCP.
-  A card run by an agent from the board starts it on a prompt that reads the card from
-  `.localix/board.json`. A secret is saved as a file of its own, `secrets/NAME` in the config
-  folder. Scripts call the app's API with `apps/desktop/scripts/api.mjs`.
+- Localix Code has no command line. The program takes no argument and only you open it (the
+  Finder, the Dock, Spotlight; on Linux its entry in your applications menu); nothing else
+  starts it, and scripts only connect to the app that runs, through its API
+  (`apps/desktop/scripts/api.mjs`). Its one name is now `localix-code`: the program, its
+  folders (`~/.local/share/localix-code`, `~/.config/localix-code`), its variables
+  (`LOCALIX_CODE_*`) and the Linux archive. What earlier versions kept under their own names is
+  not carried over.
+- A terminal of the app is a plain terminal: the app puts nothing of its own in it, no command
+  on its `PATH`, no variables, no Claude Code plugin. What went with it: an agent in a terminal
+  no longer controls the window; a terminal agent's permission requests are no longer answered
+  in the Event Center; Claude Code's session id no longer comes from its hooks ("+" still gives
+  it); a page's comments no longer reach an agent in a terminal as a turn. The agent in the
+  app's chat controls the window instead, through MCP. A card run by an agent from the board
+  starts it on a prompt that reads the card from `.localix/board.json`. A secret is saved as a
+  file of its own, `secrets/NAME` in the config folder.
 - A thin status bar at the window's foot: the cup and Settings, the project's branch with what
   is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff),
   localixd (its version, "Installing localixd …" while it installs or updates, a dot when an

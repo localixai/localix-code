@@ -8,12 +8,12 @@ use super::install::tests::published;
 use super::*;
 use crate::fetch::tests::folder;
 
-const NAME: &str = "llxcode-x86_64-unknown-linux-gnu.tar.gz";
+const NAME: &str = "localix-code-x86_64-unknown-linux-gnu.tar.gz";
 
-/// An updater of a build of `current`, its app the file `dir/app/llxcode` (which says `old`),
+/// An updater of a build of `current`, its app the file `dir/app/localix-code` (which says `old`),
 /// reading the releases laid out under `dir`. Every change of what it tells is kept.
 fn updater(dir: &Path, current: &str) -> (Updater, PathBuf, Arc<Mutex<Vec<Stage>>>) {
-    let app = dir.join("app/llxcode");
+    let app = dir.join("app/localix-code");
     std::fs::create_dir_all(app.parent().unwrap()).unwrap();
     std::fs::write(&app, "old").unwrap();
     let place = app.clone();
@@ -67,9 +67,12 @@ fn a_newer_release_is_fetched_made_ready_and_put_in_place_when_asked() {
     assert_eq!(std::fs::read_to_string(&app).unwrap(), "old");
     let again = updater.apply().unwrap();
     assert!(std::fs::read_to_string(&app).unwrap().contains("echo new"));
-    assert_eq!((again.place, again.old), (app, dir.join("app/llxcode.old")));
     assert_eq!(
-        std::fs::read_to_string(dir.join("app/llxcode.old")).unwrap(),
+        (again.place, again.old),
+        (app, dir.join("app/localix-code.old"))
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("app/localix-code.old")).unwrap(),
         "old"
     );
     let _ = std::fs::remove_dir_all(dir);
@@ -95,7 +98,12 @@ fn a_release_that_is_not_newer_is_no_update() {
 #[test]
 fn a_newer_release_with_no_build_for_this_system_is_no_update() {
     let dir = folder("updater-other-systems");
-    published(&dir, "0.2.0", "llxcode-for-another-system.tar.gz", "theirs");
+    published(
+        &dir,
+        "0.2.0",
+        "localix-code-for-another-system.tar.gz",
+        "theirs",
+    );
     let (updater, _, _) = updater(&dir, "0.1.5");
     updater.check_now();
     let told = updater.told();
@@ -242,7 +250,7 @@ fn an_update_is_put_in_place_once_however_often_it_is_asked() {
 fn why_a_build_is_not_updated_is_asked_again_with_the_next_check() {
     let dir = folder("updater-place-again");
     published(&dir, "0.2.0", NAME, "new");
-    let app = dir.join("app/llxcode");
+    let app = dir.join("app/localix-code");
     std::fs::create_dir_all(app.parent().unwrap()).unwrap();
     std::fs::write(&app, "old").unwrap();
     let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));

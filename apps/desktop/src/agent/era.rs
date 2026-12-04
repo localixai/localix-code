@@ -79,7 +79,7 @@ fn supported() -> Vec<&'static str> {
 }
 
 fn server_info() -> Value {
-    json!({"name": "llxcode", "title": "Localix Code", "version": env!("CARGO_PKG_VERSION")})
+    json!({"name": "localix-code", "title": "Localix Code", "version": env!("CARGO_PKG_VERSION")})
 }
 
 /// The `initialize` result: the legacy revision to speak (the one asked when it is known, else

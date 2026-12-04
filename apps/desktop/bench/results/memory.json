@@ -4,8 +4,8 @@
     {
       "added": {
         "alacritty_terminal": 33652736,
-        "llxcode": 11124736,
-        "llxcode, framed": 12976128,
+        "localix-code": 11124736,
+        "localix-code, framed": 12976128,
         "rio-vt": 11010048,
         "vt100": 8175616,
         "wezterm-term": 4636672
@@ -15,8 +15,8 @@
       "name": "ascii",
       "peaks": {
         "alacritty_terminal": 43089920,
-        "llxcode": 20561920,
-        "llxcode, framed": 22413312,
+        "localix-code": 20561920,
+        "localix-code, framed": 22413312,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 12615680,
@@ -27,8 +27,8 @@
     {
       "added": {
         "alacritty_terminal": 20365312,
-        "llxcode": 15450112,
-        "llxcode, framed": 18153472,
+        "localix-code": 15450112,
+        "localix-code, framed": 18153472,
         "rio-vt": 16367616,
         "vt100": 21381120,
         "wezterm-term": 78610432
@@ -38,8 +38,8 @@
       "name": "dense",
       "peaks": {
         "alacritty_terminal": 29802496,
-        "llxcode": 24887296,
-        "llxcode, framed": 27590656,
+        "localix-code": 24887296,
+        "localix-code, framed": 27590656,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 17973248,
@@ -50,8 +50,8 @@
     {
       "added": {
         "alacritty_terminal": 3768320,
-        "llxcode": 688128,
-        "llxcode, framed": 2490368,
+        "localix-code": 688128,
+        "localix-code, framed": 2490368,
         "rio-vt": 1441792,
         "vt100": 229376,
         "wezterm-term": 2195456
@@ -61,8 +61,8 @@
       "name": "scroll-region",
       "peaks": {
         "alacritty_terminal": 13205504,
-        "llxcode": 10125312,
-        "llxcode, framed": 11927552,
+        "localix-code": 10125312,
+        "localix-code, framed": 11927552,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 3047424,
@@ -73,8 +73,8 @@
     {
       "added": {
         "alacritty_terminal": 10403840,
-        "llxcode": 3014656,
-        "llxcode, framed": 4784128,
+        "localix-code": 3014656,
+        "localix-code, framed": 4784128,
         "rio-vt": 3571712,
         "vt100": 9076736,
         "wezterm-term": 2113536
@@ -84,8 +84,8 @@
       "name": "cursor",
       "peaks": {
         "alacritty_terminal": 19841024,
-        "llxcode": 12451840,
-        "llxcode, framed": 14221312,
+        "localix-code": 12451840,
+        "localix-code, framed": 14221312,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 5177344,
@@ -96,8 +96,8 @@
     {
       "added": {
         "alacritty_terminal": 37011456,
-        "llxcode": 12943360,
-        "llxcode, framed": 14860288,
+        "localix-code": 12943360,
+        "localix-code, framed": 14860288,
         "rio-vt": 11616256,
         "vt100": 23396352,
         "wezterm-term": 5324800
@@ -107,8 +107,8 @@
       "name": "unicode",
       "peaks": {
         "alacritty_terminal": 46448640,
-        "llxcode": 22380544,
-        "llxcode, framed": 24297472,
+        "localix-code": 22380544,
+        "localix-code, framed": 24297472,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 13221888,
@@ -119,8 +119,8 @@
     {
       "added": {
         "alacritty_terminal": 491520,
-        "llxcode": 786432,
-        "llxcode, framed": 2670592,
+        "localix-code": 786432,
+        "localix-code, framed": 2670592,
         "rio-vt": 950272,
         "vt100": 425984,
         "wezterm-term": 933888
@@ -130,8 +130,8 @@
       "name": "tui",
       "peaks": {
         "alacritty_terminal": 9928704,
-        "llxcode": 10223616,
-        "llxcode, framed": 12107776,
+        "localix-code": 10223616,
+        "localix-code, framed": 12107776,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 2555904,
@@ -142,8 +142,8 @@
     {
       "added": {
         "alacritty_terminal": 33669120,
-        "llxcode": 11190272,
-        "llxcode, framed": 13156352,
+        "localix-code": 11190272,
+        "localix-code, framed": 13156352,
         "rio-vt": 11026432,
         "vt100": 42237952,
         "wezterm-term": 5931008
@@ -153,8 +153,8 @@
       "name": "long-line",
       "peaks": {
         "alacritty_terminal": 43106304,
-        "llxcode": 20627456,
-        "llxcode, framed": 22593536,
+        "localix-code": 20627456,
+        "localix-code, framed": 22593536,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 12632064,
@@ -165,8 +165,8 @@
     {
       "added": {
         "alacritty_terminal": 33931264,
-        "llxcode": 11632640,
-        "llxcode, framed": 13565952,
+        "localix-code": 11632640,
+        "localix-code, framed": 13565952,
         "rio-vt": 11616256,
         "vt100": 2916352,
         "wezterm-term": 5586944
@@ -176,8 +176,8 @@
       "name": "recorded",
       "peaks": {
         "alacritty_terminal": 43368448,
-        "llxcode": 21069824,
-        "llxcode, framed": 23003136,
+        "localix-code": 21069824,
+        "localix-code, framed": 23003136,
         "none": 9437184,
         "none, apart": 1605632,
         "rio-vt": 13221888,

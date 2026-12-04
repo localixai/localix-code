@@ -124,10 +124,10 @@ impl Updater {
     }
 
     /// The updater of this app, reading the project's releases. In a build for development
-    /// `LLXCODE_UPDATE_FROM` names another place that holds them; a release reads its own
+    /// `LOCALIX_CODE_UPDATE_FROM` names another place that holds them; a release reads its own
     /// alone, whatever its environment says.
     pub fn of_this_app() -> Self {
-        let from = std::env::var("LLXCODE_UPDATE_FROM").ok();
+        let from = std::env::var("LOCALIX_CODE_UPDATE_FROM").ok();
         let from = from.filter(|from| cfg!(debug_assertions) && !from.is_empty());
         Self::new(Given {
             from: from.map_or_else(From::default, |base| From::at(&base)),

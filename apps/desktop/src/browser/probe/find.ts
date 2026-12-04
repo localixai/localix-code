@@ -11,8 +11,8 @@ import { bare, type Builtin, type Kept, part, replace, send } from './start'
 // shown of how many, for the tab the window named (`{found: {tab, query, at, of}}`); `clear`
 // takes every mark away. Where the engine has no highlights the match shown is the selection.
 const FIND_MOST = 1000
-const LIT = 'llxcode-find'
-const SHOWN = 'llxcode-find-shown'
+const LIT = 'localix-code-find'
+const SHOWN = 'localix-code-find-shown'
 const ACCENT = '#0a84ff'
 const SHOW_TEXT = 4
 // Text a person never reads as the page's words.

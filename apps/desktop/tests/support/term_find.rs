@@ -7,8 +7,8 @@
 
 use std::time::{Duration, Instant};
 
-use llxcode::browser::Browser;
-use llxcode::surface::Surface;
+use localix_code::browser::Browser;
+use localix_code::surface::Surface;
 use serde_json::Value;
 
 use super::terminal_view::{opened, seen_in};

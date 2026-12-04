@@ -4,9 +4,9 @@
 
 use std::process::ExitCode;
 
-use llxcode_bench::Run;
-use llxcode_bench::engines::OURS;
-use llxcode_bench::report::folder;
+use localix_code_bench::Run;
+use localix_code_bench::engines::OURS;
+use localix_code_bench::report::folder;
 use serde_json::Value;
 
 fn read(run: Run, name: &str) -> Option<Value> {
@@ -30,7 +30,7 @@ fn mbps(engines: &[Value], name: &str) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-/// Where llxcode is slower than `min` times what `theirs` picks from a workload's engines.
+/// Where localix-code is slower than `min` times what `theirs` picks from a workload's engines.
 fn slower(
     throughput: &Value,
     min: f64,

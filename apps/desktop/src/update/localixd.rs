@@ -1,7 +1,7 @@
 //! localixd, the daemon every chat speaks to: found where the person keeps it as a chat's link
 //! starts, installed into its own home when it is nowhere (at that moment, never at the app's
 //! start), and kept up to date there by the app's own update check. A copy the person put
-//! elsewhere (a package, a build of their own, `LLXCODE_LOCALIXD`) is theirs and never changed.
+//! elsewhere (a package, a build of their own, `LOCALIX_CODE_LOCALIXD`) is theirs and never changed.
 //!
 //! `Daemon` is the one owner of which copy the chats use and of the last update that failed;
 //! Settings reads it through the updater. One install runs at a time: chats that open while it
@@ -51,7 +51,7 @@ pub(crate) struct Given {
     pub(crate) key: String,
     /// This system as a release names it; none where there is no build.
     pub(crate) system: Option<&'static str>,
-    /// `LLXCODE_LOCALIXD`: a copy the person names, used as it is.
+    /// `LOCALIX_CODE_LOCALIXD`: a copy the person names, used as it is.
     pub(crate) named: Option<OsString>,
 }
 
@@ -107,7 +107,7 @@ impl Daemon {
             releases: RELEASES.to_string(),
             key: RELEASE_KEY.to_string(),
             system: fetched::system(std::env::consts::OS, std::env::consts::ARCH),
-            named: std::env::var_os("LLXCODE_LOCALIXD").filter(|named| !named.is_empty()),
+            named: std::env::var_os("LOCALIX_CODE_LOCALIXD").filter(|named| !named.is_empty()),
         })
     }
 
@@ -127,7 +127,7 @@ impl Daemon {
     }
 
     /// `chosen` answers the copy the person chose in Settings, if any: used as it is, after
-    /// `LLXCODE_LOCALIXD`. Given once, as the app's own checks begin.
+    /// `LOCALIX_CODE_LOCALIXD`. Given once, as the app's own checks begin.
     pub fn chosen_by(&self, chosen: Arc<dyn Fn() -> Option<PathBuf> + Send + Sync>) {
         let _ = self.chosen.set(chosen);
     }

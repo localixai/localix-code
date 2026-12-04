@@ -61,7 +61,7 @@ impl Painted {
 
 /// A folder with a `localixd` that says back what it is sent, and a chat tab of it.
 fn echoing(name: &str) -> (std::path::PathBuf, Arc<dyn Tab>, Arc<Painted>) {
-    let dir = std::env::temp_dir().join(format!("llxcode-chat-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("localix-code-chat-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let program = dir.join("localixd");
     std::fs::write(&program, "#!/bin/sh\nexec /bin/cat\n").unwrap();

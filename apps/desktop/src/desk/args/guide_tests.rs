@@ -58,7 +58,7 @@ fn every_topic_prints_alone_within_what_a_host_keeps() {
         // Some hosts keep only the first 4096 bytes of what a call prints or a tool says.
         assert!(text.len() <= 4096, "{topic}: {} bytes", text.len());
         assert!(
-            !text.contains("llxcode window"),
+            !text.contains("localix-code "),
             "{topic} names a command there is none of"
         );
     }

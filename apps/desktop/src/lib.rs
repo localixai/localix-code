@@ -1,10 +1,10 @@
-//! llxcode: Localix Code, the native workspace for many coding agents at once. Work sessions
+//! Localix Code, the native workspace for many coding agents at once. Work sessions
 //! across projects: a chat with an agent beside its terminals, a browser, a board and a Store. Sessions
 //! in a PTY, painted into tabs of the window; pages on the system's WebView (WKWebView on macOS,
 //! WebKitGTK on Linux), each driven through a probe script; a bar and a side that list the tabs of one project at a time, kept as one layout of
 //! windows, workspaces and tabs; on macOS a small preview in a screen corner. The app is the
-//! server (the bundle, or `llxcode open`; `llxcode serve` is its launch out of sight), and keeps
-//! each caller's tabs apart, within the project they work in. Its terminals are plain terminals:
+//! server, opened by the person and by nothing else, with no command line; it keeps each
+//! caller's tabs apart, within the project they work in. Its terminals are plain terminals:
 //! nothing of the app's is put into them.
 //!
 //! The layers, from the window up: [`browser`] (the window and its pages), [`terminal`]
@@ -22,7 +22,6 @@ pub mod board;
 pub mod browser;
 pub mod bundle;
 pub mod catalog;
-pub mod cli;
 pub mod client;
 pub mod desk;
 pub mod editor;
@@ -38,7 +37,6 @@ pub mod kind;
 pub mod layout;
 pub mod ledger;
 pub mod offers;
-pub mod out;
 pub mod page;
 pub mod paths;
 pub mod projects;
@@ -47,6 +45,7 @@ pub mod served;
 pub mod server;
 pub mod short;
 pub mod shots;
+pub mod start;
 pub mod store;
 pub mod surface;
 pub mod terminal;

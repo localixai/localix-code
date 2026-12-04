@@ -8,10 +8,10 @@ fn a_warning_is_a_line_with_its_time_and_where_it_was_said() {
     assert_eq!(
         line(
             1_794_500_000,
-            "llxcode::desk",
+            "localix_code::desk",
             &format_args!("the window did not open: {}", "no folder")
         ),
-        "1794500000 llxcode::desk: the window did not open: no folder"
+        "1794500000 localix_code::desk: the window did not open: no folder"
     );
 }
 

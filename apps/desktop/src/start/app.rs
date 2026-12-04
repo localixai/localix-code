@@ -1,16 +1,16 @@
-//! llxcode opened as an app: Localix Code.app from the Finder, Spotlight or the Dock (macOS), or
-//! `llxcode open` (the desktop entry elsewhere). It is the server itself, its window brought to
-//! the person at once: with no tab in it yet, their shell in their home. When a server of this
-//! build runs already (one a client started), the window is asked of it instead; one of another
-//! build is stopped, and the app takes its place: the person opened this app.
+//! The app opened: Localix Code.app from the Finder, Spotlight or the Dock (macOS), or its
+//! desktop entry elsewhere. It is the server itself, its window brought to the person at once:
+//! with no tab in it yet, their shell in their home. When this build's app runs already, the
+//! window is asked of it over its socket instead; one of another build is stopped, and the app
+//! takes its place: the person opened this app.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
-use super::{Serving, serving};
-use crate::client::{Start, Trouble, ask};
+use super::serving;
+use crate::client::{Trouble, ask};
 
 /// The app opened: the server run with its window brought to the person. What happened goes
 /// to `app.log` in the desk's home, where a person who wonders can read it.
@@ -22,12 +22,7 @@ pub(super) fn run() -> u8 {
         Ok(crate::server::Binding::Bound(bound)) => {
             said.push("the app serves".into());
             note(&said);
-            let serve = Serving {
-                headless: false,
-                windowless: false,
-                opened: true,
-            };
-            serving(bound, serve)
+            serving(bound)
         }
         Ok(crate::server::Binding::Running) => {
             let code = present(&mut said, home.as_deref());
@@ -42,42 +37,8 @@ pub(super) fn run() -> u8 {
     }
 }
 
-/// `llxcode open`: on macOS the system opens Localix Code.app, as the Dock does, and the command
-/// is done; the app is not this terminal's (closing the terminal leaves it running). Elsewhere,
-/// or run from no app (a build in the tree), this process is the app.
-pub(super) fn open() -> u8 {
-    #[cfg(target_os = "macos")]
-    if let Some(bundle) = crate::bundle::app() {
-        return match ask_open(&bundle) {
-            Ok(()) => super::OK,
-            Err(why) => {
-                crate::out::warn(&format!(
-                    "llxcode: {} did not open: {why}",
-                    bundle.display()
-                ));
-                super::FAILED
-            }
-        };
-    }
-    run()
-}
-
-/// The system asked to open `bundle`, as the Dock does (with this caller's places for the app's
-/// files, as a call that starts it): done once `open` says so, within a few seconds.
-#[cfg(target_os = "macos")]
-fn ask_open(bundle: &Path) -> Result<(), String> {
-    let mut open = std::process::Command::new("/usr/bin/open");
-    crate::client::keep_places(&mut open);
-    let child = open.arg(bundle).spawn().map_err(|why| why.to_string())?;
-    match crate::client::reap(child)?.recv_timeout(std::time::Duration::from_secs(10)) {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(status.to_string()),
-        Err(_) => Err("the system did not answer".into()),
-    }
-}
-
 /// How many times a server of another build is stopped for this one, when another starts again
-/// in its place before this one could (a client of that build that starts its own).
+/// in its place before this one could.
 const TAKEOVERS: usize = 3;
 
 /// The lock and the socket, taken from a server of another build when one holds them: it is
@@ -89,7 +50,7 @@ fn bind_taking_over(said: &mut Vec<String>) -> std::io::Result<crate::server::Bi
             return Ok(bound);
         };
         let notes: crate::client::Notes = std::sync::Arc::new(|_, _| {});
-        let other = match crate::client::Client::connect(Start::Never, &notes) {
+        let other = match crate::client::Client::connect(&notes) {
             Ok(Some(client)) if client.server.build != crate::server::build() => client,
             // This build's, or none that answers: it is asked for the window.
             _ => return Ok(crate::server::Binding::Running),
@@ -139,7 +100,7 @@ fn present(said: &mut Vec<String>, home: Option<&Path>) -> u8 {
         "cwd": home.display().to_string(),
         "env": crate::client::environment(),
     }));
-    match ask(Start::Never, "window/present", &params) {
+    match ask("window/present", &params) {
         Ok(answer) => {
             said.push(
                 answer.value["text"]
@@ -154,42 +115,9 @@ fn present(said: &mut Vec<String>, home: Option<&Path>) -> u8 {
                 Trouble::Refused(why) | Trouble::Lost(why) => why,
                 Trouble::None => "no server answered".into(),
             };
-            // Where the person can see it from `llxcode open`; the log has it for the icon.
-            crate::out::warn(&format!("llxcode: the window did not open: {why}"));
             said.push(format!("the window did not open: {why}"));
             1
         }
-    }
-}
-
-/// `llxcode open DIR`: the window on the project at `dir` (from the current directory), as it
-/// was left, or with what it had open; the app started, out of sight, when it is not running.
-pub(super) fn open_in(dir: &str) -> u8 {
-    let folder = std::env::current_dir().unwrap_or_default().join(dir);
-    if !folder.is_dir() {
-        crate::out::warn(&format!("llxcode: {} is not a folder", folder.display()));
-        return super::UNREACHABLE;
-    }
-    let caller = crate::client::Caller::at(&folder, None);
-    let params = caller.with(json!({
-        "cwd": folder.display().to_string(),
-        "env": crate::client::environment(),
-        "go": true,
-    }));
-    match ask(Start::Spawn, "window/present", &params) {
-        Ok(answer) => {
-            crate::out::say(answer.value["text"].as_str().unwrap_or_default());
-            super::OK
-        }
-        Err(Trouble::Refused(why)) => {
-            crate::out::warn(&format!("llxcode: {why}"));
-            super::FAILED
-        }
-        Err(Trouble::Lost(why)) => {
-            crate::out::warn(&format!("llxcode: {why}"));
-            super::UNREACHABLE
-        }
-        Err(Trouble::None) => super::UNREACHABLE,
     }
 }
 

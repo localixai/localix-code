@@ -33,7 +33,7 @@ fn where_the_cursor_is_is_answered_once() {
 #[test]
 fn the_terminal_names_itself_either_way_it_is_asked() {
     let version = env!("CARGO_PKG_VERSION");
-    let name = format!("\x1bP>|llxcode {version}\x1b\\");
+    let name = format!("\x1bP>|localix-code {version}\x1b\\");
     let mut core = core(5, 20);
     assert_eq!(answered(&mut core, b"\x1b[>q"), name);
     assert_eq!(answered(&mut core, b"\x1b[>0q"), name);

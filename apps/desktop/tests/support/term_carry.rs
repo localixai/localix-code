@@ -8,7 +8,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{Browser, Pointing, TermAnswer, TermProbe};
+use localix_code::browser::{Browser, Pointing, TermAnswer, TermProbe};
 
 use super::term_drop::{at_rest, carried, lift_to, opened_in, press, row_of};
 use super::terminal_view::seen_in;

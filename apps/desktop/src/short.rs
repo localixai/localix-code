@@ -80,7 +80,7 @@ impl Verb {
         self.name
     }
 
-    /// How the command is written, after `llxcode`.
+    /// How the command is written, after `localix-code`.
     pub const fn synopsis(&self) -> &'static str {
         self.synopsis
     }

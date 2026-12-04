@@ -39,7 +39,7 @@ fn only_an_object_with_its_own_llx_field_is_an_ask() {
 
 #[test]
 fn a_path_is_found_from_the_base_asked_else_from_the_project() {
-    let dir = std::env::temp_dir().join(format!("llxcode-asks-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("localix-code-asks-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("in")).unwrap();
     std::fs::write(dir.join("in/x.md"), "").unwrap();
     let real = dir.canonicalize().unwrap();

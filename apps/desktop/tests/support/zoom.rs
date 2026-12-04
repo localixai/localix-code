@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use llxcode::browser::{Arranged, Arranging, Browser, Drawn, Heard, Panel};
-use llxcode::layout::Tree;
+use localix_code::browser::{Arranged, Arranging, Browser, Drawn, Heard, Panel};
+use localix_code::layout::Tree;
 
 #[track_caller]
 fn wait(mut ready: impl FnMut() -> bool) {

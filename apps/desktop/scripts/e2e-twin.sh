@@ -9,14 +9,14 @@
 # pictures back to target/e2e (with `--update`, the README's to assets/ as well).
 # It needs `twin` (localix-twin) on the PATH and its ready image: `TWIN_IMAGE`, `tahoe` unless
 # set (`twin image list`; one is made by `twin image prepare`). The twin, `TWIN` or
-# `llxcode-e2e`, is made once and kept, stopped after each run, so the next one starts in
-# seconds; `twin rm llxcode-e2e` drops it. `TWIN_KEEP=1` leaves it running after the run, to
-# look at what failed there (the run's scratch, its app.log among it, is /private/tmp/llxcode-e2e).
+# `localix-code-e2e`, is made once and kept, stopped after each run, so the next one starts in
+# seconds; `twin rm localix-code-e2e` drops it. `TWIN_KEEP=1` leaves it running after the run, to
+# look at what failed there (the run's scratch, its app.log among it, is /private/tmp/localix-code-e2e).
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
 image=${TWIN_IMAGE:-tahoe}
-name=${TWIN:-llxcode-e2e}
+name=${TWIN:-localix-code-e2e}
 update=false
 for arg in "$@"; do [ "$arg" != --update ] || update=true; done
 command -v twin >/dev/null || { echo "e2e-twin: twin is not on the PATH (localix-twin)" >&2; exit 2; }
@@ -45,19 +45,18 @@ twin sh "$name" -- 'launchctl disable gui/$(id -u)/com.apple.tipsd; launchctl bo
 
 # The tree as e2e.sh reads it: the script, its client of the app's API, the demo project, and
 # assets/ for --update.
-guest=/Users/twin/llxcode
+guest=/Users/twin/localix-code
 twin sh "$name" -- "rm -rf $guest && mkdir -p $guest/apps/desktop/scripts $guest/assets $guest/target/e2e" >/dev/null
 twin put "$name" apps/desktop/scripts/e2e.sh "$guest/apps/desktop/scripts/e2e.sh" >/dev/null
 twin put "$name" apps/desktop/scripts/api.mjs "$guest/apps/desktop/scripts/api.mjs" >/dev/null
 twin put "$name" apps/desktop/e2e "$guest/apps/desktop/e2e" >/dev/null
 twin put "$name" "$app" "$guest/Localix Code.app" >/dev/null
-for mine in "$HOME/.local/share/llxcode" "$HOME/.local/share/llxterm"; do
-  [ -f "$mine/catalog.sqlite" ] || continue
-  twin sh "$name" -- 'mkdir -p ~/.local/share/llxcode' >/dev/null
-  twin put "$name" "$mine/catalog.sqlite" /Users/twin/.local/share/llxcode/catalog.sqlite >/dev/null
-  [ ! -d "$mine/catalog" ] || twin put "$name" "$mine/catalog" /Users/twin/.local/share/llxcode/catalog >/dev/null
-  break
-done
+mine="$HOME/.local/share/localix-code"
+if [ -f "$mine/catalog.sqlite" ]; then
+  twin sh "$name" -- 'mkdir -p ~/.local/share/localix-code' >/dev/null
+  twin put "$name" "$mine/catalog.sqlite" /Users/twin/.local/share/localix-code/catalog.sqlite >/dev/null
+  [ ! -d "$mine/catalog" ] || twin put "$name" "$mine/catalog" /Users/twin/.local/share/localix-code/catalog >/dev/null
+fi
 if desktop=$(command -v agent-desktop); then
   twin put "$name" "$(readlink -f "$desktop")" /tmp/agent-desktop >/dev/null
   twin sh "$name" --sudo -- 'install -m 755 /tmp/agent-desktop /usr/local/bin/agent-desktop' >/dev/null

@@ -81,7 +81,7 @@ export function createClient(deps: ClientDeps) {
   let feedLoop: ((event: HostEvent) => void) | null = null
   const feed = (event: HostEvent) => (feedLoop ? feedLoop(event) : queued.push(event))
   // The window says which build it is as a link begins; `initialize` names it from then on.
-  const client = { name: 'llxcode', title: 'Localix Code', version: '' }
+  const client = { name: 'localix-code', title: 'Localix Code', version: '' }
   const link = new DaemonLink({
     feed, log, client,
     // The chat draws no form or link question yet: localixd asks it none.

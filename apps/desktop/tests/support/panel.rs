@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{
+use localix_code::browser::{
     Browser, Driver, Ledger, Panel, Past, Place, TabKind, WebviewDriver, Window,
 };
 use serde_json::{Value, json};
@@ -258,7 +258,7 @@ pub(crate) fn first(browser: &Browser) {
     assert_eq!(showing(browser), Some((tab.clone(), vec![tab.clone()])));
     // Long enough for WebKit to have settled what it thinks of the window.
     std::thread::sleep(Duration::from_millis(300));
-    // A window that never takes the keyboard never makes llxcode the active app either: the person's
+    // A window that never takes the keyboard never makes localix-code the active app either: the person's
     // full-screen terminal keeps its keys while a test, `exec` or the agent opens one.
     #[cfg(target_os = "macos")]
     for _ in 0..20 {
@@ -522,7 +522,7 @@ fn history_menu(browser: &Browser) {
         std::thread::sleep(Duration::from_millis(20));
     }
     let after = browser.listing().unwrap_or_default();
-    let ids = |listed: &[llxcode::WindowTab]| -> Vec<String> {
+    let ids = |listed: &[localix_code::WindowTab]| -> Vec<String> {
         listed.iter().map(|tab| tab.id.clone()).collect()
     };
     assert_eq!(ids(&after), ids(&before));

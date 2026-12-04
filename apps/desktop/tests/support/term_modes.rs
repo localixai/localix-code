@@ -4,8 +4,8 @@
 //! keys (1007), and the cursor drawn where a program moved it with nothing written (a shell's
 //! Left arrow).
 
-use llxcode::browser::{Browser, Edit, TermAnswer, TermProbe};
-use llxcode::surface::Shape;
+use localix_code::browser::{Browser, Edit, TermAnswer, TermProbe};
+use localix_code::surface::Shape;
 
 use super::pasteboard::{Saved, put};
 use super::terminal_view::{opened, read, seen_in};

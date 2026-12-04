@@ -125,7 +125,7 @@ pub(super) fn checksum(sums: &str, name: &str) -> Option<String> {
 pub(super) fn archive(os: &str, arch: &str) -> Option<&'static str> {
     match (os, arch) {
         ("macos", "aarch64") => Some("Localix-Code-macos.zip"),
-        ("linux", "x86_64") => Some("llxcode-x86_64-unknown-linux-gnu.tar.gz"),
+        ("linux", "x86_64") => Some("localix-code-x86_64-unknown-linux-gnu.tar.gz"),
         _ => None,
     }
 }

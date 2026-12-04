@@ -30,8 +30,8 @@ const words = (ranges: readonly Range[] | undefined) => (ranges ?? []).map((rang
 test('every match is lit, its case ignored, the query taken as words and never as a pattern', () => {
   const { lit, find } = chat('<p>Free delivery from $30.</p><p>FREE returns, a.c and abc</p>')
   expect(find.step('free', false, true)).toEqual({ at: 0, of: 2 })
-  expect(words(lit.get('llxcode-find'))).toEqual(['Free', 'FREE'])
-  expect(words(lit.get('llxcode-find-shown'))).toEqual(['Free'])
+  expect(words(lit.get('localix-code-find'))).toEqual(['Free', 'FREE'])
+  expect(words(lit.get('localix-code-find-shown'))).toEqual(['Free'])
   expect(find.step('a.c', false, true)).toEqual({ at: 0, of: 1 })
   expect(find.step('$30.', false, true)).toEqual({ at: 0, of: 1 })
 })
@@ -43,7 +43,7 @@ test('Next and Previous walk the matches round, and the one shown is brought int
   expect(find.step('cart', false, false)).toEqual({ at: 2, of: 3 })
   expect(find.step('cart', false, false)).toEqual({ at: 0, of: 3 })
   expect(find.step('cart', true, false)).toEqual({ at: 2, of: 3 })
-  expect(sure(lit.get('llxcode-find-shown')?.[0], 'the match shown').startContainer.textContent).toBe('cart three')
+  expect(sure(lit.get('localix-code-find-shown')?.[0], 'the match shown').startContainer.textContent).toBe('cart three')
   expect(shown.length).toBe(5)
 })
 
@@ -79,7 +79,7 @@ test('as the chat grows the count follows, and the match shown stays the one it 
   more.textContent = 'cart three'
   root.prepend(more)
   expect(find.again()).toEqual({ at: 2, of: 3 })
-  expect(sure(lit.get('llxcode-find-shown')?.[0], 'the match shown').startContainer.textContent).toBe('cart two')
+  expect(sure(lit.get('localix-code-find-shown')?.[0], 'the match shown').startContainer.textContent).toBe('cart two')
 })
 
 test('closing takes every mark away', () => {

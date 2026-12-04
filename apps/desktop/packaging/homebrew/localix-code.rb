@@ -1,8 +1,8 @@
-# The cask for the rsaryev/homebrew-tap tap, as Casks/llxcode.rb there. A release fills in its
+# The cask for the rsaryev/homebrew-tap tap, as Casks/localix-code.rb there. A release fills in its
 # version and the DMG's checksum (the line for Localix-Code-macos.dmg in SHA256SUMS):
-#   sed "s/@VERSION@/0.1.6/; s/@SHA256@/<checksum>/" packaging/homebrew/llxcode.rb
-# Then: brew install --cask rsaryev/tap/llxcode
-cask "llxcode" do
+#   sed "s/@VERSION@/0.1.6/; s/@SHA256@/<checksum>/" packaging/homebrew/localix-code.rb
+# Then: brew install --cask rsaryev/tap/localix-code
+cask "localix-code" do
   version "@VERSION@"
   sha256 "@SHA256@"
 
@@ -24,8 +24,8 @@ cask "llxcode" do
   uninstall quit: "io.github.rsaryev.localix-code"
 
   zap trash: [
-    "~/.config/llxcode",
-    "~/.local/share/llxcode",
+    "~/.config/localix-code",
+    "~/.local/share/localix-code",
     "~/Library/Caches/io.github.rsaryev.localix-code",
     "~/Library/HTTPStorages/io.github.rsaryev.localix-code",
     "~/Library/Saved Application State/io.github.rsaryev.localix-code.savedState",

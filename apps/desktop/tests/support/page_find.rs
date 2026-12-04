@@ -7,7 +7,7 @@
 
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{Browser, Driver, Window};
+use localix_code::browser::{Browser, Driver, Window};
 use serde_json::Value;
 
 /// What the toolbar's row shows, and whether its field has the keys.
@@ -18,8 +18,8 @@ const READ: &str = "(() => ({ open: !document.getElementById('find').hidden, \
 
 /// The marks in the page: every match lit, the one shown, the sheets adopted and the rules of
 /// the marks' own.
-const MARKS: &str = "[CSS.highlights.get('llxcode-find')?.size ?? 0, \
-    CSS.highlights.get('llxcode-find-shown')?.size ?? 0, document.adoptedStyleSheets.length, \
+const MARKS: &str = "[CSS.highlights.get('localix-code-find')?.size ?? 0, \
+    CSS.highlights.get('localix-code-find-shown')?.size ?? 0, document.adoptedStyleSheets.length, \
     document.adoptedStyleSheets[0]?.cssRules.length ?? 0].join()";
 
 /// Until `want` holds, within ten seconds.

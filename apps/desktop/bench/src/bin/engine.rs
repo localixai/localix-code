@@ -2,5 +2,5 @@
 //! this crate links (every one but rio-vt, whose binary is `apart/`'s).
 
 fn main() -> std::process::ExitCode {
-    llxcode_bench::child::serve()
+    localix_code_bench::child::serve()
 }

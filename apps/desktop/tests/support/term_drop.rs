@@ -12,11 +12,11 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{
+use localix_code::browser::{
     Browser, CarrySeen, PaneSeen, Panel, Pointing, TermAnswer, TermProbe, TermSeen,
 };
-use llxcode::surface::Surface;
-use llxcode::terminal::Session;
+use localix_code::surface::Surface;
+use localix_code::terminal::Session;
 
 use super::terminal_view::seen_in;
 

@@ -1,8 +1,8 @@
 # The app, protocol and updates (design)
 
 The app is one per user and holds the window and all its state. Its API is JSON-RPC on a unix
-socket: `llxcode open [DIR]` is its client, and so are scripts and the end-to-end run
-(`apps/desktop/scripts/api.mjs`). A terminal of the app is a plain terminal: nothing of the app
+socket: scripts and the end-to-end run are its clients (`apps/desktop/scripts/api.mjs`). It has
+no command line, and only the person opens it: every other party only connects to it. A terminal of the app is a plain terminal: nothing of the app
 is put in its environment, and a program in it does not control the window. The agent in the
 app's chat is the one that controls the window, through an MCP server the app gives each chat
 session (`agent/`). The desk calls no model and knows no agent. Each part below is built test
@@ -11,21 +11,21 @@ first; a live check uses a hidden window only.
 ## Layers
 
 ```text
-llxcode open, a script ──one socket a call──▶ the app ──▶ window, tabs, PTYs
+a script ──one socket a call──▶ the app ──▶ window, tabs, PTYs
                                                (one per user, holds all the state)
 an agent in the chat ──MCP──▶ the app
 ```
 
 ## One app per user
 
-- `serve` takes a lock at a fixed per-user path (by uid), independent of `LLXCODE_HOME` and
-  of the build, and holds it for its life. A second `serve` exits 0, quietly, when an app of
-  the same build already runs; when another build runs, it starts nothing and the client reaches
-  the running app (and replaces it only through the handoff below).
+- The app takes a lock at a fixed per-user path (by uid), independent of `LOCALIX_CODE_HOME`
+  and of the build, and holds it for its life. A second app opened while one of the same build
+  runs asks it for its window over the socket and ends; one of another build stops it and takes
+  its place.
 - Only the app creates a window and owns its life: open, show, hide, close, the tabs, the
   strip. No other process ever makes one.
-- Two clients starting an app at the same moment end with one.
-- `LLXCODE_HOME` only says where files go (logs, screenshots, comments). Tests get an app with no
+- Apps opened at the same moment end with one.
+- `LOCALIX_CODE_HOME` only says where files go (logs, screenshots, comments). Tests get an app with no
   window that exists in test builds alone.
 
 ## The protocol (client and app)

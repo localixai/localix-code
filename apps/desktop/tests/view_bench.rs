@@ -28,9 +28,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use cast::{Cast, Event};
-use llxcode::browser::{TermLook, TermPainter};
-use llxcode::surface::Frame;
-use llxcode::terminal::{Core, Render};
+use localix_code::browser::{TermLook, TermPainter};
+use localix_code::surface::Frame;
+use localix_code::terminal::{Core, Render};
 
 const COLUMNS: u16 = 200;
 const ROWS: u16 = 60;

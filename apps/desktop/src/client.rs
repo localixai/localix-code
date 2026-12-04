@@ -1,15 +1,13 @@
-//! The client's side of the socket: find the server, start it when a call needs one (the app,
-//! through LaunchServices, when this program is the app's; else this program as `serve`), say
-//! `initialize`, and keep a [`Link`] to ask on. `llxcode open` is its client.
+//! The client's side of the socket: reach the app that runs, say `initialize`, and keep a
+//! [`Link`] to ask on. Nothing here starts the app: only the person opens it, and every other
+//! party only connects to it. Its clients are the app itself (one opened while another runs asks
+//! that one for its window) and the tests.
 
 mod link;
 mod params;
 
 use std::os::unix::net::UnixStream;
-use std::os::unix::process::CommandExt;
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{Receiver, sync_channel};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use std::sync::Arc;
 
@@ -20,17 +18,6 @@ pub use params::{Caller, environment};
 
 use crate::wire::PROTOCOL;
 
-/// Whether a call may start the app.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Start {
-    /// Start it if nothing answers.
-    Spawn,
-    /// Never: ending tabs or fetching comments must not bring the app up.
-    Never,
-}
-
-/// How long a started app has to listen.
-const READY: Duration = Duration::from_secs(20);
 /// How long the handshake may take.
 const SHAKE: Duration = Duration::from_secs(10);
 
@@ -49,42 +36,14 @@ pub struct Client {
 }
 
 impl Client {
-    /// The app, or `None` when nothing listens and `start` is `Never`. `notes` hears the
-    /// app's notifications.
-    pub fn connect(start: Start, notes: &Notes) -> Result<Option<Self>, String> {
-        let socket = crate::paths::socket();
-        if let Ok(stream) = UnixStream::connect(&socket) {
-            return Self::over(stream, notes).map(Some);
-        }
-        if start == Start::Never {
-            return Ok(None);
-        }
-        let exited = reap(start_server()?)?;
-        let deadline = Instant::now() + READY;
-        loop {
-            if let Ok(stream) = UnixStream::connect(&socket) {
-                return Self::over(stream, notes).map(Some);
-            }
-            // One that lost the race for the lock ends well; one that failed says why.
-            if let Ok(status) = exited.try_recv()
-                && !status.success()
-            {
-                return Err(format!(
-                    "the server could not start ({status}): {}",
-                    log_tail()
-                ));
-            }
-            if Instant::now() >= deadline {
-                return Err(format!(
-                    "the server did not start within {}s (see {})",
-                    READY.as_secs(),
-                    crate::paths::log().display()
-                ));
-            }
-            crate::backoff(crate::BACKOFF);
+    /// The app that runs, or `None` when nothing listens. `notes` hears the app's
+    /// notifications.
+    pub fn connect(notes: &Notes) -> Result<Option<Self>, String> {
+        match UnixStream::connect(crate::paths::socket()) {
+            Ok(stream) => Self::over(stream, notes).map(Some),
+            Err(_) => Ok(None),
         }
     }
-
     /// The handshake over `stream`.
     pub fn over(stream: UnixStream, notes: &Notes) -> Result<Self, String> {
         // Before anything is sent (the caller's environment goes with a call): whatever
@@ -96,7 +55,7 @@ impl Client {
             .map_err(|e| format!("the server's socket: {e}"))?;
         let hello = json!({
             "protocolVersion": PROTOCOL,
-            "clientInfo": {"name": "llxcode", "version": env!("CARGO_PKG_VERSION"), "build": crate::server::build()},
+            "clientInfo": {"name": "localix-code", "version": env!("CARGO_PKG_VERSION"), "build": crate::server::build()},
             "capabilities": {"binary": true},
         });
         let answer = link
@@ -128,7 +87,7 @@ impl Client {
 
 /// Why a call has no answer.
 pub enum Trouble {
-    /// No server runs, and the call did not ask for one.
+    /// The app does not run.
     None,
     /// The server spoke, and said no.
     Refused(String),
@@ -136,9 +95,8 @@ pub enum Trouble {
     Lost(String),
 }
 
-/// `method` asked of the server, once more after a connection that broke under it: the one
-/// request `llxcode open` makes.
-pub fn ask(start: Start, method: &str, params: &Value) -> Result<Answer, Trouble> {
+/// `method` asked of the app that runs, once more after a connection that broke under it.
+pub fn ask(method: &str, params: &Value) -> Result<Answer, Trouble> {
     let notes: Notes = Arc::new(|_, _| {});
     // Every request has a key, so that the one made again is not done twice.
     let mut params = params.clone();
@@ -148,9 +106,9 @@ pub fn ask(start: Start, method: &str, params: &Value) -> Result<Answer, Trouble
             .or_insert_with(|| json!(crate::token()));
     }
     let mut last = Trouble::None;
-    let (mut start, mut asked) = (start, false);
+    let mut asked = false;
     for _ in 0..2 {
-        let client = match Client::connect(start, &notes) {
+        let client = match Client::connect(&notes) {
             Ok(Some(client)) => client,
             Ok(None) if asked => {
                 return Err(Trouble::Lost(
@@ -166,102 +124,12 @@ pub fn ask(start: Start, method: &str, params: &Value) -> Result<Answer, Trouble
             Err(other @ (Error::Broken(_) | Error::Timeout | Error::Foreign(_))) => {
                 last = Trouble::Lost(other.to_string());
                 // The app took the call, then the connection broke: an app still there answers
-                // the retry from what it kept, and one that is gone was quit, not to be started
-                // again for a call it may have run.
-                (start, asked) = (Start::Never, true);
+                // the retry from what it kept, and one that is gone was quit.
+                asked = true;
             }
         }
     }
     Err(last)
-}
-
-/// The server started: the app through LaunchServices when this program is the app's (so it
-/// runs as the app, with its name and its Dock icon, and one of it), else this program as
-/// `serve`, in a session of its own. Either writes its own log (`server::log_to_home`).
-fn start_server() -> Result<Child, String> {
-    crate::paths::ensure_home().map_err(|e| format!("{}: {e}", crate::paths::home().display()))?;
-    let mut server = match crate::bundle::app() {
-        Some(app) => launch(&app),
-        None => {
-            let exe = std::env::current_exe().map_err(|e| format!("cannot find itself: {e}"))?;
-            let mut server = Command::new(exe);
-            server.arg("serve");
-            // SAFETY: the hook calls only setsid, which is async-signal-safe: the server outlives
-            // this caller's terminal and its process group.
-            unsafe { server.pre_exec(detach) };
-            server
-        }
-    };
-    server
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("could not start the server: {e}"))
-}
-
-/// `open` asked to start `app` as the server, in the background (it never takes the person's
-/// keys), its files where this caller's are (`paths::MOVED_BY`).
-fn launch(app: &std::path::Path) -> Command {
-    let mut open = Command::new("/usr/bin/open");
-    open.arg("-g").arg("-a").arg(app);
-    keep_places(&mut open);
-    open.arg("--args").arg("serve");
-    open
-}
-
-/// `open` told this caller's places for the app's files (`paths::MOVED_BY`), which LaunchServices
-/// does not pass on by itself: the app it starts keeps its files where the caller's other
-/// commands do.
-pub(crate) fn keep_places(open: &mut Command) {
-    for name in crate::paths::MOVED_BY {
-        if let Some(value) = std::env::var_os(name) {
-            let mut pair = std::ffi::OsString::from(name);
-            pair.push("=");
-            pair.push(value);
-            open.arg("--env").arg(pair);
-        }
-    }
-}
-
-/// What started the server (`open`, or the server itself) waited for on a thread of its own, so
-/// that it is reaped when it ends however long this process lives; its exit status comes on the
-/// channel.
-pub(crate) fn reap(mut child: Child) -> Result<Receiver<ExitStatus>, String> {
-    let (status, exited) = sync_channel(1);
-    std::thread::Builder::new()
-        .name("server-reaper".into())
-        .spawn(move || {
-            if let Ok(ended) = child.wait() {
-                let _ = status.send(ended);
-            }
-        })
-        .map_err(|e| format!("could not wait for the app: {e}"))?;
-    Ok(exited)
-}
-
-/// The last line of the app's log: why it did not start. Only its end is read.
-fn log_tail() -> String {
-    use std::io::{Read as _, Seek as _, SeekFrom};
-    let mut tail = Vec::new();
-    if let Ok(mut log) = std::fs::File::open(crate::paths::log()) {
-        let _ = log.seek(SeekFrom::End(-4096));
-        let _ = log.take(4096).read_to_end(&mut tail);
-    }
-    String::from_utf8_lossy(&tail)
-        .lines()
-        .rfind(|line| !line.trim().is_empty())
-        .unwrap_or("no word in app.log")
-        .to_string()
-}
-
-/// Between fork and exec: a session of its own.
-fn detach() -> std::io::Result<()> {
-    // SAFETY: setsid takes nothing and only makes the forked child a session leader.
-    match unsafe { libc::setsid() } {
-        -1 => Err(std::io::Error::last_os_error()),
-        _ => Ok(()),
-    }
 }
 
 #[cfg(test)]

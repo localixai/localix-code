@@ -1,4 +1,4 @@
-//! The quick loop: what one change to llxcode's core did, the same on every run. Every workload
+//! The quick loop: what one change to localix-code's core did, the same on every run. Every workload
 //! of the bench, 2 MiB each, fed 4 KiB at a time to the core alone and with a frame after every
 //! read, counted rather than timed:
 //!
@@ -23,8 +23,8 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use llxcode_bench::engines::{self, Role};
-use llxcode_bench::{Run, counters, fast_cores, feed_all, workloads};
+use localix_code_bench::engines::{self, Role};
+use localix_code_bench::{Run, counters, fast_cores, feed_all, workloads};
 use serde_json::{Map, Value, json};
 
 /// The bytes of each workload, and the rounds of each of which the fewest cycles are kept:

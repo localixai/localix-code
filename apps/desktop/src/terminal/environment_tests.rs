@@ -40,7 +40,7 @@ fn an_interactive_terminal_does_not_inherit_automation_color_overrides() {
     assert_eq!(
         text,
         format!(
-            "term=xterm-256color\ndepth=truecolor\nprogram=llxcode\nversion={}\n\
+            "term=xterm-256color\ndepth=truecolor\nprogram=localix-code\nversion={}\n\
              no_color=unset\nforce_color=unset\nclicolor=1\nclicolor_force=unset\nkept=kept\ntty=all",
             env!("CARGO_PKG_VERSION")
         )
@@ -51,7 +51,7 @@ fn an_interactive_terminal_does_not_inherit_automation_color_overrides() {
 fn an_inherited_server_environment_also_gets_the_terminals_capabilities() {
     let text = run(CAPABILITIES, None);
     for line in [
-        "program=llxcode",
+        "program=localix-code",
         "no_color=unset",
         "force_color=unset",
         "clicolor=1",
@@ -86,7 +86,7 @@ fn a_command_the_app_starts_finds_what_the_persons_own_terminal_finds() {
 fn a_terminal_is_a_plain_terminal_with_nothing_of_the_apps_on_its_path() {
     let vars = [("PATH".to_string(), "/usr/bin:/bin".to_string())];
     let text = run(
-        r#"printf '%s|%s' "$PATH" "${LLXCODE_BIN-none}""#,
+        r#"printf '%s|%s' "$PATH" "${LOCALIX_CODE_BIN-none}""#,
         Some(&vars),
     );
     assert_eq!(text, "/usr/bin:/bin|none");

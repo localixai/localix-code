@@ -4,7 +4,7 @@
 //! on Linux; a larger font from Settings is drawn at once in a smaller grid, a long line wrapped
 //! again to fit; the light and the dark theme are drawn as each is chosen.
 
-use llxcode::browser::{Browser, TermAnswer, TermProbe};
+use localix_code::browser::{Browser, TermAnswer, TermProbe};
 use serde_json::json;
 
 use super::terminal_view::{opened, seen_in};

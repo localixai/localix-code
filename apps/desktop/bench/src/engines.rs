@@ -1,5 +1,5 @@
-//! The cores compared, each behind `Engine`: llxcode's own (libghostty-vt behind
-//! `llxcode::terminal::Core`), alone and with the frame a view takes after every read, as the app
+//! The cores compared, each behind `Engine`: localix-code's own (libghostty-vt behind
+//! `localix_code::terminal::Core`), alone and with the frame a view takes after every read, as the app
 //! does when it wakes; then the references; and a baseline that takes nothing, for the memory a
 //! process needs before any terminal. Every build lists every engine, so the tables are the same;
 //! one can be made only in a build that links it (its feature), and each is run in the binary
@@ -21,7 +21,7 @@ use crate::{Engine, Screen};
 /// What an engine is in the comparison.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// llxcode's own core.
+    /// localix-code's own core.
     Ours,
     /// Another terminal's core, the level ours is held to.
     Reference,
@@ -60,10 +60,10 @@ pub struct Kind {
     pub make: Option<Make>,
 }
 
-/// The name of llxcode's core alone, whose screen every other engine's is compared with.
-pub const OURS: &str = "llxcode";
-/// llxcode's core with a frame taken after every read.
-pub const FRAMED: &str = "llxcode, framed";
+/// The name of localix-code's core alone, whose screen every other engine's is compared with.
+pub const OURS: &str = "localix-code";
+/// localix-code's core with a frame taken after every read.
+pub const FRAMED: &str = "localix-code, framed";
 /// The engines the memory benchmark subtracts: each binary's process with no terminal.
 pub const NONE: &str = "none";
 pub const NONE_APART: &str = "none, apart";

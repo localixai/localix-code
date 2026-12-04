@@ -16,7 +16,7 @@ A session in that terminal is that worker: it acts on the board under its name, 
 
 ## Where it is kept
 
-The board is kept in the app's database (`~/.local/share/llxcode/llxcode.sqlite`), so it outlives the app and every session reads the same one. After each change it is written out to `.localix/board.json` in the project, for git and for an agent in a terminal to read.
+The board is kept in the app's database (`~/.local/share/localix-code/localix-code.sqlite`), so it outlives the app and every session reads the same one. After each change it is written out to `.localix/board.json` in the project, for git and for an agent in a terminal to read.
 
 ## From an agent
 

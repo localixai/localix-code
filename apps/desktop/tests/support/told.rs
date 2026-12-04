@@ -4,8 +4,8 @@
 
 use std::time::{Duration, Instant};
 
-use llxcode::browser::{Armed, Driver, Notice, Observation, WebviewDriver};
-use llxcode::view::Action;
+use localix_code::browser::{Armed, Driver, Notice, Observation, WebviewDriver};
+use localix_code::view::Action;
 
 fn reference(page: &Observation, role: &str, name: &str) -> String {
     page.elements

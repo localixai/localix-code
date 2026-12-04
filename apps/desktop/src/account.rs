@@ -1,5 +1,5 @@
 //! The person's account as the system keeps it: the shell they log in with. An app started by
-//! the Finder, the Dock or `serve` with a bare environment may have no `SHELL`; the account
+//! the Finder or the Dock with a bare environment may have no `SHELL`; the account
 //! still names their shell, and a terminal must open that one, never a stand-in.
 
 use std::ffi::CStr;

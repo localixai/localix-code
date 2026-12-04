@@ -204,7 +204,7 @@ fn a_link_at_the_place_is_the_persons_and_is_never_followed() {
     let elsewhere = scratch.path().join("elsewhere");
     scratch.file("elsewhere/SKILL.md", "# Linked\n");
     scratch.file(
-        "elsewhere/.llxcode.json",
+        "elsewhere/.localix-code.json",
         r#"{"listing": "src/pdf", "version": "1.0.0"}"#,
     );
     std::fs::create_dir_all(scratch.path().join(".claude/skills")).unwrap();

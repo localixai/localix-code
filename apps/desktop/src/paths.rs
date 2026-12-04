@@ -1,54 +1,38 @@
 //! Where the app lives. Its lock and its socket are at one fixed place per user, found the
-//! same by every process of that user whatever its environment (`LLXCODE_HOME` and `TMPDIR`
+//! same by every process of that user whatever its environment (`LOCALIX_CODE_HOME` and `TMPDIR`
 //! included): there is one app, and every client must reach it. Its files (log, pictures,
-//! comments) go to the home, which `LLXCODE_HOME` moves and which is the same directory
+//! comments) go to the home, which `LOCALIX_CODE_HOME` moves and which is the same directory
 //! otherwise.
-//!
-//! What Localix Terminal and LLX Desk 0.1.6 kept under their own names is carried over to these
-//! (`former.rs`), and the variables 0.1.6 was moved with are read where this app's are not set.
-
-mod former;
 
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-pub use former::{carry_over, former_server};
-
-/// The directory of the lock and the socket: `llxcode-<uid>` in the user's temporary
+/// The directory of the lock and the socket: `localix-code-<uid>` in the user's temporary
 /// directory as the system names it (not `$TMPDIR`, which a sandbox or a wrapper may change).
-/// `LLXCODE_RUNTIME` names another, for an app apart from the person's. A test build takes it
-/// from `LLXCODE_TEST_DIR` and from nowhere else.
+/// `LOCALIX_CODE_RUNTIME` names another, for an app apart from the person's. A test build takes it
+/// from `LOCALIX_CODE_TEST_DIR` and from nowhere else.
 pub fn runtime() -> PathBuf {
     if cfg!(feature = "test-server") {
         // Without its directory a test build has none: nothing is created there, and nothing
         // found is the person's app.
-        return std::env::var_os("LLXCODE_TEST_DIR")
+        return std::env::var_os("LOCALIX_CODE_TEST_DIR")
             .filter(|dir| !dir.is_empty())
             .map_or_else(
-                || PathBuf::from("/nonexistent/llxcode-a-test-build-needs-LLXCODE_TEST_DIR"),
+                || {
+                    PathBuf::from(
+                        "/nonexistent/localix-code-a-test-build-needs-LOCALIX_CODE_TEST_DIR",
+                    )
+                },
                 PathBuf::from,
             );
     }
     // SAFETY: getuid takes nothing and cannot fail.
     let uid = unsafe { libc::getuid() };
-    runtime_from(std::env::var_os("LLXCODE_RUNTIME"), &user_temp(), uid)
+    runtime_from(std::env::var_os("LOCALIX_CODE_RUNTIME"), &user_temp(), uid)
 }
 
-/// Whether this app runs apart from the person's: it was given a runtime directory of its own
-/// (`LLXCODE_RUNTIME`), as the end-to-end run and a preview beside the person's app are. Such an
-/// app leaves the person's app and their files alone: it stops no former app and carries
-/// nothing over.
-pub fn apart() -> bool {
-    apart_with(std::env::var_os("LLXCODE_RUNTIME"))
-}
-
-/// [`apart`], for the value the variable has.
-pub(crate) fn apart_with(asked: Option<std::ffi::OsString>) -> bool {
-    named(asked).is_some()
-}
-
-/// `asked`, when it names a directory, else `temp/llxcode-<uid>`. An app given a runtime
+/// `asked`, when it names a directory, else `temp/localix-code-<uid>`. An app given a runtime
 /// directory of its own is another app beside the person's: it has its own lock and socket, so
 /// neither hears the other's callers (the end-to-end run starts one so).
 pub(crate) fn runtime_from(asked: Option<std::ffi::OsString>, temp: &Path, uid: u32) -> PathBuf {
@@ -60,9 +44,9 @@ pub(crate) fn named(asked: Option<std::ffi::OsString>) -> Option<PathBuf> {
     asked.filter(|dir| !dir.is_empty()).map(PathBuf::from)
 }
 
-/// `base/llxcode-<uid>`.
+/// `base/localix-code-<uid>`.
 pub(crate) fn under(base: &Path, uid: u32) -> PathBuf {
-    base.join(format!("llxcode-{uid}"))
+    base.join(format!("localix-code-{uid}"))
 }
 
 /// The per-user temporary directory: on macOS `confstr` names it (what `TMPDIR` is by default),
@@ -91,46 +75,24 @@ fn user_temp() -> PathBuf {
     PathBuf::from("/tmp")
 }
 
-/// The variables that move the desk's files: a server started for a caller (the app, through
-/// LaunchServices, which gives it none of the caller's) is given these, so both find the same.
-/// 0.1.6's two (`LLX_DESK_HOME`, `LLX_DESK_DATA`) go with the bridge (`former.rs`).
-pub const MOVED_BY: [&str; 6] = [
-    "LLXCODE_RUNTIME",
-    "LLXCODE_HOME",
-    "LLXCODE_DATA",
-    "XDG_CONFIG_HOME",
-    "LLX_DESK_HOME",
-    "LLX_DESK_DATA",
-];
-
-/// The directory variable `name` names, else the one 0.1.6 named the same with (`former`): a
-/// person who moved LLX Desk's files keeps them where they put them.
-fn moved(name: &str, former: &str) -> Option<PathBuf> {
-    moved_in(|name| std::env::var_os(name), name, former)
-}
-
-/// [`moved`], with the variables `var` reads.
-fn moved_in(
-    var: impl Fn(&str) -> Option<std::ffi::OsString>,
-    name: &str,
-    former: &str,
-) -> Option<PathBuf> {
-    named(var(name)).or_else(|| named(var(former)))
+/// The directory variable `name` names, when it names one.
+fn moved(name: &str) -> Option<PathBuf> {
+    named(std::env::var_os(name))
 }
 
 /// The data directory the person named, when they named one.
 fn moved_data() -> Option<PathBuf> {
-    moved("LLXCODE_DATA", "LLX_DESK_DATA")
+    moved("LOCALIX_CODE_DATA")
 }
 
-/// `$LLXCODE_HOME` (else 0.1.6's `$LLX_DESK_HOME`), else the runtime directory: where the log,
-/// the pictures and the comments go.
+/// `$LOCALIX_CODE_HOME`, else the runtime directory: where the log, the pictures and the
+/// comments go.
 pub fn home() -> PathBuf {
-    moved("LLXCODE_HOME", "LLX_DESK_HOME").unwrap_or_else(runtime)
+    moved("LOCALIX_CODE_HOME").unwrap_or_else(runtime)
 }
 
-/// What the desk keeps across restarts: `LLXCODE_DATA` (else 0.1.6's `LLX_DESK_DATA`), else
-/// `~/.local/share/llxcode`. A test build keeps it in its own directory.
+/// What the desk keeps across restarts: `LOCALIX_CODE_DATA`, else
+/// `~/.local/share/localix-code`. A test build keeps it in its own directory.
 pub fn data() -> PathBuf {
     if cfg!(feature = "test-server") {
         return runtime();
@@ -142,11 +104,11 @@ pub fn data() -> PathBuf {
         PathBuf::from(home)
             .join(".local")
             .join("share")
-            .join("llxcode")
+            .join("localix-code")
     })
 }
 
-/// The person's settings and secrets: `$XDG_CONFIG_HOME/llxcode`, else `~/.config/llxcode`.
+/// The person's settings and secrets: `$XDG_CONFIG_HOME/localix-code`, else `~/.config/localix-code`.
 pub fn config() -> Option<PathBuf> {
     config_in(
         std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from),
@@ -158,12 +120,12 @@ fn config_in(config: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> 
     config
         .filter(|dir| !dir.as_os_str().is_empty())
         .or_else(|| home.map(|home| home.join(".config")))
-        .map(|dir| dir.join("llxcode"))
+        .map(|dir| dir.join("localix-code"))
 }
 
 /// The app's database, in [`data`].
 pub fn database() -> PathBuf {
-    data().join("llxcode.sqlite")
+    data().join("localix-code.sqlite")
 }
 
 pub fn socket() -> PathBuf {

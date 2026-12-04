@@ -111,7 +111,7 @@ fn a_retry_types_nothing_into_a_program_in_front_and_a_double_click_types_once()
 
 #[test]
 fn a_retry_in_a_shell_that_never_marks_its_prompt_types_once_the_shell_is_in_front() {
-    let unmarked = [("LLXCODE_SHELL_MARKS", "0")];
+    let unmarked = [("LOCALIX_CODE_SHELL_MARKS", "0")];
     let Some((desk, key, _store, _scratch)) = reopened(&claude(Some(ID), 2), Some(1), &unmarked)
     else {
         return;

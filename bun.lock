@@ -20,7 +20,7 @@
       },
     },
     "apps/desktop/ui": {
-      "name": "llxcode-ui",
+      "name": "localix-code-ui",
       "dependencies": {
         "@localix-ai/flowdown": "0.10.0",
         "@localix-ai/localixd-sdk": "0.4.0",
@@ -863,7 +863,7 @@
 
     "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
 
-    "llxcode-ui": ["llxcode-ui@workspace:apps/desktop/ui"],
+    "localix-code-ui": ["localix-code-ui@workspace:apps/desktop/ui"],
 
     "lodash.includes": ["lodash.includes@4.3.0", "", {}, "sha512-W3Bx6mdkRTGtlJISOvVD/lbqjTlPPUDTMnlXZFnVwi9NKJ6tiAk6LVdlhZMm17VZisqhKcgzpO5Wz91PCt5b0w=="],
 

@@ -1,4 +1,4 @@
-# Working on llxcode
+# Working on localix-code
 
 How every agent works in this repository. These rules hold for every change, small or large.
 
@@ -125,7 +125,7 @@ screen is not finished, and the person should not be the first to see it.
   `apps/desktop/scripts/e2e-twin.sh [dark|light]` runs the end-to-end run below in a twin (a macOS virtual
   machine of localix-twin, whose agent has those permissions from its image), at a Retina
   1512x982, and brings the pictures back to `target/e2e`. For a state the run has no scene for,
-  use the twin it keeps (`llxcode-e2e`): `twin up llxcode-e2e --wait`, the app and a project in
+  use the twin it keeps (`localix-code-e2e`): `twin up localix-code-e2e --wait`, the app and a project in
   with `twin put` (directories go whole, an app keeps its signature), `twin sh` to start them,
   `twin screenshot`, `twin click`, `twin key`. The twin has no agent signed in, so a chat in it
   cannot start one.
@@ -151,7 +151,7 @@ screen is not finished, and the person should not be the first to see it.
 
 ## What the app must not assume
 
-The app is started by the Finder, the Dock, a login item or `serve`, with almost no environment.
+The app is opened by the Finder, the Dock or a login item, with almost no environment.
 Each of these has already cost a round.
 
 - **The `PATH` is the system's alone.** Whatever the app starts for the person (an agent in a
@@ -161,8 +161,8 @@ Each of these has already cost a round.
   Desktop or Downloads, and no other program run that might read there. macOS asks the person
   each time, and again after every rebuild, since a new signature is a new app to it. Read the
   app's own records and the agents' config files instead, and start a program only to repair.
-- **Both ways in do the same.** What happens when the app is opened must also happen under
-  `serve`, and the other way round; check the one that was not used while developing.
+- **The app has no command line.** The program takes no argument and nothing but the person
+  opens it; every other party (a script, a test, an agent) only connects to the app that runs.
 - **Nothing waits for a chance redraw.** What must be shown is shown when its cause happens,
   with the window in front or behind.
 - **Nothing is written into an agent's settings or the person's home.** A terminal of the app
@@ -195,9 +195,9 @@ The app is the server, in `~/Applications/Localix Code.app`. Its API is asked wi
    Never copy over the binary.
 3. Restart: run `node apps/desktop/scripts/api.mjs app/quit`, wait until the old process is gone
    (`pgrep -f "Localix Code.app/Contents/MacOS"`; an `open` sent sooner fails with error -600), then
-   `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open -g -a ~/Applications/"Localix Code.app" --args serve`.
+   `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open -g -a ~/Applications/"Localix Code.app"`.
    The bare environment matters: an app opened from an agent's shell hands that session's
-   variables to every terminal the person opens in it. Under `serve` the window opens when the
-   app is brought forward: `open -a ~/Applications/"Localix Code.app"`.
+   variables to every terminal the person opens in it. The app takes no argument: it has no
+   command line, and nothing but the person (or this step, standing in for them) opens it.
 4. Check that `node apps/desktop/scripts/api.mjs app/status` names the new build. Another session
    may start an older app after the quit. If it does, open the new one again: it takes over.

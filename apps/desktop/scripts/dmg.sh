@@ -4,7 +4,7 @@
 # CI and a person at this Mac run the same script.
 #   apps/desktop/scripts/dmg.sh [--universal] [--notarize] [--out dist]
 # --universal builds both Macs' programs and joins them with lipo (releases are Apple silicon only
-# and do not use it); without it the program is the one of this Mac. The signature is LLXCODE_SIGN, or else the first Developer ID
+# and do not use it); without it the program is the one of this Mac. The signature is LOCALIX_CODE_SIGN, or else the first Developer ID
 # Application identity of the keychain, or else ad hoc: an ad hoc build is bundled, verified and
 # zipped, and Gatekeeper will refuse it on another Mac. --notarize needs a Developer ID identity
 # and the notary's credentials, either a keychain profile in LLX_NOTARY_PROFILE (made once with
@@ -41,7 +41,7 @@ version=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/desktop/Cargo.toml | head -n
 apps/desktop/scripts/check-versions.sh
 
 # The signature: what the environment names, else the keychain's Developer ID, else ad hoc.
-sign=${LLXCODE_SIGN:-}
+sign=${LOCALIX_CODE_SIGN:-}
 if [ -z "$sign" ]; then
   sign=$(security find-identity -v -p codesigning |
     sed -n 's/.*"\(Developer ID Application:.*\)".*/\1/p' | head -n 1)
@@ -53,7 +53,7 @@ case "$sign" in
 esac
 if [ "$sign" = - ]; then
   echo "signing ad hoc: Gatekeeper will refuse this build on another Mac"
-  [ "$notarize" = 0 ] || { echo "--notarize needs a Developer ID identity (LLXCODE_SIGN)" >&2; exit 1; }
+  [ "$notarize" = 0 ] || { echo "--notarize needs a Developer ID identity (LOCALIX_CODE_SIGN)" >&2; exit 1; }
 else
   echo "signing with a Developer ID identity${team:+, team $team}"
 fi
@@ -146,9 +146,9 @@ if [ "$universal" = 1 ]; then
     cargo build --release --locked --target "$target"
   done
   mkdir -p target/universal
-  lipo -create -output target/universal/llxcode \
-    target/aarch64-apple-darwin/release/llxcode target/x86_64-apple-darwin/release/llxcode
-  binary=target/universal/llxcode
+  lipo -create -output target/universal/localix-code \
+    target/aarch64-apple-darwin/release/localix-code target/x86_64-apple-darwin/release/localix-code
+  binary=target/universal/localix-code
   archs=$(lipo -archs "$binary")
   # Each on its own: lipo names them in either order, one space apart.
   for arch in arm64 x86_64; do
@@ -159,7 +159,7 @@ if [ "$universal" = 1 ]; then
   done
 else
   cargo build --release --locked
-  binary=target/release/llxcode
+  binary=target/release/localix-code
 fi
 # No program may ask for a newer macOS than Info.plist's LSMinimumSystemVersion.
 for minos in $(otool -l "$binary" | awk '/^ +minos /{ print $2 }'); do
@@ -168,7 +168,7 @@ for minos in $(otool -l "$binary" | awk '/^ +minos /{ print $2 }'); do
 done
 
 # The app, signed by the script that makes it.
-app=$(LLXCODE_SIGN="$sign" apps/desktop/scripts/bundle-macos.sh "$binary" "$out/bundle")
+app=$(LOCALIX_CODE_SIGN="$sign" apps/desktop/scripts/bundle-macos.sh "$binary" "$out/bundle")
 codesign --verify --deep --strict --verbose=2 "$app"
 if [ "$sign" != - ]; then
   seen=$(codesign -dv --verbose=2 "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')

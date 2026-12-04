@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use llxcode::browser::Browser;
+use localix_code::browser::Browser;
 use serde_json::{Value, json};
 
 /// The `steps` call of the words `argv`, `+` between steps.
 fn sent(argv: &[&str]) -> Value {
     let argv: Vec<String> = argv.iter().map(|word| (*word).to_string()).collect();
-    let steps = llxcode::short::steps(&argv, &mut || Err("no stdin".into())).unwrap();
+    let steps = localix_code::short::steps(&argv, &mut || Err("no stdin".into())).unwrap();
     json!({"action": "steps", "steps": steps})
 }
 
@@ -26,18 +26,18 @@ fn ref_of(outline: &str, line: &str) -> String {
 }
 
 pub(crate) fn scenario(browser: &Browser, origin: &str) {
-    let home = std::env::temp_dir().join(format!("llxcode-steps-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("localix-code-steps-{}", std::process::id()));
     std::fs::create_dir_all(home.join(".git")).unwrap();
-    let desk = llxcode::desk::Desk::new(
+    let desk = localix_code::desk::Desk::new(
         Some(browser.clone()),
         true,
         home.join("shots"),
-        Arc::new(llxcode::desk::Quiet),
-        Arc::new(llxcode::store::Store::memory().unwrap()),
+        Arc::new(localix_code::desk::Quiet),
+        Arc::new(localix_code::store::Store::memory().unwrap()),
     );
     let project = desk.project(&home).unwrap();
-    let owner = llxcode::projects::owner(&project, None);
-    let call = llxcode::desk::Call {
+    let owner = localix_code::projects::owner(&project, None);
+    let call = localix_code::desk::Call {
         owner: &owner,
         project: &project,
         agent: None,
@@ -129,8 +129,8 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
 /// missed never sends the form with Enter), nor its wait waited for, and it says the closest
 /// names. `opened` is the answer whose first step opened the page.
 fn missed_control_stops_its_call(
-    desk: &llxcode::desk::Desk,
-    call: &llxcode::desk::Call,
+    desk: &localix_code::desk::Desk,
+    call: &localix_code::desk::Call,
     opened: &str,
 ) {
     let tab = (opened.strip_prefix("1. "))

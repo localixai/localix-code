@@ -12,7 +12,7 @@
 # own, whose one agent is a stand-in that plays a written turn (apps/desktop/e2e/agent, node needed):
 # no model is asked, and the chat's pictures are the same each run.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
-# settings in a scratch folder (LLXCODE_RUNTIME, LLXCODE_DATA, XDG_CONFIG_HOME), and only a
+# settings in a scratch folder (LOCALIX_CODE_RUNTIME, LOCALIX_CODE_DATA, XDG_CONFIG_HOME), and only a
 # copy of the Store's index is taken from yours, so the Store is full at once. While it runs
 # the other apps are hidden, yours among them, so that only the desktop is behind the window
 # and around it, and are shown again after: leave the Mac alone for the two minutes it takes.
@@ -23,7 +23,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 app=${E2E_APP:-$PWD/target/release/bundle/macos/Localix Code.app}
-cli="$app/Contents/MacOS/llxcode"
+program="$app/Contents/MacOS/localix-code"
 # The app's API, which every call of the run goes through (apps/desktop/scripts/api.mjs).
 api_script=$PWD/apps/desktop/scripts/api.mjs
 node_bin=$(command -v node) || { echo "e2e: node is needed" >&2; exit 1; }
@@ -42,19 +42,19 @@ if [ -z "${E2E_APP:-}" ]; then
   cargo build --release --quiet
   apps/desktop/scripts/bundle-macos.sh >/dev/null
 fi
-[ -x "$cli" ] || { echo "there is no app at $app" >&2; exit 1; }
+[ -x "$program" ] || { echo "there is no app at $app" >&2; exit 1; }
 mkdir -p "$out"
 
 # One place each run, so an agent asked once whether it trusts the demo project is not asked again.
-work=/private/tmp/llxcode-e2e
+work=/private/tmp/localix-code-e2e
 rm -rf "$work"
 mkdir -p "$work"
 demo="$work/acme-shop"
 touch "$work/others"
 # Where the app under test keeps its socket, its data and its settings: it and each command
 # sent to it are given these, and nothing else of this shell's.
-apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LLXCODE_RUNTIME=$work/run"
-  "LLXCODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config" "LOCALIXD_HOME=$work/localixd")
+apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LOCALIX_CODE_RUNTIME=$work/run"
+  "LOCALIX_CODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config" "LOCALIXD_HOME=$work/localixd")
 # The chat's localixd keeps its home here, and its one agent is a stand-in that plays a written
 # turn (apps/desktop/e2e/agent): the chat's pictures cost nothing and are the same each run.
 apps/desktop/e2e/agent/home.sh "$work/localixd"
@@ -93,12 +93,11 @@ project() {
 
 # The app started apart from the person's, in `theme`, its window where the pictures want it
 # and the side showing the project's files.
-# The app under test started in the background, as a client or a login item starts it: a
-# second app beside the person's, the bundle's own program run here with its places
-# (LaunchServices would hand the person's running app the request instead). It has no window
-# until it is asked for one.
+# The app under test opened in the background: a second app beside the person's, the bundle's
+# own program run here with its places (LaunchServices would hand the person's running app the
+# request instead). It takes no argument: however it is started, it is the app.
 serve() {
-  "${apart[@]}" "$cli" serve > "$work/app.log" 2>&1 &
+  "${apart[@]}" "$program" > "$work/app.log" 2>&1 &
   for _ in $(seq 20); do api app/status >/dev/null 2>&1 && break; sleep 0.5; done
   pid=$(api app/status | sed -n 's/.*(pid \([0-9]*\)).*/\1/p' | head -1)
 }
@@ -121,21 +120,24 @@ JXA
 start() {
   quit_app
   rm -rf "$work/run" "$work/data" "$work/config" "$demo/.localix"
-  mkdir -p "$work/run" "$work/data" "$work/config/llxcode"
+  mkdir -p "$work/run" "$work/data" "$work/config/localix-code"
   chmod 700 "$work/run"
-  # The Store's index from the person's app, under its name or the one it had before.
-  local mine
-  for mine in "$HOME/.local/share/llxcode" "$HOME/.local/share/llxterm"; do
-    [ -f "$mine/catalog.sqlite" ] || continue
+  # The Store's index from the person's app, when they have one.
+  local mine="$HOME/.local/share/localix-code"
+  if [ -f "$mine/catalog.sqlite" ]; then
     cp "$mine/catalog.sqlite" "$work/data/"
     [ ! -d "$mine/catalog" ] || cp -R "$mine/catalog" "$work/data/"
-    break
-  done
-  printf '{"theme":"%s"}\n' "$1" > "$work/config/llxcode/settings.json"
+  fi
+  printf '{"theme":"%s"}\n' "$1" > "$work/config/localix-code/settings.json"
   printf '{"deck":{"x":%s,"y":%s,"width":%s,"height":%s},"side":true,"side_width":248,"files":true}\n' "$x" "$y" "$width" "$height" > "$work/data/window.json"
   serve
-  "${apart[@]}" "$cli" open "$demo" >/dev/null
+  goto "$demo"
   sleep 2
+}
+
+# The window on the project at folder `$1`, asked of the app over its socket.
+goto() {
+  api window/present "{\"project\":\"$1\",\"cwd\":\"$1\",\"go\":true}" >/dev/null
 }
 
 # A control of the window pressed by its name, as assistive tools press it (`$2`: its role);
@@ -332,13 +334,14 @@ scenes() {
   call '{"action":"interact","tab":"b1","op":"show"}' >/dev/null
   shot board
 
-  # The Store: its tab, a search an agent makes, and a listing read.
-  said=$(call '{"action":"open","kind":"store"}')
-  has "the Store opens with its listings" "$said" "plugins"
-  said=$(call '{"action":"interact","tab":"p1","store":{"search":"github","limit":5}}')
-  has "the Store finds what is searched for" "$said" "github"
+  # The Store, as the person opens it with the keyboard (1 is the S): theirs alone, no tool
+  # reaches it.
+  press 1 'shift down, command'
   sleep 2
+  has "the Store opens on its key" "$(api app/status)" "p1"
+  has "no tool reaches the Store" "$(call '{"action":"open","kind":"store"}')" "the person's alone"
   shot store
+  press 13 command
 
   # Settings, as the person opens them with the keyboard: a tab, shut as any tab is.
   press 43 command
@@ -479,14 +482,14 @@ reopening() {
   theme=reopen
   start dark
   mkdir -p "$work/gone"
-  "${apart[@]}" "$cli" open "$work/gone" >/dev/null
+  goto "$work/gone"
   sleep 1
   quit_app
   rm -rf "$work/gone"
   serve
-  has "started in the background, the app has no window yet" "$(api app/status)" "window: not open yet"
+  has "opened again, the app opens its window, though the project used last is gone" "$(api app/status)" "window: open"
   reopen
-  has "asked again, it opens its window, though the project used last is gone" "$(api app/status)" "window: open"
+  has "asked again from its icon, the window stays" "$(api app/status)" "window: open"
 }
 reopening
 

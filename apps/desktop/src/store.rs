@@ -160,8 +160,8 @@ impl Store {
                 .map_err(text)?;
             if done > STEPS.len() {
                 return Err(format!(
-                    "its schema is at step {done}, past the {} this build knows: a newer llxcode \
-                     wrote it: update llxcode, \
+                    "its schema is at step {done}, past the {} this build knows: a newer localix-code \
+                     wrote it: update localix-code, \
                      or move the file aside",
                     STEPS.len()
                 ));

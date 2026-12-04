@@ -12,9 +12,9 @@
 use std::fmt::Write;
 use std::process::ExitCode;
 
-use llxcode_bench::engines::{self, NONE, NONE_APART, OURS, Role, floor_of};
-use llxcode_bench::report::{self, head, mebibytes};
-use llxcode_bench::{Run, child, workloads};
+use localix_code_bench::engines::{self, NONE, NONE_APART, OURS, Role, floor_of};
+use localix_code_bench::report::{self, head, mebibytes};
+use localix_code_bench::{Run, child, workloads};
 use serde_json::{Value, json};
 
 fn markdown(rows: &[Value], names: &[&str]) -> String {
@@ -26,7 +26,7 @@ fn markdown(rows: &[Value], names: &[&str]) -> String {
     let mut columns = vec!["workload"];
     columns.extend(names);
     columns.extend([
-        "llxcode vs alacritty_terminal",
+        "localix-code vs alacritty_terminal",
         "floor: engine",
         "floor: engine-apart",
     ]);
@@ -67,7 +67,7 @@ fn main() -> ExitCode {
         .map(|kind| kind.name)
         .collect();
     let mut rows = Vec::new();
-    for workload in workloads::chosen(&llxcode_bench::chosen(), run.size()) {
+    for workload in workloads::chosen(&localix_code_bench::chosen(), run.size()) {
         let file = match child::workload_file(run, &workload) {
             Ok(file) => file,
             Err(why) => {
