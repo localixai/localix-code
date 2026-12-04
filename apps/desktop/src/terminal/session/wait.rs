@@ -224,7 +224,7 @@ impl Until {
                     None => format!("{said}."),
                 }
             }
-            (Self::Asking, _) => "The program is asking for hidden input (a password, most likely) and goes on only once it is typed: `ask` the person, or send a saved `{{secret:NAME}}`.".into(),
+            (Self::Asking, _) => "The program is asking for hidden input (a password, most likely) and goes on only once it is typed: `ask` the person.".into(),
         }
     }
 }

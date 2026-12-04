@@ -182,11 +182,7 @@ impl Desk {
 
     pub(super) fn interact_term(&self, id: u32, args: &Value) -> Result<Output, String> {
         let session = self.session(id)?;
-        let given = args.get("input").and_then(Value::as_str).unwrap_or("");
-        // A secret it names is put in here, and shows as its name in every answer after.
-        let input = &self
-            .vault
-            .fill_in(crate::secrets::dir().as_deref(), given)?;
+        let input = args.get("input").and_then(Value::as_str).unwrap_or("");
         if input.len() > MAX_INPUT {
             return Err(format!(
                 "`input` is at most {MAX_INPUT} bytes: type it in parts"

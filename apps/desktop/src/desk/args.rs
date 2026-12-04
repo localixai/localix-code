@@ -53,7 +53,7 @@ pub fn schema() -> Value {
     );
     put(
         "fill",
-        json!({"type": "object", "additionalProperties": {"type": "string"}, "description": "browser: text to type into fields, by ref: {\"e4\": \"ada@example.com\"}; `{{secret:NAME}}` types a saved secret."}),
+        json!({"type": "object", "additionalProperties": {"type": "string"}, "description": "browser: text to type into fields, by ref: {\"e4\": \"ada@example.com\"}."}),
     );
     put(
         "select",
@@ -97,7 +97,7 @@ pub fn schema() -> Value {
     );
     put(
         "input",
-        json!({"type": "string", "description": "terminal: text to type; a line break is Enter; `{{secret:NAME}}` types a saved secret. At most 4096 bytes."}),
+        json!({"type": "string", "description": "terminal: text to type; a line break is Enter. At most 4096 bytes."}),
     );
     put(
         "wait_for",

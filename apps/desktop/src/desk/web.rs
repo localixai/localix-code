@@ -93,16 +93,7 @@ impl Desk {
         id: u32,
         args: &Value,
     ) -> Result<Output, String> {
-        let mut call_args = super::args::picked(args, &WEB_FIELDS);
-        // A secret a field is filled with is put in here, and shows as its name in every answer.
-        if let Some(fill) = call_args.get_mut("fill").and_then(Value::as_object_mut) {
-            let dir = crate::secrets::dir();
-            for value in fill.values_mut() {
-                if let Some(text) = value.as_str() {
-                    *value = Value::String(self.vault.fill_in(dir.as_deref(), text)?);
-                }
-            }
-        }
+        let call_args = super::args::picked(args, &WEB_FIELDS);
         let url = match text(args, "url") {
             Some(url) => Some(self.address(call, url)?),
             None => None,

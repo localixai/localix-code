@@ -13,11 +13,9 @@ Commands come only over a unix socket (0600) in a 0700 directory, and it serves 
 - A page sees anything you are signed in to in this WebView. Do not let an agent type real passwords or card numbers it can read, or buy, book or submit personal data, unless you asked for exactly that.
 - Dialogs are never accepted on a page's say-so: `confirm` and `prompt` get Cancel unless the call says `dialog: "accept"`.
 
-## Secrets
+## Passwords
 
-Passwords the agent should not see are [saved secrets](configuration.md#secrets): the app types the value, and answers show the placeholder. Screenshots show what the page draws.
-
-A key an answer would carry (a GitHub, cloud, Stripe, Slack, GitLab, npm or model API key, a signed token, a private key) is shown to the agent as `[hidden: GitHub token]`, known by its shape. What you see in the window is not changed.
+The agent never types a password: a sign-in is the person's, asked for in the window. Screenshots show what the page draws.
 
 ## Terminals and files
 

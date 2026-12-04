@@ -336,8 +336,6 @@ normal tests in CI.
 - **`surface.rs`, `surface/input.rs`** are what a native terminal view and a terminal say to each other, as plain data: the frame it draws (rows by a stable id, cells, styles, colours, the cursor, the selection, a find's matches, which rows changed), the grid it fits with its cell in pixels, and what the person does in it (keys, text, the pointer, the wheel, focus, a paste, a find step), the link at a cell, and what the program asked of the window (its copy, its bell), which the window takes on each paint and decides on (`panel::copy_where`, the bell by the rule a finished command's notice keeps). The terminal implements `Surface`; the window draws and acts through it, so neither names the other.
 - **`view.rs`** is what a page shows and how it is acted on: an observation with each control's ref,
   and an action on a ref against the observation's epoch, so it never lands on a newer document.
-- **`secrets.rs`** keeps what an answer must not show: saved secrets, named `{{secret:NAME}}` and put
-  in by the server (a page's `fill`, a terminal's `input`); every answer masks them.
 - **`served.rs`** serves a project's files on the loopback so a path opens as a site.
 - **`wire.rs`** is the protocol: JSON-RPC 2.0, one message per line, `initialize` first. A response may
   announce bytes (`binary: {length, mime}`) that follow its line, written with it as one unit

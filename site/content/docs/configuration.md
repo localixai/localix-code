@@ -2,12 +2,6 @@
 
 The app needs no configuration to run. These are the few things it keeps, and the switches it has.
 
-## Secrets
-
-A password an agent should type but not see is saved once as a secret: the agent asks you to save it, names it in what it types, and the app types the value. What the agent reads back shows only the name, never the value.
-
-Secrets are kept in `~/.config/localix-code/secrets/`, one file each, with mode 0600.
-
 ## Variables
 
 | Variable | Meaning |

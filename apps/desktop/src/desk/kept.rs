@@ -39,8 +39,7 @@ impl Desk {
     /// Terminal `key`'s screen, as `session` shows it now, kept in row `row`, and the folder its
     /// shell is in now: where it opens again.
     pub(super) fn keep_screen_of(&self, key: &str, row: Row, session: &crate::terminal::Session) {
-        // Masked: a secret a call typed in is on the screen as typed, and no value outlives the run.
-        let (text, now) = (self.vault.mask(&session.text()), crate::board::now());
+        let (text, now) = (session.text(), crate::board::now());
         let folder = session.folder();
         let kept = (self.feed.store()).write(|tx| {
             ledger::keep_screen(tx, row, &text, now)?;

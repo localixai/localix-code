@@ -37,11 +37,6 @@ impl Desk {
             return;
         };
         let launch = (session.front_command()).and_then(|argv| crate::browser::agent_launch(&argv));
-        // A value that names a saved secret is never kept, whatever the lists allow.
-        let launch = launch.filter(|launch| {
-            let words = launch.kept.join(" ");
-            self.vault.mask(&words) == words
-        });
         let kept = launch.map(|launch| AgentSession {
             pane: row,
             agent: launch.agent.to_string(),

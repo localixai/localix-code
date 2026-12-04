@@ -44,7 +44,7 @@ An agent can ask you, under the Event Center's bell, for what only you can do: s
 
 What you send from the window, a comment pinned to an element or what you do on the board, reaches it with its next step.
 
-A password it should type but not see is a [saved secret](configuration.md#secrets): it asks you to save it once, the app types the value, and it only ever sees the name.
+A password is yours to type: the agent asks you to sign in, in the window, and waits.
 
 ## Projects
 

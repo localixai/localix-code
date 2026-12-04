@@ -11,7 +11,7 @@ Enter is `--enter` or `press Enter`. After `--` the rest of the step is values.
 ```json
 {"action": "steps", "steps": ["open localhost:3000", "click \"Create account\"", "wait Welcome"]}
 {"action": "steps", "steps": ["term 'npm run dev' --wait ready", "open localhost:3000"]}
-{"action": "steps", "steps": ["fill e4 \"it's me\" e5 '{{secret:PW}}'", "click Save", "wait Saved"]}
+{"action": "steps", "steps": ["fill e4 \"it's me\"", "click Save", "wait Saved"]}
 ```
 
 The steps run in order in one call, each checked before the first runs. The first that fails or

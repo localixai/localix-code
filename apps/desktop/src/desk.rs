@@ -116,8 +116,6 @@ pub struct Desk {
     /// Opening and closing tabs, one at a time.
     tabs_change: Mutex<()>,
     shots: PathBuf,
-    /// The secrets calls had put in: no answer shows their values.
-    vault: crate::secrets::Vault,
     /// Each project's board, once it has been asked for.
     boards: Mutex<HashMap<ProjectId, board::Kept>>,
     next_board: AtomicU32,
@@ -197,7 +195,6 @@ impl Desk {
                 locks: Mutex::default(),
                 tabs_change: Mutex::new(()),
                 shots,
-                vault: crate::secrets::Vault::default(),
                 boards: Mutex::default(),
                 next_board: AtomicU32::new(1),
                 made: made::Tabs::new(),

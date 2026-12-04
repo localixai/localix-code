@@ -40,7 +40,6 @@ pub mod offers;
 pub mod page;
 pub mod paths;
 pub mod projects;
-pub mod secrets;
 pub mod served;
 pub mod server;
 pub mod short;

@@ -351,8 +351,7 @@ session there:
 - **What is carried.** Only the options its list allows, each value held to its form (a name,
   a choice, a folder by its absolute path, read by its form alone: the disk is never asked,
   and nothing that does not print, a control or a mark that turns text around, is carried or
-  typed), never a prompt, a value that looks like a key or names a
-  saved secret, an inline setting, or a sandbox bypass. The permission skip the person chose
+  typed), never a prompt, a value that looks like a key, an inline setting, or a sandbox bypass. The permission skip the person chose
   is carried, and said. The command is built again from the agents' table and those words,
   read through the list again: a row of the store never becomes a command.
 - **Typed when the shell is ready.** The terminal's line above the shell says "Resumed Claude

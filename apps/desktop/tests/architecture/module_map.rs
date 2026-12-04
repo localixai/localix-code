@@ -38,7 +38,6 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     ("board", &["page", "projects", "store"]),
     ("files", &["projects", "store"]),
     ("feed", &["layout", "projects", "store"]),
-    ("secrets", &["paths"]),
     // What the app's terminals are told for the agents run in them: where the program is, and
     // the app's own data folder for what it names, and a system tool run within a deadline.
     ("terminal", &["account", "fds", "surface"]),
@@ -70,8 +69,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
         "desk",
         &[
             "board", "browser", "editor", "feed", "files", "git", "git_diff", "kind", "layout",
-            "ledger", "offers", "projects", "secrets", "served", "short", "shots", "store",
-            "surface", "terminal", "update", "view",
+            "ledger", "offers", "projects", "served", "short", "shots", "store", "surface",
+            "terminal", "update", "view",
         ],
     ),
     // The socket: every method onto the desk, holding the window's handle; it tells the desk

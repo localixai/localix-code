@@ -5,12 +5,12 @@ tab. The snapshot is the page's outline, each control with its ref, `[e12]`.
 
 ```json
 {"action": "open", "url": "demo/index.html"}
-{"action": "steps", "steps": ["fill w1 e4 ada@example.com e5 '{{secret:PW}}'", "click e6", "wait Welcome"]}
+{"action": "steps", "steps": ["fill w1 e4 ada@example.com", "click e6", "wait Welcome"]}
 {"action": "steps", "steps": ["open localhost:3000", "click \"Create account\"", "wait Welcome"]}
 {"action": "steps", "steps": ["select w1 e7 Large", "press w1 Tab Enter"]}
 {"action": "interact", "tab": "w1", "script": "document.querySelector('main').innerText"}
 {"action": "interact", "tab": "w1", "size": "iPhone 15 Pro"}
-{"action": "interact", "tab": "w1", "fill": {"e4": "ada@example.com", "e5": "{{secret:PW}}"}, "click": "e6", "wait_for": "Welcome"}
+{"action": "interact", "tab": "w1", "fill": {"e4": "ada@example.com"}, "click": "e6", "wait_for": "Welcome"}
 ```
 
 In one `interact`, `fill` types into fields, then `select` picks options, then `click` clicks

@@ -138,19 +138,17 @@ impl Desk {
     /// One `window` call, answered with its picture as it is, for whoever carries bytes.
     pub fn call(&self, call: &Call, args: &Value) -> Result<Answered, Failure> {
         crate::lock(&self.registry).known(call);
-        // A failure is masked as an answer is: one of several steps quotes what was done.
-        let masked = |why: Failure| Failure::Failed(self.vault.mask(why.message()));
-        let out = self.act(call, args).map_err(masked)?;
+        let out = self.act(call, args)?;
         let mut text = out.report;
         if let Some(state) = out.state {
             text = format!("{text}\n\n{state}");
         }
         Ok(Answered {
-            text: self.vault.mask(plain(text.trim()).trim()),
+            text: plain(text.trim()).trim().to_owned(),
             said: (!call.peek)
                 .then(|| self.said(call.owner, call.from))
                 .flatten()
-                .map(|said| self.vault.mask(&plain(&said))),
+                .map(|said| plain(&said)),
             shot: out.shot,
             missed: out.missed,
         })

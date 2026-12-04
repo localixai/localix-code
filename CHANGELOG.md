@@ -29,8 +29,8 @@
   in the Event Center; Claude Code's session id no longer comes from its hooks ("+" still gives
   it); a page's comments no longer reach an agent in a terminal as a turn. The agent in the
   app's chat controls the window instead, through MCP. A card run by an agent from the board
-  starts it on a prompt that reads the card from `.localix/board.json`. A secret is saved as a
-  file of its own, `secrets/NAME` in the config folder.
+  starts it on a prompt that reads the card from `.localix/board.json`. Saved secrets
+  (`{{secret:NAME}}`) are gone, with the masking of keys in answers.
 - A thin status bar at the window's foot: the cup and Settings, the project's branch with what
   is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff),
   localixd (its version, "Installing localixd …" while it installs or updates, a dot when an
