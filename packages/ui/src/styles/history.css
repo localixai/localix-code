@@ -16,7 +16,8 @@
   animation: lx-fade var(--lx-duration-section) var(--lx-ease-soft) both;
 }
 
-/* The draft while the daemon starts: its one line in the middle, as every empty place. */
+/* The draft while the daemon or the first prompt starts: its one line in the middle, as every
+   empty place. */
 .lx-draft-waiting {
   align-items: center;
   justify-content: center;
@@ -190,24 +191,17 @@ img.lx-file-icon {
   object-fit: contain;
 }
 
-/* ─── A new chat's first prompt: starting, or why it did not ─── */
-/* Over the composer, in its column (dock.css), its text on the line the composer's text starts at:
-   the dock's inset, the composer's border and its field's inset. */
-.lx-launch-note {
+/* ─── A new chat's first prompt that did not start: why, in the error colour, and a Retry ─── */
+.lx-launch-failed {
   display: flex;
-  flex: none;
-  align-items: baseline;
-  gap: var(--lx-space-3);
-  width: 100%;
-  max-width: calc(var(--lx-measure) + 2 * var(--lx-gutter));
-  margin: 0 auto;
-  padding: 0 calc(var(--lx-gutter) - 4px + 1px + var(--lx-space-4)) var(--lx-space-2);
-  font-size: var(--lx-text-sm);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0;
+  text-align: center;
 }
 
-.lx-launch-note[data-error] .lx-launch-reason {
-  flex: 1;
-  min-width: 0;
+.lx-launch-reason {
   color: var(--lx-error);
 }
 

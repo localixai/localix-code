@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A new chat says "Starting the chat…", or why it did not start with a Retry, in its middle as
+  every waiting place does, no longer in a corner over the composer.
+
 ## 0.8.0
 
 - Usage shows Claude Code's and Codex's plan windows out of the box, kept across restarts

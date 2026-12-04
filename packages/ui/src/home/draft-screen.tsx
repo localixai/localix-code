@@ -3,8 +3,8 @@
  * History; nothing stands over it here): a quiet empty state, and the composer, focused, whose toolbar is a session's: the new chat's mode, model (the
  * model decides the harness) with its settings in the model's picker (`ViewState.draft`, set by
  * `draft.option`), and the folder when the workspace has several. There is no session until the
- * first prompt: sending it asks the host for one with that prompt (`use-first-prompt.ts`); a quiet
- * line says it is starting, or why it failed with a Retry. While the daemon starts, placeholders.
+ * first prompt: sending it asks the host for one with that prompt (`use-first-prompt.ts`); the
+ * chat's middle says it is starting, or why it failed with a Retry (`launch-state.tsx`). While the daemon starts, placeholders.
  */
 import type {
   CommandView,
@@ -29,6 +29,7 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { folderName } from '../lib/paths.ts'
 import { useDraftFolder } from './use-draft-folder.ts'
 import { EmptyDraft } from './empty-draft.tsx'
+import { LaunchState } from './launch-state.tsx'
 import { canStartChat, NoAgent } from './no-agent.tsx'
 import { NoFolder } from './no-folder.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
@@ -113,31 +114,12 @@ function Starting() {
   )
 }
 
-/** What the first prompt is doing, in one quiet line over the composer. */
-function LaunchNote({ first }: { readonly first: FirstPrompt }) {
-  if (first.waiting) {
-    return (
-      <p className="lx-quiet lx-launch-note" role="status">
-        <ShimmerText>Starting the chat…</ShimmerText>
-      </p>
-    )
-  }
-  if (!first.error) return null
-  return (
-    <p className="lx-quiet lx-launch-note" data-error="" role="alert">
-      <span className="lx-launch-reason">{first.error}</span>
-      <button type="button" className="lx-link-button" onClick={first.retry}>
-        Retry
-      </button>
-    </p>
-  )
-}
-
 interface BodyProps {
   readonly state: ViewState
   readonly allowed: boolean
   readonly slot: Slot
   readonly quiet: boolean
+  readonly first: FirstPrompt
 }
 
 function Body(props: BodyProps) {
@@ -156,6 +138,7 @@ function Body(props: BodyProps) {
       </div>
     )
   }
+  if (props.first.waiting || props.first.error) return <LaunchState first={props.first} />
   return (
     <div className="lx-draft-body">
       {props.allowed ? (
@@ -202,10 +185,9 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
     folders.length > 1 && cwd ? { name: folderName(cwd), choose: setFolder } : undefined
   return (
     <DropZone slot={slot} className="lx-session lx-draft">
-      <Body state={state} allowed={allowed} slot={slot} quiet={!empty} />
+      <Body state={state} allowed={allowed} slot={slot} quiet={!empty} first={first} />
       {view && cwd !== null && !starting && allowed ? (
         <HostProvider value={draftHost}>
-          <LaunchNote first={first} />
           <Dock
             key={first.generation}
             session={view}
