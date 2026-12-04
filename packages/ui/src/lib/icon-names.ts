@@ -50,6 +50,7 @@ const ICON_NAMES = [
   'diff',
   'file-plus',
   'history',
+  'clock',
   'pulse',
   'enter',
   'merge',

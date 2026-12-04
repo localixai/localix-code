@@ -408,13 +408,17 @@ define colours of its own beyond its `--ground`.
   and its buttons at the end, always in their place. It never wraps.
 - Conversation and composer share a reading column. The person's message uses the same
   corner and edge as the composer, with a faint ink tint rather than a solid card.
-- **The usage ring** sits by Send and is this chat's alone: 14 pt, the share of the context in
-  use in figures beside it (tabular), an empty ring with no figure when the agent gives no
-  context size, and no ring when the chat has nothing to show; `--ink-2`, `--orange` from 75%,
-  `--red` from 90%. Pointed at or reached by the keyboard it opens its card, and a click keeps it
-  open: the context (`69% · 176K / 256K tokens`), the last turn, this chat's totals, and Compact
-  Now when the agent offers `/compact`. The plan's windows are the plan chip's, never the ring's:
-  each a quiet row (its name and share, a thin bar, when it resets), with no frame.
+- **The usage ring** by Send is all of usage in one control: 14 pt, filled with the share of
+  the context in use, no figure beside it, an empty ring when the agent gives no context size or
+  nothing is used yet; `--ink-2`, `--orange` from 75%, `--red` from 90%. Pointed at or reached by
+  the keyboard it shows this chat: the context (`69% · 176K / 256K tokens`), the last turn and
+  this chat's totals, each a figure with a dim line under it, and Compact Now when the agent
+  offers `/compact`. Pressed, it opens the usage panel with every agent's plan windows, each a
+  quiet row (its name and share, a thin bar, when it resets). The composer's row has no plan chip.
+- **Near a plan limit** (a window at 80% or more), one line over the composer, its clock on "+"
+  and its × on Send: the clock in `--orange` (`--red` from 95%), `Approaching weekly usage limit`
+  (`Weekly usage limit reached` when full), dim `Resets Mon, Dec 7, 9:00 PM`, Details (opens the
+  usage panel) and ×, which hides it until the figure changes.
 - **The chat's corner** has New Conversation and History, both icon buttons. History is the
   window's menu under its button: the project's chats newest first, up to 30, one item each
   with its title and, as its second line, the agent and when it changed ("Working" while it

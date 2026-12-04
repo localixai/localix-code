@@ -5,11 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
-- The usage ring is the chat's own: its context, last turn and totals. It no longer shows the
-  plan's fullest window when the agent gives no context size, so it and the plan chip no longer
-  say the same weekly figure twice. A plan window is one quiet row: its share, a thin bar and
-  when it resets, with no frame and no "remaining" beside the share. The ring's card is a few
-  lines: the context, the last turn and this chat each one figure with a dim detail under it.
+- One usage ring by Send in place of the ring and the plan chip: pointed at, it shows this chat
+  (its context, last turn and totals, each a figure with a dim line under it, and Compact now);
+  pressed, it opens the usage panel with every agent's plan. It draws no figure beside itself,
+  and it no longer falls back to the plan's fullest window, so the composer's row no longer says
+  the same weekly figure twice. A plan window is one quiet row: its share, a thin bar and when it
+  resets.
+- Near a plan limit, from 80% (was 90%), a line over the composer: a clock, "Approaching weekly
+  usage limit" ("… reached" when full), the reset as "Resets Mon, Dec 7, 9:00 PM", Details, which
+  opens the usage panel, and ×.
 - A chat opened again starts at its last message and stays there while its history comes in;
   it used to stop somewhere above, as a late scroll event read as the person scrolling up.
 - A new chat says "Starting the chat…", or why it did not start with a Retry, in its middle as

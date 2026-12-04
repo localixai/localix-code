@@ -20,7 +20,7 @@ import {
   staleText,
   turnMetrics,
   updatedText,
-  warningText,
+  warningWords,
   warningWindow,
   worstWindow,
 } from '../src/lib/usage.ts'
@@ -97,13 +97,19 @@ test('levels, the ring tone, the worst window and the warning', () => {
   const usage = plan([win('5-hour', 42), win('Weekly', 92)])
   expect(worstWindow(usage)?.id).toBe('Weekly')
   expect(warningWindow(usage)?.id).toBe('Weekly')
-  expect(warningWindow(plan([win('5-hour', 89)]))).toBeNull()
+  expect(warningWindow(plan([win('5-hour', 79)]))).toBeNull()
+  expect(warningWindow(plan([win('5-hour', 80)]))?.id).toBe('5-hour')
   expect(warningWindow(plan([win('5-hour', 93)], { state: 'stale' }))?.id).toBe('5-hour')
   expect(worstWindow(plan([win('x', 99)], { state: 'unavailable' }))).toBeNull()
   expect(worstWindow(null)).toBeNull()
-  expect(warningText(win('5-hour', 92.4))).toBe('5-hour limit at 92%')
-  expect(warningText(win('5-hour', 92, { resetsAt: NOW }))).toMatch(
-    /^5-hour limit at 92% · resets \d\d:\d\d$/,
+  expect(warningWords(win('Weekly', 82))).toEqual({
+    title: 'Approaching weekly usage limit',
+    resets: '',
+  })
+  expect(warningWords(win('5-hour', 100)).title).toBe('5-hour usage limit reached')
+  expect(warningWords(win('Weekly (Opus)', 90)).title).toBe('Approaching weekly (Opus) usage limit')
+  expect(warningWords(win('Weekly', 90, { resetsAt: NOW })).resets).toMatch(
+    /^Resets [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d\d [AP]M$/,
   )
 })
 

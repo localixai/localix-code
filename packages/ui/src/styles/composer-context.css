@@ -145,13 +145,6 @@
   flex: none;
 }
 
-/* A narrow side bar: the context ring keeps its ring and drops its number. */
-@container lx (max-width: 340px) {
-  .lx-composer-foot .lx-usage-pct {
-    display: none;
-  }
-}
-
 /* A boolean that is on, as a quiet word beside the pickers; it opens the Options menu. */
 .lx-option-tag {
   flex: none;

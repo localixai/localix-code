@@ -1,7 +1,8 @@
 /**
- * The ring is this chat's own usage and the plan chip is the plan's: the ring never falls back to
- * a plan window (both used to read "74%" and open the same weekly card), and a plan window is one
- * quiet row: its name and share, a thin bar, when it resets, with no "remaining" beside the share.
+ * One ring by Send for all usage: pointed at, it shows this chat (never a plan window: the two
+ * used to read the same "74%"); pressed, it opens the usage panel with every agent's plan. It
+ * draws no figure beside itself, and it is there in a chat with nothing used yet, as the way to
+ * the plan. A plan window is one quiet row: its name and share, a thin bar, when it resets.
  */
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -75,9 +76,11 @@ async function openCard(element: { querySelector: (s: string) => unknown }) {
   return page.document.querySelector('[role="dialog"][aria-label="Usage"]')
 }
 
-test('with no context figure and only a plan, there is no ring: the plan is the chip', async () => {
+test('a chat with nothing used yet has the ring, and its card says so', async () => {
   const element = await render(<UsageRing usage={null} />)
-  expect(element.querySelector('.lx-usage-button')).toBeNull()
+  expect(element.querySelector('.lx-usage-button')).not.toBeNull()
+  const card = await openCard(element)
+  expect(card?.textContent).toBe('Nothing used in this chat yet')
 })
 
 test("a chat with no context figure keeps its ring, with no plan's share on it or in it", async () => {
@@ -114,7 +117,9 @@ test('the ring with a context figure shows the context, and its card no plan', a
     seen: null,
   }
   const element = await render(<UsageRing usage={usage} />)
-  expect(element.querySelector('.lx-usage-button')?.textContent).toContain('30%')
+  const button = element.querySelector('.lx-usage-button')
+  expect(button?.textContent).toBe('')
+  expect(button?.getAttribute('aria-label')).toBe('30% context used')
   const card = await openCard(element)
   expect(card?.textContent).toContain('30% context used')
   expect(card?.textContent).not.toContain('Weekly')

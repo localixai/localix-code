@@ -534,10 +534,3 @@ button.lx-setting:hover {
 .lx-mode-check {
   color: var(--lx-fg-soft);
 }
-
-/* The plan's usage at the row's right end, before the context ring. */
-.lx-plan-slot {
-  display: flex;
-  flex: none;
-  margin-left: auto;
-}

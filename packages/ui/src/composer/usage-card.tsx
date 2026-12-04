@@ -3,7 +3,8 @@
  * tokens`; Last turn with its total and, dim under it, its tokens by the kinds the agent gave;
  * This chat with its cost (or its tokens) and, dim under it, the turns seen in this window; and
  * `Compact now` when the agent offers it. Each line shows only when it has something to say, and
- * nothing frames or rules them apart. The plan's windows are the plan chip's, not this card's.
+ * nothing frames or rules them apart; with nothing used yet, one dim line says so. The plan's
+ * windows are the usage panel's, which a press on the ring opens.
  */
 import type { UsageView } from '@localix-code/contracts'
 
@@ -51,6 +52,10 @@ function ThisChat({ usage }: { readonly usage: UsageView }) {
   )
 }
 
+/** Whether the chat has anything of its usage to say yet. */
+const said = (usage: UsageView | null, share: number | null): boolean =>
+  share !== null || Boolean(usage?.lastTurn || usage?.cost || usage?.seen)
+
 export interface UsageCardProps {
   readonly usage: UsageView | null
   readonly share: number | null
@@ -60,6 +65,7 @@ export interface UsageCardProps {
 export function UsageCard({ usage, share, compact }: UsageCardProps) {
   return (
     <div className="lx-usage-card" role="dialog" aria-label="Usage">
+      {said(usage, share) ? null : <p className="lx-usage-detail">Nothing used in this chat yet</p>}
       {usage && share !== null ? <Context usage={usage} share={share} /> : null}
       {usage?.lastTurn ? (
         <Line

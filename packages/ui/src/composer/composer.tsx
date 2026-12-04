@@ -12,7 +12,6 @@ import type {
   DraftPart,
   HarnessView,
   Intent,
-  PlanUsage,
   SessionView,
   SettingsView,
 } from '@localix-code/contracts'
@@ -37,7 +36,6 @@ export interface ComposerProps {
   readonly session: SessionView
   readonly settings: SettingsView
   readonly harnesses: readonly HarnessView[]
-  readonly limits: readonly PlanUsage[]
   /** A new chat: its options may still be loading. */
   readonly draft?: DraftSlot | undefined
   /** The new chat's folder, when the workspace has several. */
@@ -84,7 +82,7 @@ function Chips({ implicit, parts, detach, post }: ChipsProps) {
 }
 
 export function Composer(props: ComposerProps) {
-  const { session, settings, harnesses, limits, draft, folder, head, instead } = props
+  const { session, settings, harnesses, draft, folder, head, instead } = props
   const host = useHost()
   const prefix = useId()
   const [modelOpen, setModelOpen] = useState(false)
@@ -139,7 +137,6 @@ export function Composer(props: ComposerProps) {
         session={session}
         harnesses={harnesses}
         settings={settings}
-        limits={limits}
         mention={c.mention}
         command={c.command}
         model={{ open: modelOpen, setOpen: setModelOpen }}

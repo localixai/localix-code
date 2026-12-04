@@ -131,11 +131,6 @@
   transform: rotate(-90deg);
 }
 
-.lx-usage-pct {
-  font-size: var(--lx-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 .lx-ring circle {
   fill: none;
   stroke-width: 2;

@@ -6,8 +6,6 @@
  */
 import type { PlanUsage, PlanWindow, TokenUsage, UsageState } from '@localix-code/contracts'
 
-import { clock } from './time.ts'
-
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
@@ -176,7 +174,7 @@ export function worstWindow(usage: PlanUsage | null): PlanWindow | null {
 }
 
 /** From this share a window earns the line over the composer. */
-const WARN_FROM = 90
+const WARN_FROM = 80
 
 /** The window that earns a warning over the composer, ok or stale; null when none does. */
 export function warningWindow(usage: PlanUsage | null): PlanWindow | null {
@@ -184,8 +182,26 @@ export function warningWindow(usage: PlanUsage | null): PlanWindow | null {
   return worst && worst.percent >= WARN_FROM ? worst : null
 }
 
-/** The warning's words: `5-hour limit at 92% · resets 14:00`. */
-export function warningText(window: PlanWindow): string {
-  const at = `${window.label} limit at ${Math.round(window.percent)}%`
-  return window.resetsAt === null ? at : `${at} · resets ${clock(window.resetsAt)}`
+const RESET_DAY = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+const RESET_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+
+/**
+ * The warning's words: `Approaching weekly usage limit` (or `5-hour usage limit reached` once
+ * full) and, dim beside it, `Resets Mon, Dec 7, 9:00 PM`; empty when the reset is not said.
+ */
+export function warningWords(window: PlanWindow): { title: string; resets: string } {
+  const label = window.label
+  const title =
+    window.percent >= 100
+      ? `${label} usage limit reached`
+      : `Approaching ${label.charAt(0).toLowerCase()}${label.slice(1)} usage limit`
+  const at = window.resetsAt
+  return {
+    title,
+    resets: at === null ? '' : `Resets ${RESET_DAY.format(at)}, ${RESET_TIME.format(at)}`,
+  }
 }

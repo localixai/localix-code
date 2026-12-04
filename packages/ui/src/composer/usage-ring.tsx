@@ -1,10 +1,10 @@
 /**
- * This chat's usage by the send button: a 14px ring that fills with the context in use, in the
- * warning tone from 75 % and the error tone from 90 %; with no context figure from the agent, an
- * empty ring and no share. It is the chat's own: the plan's windows are the plan chip's, never
- * the ring's. A card opens on hover or focus: `69% context used` over `176K / 256K tokens`, then
- * the last turn and this chat, and `Compact now` when the agent offers that command. With nothing
- * of the chat's to say, there is no ring. A press opens the usage panel, every harness's plan usage over the screen; drawn alone
+ * All usage in one place by the send button: a 14px ring that fills with the context in use, in
+ * the warning tone from 75 % and the error tone from 90 %, with no figure beside it (an empty ring
+ * when the agent gives no context size, or nothing is used yet). Pointed at or focused, a card
+ * shows this chat: `69% context used` over `176K / 256K tokens`, the last turn and this chat's
+ * totals, and `Compact now` when the agent offers that command. Pressed, it opens the usage
+ * panel, every agent's plan windows; drawn alone (no panels), a press keeps the card open. A press opens the usage panel, every harness's plan usage over the screen; drawn alone
  * (no panels), a press keeps the card open instead. Escape or a press outside closes the card.
  */
 import type { UsageView } from '@localix-code/contracts'
@@ -76,8 +76,7 @@ export function UsageRing({ usage, compact = null }: UsageRingProps) {
   const showUsage = useShowUsage()
   const root = useRef<HTMLDivElement>(null)
   const share = contextShare(usage)
-  if (share === null && !usage?.cost && !usage?.lastTurn && !usage?.seen) return null
-  const label = share === null ? "This chat's usage" : `${Math.round(share)}% context used`
+  const label = share === null ? 'Usage' : `${Math.round(share)}% context used`
   const onCompact = compact
     ? () => {
         card.close()
@@ -102,7 +101,6 @@ export function UsageRing({ usage, compact = null }: UsageRingProps) {
         onBlur={card.leave}
       >
         <Ring share={share ?? 0} />
-        {share !== null ? <span className="lx-usage-pct">{Math.round(share)}%</span> : null}
       </button>
       <Popover open={card.open} close={card.close} anchor={root} side="top" align="end">
         <UsageCard usage={usage} share={share} compact={onCompact} />

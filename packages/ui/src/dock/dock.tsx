@@ -69,7 +69,6 @@ export function Dock({ session, settings, harnesses, limits, draft, folder }: Do
         session={session}
         settings={settings}
         harnesses={harnesses}
-        limits={limits}
         draft={draft}
         folder={folder}
         head={<Strips session={session} />}

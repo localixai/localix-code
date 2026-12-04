@@ -58,6 +58,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   diff: 'diff',
   'file-plus': 'new-file',
   history: 'history',
+  clock: 'clockface',
   merge: 'merge',
   pulse: 'pulse',
 }

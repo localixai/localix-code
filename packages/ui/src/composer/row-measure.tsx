@@ -1,25 +1,20 @@
 /**
  * The hidden copy of the option row the toolbar measures (`use-toolbar-fit.ts`): the mode with
- * and without its name, the model with and without its effort, each tag as it reads, and the
- * plan's usage chip. Never seen,
- * never in the a11y tree.
+ * and without its name, the model with and without its effort, and each tag as it reads. Never
+ * seen, never in the a11y tree.
  */
 import type { Ref } from 'react'
 
 import { ModeFormView } from './mode-chip.tsx'
 import { ModelFormView } from './model/model-chip.tsx'
 import type { ToolbarPlan } from './picker-face.ts'
-import type { PlanChipProps } from './plan-chip.tsx'
-import { PlanChip } from './plan-chip.tsx'
 
 export interface RowMeasureProps {
   readonly ref: Ref<HTMLDivElement>
   readonly plan: ToolbarPlan
-  /** The plan's usage chip, measured last: it folds away first. */
-  readonly usage: PlanChipProps
 }
 
-export function RowMeasure({ ref, plan, usage }: RowMeasureProps) {
+export function RowMeasure({ ref, plan }: RowMeasureProps) {
   const { mode, model, tags } = plan
   return (
     <div ref={ref} className="lx-pickers-measure" aria-hidden="true">
@@ -50,13 +45,6 @@ export function RowMeasure({ ref, plan, usage }: RowMeasureProps) {
           </span>
         </span>
       ))}
-      {usage.limits.length > 0 ? (
-        <span data-measure="">
-          <span data-form="full">
-            <PlanChip limits={usage.limits} icon={usage.icon} name={usage.name} />
-          </span>
-        </span>
-      ) : null}
     </div>
   )
 }

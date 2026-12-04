@@ -4805,11 +4805,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   transform: rotate(-90deg);
 }
 
-.lx-usage-pct {
-  font-size: var(--lx-text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 .lx-ring circle {
   fill: none;
   stroke-width: 2;
@@ -5174,13 +5169,6 @@ button.lx-chip-main:focus-visible {
 .lx-pickers-measure > span {
   display: flex;
   flex: none;
-}
-
-/* A narrow side bar: the context ring keeps its ring and drops its number. */
-@container lx (max-width: 340px) {
-  .lx-composer-foot .lx-usage-pct {
-    display: none;
-  }
 }
 
 /* A boolean that is on, as a quiet word beside the pickers; it opens the Options menu. */
@@ -6107,13 +6095,6 @@ button.lx-setting:hover {
   color: var(--lx-fg-soft);
 }
 
-/* The plan's usage at the row's right end, before the context ring. */
-.lx-plan-slot {
-  display: flex;
-  flex: none;
-  margin-left: auto;
-}
-
 /* flowdown on the ui's tokens: the editor's ink, faces and code colours. */
 .lx-markdown.flowdown {
   --fd-fg: var(--lx-fg);
@@ -6941,27 +6922,39 @@ img.lx-file-icon {
 }
 
 /* ─── Near a plan limit, over the composer ─── */
+/* Over the composer, its ends on the composer's row's: the clock on "+", × on Send. */
 .lx-quota-warning {
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  margin: 0 var(--lx-gutter) var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
+  margin: 0 0 var(--lx-space-1);
+  padding: 0 calc(1px + var(--lx-space-2));
+  color: var(--lx-fg);
+  font-size: var(--lx-text-sm);
 }
 
-.lx-quota-warning .lx-icon {
+.lx-quota-warning > .lx-icon {
   flex: none;
   color: var(--lx-warning);
 }
 
-.lx-quota-warning[data-level='error'] .lx-icon {
+.lx-quota-warning[data-level='error'] > .lx-icon {
   color: var(--lx-error);
 }
 
 .lx-quota-warning-text {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The reset, dim, takes the room left and is cut first. */
+.lx-quota-warning-resets {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ─── Plan usage, the usage panel's body ─── */
@@ -6983,36 +6976,6 @@ img.lx-file-icon {
   .lx-quota-narrow {
     display: block;
   }
-}
-
-/* ─── The plan chip in the composer's row ─── */
-.lx-plan-chip {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  min-width: 0;
-}
-
-.lx-plan-chip[data-stale] .lx-plan-chip-button {
-  opacity: 0.55;
-}
-
-.lx-plan-chip-bar {
-  display: block;
-  flex: none;
-  width: 32px;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--lx-veil-3);
-}
-
-.lx-plan-chip-text {
-  font-variant-numeric: tabular-nums;
-}
-
-.lx-plan-chip-card {
-  gap: var(--lx-space-2);
 }
 
 /* The agents panel (`home/agents-panel.tsx`): two lists of rows, each an agent's mark, its name
