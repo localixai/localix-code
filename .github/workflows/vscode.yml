@@ -5,8 +5,7 @@
 name: vscode
 on:
   push:
-    # main is the default branch; next holds new work until it goes to main.
-    branches: [main, next]
+    branches: [main]
     paths:
       - 'packages/**'
       - 'apps/vscode/**'

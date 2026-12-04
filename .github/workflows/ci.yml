@@ -6,8 +6,7 @@ name: CI
 
 on:
   push:
-    # main is the default branch; next holds new work until it goes to main.
-    branches: [main, next]
+    branches: [main]
     # The extension has its own (vscode.yml); the shared packages are the app's chat too. The site
     # is deployed by site.yml and nothing here reads it.
     paths-ignore: ['apps/vscode/**', '.github/workflows/vscode*.yml', 'site/**', '.github/workflows/site.yml']
