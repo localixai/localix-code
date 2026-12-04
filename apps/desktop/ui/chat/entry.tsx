@@ -25,6 +25,8 @@ const client = createClient({
   relink: () => post('k"relink"'),
   // The page is no secure context, so it has no clipboard of its own: the window writes it.
   copy: (text) => act({ llx: 'copy', text }),
+  // A chip's menu opens whole above it, its foot 4 pt over the chip, as the kit's `menuAbove`.
+  menu: (x, y, entries) => systemMenu(x, y - 4, entries, true),
 })
 intents.act = client.act
 window.A = (name, data, link) => {

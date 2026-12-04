@@ -46,7 +46,7 @@ describe('createWindow', () => {
       commits: [{ sha: 'abc1234', subject: 'Fix', when: 1 }] })
     expect(window.editor()).toEqual({ path: '/p/a.ts', lines: { start: 3, end: 9 }, text: 'x' })
     expect(window.sources()).toEqual({ changes: 2, folder: '/p', terminal: 'zsh',
-      commits: [{ sha: 'abc1234', subject: 'Fix' }] })
+      commits: [{ sha: 'abc1234', subject: 'Fix', when: 1 }], git: null })
     window.frame('editor', null)
     expect(window.editor()).toBeNull()
   })

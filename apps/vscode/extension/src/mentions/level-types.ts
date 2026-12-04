@@ -8,9 +8,8 @@ import type * as vscode from 'vscode'
 
 import type { Git } from '../context/git.ts'
 import type { TerminalCapture } from '../context/terminal-capture.ts'
-import type { Log } from '@localix-code/runtime'
 import type { GitHub } from '../github/github-api.ts'
-import type { Scope } from './scope.ts'
+import type { Log, Scope } from '@localix-code/runtime'
 
 export interface MentionSources {
   readonly git: Git

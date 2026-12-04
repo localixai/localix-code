@@ -140,12 +140,12 @@ goto() {
   api window/present "{\"project\":\"$1\",\"cwd\":\"$1\",\"go\":true}" >/dev/null
 }
 
-# A control of the window pressed by its name, as assistive tools press it (`$2`: its role);
-# whether one was found and pressed.
+# A control in sight pressed by its name, as assistive tools press it (`$2`: its role); one in a
+# tab behind is not one a person can press. Whether one was found and pressed.
 press_named() {
   command -v agent-desktop >/dev/null || return 1
   local ref
-  ref=$(agent-desktop find --app "Localix Code" --name "$1" ${2:+--role "$2"} 2>/dev/null |
+  ref=$(agent-desktop find --app "Localix Code" --name "$1" ${2:+--role "$2"} --state offscreen=false 2>/dev/null |
     grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
   [ -n "$ref" ] && agent-desktop click "$ref" >/dev/null 2>&1
 }
@@ -189,6 +189,21 @@ has() {
     echo "  FAILED  $theme: $1: no \"$3\" in:"
     head -6 <<<"$2" | sed 's/^/            /'
   fi
+}
+
+# The changes chip's whole name in `$1`, what the window offers: its count, and the lines added
+# and taken away, which change as Git reads the project again.
+changes_chip() {
+  grep -oE '"[0-9]+ changed files?[^"]*: show them in Git"' <<<"$1" | head -1 | tr -d '"' || true
+}
+
+# A check that the changes chip over a chat's field and the status bar count the same files in
+# `$2`, what the window offers.
+one_count() {
+  local chip bar
+  chip=$(changes_chip "$2" | grep -oE '^[0-9]+' || true)
+  bar=$(grep -oE '[0-9]+ changed files?: show them in Git Diff' <<<"$2" | head -1 | grep -oE '^[0-9]+' || true)
+  has "$1" "chip ${chip:-none}" "chip ${bar:-missing}"
 }
 
 # What the window offers to assistive tools, names and roles, one control a line.
@@ -299,7 +314,10 @@ scenes() {
   sleep 1
   shot window
   if command -v agent-desktop >/dev/null; then
-    has "the side names the project's files" "$(offered)" "index.html"
+    said=$(offered)
+    has "the side names the project's files" "$said" "index.html"
+    # The status bar follows the project's Git from the first, the side's Git view never opened.
+    has "the status bar names the branch with the Git view unopened" "$said" "Branch master"
   fi
   # What is made in the project's folder shows in the tree while it is in sight.
   echo "Notes for the shop." > "$demo/NOTES.md"
@@ -461,14 +479,36 @@ scenes() {
   done
   sleep 1
   shot chat
-  # Undo in the turn's changes puts the first file the agent changed back, through localixd, and
-  # leaves the other as the agent wrote it.
   if command -v agent-desktop >/dev/null; then
+    # One count of the files uncommitted, as the picture shows them: the chip's and the status
+    # bar's.
+    local said
+    said=$(offered)
+    one_count "the chip and the status bar count the same files" "$said"
+    # Undo in the turn's changes puts the first file the agent changed back, through localixd,
+    # and leaves the other as the agent wrote it.
     press_named Undo button || true
     for _ in $(seq 20); do git -C "$demo" diff --quiet -- src/cart.ts && break; sleep 0.5; done
     same() { git -C "$demo" diff --quiet -- "$1" && echo as-committed || echo changed; }
     has "Undo in the chat puts the agent's file back" "$(same src/cart.ts)" "as-committed"
     has "the file not undone keeps the agent's change" "$(same src/cart.test.ts)" "changed"
+    # The Git chips over the composer: the branch opens the window's menu of branches over it,
+    # the change left opens the side's Git.
+    said=$(offered)
+    has "the chips over the composer name the branch" "$said" "Branch master"
+    one_count "the chip and the status bar agree after Undo" "$said"
+    # A button that opens a menu is a pop-up button (a combobox) to the system.
+    press_named ": switch branches" || true
+    sleep 1
+    has "the branch chip opens the menu of branches" \
+      "$(agent-desktop find --app "Localix Code" --surface menu --name "New Branch" 2>/dev/null || true)" "New Branch"
+    press 53
+    # By its whole name as it is now: the status bar's says "show them in Git Diff".
+    local chip
+    chip=$(changes_chip "$(offered)")
+    press_named "${chip:-no changes chip}" button || true
+    sleep 1
+    has "the changes chip shows the side's Git" "$(offered)" "Commit message"
   fi
 }
 

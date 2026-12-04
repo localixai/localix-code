@@ -124,6 +124,9 @@ pub(crate) struct State {
     #[serde(flatten)]
     pub(crate) groups: Told,
     pub(crate) more: usize,
+    /// How many files are uncommitted, each once ([`files`]): what the status bar and a chat's
+    /// changes chip say, so the two never differ.
+    pub(crate) files: usize,
     pub(crate) busy: Option<&'static str>,
     pub(crate) error: Option<Failure>,
 }
@@ -141,6 +144,7 @@ impl State {
             branches: vec![],
             groups: Told::default(),
             more: 0,
+            files: 0,
             busy: None,
             error: None,
         }
@@ -153,6 +157,16 @@ pub(super) struct Counted {
     pub(super) staged: BTreeMap<String, Counts>,
     pub(super) tree: BTreeMap<String, Counts>,
     pub(super) untracked: BTreeMap<String, Counts>,
+}
+
+/// How many files `groups` hold, in conflict, staged or changed, each once: a file staged and
+/// changed again is one.
+pub(super) fn files(groups: &Groups) -> usize {
+    let all = (groups.conflicts.iter())
+        .chain(&groups.staged)
+        .chain(&groups.changes);
+    let paths: std::collections::BTreeSet<&str> = all.map(|change| change.path.as_str()).collect();
+    paths.len()
 }
 
 /// The groups as told, at most `most` entries in all (conflicts first, then staged, then
@@ -233,13 +247,28 @@ impl Snapshot {
 
     /// How many files Git holds uncommitted: in conflict, staged or changed, each once.
     pub(crate) fn uncommitted(&self) -> usize {
-        let groups = &self.groups;
-        let all = (groups.conflicts.iter())
-            .chain(&groups.staged)
-            .chain(&groups.changes);
-        let paths: std::collections::BTreeSet<&str> =
-            all.map(|change| change.path.as_str()).collect();
-        paths.len()
+        files(&self.groups)
+    }
+
+    /// Whether the folder is a repository Git reads.
+    pub(crate) fn is_repo(&self) -> bool {
+        self.state.repo == Repo::Ok
+    }
+
+    /// The lines the uncommitted changes add and take away, staged and not; none when more
+    /// files changed than were told, whose sum would be short. A file Git counts no lines of (a
+    /// picture) adds none.
+    pub(crate) fn lines(&self) -> Option<(u64, u64)> {
+        let told = &self.state.groups;
+        let all = (told.conflicts.iter())
+            .chain(&told.staged)
+            .chain(&told.changes);
+        (self.state.more == 0).then(|| {
+            all.fold((0, 0), |(added, removed), entry| {
+                let count = |lines: Option<u32>| u64::from(lines.unwrap_or(0));
+                (added + count(entry.added), removed + count(entry.removed))
+            })
+        })
     }
 }
 

@@ -5,6 +5,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Over the composer, the repository's branch with the commits to push and pull, and how many
+  files changed: the branch opens the editor's branch picker, the changes the Source Control
+  view. The same chips as the app's.
+
 - The status bar's usage tooltip says a limit as the chat does (`Resets in 2h 9m`, `90K of 200K`,
   `$1.23`, and why stale figures are dim): one set of words for both.
 

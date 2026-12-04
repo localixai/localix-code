@@ -272,7 +272,10 @@ normal tests in CI.
   (`repo.rs`): operations in order, a read after each and as the disk changes (one at a time,
   300 ms after the last change heard), each snapshot numbered and told to whoever holds the
   project's `Repo`. The side holds it while its Git view is in sight (`desk/git_view.rs`, which
-  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open. A
+  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open, each
+  window's status bar for the project it shows (`desk/git_status.rs`, `Browser::git_status`,
+  whether or not the Git view is in sight), and each chat for its project: the bar and a chat's
+  chips read the same snapshot, so they count the same. A
   project folder may hold several repositories: `nested.rs` finds them a bounded walk down (at
   most three folders, past `node_modules`, `target` and hidden folders) and names the one a path
   belongs to (a diff tab's), and `census.rs` lists them with their branch and changes, kept
@@ -367,7 +370,9 @@ normal tests in CI.
   token, a request with an `Origin` refused). It depends on nothing of the crate.
   `server/agents.rs` implements the one tool over the desk (`window`) and the grants a
   chat's tab is given (`desk/agents.rs`, the port `desk::Agents`; `kind::Tab::agent_access`),
-  which its page hands to every session it opens.
+  which its page hands to every session it opens. The person's Agent access (Settings, Agents;
+  `browser/settings_access.rs`, on by default) is read at each use: off, a new chat is given no
+  grant and every call is refused, saying why; on again, the grants given still work.
 - **`short.rs`, `short/`** are the short steps (`click e12`, `wait Saved`): one table of verbs,
   each one `window` action, which builds a step's JSON (`build.rs`) and is printed as the
   guide's `commands` topic; `words.rs` splits a step written as a string as a shell does, with
@@ -402,8 +407,9 @@ normal tests in CI.
   SDK's `Transport` (`link.ts`) and the core's events, `client.ts` runs the loop with the app's
   ports (the core's view goes to the page's store; the chat a tab shows is kept with `keep`),
   `intents.ts` answers the intents the runtime leaves to a host (a message's chips read as it
-  goes, the `@` list from the window's sources and localixd's search of the project, written
-  paths linked, a file opened), and `window.ts` is the window's side of it (its asks by id and
+  goes, the `@` list from the window's sources and localixd's search of the project, built and
+  ordered by the runtime's rows as the editor's is (`mentions.ts`), written paths linked, a file
+  opened), and `window.ts` is the window's side of it (its asks by id and
   what it tells unasked), and `files.ts` reads and writes the project's files through localixd
   (`files/read`, and `files/write` on the hash it read, so an undo never overwrites a later
   edit). What a host can do is in the view model, not in the ui: the runtime's `hostAbilities`
@@ -413,7 +419,12 @@ normal tests in CI.
   `host`); the ui draws a button, a menu entry or a row only when `useCan` says the host does it
   (`packages/ui/src/abilities.tsx`). The app has no diff view for the chat yet and answers few
   optional intents, so its chat has no Open diff, Review all, Fix, editor, insert or favourites,
-  and no keys. New Chat and Chat History go into the ui's corner slot
+  and no keys. The Git chips over the composer are the ui's (`dock/git-chips.tsx`), drawn from
+  `WorkspaceView.git`, which each host reads its own way (the app from its Git snapshot through
+  the window's `sources` frame, with the branches its menu lists; the editor from its Git
+  extension's API), and they ask the host's own picker (`branch.pick`: the window's menu over
+  the chip, the editor's branch picker) and Git view (`changes.show`). New Chat and Chat History
+  go into the ui's corner slot
   (`packages/ui/src/slots.tsx`, `chat/corner.tsx`; the editor puts them in its view's title
   bar). The page is loaded from a string, so it is no secure context: a copy goes
   through the window (`copy`, the system's pasteboard), and a prompt's key is made from random

@@ -3,6 +3,8 @@
 //! and what it tells unasked (`editor`: the session's open file and its selection, or null;
 //! `sources`: the uncommitted changes, the session's terminal, the newest commits). An ask is a
 //! message with `llx` in it, which the window keeps and never passes to localixd.
+import { readGit, type AppGit } from './branches'
+
 /** A path the window found: where it is and whether it is a folder. */
 export interface Found {
   readonly path: string
@@ -21,13 +23,16 @@ export interface Sources {
   readonly changes: number
   readonly folder: string
   readonly terminal: string | null
-  readonly commits: readonly { readonly sha: string; readonly subject: string }[]
+  /** The newest commits, each with when it was committed, in seconds since 1970 (null: not told). */
+  readonly commits: readonly { readonly sha: string; readonly subject: string; readonly when: number | null }[]
+  /** The project's Git for the chips over the composer; null where it is no repository. */
+  readonly git: AppGit | null
 }
 
 type Ask = { readonly llx: string } & Readonly<Record<string, unknown>>
 type Told = Readonly<Record<string, unknown>>
 
-const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [] }
+const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [], git: null }
 const told = (value: unknown): Told =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Told) : {}
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
@@ -49,12 +54,14 @@ function readSources(data: unknown): Sources {
   const count = Number(changes.count)
   const commits = (Array.isArray(said.commits) ? said.commits : []).map(told)
     .filter((commit) => typeof commit.sha === 'string' && commit.sha.length >= 4)
-    .map((commit) => ({ sha: String(commit.sha), subject: String(commit.subject ?? '') }))
+    .map((commit) => ({ sha: String(commit.sha), subject: String(commit.subject ?? ''),
+      when: Number.isFinite(Number(commit.when)) && commit.when !== null ? Number(commit.when) : null }))
   return {
     changes: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
     folder: text(changes.folder) ?? '',
     terminal: text(told(said.terminal).title),
     commits,
+    git: readGit(said.git),
   }
 }
 

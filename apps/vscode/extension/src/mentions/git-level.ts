@@ -1,6 +1,6 @@
 /**
  * The `@` list's Git levels: the repositories when there are several (one repository goes
- * straight to its menu), a repository's menu (`git-rows.ts`), its last 50 commits (typed text
+ * straight to its menu), a repository's menu (the runtime's `gitMenuRows`), its last 50 commits (typed text
  * filters subject and hash) and its changed files. The crumbs name each step: Git › shop ›
  * Commits.
  */
@@ -8,12 +8,17 @@ import type { Crumb } from '@localix-code/contracts'
 
 import type { RepoSummary } from '../context/git.ts'
 import { relativePath } from '../workspace-path.ts'
-import { fileRow } from './context-rows.ts'
-import { commitRow, gitMenuRows, repoName, repoRows } from './git-rows.ts'
 import type { Levels, MentionSources } from './level-types.ts'
-import { filterLevel } from './rank-suggestions.ts'
-import { encodeScope } from './scope.ts'
 import { repositoriesIn } from './top-level.ts'
+import {
+  commitRow,
+  encodeScope,
+  fileRow,
+  filterLevel,
+  gitMenuRows,
+  repoName,
+  repoRows,
+} from '@localix-code/runtime'
 
 const MAX_COMMITS = 50
 

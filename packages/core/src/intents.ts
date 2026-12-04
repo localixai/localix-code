@@ -97,6 +97,8 @@ const INTENTS: Intents = {
   pick: hosts,
   'model.favorite': hosts,
   'problems.fix': hosts,
+  'branch.pick': hosts,
+  'changes.show': hosts,
   'changes.review': hosts,
   'folder.open': hosts,
   'draft.option': (tx, _view, intent) => onDraftOption(tx, intent),

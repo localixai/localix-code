@@ -69,6 +69,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
         folders: [{ name: 'fresh', path: '/Users/dev/code/fresh' }],
         problems: { errors: 0, warnings: 0 },
         changes: 0,
+        git: null,
       },
     },
     route: { kind: 'home' },

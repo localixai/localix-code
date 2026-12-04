@@ -198,7 +198,11 @@ pub fn run(bound: &Bound, browser: Option<Browser>) -> i32 {
     );
     desk.keep_shell_files_in(crate::paths::data().join("shell"));
     // The window's tools for the agents in its chats, served once the first chat asks.
-    desk.serve_agents(Arc::new(agents::Agents::new(Arc::downgrade(&desk))));
+    let allowed: agents::Allowed = Arc::new(crate::browser::agents_reach_window);
+    desk.serve_agents(Arc::new(agents::Agents::new(
+        Arc::downgrade(&desk),
+        allowed,
+    )));
     let shared = Arc::new(Shared {
         desk,
         hub,

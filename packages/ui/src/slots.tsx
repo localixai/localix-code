@@ -7,8 +7,6 @@ import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
 export interface Slots {
-  /** Over the composer, under the transcript, on every screen that has a composer. */
-  readonly overComposer?: ReactNode
   /** The chat's top corner, over every screen: a host with no title bar of its own puts its
    *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
   readonly corner?: ReactNode
@@ -18,12 +16,7 @@ const SlotsContext = createContext<Slots>({})
 
 export const SlotsProvider = SlotsContext.Provider
 
-/** What the host put over the composer. */
-export function OverComposer() {
-  return <>{useContext(SlotsContext).overComposer ?? null}</>
-}
-
-/** The keys the host gives its commands, by command. */
+/** The host's actions in the chat's corner. */
 export function Corner() {
   const corner = useContext(SlotsContext).corner
   return corner ? <div className="lx-corner">{corner}</div> : null

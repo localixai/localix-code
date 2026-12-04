@@ -60,7 +60,7 @@ is never pushed, since CI cannot see the link.
 | `packages/patch`        | 1     | Unified diffs: parsed into hunks, applied forward and back, sans I/O        |
 | `packages/view`         | 1     | The view state's reducer: `apply(state, op)`, and selectors the ui draws by |
 | `packages/core`         | 1     | The client: `step(state, input) → { state, ops, effects }`, sans I/O        |
-| `packages/runtime`      | 2     | A host's loop around the core, its effect table, the connection to localixd |
+| `packages/runtime`      | 2     | A host's loop around the core, its effect table, the connection to localixd, the `@` list's rows and their order |
 | `packages/ui`           | 2     | React components, the design tokens and motion, flowdown for Markdown       |
 | `apps/vscode/extension` | 3     | The VS Code host: the daemon's process, editors, diff view, webviews        |
 | `apps/vscode/page`      | 3     | The page inside a webview: the bridge to the host, mounting the ui          |

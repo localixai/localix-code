@@ -14,13 +14,19 @@ import { countProblems } from '../context/problems.ts'
 import { relativePath } from '../workspace-path.ts'
 import { withinBudget } from './budget.ts'
 import { budgeted, SLOW_BUDGET_MS } from './budgeted.ts'
-import type { ContextSnapshot } from './context-rows.ts'
-import { contextRows, fileRow, folderRow, foldersOf } from './context-rows.ts'
 import type { Found, MentionSources } from './level-types.ts'
 import { kindRows, sessionRows } from './level-rows.ts'
-import { MENTION_EXCLUDE, mentionGlob } from './mention-glob.ts'
-import { rankSuggestions } from './rank-suggestions.ts'
 import { findSymbols } from './symbols.ts'
+import type { ContextSnapshot } from '@localix-code/runtime'
+import {
+  MENTION_EXCLUDE,
+  contextRows,
+  fileRow,
+  folderRow,
+  foldersOf,
+  mentionGlob,
+  rankSuggestions,
+} from '@localix-code/runtime'
 
 const FILE_LIMIT = 200
 const RECENT = 5

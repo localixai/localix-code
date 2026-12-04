@@ -9,13 +9,11 @@ import type { Crumb, Suggestion } from '@localix-code/contracts'
 
 import type { GithubKind } from '../github/github-rows.ts'
 import { itemRows } from '../github/github-rows.ts'
-import { describeError } from '@localix-code/runtime'
 import { withinBudget } from './budget.ts'
 import { SLOW_BUDGET_MS } from './budgeted.ts'
 import type { Found, Levels, MentionSources } from './level-types.ts'
-import { filterLevel } from './rank-suggestions.ts'
-import { encodeScope } from './scope.ts'
 import { repositoriesIn } from './top-level.ts'
+import { describeError, encodeScope, filterLevel } from '@localix-code/runtime'
 
 const GITHUB_CRUMB: Crumb = { scope: encodeScope({ level: 'github' }), label: 'GitHub' }
 

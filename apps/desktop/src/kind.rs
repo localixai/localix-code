@@ -106,6 +106,9 @@ pub trait Tab: Send + Sync {
     /// What a source's chip leads to, brought in front: the side's Git view of its project, or
     /// its session's terminal.
     fn show(&self, _what: Shown) {}
+    /// An operation of its project's Git in the side's words (`{"op":"checkout",...}`), checked,
+    /// asked first in the window's dialog where it must be, then done, as the side's Git view's.
+    fn git(&self, _words: &str) {}
     /// Text the person copied in its page, put on the system's pasteboard.
     fn copy(&self, _text: &str) {}
     /// The window's tools for the agent its sessions run, granted to this tab: where they are

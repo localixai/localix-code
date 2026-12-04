@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::super::numstat::Counts;
 use super::super::status::{Change, Groups, Head, Porcelain};
-use super::{Counted, Head as Told, Repo, Snapshot, State, entries};
+use super::{Counted, Head as Told, Repo, Snapshot, State, entries, files};
 
 fn change(path: &str, status: char) -> Change {
     Change {
@@ -100,4 +100,41 @@ fn a_file_staged_and_changed_again_is_one_uncommitted() {
         changes: vec![change("a.rs", 'M'), change("new.rs", 'U')],
     };
     assert_eq!(snap.uncommitted(), 4);
+}
+
+#[test]
+fn the_lines_changed_are_summed_when_every_file_was_told() {
+    let groups = Groups {
+        conflicts: vec![],
+        staged: vec![change("a.rs", 'M')],
+        changes: vec![change("b.rs", 'M'), change("logo.png", 'M')],
+    };
+    let counted = Counted {
+        staged: BTreeMap::from([("a.rs".into(), counts(10, 2))]),
+        tree: BTreeMap::from([("b.rs".into(), counts(5, 1))]),
+        untracked: BTreeMap::new(),
+    };
+    let mut snap = Snapshot::bare(Repo::Ok, 1);
+    (snap.state.groups, snap.state.more) = entries(&groups, &counted, |_| "file", 500);
+    assert!(snap.is_repo());
+    // A file with no counts (a picture) adds none.
+    assert_eq!(snap.lines(), Some((15, 3)));
+    // Past the files told, the sum would be short: none is said.
+    snap.state.more = 1;
+    assert_eq!(snap.lines(), None);
+    assert!(!Snapshot::bare(Repo::None, 1).is_repo());
+}
+
+#[test]
+fn a_file_staged_and_changed_again_is_one_uncommitted_file() {
+    let groups = Groups {
+        conflicts: vec![change("both.rs", '!')],
+        staged: vec![change("cart.ts", 'M'), change("new.ts", 'A')],
+        changes: vec![change("cart.ts", 'M'), change("notes.md", 'U')],
+    };
+    // Four files, though five entries: what the status bar and a chat's chip both say.
+    assert_eq!(files(&groups), 4);
+    let mut state = State::of(Repo::Ok, 1);
+    state.files = files(&groups);
+    assert_eq!(serde_json::to_value(&state).unwrap()["files"], 4);
 }

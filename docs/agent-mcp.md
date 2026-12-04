@@ -24,6 +24,9 @@ the desk knows the other.
 
 ## Who may do what
 
+- The person decides whether agents reach the window at all: Settings, Agents, Agent access, on
+  by default. Off, a new chat is given no server, and every call of an agent that has one is
+  refused with a sentence saying so; on again, those grants work again, at the same door.
 - A chat's agent works as its chat: its owner is the chat's (`chat-<key>` in the project), so
   what it opens is its own and lands beside the chat (`Call.from` is the chat's key).
 - It sees and acts on its own tabs only; another chat's or the person's are "not among yours".

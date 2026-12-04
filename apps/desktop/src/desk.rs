@@ -32,6 +32,7 @@ mod files;
 mod files_ops;
 mod files_reveal;
 mod git_repos;
+mod git_status;
 mod git_view;
 mod heard;
 mod layout;
@@ -134,8 +135,8 @@ pub struct Desk {
     ledger: Mutex<HashMap<String, (crate::ledger::Row, ProjectId)>>,
     /// The trees of files in sight in the window, each read and watched while it is (files.rs).
     trees: Mutex<HashMap<ProjectId, files::Shown>>,
-    /// The Git views in sight in the window, each its project's Git held (git_view.rs).
-    gits: Mutex<HashMap<ProjectId, git_view::Seen>>,
+    /// The Git held for the window: its views in sight and what its status bars follow.
+    gits: git_view::Gits,
     /// The files edited in tabs, by their tab's key (edit.rs).
     edits: Mutex<HashMap<String, edit::Kept>>,
     /// What each chat was told of its session (chat_context.rs).
@@ -204,7 +205,7 @@ impl Desk {
                 writes: OnceLock::new(),
                 ledger: Mutex::default(),
                 trees: Mutex::default(),
-                gits: Mutex::default(),
+                gits: git_view::Gits::default(),
                 edits: Mutex::default(),
                 chats: chat_context::Chats::default(),
                 next_file: AtomicU32::new(1),

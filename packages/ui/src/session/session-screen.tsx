@@ -84,6 +84,7 @@ export function SessionScreen({
         <SubagentsProvider all={subagentsOf(session)} items={session.items}>
           <Transcript session={session} icon={icon} />
           <Dock
+            workspace={state.workspace}
             session={session}
             settings={state.settings}
             harnesses={state.connection.harnesses}

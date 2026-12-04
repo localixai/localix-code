@@ -8,6 +8,7 @@ import { promptKey, sessionId } from '@localix-code/contracts'
 import { intentHandlers, routeIntent } from '@localix-code/runtime'
 import { appIntents } from './intents'
 import { TAB } from './client'
+import type { MenuEntry } from './branches'
 import { createWindow } from './window'
 
 function rig(search: (query: string) => Promise<readonly { path: string; kind: 'file' | 'dir' }[]> = async () => []) {
@@ -15,6 +16,7 @@ function rig(search: (query: string) => Promise<readonly { path: string; kind: '
   const posted: HostMessage[] = []
   const core: CoreIntent[] = []
   const copied: string[] = []
+  const menus: { x: number; y: number; entries: readonly MenuEntry[] }[] = []
   const window = createWindow((ask) => asks.push(ask))
   const toCore = (_view: unknown, intent: CoreIntent) => core.push(intent)
   const handlers = intentHandlers(appIntents({
@@ -25,11 +27,12 @@ function rig(search: (query: string) => Promise<readonly { path: string; kind: '
     search,
     folder: () => '/p',
     copy: (text) => copied.push(text),
+    menu: (x, y, entries) => menus.push({ x, y, entries }),
     log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
   }), toCore)
   const act = (intent: Intent) => routeIntent(handlers, TAB, intent)
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
-  return { asks, posted, core, copied, window, act, settle }
+  return { asks, posted, core, copied, menus, window, act, settle }
 }
 
 const session = sessionId('s1') as SessionId
@@ -65,40 +68,43 @@ describe('appIntents', () => {
     expect(core[0]?.type === 'prompt' && core[0].parts[0]).toMatchObject({ kind: 'snippet', text: 'const a = 1' })
   })
 
-  test('the @ list offers the sources and then the files localixd finds', async () => {
+  test('the @ list offers the sources and then the files localixd finds, as every host words them', async () => {
     const { posted, window, act, settle } = rig(async (query) =>
-      query === 'ret' ? [{ path: 'src/retry.ts', kind: 'file' }, { path: 'src', kind: 'dir' }] : [])
+      query === 'ret' ? [{ path: 'src/retries', kind: 'dir' }, { path: 'src/retry.ts', kind: 'file' }] : [])
     window.frame('sources', { changes: { count: 2, folder: '/p' }, terminal: { title: 'zsh' }, commits: [] })
     act({ type: 'mentions', query: 7, text: '', scope: null })
     await settle()
     const top = posted.at(-1)
     if (top?.type !== 'mentions') throw new Error('no mentions')
     expect(top.query).toBe(7)
-    expect(top.results.map((row) => row.label)).toEqual(['Changes', 'Terminal'])
+    expect(top.results.map((row) => [row.label, row.detail])).toEqual([['Terminal: zsh', ''], ['Changes in p', '2 files']])
     act({ type: 'mentions', query: 8, text: 'ret', scope: null })
     await settle()
     const found = posted.at(-1)
     if (found?.type !== 'mentions') throw new Error('no mentions')
-    expect(found.results.map((row) => [row.label, row.detail, row.ref])).toEqual([
-      ['retry.ts', 'src', { kind: 'file', path: '/p/src/retry.ts', lines: null }],
-      ['src', '', { kind: 'folder', path: '/p/src' }],
+    // Files before folders, ranked; a folder is attached, never entered: the app lists none.
+    expect(found.results.map((row) => [row.label, row.detail, row.ref, row.scope])).toEqual([
+      ['retry.ts', 'src', { kind: 'file', path: '/p/src/retry.ts', lines: null }, null],
+      ['retries', 'src', { kind: 'folder', path: '/p/src/retries' }, null],
     ])
   })
 
   test('the commits level lists the window\'s newest commits', async () => {
     const { posted, window, act, settle } = rig()
-    window.frame('sources', { changes: { count: 0, folder: '/p' }, commits: [{ sha: 'abc1234def', subject: 'Fix retry', when: 1 }] })
+    const when = Math.floor(Date.now() / 1000) - 3 * 3600
+    window.frame('sources', { changes: { count: 0, folder: '/p' }, commits: [{ sha: 'abc1234def', subject: 'Fix retry', when }] })
     act({ type: 'mentions', query: 1, text: '', scope: null })
     await settle()
     const top = posted.at(-1)
     if (top?.type !== 'mentions') throw new Error('no mentions')
-    expect(top.results.map((row) => [row.label, row.scope])).toEqual([['Commits', 'commits']])
-    act({ type: 'mentions', query: 2, text: '', scope: 'commits' })
+    expect(top.results.map((row) => [row.label, row.scope])).toEqual([['Commits', 'git/commits:/p']])
+    act({ type: 'mentions', query: 2, text: '', scope: 'git/commits:/p' })
     await settle()
     const level = posted.at(-1)
     if (level?.type !== 'mentions') throw new Error('no mentions')
-    expect(level.crumbs).toEqual([{ scope: 'commits', label: 'Commits' }])
+    expect(level.crumbs).toEqual([{ scope: 'git/commits:/p', label: 'Commits' }])
     expect(level.results[0]?.ref).toEqual({ kind: 'commit', folder: '/p', hash: 'abc1234def', label: 'abc1234 Fix retry' })
+    expect(level.results[0]?.detail).toBe('abc1234 · 3 h ago')
   })
 
   test('written paths are linked through the window, with their lines', async () => {
@@ -141,5 +147,24 @@ describe('appIntents', () => {
     const { posted, act } = rig()
     act({ type: 'pick', request: 3, what: 'folder', session: null, option: null })
     expect(posted).toEqual([{ type: 'picked', request: 3, value: null }])
+  })
+
+  test('the branch chip opens the window\'s menu of branches over it, and a pick is done in Git', () => {
+    const { asks, menus, window, act } = rig()
+    window.frame('sources', { changes: { count: 1, folder: '/p' },
+      git: { branch: 'main', head: '0123abc', ahead: 1, behind: 0, branches: ['main', 'fix'] } })
+    act({ type: 'branch.pick', at: { x: 10, y: 200 } })
+    expect(menus.map(({ x, y }) => ({ x, y }))).toEqual([{ x: 10, y: 200 }])
+    const picked = menus[0]?.entries.find((entry) => 'label' in entry && entry.label === 'fix')
+    if (picked && 'run' in picked) picked.run()
+    expect(asks).toEqual([{ llx: 'git', op: { op: 'checkout', branch: 'fix' } }])
+  })
+
+  test('the changes chip shows the side\'s Git; with no repository the branch chip opens nothing', () => {
+    const { asks, menus, act } = rig()
+    act({ type: 'changes.show' })
+    act({ type: 'branch.pick', at: { x: 0, y: 0 } })
+    expect(asks).toEqual([{ llx: 'show', what: 'git' }])
+    expect(menus).toEqual([])
   })
 })

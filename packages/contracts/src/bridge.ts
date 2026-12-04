@@ -141,6 +141,8 @@ export const INTENTS = [
   'model.favorite',
   'problems.fix',
   'changes.review',
+  'branch.pick',
+  'changes.show',
   'folder.open',
   'draft.option',
   'draft.folder',
@@ -313,6 +315,13 @@ export type Intent =
   | { readonly type: 'problems.fix' }
   /** Add the workspace's changes to the message with "Review these changes." (host). */
   | { readonly type: 'changes.review' }
+  /**
+   * Switch the workspace's branch or start one, in the host's own picker (host); `at` is the
+   * page's point the picker opens above (the branch chip's top left), where a host draws there.
+   */
+  | { readonly type: 'branch.pick'; readonly at: { readonly x: number; readonly y: number } }
+  /** Show the workspace's changes in the host's own Git view (host). */
+  | { readonly type: 'changes.show' }
   /** Open a folder in this window: a new chat needs one to start in (host). */
   | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */

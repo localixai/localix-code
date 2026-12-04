@@ -6,16 +6,25 @@
 //! then handed to the project's one Git worker. Every operation but `open` is answered with a
 //! fresh state, also one refused or declined, so the view never waits for one.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
 
 use crate::browser::Asked;
 use crate::git::census::{Census, changed};
 use crate::git::{Act, Checked, Listening, Op, Repo, Trash};
+use crate::layout::WindowId;
 use crate::projects::{self, ProjectId};
 
 use super::Desk;
 use super::git_repos::{self, Band};
+
+/// The Git the desk holds for the window: each Git view in sight, its project's Git held, by
+/// project; and the Git each window's status bar follows, its project's own (git_status.rs).
+#[derive(Default)]
+pub(super) struct Gits {
+    pub(super) views: Mutex<HashMap<ProjectId, Seen>>,
+    pub(super) statuses: Mutex<HashMap<Option<WindowId>, super::git_status::Followed>>,
+}
 
 /// A project's Git while its view is in sight: the repository shown (`repo`, the project's or
 /// one inside it), its listener, the census of all of them, and the band they are told through.
@@ -48,11 +57,11 @@ impl Desk {
         let folder = || serde_json::from_str::<String>(rest).ok();
         match word {
             // Out of sight: let go of, its watch ended unless a diff tab of it holds it too.
-            "hidden" => drop(crate::lock(&self.gits).remove(&project)),
+            "hidden" => drop(crate::lock(&self.gits.views).remove(&project)),
             // In sight (with the repository the person picked, when they did): the view shows
             // one project, so another's it showed is let go of. A repository picked in the band.
             "refresh" | "repo" => {
-                crate::lock(&self.gits).retain(|seen, _| *seen == project);
+                crate::lock(&self.gits.views).retain(|seen, _| *seen == project);
                 match self.git_seen(project, key, folder().as_deref()) {
                     Some(repo) => repo.refresh(),
                     None => {
@@ -71,7 +80,7 @@ impl Desk {
     /// folder under the project) when it is one, else the one chosen for the person; its
     /// snapshots told to the window from the first.
     fn git_seen(&self, project: ProjectId, key: &str, wanted: Option<&str>) -> Option<Repo> {
-        let held = crate::lock(&self.gits).get(&project).map(|seen| {
+        let held = crate::lock(&self.gits.views).get(&project).map(|seen| {
             (
                 seen.repo.clone(),
                 Arc::clone(&seen.census),
@@ -117,7 +126,7 @@ impl Desk {
             census,
             band,
         };
-        crate::lock(&self.gits).insert(project, seen);
+        crate::lock(&self.gits.views).insert(project, seen);
         Some(repo)
     }
 

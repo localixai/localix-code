@@ -12,14 +12,13 @@ import { basename } from 'node:path'
 import type { LinkHit } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
-import type { Log } from '@localix-code/runtime'
 import { SLOW_BUDGET_MS } from '../mentions/budgeted.ts'
 import { withinBudget } from '../mentions/budget.ts'
-import { MENTION_EXCLUDE } from '../mentions/mention-glob.ts'
-import { describeError } from '@localix-code/runtime'
 import { Lru } from './lru.ts'
 import type { OnDisk } from './resolve-link.ts'
 import { resolveLink } from './resolve-link.ts'
+import type { Log } from '@localix-code/runtime'
+import { MENTION_EXCLUDE, describeError } from '@localix-code/runtime'
 
 const CACHE_SIZE = 1024
 

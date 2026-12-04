@@ -12,7 +12,7 @@ export const EMPTY_STATE: ViewState = {
   listing: 'loading',
   open: {},
   limits: [],
-  workspace: { folders: [], problems: { errors: 0, warnings: 0 }, changes: 0 },
+  workspace: { folders: [], problems: { errors: 0, warnings: 0 }, changes: 0, git: null },
   settings: {
     enterSends: true,
     showThoughts: false,

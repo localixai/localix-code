@@ -14,8 +14,8 @@ import { changedFiles, changedPaths, marksMayChange } from '../src/decorations/c
 import { EditorSettle, pushRecent } from '../src/editor/debounce.ts'
 import { languageId } from '../src/editor/fence-language.ts'
 import type { Scheduler } from '../src/mentions/budget.ts'
-import { fileRow } from '../src/mentions/context-rows.ts'
 import { bySection } from '../src/pick/pick-sections.ts'
+import { fileRow } from '@localix-code/runtime'
 
 function fakeScheduler() {
   const pending = new Set<() => void>()

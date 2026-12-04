@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Settings has Agents, Agent access: on by default; off, no agent in a chat reaches the window
+  (a new chat is given none of its tools, and an agent that has them is told it is off).
+- The status bar shows the project's branch and changes from the first, the side's Git view
+  open or not, and keeps them true after the view is closed; it counts a file staged and changed
+  again once, as the chat's changes chip does, so the two always say the same.
+- The chat's `@` list words and orders its rows as Localix Code for VS Code does: "Terminal:
+  zsh", "Changes in shop", the commits with when each was made, the files found ranked by name.
+
+- The branch and changes chips are over the chat's composer again, with the commits to push and
+  pull beside the branch: the branch opens the menu of branches (a switch, or New Branch…), the
+  changes the side's Git. The status bar keeps the branch too.
+
 - The chat shows only what the app does: the "+" menu, a code block's actions, the start
   page's rows, a turn's changes and the model list's favourites leave out what the app cannot do
   yet (attach a file, Fix, open in the editor, insert, Open diff, Review all, star a model)

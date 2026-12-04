@@ -4636,6 +4636,58 @@ button.lx-ask-file:hover {
   color: var(--lx-fg);
 }
 
+/* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,
+   framed as the composer under them is (no fill: an edge at rest, firmer pointed at), so the row
+   reads as one with it. The branch's name gives up its width first. */
+.lx-git-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+}
+.lx-git-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px 0 5px;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  white-space: nowrap;
+  transition:
+    box-shadow var(--lx-duration-micro) var(--lx-ease-standard),
+    color var(--lx-duration-micro) var(--lx-ease-standard);
+}
+.lx-git-chip:first-child {
+  flex: 0 1 auto;
+}
+.lx-git-chip:hover {
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
+  color: var(--lx-fg);
+  transition: none;
+}
+.lx-git-chip:active {
+  background: var(--lx-veil-1);
+}
+.lx-git-chip:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: -2px;
+}
+.lx-git-chip-name {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The composer: the field, its chips, its popup and its foot. */
 .lx-composer {
   position: relative;

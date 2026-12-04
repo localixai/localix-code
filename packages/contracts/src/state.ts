@@ -185,6 +185,22 @@ export interface WorkspaceView {
   readonly folders: readonly { readonly name: string; readonly path: string }[]
   readonly problems: { readonly errors: number; readonly warnings: number }
   readonly changes: number
+  /** The workspace's Git as its host reads it; null where it is no repository or none is read. */
+  readonly git: GitView | null
+}
+
+/** A repository's state, as the chips over the composer say it. */
+export interface GitView {
+  /** The branch checked out; null when HEAD is detached. */
+  readonly branch: string | null
+  /** HEAD's commit, short; empty before the first. */
+  readonly head: string
+  /** Commits to push and to pull; 0 with no upstream. */
+  readonly ahead: number
+  readonly behind: number
+  /** The lines the uncommitted changes add and take away; null when the host did not count. */
+  readonly added: number | null
+  readonly removed: number | null
 }
 
 export interface SettingsView {
@@ -232,6 +248,8 @@ export const OPTIONAL_HOST_INTENTS = [
   'problems.fix',
   'folder.open',
   'changes.review',
+  'branch.pick',
+  'changes.show',
   'code.insert',
   'code.file',
   'code.terminal',

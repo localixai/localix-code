@@ -12,6 +12,9 @@ use crate::agent::{Door, Grant, Grants, Output, Tool, Toolbox};
 use crate::desk::{Call, Desk, Failure, chat_agent};
 use crate::kind::Access;
 
+/// Whether the agents reach the window's tools now (the person's setting, read at each use).
+pub(super) type Allowed = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// The grants given to chats and the server they are taken at.
 pub(super) struct Agents {
     grants: Arc<Grants>,
@@ -20,16 +23,20 @@ pub(super) struct Agents {
 }
 
 impl Agents {
-    pub(super) fn new(desk: Weak<Desk>) -> Self {
+    pub(super) fn new(desk: Weak<Desk>, allowed: Allowed) -> Self {
         Self {
             grants: Arc::default(),
-            tools: Arc::new(Tools { desk }),
+            tools: Arc::new(Tools { desk, allowed }),
             door: Mutex::new(None),
         }
     }
 
-    /// The server's address, opened now if it is not yet.
+    /// The server's address, opened now if it is not yet; none while the person keeps agents
+    /// from the window (Settings, Agents).
     fn url(&self) -> Option<String> {
+        if !(self.tools.allowed)() {
+            return None;
+        }
         let mut door = crate::lock(&self.door);
         if door.is_none() {
             let tools: Arc<dyn Toolbox> = Arc::clone(&self.tools) as Arc<dyn Toolbox>;
@@ -70,10 +77,15 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The window's tools, over the desk.
+/// The window's tools, over the desk, while the person lets the agents reach them.
 struct Tools {
     desk: Weak<Desk>,
+    allowed: Allowed,
 }
+
+/// The refusal while the person keeps agents from the window: what to tell them.
+const ACCESS_OFF: &str = "The person turned Agent access off in Localix Code's Settings \
+    (Agents): the window's tools are not available until they turn it on again.";
 
 /// What the server is for, read by a host before any tool is.
 const INSTRUCTIONS: &str = "The Localix Code window the person watches, which this chat is in: \
@@ -100,6 +112,9 @@ impl Toolbox for Tools {
     }
 
     fn call(&self, grant: &Grant, _name: &str, args: &Value) -> Output {
+        if !(self.allowed)() {
+            return Output::failed(ACCESS_OFF);
+        }
         let Some(desk) = self.desk.upgrade() else {
             return Output::failed("The window is closing.");
         };

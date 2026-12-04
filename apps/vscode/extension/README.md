@@ -71,6 +71,8 @@ editor, the terminal and other clients share the same sessions.
   A subagent opens in the chat's place, with a trail back up and its task and report. A
   subagent that runs as its own session (ACP v2) shows the same way, and its questions come to
   the chat.
+- Over the composer, the repository's branch with the commits to push and pull, and how many
+  files changed: the branch opens the editor's branch picker, the changes its Source Control.
 - `@` to attach context: open editors, the selection, problems, a terminal's last command and
   its output, a repository's changes, recent files; typing searches files, folders, symbols and
   chats. Kind rows open levels you browse with a breadcrumb: Files & Folders (folder by folder),

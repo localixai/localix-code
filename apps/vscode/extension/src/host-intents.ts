@@ -166,6 +166,15 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
       void Promise.resolve(vscode.commands.executeCommand('vscode.openFolder')).catch(
         logFailure(log, 'folder.open'),
       ),
+    // The editor's own branch picker (a switch, or a new branch) and its Source Control view.
+    'branch.pick': () =>
+      void Promise.resolve(vscode.commands.executeCommand('git.checkout')).catch(
+        logFailure(log, 'branch.pick'),
+      ),
+    'changes.show': () =>
+      void Promise.resolve(vscode.commands.executeCommand('workbench.view.scm')).catch(
+        logFailure(log, 'changes.show'),
+      ),
     'problems.fix': (view) => {
       insert(view)(fixProblemsParts())
       hub.postFromHost(view, { type: 'focus' })

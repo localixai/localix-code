@@ -3,14 +3,21 @@
  * warnings of files inside the workspace folders, recounted 300 ms after diagnostics settle, one
  * replaced timeout) and the files git sees changed (working tree, index, untracked; distinct
  * paths across every repository, recounted on each repository's change and when one opens or
- * closes). A `workspace` event goes out only when something it carries changed.
+ * closes), with the first repository's branch, commit and commits to push and pull for the
+ * chips over the composer. A `workspace` event goes out only when something it carries changed.
  */
 import type { WorkspaceView } from '@localix-code/contracts'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
 import type { Counts } from '../workspace-info.ts'
-import { countChanges, countProblems, NO_COUNTS, readWorkspace } from '../workspace-info.ts'
+import {
+  countChanges,
+  countProblems,
+  NO_COUNTS,
+  readGit,
+  readWorkspace,
+} from '../workspace-info.ts'
 import type { GitApi, GitRepository } from './git-api.ts'
 import { gitApi } from './git-api.ts'
 
@@ -105,7 +112,12 @@ export class WorkspaceWatch implements vscode.Disposable {
 
   private recountChanges(): void {
     const repos = this.api?.repositories ?? []
-    this.counts = { ...this.counts, changes: countChanges(repos.map(changedPaths)) }
+    // The chips say the first repository's Git: the one a single-folder workspace has.
+    this.counts = {
+      ...this.counts,
+      changes: countChanges(repos.map(changedPaths)),
+      git: readGit(repos[0] === undefined ? null : (repos[0].state.HEAD ?? { name: '' })),
+    }
     this.publish()
   }
 

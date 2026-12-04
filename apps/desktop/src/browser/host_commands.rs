@@ -127,9 +127,9 @@ pub(in super::super) enum Cmd {
     /// News of a project's tree of files (its key): the call that draws it in a side that
     /// shows that tree.
     Tree(String, String),
-    /// A project's Git state (its key, the state as the side's Git view takes it), drawn in
-    /// the sides that show that project.
-    Git(String, serde_json::Value),
+    /// A project's Git state (its key, whose it is, the state as the side's Git view takes
+    /// it), drawn in the sides or the status bars that show that project.
+    Git(String, GitFor, serde_json::Value),
     /// The app opened window `i64` (`Browser::new_window`): the window in use from now on, its
     /// deck made with the first tab it is given.
     NewWindow(i64),
@@ -317,3 +317,11 @@ impl Cmd {
 #[cfg(test)]
 #[path = "host_commands_tests.rs"]
 mod tests;
+
+/// Who a project's Git state is for: the side's Git view (the repository it shows, the
+/// project's or one inside it) or the status bar (the project's own).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GitFor {
+    Side,
+    Status,
+}

@@ -1,11 +1,17 @@
 /**
- * Everything under the conversation: suggested prompts between turns and a warning when the
- * harness nears a plan limit over the composer, and the composer itself. In the composer's top
+ * Everything under the conversation: suggested prompts between turns, a warning when the harness
+ * nears a plan limit and the workspace's Git chips over the composer, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
  * subagents, the work in the background); a question waiting on the person takes the field's
  * place, and so does the opened subagent's panel, as a subagent takes no messages. The composer is keyed by session, so its draft is the session's own.
  */
-import type { HarnessView, PlanUsage, SessionView, SettingsView } from '@localix-code/contracts'
+import type {
+  HarnessView,
+  PlanUsage,
+  SessionView,
+  SettingsView,
+  WorkspaceView,
+} from '@localix-code/contracts'
 
 import type { FolderSlot } from '../composer/folder-button.tsx'
 import type { DraftSlot } from '../composer/toolbar.tsx'
@@ -20,13 +26,15 @@ import { PromptSuggestions } from './prompt-suggestions.tsx'
 import { Queue } from './queue.tsx'
 import { SubagentPanel } from './subagent-panel.tsx'
 import { useSubagents } from '../session/subagents/subagents-context.tsx'
-import { OverComposer } from '../slots.tsx'
+import { GitChips } from './git-chips.tsx'
 
 export interface DockProps {
   readonly session: SessionView
   readonly settings: SettingsView
   readonly harnesses: readonly HarnessView[]
   readonly limits: readonly PlanUsage[]
+  /** The workspace: its Git for the chips over the composer. */
+  readonly workspace: WorkspaceView
   /** A new chat: its options may still be loading. */
   readonly draft?: DraftSlot | undefined
   readonly folder?: FolderSlot | undefined
@@ -53,7 +61,8 @@ function useInstead(session: SessionView) {
   return opened ? <SubagentPanel key={opened.id} subagent={opened} /> : null
 }
 
-export function Dock({ session, settings, harnesses, limits, draft, folder }: DockProps) {
+export function Dock(props: DockProps) {
+  const { session, settings, harnesses, limits, workspace, draft, folder } = props
   const busy = BUSY[session.turn.state]
   const instead = useInstead(session)
   const suggest = !busy && !asking(session) && session.suggestions.length > 0
@@ -63,7 +72,7 @@ export function Dock({ session, settings, harnesses, limits, draft, folder }: Do
         <PromptSuggestions session={session.id} suggestions={session.suggestions} />
       ) : null}
       <PlanWarning limits={limits} />
-      <OverComposer />
+      <GitChips workspace={workspace} />
       <Composer
         key={session.id}
         session={session}

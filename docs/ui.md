@@ -151,14 +151,16 @@ person's accent and the system's selection and focus colours, never a site's fix
     puts it back.
 - **The status bar** is the window's foot, 24 pt (`strip::STATUS`), under the side and the
   panes, a hairline over it; a window with no side (GTK's column) has none. It is a page of the
-  strip's (`data-part="status"`), told what the side is told. Every part is a quiet button of
+  strip's (`data-part="status"`), told its project's own Git from the first, whether or not
+  the side shows its Git view. Every part is a quiet button of
   20 pt, a 14 pt glyph and 11 pt words in `--ink-2`, `--ov-2` pointed at, its tooltip saying
   where it goes, with its key where it has one:
   - on the left, the cup (Buy Us a Coffee: the lab's tip page in the person's browser, as the
     app menu's item; the one place in the window that asks for support) and Settings, both
     `.btn.plain.ico`; then the shown project's branch (its name, else HEAD's commit; ↑ to push,
     ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
-    changes, which opens Git Diff. A folder that is no repository shows neither;
+    changes (each file once, as the chat's changes chip counts them; its name says "N changed
+    files"), which opens Git Diff. A folder that is no repository shows neither;
   - on the right, what runs for the whole app out of sight, one item each from one list
     (`status_items.rs`; a new process adds its item there and never draws one of its own):
     localixd, its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"

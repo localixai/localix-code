@@ -16,8 +16,10 @@ import { createLoop, DaemonLink, effectHandlers, hostAbilities, intentHandlers, 
 import { windowServer, type Begun } from '../link'
 import { projectFiles } from './files'
 import { linkFrames } from './frames'
-import { appIntents, appReaders, type FoundFile } from './intents'
-import { createWindow, type Editor } from './window'
+import { appIntents, appReaders } from './intents'
+import type { FoundFile } from './mentions'
+import type { MenuEntry } from './branches'
+import { createWindow, type Editor, type Sources } from './window'
 
 /** How a session names the window's MCP server: the agent sees its tools as this server's. */
 const WINDOW_TOOLS = 'localix-code'
@@ -44,6 +46,8 @@ export interface ClientDeps {
   readonly relink: () => void
   /** Text for the clipboard. */
   readonly copy: (text: string) => void
+  /** The window's own menu, its foot at the page's point `x`, `y` (the pages' kit). */
+  readonly menu: (x: number, y: number, entries: readonly MenuEntry[]) => void
   readonly clock?: () => number
   readonly log?: Log
 }
@@ -55,11 +59,13 @@ const consoleLog: Log = {
   error: (message) => console.error(message),
 }
 
-/** The tab's folder as the core's workspace: the one folder new chats start in. */
-const workspaceOf = (folder: string, changes = 0): WorkspaceView => ({
+/** The tab's folder as the core's workspace: the one folder new chats start in, its uncommitted
+ *  count and its Git, as the window last told them. */
+const workspaceOf = (folder: string, sources: Pick<Sources, 'changes' | 'git'>): WorkspaceView => ({
   folders: folder ? [{ name: folder.split('/').filter(Boolean).at(-1) ?? folder, path: folder }] : [],
   problems: { errors: 0, warnings: 0 },
-  changes,
+  changes: sources.changes,
+  git: sources.git?.view ?? null,
 })
 
 /** The session's open file as the page's composer offers it, its selection when there is one. */
@@ -99,7 +105,7 @@ export function createClient(deps: ClientDeps) {
     // Each link begins with the window's tools granted anew: every session it opens gets them.
     const served = windowServer(mcp)
     feed({ kind: 'mcp', servers: served ? [{ type: 'http', name: WINDOW_TOOLS, url: served.url, headers: [{ name: 'Authorization', value: `Bearer ${served.token}` }] }] : [] })
-    feed({ kind: 'workspace', workspace: workspaceOf(folder, window.sources().changes) })
+    feed({ kind: 'workspace', workspace: workspaceOf(folder, window.sources()) })
     if (opened) return
     opened = true
     const kept_ = kept ? sessionId(kept) : null
@@ -152,7 +158,7 @@ export function createClient(deps: ClientDeps) {
     const matches = (found as { readonly matches?: unknown }).matches
     return Array.isArray(matches) ? matches.filter(isFound) : []
   }
-  const intentDeps = { window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, log,
+  const intentDeps = { window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, menu: deps.menu, log,
     toCore: (view: ViewId, intent: CoreIntent) => feed({ kind: 'intent', view, intent }) }
   const answers = appIntents(intentDeps)
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
@@ -175,7 +181,7 @@ export function createClient(deps: ClientDeps) {
       }
       if (!window.frame(name, data)) return false
       if (name === 'editor') deps.post({ type: 'editor', editor: activeEditor(window.editor()) })
-      if (name === 'sources' && project) feed({ kind: 'workspace', workspace: workspaceOf(project, window.sources().changes) })
+      if (name === 'sources' && project) feed({ kind: 'workspace', workspace: workspaceOf(project, window.sources()) })
       return true
     },
     /** The window's side: what it last told (the open file, the sources) and who hears it. */

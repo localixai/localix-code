@@ -122,6 +122,12 @@ pub fn resumes_agents() -> bool {
     settings::now().resume_agents == agents::Resuming::On
 }
 
+/// Whether the agents in the window's chats reach its tools: the person's setting (Settings,
+/// Agents), on unless they turned it off.
+pub fn agents_reach_window() -> bool {
+    settings::now().agent_access == settings::AgentAccess::On
+}
+
 /// Why there is no window where `has_display` is false, as the person and the model read it.
 pub const NO_WINDOW: &str = "no display";
 

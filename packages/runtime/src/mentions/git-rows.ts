@@ -4,16 +4,31 @@
  * base; the commits; the changed files), and a commit as a row (its subject, then the short
  * hash, the author and when).
  */
-import { basename } from 'node:path'
-
 import type { Suggestion } from '@localix-code/contracts'
 
-import type { GitCommit } from '../context/git-api.ts'
-import type { RepoSummary } from '../context/git.ts'
 import { ago, plural } from './labels.ts'
+import { basename } from './paths.ts'
 import { encodeScope } from './scope.ts'
 
-export function repoRows(repos: readonly RepoSummary[]): readonly Suggestion[] {
+/** A repository as its rows say it: where, its name, its counts, the branch it is compared with. */
+export interface MentionRepo {
+  readonly folder: string
+  readonly name: string
+  readonly working: number
+  readonly staged: number
+  /** The branch the current one is compared with (`origin/main`…); null when none is known. */
+  readonly base: string | null
+}
+
+/** A commit as its row says it: the message's first line is its subject. */
+export interface MentionCommit {
+  readonly hash: string
+  readonly message: string
+  readonly authorName?: string
+  readonly authorDate?: Date
+}
+
+export function repoRows(repos: readonly MentionRepo[]): readonly Suggestion[] {
   return repos.map((repo) => ({
     ref: null,
     scope: encodeScope({ level: 'repo', folder: repo.folder }),
@@ -24,7 +39,7 @@ export function repoRows(repos: readonly RepoSummary[]): readonly Suggestion[] {
   }))
 }
 
-export function gitMenuRows(repo: RepoSummary): readonly Suggestion[] {
+export function gitMenuRows(repo: MentionRepo): readonly Suggestion[] {
   const { folder } = repo
   const rows: Suggestion[] = [
     {
@@ -57,28 +72,30 @@ export function gitMenuRows(repo: RepoSummary): readonly Suggestion[] {
       icon: 'branch',
     })
   }
-  rows.push(
-    {
-      ref: null,
-      scope: encodeScope({ level: 'commits', folder }),
-      label: 'Commits',
-      detail: 'the last 50',
-      group: 'git',
-      icon: 'commit',
-    },
-    {
-      ref: null,
-      scope: encodeScope({ level: 'changed', folder }),
-      label: 'Changed files',
-      detail: plural(repo.working, 'file'),
-      group: 'git',
-      icon: 'file',
-    },
-  )
+  rows.push(commitsRow(folder), {
+    ref: null,
+    scope: encodeScope({ level: 'changed', folder }),
+    label: 'Changed files',
+    detail: plural(repo.working, 'file'),
+    group: 'git',
+    icon: 'file',
+  })
   return rows
 }
 
-export function commitRow(folder: string, commit: GitCommit, now: number): Suggestion {
+/** The row that leads to a repository's newest commits. */
+export function commitsRow(folder: string): Suggestion {
+  return {
+    ref: null,
+    scope: encodeScope({ level: 'commits', folder }),
+    label: 'Commits',
+    detail: 'the last 50',
+    group: 'git',
+    icon: 'commit',
+  }
+}
+
+export function commitRow(folder: string, commit: MentionCommit, now: number): Suggestion {
   const subject = commit.message.split('\n')[0] ?? ''
   const short = commit.hash.slice(0, 7)
   const when = commit.authorDate === undefined ? null : ago(commit.authorDate.getTime(), now)

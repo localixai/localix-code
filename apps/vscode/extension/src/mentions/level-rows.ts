@@ -5,11 +5,8 @@
 import { basename, join, relative, sep } from 'node:path'
 
 import type { Crumb, SessionRow, Suggestion, SuggestionIcon } from '@localix-code/contracts'
-
-import { ago, plural } from './labels.ts'
-import { IGNORED_NAMES } from './mention-glob.ts'
-import type { Scope } from './scope.ts'
-import { encodeScope } from './scope.ts'
+import type { Scope } from '@localix-code/runtime'
+import { IGNORED_NAMES, ago, encodeScope, plural } from '@localix-code/runtime'
 
 const lead = (scope: Scope, label: string, icon: SuggestionIcon, detail = ''): Suggestion => ({
   ref: null,

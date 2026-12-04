@@ -1361,9 +1361,10 @@ if (document.documentElement.dataset.part === "status") {
     const sync = (state.ahead ? " \u2191" + state.ahead : "") + (state.behind ? " \u2193" + state.behind : "");
     const counted = [state.ahead && state.ahead + " to push", state.behind && state.behind + " to pull"].filter(Boolean);
     fill(branch, glyph("branch"), name + sync, "Branch " + name + (counted.length ? ", " + counted.join(", ") : "") + ": show Git");
-    const count = state.conflicts.length + state.staged.length + state.changes.length + (state.more || 0);
+    // Each file once, as the chat's changes chip says it (git/state.rs `files`).
+    const count = state.files || 0;
     if (!count) changes.hidden = true;
-    else fill(changes, glyph(GLYPHS["git-diff"] ? "git-diff" : "file"), count + (count === 1 ? " change" : " changes"), "Show the changes in Git Diff");
+    else fill(changes, glyph(GLYPHS["git-diff"] ? "git-diff" : "file"), count + (count === 1 ? " change" : " changes"), count + (count === 1 ? " changed file" : " changed files") + ": show them in Git Diff");
   };
   // What runs for the whole app out of sight (status_items.rs: localixd, and each process to
   // come): one quiet item each, the working ring while it works, the orange dot where it waits

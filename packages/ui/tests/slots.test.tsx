@@ -1,24 +1,14 @@
 /**
- * What a host has of its own: a widget over the composer, drawn where the host gave one and
- * nothing where it gave none.
+ * What a host has of its own: its actions in the chat's corner, drawn where the host gave them
+ * and nothing where it gave none.
  */
 import { describe, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { Corner, OverComposer, SlotsProvider } from '../src/slots.tsx'
+import { Corner, SlotsProvider } from '../src/slots.tsx'
 
 describe('slots', () => {
-  test("the host's widget is drawn over the composer", () => {
-    const html = renderToStaticMarkup(
-      <SlotsProvider value={{ overComposer: <b className="pills">main</b> }}>
-        <OverComposer />
-      </SlotsProvider>,
-    )
-    expect(html).toBe('<b class="pills">main</b>')
-  })
-
   test('a host with no widget there gets nothing', () => {
-    expect(renderToStaticMarkup(<OverComposer />)).toBe('')
     expect(renderToStaticMarkup(<Corner />)).toBe('')
   })
 

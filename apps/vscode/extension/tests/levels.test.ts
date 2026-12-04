@@ -1,17 +1,15 @@
 /**
- * The `@` levels' pure parts: scopes encoded and parsed back, a folder's entries (folders first,
- * ignored names out) and the crumbs down to it, the kind rows, the chats (this workspace's first),
- * the problems level, a level filtered by typed text, the Git menu and a commit's row.
+ * The editor's `@` levels' pure parts: a folder's entries (folders first, ignored names out) and
+ * the crumbs down to it, the kind rows, the chats (this workspace's first), the problems level, a
+ * level filtered by typed text, and the base branch and GitHub remote of a repository. The rows
+ * every host shares are the runtime's (`packages/runtime/tests/mentions.test.ts`).
  */
 import { describe, expect, test } from 'bun:test'
 
 import type { SessionRow } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
-import type { RepoSummary } from '../src/context/git.ts'
 import { baseBranch, githubOf, githubRepo } from '../src/context/git-refs.ts'
-import { commitRow, gitMenuRows, repoRows } from '../src/mentions/git-rows.ts'
-import { ago } from '../src/mentions/labels.ts'
 import {
   dirCrumbs,
   dirRows,
@@ -19,39 +17,7 @@ import {
   problemLevelRows,
   sessionRows,
 } from '../src/mentions/level-rows.ts'
-import { filterLevel } from '../src/mentions/rank-suggestions.ts'
-import type { Scope } from '../src/mentions/scope.ts'
-import { encodeScope, parseScope } from '../src/mentions/scope.ts'
-
-describe('scopes', () => {
-  const all: Scope[] = [
-    { level: 'top' },
-    { level: 'dir', path: '/w/src/a:b' },
-    { level: 'symbols' },
-    { level: 'git' },
-    { level: 'repo', folder: '/w' },
-    { level: 'commits', folder: '/w' },
-    { level: 'changed', folder: '/w' },
-    { level: 'terminals' },
-    { level: 'problems' },
-    { level: 'sessions' },
-    { level: 'github' },
-    { level: 'signin' },
-    { level: 'issues', repo: 'o/r' },
-    { level: 'pulls', repo: 'o/r' },
-  ]
-
-  test('every level survives encoding and parsing', () => {
-    for (const scope of all) expect(parseScope(encodeScope(scope))).toEqual(scope)
-    expect(encodeScope({ level: 'commits', folder: '/w' })).toBe('git/commits:/w')
-  })
-
-  test('null, empty, unknown and argument-less scopes read as the top', () => {
-    for (const raw of [null, '', 'nope', 'dir:', 'weird:x']) {
-      expect(parseScope(raw)).toEqual({ level: 'top' })
-    }
-  })
-})
+import { filterLevel } from '@localix-code/runtime'
 
 describe('folder level', () => {
   test('folders first (each attaching and leading in), then files, ignored names out', () => {
@@ -143,66 +109,9 @@ describe('kinds, chats, problems, filtering', () => {
     ])
     expect(filterLevel('b.ts', rows).map((row) => row.label)).toEqual(['b.ts'])
   })
-
-  test('ago reads minutes, hours, days, then the date', () => {
-    const now = Date.UTC(2026, 10, 29)
-    expect(ago(now, now)).toBe('now')
-    expect(ago(now - 2 * 86_400_000, now)).toBe('2 d ago')
-    expect(ago(now - 40 * 86_400_000, now)).toBe('2026-10-20')
-  })
 })
 
-const repo: RepoSummary = {
-  folder: '/w/shop',
-  name: 'shop',
-  working: 2,
-  staged: 1,
-  base: 'origin/main',
-  github: 'o/shop',
-}
-
-describe('git rows', () => {
-  test('a repository menu: changes (leading to the files), staged, branch, commits, files', () => {
-    const rows = gitMenuRows(repo)
-    expect(rows.map((row) => [row.label, row.ref?.kind ?? null, row.scope])).toEqual([
-      ['Working changes', 'changes', 'git/changed:/w/shop'],
-      ['Staged changes', 'changes', null],
-      ['Branch vs origin/main', 'branch', null],
-      ['Commits', null, 'git/commits:/w/shop'],
-      ['Changed files', null, 'git/changed:/w/shop'],
-    ])
-    expect(gitMenuRows({ ...repo, staged: 0, base: null }).map((row) => row.label)).toEqual([
-      'Working changes',
-      'Commits',
-      'Changed files',
-    ])
-    expect(repoRows([repo])[0]).toMatchObject({ label: 'shop', scope: 'git/repo:/w/shop' })
-  })
-
-  test('a commit: its subject, then the short hash, author and when', () => {
-    const now = Date.UTC(2026, 10, 29, 12)
-    const row = commitRow(
-      '/w/shop',
-      {
-        hash: '0123456789abcdef',
-        message: 'Fix the cart\n\nlonger body',
-        parents: [],
-        authorName: 'Ann',
-        authorDate: new Date(now - 3 * 3_600_000),
-      },
-      now,
-    )
-    expect(row.label).toBe('Fix the cart')
-    expect(row.detail).toBe('0123456 · Ann · 3 h ago')
-    expect(row.ref).toEqual({
-      kind: 'commit',
-      folder: '/w/shop',
-      hash: '0123456789abcdef',
-      label: '0123456 Fix the cart',
-    })
-    expect(filterLevel('01234', [row])).toHaveLength(1)
-  })
-
+describe('git refs', () => {
   test('the base branch and the GitHub remote', () => {
     expect(baseBranch(['origin/HEAD', 'origin/master', 'main'])).toBe('origin/master')
     expect(baseBranch(['feature', 'main'])).toBe('main')

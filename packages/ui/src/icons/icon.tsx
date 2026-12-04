@@ -60,6 +60,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   history: 'history',
   clock: 'clockface',
   merge: 'merge',
+  branch: 'git-branch',
   pulse: 'pulse',
 }
 

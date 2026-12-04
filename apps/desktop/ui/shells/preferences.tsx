@@ -13,6 +13,7 @@ const levels: Choices = [['off', 'Off'], ['low', 'Low'], ['standard', 'Standard'
 const updates: Choices = [['auto', 'Download Automatically'], ['manual', 'Only When I Check']]
 const options: Choices = [['left', 'Left Option'], ['right', 'Right Option'], ['both', 'Both'], ['off', 'Off']]
 const resumes: Choices = [['on', 'When the App Opens'], ['off', 'Never']]
+const access: Choices = [['on', 'On'], ['off', 'Off']]
 const ligatures: Choices = [['on', 'On'], ['off', 'Off']]
 const links: Choices = [['ask', 'Ask Each Time'], ['tab', 'In a Tab'], ['browser', 'In Default Browser']]
 const notices: Choices = [['10s', 'After 10 Seconds'], ['30s', 'After 30 Seconds'], ['1m', 'After 1 Minute'], ['5m', 'After 5 Minutes'], ['off', 'Never']]
@@ -105,6 +106,11 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
         note="A coding agent left running in a terminal goes on in its session there when the app opens again." />
       <Choice {...state} id="command_notice" title="Finished commands" choices={notices}
         note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long." />
+    </div>
+    <h2>Agents</h2>
+    <div className="card">
+      <Choice {...state} id="agent_access" title="Agent access" choices={access}
+        note="The agent in a chat works the window: opens pages, terminals and files beside the chat, and works the board. Off, no agent reaches the window." />
     </div>
     <Localixd daemon={daemon} post={post} />
     <h2>Updates</h2>

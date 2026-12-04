@@ -128,7 +128,7 @@ impl On<'_> {
                     open.tell_tree(self.shared, Some((&project, &news)));
                 }
             }
-            Cmd::Git(project, state) => self.git_told(&project, &state),
+            Cmd::Git(project, to, state) => self.git_told(&project, to, &state),
             // Opened by the loop before it got here (`Windows::open`).
             Cmd::NewWindow(_) => {}
             Cmd::Presence(event) => self.presence(event),

@@ -4,12 +4,11 @@
  * and each repository's changes and staged changes with their counts; and the rows of a file and
  * a folder (which also leads into it).
  */
-import { basename, dirname } from 'node:path'
-
 import type { Lines, Suggestion } from '@localix-code/contracts'
 
-import { linesLabel } from '@localix-code/runtime'
+import { linesLabel } from '../resolve-draft.ts'
 import { plural } from './labels.ts'
+import { basename, dirname } from './paths.ts'
 import { encodeScope } from './scope.ts'
 
 export interface ContextSnapshot {

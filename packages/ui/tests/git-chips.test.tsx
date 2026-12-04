@@ -1,0 +1,117 @@
+/**
+ * The Git chips over the composer: the branch with what is to push and pull, the changes with
+ * their lines, each drawn only where the host does what it opens, nothing where the workspace is
+ * no repository; the branch asks the host's picker at its own place, the changes its Git view.
+ */
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { Window } from 'happy-dom'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import type { GitView, HostAbility, Intent, WorkspaceView } from '@localix-code/contracts'
+
+import { AbilitiesProvider } from '../src/abilities.tsx'
+import { GitChips } from '../src/dock/git-chips.tsx'
+import { HostProvider } from '../src/host.tsx'
+import type { UiHost } from '../src/host.tsx'
+import { gitChips } from '../src/lib/git-chips.ts'
+
+const page = new Window()
+
+beforeAll(() => {
+  Object.assign(globalThis, {
+    window: page,
+    document: page.document,
+    HTMLElement: page.HTMLElement,
+    Element: page.Element,
+    Node: page.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })
+})
+afterAll(async () => {
+  await page.happyDOM.close()
+})
+
+const GIT: GitView = {
+  branch: 'main',
+  head: '0123abc',
+  ahead: 2,
+  behind: 1,
+  added: 120,
+  removed: 34,
+}
+const space = (git: GitView | null, changes: number): WorkspaceView => ({
+  folders: [{ name: 'shop', path: '/w/shop' }],
+  problems: { errors: 0, warnings: 0 },
+  changes,
+  git,
+})
+
+function recording(posted: Intent[]): UiHost {
+  const idle = (): unknown =>
+    new Proxy(() => undefined, { get: () => idle(), apply: () => undefined })
+  return new Proxy(idle() as object, {
+    get: (_target, key) => (key === 'post' ? (intent: Intent) => posted.push(intent) : idle()),
+  }) as UiHost
+}
+
+async function draw(
+  workspace: WorkspaceView,
+  can: readonly HostAbility[],
+  posted: Intent[] = [],
+): Promise<HTMLElement> {
+  const root = page.document.createElement('div')
+  page.document.body.append(root)
+  await act(async () => {
+    createRoot(root as unknown as Element).render(
+      <HostProvider value={recording(posted)}>
+        <AbilitiesProvider value={{ intents: can, context: [], bindings: {}, dropHint: null }}>
+          <GitChips workspace={workspace} />
+        </AbilitiesProvider>
+      </HostProvider>,
+    )
+  })
+  return root as unknown as HTMLElement
+}
+
+test('the chips say the branch, what is to push and pull, and the lines changed', () => {
+  const chips = gitChips(GIT, 5)
+  expect(chips?.branch).toEqual({
+    label: 'main',
+    ahead: 2,
+    behind: 1,
+    tip: 'Branch main, 2 commits to push, 1 commit to pull: switch branches',
+  })
+  expect(chips?.changes?.tip).toBe('5 changed files, 120 lines added, 34 removed: show them in Git')
+  const detached = gitChips(
+    { ...GIT, branch: null, ahead: 0, behind: 0, added: null, removed: null },
+    1,
+  )
+  expect(detached?.branch.tip).toBe('Detached at 0123abc: switch branches')
+  expect(detached?.changes?.tip).toBe('1 changed file: show it in Git')
+  expect(gitChips(GIT, 0)?.changes).toBeNull()
+  expect(gitChips(null, 3)).toBeNull()
+})
+
+test('a host that picks branches and shows its Git gets both chips, and each asks it', async () => {
+  const posted: Intent[] = []
+  const root = await draw(space(GIT, 5), ['branch.pick', 'changes.show'], posted)
+  const buttons = [...root.querySelectorAll('button')]
+  expect(buttons.map((button) => button.textContent)).toEqual(['main↑2↓1', '5+120−34'])
+  await act(async () => {
+    for (const button of buttons) button.click()
+  })
+  expect(posted.map((intent) => intent.type)).toEqual(['branch.pick', 'changes.show'])
+})
+
+test('a host that does neither gets no chips; no repository, no row', async () => {
+  expect((await draw(space(GIT, 5), [])).querySelector('.lx-git-chips')).toBeNull()
+  expect(
+    (await draw(space(null, 5), ['branch.pick', 'changes.show'])).querySelector('.lx-git-chips'),
+  ).toBeNull()
+})
+
+test('nothing changed: the branch alone', async () => {
+  const root = await draw(space(GIT, 0), ['branch.pick', 'changes.show'])
+  expect(root.querySelectorAll('button').length).toBe(1)
+})

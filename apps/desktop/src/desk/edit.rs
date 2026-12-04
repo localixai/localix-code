@@ -322,3 +322,7 @@ mod picked;
 #[cfg(test)]
 #[path = "edit_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "edit_shot_tests.rs"]
+mod shot_tests;

@@ -58,7 +58,7 @@ left it, even after a restart.
   Store of plugins, skills and MCP servers for your agents.
 - The agent works the window. The agent in the chat opens pages, terminals and files beside it,
   acts in them and works the board, through the window's own MCP tools, granted to that chat
-  alone.
+  alone; Agent access in Settings turns them off for every chat.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf.

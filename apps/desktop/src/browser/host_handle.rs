@@ -14,7 +14,7 @@ use crate::kind::{Given, Question};
 use super::super::panel::Panel;
 use super::super::strip::{Click, Key};
 use super::super::webview::WebviewDriver;
-use super::{Browser, Cmd, Dressing, Heard, NAV_PAGE, STRIP, TABS, Window};
+use super::{Browser, Cmd, Dressing, GitFor, Heard, NAV_PAGE, STRIP, TABS, Window};
 
 impl Browser {
     /// Open the window on `window.url` and wait for its document. One window per process: the
@@ -285,7 +285,13 @@ impl Browser {
     /// Project `project`'s Git state (its key), as the side's Git view takes it: drawn in the
     /// sides that show that project.
     pub fn git(&self, project: &str, state: Value) {
-        let _ = self.proxy.send_event(Cmd::Git(project.to_string(), state));
+        let _ = (self.proxy).send_event(Cmd::Git(project.to_string(), GitFor::Side, state));
+    }
+
+    /// Project `project`'s own Git state (its key), drawn in the status bars of the windows
+    /// that show it: its branch and its changes, whatever the side shows.
+    pub fn git_status(&self, project: &str, state: Value) {
+        let _ = (self.proxy).send_event(Cmd::Git(project.to_string(), GitFor::Status, state));
     }
 
     /// What the person asked of entry `path` of project `project`'s tree (its key) was not

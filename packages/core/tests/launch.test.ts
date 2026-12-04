@@ -21,6 +21,7 @@ function launching(driver: Driver): void {
       folders: [{ name: 'w', path: '/w' }],
       problems: { errors: 0, warnings: 0 },
       changes: 0,
+      git: null,
     },
   })
   driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: PROMPT })

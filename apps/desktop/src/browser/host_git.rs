@@ -4,7 +4,7 @@
 
 use super::super::super::panel::{Said, said as page_said};
 use super::super::super::platform;
-use super::super::{Asked, Heard};
+use super::super::{Asked, GitFor, Heard};
 use super::On;
 
 impl On<'_> {
@@ -30,13 +30,13 @@ impl On<'_> {
         true
     }
 
-    /// Project `project`'s Git state, drawn in this window's side when it shows that project:
-    /// another project's state would be a change of project to its Git view.
-    pub(super) fn git_told(&self, project: &str, state: &serde_json::Value) {
+    /// Project `project`'s Git state, drawn in this window's side or its status bar (`to`) when
+    /// it shows that project: another project's state would be a change of project.
+    pub(super) fn git_told(&self, project: &str, to: GitFor, state: &serde_json::Value) {
         if let Some(open) = self.deck.as_ref()
             && open.shown_project(self.shared) == project
         {
-            open.tell_git(project, state);
+            open.tell_git(project, to, state);
         }
     }
 

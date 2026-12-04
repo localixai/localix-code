@@ -62,6 +62,7 @@ describe('session actions', () => {
         folders: [{ name: 'shop', path: '/home/ana/shop' }],
         problems: { errors: 0, warnings: 0 },
         changes: 0,
+        git: null,
       },
     })
     driver.intent({
@@ -111,6 +112,7 @@ describe('a chat not listed yet', () => {
         folders: [{ name: 'shop', path: '/home/ana/shop' }],
         problems: { errors: 0, warnings: 0 },
         changes: 0,
+        git: null,
       },
     })
     driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
@@ -133,6 +135,7 @@ describe('a chat not listed yet', () => {
         ],
         problems: { errors: 0, warnings: 0 },
         changes: 0,
+        git: null,
       },
     })
     driver.event({ kind: 'view.opened', view: VIEW, route: { kind: 'session', session: SID } })
@@ -151,6 +154,7 @@ describe('session options', () => {
         folders: [{ name: 'shop', path: '/home/ana/shop' }],
         problems: { errors: 0, warnings: 0 },
         changes: 0,
+        git: null,
       },
     })
     driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })

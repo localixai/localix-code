@@ -1,7 +1,8 @@
 //! The person's settings for the window: its appearance (theme, how much of the desktop shows
 //! through, the fonts), a terminal's (which Option key it takes for Meta, whether its ligatures
 //! join, where a link Command-clicked in it opens: `settings_terminal.rs`), whether agents go on in their terminals as the app opens, when
-//! a command that finished out of sight is told (`settings_notice.rs`), and the shortcuts they
+//! a command that finished out of sight is told (`settings_notice.rs`), whether the agents in the
+//! chats reach the window's tools (`settings_access.rs`), and the shortcuts they
 //! changed. Kept in `settings.json` under the config directory,
 //! read once, written whole on each change; a file that does not read is
 //! the defaults (and left as it is until the person changes something, when it is kept beside as
@@ -17,6 +18,8 @@ use serde_json::{Value, json};
 
 use super::shortcuts::{self, Chord};
 
+#[path = "settings_access.rs"]
+mod access;
 #[path = "settings_notice.rs"]
 mod notice;
 #[path = "settings_program.rs"]
@@ -25,6 +28,7 @@ mod program;
 mod shortcut;
 #[path = "settings_terminal.rs"]
 mod terminal;
+pub(super) use access::AgentAccess;
 pub(super) use notice::CommandNotice;
 pub(super) use terminal::{Ligatures, OpenLinks, OptionMeta};
 
@@ -102,6 +106,7 @@ pub(super) struct Settings {
     pub updates: super::updates::Updates,
     pub resume_agents: super::agents::Resuming,
     pub command_notice: CommandNotice,
+    pub agent_access: AgentAccess,
     /// The shortcuts the person changed, by id: a chord, or none (taken off).
     pub shortcuts: BTreeMap<String, Option<String>>,
     /// The localixd the person chose for the chats; none, the one found where it is kept.
@@ -122,6 +127,7 @@ impl Default for Settings {
             updates: super::updates::Updates::Auto,
             resume_agents: super::agents::Resuming::On,
             command_notice: CommandNotice::After30s,
+            agent_access: AgentAccess::On,
             shortcuts: BTreeMap::new(),
             localixd: None,
         }
@@ -177,6 +183,7 @@ impl Settings {
         chosen(change, "open_links", &mut self.open_links)?;
         chosen(change, "resume_agents", &mut self.resume_agents)?;
         chosen(change, "command_notice", &mut self.command_notice)?;
+        chosen(change, "agent_access", &mut self.agent_access)?;
         if let Some(font) = text("ui_font") {
             if !UI_FONTS.iter().any(|(id, _, _)| *id == font) {
                 return Err(format!("no font {font}"));

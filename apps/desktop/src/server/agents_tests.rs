@@ -10,8 +10,13 @@ use super::*;
 use crate::desk::Agents as _;
 use crate::testing::Scratch;
 
-/// A desk with no window over a project with a repository, and the agents' side of it.
+/// A desk with no window over a project with a repository, and the agents' side of it, with the
+/// person's Agent access on.
 fn served() -> (Scratch, Arc<Desk>, Arc<Agents>) {
+    served_while(Arc::new(|| true))
+}
+
+fn served_while(allowed: Allowed) -> (Scratch, Arc<Desk>, Arc<Agents>) {
     let scratch = Scratch::new();
     std::fs::create_dir_all(scratch.path().join("shop/.git")).unwrap();
     let desk = Desk::new(
@@ -21,7 +26,7 @@ fn served() -> (Scratch, Arc<Desk>, Arc<Agents>) {
         Arc::new(crate::desk::Quiet),
         Arc::new(crate::store::Store::memory().unwrap()),
     );
-    let agents = Arc::new(Agents::new(Arc::downgrade(&desk)));
+    let agents = Arc::new(Agents::new(Arc::downgrade(&desk), allowed));
     desk.serve_agents(Arc::clone(&agents) as Arc<dyn crate::desk::Agents>);
     (scratch, desk, agents)
 }
@@ -104,6 +109,24 @@ fn another_chats_agent_neither_sees_nor_touches_what_one_opened() {
     assert!(refused.contains("among yours"), "{refused}");
     let (_, mine) = call(&first, "window", &json!({"action": "list"}));
     assert!(mine.contains("t1 (terminal)"), "{mine}");
+}
+
+#[test]
+fn another_chats_tab_reads_as_one_that_is_not_there() {
+    // What one chat opened is no more to another than a tab that does not exist: the answer
+    // tells nothing of it, whatever is asked of it.
+    let (scratch, _desk, agents) = served();
+    let shop = scratch.path().join("shop");
+    let first = agents.grant("c1", &shop).unwrap();
+    let second = agents.grant("c2", &shop).unwrap();
+    let open = json!({"action": "open", "kind": "terminal",
+        "command": "printf 'up'; exec sleep 30", "wait_for": "up"});
+    assert_eq!(call(&first, "window", &open).0, 200);
+    for action in ["close", "interact"] {
+        let (_, theirs) = call(&second, "window", &json!({"action": action, "tab": "t1"}));
+        let (_, none) = call(&second, "window", &json!({"action": action, "tab": "t9"}));
+        assert_eq!(theirs.replace("t1", "t9"), none, "{action}");
+    }
 }
 
 /// What is open, asked.
@@ -213,4 +236,24 @@ fn the_agents_way_in_is_within_its_budgets() {
     assert!(first <= std::time::Duration::from_millis(50), "{first:?}");
     assert!(p50 <= std::time::Duration::from_millis(5), "{p50:?}");
     assert!(p95 <= std::time::Duration::from_millis(20), "{p95:?}");
+}
+
+#[test]
+fn with_agent_access_off_a_chat_gets_no_tools_and_one_that_has_them_is_refused_until_it_is_on() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let on = Arc::new(AtomicBool::new(true));
+    let reads = Arc::clone(&on);
+    let (scratch, _desk, agents) = served_while(Arc::new(move || reads.load(Ordering::SeqCst)));
+    let project = scratch.path().join("shop");
+    let access = agents.grant("c1", &project).unwrap();
+    on.store(false, Ordering::SeqCst);
+    assert!(
+        agents.grant("c2", &project).is_none(),
+        "a new chat got the tools"
+    );
+    let (_, refused) = call(&access, "window", &json!({"action": "list"}));
+    assert!(refused.contains("Agent access off"), "{refused}");
+    on.store(true, Ordering::SeqCst);
+    let (_, listed) = call(&access, "window", &json!({"action": "list"}));
+    assert!(!listed.contains("Agent access off"), "{listed}");
 }

@@ -4,7 +4,7 @@
  */
 import { sep } from 'node:path'
 
-import type { SettingsView, WorkspaceView } from '@localix-code/contracts'
+import type { GitView, SettingsView, WorkspaceView } from '@localix-code/contracts'
 
 import { stringList } from './settings/model-lists.ts'
 
@@ -28,9 +28,34 @@ export function readSettings(config: ConfigReader, recentModels: readonly string
   }
 }
 
-export type Counts = Pick<WorkspaceView, 'problems' | 'changes'>
+export type Counts = Pick<WorkspaceView, 'problems' | 'changes' | 'git'>
 
-export const NO_COUNTS: Counts = { problems: { errors: 0, warnings: 0 }, changes: 0 }
+export const NO_COUNTS: Counts = { problems: { errors: 0, warnings: 0 }, changes: 0, git: null }
+
+/** A repository's HEAD as the editor's Git extension says it. */
+export interface HeadLike {
+  readonly name?: string
+  readonly commit?: string
+  readonly ahead?: number
+  readonly behind?: number
+}
+
+/** The chips' Git of a repository's HEAD; null where there is no repository. The editor's Git
+ *  does not count the lines its changes add and take away, so those are left unsaid. */
+const count = (value: number | undefined): number =>
+  value !== undefined && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+
+export function readGit(head: HeadLike | undefined | null): GitView | null {
+  if (head === undefined || head === null) return null
+  return {
+    branch: head.name !== undefined && head.name !== '' ? head.name : null,
+    head: (head.commit ?? '').slice(0, 7),
+    ahead: count(head.ahead),
+    behind: count(head.behind),
+    added: null,
+    removed: null,
+  }
+}
 
 /** The local folders only: the daemon runs agents on this machine's files. */
 export function readWorkspace(

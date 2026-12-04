@@ -72,6 +72,7 @@ impl Desk {
             Heard::Folder(folder) => self.open_folder(folder),
             Heard::Showing => {
                 let (desk, group, window) = (Arc::clone(self), key.to_string(), self.in_use());
+                self.status_follows(&group, window);
                 self.write_later(move || desk.showing(&group, window));
             }
             Heard::SplitNew {

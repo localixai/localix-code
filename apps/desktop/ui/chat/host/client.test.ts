@@ -33,6 +33,7 @@ function tab() {
     wire: (text) => sent.push(JSON.parse(text) as Sent),
     send: (ask) => asks.push(ask),
     relink: () => relinks.push(relinks.length),
+    menu: () => {},
     copy: () => {},
     log: quiet,
   })

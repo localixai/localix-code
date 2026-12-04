@@ -25,7 +25,12 @@ export interface GitCommit {
 export interface GitRepository {
   readonly rootUri: { readonly fsPath: string }
   readonly state: {
-    readonly HEAD?: { readonly name?: string; readonly commit?: string }
+    readonly HEAD?: {
+      readonly name?: string
+      readonly commit?: string
+      readonly ahead?: number
+      readonly behind?: number
+    }
     readonly refs?: readonly { readonly name?: string }[]
     readonly remotes?: readonly {
       readonly name: string

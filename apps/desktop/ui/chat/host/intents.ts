@@ -1,20 +1,16 @@
 //! The intents the app's host answers itself, the rest going to the core (`HOST_HANDLED` of the
 //! runtime). A message's chips are read as it goes (`resolveDraft` over the window's sources and
 //! the editor's selection); the `@` list is the window's sources and localixd's search of the
-//! project; written paths are linked through the window; a file opens in the project; a review
-//! puts the uncommitted changes in the field. What the app does not do (a second panel, a folder
+//! project, as every host builds it (`mentions.ts`); written paths are linked through the window;
+//! a file opens in the project; a review puts the uncommitted changes in the field. What the app does not do (a second panel, a folder
 //! picker, the editor's commands, problems, a branch's or GitHub's text) it has no answer or
 //! reader for, so the pages do not draw it (`hostAbilities`).
-import type { CoreIntent, HostMessage, LinkHit, Suggestion, ViewId } from '@localix-code/contracts'
+import type { CoreIntent, HostMessage, LinkHit, ViewId } from '@localix-code/contracts'
 import type { ContextReaders, HostIntents, Log } from '@localix-code/runtime'
 import { logFailure, parseLink, promptChain, resolveDraft } from '@localix-code/runtime'
+import { branchMenu, type MenuEntry } from './branches'
+import { type FoundFile, mentionRows } from './mentions'
 import type { ChatWindow } from './window'
-
-/** A path localixd found in the project, from its root. */
-export interface FoundFile {
-  readonly path: string
-  readonly kind: 'file' | 'dir'
-}
 
 export interface AppIntentDeps {
   readonly window: ChatWindow
@@ -28,58 +24,9 @@ export interface AppIntentDeps {
   /** The tab's project folder. */
   readonly folder: () => string
   readonly copy: (text: string) => void
+  /** The window's own menu, its foot at the page's point `x`, `y`. */
+  readonly menu: (x: number, y: number, entries: readonly MenuEntry[]) => void
   readonly log: Log
-}
-
-const COMMITS = 'commits'
-const name = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path
-const parent = (path: string) => path.split('/').slice(0, -1).join('/')
-const joined = (root: string, path: string) => (path.startsWith('/') ? path : `${root.replace(/\/$/, '')}/${path}`)
-
-function sourceRows(deps: AppIntentDeps): Suggestion[] {
-  const sources = deps.window.sources()
-  const folder = sources.folder || deps.folder()
-  const rows: Suggestion[] = []
-  if (sources.changes > 0) {
-    rows.push({ ref: { kind: 'changes', folder, scope: 'working' }, label: 'Changes',
-      detail: `${sources.changes} ${sources.changes === 1 ? 'file' : 'files'}`, group: 'context', scope: null, icon: 'changes' })
-  }
-  if (sources.terminal !== null) {
-    rows.push({ ref: { kind: 'terminal', terminal: sources.terminal }, label: 'Terminal', detail: sources.terminal,
-      group: 'context', scope: null, icon: 'terminal' })
-  }
-  if (sources.commits.length > 0) {
-    rows.push({ ref: null, label: 'Commits', detail: '', group: 'git', scope: COMMITS, icon: 'commit' })
-  }
-  return rows
-}
-
-function commitRows(deps: AppIntentDeps, text: string): Suggestion[] {
-  const sources = deps.window.sources()
-  const folder = sources.folder || deps.folder()
-  const wanted = text.toLowerCase()
-  return sources.commits
-    .filter((commit) => !wanted || commit.subject.toLowerCase().includes(wanted) || commit.sha.startsWith(wanted))
-    .map((commit) => {
-      const label = `${commit.sha.slice(0, 7)} ${commit.subject}`
-      return { ref: { kind: 'commit', folder, hash: commit.sha, label }, label: commit.subject || commit.sha.slice(0, 7),
-        detail: commit.sha.slice(0, 7), group: 'git', scope: null, icon: 'commit' }
-    })
-}
-
-function fileRow(root: string, found: FoundFile): Suggestion {
-  const path = joined(root, found.path)
-  const folder = found.kind === 'dir'
-  return { ref: folder ? { kind: 'folder', path } : { kind: 'file', path, lines: null }, label: name(found.path),
-    detail: parent(found.path), group: folder ? 'folders' : 'files', scope: null, icon: folder ? 'folder' : 'file' }
-}
-
-async function mentionRows(deps: AppIntentDeps, text: string, scope: string | null) {
-  if (scope === COMMITS) return { results: commitRows(deps, text), crumbs: [{ scope: COMMITS, label: 'Commits' }] }
-  const wanted = text.toLowerCase()
-  const sources = sourceRows(deps).filter((row) => !wanted || row.label.toLowerCase().includes(wanted))
-  const files = text ? (await deps.search(text)).map((found) => fileRow(deps.folder(), found)) : []
-  return { results: [...sources, ...files], crumbs: [] }
 }
 
 async function linkHits(deps: AppIntentDeps, base: string | null, candidates: readonly string[]): Promise<LinkHit[]> {
@@ -135,6 +82,12 @@ export function appIntents(deps: AppIntentDeps): HostIntents {
     },
     copy: (_view, intent) => deps.copy(intent.text),
     pick: (_view, intent) => post({ type: 'picked', request: intent.request, value: null }),
+    // The branch chip: the window's menu of branches over it; the changes chip: the side's Git.
+    'branch.pick': (_view, intent) => {
+      const git = deps.window.sources().git
+      if (git) deps.menu(intent.at.x, intent.at.y, branchMenu(git, (op) => deps.send({ llx: 'git', op })))
+    },
+    'changes.show': () => deps.send({ llx: 'show', what: 'git' }),
     'changes.review': () => {
       const sources = deps.window.sources()
       if (sources.changes === 0) return

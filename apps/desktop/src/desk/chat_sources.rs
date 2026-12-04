@@ -2,14 +2,16 @@
 //! sources there are, told to its page as they change (`Told::Sources`, from
 //! `chat_context.rs`); what one holds, gathered as a message goes, off the window's thread (the
 //! project's Git, the session's terminal: its last lines of history and screen); what a
-//! source's chip leads to, brought in front (the side's Git view, the session's terminal).
+//! source's chip leads to, brought in front (the side's Git view, the session's terminal); and
+//! the branch chip's switch of branch, done in that Git.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
 use super::Desk;
-use crate::git::Commit;
+use crate::git::{Commit, Snapshot};
 use crate::kind::{Gathered, Shown, Source};
 use crate::ledger::{self, Kind, Row};
 
@@ -105,27 +107,91 @@ impl Desk {
         }
     }
 
+    /// The operation `words` a chat `key`'s branch chip asked (a switch of branch, a new one),
+    /// done in the Git the chat follows (its project's own) as the side's Git view's are, on a
+    /// thread of its own: it may wait for the person's answer in the window's dialog.
     /// Text a chat's person copied, on the system's pasteboard.
     pub(super) fn chat_copy(&self, text: &str) {
         if let Some(browser) = &self.browser {
             browser.copy(text);
         }
     }
+
+    pub(super) fn chat_git(self: &Arc<Self>, key: &str, group: &str, words: &str) {
+        let Some(repo) = self.chat_repo(key) else {
+            return;
+        };
+        let (desk, group, words) = (Arc::clone(self), group.to_string(), words.to_string());
+        let started = std::thread::Builder::new()
+            .name("chat-git".into())
+            .spawn(move || desk.git_do_in(&repo, &group, &words));
+        if let Err(why) = started {
+            log::warn!("chat {key}: the Git operation did not start: {why}");
+        }
+    }
+}
+
+/// How many branches a chat's branch menu lists, newest first.
+const BRANCHES_MOST: usize = 30;
+
+/// Its project's Git as the chips over a chat's field say it: the branch (none when HEAD is
+/// detached), HEAD's commit, the commits to push and to pull, the local branches newest first,
+/// and the lines the uncommitted changes add and take away (none when not all were counted).
+pub(super) struct Chips<'a> {
+    pub(super) branch: Option<&'a str>,
+    pub(super) head: Option<&'a str>,
+    pub(super) ahead: u32,
+    pub(super) behind: u32,
+    pub(super) branches: Vec<&'a str>,
+    pub(super) lines: Option<(u64, u64)>,
+}
+
+impl<'a> Chips<'a> {
+    /// What `snap` says of them; none where the folder is no repository.
+    pub(super) fn of(snap: &'a Snapshot) -> Option<Self> {
+        let (state, head) = (&snap.state, &snap.state.head);
+        snap.is_repo().then(|| Self {
+            branch: head.branch.as_deref(),
+            head: head.head.as_deref(),
+            ahead: head.ahead,
+            behind: head.behind,
+            branches: (state.branches.iter())
+                .map(|branch| branch.name.as_str())
+                .collect(),
+            lines: snap.lines(),
+        })
+    }
 }
 
 /// The sources a chat can attach, as its page is told them: the project's uncommitted count
-/// and newest commits (none before Git was read: `git`), the project folder's name, and the
-/// session's terminal by its title.
+/// and newest commits (none before Git was read: `git`), its Git for the chips (none where the
+/// folder is no repository), the project folder's name, and the session's terminal by its
+/// title.
 pub(super) fn sources(
     git: Option<(usize, &[Commit])>,
+    chips: Option<Chips>,
     folder: &str,
     terminal: Option<&str>,
 ) -> Value {
     let (count, commits) = git.unwrap_or((0, &[]));
+    let chips = chips.map(|chips| {
+        let (added, removed) = chips.lines.unzip();
+        let branches = &chips.branches[..chips.branches.len().min(BRANCHES_MOST)];
+        json!({
+            "branch": chips.branch,
+            "head": chips.head.map(|head| head.chars().take(7).collect::<String>()),
+            "ahead": chips.ahead,
+            "behind": chips.behind,
+            "branches": branches,
+            "added": added,
+            "removed": removed,
+        })
+    });
     json!({
         "changes": { "count": count, "folder": folder },
         "terminal": terminal.map(|title| json!({ "title": title })),
         "commits": commits,
+        "git": chips,
     })
 }
 

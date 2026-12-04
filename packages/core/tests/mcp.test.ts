@@ -27,6 +27,7 @@ function withFolder(driver: Driver): Driver {
       folders: [{ name: 'w', path: '/w' }],
       problems: { errors: 0, warnings: 0 },
       changes: 0,
+      git: null,
     },
   })
   return driver

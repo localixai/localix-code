@@ -75,6 +75,7 @@ pub(super) fn snapshot(root: &Path, picture: Picture, seq: u64) -> Snapshot {
     state.head = Head::of(&porcelain);
     state.groups = told;
     state.more = more;
+    state.files = super::state::files(&porcelain.groups);
     state.operation = operation(&git_dir);
     state.branches = branches(read(&[
         "for-each-ref",

@@ -2,7 +2,8 @@
  * What every host of the core shares, whatever it runs in: the loop that steps the core and carries
  * out its effects one at a time, the table of those effects over the host's ports, and the
  * connection to localixd over the SDK on any transport the host opens (a process's stdio in the
- * editor, the window's pipe in the app). Nothing here knows an editor, a window or a file system.
+ * editor, the window's pipe in the app), and the `@` list's rows and their order from what the host
+ * gives. Nothing here knows an editor, a window or a file system.
  */
 export type { ChangedFile, EffectPorts } from './handlers.ts'
 export { effectHandlers } from './handlers.ts'
@@ -28,3 +29,18 @@ export type { Loop, LoopOptions } from './loop.ts'
 export { createLoop } from './loop.ts'
 export type { EffectHandlers } from './registry.ts'
 export { runEffect } from './registry.ts'
+export type { ContextSnapshot } from './mentions/context-rows.ts'
+export { contextRows, fileRow, folderRow, foldersOf, terminalRow } from './mentions/context-rows.ts'
+export type { MentionCommit, MentionRepo } from './mentions/git-rows.ts'
+export { commitRow, commitsRow, gitMenuRows, repoName, repoRows } from './mentions/git-rows.ts'
+export { ago, plural } from './mentions/labels.ts'
+export {
+  IGNORED_NAMES,
+  MENTION_EXCLUDE,
+  fuzzyMatches,
+  mentionGlob,
+} from './mentions/mention-glob.ts'
+export { basename, dirname } from './mentions/paths.ts'
+export { filterLevel, matchRank, rankSuggestions } from './mentions/rank-suggestions.ts'
+export type { Scope } from './mentions/scope.ts'
+export { encodeScope, parseScope } from './mentions/scope.ts'

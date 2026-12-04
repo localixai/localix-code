@@ -20,6 +20,7 @@ const workspace = (errors: number, warnings: number, changes: number): Workspace
   ],
   problems: { errors, warnings },
   changes,
+  git: null,
 })
 
 test('a quiet workspace with no editor: context, commands, history, the editor tab', () => {

@@ -189,6 +189,7 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
       {view && cwd !== null && !starting && allowed ? (
         <HostProvider value={draftHost}>
           <Dock
+            workspace={state.workspace}
             key={first.generation}
             session={view}
             settings={state.settings}

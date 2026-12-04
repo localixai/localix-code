@@ -9,8 +9,8 @@ import { githubLevels } from './github-level.ts'
 import { gitLevels } from './git-level.ts'
 import { simpleLevels } from './levels.ts'
 import type { Found, LevelQuery, Levels, MentionSources } from './level-types.ts'
-import { parseScope } from './scope.ts'
 import { topLevel } from './top-level.ts'
+import { parseScope } from '@localix-code/runtime'
 
 const LEVELS: Levels = {
   top: (query) => topLevel(query.text, query.sources, query.token),

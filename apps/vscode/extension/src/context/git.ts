@@ -6,19 +6,14 @@
  */
 import { basename } from 'node:path'
 
-import type { Log } from '@localix-code/runtime'
+import type { Log, MentionRepo } from '@localix-code/runtime'
 import type { GitCommit, GitRepository } from './git-api.ts'
 import { gitApi } from './git-api.ts'
 import { baseBranch, githubRepo } from './git-refs.ts'
 import { branchText, capText, commitText, MAX_HISTORY_BYTES } from './git-history.ts'
 
-export interface RepoSummary {
-  readonly folder: string
-  readonly name: string
-  readonly working: number
-  readonly staged: number
-  /** The branch the current one is compared with (`origin/main`…); null when none is known. */
-  readonly base: string | null
+/** A repository as the `@` rows say it, with its GitHub remote. */
+export interface RepoSummary extends MentionRepo {
   /** `owner/name` when a remote is on github.com. */
   readonly github: string | null
 }

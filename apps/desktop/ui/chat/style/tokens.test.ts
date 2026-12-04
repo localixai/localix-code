@@ -39,5 +39,7 @@ test("what floats over the chat stands on the window's glass, framed like the co
   expect(page).toMatch(
     /html\[data-glass\]:not\(\[data-reduced\]\) :is\(\.lx-popover, \.lx-sw, \.lx-drop-note, \.lx-jump\) \{[^}]*backdrop-filter: var\(--glass-blur\)/,
   )
-  expect(page).toMatch(/\.lx-sw \{[^}]*font-family: var\(--lx-font\)/)
+  // The `/` and `@` list is the window's own, in the interface's face: a token, not a rule.
+  expect(tokens).toContain('--lx-suggest-font: var(--lx-font);')
+  expect(page).not.toContain('.lx-sw {')
 })

@@ -3,8 +3,7 @@
  * parts, glob characters dropped) and the fuzzy match.
  */
 import { describe, expect, test } from 'bun:test'
-
-import { fuzzyMatches, mentionGlob } from '../src/mentions/mention-glob.ts'
+import { fuzzyMatches, mentionGlob } from '../src/index.ts'
 
 describe('mentionGlob', () => {
   test('nothing typed is every file', () => {

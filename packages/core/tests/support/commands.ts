@@ -192,6 +192,7 @@ function intentOf(driver: Driver, which: number, pick: number): void {
           folders: [{ name: 'w', path: '/w' }],
           problems: { errors: 0, warnings: 0 },
           changes: 0,
+          git: null,
         },
       }),
     () =>

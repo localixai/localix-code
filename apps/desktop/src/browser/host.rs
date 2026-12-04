@@ -28,7 +28,7 @@ use super::viewport::Viewport;
 
 #[path = "host_commands.rs"]
 mod commands;
-pub(super) use commands::Cmd;
+pub(super) use commands::{Cmd, GitFor};
 
 #[path = "host_events.rs"]
 mod events;
