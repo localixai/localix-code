@@ -90,6 +90,7 @@ export function executionText(execution: Execution): string {
       ? '(finished)'
       : `(exit code ${execution.exit})`
     : '(still running)'
-  const output = execution.output.trimEnd()
+  // A terminal ends its lines with a carriage return too; the agent reads plain line breaks.
+  const output = execution.output.replaceAll(/\r+\n/g, '\n').trimEnd()
   return [`$ ${execution.command}`, ...(output.length > 0 ? [output] : []), status].join('\n')
 }

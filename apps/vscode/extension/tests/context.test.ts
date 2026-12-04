@@ -75,4 +75,13 @@ describe('TerminalRing', () => {
     ring.end(run, 1)
     expect(executionText(run)).toBe('$ bun test\npass\n(exit code 1)')
   })
+
+  test("a terminal's line ends read as plain line breaks, however the chunks split them", () => {
+    const ring = new TerminalRing()
+    const run = ring.start('zsh', 'echo a; echo b')
+    ring.append('zsh', run, 'a\r\nb\r')
+    ring.append('zsh', run, '\nc\r\n')
+    ring.end(run, 0)
+    expect(executionText(run)).toBe('$ echo a; echo b\na\nb\nc\n(exit code 0)')
+  })
 })

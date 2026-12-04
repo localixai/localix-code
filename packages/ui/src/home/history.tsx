@@ -4,10 +4,11 @@
  * grouped by day), and picking a chat routes to it. The usage: a press on the composer's usage
  * ring opens every harness's plan usage. The agents: the model picker's Manage Agents or the
  * host's `show` of `agents` opens the harnesses and the ACP registry's agents to add (no terminal
- * needed). Escape, the back button or a pick closes any. The
+ * needed). Escape, the back button, a pick or a chat the host shows (its New Chat, a session a
+ * command opened) closes any. The
  * page opens on a new chat; the history is where earlier ones are found.
  */
-import type { SessionRow, ViewState } from '@localix-code/contracts'
+import type { Route, SessionRow, ViewState } from '@localix-code/contracts'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -148,11 +149,14 @@ function Panel({ shown, state, close }: PanelProps) {
 /** Holds whether the history is open and draws it over whatever the page shows. */
 export function HistoryProvider(props: {
   readonly state: ViewState
+  /** What the screen shows: each new one, a new chat as well, takes the place of a panel. */
+  readonly route: Route
   readonly children: ReactNode
 }) {
   const host = useHost()
   const [shown, setShown] = useState<Shown | null>(null)
   const close = useCallback(() => setShown(null), [])
+  useEffect(close, [props.route, close])
   const toggle = useCallback(() => setShown((now) => (now === 'chats' ? null : 'chats')), [])
   const showUsage = useCallback(() => setShown('usage'), [])
   const showAgents = useCallback(() => setShown('agents'), [])

@@ -5,6 +5,12 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- A chat the host shows takes the place of a panel over it: New Chat, or a session a command
+  opens, closes Chats, Usage or Agents instead of opening under them.
+
+- A terminal's output, as the agent reads it through `window` or `@`, has plain line breaks,
+  not the terminal's carriage returns.
+
 - The chat's Chats, Usage and Agents panels keep their back button and title on the tab's left
   edge, as the chat's own header does, with the list in the middle; Usage with no agent
   reporting says so in one quiet line in its middle.

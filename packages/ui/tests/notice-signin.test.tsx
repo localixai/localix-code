@@ -68,7 +68,7 @@ async function shown(item: NoticeItem) {
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={recording(posted)}>
-        <HistoryProvider state={state}>
+        <HistoryProvider state={state} route={{ kind: 'home' }}>
           <Notice item={item} />
         </HistoryProvider>
       </HostProvider>,

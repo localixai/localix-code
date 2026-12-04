@@ -70,7 +70,7 @@ export function App({ state, route, host, place, slots = {} }: AppProps) {
               <IconThemeProvider>
                 <div className="lx-app">
                   <Corner />
-                  <HistoryProvider state={state}>
+                  <HistoryProvider state={state} route={route}>
                     <Screen state={state} route={route} />
                   </HistoryProvider>
                 </div>

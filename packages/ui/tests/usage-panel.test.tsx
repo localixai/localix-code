@@ -1,13 +1,15 @@
 /**
  * The usage ring's press opens the usage panel over the screen (its hover keeps the card), and the
- * chat history holds the chats alone: plan usage is the usage panel's.
+ * chat history holds the chats alone: plan usage is the usage panel's. A chat the host shows (its
+ * New Chat, a session a command opened) takes the place of a panel over the screen.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
+import { MotionGlobalConfig } from 'motion/react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { UsageView } from '@localix-code/contracts'
+import type { Route, UsageView } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { UsageRing } from '../src/composer/usage-ring.tsx'
@@ -31,6 +33,8 @@ beforeAll(() => {
     cancelAnimationFrame: page.cancelAnimationFrame.bind(page),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
+  // A panel leaves at once: the page under test animates nothing.
+  MotionGlobalConfig.skipAnimations = true
 })
 afterAll(async () => {
   await page.happyDOM.close()
@@ -57,20 +61,20 @@ function ChatsButton() {
   )
 }
 
+const tree = (route: Route) => (
+  <HostProvider value={idle() as UiHost}>
+    <HistoryProvider state={EMPTY_STATE} route={route}>
+      <ChatsButton />
+      <UsageRing usage={usage} />
+    </HistoryProvider>
+  </HostProvider>
+)
+
 async function drawn() {
   const element = page.document.createElement('div')
   page.document.body.appendChild(element)
   const root = createRoot(element as unknown as Element)
-  await act(async () => {
-    root.render(
-      <HostProvider value={idle() as UiHost}>
-        <HistoryProvider state={EMPTY_STATE}>
-          <ChatsButton />
-          <UsageRing usage={usage} />
-        </HistoryProvider>
-      </HostProvider>,
-    )
-  })
+  await act(async () => root.render(tree({ kind: 'home' })))
   return { element, root }
 }
 
@@ -96,6 +100,16 @@ test('the chat history no longer shows plan usage', async () => {
   const history = dialog('Chat history')
   expect(history).not.toBeNull()
   expect(history?.textContent ?? '').not.toContain('Plan usage')
+  await act(async () => root.unmount())
+  element.remove()
+})
+
+test('a chat the host shows, a new one too, closes the panel over the screen', async () => {
+  const { element, root } = await drawn()
+  await act(async () => press(element, '.chats'))
+  expect(dialog('Chat history')).not.toBeNull()
+  await act(async () => root.render(tree({ kind: 'home' })))
+  expect(dialog('Chat history')).toBeNull()
   await act(async () => root.unmount())
   element.remove()
 })
