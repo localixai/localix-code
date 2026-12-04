@@ -89,6 +89,13 @@ const SHORTCUTS: &[Shortcut] = &[
         "cmd+alt+t",
         "key new terminal",
     ),
+    at(
+        "show-terminal",
+        "Show Terminal",
+        "Tabs",
+        "ctrl+`",
+        "key show terminal",
+    ),
     at("board", "Board", "Tabs", "cmd+shift+b", "key new board"),
     at(
         "new-chat-pane",

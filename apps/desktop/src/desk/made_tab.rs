@@ -110,12 +110,6 @@ impl crate::kind::Tab for Held {
         }
     }
 
-    fn git(&self, words: &str) {
-        if let Some(desk) = self.desk.upgrade() {
-            desk.chat_git(&self.key, &self.group, words);
-        }
-    }
-
     fn copy(&self, text: &str) {
         if let Some(desk) = self.desk.upgrade() {
             desk.chat_copy(text);

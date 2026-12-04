@@ -7,6 +7,7 @@ Every command of the window has a key, and every key is yours to change. Setting
 | Keys | Does |
 | --- | --- |
 | ⌘T, ⌥⌘T, ⇧⌘B, ⇧⌘S | New page, terminal, board, Store. |
+| ⌃` | The session's terminal in front, or a new one where it has none. |
 | ⌘1…⌘8, ⌘9 | The project's tab by its place, and the last. |
 | ⇧⌘], ⇧⌘[ | Next and previous tab. |
 | ⌘W, ⇧⌘T | Close the tab (in a tab of several panes, the pane in use), reopen the last closed. |

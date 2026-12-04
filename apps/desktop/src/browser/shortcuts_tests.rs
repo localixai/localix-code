@@ -192,3 +192,20 @@ fn the_panes_are_a_group_of_their_own_on_the_keys_the_mac_terminals_use() {
     assert_eq!(row("split").group, "Tabs");
     assert_eq!(row("close-tab").keys, "cmd+w");
 }
+
+#[test]
+fn ctrl_backtick_shows_the_sessions_terminal_from_the_tabs_menu() {
+    let shortcut = every()
+        .into_iter()
+        .find(|s| s.id == "show-terminal")
+        .unwrap();
+    assert_eq!(
+        (shortcut.title, shortcut.group, shortcut.keys, shortcut.does),
+        ("Show Terminal", "Tabs", "ctrl+`", "key show terminal")
+    );
+    // The status bar's terminal button says the same words, and the strip reads them.
+    assert_eq!(
+        crate::browser::strip::Keyed::parse("show terminal"),
+        Some(crate::browser::strip::Keyed::ShowTerminal)
+    );
+}

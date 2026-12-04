@@ -98,23 +98,6 @@ fn a_source_is_asked_for_by_its_name_and_a_commit_by_its_own() {
 }
 
 #[test]
-fn a_branch_switch_from_the_pills_is_an_ask_of_the_projects_git() {
-    // Only a switch or a new branch: what the branch pill's menu offers.
-    assert_eq!(
-        read(r#"{"llx":"git","op":{"op":"checkout","branch":"fix-tree"}}"#),
-        Some(Ask::Git(r#"{"branch":"fix-tree","op":"checkout"}"#.into()))
-    );
-    assert_eq!(
-        read(r#"{"llx":"git","op":{"op":"new-branch"}}"#),
-        Some(Ask::Git(r#"{"op":"new-branch"}"#.into()))
-    );
-    assert_eq!(
-        read(r#"{"llx":"git","op":{"op":"discard-all"}}"#),
-        Some(Ask::Other("git discard-all".into()))
-    );
-}
-
-#[test]
 fn a_gathered_source_is_answered_by_the_id_it_was_asked_by() {
     let gathered = Gathered {
         text: "diff".into(),

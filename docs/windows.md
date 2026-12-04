@@ -22,8 +22,10 @@ app
 ```
 
 In short: project → work session → its panes. The title bar's **Create** menu starts
-**New Work Session** (⌥⌘N), its chat alone (a shell when no kind is a chat), or adds a terminal, page, the chat (as ⇧⌘K),
-or agent terminal to the session in sight, whichever of its panes is in use. A terminal an agent
+**New Work Session** (⌥⌘N), its chat alone (a shell when no kind is a chat), or adds a terminal, page, the board, the chat (as ⇧⌘K),
+or agent terminal to the session in sight, whichever of its panes is in use. **Show Terminal**
+(⌃`, and Terminal in the status bar) brings the session's terminal in front with the keys, or
+adds one where it has none. A terminal an agent
 opens from a work session's terminal stays in that session too, out of focus. Every tab is a
 work session, so the side lists sessions and nothing else: an agent started from the window, a
 session continued from the Event Center, a tab of a kind (the Store) and a file the person opens

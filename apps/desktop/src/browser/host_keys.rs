@@ -99,6 +99,7 @@ impl On<'_> {
             Keyed::NewWindow => return asked(Asked::Window),
             Keyed::NewPage => return asked(Asked::Page(None)),
             Keyed::NewTerminal => return asked(Asked::Terminal(None)),
+            Keyed::ShowTerminal => return self.show_terminal(),
             Keyed::NewWorkSession => return asked(Asked::WorkSession),
             Keyed::NewBoard => return asked(Asked::Board),
             Keyed::OpenChat => return self.open_chat(),

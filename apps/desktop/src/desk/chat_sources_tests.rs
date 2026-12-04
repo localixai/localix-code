@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::{Pills, sources};
+use super::sources;
 use crate::git::Commit;
 
 #[test]
@@ -14,12 +14,11 @@ fn the_sources_say_the_changes_the_terminal_and_the_commits() {
         when: 1_764_460_800,
     }];
     assert_eq!(
-        sources(Some((3, &commits)), None, "app", Some("zsh")),
+        sources(Some((3, &commits)), "app", Some("zsh")),
         json!({
             "changes": {"count": 3, "folder": "app"},
             "terminal": {"title": "zsh"},
             "commits": [{"sha": "0123abcd", "subject": "Fix the tree", "when": 1_764_460_800}],
-            "git": null,
         })
     );
 }
@@ -27,33 +26,7 @@ fn the_sources_say_the_changes_the_terminal_and_the_commits() {
 #[test]
 fn before_git_is_read_and_with_no_terminal_there_is_nothing_to_attach() {
     assert_eq!(
-        sources(None, None, "app", None),
-        json!({"changes": {"count": 0, "folder": "app"}, "terminal": null, "commits": [], "git": null})
-    );
-}
-
-#[test]
-fn the_pills_say_the_branch_the_branches_and_the_lines_changed() {
-    let pills = Pills {
-        branch: Some("main"),
-        head: Some("0123abcdef"),
-        branches: vec!["main", "fix-tree"],
-        lines: Some((120, 34)),
-    };
-    assert_eq!(
-        sources(Some((5, &[])), Some(pills), "app", None)["git"],
-        json!({"branch": "main", "head": "0123abc", "branches": ["main", "fix-tree"],
-            "added": 120, "removed": 34})
-    );
-    // Detached, and more files changed than were counted: the commit, and no lines.
-    let detached = Pills {
-        branch: None,
-        head: Some("0123abcdef"),
-        branches: vec!["main"],
-        lines: None,
-    };
-    assert_eq!(
-        sources(Some((900, &[])), Some(detached), "app", None)["git"],
-        json!({"branch": null, "head": "0123abc", "branches": ["main"], "added": null, "removed": null})
+        sources(None, "app", None),
+        json!({"changes": {"count": 0, "folder": "app"}, "terminal": null, "commits": []})
     );
 }

@@ -149,6 +149,19 @@ person's accent and the system's selection and focus colours, never a site's fix
     Reduce Motion), the row scrolls while it is held near an edge with more past it, and let
     go it settles into its place. A press that moves less than 5 pt is a click, and Escape
     puts it back.
+- **The status bar** is the window's foot, 24 pt (`strip::STATUS`), under the side and the
+  panes, a hairline over it; a window with no side (GTK's column) has none. It is a page of the
+  strip's (`data-part="status"`), told what the side is told. Every part is a quiet button of
+  20 pt, a 14 pt glyph and 11 pt words in `--ink-2`, `--ov-2` pointed at, its tooltip saying
+  where it goes, with its key where it has one:
+  - on the left, the cup (Buy Us a Coffee: the lab's tip page in the person's browser, as the
+    app menu's item; the one place in the window that asks for support) and Settings, both
+    `.btn.plain.ico`; then the shown project's branch (its name, else HEAD's commit; ↑ to push,
+    ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
+    changes, which opens Git Diff. A folder that is no repository shows neither;
+  - on the right, the project's sessions at work ("2 working") or waiting on the person
+    ("1 waiting", its dot `--orange`, these first), which shows the first of them, and
+    Terminal, which shows the session's terminal as ⌃` does, or opens one where it has none.
 - **Tiling** is the system's. The window allows it (`FULL_SCREEN_PRIMARY`).
 - Don't draw window controls of our own. A copy that doesn't match exactly makes the app feel
   broken.
@@ -275,15 +288,6 @@ define colours of its own beyond its `--ground`.
   with a blank line between, each file once);
   they go in order as each turn ends. Stop, a failed turn or a reached limit pause the queue,
   and the strip says "Paused" with Resume.
-- **The pills over the composer** say the project's Git, left over the field's corner: the
-  branch (its name, else the commit HEAD is at) and, while anything is uncommitted, the
-  changes (their count, then the lines added in `--green` and removed in `--red` when Git
-  counted all of them). Each is a 22 pt button of `--r-2` framed as the composer under it is
-  (`--surface-edge`, no fill), so it reads as one thing without being a round pill; pointed at,
-  `--surface-hover` and the text colour, pressed `--ov-1`. The branch opens the window's menu of branches (the current checked, then New
-  Branch…), done as the side's Git view does it, its questions in the window's dialog; the
-  changes show the side's Git view, where each file opens its comparison. A folder that is no
-  repository has no row.
 - The composer sits directly on the window's material with no fill of its own. Its chips are
   quiet at rest, 24 pt tall with 12/15 words and 14 pt icons, `--r-2`, no fill; `--ov-2`
   pointed at and while their menu is open. Hover and focus change the field's border. The mode
@@ -424,9 +428,6 @@ define colours of its own beyond its `--ground`.
   with its title and, as its second line, the agent and when it changed ("Working" while it
   answers); the one shown is checked, "No History" when there is none. The session's shell is
   reached from the sidebar and the tabs, not from the chat.
-- **The side's foot** has the cup, then Settings, both `.btn.plain.ico`. The cup (Buy Us a
-  Coffee) opens the lab's tip page in the person's browser, as the app menu's item does; it is
-  the one place in the window that asks for support, and it looks like its neighbour.
 - **Glyphs** are line pictures on a 16 pt grid: a 1.4 pt stroke with round caps and joins,
   no fill, in the ink of their control. Lines that meet are one path, never one shape laid
   over another: the ink is not opaque, so a shape painted over a second shows a brighter spot

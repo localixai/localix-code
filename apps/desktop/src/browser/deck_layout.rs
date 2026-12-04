@@ -6,7 +6,7 @@ use tao::dpi::LogicalSize;
 
 use super::super::tabs::Tabs;
 
-use super::super::strip::{BAR, HEIGHT, Key};
+use super::super::strip::{BAR, HEIGHT, Key, STATUS};
 use super::super::tabs::pin;
 use super::{Deck, Shown};
 use crate::layout::geometry::Rect;
@@ -55,6 +55,7 @@ impl Deck {
             .chain(&self.nav)
             .chain(&self.docs)
             .chain(&self.chats)
+            .chain(&self.status)
         {
             super::super::hush::set(view, on);
         }
@@ -97,6 +98,30 @@ impl Deck {
     /// app menu's page-only items are valid for.
     pub(in super::super) fn page_shown(&self) -> bool {
         self.shown == Shown::Web && self.web.is_some()
+    }
+
+    /// How tall the status bar along the window's bottom is: none where there is no side.
+    fn foot(&self) -> f64 {
+        self.status.as_ref().map_or(0.0, |_| STATUS)
+    }
+
+    /// How far from the window's top the status bar starts, for the points its page says.
+    pub(in super::super) fn status_top(&self) -> f64 {
+        let native = &self.frame.native;
+        let size = native.inner_size().to_logical::<f64>(native.scale_factor());
+        (size.height - self.foot()).max(0.0)
+    }
+
+    /// The status bar along the window's bottom, as wide as the window.
+    fn place_status(&self) {
+        let Some(status) = &self.status else {
+            return;
+        };
+        let native = &self.frame.native;
+        let size = native.inner_size().to_logical::<f64>(native.scale_factor());
+        let bar = LogicalSize::new(size.width, STATUS);
+        super::super::platform::bound(status, bar, 0.0, self.status_top());
+        super::super::platform::follow(status, super::super::platform::Follow::Bottom);
     }
 
     /// The side at its width, its rail when shut, `tall` points high from `top`.
@@ -146,8 +171,9 @@ impl Deck {
         let size = native.inner_size().to_logical::<f64>(native.scale_factor());
         let left = self.left();
         let top = self.top() + if nav { self.toolbar() } else { 0.0 };
+        let tall = size.height - top - self.foot();
         (
-            LogicalSize::new((size.width - left).max(0.0), (size.height - top).max(0.0)),
+            LogicalSize::new((size.width - left).max(0.0), tall.max(0.0)),
             left,
             top,
         )
@@ -182,6 +208,7 @@ impl Deck {
         self.place_nav(nav.or(used), (left, top, size), panes.is_none());
         // An open menu leaves the side in place: the strip, clear but for the menu, lies over it.
         self.place_side(size.height, top);
+        self.place_status();
         // Where the strip lies over the pages, they stay under an open menu.
         let over = over && !raised;
         if let Some(web) = &self.web {

@@ -36,6 +36,8 @@ pub(in crate::browser) enum Keyed {
     NewWindow,
     NewPage,
     NewTerminal,
+    /// The session's terminal in front, a new one where it has none.
+    ShowTerminal,
     NewWorkSession,
     NewBoard,
     OpenChat,
@@ -69,6 +71,7 @@ impl Keyed {
             "new window" => Self::NewWindow,
             "new page" => Self::NewPage,
             "new terminal" => Self::NewTerminal,
+            "show terminal" => Self::ShowTerminal,
             "new work session" => Self::NewWorkSession,
             "new board" => Self::NewBoard,
             "open chat" | "new chat" => Self::OpenChat,

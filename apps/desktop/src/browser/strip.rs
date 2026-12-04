@@ -37,6 +37,9 @@ pub(super) const BAR: f64 = 38.0;
 pub(super) const NAV: f64 = 40.0;
 /// The tabs' row under the bar, in points, where there is no side.
 const ROW: f64 = 32.0;
+/// The status bar along the window's bottom, in points: the project's branch and changes, the
+/// agents at work, Settings and a terminal in one click (`html[data-part=status]`).
+pub(super) const STATUS: f64 = 24.0;
 /// The documents' row over a session's documents, in points: the same row of tabs.
 pub(super) const DOCS: f64 = ROW;
 /// The strip's height, in points, where the tabs are a row under the toolbar (no side).

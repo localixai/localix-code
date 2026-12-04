@@ -1,6 +1,6 @@
 //! The strip's page as it is built: its one script run by its hash, the agents' marks in it as
-//! data, its empty places, its bars as tall as the window lays them out; and the side's
-//! width held as the layout holds it.
+//! data, its empty places, its bars as tall as the window lays them out, the status bar; and
+//! the side's width held as the layout holds it.
 
 use super::*;
 
@@ -13,12 +13,10 @@ fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
 }
 
 #[test]
-fn the_sides_foot_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
+fn the_status_bar_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
     let page = page("{}");
-    let (_, foot) = page
-        .split_once("id=\"side-footer\"")
-        .expect("the side's foot");
-    let (foot, _) = foot.split_once("</div>").expect("the foot ends");
+    let (_, foot) = page.split_once("id=\"status\"").expect("the status bar");
+    let (foot, _) = foot.split_once("</div>").expect("its first side ends");
     // The same quiet icon button as Settings, named for assistive tools and its tooltip.
     assert!(foot.contains(
         r#"class="btn plain ico b" id="cf" aria-label="Buy Us a Coffee" title="Buy Us a Coffee""#
@@ -28,8 +26,19 @@ fn the_sides_foot_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
         "the cup comes before Settings"
     );
     // A click says what the app menu's item says, so both open the same page.
+    assert!(
+        page.contains(r#"cup.addEventListener("click", () => window.ipc.postMessage("support"))"#)
+    );
+}
+
+#[test]
+fn the_status_bar_shows_the_projects_terminal_in_one_click() {
+    let page = page("{}");
+    let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
+    assert!(bar.contains(r#"id="stt" aria-label="Show Terminal" title="Show Terminal""#));
+    // What its key does: the project's terminal in front, else a new one.
     assert!(page.contains(
-        r#"getElementById("cf").addEventListener("click", () => window.ipc.postMessage("support"))"#
+        r#"term.addEventListener("click", () => window.ipc.postMessage("key show terminal"))"#
     ));
 }
 

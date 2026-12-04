@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A thin status bar at the window's foot: the cup and Settings, the project's branch with what
+  is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff), the
+  sessions at work or waiting on you (it shows the first), and Terminal. The cup and Settings
+  moved there from the side's foot.
+- Show Terminal (⌃`) brings the session's terminal in front, or opens one where it has none;
+  Terminal in the status bar does the same in one click.
+- The Create menu (+) offers Board, after New Page.
+- The branch and changes chips over the chat's composer are gone: the status bar says the same
+  for the whole window.
 - One usage ring by Send in place of the ring and the plan chip: pointed at, it shows this chat
   (its context, last turn and totals, each a figure with a dim line under it, and Compact now);
   pressed, it opens the usage panel with every agent's plan. It draws no figure beside itself,

@@ -196,9 +196,16 @@ impl Deck {
     /// The person's settings, taken by the window and its own pages (never the browser's).
     pub(crate) fn restyle(&mut self, settings: &super::super::settings::Settings) {
         let script = super::super::settings::look_script(settings);
-        let parts = [&self.strip, &self.side, &self.nav, &self.docs, &self.chats]
-            .into_iter()
-            .flatten();
+        let parts = [
+            &self.strip,
+            &self.side,
+            &self.nav,
+            &self.docs,
+            &self.chats,
+            &self.status,
+        ]
+        .into_iter()
+        .flatten();
         for page in parts.chain(&self.lines) {
             let _ = page.evaluate_script(&script);
         }
@@ -227,9 +234,10 @@ impl Deck {
 
     /// Let the sidebar update only the project for which the Git read was made.
     pub(in super::super) fn tell_git(&self, project: &str, status: &serde_json::Value) {
-        if let Some(view) = &self.side {
-            let project = crate::page::json(&serde_json::json!(project));
-            let status = crate::page::json(status);
+        let project = crate::page::json(&serde_json::json!(project));
+        let status = crate::page::json(status);
+        // The side draws its Git view; the status bar, the branch and the changes.
+        for view in [&self.side, &self.status].into_iter().flatten() {
             let _ = view.evaluate_script(&format!("Git({project},{status})"));
         }
     }

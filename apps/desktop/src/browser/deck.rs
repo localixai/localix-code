@@ -103,6 +103,8 @@ pub(super) struct Deck {
     /// The browser's toolbar over the pages (the strip's page again): back, forward, reload, the
     /// address field, the page's size and comments. It shows over a page only.
     nav: Option<WebView>,
+    /// The status bar along the window's bottom (the strip's page again), where the side is.
+    status: Option<WebView>,
     /// The dividers between a split tab's panes, which the person drags (the strip's page
     /// again, one view each, made as a tree needs them): out of sight while the window is whole.
     lines: Vec<WebView>,
@@ -371,6 +373,8 @@ enum Part {
     Line(usize),
     /// The row of a session's documents, over their pane.
     Docs(bool),
+    /// The status bar along the window's bottom.
+    Status,
 }
 
 /// How many times a part of the strip loaded its page: one that loads again has lost what it was

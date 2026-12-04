@@ -148,6 +148,7 @@ impl Deck {
             (Part::Nav, self.nav.as_ref()),
             (Part::Docs(false), self.docs.as_ref()),
             (Part::Docs(true), self.chats.as_ref()),
+            (Part::Status, self.status.as_ref()),
         ];
         for (part, view) in parts {
             let Some(view) = view else { continue };
@@ -169,13 +170,17 @@ impl Deck {
         self.tell_tree(shared, None);
         self.tell_menus(strip, shared);
         self.tell_dialog(strip);
+        if let Some(nav) = &self.nav {
+            self.tell_nav(shared, nav);
+        }
+    }
+
+    /// The browser's toolbar: the pages visited, the page's size, its comments and whose turn
+    /// it is.
+    fn tell_nav(&self, shared: &Shared, nav: &wry::WebView) {
         let framed = (self.web.as_ref())
             .filter(|_| self.visible_browser().is_some())
             .and_then(|web| web.frame(None));
-        // The page's size, comments and whose turn it is: the browser's toolbar's.
-        let Some(nav) = &self.nav else {
-            return;
-        };
         let visited = strip::visited(&self.visited(shared));
         self.say((Part::Nav, nav), "visited", &visited);
         let (size, _, top) = self.content();
@@ -300,6 +305,7 @@ impl Deck {
             (Part::Nav, self.nav.as_ref()),
             (Part::Docs(false), self.docs.as_ref()),
             (Part::Docs(true), self.chats.as_ref()),
+            (Part::Status, self.status.as_ref()),
         ];
         for (part, view) in views {
             if let Some(view) = view {

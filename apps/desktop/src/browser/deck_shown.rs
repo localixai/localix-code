@@ -55,6 +55,7 @@ impl Deck {
             ("nav", &self.nav),
             ("strip", &self.strip),
             ("side", &self.side),
+            ("status", &self.status),
         ];
         let part = parts.into_iter().find_map(|(name, view)| {
             (view.as_ref()).and_then(|view| super::super::platform::has_keys(view).then_some(name))

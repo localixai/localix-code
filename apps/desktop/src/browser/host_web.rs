@@ -179,6 +179,7 @@ pub(super) fn on_browser(
         | Cmd::Titled(..)
         | Cmd::Clicked(_)
         | Cmd::SideClicked(_)
+        | Cmd::StatusClicked(_)
         | Cmd::NavClicked(_)
         | Cmd::DocsClicked(..)
         | Cmd::Seek(_)

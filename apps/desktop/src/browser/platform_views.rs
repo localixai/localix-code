@@ -160,6 +160,8 @@ pub(in super::super) enum Follow {
     Centre,
     /// The side: its width kept, as tall as the window under the strip, held to its left.
     Side,
+    /// The status bar: as wide as the window, its height kept, held to the window's bottom.
+    Bottom,
     /// A view the next layout places (a divider between panes one above the other): nothing
     /// kept as the window resizes.
     Still,
@@ -234,6 +236,7 @@ pub(in super::super) fn follow(webview: &wry::WebView, follow: Follow) {
         Follow::Top => WIDTH_SIZABLE | MIN_Y_MARGIN,
         Follow::Centre => MIN_X_MARGIN | MAX_X_MARGIN | MIN_Y_MARGIN | MAX_Y_MARGIN,
         Follow::Side => HEIGHT_SIZABLE,
+        Follow::Bottom => WIDTH_SIZABLE | MAX_Y_MARGIN,
         Follow::Still => 0,
     };
     // SAFETY: an NSView answers its NSAutoresizingMaskOptions (an NSUInteger).

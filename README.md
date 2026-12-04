@@ -78,7 +78,8 @@ options are in [Getting started](https://code.localix.ai/docs/getting-started).
 ## Quick start
 
 1. Open a project: Open Folder… (⌘O). It opens as you left it.
-2. Start a chat with an agent you have installed (⇧⌘K), or run one in a terminal (⌥⌘T).
+2. Start a chat with an agent you have installed (⇧⌘K), or run one in a terminal (⌥⌘T). ⌃`, or
+   Terminal in the status bar, brings the session's terminal in front.
 3. Give the next task its own work session (⌥⌘N), and switch between them with ⌘1–9.
 
 Questions from your agents, cards waiting for review and programs that ended collect under the

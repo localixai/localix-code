@@ -89,10 +89,8 @@ impl Desk {
             .map(|snap| (snap.uncommitted(), &snap.commits[..]));
         let folder = tab.folder().file_name().map(|name| name.to_string_lossy());
         let terminal = self.session_terminal(key).map(|(_, title)| title);
-        let pills = snap.as_deref().and_then(super::chat_sources::Pills::of);
         let told = super::chat_sources::sources(
             git,
-            pills,
             folder.as_deref().unwrap_or("/"),
             terminal.as_deref(),
         );

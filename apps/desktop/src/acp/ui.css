@@ -7906,21 +7906,3 @@ html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx
 .lx-sw {
   font-family: var(--lx-font);
 }
-
-/*
- * The pills over the composer (`pills/pills.tsx`), the app's own widget in the shared chat's
- * slot: quiet buttons of the token radius, framed as the composer under them is (no fill: an edge
- * at rest, firmer pointed at), so the row reads as one with it.
- */
-.pills{display:flex;align-items:center;gap:4px;min-width:0}
-.pill{display:inline-flex;align-items:center;gap:4px;flex:none;min-width:0;height:22px;padding:0 7px 0 5px;border:0;border-radius:var(--r-2);
-  background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);color:var(--ink-2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;
-  transition:box-shadow var(--t-out) var(--ease),color var(--t-out) var(--ease)}
-.pill:first-child{flex:0 1 auto}
-.pill:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);color:var(--fg);transition:none}
-.pill:active{background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover)}
-.pill:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-.pill .codicon{flex:none;font-size:13px;line-height:1}
-.pill .name{min-width:0;max-width:240px;overflow:hidden;text-overflow:ellipsis}
-.pill .add{color:var(--green)}
-.pill .del{color:var(--red)}

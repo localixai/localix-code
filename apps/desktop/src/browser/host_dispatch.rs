@@ -46,7 +46,8 @@ impl On<'_> {
         let streamed = if let Cmd::Clicked(said)
         | Cmd::SideClicked(said)
         | Cmd::NavClicked(said)
-        | Cmd::DocsClicked(_, said) = &command
+        | Cmd::DocsClicked(_, said)
+        | Cmd::StatusClicked(said) = &command
         {
             Self::streamed(said) || crate::browser::tree::said(said).is_some()
         } else {
@@ -78,6 +79,13 @@ impl On<'_> {
             open.release();
             open.refresh(self.shared);
         }
+    }
+
+    /// A click in a part of the window laid `top` points under the strip's view: its points
+    /// moved down by that much, so the menus it opens are placed in the strip's view.
+    fn clicked_below(&mut self, said: &str, top: fn(&Deck) -> f64) {
+        let top = self.deck.as_ref().map_or(0.0, top);
+        self.clicked(&strip::moved(said, (0.0, top)));
     }
 
     fn carry_out(&mut self, command: Cmd) {
@@ -137,12 +145,10 @@ impl On<'_> {
             // The side's points are the strip's, once moved down by the strip's height: the
             // menus a click there opens are placed in the strip's view.
             Cmd::SideClicked(said) if self.tree_said(&said) || self.side_menu(&said) => {}
-            Cmd::SideClicked(said) => {
-                let top = self.deck.as_ref().map_or(0.0, |open| open.top());
-                self.clicked(&strip::moved(&said, (0.0, top)));
-            }
+            Cmd::SideClicked(said) => self.clicked_below(&said, Deck::top),
             Cmd::NavClicked(said) => self.nav_clicked(&said),
             Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),
+            Cmd::StatusClicked(said) => self.clicked_below(&said, Deck::status_top),
             Cmd::Restyle => self.restyled(),
             // Find over a page draws itself: the toolbar's row, the page under it.
             Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek, &shared.key)),

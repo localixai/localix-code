@@ -107,6 +107,8 @@ pub(in super::super) enum Cmd {
     NavClicked(String),
     /// The person clicked in the documents' row: said as the strip says it, its points the row's.
     DocsClicked(bool, String),
+    /// The person clicked in the status bar: said as the strip says it, its points the bar's.
+    StatusClicked(String),
     /// A step of the toolbar's find row in the page shown (deck_find.rs).
     Seek(Seek),
     /// What a page found for its tab's find row.
@@ -236,6 +238,7 @@ impl Cmd {
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
             | Cmd::DocsClicked(..)
+            | Cmd::StatusClicked(_)
             | Cmd::Seek(_)
             | Cmd::Noted(_)
             | Cmd::Go(_)
@@ -268,6 +271,7 @@ impl Cmd {
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
             | Cmd::DocsClicked(..)
+            | Cmd::StatusClicked(_)
             | Cmd::Close
             | Cmd::NewTab { .. }
             | Cmd::Adopt

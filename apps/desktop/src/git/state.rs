@@ -241,27 +241,6 @@ impl Snapshot {
             all.map(|change| change.path.as_str()).collect();
         paths.len()
     }
-
-    /// Whether the folder is a repository Git reads.
-    pub(crate) fn is_repo(&self) -> bool {
-        self.state.repo == Repo::Ok
-    }
-
-    /// The lines the uncommitted changes add and take away, staged and not; none when more
-    /// files changed than were told, whose sum would be short. A file Git counts no lines of (a
-    /// picture) adds none.
-    pub(crate) fn lines(&self) -> Option<(u64, u64)> {
-        let told = &self.state.groups;
-        let all = (told.conflicts.iter())
-            .chain(&told.staged)
-            .chain(&told.changes);
-        (self.state.more == 0).then(|| {
-            all.fold((0, 0), |(added, removed), entry| {
-                let count = |lines: Option<u32>| u64::from(lines.unwrap_or(0));
-                (added + count(entry.added), removed + count(entry.removed))
-            })
-        })
-    }
 }
 
 #[cfg(test)]

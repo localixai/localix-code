@@ -81,30 +81,7 @@ impl Deck {
         (shared, proxy): (&Shared, &EventLoopProxy<Cmd>),
     ) -> Result<Self, String> {
         let look = frame::look(headless, frame::transparency());
-        let top = if headless { 0.0 } else { HEIGHT };
-        // A shown window opens in the middle of the person's screen, or where they left it; a
-        // hidden one keeps the page's own size.
-        let areas = match headless {
-            true => Vec::new(),
-            false => platform::work_areas(target),
-        };
-        let placed = (!areas.is_empty()).then(|| {
-            let deck = placement::deck(&areas, crate::lock(&shared.kept).deck);
-            match steps {
-                0 => deck,
-                steps => placement::cascade(placement::home(&areas, deck), deck, steps),
-            }
-        });
-        let (size, at) = match placed {
-            Some(at) => (
-                LogicalSize::new(at.width, at.height),
-                Some(LogicalPosition::new(at.x, at.y)),
-            ),
-            None => (
-                LogicalSize::new(viewport.width, viewport.height + top),
-                None,
-            ),
-        };
+        let (size, at) = opening((target, steps), viewport, headless, shared);
         // Coated in the person's theme: the titlebar and the strip are not the bare material's
         // grey. The browser's pages paint their own ground over it, opaque.
         let mut frame = Frame::build(target, (title, size, at), look)?;
@@ -131,6 +108,10 @@ impl Deck {
             Some(_) => Some(strip_page(&frame.native, look, proxy.clone(), Part::Nav)?),
             None => None,
         };
+        // The status bar, where the side is: in GTK's column the strip's row holds the tabs.
+        let status = (side.as_ref())
+            .map(|_| strip_page(&frame.native, look, proxy.clone(), Part::Status))
+            .transpose()?;
         // Split only where the pages lie side by side with the side (not in GTK's column): one
         // divider's view made at once, the rest as a tree needs them (deck_panes.rs).
         let lines = match &side {
@@ -163,6 +144,7 @@ impl Deck {
             strip,
             side,
             nav,
+            status,
             lines,
             docs,
             chats,
@@ -206,6 +188,7 @@ pub(super) fn strip_page(
         Part::Strip => page,
         Part::Side => page.replacen("<html", "<html data-part=\"side\"", 1),
         Part::Nav => page.replacen("<html", "<html data-part=\"nav\"", 1),
+        Part::Status => page.replacen("<html", "<html data-part=\"status\"", 1),
         Part::Line(at) => page.replacen(
             "<html",
             &format!("<html data-part=\"line\" data-line=\"{at}\""),
@@ -257,6 +240,42 @@ fn posted(part: Part, said: String) -> Cmd {
             None => Cmd::NavClicked(said),
         },
         Part::Docs(chats) => Cmd::DocsClicked(chats, said),
+        Part::Status => Cmd::StatusClicked(said),
+    }
+}
+
+/// Where a window `steps` windows after the main one opens, and how big: a shown window in the
+/// middle of the person's screen, or where they left it, the others cascaded that many steps
+/// from it; a hidden one keeps the page's own size, with no place.
+fn opening(
+    (target, steps): (&EventLoopWindowTarget<Cmd>, usize),
+    viewport: &Viewport,
+    headless: bool,
+    shared: &Shared,
+) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
+    let areas = match headless {
+        true => Vec::new(),
+        false => platform::work_areas(target),
+    };
+    let placed = (!areas.is_empty()).then(|| {
+        let deck = placement::deck(&areas, crate::lock(&shared.kept).deck);
+        match steps {
+            0 => deck,
+            steps => placement::cascade(placement::home(&areas, deck), deck, steps),
+        }
+    });
+    match placed {
+        Some(at) => (
+            LogicalSize::new(at.width, at.height),
+            Some(LogicalPosition::new(at.x, at.y)),
+        ),
+        None => {
+            let top = if headless { 0.0 } else { HEIGHT };
+            (
+                LogicalSize::new(viewport.width, viewport.height + top),
+                None,
+            )
+        }
     }
 }
 

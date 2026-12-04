@@ -46,6 +46,7 @@ impl On<'_> {
             Entry::Line { line: true },
             keyed("New Terminal", "term", "new-terminal"),
             keyed("New Page", "web", "new-page"),
+            keyed("Board", "board", "board"),
         ];
         entries.extend(companion.map(|chat| keyed(chat.title, chat.id, chat.id)));
         let kinds = crate::kind::opened_from_create();
@@ -63,12 +64,13 @@ impl On<'_> {
             },
         ]);
         // The kinds follow the chat's line, when there is one, and the agents follow the kinds.
-        let first_kind = 3 + usize::from(companion.is_some());
+        let first_kind = 4 + usize::from(companion.is_some());
         let first_agent = first_kind + kinds.len();
         let asked = match open.pick(at, &entries) {
             Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
             Some(2) => Asked::Page(None),
+            Some(3) => Asked::Board,
             Some(at) if at < first_kind => return self.open_chat(),
             Some(at) if at < first_agent => match kinds.get(at - first_kind) {
                 Some(about) => Asked::Kind(about.id),
@@ -88,11 +90,27 @@ impl On<'_> {
         let Some(companion) = crate::kind::companion() else {
             return;
         };
+        if !self.enter(session::chat) {
+            self.ask(Asked::Kind(companion.id));
+        }
+    }
+
+    /// The session's terminal in front with the keys (⌃`), or a new one where it has none.
+    pub(super) fn show_terminal(&mut self) {
+        let terminal = |key: Key| matches!(key, Key::Term(_)) && !session::chat(key);
+        if !self.enter(terminal) {
+            self.ask(Asked::Terminal(None));
+        }
+    }
+
+    /// The pane of the session shown that is `wanted` (the one shown first) in front with the
+    /// keys, the session unzoomed to show it; whether there was one.
+    fn enter(&mut self, wanted: impl Fn(Key) -> bool) -> bool {
         let Some(open) = self.deck.as_ref() else {
-            return;
+            return true;
         };
-        let Some(chat) = open.shown_key().and_then(|key| {
-            if session::chat(key) {
+        let Some(found) = open.shown_key().and_then(|key| {
+            if wanted(key) {
                 return Some(key);
             }
             open.tab_holding(&key.name())?
@@ -100,18 +118,19 @@ impl On<'_> {
                 .visible()
                 .iter()
                 .filter_map(|key| Key::parse(key))
-                .find(|key| session::chat(*key))
+                .find(|key| wanted(*key))
         }) else {
-            return self.ask(Asked::Kind(companion.id));
+            return false;
         };
-        if open.shown_key() != Some(chat) && open.zoomed() == Some(true) {
+        if open.shown_key() != Some(found) && open.zoomed() == Some(true) {
             self.zoom();
         }
-        if super::act(self.deck, Click::Show(chat), self.shared).is_ok()
+        if super::act(self.deck, Click::Show(found), self.shared).is_ok()
             && let Some(open) = self.deck.as_ref()
         {
             open.focus_shown();
         }
+        true
     }
 
     /// An agent's mark where no tab is left: a terminal of the project shown that runs it, when
