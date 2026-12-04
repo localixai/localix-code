@@ -225,3 +225,26 @@ fn a_chat_opening_looks_only_when_updates_are_wanted_and_not_twice_an_hour() {
     assert_eq!(*crate::lock(&daemon.checked), Some(earlier));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// What the keeper tells says an install while it runs, and no more once it is done: the window's
+/// status bar draws it from there.
+#[test]
+fn an_update_is_told_while_it_installs() {
+    let dir = folder("daemon-installing");
+    let (private, public) = key(&dir);
+    let home = dir.join("home");
+    program(&home.join(".localixd/bin/localixd-0.1.0"), "0.1.0");
+    let releases = published(&dir, "0.1.1", "0.1.1", &private);
+    let daemon = Arc::new(keeper(&home, &releases, &public));
+    let seen = Arc::new(Mutex::new(vec![]));
+    let (watched, noted) = (Arc::downgrade(&daemon), Arc::clone(&seen));
+    daemon.on_change(Arc::new(move || {
+        if let Some(daemon) = watched.upgrade() {
+            noted.lock().unwrap().push(daemon.told().installing);
+        }
+    }));
+    daemon.update();
+    assert_eq!(*seen.lock().unwrap(), vec![Some(Version(0, 1, 1)), None]);
+    assert_eq!(daemon.told().installing, None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

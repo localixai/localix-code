@@ -63,6 +63,7 @@ export function Strip() {
     <button type="button" className="st" id="stc" hidden></button>
   </div>
   <div className="st-side">
+    <div className="st-side" id="sp"></div>
     <button type="button" className="st" id="stw" hidden></button>
     <button type="button" className="st" id="stt" aria-label="Show Terminal" title="Show Terminal"></button>
   </div>

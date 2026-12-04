@@ -213,6 +213,7 @@ fn the_row_says_which_localixd_the_chats_use_and_a_failed_update_of_it() {
         told.localixd = Some(DaemonTold {
             used,
             failed: failed.map(String::from),
+            installing: None,
         });
         row(&told, NOW)
     };

@@ -1,10 +1,10 @@
 //! The deck's current state rendered as data for its strip, side and page toolbar.
 
+use super::super::alerts;
 use super::super::host::Shared;
 use super::super::panel::Held;
 use super::super::session;
 use super::super::strip::{self, Item, Key};
-use super::super::{agents, alerts};
 use super::{Deck, Menu, Part, Shown};
 use crate::WindowTab;
 
@@ -173,30 +173,7 @@ impl Deck {
         if let Some(nav) = &self.nav {
             self.tell_nav(shared, nav);
         }
-    }
-
-    /// The browser's toolbar: the pages visited, the page's size, its comments and whose turn
-    /// it is.
-    fn tell_nav(&self, shared: &Shared, nav: &wry::WebView) {
-        let framed = (self.web.as_ref())
-            .filter(|_| self.visible_browser().is_some())
-            .and_then(|web| web.frame(None));
-        let visited = strip::visited(&self.visited(shared));
-        self.say((Part::Nav, nav), "visited", &visited);
-        let (size, _, top) = self.content();
-        let scale = super::super::sizes::place(size, top, framed).scale;
-        self.say(
-            (Part::Nav, nav),
-            "sizes",
-            &super::super::sizes::script(framed, scale),
-        );
-        let held = shared.comments.count();
-        self.say(
-            (Part::Nav, nav),
-            "commenting",
-            &strip::commenting(self.commenting, held),
-        );
-        self.say_turn(shared, nav);
+        self.tell_status();
     }
 
     /// The tabs `listed` as the strip's pages list them, tab `shown` the one the window shows:
@@ -312,17 +289,6 @@ impl Deck {
                 self.say((part, view), "frame", &script);
             }
         }
-    }
-
-    /// Whose turn it is, and the agents installed (their marks where no tab is left), said to
-    /// the navigation's view.
-    fn say_turn(&self, shared: &Shared, nav: &wry::WebView) {
-        let (acting, waiting) = shared.turn.now();
-        let turn = strip::Turn::of(acting, self.commenting, waiting);
-        let turn = turn.or_sent(shared.turn.last_sent());
-        self.say((Part::Nav, nav), "turn", &strip::turn(turn));
-        let starts = strip::starts(&agents::listed());
-        self.say((Part::Nav, nav), "starts", &starts);
     }
 
     /// `script`, of `kind`, run in `view`, which is `part` of the strip, unless it is what that

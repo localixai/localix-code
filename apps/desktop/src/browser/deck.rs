@@ -20,6 +20,8 @@ use super::panel::{self, Held, Open, Opening};
 use super::platform;
 use super::strip::Key;
 
+#[path = "deck_bars.rs"]
+mod bars;
 #[path = "deck_build.rs"]
 mod construction;
 #[path = "deck_docs.rs"]

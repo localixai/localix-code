@@ -159,9 +159,15 @@ person's accent and the system's selection and focus colours, never a site's fix
     `.btn.plain.ico`; then the shown project's branch (its name, else HEAD's commit; ↑ to push,
     ↓ to pull), which shows the side's Git, and, while anything is uncommitted, the count of
     changes, which opens Git Diff. A folder that is no repository shows neither;
-  - on the right, the project's sessions at work ("2 working") or waiting on the person
-    ("1 waiting", its dot `--orange`, these first), which shows the first of them, and
-    Terminal, which shows the session's terminal as ⌃` does, or opens one where it has none.
+  - on the right, what runs for the whole app out of sight, one item each from one list
+    (`status_items.rs`; a new process adds its item there and never draws one of its own):
+    localixd, its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"
+    with the working ring while an install or an update runs, its dot `--orange` while an
+    update failed, each opening Settings; it shows once a chat has started localixd or
+    Settings has looked for it, since starting the app runs no program only to say which. Then
+    the project's sessions at work ("2 working") or waiting on the person ("1 waiting", its
+    dot `--orange`, these first), which shows the first of them, and Terminal, which shows the
+    session's terminal as ⌃` does, or opens one where it has none.
 - **Tiling** is the system's. The window allows it (`FULL_SCREEN_PRIMARY`).
 - Don't draw window controls of our own. A copy that doesn't match exactly makes the app feel
   broken.

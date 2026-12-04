@@ -3,8 +3,10 @@
 ## Unreleased
 
 - A thin status bar at the window's foot: the cup and Settings, the project's branch with what
-  is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff), the
-  sessions at work or waiting on you (it shows the first), and Terminal. The cup and Settings
+  is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff),
+  localixd (its version, "Installing localixd …" while it installs or updates, a dot when an
+  update failed; it opens Settings), the sessions at work or waiting on you (it shows the
+  first), and Terminal. The cup and Settings
   moved there from the side's foot.
 - Show Terminal (⌃`) brings the session's terminal in front, or opens one where it has none;
   Terminal in the status bar does the same in one click.

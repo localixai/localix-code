@@ -63,6 +63,7 @@ mod settings_in;
 mod shortcuts;
 mod sizes;
 mod split;
+mod status_items;
 mod strip;
 mod tab_view;
 mod tabs;

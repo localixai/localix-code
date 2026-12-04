@@ -232,16 +232,6 @@ impl Deck {
         }
     }
 
-    /// Let the sidebar update only the project for which the Git read was made.
-    pub(in super::super) fn tell_git(&self, project: &str, status: &serde_json::Value) {
-        let project = crate::page::json(&serde_json::json!(project));
-        let status = crate::page::json(status);
-        // The side draws its Git view; the status bar, the branch and the changes.
-        for view in [&self.side, &self.status].into_iter().flatten() {
-            let _ = view.evaluate_script(&format!("Git({project},{status})"));
-        }
-    }
-
     /// Menu `menu` opens, or closes when it is the one open; whether it is open now.
     fn toggle(&mut self, menu: Menu) -> bool {
         self.menu = (self.menu != Some(menu)).then_some(menu);

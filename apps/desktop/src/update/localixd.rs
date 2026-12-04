@@ -62,6 +62,8 @@ pub struct Told {
     pub used: Option<Found>,
     /// Why the last update did not go through, in the person's words.
     pub failed: Option<String>,
+    /// The version being installed, while an install or an update runs.
+    pub installing: Option<Version>,
 }
 
 /// localixd as the app finds, installs and keeps it.
@@ -71,8 +73,6 @@ pub struct Daemon {
     told: Mutex<Told>,
     /// Held while an install or an update runs.
     installing: Mutex<()>,
-    /// The version being installed, for a chat that waits for it to say so.
-    version: Mutex<Option<Version>>,
     changed: OnceLock<Arc<dyn Fn() + Send + Sync>>,
     /// When a newer release was last looked for.
     checked: Mutex<Option<Instant>>,
@@ -90,9 +90,9 @@ impl Daemon {
             told: Mutex::new(Told {
                 used: None,
                 failed: None,
+                installing: None,
             }),
             installing: Mutex::new(()),
-            version: Mutex::new(None),
             changed: OnceLock::new(),
             checked: Mutex::new(None),
             wanted: OnceLock::new(),
@@ -220,7 +220,7 @@ impl Daemon {
             Ok(held) => held,
             Err(TryLockError::Poisoned(held)) => held.into_inner(),
             Err(TryLockError::WouldBlock) => {
-                installing(*crate::lock(&self.version));
+                installing(self.told().installing);
                 crate::lock(&self.installing)
             }
         };
@@ -273,9 +273,9 @@ impl Daemon {
             key: &self.given.key,
             system,
         };
-        *crate::lock(&self.version) = Some(version);
+        self.tell(|told| told.installing = Some(version));
         let placed = fetched::install(&source, version, bins);
-        *crate::lock(&self.version) = None;
+        self.tell(|told| told.installing = None);
         let program = placed?;
         let link = home.join(".local/bin/localixd");
         let before = fetched::relink(&link, bins, &program).or(before);

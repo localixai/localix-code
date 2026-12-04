@@ -178,3 +178,13 @@ fn the_documents_row_scrolls_and_never_narrows_a_tab() {
             .contains(".across{overflow-x:auto;overflow-y:hidden;scrollbar-width:none")
     );
 }
+
+#[test]
+fn the_status_bar_draws_the_apps_items_where_its_right_side_begins() {
+    let page = page("{}");
+    let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
+    // Before the sessions at work and Terminal, as the host lists them (status_items.rs).
+    let (items, sessions) = (bar.find("id=\"sp\""), bar.find("id=\"stw\""));
+    assert!(items.is_some() && items < sessions);
+    assert!(page.contains("window.ST = (told) => items.replaceChildren("));
+}
