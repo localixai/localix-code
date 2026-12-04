@@ -1,5 +1,5 @@
-//! What the `window` tool says of itself (its description and JSON Schema, printed by
-//! `llxcode window` with no argument) and the small readers of its arguments.
+//! What the `window` tool says of itself (its description and JSON Schema) and the small readers
+//! of its arguments.
 
 mod guide;
 mod kinds;

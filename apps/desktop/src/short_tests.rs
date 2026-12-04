@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{VERBS, guide, help, line, steps, words};
+use super::{VERBS, guide, line, steps, words};
 
 /// `argv` as the steps it is, with no stdin.
 fn parsed(argv: &[&str]) -> Result<Vec<Value>, String> {
@@ -139,13 +139,6 @@ fn each_verb_that_reads_or_shows_is_one_window_action() {
     for (argv, expected) in cases {
         assert_eq!(one(argv), expected, "{argv:?}");
     }
-    // Every verb of the table has a case above, or is `do`, which is steps of them.
-    for verb in VERBS.iter().map(|verb| verb.name()) {
-        assert!(
-            verb == "do" || help().contains(&format!("llxcode {verb}")),
-            "{verb}"
-        );
-    }
 }
 
 #[test]
@@ -195,7 +188,7 @@ fn text_has_no_escapes_and_a_plus_inside_a_word_or_after_two_dashes_is_text() {
 }
 
 #[test]
-fn a_plus_joins_steps_and_do_takes_them_from_stdin_a_line_each() {
+fn a_plus_joins_steps_and_a_dash_reads_a_text_from_stdin() {
     let joined = parsed(&["click", "e12", "+", "wait", "Saved", "+", "read"]).unwrap();
     assert_eq!(
         joined,
@@ -203,20 +196,6 @@ fn a_plus_joins_steps_and_do_takes_them_from_stdin_a_line_each() {
             json!({"action": "interact", "click": "e12"}),
             json!({"action": "interact", "wait_for": "Saved"}),
             json!({"action": "interact"}),
-        ]
-    );
-    let given = parsed(&["do", "click e12", "wait 'a + b'"]).unwrap();
-    assert_eq!(given[1], json!({"action": "interact", "wait_for": "a + b"}));
-
-    let heredoc = "click e12\n# a comment\n\nfill e4 \"it's 'quoted'\" e5 $HOME\nwait 'a + b; c'\n";
-    let argv = ["do".to_string(), "-".to_string()];
-    let read = steps(&argv, &mut || Ok(heredoc.to_string())).unwrap();
-    assert_eq!(
-        read,
-        [
-            json!({"action": "interact", "click": "e12"}),
-            json!({"action": "interact", "fill": {"e4": "it's 'quoted'", "e5": "$HOME"}}),
-            json!({"action": "interact", "wait_for": "a + b; c"}),
         ]
     );
     // A script's text from stdin, where quoting it would be the work.
@@ -250,7 +229,7 @@ fn a_usage_error_says_the_commands_synopsis() {
         "{why}"
     );
     let why = parsed(&["click"]).unwrap_err();
-    assert!(why.contains("llxcode click [TAB] REF"), "{why}");
+    assert!(why.contains("click [TAB] REF"), "{why}");
     let why = parsed(&["fill", "e4"]).unwrap_err();
     assert!(why.contains("e4 has no text"), "{why}");
     let why = parsed(&["click", "e1", "--bogus"]).unwrap_err();
@@ -259,8 +238,6 @@ fn a_usage_error_says_the_commands_synopsis() {
     assert!(why.contains("nothing after `+`"), "{why}");
     let why = parsed(&["click", "e1", "+", "clik", "e2"]).unwrap_err();
     assert!(why.starts_with("step 2: "), "{why}");
-    let why = parsed(&["click", "e1", "+", "do", "-"]).unwrap_err();
-    assert!(why.contains("do"), "{why}");
     let why = parsed(&["wait", "--ms", "x", "Saved"]).unwrap_err();
     assert!(why.contains("--ms"), "{why}");
 }
@@ -272,5 +249,8 @@ fn the_guide_topic_shows_every_verb_from_the_one_table() {
     for verb in &VERBS {
         assert!(topic.contains(verb.synopsis()), "{}", verb.synopsis());
     }
-    assert!(topic.contains("llxcode do - <<'EOF'"), "{topic}");
+    assert!(
+        topic.contains(r#"{"action": "steps", "steps": ["#),
+        "{topic}"
+    );
 }

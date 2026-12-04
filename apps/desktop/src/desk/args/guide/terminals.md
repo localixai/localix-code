@@ -3,11 +3,11 @@ A program that must ask, driven in a real terminal, a `t` tab: a REPL, an instal
 relative to the caller's directory) returns once its output settles, or once `wait_for` text
 shows. The terminal is 120x40.
 
-```sh
-llxcode term 'python3 -q' --wait '>>>'
-llxcode type t1 'sum(range(101))' --enter + wait 5050
-llxcode press t1 Ctrl-C
-llxcode window '{"action": "interact", "tab": "t1", "input": "sum(range(101))", "keys": ["Enter"], "wait_for": "5050"}'
+```json
+{"action": "open", "kind": "terminal", "command": "python3 -q", "wait_for": ">>>"}
+{"action": "steps", "steps": ["type t1 'sum(range(101))' --enter", "wait 5050"]}
+{"action": "steps", "steps": ["press t1 Ctrl-C"]}
+{"action": "interact", "tab": "t1", "input": "sum(range(101))", "keys": ["Enter"], "wait_for": "5050"}
 ```
 
 In `interact`, `input` types text and `keys` presses keys after it (submit with `["Enter"]`, not

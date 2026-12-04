@@ -94,7 +94,7 @@ impl<'a> Given<'a> {
 
     /// `why`, with how the command is written.
     pub(super) fn usage(&self, why: &str) -> String {
-        format!("{}: {why}: llxcode {}", self.verb.name, self.verb.synopsis)
+        format!("{}: {why}: {}", self.verb.name, self.verb.synopsis)
     }
 
     fn has(&self, name: &str) -> bool {
@@ -286,9 +286,4 @@ pub(super) fn close(given: &mut Given) -> Result<Value, String> {
 
 pub(super) fn list(given: &mut Given) -> Result<Value, String> {
     Ok(Value::Object(given.action("list")))
-}
-
-/// `do` among other steps: it holds steps, and is none of them.
-pub(super) fn nested(given: &mut Given) -> Result<Value, String> {
-    Err(given.usage("holds the steps itself, and is never one of them"))
 }

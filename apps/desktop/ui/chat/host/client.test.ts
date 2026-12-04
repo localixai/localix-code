@@ -68,6 +68,29 @@ describe('the client over the window’s pipe', () => {
     expect(sent.some((message) => message.method === 'session/resume' && message.params?.['sessionId'] === 's-kept')).toBe(true)
   })
 
+  test('a session the chat opens is given the window’s tools with the token its tab was granted', async () => {
+    const { client, sent, answer } = tab()
+    const mcp = { url: 'http://127.0.0.1:4100/mcp', token: 'f'.repeat(64) }
+    client.frame('begun', { folder: '/w/shop', kept: 's-kept', mcp }, 1)
+    answer('initialize', hello([agent('claude-acp')]))
+    await settle()
+    const resumed = sent.find((message) => message.method === 'session/resume')
+    expect(resumed?.params?.['mcpServers']).toEqual([
+      { type: 'http', name: 'localix-code', url: mcp.url, headers: [{ name: 'Authorization', value: `Bearer ${mcp.token}` }] },
+    ])
+  })
+
+  test('a link that began with no tools, or a malformed grant, gives its sessions none', async () => {
+    for (const mcp of [null, { url: 'http://127.0.0.1:1/mcp' }, { url: 7, token: 't' }]) {
+      const { client, sent, answer } = tab()
+      client.frame('begun', { folder: '/w/shop', kept: 's-kept', mcp }, 1)
+      answer('initialize', hello([agent('claude-acp')]))
+      await settle()
+      const resumed = sent.find((message) => message.method === 'session/resume')
+      expect(resumed?.params?.['mcpServers']).toEqual([])
+    }
+  })
+
   test('a link that closed reaches the core, and its restart asks the window for a new one', async () => {
     const { client, answer, relinks, shown } = tab()
     client.frame('begun', { folder: '/w/shop' }, 1)

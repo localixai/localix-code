@@ -54,15 +54,31 @@ fn the_chat_draws_its_icon_font_from_inside_the_page_and_loads_none() {
 #[test]
 fn a_frame_is_a_call_with_data_and_its_link() {
     assert_eq!(frame("closed", "null", 7), "A(\"closed\",null,7)");
-    assert!(begun(Path::new("/p"), false, None).contains("\"folder\":\"/p\""));
+    assert!(begun(Path::new("/p"), false, None, None).contains("\"folder\":\"/p\""));
 }
 
 #[test]
 fn a_link_begins_with_the_chat_its_tab_kept() {
-    let said: Value = serde_json::from_str(&begun(Path::new("/p"), false, Some("s-1"))).unwrap();
+    let said: Value =
+        serde_json::from_str(&begun(Path::new("/p"), false, Some("s-1"), None)).unwrap();
     assert_eq!(said["kept"], "s-1");
-    let said: Value = serde_json::from_str(&begun(Path::new("/p"), false, None)).unwrap();
+    let said: Value = serde_json::from_str(&begun(Path::new("/p"), false, None, None)).unwrap();
     assert!(said["kept"].is_null());
+    assert!(said["mcp"].is_null());
+}
+
+#[test]
+fn a_link_begins_with_where_its_agents_reach_the_window() {
+    let access = crate::kind::Access {
+        url: "http://127.0.0.1:9/mcp".into(),
+        token: "t0k".into(),
+    };
+    let said: Value =
+        serde_json::from_str(&begun(Path::new("/p"), false, None, Some(&access))).unwrap();
+    assert_eq!(
+        said["mcp"],
+        serde_json::json!({"url": "http://127.0.0.1:9/mcp", "token": "t0k"})
+    );
 }
 
 #[test]

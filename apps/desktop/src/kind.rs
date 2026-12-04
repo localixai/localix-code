@@ -108,6 +108,19 @@ pub trait Tab: Send + Sync {
     fn show(&self, _what: Shown) {}
     /// Text the person copied in its page, put on the system's pasteboard.
     fn copy(&self, _text: &str) {}
+    /// The window's tools for the agent its sessions run, granted to this tab: where they are
+    /// served and the token they take. None where the window gives agents no tools.
+    fn agent_access(&self) -> Option<Access> {
+        None
+    }
+}
+
+/// Where an agent reaches the window's tools (an MCP server's address) and the token it sends:
+/// a tab's own, taken back when the tab closes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Access {
+    pub url: String,
+    pub token: String,
 }
 
 /// What the desk tells a session's companion ([`Kind::companion`]) of its session and its

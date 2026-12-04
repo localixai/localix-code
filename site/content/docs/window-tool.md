@@ -1,18 +1,18 @@
 # Agents in the window
 
-Your agents work in the window through one tool, `window`, which the app hands to each of them in its own terminals. With it an agent opens what you would open, acts in it, and you watch.
+The agent in the app's chat works in the window through its tools: `state`, what is open beside the chat, and `window`, which opens what you would open and acts in it while you watch.
 
 ## How an agent reaches it
 
-Nothing to set up: an agent started in a terminal of the window [has it already](agents.md), Claude Code through its plugin and the others as an MCP tool or the `llxcode` command. When an agent needs the window and the app is not running, it starts in the background and never takes your keys.
+Nothing to set up: each chat session is given the window's tools as an MCP server of the app's, on your computer only (`127.0.0.1`), with a token of that chat's own. What the agent opens is its chat's: it lands beside the chat, in its session, and it sees nothing of another chat's or another project's. The token is forgotten when the chat's tab closes. An agent you start yourself in a terminal is a plain program there, and does not control the window.
 
 ## The guide
 
-How to use the tool is one text, printed by the app's own command a topic at a time: `llxcode guide` gives the overview and the topics, and `llxcode guide commands`, `pages`, `terminals`, `panes`, `board`, `files`, `person` (your comments, its asks, secrets) and `store` each give one. An agent with no shell, only the MCP tool, reads the same topics with the tool's `guide` action. The tool's description is built from it, a short lead and a line a topic, so an agent's context holds little until it needs a topic; Claude Code's skills are short stubs of the most common calls that send it there. The text always matches the app's version.
+How to use the tool is one text, read a topic at a time with the tool's `guide` action: the overview and the topics, and `commands`, `pages`, `terminals`, `panes`, `board`, `files`, `person` (your comments, its asks, secrets) and `store` each give one. The tool's description is built from it, a short lead and a line a topic, so an agent's context holds little until it needs a topic. The text always matches the app's version.
 
-## Short commands and steps
+## Steps
 
-From a shell each action of the tool is also a short command: `llxcode open localhost:3000`, `llxcode click e12`, `llxcode fill e4 ada@example.com`, `llxcode type t1 'npm test' --enter`, `llxcode wait Saved`. A `+` between them runs several in one call, in order, each in the tab the step before used: `llxcode open localhost:3000 + click "Create account" + wait Welcome` opens a page, clicks a button by its name and checks what it shows, without reading the page first. The first step that fails or misses (a control gone, a name no control has, text that never showed) stops the rest, and the command exits 1, so `&&` stops there too. The answer is a line a step and the last step's tab once, so an agent reads less than it would in separate calls. Steps with quotes in them go one a line on stdin (`llxcode do - <<'EOF'`). Through MCP the same is the `steps` action, each step an action or a short command's string. `llxcode guide commands` lists them all.
+Several actions go in one call as `steps`, each an action or a short step written as words: `open localhost:3000`, `click e12`, `fill e4 ada@example.com`, `type t1 'npm test' --enter`, `wait Saved`. They run in order, each in the tab the step before used: `["open localhost:3000", "click \"Create account\"", "wait Welcome"]` opens a page, clicks a button by its name and checks what it shows, without reading the page first. The first step that fails or misses (a control gone, a name no control has, text that never showed) stops the rest. The answer is a line a step and the last step's tab once, so an agent reads less than it would in separate calls. The `commands` topic lists them all.
 
 ## Pages
 
@@ -42,10 +42,10 @@ An agent can search the [Store](store.md) and read a listing. What it asks to in
 
 An agent can ask you, under the Event Center's bell, for what only you can do: sign in, a code from your phone, a decision. Your Done reaches it as your note.
 
-What you send from the window, a comment pinned to an element or what you do on the board, reaches it with its next step; Claude Code hears it at once.
+What you send from the window, a comment pinned to an element or what you do on the board, reaches it with its next step.
 
 A password it should type but not see is a [saved secret](configuration.md#secrets): it asks you to save it once, the app types the value, and it only ever sees the name.
 
 ## Projects
 
-What an agent opens belongs to the project it works in, the nearest folder with `.git` around it. It closes its tabs when it is done; Claude Code's close when its session ends.
+What an agent opens belongs to its chat, in the chat's project. It closes its tabs when it is done.

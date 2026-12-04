@@ -1,6 +1,8 @@
 //! Tests that the guide is the one text of how an agent uses the window: each topic prints on
-//! its own, every call it shows is one the tool takes, the tool's description is built from it,
-//! and the Claude Code plugin's skills are stubs whose calls are the guide's own.
+//! its own, every call it shows is one the tool takes, and the tool's description is built from
+//! it.
+
+use serde_json::Value;
 
 use super::{description, guide};
 
@@ -16,7 +18,7 @@ const TOPICS: [&str; 8] = [
     "person",
 ];
 
-/// Every topic's text, as `llxcode guide <topic>` prints it.
+/// Every topic's text, as the `guide` action prints it.
 fn whole() -> String {
     TOPICS
         .iter()
@@ -25,50 +27,27 @@ fn whole() -> String {
         .join("\n")
 }
 
-/// The calls a text shows, `llxcode window '{…}'`, each from the command to its closing quote.
-fn calls(text: &str) -> Vec<String> {
-    (text.split(COMMAND).skip(1))
-        .filter(|after| after.starts_with('{'))
-        .filter_map(|after| after.split_once('\''))
-        .map(|(json, _)| format!("{COMMAND}{json}'"))
+/// The calls a text shows: each line of a `json` block, an object of the tool's arguments.
+fn calls(text: &str) -> Vec<Value> {
+    let blocks = text.split("```json\n").skip(1);
+    (blocks.flat_map(|block| block.split("```").next().unwrap_or_default().lines()))
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| serde_json::from_str(line).unwrap_or_else(|why| panic!("{line}: {why}")))
         .collect()
 }
 
-const COMMAND: &str = "llxcode window '";
-
-/// The short commands a text shows in its examples: each line of a `sh` block that runs a verb
-/// of the table, as the words after `llxcode`.
-fn short_calls(text: &str) -> Vec<(String, Vec<String>)> {
-    let fenced = text.split("```").skip(1).step_by(2);
-    (fenced.flat_map(str::lines).map(str::trim))
-        .filter_map(|line| Some((line, line.strip_prefix("llxcode ")?)))
-        .filter(|(_, rest)| {
-            let verb = rest.split_whitespace().next().unwrap_or_default();
-            crate::short::VERBS.iter().any(|known| known.name() == verb)
-        })
-        .filter(|(_, rest)| !rest.starts_with("do -"))
-        .map(|(line, rest)| {
-            let argv = crate::short::words(rest).unwrap_or_else(|why| panic!("{line}: {why}"));
-            (line.to_string(), argv)
-        })
-        .collect()
-}
-
-/// A short command's steps, each checked as the tool checks a call.
-fn checked(line: &str, argv: &[String]) {
-    let steps = crate::short::steps(argv, &mut || Ok("document.title".into()))
-        .unwrap_or_else(|why| panic!("{line}: {why}"));
-    for step in steps {
-        assert_eq!(super::super::check(&step), Ok(()), "{line}: {step}");
+/// A call checked as the tool checks it, and each of its steps given as words as the desk reads
+/// them; how many short steps it held.
+fn checked(call: &Value) -> usize {
+    assert_eq!(super::super::check(call), Ok(()), "{call}");
+    let steps = call["steps"].as_array().cloned().unwrap_or_default();
+    let words: Vec<&str> = steps.iter().filter_map(Value::as_str).collect();
+    for step in &words {
+        let step = crate::short::line(step).unwrap_or_else(|why| panic!("{step}: {why}"));
+        assert_eq!(super::super::check(&step), Ok(()), "{call}: {step}");
     }
-}
-
-/// A call's arguments, as the tool would be given them.
-fn arguments(call: &str) -> serde_json::Value {
-    let json = (call.strip_prefix(COMMAND))
-        .and_then(|json| json.strip_suffix('\''))
-        .unwrap_or_default();
-    serde_json::from_str(json).unwrap_or_else(|why| panic!("{call}: {why}"))
+    words.len()
 }
 
 #[test]
@@ -78,6 +57,10 @@ fn every_topic_prints_alone_within_what_a_host_keeps() {
         let text = guide(Some(topic), &[]).unwrap();
         // Some hosts keep only the first 4096 bytes of what a call prints or a tool says.
         assert!(text.len() <= 4096, "{topic}: {} bytes", text.len());
+        assert!(
+            !text.contains("llxcode window"),
+            "{topic} names a command there is none of"
+        );
     }
     // The overview names each other topic, so one printout leads to all.
     let overview = guide(None, &[]).unwrap();
@@ -93,17 +76,10 @@ fn every_topic_prints_alone_within_what_a_host_keeps() {
 
 #[test]
 fn every_call_the_guide_shows_is_one_the_tool_takes() {
-    let text = whole();
-    let shown = calls(&text);
-    let short = short_calls(&text);
-    assert!(shown.len() + short.len() >= 20, "{} calls", shown.len());
-    assert!(short.len() >= 8, "{} short commands", short.len());
-    for call in shown {
-        assert_eq!(super::super::check(&arguments(&call)), Ok(()), "{call}");
-    }
-    for (line, argv) in short {
-        checked(&line, &argv);
-    }
+    let shown = calls(&whole());
+    assert!(shown.len() >= 20, "{} calls", shown.len());
+    let short: usize = shown.iter().map(checked).sum();
+    assert!(short >= 12, "{short} short steps");
 }
 
 #[test]
@@ -117,7 +93,10 @@ fn the_description_is_the_overviews_lead_and_a_line_a_topic() {
         let line = format!("- {topic}: {}", first.lines().next().unwrap_or_default());
         assert!(said.contains(&line), "{said}\nhas no {line}");
     }
-    assert!(said.contains("llxcode guide <topic>"), "{said}");
+    assert!(
+        said.contains("the `guide` action with its `topic`"),
+        "{said}"
+    );
     // It is the short form: the rest is a topic away.
     assert!(said.len() <= 2560, "{} bytes", said.len());
 }

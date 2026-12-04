@@ -46,13 +46,17 @@ impl Desk {
             .filter_map(|key| self.line(key, &window))
             .collect();
         drop(registry);
-        let mut out = String::from("This session:\n");
-        out.push_str(&here.join("\n"));
-        if !elsewhere.is_empty() {
-            out.push_str("\nYours elsewhere:\n");
-            out.push_str(&elsewhere.join("\n"));
+        let sections = [("This session:", here), ("Yours elsewhere:", elsewhere)];
+        let said: Vec<String> = (sections.into_iter())
+            .filter(|(_, lines)| !lines.is_empty())
+            .map(|(title, lines)| format!("{title}\n{}", lines.join("\n")))
+            .collect();
+        match said.is_empty() {
+            true => "Nothing is open for you yet: `window` opens a page, a terminal or a file \
+                     beside this chat."
+                .into(),
+            false => said.join("\n"),
         }
-        out
     }
 
     /// The keys of the panes in the tab pane `key` is in, in the tab's order; only `key` when

@@ -79,7 +79,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "server",
         &[
-            "browser", "desk", "fds", "paths", "projects", "shots", "store", "wire",
+            "agent", "browser", "desk", "fds", "kind", "paths", "projects", "shots", "store",
+            "wire",
         ],
     ),
     // The adapters. `cli/app.rs` is the program opened as the app: the server with its window.

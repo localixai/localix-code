@@ -99,6 +99,10 @@ impl crate::kind::Tab for Held {
         }
     }
 
+    fn agent_access(&self) -> Option<crate::kind::Access> {
+        (self.desk.upgrade())?.agent_access(&self.key, &self.folder)
+    }
+
     fn gather(&self, source: &Source) -> Result<Gathered, String> {
         let desk = (self.desk.upgrade()).ok_or_else(|| "The window is closing.".to_string())?;
         desk.chat_gather(&self.key, &self.folder, source)

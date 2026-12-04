@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes a localixd home for the end-to-end run's chat, in the folder given: its one agent is the
 # stand-in beside this script (agent.mjs, a written turn, no model), named Claude Code, and it is
-# the default; every agent of the registry is hidden, nothing is installed, nothing is asked of an
+# the default (what it is told of the window's tools goes to window.log there); every agent of the registry is hidden, nothing is installed, nothing is asked of an
 # agent ahead of a session. The registry kept by the person's localixd is copied in, so nothing
 # is fetched but Claude Code's icon, by the address the registry gives it.
 #   e2e/agent/home.sh DIR
@@ -43,7 +43,7 @@ if os.path.exists(svg_file):
 lines = ['default = "claude-code"', '', '[[harness]]', 'id = "claude-code"', 'name = "Claude Code"']
 if icon:
     lines.append(f'icon = {quote}{icon}{quote}')
-lines.append(f'argv = [{json.dumps(node)}, {json.dumps(agent)}]')
+lines.append(f'argv = [{json.dumps(node)}, {json.dumps(agent)}, {json.dumps(os.path.join(home, "window.log"))}]')
 for one in ids:
     lines += ['', '[[harness]]', f'id = "{one}"', 'disabled = true']
 open(os.path.join(home, 'harnesses.toml'), 'w').write('\n'.join(lines) + '\n')

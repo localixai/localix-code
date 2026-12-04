@@ -3,6 +3,7 @@
 //! anything); `run` answers connections until a `app/quit`, a thread each (`conn`), a request's
 //! panic being that request's error and never the app's end.
 
+mod agents;
 mod api;
 mod conn;
 mod hub;
@@ -206,6 +207,8 @@ pub fn run(bound: &Bound, browser: Option<Browser>, begin: Begin) -> i32 {
         Arc::new(store),
     );
     desk.keep_shell_files_in(crate::paths::data().join("shell"));
+    // The window's tools for the agents in its chats, served once the first chat asks.
+    desk.serve_agents(Arc::new(agents::Agents::new(Arc::downgrade(&desk))));
     let shared = Arc::new(Shared {
         desk,
         hub,

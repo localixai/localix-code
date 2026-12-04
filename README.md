@@ -56,6 +56,9 @@ left it, even after a restart.
   chat's Manage Agents, without a terminal.
 - One window for the task. Terminals, a browser, the editor, Git, the project's board, and a
   Store of plugins, skills and MCP servers for your agents.
+- The agent works the window. The agent in the chat opens pages, terminals and files beside it,
+  acts in them and works the board, through the window's own MCP tools, granted to that chat
+  alone.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf.

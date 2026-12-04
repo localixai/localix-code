@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The agent in the app's chat controls the window: every chat session is given the window's
+  tools as an MCP server of the app's, on 127.0.0.1, with a token of that chat's own, taken back
+  when its tab closes. `state` says in a few lines what is open beside the chat; `window` opens
+  pages, terminals and files there, acts in them and works the board. What the agent opens is
+  its chat's and lands beside it; it cannot see or touch another chat's tabs or another
+  project. `state` with ten tabs answers in under a millisecond.
+- The window tool's guide shows its calls as the tool's arguments, and short steps as strings
+  in a `steps` call.
 - A terminal of the app is a plain terminal: the app puts nothing of its own in it, no
   `llxcode` on its `PATH`, no variables, no Claude Code plugin. The `llxcode` command keeps
   `open [DIR]`, `serve` and `--version`; `window`, `guide`, `status`, `quit`, `mcp`, `secret`

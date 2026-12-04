@@ -10,6 +10,17 @@ export interface Begun {
   readonly version?: string
   readonly again?: boolean
   readonly kept?: string | null
+  /** Where the chat's agents reach the window's tools, and the token they send; none when the
+   *  window serves them none. */
+  readonly mcp?: unknown
+}
+
+/** The window's MCP server as a session is given it, from what a `begun` frame says: none when
+ *  the frame names no address and token. */
+export function windowServer(mcp: unknown): { readonly url: string; readonly token: string } | null {
+  if (typeof mcp !== 'object' || mcp === null) return null
+  const { url, token } = mcp as { readonly url?: unknown; readonly token?: unknown }
+  return typeof url === 'string' && typeof token === 'string' && url !== '' && token !== '' ? { url, token } : null
 }
 
 /** What a frame of the host about the link may hold, each field checked before it is read. */

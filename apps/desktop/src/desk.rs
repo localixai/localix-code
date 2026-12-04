@@ -8,6 +8,7 @@
 //! the tab of a kind that draws itself (`crate::kind`) in `made`.
 
 mod actions;
+mod agents;
 mod args;
 mod beside;
 mod board;
@@ -67,6 +68,7 @@ use crate::projects::{Project, ProjectId};
 use crate::served::Served;
 use crate::terminal::Session;
 
+pub use agents::{Agents, chat_agent};
 pub use args::{described, description, guide, schema};
 #[cfg(test)]
 use call::plain;
@@ -146,6 +148,8 @@ pub struct Desk {
     past: Mutex<restore::Past>,
     /// What ends the app when the person quits it (`on_quit`).
     quit: OnceLock<Box<dyn Fn() + Send + Sync>>,
+    /// What grants a chat's agent the window's tools (agents.rs), once the server serves them.
+    agents: OnceLock<Arc<dyn Agents>>,
 }
 
 impl Desk {
@@ -207,6 +211,7 @@ impl Desk {
                 ending: AtomicBool::new(false),
                 past: Mutex::default(),
                 quit: OnceLock::new(),
+                agents: OnceLock::new(),
             }
         });
         // A picture someone asked for earlier is not worth keeping for long.

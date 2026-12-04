@@ -1,3 +1,3 @@
-Short commands from a shell: each a `window` action in a few words, several joined by `+` into one call.
-`llxcode <command> [TAB] ARGS… [+ <command> …]…`, each what a `llxcode window '<json>'` call does:
+Short steps: each a `window` action in a few words, given as a string in `steps`.
+`{"action": "steps", "steps": ["<step>", …]}`, each step one of these, or an action's object:
 

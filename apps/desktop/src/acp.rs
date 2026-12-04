@@ -187,7 +187,12 @@ impl Agents {
                 drop(replaced);
                 tab.paint(&page::frame(
                     "begun",
-                    &page::begun(tab.folder(), again, tab.kept().as_deref()),
+                    &page::begun(
+                        tab.folder(),
+                        again,
+                        tab.kept().as_deref(),
+                        tab.agent_access().as_ref(),
+                    ),
                     link,
                 ));
                 // What the desk tells a session's companion comes after, so the page has it

@@ -1,6 +1,6 @@
 # Getting started
 
-Install the app, open a folder as a project, and open a terminal or start an agent in it. The app is all there is to install: it holds the window and what connects your agents to it (the `llxcode` command, its MCP server and the Claude Code plugin), and hands them to the agents in its own terminals. Nothing is written into an agent's settings or your home.
+Install the app, open a folder as a project, and open a terminal or start an agent in it. The app is all there is to install: it holds the window, its chat with your agents and the tools it gives them. Nothing is written into an agent's settings or your home.
 
 ## Install
 

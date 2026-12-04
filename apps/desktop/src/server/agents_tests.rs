@@ -1,0 +1,185 @@
+//! Tests of `agents`: a chat's agent reaches the window's tools with its chat's grant, over the
+//! loopback, on a desk with no window.
+
+use std::io::{Read, Write};
+use std::net::TcpStream;
+
+use serde_json::{Value, json};
+
+use super::*;
+use crate::desk::Agents as _;
+use crate::testing::Scratch;
+
+/// A desk with no window over a project with a repository, and the agents' side of it.
+fn served() -> (Scratch, Arc<Desk>, Arc<Agents>) {
+    let scratch = Scratch::new();
+    std::fs::create_dir_all(scratch.path().join("shop/.git")).unwrap();
+    let desk = Desk::new(
+        None,
+        true,
+        scratch.path().join("shots"),
+        Arc::new(crate::desk::Quiet),
+        Arc::new(crate::store::Store::memory().unwrap()),
+    );
+    let agents = Arc::new(Agents::new(Arc::downgrade(&desk)));
+    desk.serve_agents(Arc::clone(&agents) as Arc<dyn crate::desk::Agents>);
+    (scratch, desk, agents)
+}
+
+/// One tool call over HTTP with `access`: the status, and the result's text when it has one.
+fn call(access: &Access, tool: &str, args: &Value) -> (u16, String) {
+    let address = access
+        .url
+        .trim_start_matches("http://")
+        .trim_end_matches("/mcp");
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": tool, "arguments": args}})
+    .to_string();
+    let mut stream = TcpStream::connect(address).unwrap();
+    let request = format!(
+        "POST /mcp HTTP/1.1\r\nHost: {address}\r\nAuthorization: Bearer {}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        access.token,
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    let status = answer.get(9..12).unwrap().parse().unwrap();
+    let text = (answer.split_once("\r\n\r\n"))
+        .and_then(|(_, body)| serde_json::from_str::<Value>(body).ok())
+        .map(|said| {
+            said["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        })
+        .unwrap_or_default();
+    (status, text)
+}
+
+#[test]
+fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_in_state() {
+    let (scratch, _desk, agents) = served();
+    let access = agents.grant("c1", &scratch.path().join("shop")).unwrap();
+    assert!(
+        access.url.starts_with("http://127.0.0.1:"),
+        "{}",
+        access.url
+    );
+    assert_eq!(access.token.len(), 64);
+    let open = json!({"action": "open", "kind": "terminal",
+        "command": "printf 'up'; exec sleep 30", "wait_for": "up"});
+    let (status, said) = call(&access, "window", &open);
+    assert_eq!(status, 200);
+    assert!(said.contains("t1"), "{said}");
+    let (_, state) = call(&access, "state", &json!({}));
+    // No chat tab is open here, so the terminal is the agent's elsewhere.
+    assert!(state.contains("Yours elsewhere:\nt1 (terminal)"), "{state}");
+}
+
+#[test]
+fn another_chats_agent_neither_sees_nor_touches_what_one_opened() {
+    let (scratch, _desk, agents) = served();
+    let shop = scratch.path().join("shop");
+    let first = agents.grant("c1", &shop).unwrap();
+    let second = agents.grant("c2", &shop).unwrap();
+    let open = json!({"action": "open", "kind": "terminal",
+        "command": "printf 'up'; exec sleep 30", "wait_for": "up"});
+    assert_eq!(call(&first, "window", &open).0, 200);
+    let (_, listed) = call(&second, "window", &json!({"action": "list"}));
+    assert!(!listed.contains("t1 (terminal)"), "{listed}");
+    let (_, refused) = call(&second, "window", &json!({"action": "close", "tab": "t1"}));
+    assert!(refused.contains("among yours"), "{refused}");
+    let (_, mine) = call(&first, "window", &json!({"action": "list"}));
+    assert!(mine.contains("t1 (terminal)"), "{mine}");
+}
+
+#[test]
+fn a_chat_that_closed_is_refused_and_a_new_grant_takes_the_old_ones_place() {
+    let (scratch, _desk, agents) = served();
+    let shop = scratch.path().join("shop");
+    let old = agents.grant("c1", &shop).unwrap();
+    let new = agents.grant("c1", &shop).unwrap();
+    assert_ne!(old.token, new.token);
+    assert_eq!(old.url, new.url, "one server for every chat");
+    assert_eq!(call(&old, "state", &json!({})).0, 401);
+    assert_eq!(call(&new, "state", &json!({})).0, 200);
+    agents.revoke("c1");
+    assert_eq!(call(&new, "state", &json!({})).0, 401);
+}
+
+#[test]
+fn the_tools_are_state_and_window_and_window_is_described_by_the_desk() {
+    let (_scratch, _desk, agents) = served();
+    let tools = agents.tools.tools();
+    let names: Vec<&str> = tools.iter().map(|tool| tool.name).collect();
+    assert_eq!(names, ["state", "window"]);
+    assert!(tools[0].reads_only && !tools[1].reads_only);
+    assert_eq!(tools[1].input, crate::desk::schema());
+    assert!(agents.tools.instructions().contains("Call `state` first"));
+}
+
+/// One request on a connection kept open: the time it took, and the status.
+fn timed(stream: &mut TcpStream, access: &Access, body: &str) -> (std::time::Duration, u16) {
+    let request = format!(
+        "POST /mcp HTTP/1.1\r\nAuthorization: Bearer {}\r\nContent-Length: {}\r\n\r\n{body}",
+        access.token,
+        body.len()
+    );
+    let began = std::time::Instant::now();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut head = Vec::new();
+    let mut byte = [0u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        stream.read_exact(&mut byte).unwrap();
+        head.extend_from_slice(&byte);
+    }
+    let head = String::from_utf8(head).unwrap();
+    let length: usize = (head.lines())
+        .find_map(|line| line.strip_prefix("Content-Length: "))
+        .map_or(0, |n| n.trim().parse().unwrap());
+    let mut body = vec![0; length];
+    stream.read_exact(&mut body).unwrap();
+    (began.elapsed(), head.get(9..12).unwrap().parse().unwrap())
+}
+
+/// The budgets of the agent's way in, measured: `state` with ten tabs open (p50 within 5 ms, p95
+/// within 20 ms over 200 calls), and a grant to its first `tools/list` within 50 ms. Run alone,
+/// with `--ignored`, so other tests do not share the machine with it.
+#[test]
+#[ignore = "a measurement: run alone with --ignored"]
+fn the_agents_way_in_is_within_its_budgets() {
+    let (scratch, _desk, agents) = served();
+    let shop = scratch.path().join("shop");
+    let began = std::time::Instant::now();
+    let access = agents.grant("c1", &shop).unwrap();
+    let address = access
+        .url
+        .trim_start_matches("http://")
+        .trim_end_matches("/mcp")
+        .to_string();
+    let mut stream = TcpStream::connect(&address).unwrap();
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let (_, status) = timed(&mut stream, &access, list);
+    let first = began.elapsed();
+    assert_eq!(status, 200);
+    for n in 0..10 {
+        let open = json!({"action": "open", "kind": "terminal",
+            "command": format!("printf 'up{n}'; exec sleep 60"), "wait_for": format!("up{n}")});
+        assert_eq!(call(&access, "window", &open).0, 200);
+    }
+    let (_, said) = call(&access, "state", &json!({}));
+    println!("agent: state with 10 tabs is {} bytes", said.len());
+    assert!(said.len() <= 1500, "{said}");
+    let state = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"state"}}"#;
+    let mut took: Vec<std::time::Duration> = (0..200)
+        .map(|_| timed(&mut stream, &access, state).0)
+        .collect();
+    took.sort();
+    let (p50, p95) = (took[100], took[190]);
+    println!("agent: grant to tools/list {first:?}; state with 10 tabs p50 {p50:?}, p95 {p95:?}");
+    assert!(first <= std::time::Duration::from_millis(50), "{first:?}");
+    assert!(p50 <= std::time::Duration::from_millis(5), "{p50:?}");
+    assert!(p95 <= std::time::Duration::from_millis(20), "{p95:?}");
+}

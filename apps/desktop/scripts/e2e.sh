@@ -437,6 +437,9 @@ scenes() {
   for _ in $(seq 30); do grep -q 'SAVE10' "$demo/src/cart.test.ts" 2>/dev/null && break; sleep 0.5; done
   sleep 3
   has "the chat's agent edits the file" "$(cat "$demo/src/cart.ts")" "CODES"
+  # The agent was given the window's tools with its session, and its first call reached them:
+  # what is open in its session, the chat itself among it.
+  has "the chat's agent reaches the window's tools" "$(cat "$work/localixd/window.log" 2>/dev/null)" "[this chat]"
   has "the chat's agent edits the test" "$(cat "$demo/src/cart.test.ts")" "SAVE10 takes 10% off"
   # The README's picture: the project's files on the left, the file the agent edited in the
   # centre, its chat on the right with the turn done. What an earlier scene left open in the

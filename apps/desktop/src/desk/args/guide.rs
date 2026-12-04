@@ -1,17 +1,16 @@
 //! The window tool's guide: the one text of how an agent uses the window, a topic at a time.
 //! The topics are files read in as the program is built (`guide/*.md`), the short commands' table
-//! (`crate::short`), and each kind of tab that draws itself (`About::guide`). `llxcode guide
-//! [topic]` prints one, and so does the tool's `guide` action; the tool's description, which
+//! (`crate::short`), and each kind of tab that draws itself (`About::guide`). The tool's `guide`
+//! action prints one; the tool's description, which
 //! every call's model reads whole and some hosts cut at 4096 bytes, is built from them: the
 //! overview's lead and a line a topic. A fact a field's own description states
-//! (args.rs) need not be said in a topic; the Claude Code plugin's skills are stubs of the same
-//! calls, which a test holds to these texts.
+//! (args.rs) need not be said in a topic.
 
 use std::fmt::Write as _;
 
 use crate::kind::About;
 
-/// A topic of the guide: its name, as `llxcode guide <name>` takes it, and its text, whose first
+/// A topic of the guide: its name, as the `guide` action's `topic` takes it, and its text, whose first
 /// line says in one sentence what it covers.
 struct Topic {
     name: &'static str,
@@ -115,7 +114,7 @@ pub fn guide(topic: Option<&str>, kinds: &[&'static About]) -> Result<String, St
         return Ok(found.text.clone());
     }
     Ok(format!(
-        "{}\n\nThe topics, each printed by `llxcode guide <topic>`:{}",
+        "{}\n\nThe topics, each printed by the `guide` action with its `topic`:{}",
         found.text,
         listed(&all)
     ))
@@ -133,8 +132,8 @@ pub fn described(kinds: &[&'static About]) -> String {
     let overview = TOPICS[0].text;
     let lead = overview.split("```").next().unwrap_or(overview).trim_end();
     format!(
-        "{lead}\n\nThe rest, a topic each, is printed by `llxcode guide <topic>` in a shell, or \
-         the `guide` action with its `topic`; every field says what it does in the schema.{}",
+        "{lead}\n\nThe rest, a topic each, is printed by the `guide` action with its `topic`; \
+         every field says what it does in the schema.{}",
         listed(&all)
     )
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use llxcode::browser::Browser;
 use serde_json::{Value, json};
 
-/// The JSON a command line sends, from the words after `llxcode`.
+/// The `steps` call of the words `argv`, `+` between steps.
 fn sent(argv: &[&str]) -> Value {
     let argv: Vec<String> = argv.iter().map(|word| (*word).to_string()).collect();
     let steps = llxcode::short::steps(&argv, &mut || Err("no stdin".into())).unwrap();
@@ -65,12 +65,7 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
         .window(&call, &serde_json::from_str(&clicking).unwrap())
         .unwrap();
     assert!(clicked.contains("\"Saved\" appeared"), "{clicked}");
-    let before = [
-        format!("llxcode window '{opening}'"),
-        format!("llxcode window '{clicking}'"),
-        opened,
-        clicked,
-    ];
+    let before = [opening, clicking, opened, clicked];
     desk.window(&call, &json!({"action": "close", "tab": tab}))
         .unwrap();
 
@@ -93,7 +88,7 @@ pub(crate) fn scenario(browser: &Browser, origin: &str) {
         1,
         "{text}"
     );
-    let after = [format!("llxcode {}", argv.join(" ")), text];
+    let after = [sent(&argv).to_string(), text];
     let bytes = |parts: &[String]| parts.iter().map(String::len).sum::<usize>();
     println!(
         "steps: open a page, click, check: {} bytes in two calls before, {} in one after",

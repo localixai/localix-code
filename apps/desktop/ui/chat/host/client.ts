@@ -12,10 +12,13 @@ import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
 import { createLoop, DaemonLink, effectHandlers, intentHandlers, routeIntent, runEffect } from '@localix-code/runtime'
-import type { Begun } from '../link'
+import { windowServer, type Begun } from '../link'
 import { linkFrames } from './frames'
 import { appIntents, type FoundFile } from './intents'
 import { createWindow, type Editor } from './window'
+
+/** How a session names the window's MCP server: the agent sees its tools as this server's. */
+const WINDOW_TOOLS = 'localix-code'
 
 /** The tab's one view: a tab is one page. */
 export const TAB = viewId('tab') as ViewId
@@ -87,10 +90,13 @@ export function createClient(deps: ClientDeps) {
   let opened = false
   let project = ''
   const window = createWindow(deps.send)
-  const began = ({ folder, kept, version }: Begun) => {
+  const began = ({ folder, kept, version, mcp }: Begun) => {
     window.reset()
     project = folder
     if (version) client.version = version
+    // Each link begins with the window's tools granted anew: every session it opens gets them.
+    const served = windowServer(mcp)
+    feed({ kind: 'mcp', servers: served ? [{ type: 'http', name: WINDOW_TOOLS, url: served.url, headers: [{ name: 'Authorization', value: `Bearer ${served.token}` }] }] : [] })
     feed({ kind: 'workspace', workspace: workspaceOf(folder, window.sources().changes) })
     if (opened) return
     opened = true

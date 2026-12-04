@@ -3,6 +3,6 @@ A text file of the project in an editor the person sees, an `f` tab.
 directory; `line` is the line to show the person. A file has one tab, shown when opened again.
 Edit the file on disk and the tab follows; `interact` reads it as the person sees it.
 
-```sh
-llxcode window '{"action": "open", "path": "src/main.rs", "line": 12}'
+```json
+{"action": "open", "path": "src/main.rs", "line": 12}
 ```

@@ -63,11 +63,19 @@ pub(super) fn batch(messages: &[String], link: u64) -> String {
 
 /// What the page is told as its link begins: the project's folder, where its sessions are,
 /// whether it begins in place of one that ended on purpose (the page opens the chat it had), and
-/// the chat its tab kept (`kept`: the one it showed before a restart or a reload), to open on.
-pub(super) fn begun(folder: &Path, again: bool, kept: Option<&str>) -> String {
+/// the chat its tab kept (`kept`: the one it showed before a restart or a reload), to open on, and
+/// where its agents reach the window's tools with the token they take (`mcp`), when they do.
+pub(super) fn begun(
+    folder: &Path,
+    again: bool,
+    kept: Option<&str>,
+    access: Option<&crate::kind::Access>,
+) -> String {
     let folder = folder.display().to_string();
     let version = env!("CARGO_PKG_VERSION");
-    json!({ "folder": folder, "version": version, "again": again, "kept": kept }).to_string()
+    let mcp = access.map(|access| json!({ "url": access.url, "token": access.token }));
+    json!({ "folder": folder, "version": version, "again": again, "kept": kept, "mcp": mcp })
+        .to_string()
 }
 
 #[cfg(test)]

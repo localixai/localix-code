@@ -23,7 +23,8 @@ it owns the window, the terminals, the board and the database, and serves one AP
 The command line only opens the app (`llxcode open [DIR]`, `serve`); scripts and the end-to-end run
 call the API (`apps/desktop/scripts/api.mjs`). A terminal of the app is a plain terminal: nothing
 of the app is put in its environment, and a program in it does not control the window. The agent
-in the app's chat will control it through MCP (`agent/`). The desk knows no model and no agent. This file maps the
+in the app's chat controls it through MCP (`agent/`, [docs/agent-mcp.md](docs/agent-mcp.md)). The
+desk knows no model and no agent. This file maps the
 modules; `docs/architecture.md` is the architecture they follow (owners, the change feed, consumers,
 the store) and how to add to it.
 
@@ -31,7 +32,8 @@ the store) and how to add to it.
 llxcode open [DIR]        scripts/api.mjs            the clients (cli.rs via client.rs; a script)
         \                  /
          JSON-RPC 2.0 lines over a unix socket (wire.rs); server/api.rs is every method, once
-        v                v
+        v                v                    an agent in the chat: MCP over HTTP on 127.0.0.1,
+                                              a token per chat (agent/, server/agents.rs)
 Localix Code.app                  the server (server.rs): lock, socket, one thread per connection;
         |                     started by the first call through LaunchServices (bundle.rs)
         v
@@ -355,10 +357,15 @@ normal tests in CI.
   LaunchServices, in the background, when this program is the app's (`bundle.rs`), else this
   program as `serve`. `apps/desktop/scripts/api.mjs` is a script's client: one method, its
   answer's text.
-- **`agent.rs`, `agent/`** are what an agent in the app's chat is served to control the window:
-  for now the two eras of the MCP protocol (`agent/era.rs`: a host that opens with `initialize`
-  from one that names its revision in every request, and a result worded for each). It depends
-  on nothing of the crate.
+- **`agent.rs`, `agent/`** are what an agent in the app's chat is served to control the window,
+  an MCP server on the loopback ([docs/agent-mcp.md](docs/agent-mcp.md)): the protocol with no
+  I/O (`protocol.rs`, over the two eras of `era.rs`: a host that opens with `initialize` from
+  one that names its revision in every request), whose tools are a port (`Toolbox`); the grants
+  a chat holds by its token (`grants.rs`); and the door (`http.rs`: POST `/mcp` only, a Bearer
+  token, a request with an `Origin` refused). It depends on nothing of the crate.
+  `server/agents.rs` implements the tools over the desk (`state`, `window`) and the grants a
+  chat's tab is given (`desk/agents.rs`, the port `desk::Agents`; `kind::Tab::agent_access`),
+  which its page hands to every session it opens.
 - **`short.rs`, `short/`** are the short steps (`click e12`, `wait Saved`): one table of verbs,
   each one `window` action, which builds a step's JSON (`build.rs`) and is printed as the
   guide's `commands` topic; `words.rs` splits a step written as a string as a shell does, with

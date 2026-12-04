@@ -10,16 +10,15 @@ Its columns:
 - Discarded: given up. Only the person moves a card here; one of yours moved here means stop it.
 
 `open` with `kind` board gives its tab, the same one each time; `interact` on it with an `op`
-works it, and with none reads it. `llxcode window --board` prints the open cards from the file,
-starting nothing.
+works it, and with none reads it.
 
-```sh
-llxcode window '{"action": "open", "kind": "board"}'
-llxcode window '{"action": "interact", "tab": "b1", "op": "add", "cards": [{"title": "Cart button overlaps on mobile", "note": "Done when it does not overlap at iPhone SE."}]}'
-llxcode window '{"action": "interact", "tab": "b1", "op": "take", "card": "c3"}'
-llxcode window '{"action": "interact", "tab": "b1", "op": "review", "card": "c3", "note": "Moved the button to a sticky footer; checked at iPhone SE and Pixel 8."}'
-llxcode window '{"action": "interact", "tab": "b1", "op": "block", "card": "c3", "reason": "Which payment provider: Stripe or Adyen?"}'
-llxcode window '{"action": "interact", "tab": "b1", "op": "take", "card": "c3", "who": "cart-button"}'
+```json
+{"action": "open", "kind": "board"}
+{"action": "interact", "tab": "b1", "op": "add", "cards": [{"title": "Cart button overlaps on mobile", "note": "Done when it does not overlap at iPhone SE."}]}
+{"action": "interact", "tab": "b1", "op": "take", "card": "c3"}
+{"action": "interact", "tab": "b1", "op": "review", "card": "c3", "note": "Moved the button to a sticky footer; checked at iPhone SE and Pixel 8."}
+{"action": "interact", "tab": "b1", "op": "block", "card": "c3", "reason": "Which payment provider: Stripe or Adyen?"}
+{"action": "interact", "tab": "b1", "op": "take", "card": "c3", "who": "cart-button"}
 ```
 
 The ops: `show` (in front of the person), `card` (one card and its history), `add` (`title` and
