@@ -62,8 +62,10 @@ own gate (`bun run check` at the root, `.github/workflows/vscode.yml`):
 | `apps/vscode/page`      | Layer 3: the page inside the editor's webview: the bridge and the ui        |
 
 `config/layers.cjs` is the one table of which may depend on which; `packages/*` never import
-`apps/*`, and the two apps never import each other. The app's own chat (`apps/desktop/src/acp`, built from
-`apps/desktop/ui`) is the same client written apart, which the shared packages are to replace.
+`apps/*`, and the two apps never import each other. The app's chat runs these same packages
+(`apps/desktop/ui/chat`, bundled into `apps/desktop/src/acp`): the Rust side holds no ACP client
+of its own. It passes localixd's lines through unread (`acp/pipe.rs`) and answers only the page's
+asks of the window (`acp/asks.rs`: open, exists, context, show, git, keep, copy).
 
 ## Module boundaries
 
