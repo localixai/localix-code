@@ -6,7 +6,14 @@
  */
 import type { CoreIntent, ViewId } from '@localix-code/contracts'
 
-import { onAgentAdd, onAgentRemove, onCatalog, onSignIn, onSignOut } from './agents.ts'
+import {
+  onAgentAdd,
+  onAgentDefine,
+  onAgentRemove,
+  onCatalog,
+  onSignIn,
+  onSignOut,
+} from './agents.ts'
 import { onAnswer } from './asks.ts'
 import { onSubagentStop } from './child-sessions.ts'
 import { onRetry } from './connection.ts'
@@ -75,6 +82,7 @@ const INTENTS: Intents = {
   'usage.refresh': (tx) => onUsageRefresh(tx),
   'agents.catalog': (tx) => onCatalog(tx),
   'agent.add': (tx, _view, intent) => onAgentAdd(tx, intent.id, intent.force),
+  'agent.define': (tx, _view, intent) => onAgentDefine(tx, intent.id, intent.name, intent.argv),
   'agent.remove': (tx, _view, intent) => onAgentRemove(tx, intent.id),
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
   'agent.signout': (tx, _view, intent) => onSignOut(tx, intent.id),

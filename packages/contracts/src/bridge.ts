@@ -5,6 +5,7 @@
  */
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
+import type { CommandWords } from './own-agent.ts'
 import type { Action, Route } from './state.ts'
 import type {
   ActiveEditor,
@@ -124,6 +125,7 @@ export const INTENTS = [
   'usage.refresh',
   'agents.catalog',
   'agent.add',
+  'agent.define',
   'agent.remove',
   'agent.signin',
   'agent.signout',
@@ -257,7 +259,14 @@ export type Intent =
   | { readonly type: 'agents.catalog' }
   /** Install one of the registry's agents as a harness; `force` installs it again. */
   | { readonly type: 'agent.add'; readonly id: HarnessId; readonly force: boolean }
-  /** Take away a harness added from the registry. */
+  /** Add an agent the registry does not list by the command that starts it (`commandWords`). */
+  | {
+      readonly type: 'agent.define'
+      readonly id: HarnessId
+      readonly name: string
+      readonly argv: CommandWords
+    }
+  /** Take away a harness added from the registry or by its command. */
   | { readonly type: 'agent.remove'; readonly id: HarnessId }
   /** Sign a harness in by one of its ways (`HarnessView.signIn`). */
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }

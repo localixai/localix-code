@@ -84,6 +84,7 @@ const HARNESSES: HarnessView[] = [
     state: 'ready',
     icon: null,
     source: null,
+    removable: false,
     signIn: [],
   },
   {
@@ -92,6 +93,7 @@ const HARNESSES: HarnessView[] = [
     state: 'missing',
     icon: null,
     source: null,
+    removable: false,
     signIn: [],
   },
   {
@@ -100,6 +102,7 @@ const HARNESSES: HarnessView[] = [
     state: 'ready',
     icon: null,
     source: null,
+    removable: false,
     signIn: [],
   },
 ]

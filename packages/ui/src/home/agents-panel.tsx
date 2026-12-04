@@ -1,8 +1,9 @@
 /**
  * The agents panel, over the screen: the harnesses the daemon knows, each signed in or out by its
- * own ways and, when it was added from the ACP registry, removed; then the registry's agents, each
- * added by its button. Opening it asks the daemon for the registry's list and each signing
- * harness's state; what is being done, the daemon's steps and what went wrong are said in it.
+ * own ways and, when it was added from the ACP registry or by its command, removed; then a form
+ * that adds an agent by its command, and the registry's agents, each added by its button. Opening
+ * it asks the daemon for the registry's list and each signing harness's state; what is being
+ * done, the daemon's steps and what went wrong are said in it.
  * Harnesses are opaque data: nothing branches on one (S21).
  */
 import type {
@@ -24,6 +25,7 @@ import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { OwnAgent } from './own-agent.tsx'
 
 const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   authenticated: 'Signed in',
@@ -106,7 +108,7 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
             </Button>
           ))
         )}
-        {harness.source === 'installed' ? (
+        {harness.removable ? (
           <IconButton
             icon="trash"
             size="sm"
@@ -128,13 +130,14 @@ function RegistryRow({ agent, agents }: { agent: RegistryAgentView; agents: Agen
       <HarnessIcon svg={agent.icon} name={agent.name} size={16} />
       <span className="lx-agents-text">
         <span className="lx-agents-name">
-          {agent.name} <span className="lx-agents-version">{agent.version}</span>
+          {agent.name}
+          <span className="lx-agents-version">{agent.version}</span>
         </span>
-        {agent.description ? <span className="lx-agents-said">{agent.description}</span> : null}
+        {agent.description ? <span className="lx-agents-about">{agent.description}</span> : null}
         {busy ? (
           <ShimmerText className="lx-agents-said">{busy}</ShimmerText>
         ) : (
-          <span className="lx-agents-said">{agent.unavailable ?? agent.install}</span>
+          <span className="lx-agents-how">{agent.unavailable ?? agent.install}</span>
         )}
       </span>
       <span className="lx-agents-actions">
@@ -263,6 +266,8 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
           ))}
         </ul>
       )}
+      <h2 className="lx-agents-head">Add by command</h2>
+      <OwnAgent agents={agents} harnesses={harnesses} />
       <h2 className="lx-agents-head">Add from the ACP registry</h2>
       <Catalog agents={agents} />
     </div>

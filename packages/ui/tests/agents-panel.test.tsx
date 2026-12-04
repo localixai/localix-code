@@ -57,6 +57,7 @@ const installed: HarnessView = {
   state: 'ready',
   icon: null,
   source: 'installed',
+  removable: true,
   signIn: [{ id: 'browser', name: 'Sign in with a browser', description: null, kind: 'agent' }],
 }
 
@@ -66,6 +67,7 @@ const found: HarnessView = {
   state: 'ready',
   icon: null,
   source: 'detected',
+  removable: false,
   signIn: [],
 }
 
@@ -177,4 +179,16 @@ test('what is being done and what failed is said', async () => {
   )
   expect(failed.element.textContent).toContain('its build could not be fetched')
   await act(async () => failed.root.unmount())
+})
+
+test('an agent is added by its command from a form between the two lists', async () => {
+  const posted: Intent[] = []
+  const { element, root } = await drawn(stateWith({}), posted)
+  const text = element.textContent ?? ''
+  expect(text.indexOf('Add by command')).toBeGreaterThan(text.indexOf('On this machine'))
+  expect(text.indexOf('Add by command')).toBeLessThan(text.indexOf('Add from the ACP registry'))
+  // Nothing typed: Add waits.
+  await act(async () => press(element as Found, 'Add this agent'))
+  expect(posted.filter((intent) => intent.type === 'agent.define')).toEqual([])
+  await act(async () => root.unmount())
 })

@@ -79,6 +79,7 @@ export function intentHandlers(
     'usage.refresh': toCore,
     'agents.catalog': toCore,
     'agent.add': toCore,
+    'agent.define': toCore,
     'agent.remove': toCore,
     'agent.signin': toCore,
     'agent.signout': toCore,

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.8.0
+
+- Manage Agents adds an agent the ACP registry does not list, by its name and the command that
+  starts it (`llx acp`, a path in quotes with its arguments): the command is split as a shell
+  splits it, nothing of a shell run, and localixd keeps the agent in its `harnesses.toml`. One
+  added so is removed as one added from the registry is. Needs localixd 0.5.0.
 - The app's bundle identifier is `ai.localix.code` (a build of this tree: `ai.localix.code.dev`).
   macOS takes it for a new app: it asks again for the folders and devices it was allowed, and
   the pages' sign-ins and storage start empty. The disk image opens as "Localix Code", and the
@@ -59,8 +65,6 @@
   it used to stop somewhere above, as a late scroll event read as the person scrolling up.
 - A new chat says "Starting the chat…", or why it did not start with a Retry, in its middle as
   every waiting place does, no longer in a corner over the composer.
-
-## 0.8.0
 
 - Usage shows Claude Code's and Codex's plan windows out of the box, kept across restarts
   (localixd 0.4.0).

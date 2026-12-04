@@ -10,6 +10,7 @@ import type {
   AccountView,
   AgentAction,
   AgentsView,
+  CommandWords,
   HarnessId,
   PrepState,
   PrepStep,
@@ -147,6 +148,19 @@ function begin(tx: Tx, id: HarnessId, action: AgentAction): boolean {
 export function onAgentAdd(tx: Tx, id: HarnessId, force: boolean): void {
   if (!begin(tx, id, 'add')) return
   call(tx, '_ai.localix/harnesses/add', { id, force }, { kind: 'agent', id, action: 'add' })
+}
+
+/** Adds an agent by the command that starts it; the daemon writes it into `harnesses.toml`. */
+export function onAgentDefine(tx: Tx, id: HarnessId, name: string, argv: CommandWords): void {
+  if (!begin(tx, id, 'add')) return
+  const words: [string, ...string[]] = [...argv]
+  const command = { name, argv: words }
+  call(
+    tx,
+    '_ai.localix/harnesses/add',
+    { id, force: false, command },
+    { kind: 'agent', id, action: 'add' },
+  )
 }
 
 export function onAgentRemove(tx: Tx, id: HarnessId): void {

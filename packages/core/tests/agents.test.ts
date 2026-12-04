@@ -117,6 +117,18 @@ describe('the agents panel', () => {
     ])
   })
 
+  test('an agent added by its command: the daemon is given its name and words', () => {
+    const driver = catalogued()
+    const mine = must(harnessId('localix-cli'))
+    driver.intent({ type: 'agent.define', id: mine, name: 'Localix CLI', argv: ['llx', 'acp'] })
+    expect(driver.last('_ai.localix/harnesses/add')?.params).toEqual({
+      id: 'localix-cli',
+      force: false,
+      command: { name: 'Localix CLI', argv: ['llx', 'acp'] },
+    })
+    expect(plain(driver.view.agents.busy)).toEqual({ id: 'localix-cli', action: 'add' })
+  })
+
   test('one change at a time: a second while one runs is not sent', () => {
     const driver = catalogued()
     driver.intent({ type: 'agent.add', id: OTHER, force: false })
@@ -233,5 +245,33 @@ describe('the accounts harnesses say they use', () => {
     ])
     driver.intent({ type: 'usage.refresh' })
     expect(asked()).toHaveLength(4)
+  })
+})
+
+describe('which harnesses remove takes', () => {
+  test('the daemon says so, an older one only of the registry', () => {
+    const driver = catalogued()
+    driver.intent({ type: 'agent.add', id: OTHER, force: false })
+    driver.answer('_ai.localix/harnesses/add', {
+      harnesses: [
+        { id: 'own-agent', name: 'Own', source: 'config', state: 'ready', removable: true },
+        { id: 'kept', name: 'Kept', source: 'config', state: 'ready' },
+        { id: 'found', name: 'Found', source: 'detected', state: 'ready' },
+        { id: 'claude-acp', name: 'Claude Code', source: 'installed', state: 'ready' },
+        { id: 'refused', name: 'Refused', source: 'installed', state: 'ready', removable: false },
+      ],
+      changed: [],
+      notes: [],
+    })
+    const removable = Object.fromEntries(
+      driver.view.connection.harnesses.map((harness) => [harness.id, harness.removable]),
+    )
+    expect(removable).toEqual({
+      'own-agent': true,
+      kept: false,
+      found: false,
+      'claude-acp': true,
+      refused: false,
+    })
   })
 })

@@ -56,8 +56,8 @@
   height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
   border: 1px solid var(--lx-composer-border);
-  border-radius: var(--lx-radius-3);
-  background: transparent;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-composer-bg);
   color: var(--lx-fg-faint);
   transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
 }

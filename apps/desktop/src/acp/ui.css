@@ -3241,8 +3241,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   height: var(--lx-control-lg);
   padding: 0 var(--lx-space-3);
   border: 1px solid var(--lx-composer-border);
-  border-radius: var(--lx-radius-3);
-  background: transparent;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-composer-bg);
   color: var(--lx-fg-faint);
   transition: border-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
@@ -6568,7 +6568,11 @@ button.lx-setting:hover {
   visibility: hidden;
 }
 
+/* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
+   in the middle of a wide tab; its header's back button and title stand on that column's left, as
+   they do on the panel's own edge when the tab is narrow. */
 .lx-history {
+  --lx-history-column: 40rem;
   position: absolute;
   inset: 0;
   z-index: 30;
@@ -6578,8 +6582,20 @@ button.lx-setting:hover {
   outline: none;
 }
 
+/* The title starts where the panel's rows start their words: after a mark and its gap. */
 .lx-history-title {
-  padding-left: var(--lx-space-1);
+  padding-left: var(--lx-space-0);
+}
+
+.lx-history > .lx-header {
+  padding-inline: max(
+    var(--lx-space-2),
+    calc((100% - var(--lx-history-column)) / 2 - var(--lx-gutter) + var(--lx-space-2))
+  );
+}
+
+.lx-history-list {
+  padding-inline: max(var(--lx-gutter), calc((100% - var(--lx-history-column)) / 2));
 }
 
 .lx-history-list .lx-sessions {
@@ -6978,49 +6994,71 @@ img.lx-file-icon {
   }
 }
 
-/* The agents panel (`home/agents-panel.tsx`): two lists of rows, each an agent's mark, its name
-   and what is said of it, and its actions at the end; the words of a section quiet above it. */
+/* The agents panel (`home/agents-panel.tsx`): the panel's column (`.lx-history`), whose
+   every part shares its two edges: the headings, the fields, each row's mark on the left and its
+   last button on the right. A section's heading sits close over what it heads and far from the
+   section before. A row's mark and buttons are centred on its first line, its name. */
 .lx-agents {
+  --lx-agents-line: 20px;
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-2);
 }
 
 .lx-agents-head {
-  margin: var(--lx-space-3) 0 0;
+  margin: var(--lx-space-7) 0 var(--lx-space-3);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-weight: 500;
+  line-height: 16px;
+}
+
+.lx-agents > .lx-agents-head:first-of-type {
+  margin-top: 0;
+}
+
+.lx-agents > .lx-agents-failed,
+.lx-agents > .lx-agents-said,
+.lx-agents > .lx-agents-steps {
+  margin: 0 0 var(--lx-space-4);
+}
+
+.lx-agents > .lx-search {
+  margin-bottom: var(--lx-space-3);
 }
 
 .lx-agents-list,
 .lx-agents-steps {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+.lx-agents-list {
+  gap: var(--lx-space-4);
+}
+
+.lx-agents-steps {
+  gap: var(--lx-space-1);
+}
+
 .lx-agents-row {
   display: flex;
   align-items: flex-start;
-  gap: var(--lx-space-2);
-  padding: var(--lx-space-2);
-  border-radius: var(--lx-radius-3);
+  gap: var(--lx-space-3);
+  line-height: var(--lx-agents-line);
 }
 
 .lx-agents-row > .lx-harness-icon {
   flex: none;
-  margin-top: 2px;
+  margin-top: calc((var(--lx-agents-line) - 16px) / 2);
 }
 
 .lx-agents-text {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
   min-width: 0;
 }
 
@@ -7031,28 +7069,89 @@ img.lx-file-icon {
   white-space: nowrap;
 }
 
-.lx-agents-version,
-.lx-agents-said {
+.lx-agents-version {
+  margin-left: var(--lx-space-1);
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
 }
 
-.lx-agents-said {
+.lx-agents-said,
+.lx-agents-about,
+.lx-agents-how {
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
+.lx-agents-said,
+.lx-agents-about {
+  color: var(--lx-fg-soft);
+}
+
+/* How a registry agent would be installed here: a detail, quieter than what it is. */
+.lx-agents-how {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+/* As tall as a button and centred on the name, so a word and a glyph sit on one line. */
 .lx-agents-actions {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--lx-space-1);
+  height: var(--lx-control-md);
+  margin-top: calc((var(--lx-agents-line) - var(--lx-control-md)) / 2);
 }
 
 .lx-agents-failed {
   margin: 0;
   color: var(--lx-error);
   font-size: var(--lx-text-sm);
+  line-height: 18px;
   overflow-wrap: anywhere;
+}
+
+/* An agent added by its command (`home/own-agent.tsx`): its name, the command and Add on one
+   line, from edge to edge as the search field below; the hint, or what keeps it from being
+   added, quiet under them. */
+.lx-agents-own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+}
+
+/* Too narrow for both fields on one line (a side bar), the name takes a line of its own and the
+   command keeps Add beside it. */
+.lx-agents-own-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lx-space-2);
+}
+
+.lx-agents-own-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.lx-agents-own-run {
+  display: flex;
+  flex: 100 1 18rem;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+.lx-agents-own-command {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-agents-own-run > .lx-button {
+  flex: none;
 }
 
 /* A new chat where no agent runs (`home/no-agent.tsx`): what is needed in one line, then the panel,

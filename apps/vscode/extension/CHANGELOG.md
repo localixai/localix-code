@@ -5,6 +5,12 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
+- Manage Agents adds an agent the ACP registry does not list, by its name and the command that
+  starts it (`llx acp`, a path in quotes with its arguments): the command is split as a shell
+  splits it, nothing of a shell run, and localixd keeps the agent in its `harnesses.toml`. One
+  added so is removed as one added from the registry is. Needs localixd 0.5.0.
 - One usage ring by Send in place of the ring and the plan chip: pointed at, it shows this chat
   (its context, last turn and totals, each a figure with a dim line under it, and Compact now);
   pressed, it opens the usage panel with every agent's plan. It draws no figure beside itself,
@@ -18,8 +24,6 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
   it used to stop somewhere above, as a late scroll event read as the person scrolling up.
 - A new chat says "Starting the chat…", or why it did not start with a Retry, in its middle as
   every waiting place does, no longer in a corner over the composer.
-
-## [0.5.0] - 2026-12-04
 
 - Usage shows Claude Code's and Codex's plan windows out of the box, kept across restarts
   (localixd 0.4.0, which a new install takes), and each agent's plan and account beside its name;

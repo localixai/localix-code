@@ -101,13 +101,22 @@ const id = (raw: string) => {
 describe('harness and folder rows', () => {
   test('ready harnesses first and pickable; the others show their state', () => {
     const harnesses: HarnessView[] = [
-      { id: id('codex'), name: 'Codex', state: 'missing', icon: null, source: null, signIn: [] },
+      {
+        id: id('codex'),
+        name: 'Codex',
+        state: 'missing',
+        icon: null,
+        source: null,
+        removable: false,
+        signIn: [],
+      },
       {
         id: id('claude'),
         name: 'Claude Code',
         state: 'ready',
         icon: '<svg/>',
         source: null,
+        removable: false,
         signIn: [],
       },
     ]

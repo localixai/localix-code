@@ -8,7 +8,7 @@ import type { HarnessSource, HarnessView, SignInKind, SignInMethod } from '@loca
 import { HARNESS_SOURCES, harnessId, SIGN_IN_KINDS } from '@localix-code/contracts'
 
 import type { Obj } from './wire.ts'
-import { child, list, str } from './wire.ts'
+import { bool, child, list, str } from './wire.ts'
 
 const SOURCES: readonly string[] = HARNESS_SOURCES
 const KINDS: readonly string[] = SIGN_IN_KINDS
@@ -16,6 +16,14 @@ const KINDS: readonly string[] = SIGN_IN_KINDS
 function sourceOf(entry: Obj): HarnessSource | null {
   const source = str(entry, 'source')
   return source !== null && SOURCES.includes(source) ? (source as HarnessSource) : null
+}
+
+/**
+ * Whether the daemon would take the harness away. A daemon before `removable` removed only what
+ * was added from the registry, so its word is read from where the harness came from.
+ */
+function removableOf(entry: Obj): boolean {
+  return bool(entry, 'removable') ?? sourceOf(entry) === 'installed'
 }
 
 /** A harness's ways to sign in; one without an id is left out, an unknown kind reads `other`. */
@@ -53,6 +61,7 @@ export function harnessViews(entries: readonly Obj[]): HarnessView[] {
         state: str(entry, 'state') ?? 'ready',
         icon: str(entry, 'icon'),
         source: sourceOf(entry),
+        removable: removableOf(entry),
         signIn: signInOf(entry),
       },
     ]

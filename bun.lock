@@ -47,7 +47,7 @@
       "name": "code",
       "version": "0.5.0",
       "devDependencies": {
-        "@localix-ai/localixd-sdk": "0.4.0",
+        "@localix-ai/localixd-sdk": "0.5.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
@@ -81,7 +81,7 @@
       "name": "@localix-code/core",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.4.0",
+        "@localix-ai/localixd-sdk": "0.5.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/patch": "workspace:*",
         "@localix-code/view": "workspace:*",
@@ -95,7 +95,7 @@
       "name": "@localix-code/runtime",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.4.0",
+        "@localix-ai/localixd-sdk": "0.5.0",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
       },
@@ -221,7 +221,7 @@
 
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
-    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.4.0", "", {}, "sha512-K5ZcUNOzWdTmryIiDVBYD1TLnjQyWoDnCE4tKQdtl55aOreg46+l5ackAHTlER9UJhDbThVEg0aAK8tJjF5ekQ=="],
+    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.5.0", "", {}, "sha512-IgWIubp4ToOhWkOzfdb+hb+TYH6ZKOKVw4ofncqPu4Dh82UNUCgCoeUaLnQKHfqZfbOFd9b3tK1jbz0dhWAb8g=="],
 
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 
@@ -1080,6 +1080,8 @@
     "@tailwindcss/oxide-wasm32-wasi/tslib": ["tslib@2.9.1", "", { "bundled": true }, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
     "@vscode/vsce/commander": ["commander@12.1.0", "", {}, "sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA=="],
+
+    "localix-code-ui/@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.4.0", "", {}, "sha512-K5ZcUNOzWdTmryIiDVBYD1TLnjQyWoDnCE4tKQdtl55aOreg46+l5ackAHTlER9UJhDbThVEg0aAK8tJjF5ekQ=="],
 
     "parse5/entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
   }

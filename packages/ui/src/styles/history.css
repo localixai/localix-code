@@ -138,7 +138,11 @@
   visibility: hidden;
 }
 
+/* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
+   in the middle of a wide tab; its header's back button and title stand on that column's left, as
+   they do on the panel's own edge when the tab is narrow. */
 .lx-history {
+  --lx-history-column: 40rem;
   position: absolute;
   inset: 0;
   z-index: 30;
@@ -148,8 +152,20 @@
   outline: none;
 }
 
+/* The title starts where the panel's rows start their words: after a mark and its gap. */
 .lx-history-title {
-  padding-left: var(--lx-space-1);
+  padding-left: var(--lx-space-0);
+}
+
+.lx-history > .lx-header {
+  padding-inline: max(
+    var(--lx-space-2),
+    calc((100% - var(--lx-history-column)) / 2 - var(--lx-gutter) + var(--lx-space-2))
+  );
+}
+
+.lx-history-list {
+  padding-inline: max(var(--lx-gutter), calc((100% - var(--lx-history-column)) / 2));
 }
 
 .lx-history-list .lx-sessions {

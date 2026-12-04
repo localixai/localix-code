@@ -59,6 +59,8 @@ export interface HarnessView {
   readonly icon: string | null
   /** Null when the daemon does not say. */
   readonly source: HarnessSource | null
+  /** Whether `harnesses/remove` takes it away: added from the registry or by its command. */
+  readonly removable: boolean
   /** Its ways to sign in, known once the daemon has started it; empty before. */
   readonly signIn: readonly SignInMethod[]
 }

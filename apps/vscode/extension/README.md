@@ -56,7 +56,8 @@ editor, the terminal and other clients share the same sessions.
   (**Localix: Open Chat in Editor**, or the button on a session).
 - Every session the daemon knows, from any agent and any folder, with its history.
 - **Manage Agents** (the `+` in the model picker): the agents on this machine and the ACP
-  registry's; add one, remove one added from the registry, or sign one in, without a terminal.
+  registry's; add one from the registry or any ACP agent by the command that starts it (Add by
+  command), remove one added either way, or sign one in, without a terminal.
 - Permission questions and agent questions answered in the composer's place, with the keyboard:
   Enter for the main answer, Escape to refuse, numbers for options. A set of questions goes one
   step at a time, with several answers where the agent allows them and an answer of your own.

@@ -35,6 +35,7 @@ import {
 import type { ViewOp } from './ops.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
+import { asCommand } from './own-agent.ts'
 import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
 
@@ -152,6 +153,15 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'usage.refresh': fields({ type: literal('usage.refresh') }),
   'agents.catalog': fields({ type: literal('agents.catalog') }),
   'agent.add': fields({ type: literal('agent.add'), id: harness, force: boolean }),
+  'agent.define': fields({
+    type: literal('agent.define'),
+    id: harness,
+    name: string,
+    argv: (input) => {
+      const words = array(string)(input)
+      return words === null ? null : asCommand(words)
+    },
+  }),
   'agent.remove': fields({ type: literal('agent.remove'), id: harness }),
   'agent.signin': fields({ type: literal('agent.signin'), id: harness, method: string }),
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),

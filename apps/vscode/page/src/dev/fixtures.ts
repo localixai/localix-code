@@ -40,6 +40,7 @@ const HARNESSES: readonly HarnessView[] = [
     state: 'ready',
     icon: ICON_A,
     source: 'installed',
+    removable: true,
     signIn: [{ id: 'claude-login', name: 'Sign in', description: null, kind: 'agent' }],
   },
   {
@@ -48,6 +49,7 @@ const HARNESSES: readonly HarnessView[] = [
     state: 'ready',
     icon: ICON_B,
     source: 'installed',
+    removable: true,
     signIn: [],
   },
   {
@@ -56,6 +58,7 @@ const HARNESSES: readonly HarnessView[] = [
     state: 'ready',
     icon: null,
     source: 'detected',
+    removable: false,
     signIn: [],
   },
   {
@@ -64,6 +67,7 @@ const HARNESSES: readonly HarnessView[] = [
     state: 'missing',
     icon: null,
     source: 'detected',
+    removable: false,
     signIn: [],
   },
 ]

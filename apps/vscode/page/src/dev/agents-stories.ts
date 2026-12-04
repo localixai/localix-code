@@ -1,6 +1,7 @@
 /**
  * The agents panel's scenes: open over the list with the registry's agents read, an agent being
- * installed with the daemon's step running, and a change that failed.
+ * installed with the daemon's step running, an agent added by its command, and a change that
+ * failed.
  */
 import type { AgentsView, RegistryAgentView } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
@@ -101,6 +102,26 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
         },
       ],
     }),
+  'agents-own-added': (now) => {
+    const story = agentsStory(now, {})
+    const connection = story.state.connection
+    const own = {
+      id: must(harnessId('llx')),
+      name: 'Localix CLI',
+      state: 'ready',
+      icon: null,
+      source: 'config',
+      removable: true,
+      signIn: [],
+    } as const
+    return {
+      ...story,
+      state: {
+        ...story.state,
+        connection: { ...connection, harnesses: [...connection.harnesses, own] },
+      },
+    }
+  },
   'agents-failed': (now) =>
     agentsStory(now, {
       failed: { id: must(harnessId('kimi')), message: 'kimi: its build could not be fetched' },
