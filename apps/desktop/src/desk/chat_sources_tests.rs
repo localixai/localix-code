@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use super::{Chips, sources};
+use super::{Chips, from_project, sources};
 use crate::git::Commit;
 
 #[test]
@@ -62,4 +62,14 @@ fn the_chips_say_the_branch_the_branches_and_the_lines_changed() {
         json!({"branch": null, "head": "0123abc", "ahead": 0, "behind": 0, "branches": ["main"],
             "added": null, "removed": null})
     );
+}
+
+#[test]
+fn a_turns_changes_name_their_files_from_the_project_and_one_outside_whole() {
+    let changes =
+        json!({"title": "t", "files": [{"path": "/w/shop/src/a.ts"}, {"path": "/elsewhere/b.ts"}]});
+    let shown = from_project(&changes, std::path::Path::new("/w/shop"));
+    assert_eq!(shown["files"][0]["path"], "src/a.ts");
+    assert_eq!(shown["files"][1]["path"], "/elsewhere/b.ts");
+    assert_eq!(shown["title"], "t");
 }

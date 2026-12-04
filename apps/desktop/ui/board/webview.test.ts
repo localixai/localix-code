@@ -109,3 +109,27 @@ test('inside a work session the board lists that session until its filter is tak
     await close()
   }
 })
+
+test('a waiting card runs with an agent in a terminal or in a chat of the person’s', async () => {
+  const { window, close } = open<{ B: (frame: Frame) => void }>()
+  const actions: string[] = []
+  window.ipc = { postMessage: (text) => actions.push(text) }
+  const card: Card = { id: 'c3', title: 'Add a promo code', column: 'todo', note: '', history: [] }
+  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card],
+    agents: [{ id: 'codex', name: 'Codex' }] }
+  try {
+    await board(window)
+    window.B(state)
+    await flush()
+    const run = find(window.document, '.card[data-id="c3"] .quick')
+    run.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+    const menu = sure(actions.findLast((text) => text.startsWith('m ')), 'the menu')
+    const labels = [...menu.matchAll(/"label":"([^"]+)"/g)].map((match) => match[1])
+    expect(labels).toEqual(['Codex', 'In a Chat'])
+    expect(menu).toContain('{"line":true}')
+    window.chosen(1)
+    expect(actions.at(-1)).toBe('k{"op":"run","card":"c3","agent":"chat"}')
+  } finally {
+    await close()
+  }
+})

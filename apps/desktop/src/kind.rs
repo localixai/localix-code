@@ -111,6 +111,9 @@ pub trait Tab: Send + Sync {
     fn git(&self, _words: &str) {}
     /// Text the person copied in its page, put on the system's pasteboard.
     fn copy(&self, _text: &str) {}
+    /// A turn's changes its page made patches of (`{title, files: [{path, patch, added,
+    /// removed}]}`), shown in a tab of its session (`Kind::shows_changes`).
+    fn compare(&self, _changes: &Value) {}
     /// The window's tools for the agent its sessions run, granted to this tab: where they are
     /// served and the token they take. None where the window gives agents no tools.
     fn agent_access(&self) -> Option<Access> {
@@ -142,6 +145,9 @@ pub enum Told<'a> {
     Icons(&'a str),
     /// The files and folders the person let go over its page, by their whole paths.
     Dropped(&'a [std::path::PathBuf]),
+    /// A first message to send in a new session of its own (a board's card run in a chat):
+    /// sent once, on its default agent, as soon as it can be.
+    Start(&'a str),
 }
 
 /// What the person gave for a question's fields, by each field's name.
@@ -252,6 +258,12 @@ pub trait Kind: Send + Sync {
         false
     }
 
+    /// Its tabs show a turn's changes a chat made patches of (`{title, files}`), with no Git
+    /// action: a chat's Open diff and Review all open one. At most one kind does.
+    fn shows_changes(&self) -> bool {
+        false
+    }
+
     /// What a document tab opened with `data` shows, when opening one with the same again shows
     /// the tab open rather than a new one (a comparison: its file's path). None: each opening is
     /// a new tab. The desk keeps it with the tab, and the tab opens again after a restart with
@@ -289,11 +301,21 @@ pub fn tooled() -> Vec<&'static About> {
         .collect()
 }
 
+/// The kinds a person opens a tab of by a command (the window's search, the empty window's
+/// list), in their order: every kind but a turn's changes, which only a chat opens.
+pub fn person_opens() -> Vec<&'static About> {
+    (all().into_iter())
+        .filter(|kind| !kind.shows_changes())
+        .map(|kind| kind.about())
+        .collect()
+}
+
 /// The kinds a person opens a tab of from the Create menu, in their order: not the companion
-/// (the chat has its own line there) and not a comparison (the side's Git view opens one).
+/// (the chat has its own line there), not a comparison (the side's Git view opens one) and not
+/// a turn's changes (a chat opens those).
 pub fn opened_from_create() -> Vec<&'static About> {
     (all().into_iter())
-        .filter(|kind| !kind.companion() && !kind.compares())
+        .filter(|kind| !kind.companion() && !kind.compares() && !kind.shows_changes())
         .map(|kind| kind.about())
         .collect()
 }
@@ -338,7 +360,7 @@ fn distinct(kinds: Vec<Arc<dyn Kind>>) -> Vec<Arc<dyn Kind>> {
 }
 
 mod sources;
-pub use sources::{Gathered, Shown, Source};
+pub use sources::{ChangeScope, Gathered, Shown, Source};
 
 /// The kinds as the running app holds them (listed once), and under test (each thread its own).
 #[cfg(not(test))]

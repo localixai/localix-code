@@ -125,7 +125,8 @@ function answer(method, params) {
     case 'session/new': {
       const fresh = { id: `demo-${++made}`, cwd: params.cwd, model: script.model, mode: script.mode, turns: 0 }
       sessions.set(fresh.id, fresh)
-      const window = (params.mcpServers ?? []).find((server) => server.type === 'http' && server.name === 'localix-code')
+      // The window's tools: the app's server, or the editor's in VS Code, which serves the same tool.
+      const window = (params.mcpServers ?? []).find((server) => server.type === 'http' && ['localix-code', 'vscode'].includes(server.name))
       if (window && process.argv[2]) setImmediate(() => askWindow(window).catch((why) => appendFileSync(process.argv[2], `failed: ${why}\n`)))
       return { sessionId: fresh.id, configOptions: options(fresh) }
     }
@@ -136,6 +137,9 @@ function answer(method, params) {
       return { configOptions: options(session) }
     case 'session/prompt': {
       if (!session) return null
+      // What it was asked, for the run to check (a card's first message among it).
+      const asked = (params.prompt ?? []).map((part) => part.text ?? '').join(' ')
+      if (process.argv[2]) appendFileSync(process.argv[2], `prompt: ${asked}\n`)
       const messageId = `${session.id}-${session.turns + 1}-u`
       setImmediate(() => turn(session, params.prompt).catch((why) => {
         update(session.id, { sessionUpdate: 'state_update', state: 'idle', stopReason: 'error',

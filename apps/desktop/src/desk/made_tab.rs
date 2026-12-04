@@ -4,6 +4,8 @@
 //! session's companion is told, what a source it attaches holds and what its chip leads to). The desk finds one by its key here, with its kind.
 
 use std::path::{Path, PathBuf};
+
+use serde_json::Value;
 use std::sync::{Arc, Mutex, Weak};
 
 use crate::browser::{Asked, Panel};
@@ -123,6 +125,12 @@ impl crate::kind::Tab for Held {
     fn copy(&self, text: &str) {
         if let Some(desk) = self.desk.upgrade() {
             desk.chat_copy(text);
+        }
+    }
+
+    fn compare(&self, changes: &Value) {
+        if let Some(desk) = self.desk.upgrade() {
+            desk.person_asked(&self.group, Asked::Changes(changes.clone()));
         }
     }
 }

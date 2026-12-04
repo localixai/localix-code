@@ -8,13 +8,14 @@
 //! so the chat offers no control that asks for it.
 import { iconTheme } from './icons'
 import type { ActiveEditor, CoreIntent, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
-import { sessionId, viewId } from '@localix-code/contracts'
+import { promptKey, sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
 import { createLoop, DaemonLink, effectHandlers, hostAbilities, intentHandlers, routeIntent, runEffect } from '@localix-code/runtime'
 import { windowServer, type Begun } from '../link'
 import { projectFiles } from './files'
+import { comparePorts } from './compare'
 import { linkFrames } from './frames'
 import { appIntents, appReaders } from './intents'
 import type { FoundFile } from './mentions'
@@ -125,6 +126,7 @@ export function createClient(deps: ClientDeps) {
     kept.session = session
     deps.send({ llx: 'keep', session })
   }
+  const compare = comparePorts(deps.send)
   const handlers = effectHandlers({
     feed,
     daemon: {
@@ -135,8 +137,12 @@ export function createClient(deps: ClientDeps) {
       stop: async () => {},
     },
     link,
-    post: (_view, message) => deps.post(message),
+    post: (_view, message) => {
+      deps.post(message)
+      queueMicrotask(startDue)
+    },
     ...projectFiles((method, params) => link.request(method, params), () => project),
+    ...compare,
     notify: (level, text) => deps.notify({ level, text }),
     status: () => {},
     persist: keep,
@@ -162,9 +168,19 @@ export function createClient(deps: ClientDeps) {
     toCore: (view: ViewId, intent: CoreIntent) => feed({ kind: 'intent', view, intent }) }
   const answers = appIntents(intentDeps)
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
+  // A first message the window gave this chat (a board's card run in it): sent once, as a new
+  // session, as soon as localixd has greeted the chat in its project.
+  let start: string | null = null
+  function startDue() {
+    if (start === null || !project || !loop.state()?.conn.greeted) return
+    const parts = [{ kind: 'text' as const, text: start }]
+    start = null
+    const key = promptKey(`start-${clock()}`)
+    if (key) routeIntent(intents, TAB, { type: 'session.new', harness: null, cwd: null, prompt: { key, parts } })
+  }
   loop.start(init(null, clock()))
   feedLoop = loop.feed
-  loop.feed({ kind: 'host', host: hostAbilities({ answers, readers: appReaders(intentDeps), ports: {} }) })
+  loop.feed({ kind: 'host', host: hostAbilities({ answers, readers: appReaders(intentDeps), ports: compare }) })
   for (const event of queued.splice(0)) loop.feed(event)
   return {
     link,
@@ -173,6 +189,12 @@ export function createClient(deps: ClientDeps) {
       if (frames.frame(name, data, from)) return true
       if (name === 'icons') {
         deps.post({ type: 'icons', theme: iconTheme(data) })
+        return true
+      }
+      if (name === 'start') {
+        const prompt = (data as { readonly prompt?: unknown } | null)?.prompt
+        start = typeof prompt === 'string' && prompt !== '' ? prompt : null
+        startDue()
         return true
       }
       if (name === 'dropped') {

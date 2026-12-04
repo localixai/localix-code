@@ -2,7 +2,8 @@
  * Plan usage, the usage panel's body: every harness whose plan localixd reads, its windows as
  * cards (one line of label and share per harness when the panel is narrow); then, each in one dim
  * line, those that have said no window yet (a harness tells its usage with its replies, so a
- * fresh localixd has none until the next one) and those that report none. Never blank.
+ * fresh localixd has none until the next one) and those that report none. Never blank: with no
+ * window to draw, those lines are the panel's one quiet line in its middle, as an empty place.
  */
 import type { AccountView, HarnessId, HarnessView, PlanUsage } from '@localix-code/contracts'
 
@@ -40,6 +41,13 @@ export function PlanUsageBlock(props: {
   const silent = silentText(
     props.limits.filter((usage) => !reports(usage) && !unsaid(usage)).map(name),
   )
+  if (shown.length === 0) {
+    return (
+      <p className="lx-quiet lx-panel-empty">
+        {[waiting, silent].filter(Boolean).join(' ') || 'No agent reports plan usage.'}
+      </p>
+    )
+  }
   return (
     <section className="lx-quota-usage" aria-label="Plan usage">
       {shown.map((usage) => (

@@ -23,6 +23,7 @@ pub mod browser;
 pub mod bundle;
 pub mod catalog;
 pub mod client;
+mod compare;
 pub mod desk;
 pub mod editor;
 pub(crate) mod fds;

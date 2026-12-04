@@ -1,10 +1,20 @@
 /**
  * Paths as the person reads them in the chat's rows: relative to the workspace folder, with the
  * folder's name in front only when the workspace has several; a path outside stays absolute.
+ * And back: a path an agent gives, read from the first folder.
  */
-import { basename, dirname } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import * as vscode from 'vscode'
+
+/** A path an agent gave: absolute as it is, else from the first workspace folder. */
+export function uriOf(path: string): vscode.Uri {
+  if (isAbsolute(path)) return vscode.Uri.file(path)
+  const folder = vscode.workspace.workspaceFolders?.[0]
+  return folder === undefined
+    ? vscode.Uri.file(path)
+    : vscode.Uri.file(join(folder.uri.fsPath, path))
+}
 
 export function relativePath(path: string): string {
   const several = (vscode.workspace.workspaceFolders?.length ?? 0) > 1

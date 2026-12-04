@@ -2,6 +2,7 @@
 //! place held to what a line and a column can be, and paths found from where they were asked.
 
 use super::*;
+use crate::kind::ChangeScope;
 
 #[test]
 fn only_an_object_with_its_own_llx_field_is_an_ask() {
@@ -60,29 +61,44 @@ fn a_path_is_found_from_the_base_asked_else_from_the_project() {
 }
 
 #[test]
-fn a_source_is_asked_for_by_its_name_and_a_commit_by_its_own() {
+fn a_source_is_asked_for_by_the_chips_own_reference() {
+    // The chip's reference as every host reads it (`ContextRef`): what the window does not
+    // read of it (the folder, the label) is left.
     assert_eq!(
-        read(r#"{"llx":"context","id":4,"source":"changes"}"#),
+        read(r#"{"llx":"context","id":4,"ref":{"kind":"changes","folder":"/p","scope":"staged"}}"#),
         Some(Ask::Context {
             id: 4.into(),
-            source: Ok(Source::Changes),
+            source: Ok(Source::Changes {
+                scope: ChangeScope::Staged
+            }),
         })
     );
     assert_eq!(
-        read(r#"{"llx":"context","id":5,"source":"commit","ref":"0123abc"}"#),
+        read(
+            r#"{"llx":"context","id":5,"ref":{"kind":"commit","folder":"/p","hash":"0123abc","label":"x"}}"#
+        ),
         Some(Ask::Context {
             id: 5.into(),
-            source: Ok(Source::Commit("0123abc".into())),
+            source: Ok(Source::Commit {
+                hash: "0123abc".into()
+            }),
         })
     );
-    // What the window does not know is still answered, with why.
-    let Some(Ask::Context {
-        source: Err(why), ..
-    }) = read(r#"{"llx":"context","id":6,"source":"commit"}"#)
-    else {
-        panic!("a commit with no name is an ask answered with an error");
-    };
-    assert!(why.contains("commit"), "{why}");
+    // What the window does not read is still answered, with why: a kind it has no reader for,
+    // a commit with no name.
+    for unread in [
+        r#"{"llx":"context","id":6,"ref":{"kind":"commit","folder":"/p","label":"x"}}"#,
+        r#"{"llx":"context","id":7,"ref":{"kind":"problems","path":null}}"#,
+        r#"{"llx":"context","id":8}"#,
+    ] {
+        let Some(Ask::Context {
+            source: Err(why), ..
+        }) = read(unread)
+        else {
+            panic!("{unread} is an ask answered with an error");
+        };
+        assert!(why.contains("reads no"), "{why}");
+    }
     assert_eq!(
         read(r#"{"llx":"show","what":"git"}"#),
         Some(Ask::Show(Shown::Git))
@@ -164,4 +180,25 @@ fn text_the_person_copies_is_an_ask_of_the_pasteboard() {
         read(r#"{"llx":"copy"}"#),
         Some(Ask::Other("copy with no text".into()))
     );
+}
+
+#[test]
+fn a_turns_changes_are_an_ask_to_compare_with_their_title_and_files() {
+    let asked = json!({"llx": "compare", "title": "2 files changed", "files": [
+        {"path": "/w/a.ts", "patch": "@@ -1 +1 @@\n-a\n+b", "added": 1, "removed": 1}
+    ]});
+    let Some(Ask::Compare(changes)) = read(&asked.to_string()) else {
+        panic!("not a comparison");
+    };
+    assert_eq!(changes["title"], "2 files changed");
+    assert_eq!(changes["files"][0]["path"], "/w/a.ts");
+    for wrong in [
+        json!({"llx": "compare", "files": []}),
+        json!({"llx": "compare", "title": "x"}),
+    ] {
+        assert!(
+            matches!(read(&wrong.to_string()), Some(Ask::Other(_))),
+            "{wrong}"
+        );
+    }
 }

@@ -60,6 +60,28 @@ describe('the client over the window’s pipe', () => {
     expect(sent.map((message) => message.method)).toContain('session/list')
   })
 
+  test('a first message the window gives (a card run in a chat) starts a session once localixd is up', async () => {
+    const { client, sent, answer } = tab()
+    client.frame('start', { prompt: 'Work card c3 of this project\'s board' })
+    client.frame('begun', { folder: '/w/shop' }, 1)
+    await settle()
+    expect(sent.some((message) => message.method === 'session/new')).toBe(false)
+    answer('initialize', hello([agent('claude-acp')]))
+    await settle()
+    const started = sent.filter((message) => message.method === 'session/new')
+    expect(started).toHaveLength(1)
+    expect(started[0]?.params?.['cwd']).toBe('/w/shop')
+    answer('session/new', { sessionId: 's-card' })
+    await settle()
+    const prompted = sent.find((message) => message.method === 'session/prompt')
+    expect(JSON.stringify(prompted?.params?.['prompt'])).toContain('Work card c3')
+    // Told again (the page linked again), it is not started twice.
+    client.frame('begun', { folder: '/w/shop' }, 2)
+    answer('initialize', hello([agent('claude-acp')]), 2)
+    await settle()
+    expect(sent.filter((message) => message.method === 'session/new')).toHaveLength(1)
+  })
+
   test('the chat the tab kept is opened again', async () => {
     const { client, sent, answer, shown } = tab()
     client.frame('begun', { folder: '/w/shop', kept: 's-kept' }, 1)

@@ -1,30 +1,43 @@
 //! What a session's companion (the chat) attaches of its session besides files, as sources:
-//! the project's uncommitted changes, the session's terminal, and a commit. A source is named
-//! as the person attaches it and gathered as the message goes, so what the agent reads is what
-//! is there then; the tab asks the desk for it ([`super::Tab::gather`]), and to bring the source
-//! in front where the person can see it ([`super::Tab::show`]).
+//! the project's changes, the session's terminal, and a commit. A source is the chip's own
+//! reference, as every host reads it (`ContextRef` in `packages/contracts/src/context.ts`), of
+//! the kinds the window reads; it is gathered as the message goes, so what the agent reads is
+//! what is there then; the tab asks the desk for it ([`super::Tab::gather`]), and to bring the
+//! source in front where the person can see it ([`super::Tab::show`]).
 
-/// A source the chat attaches.
-#[derive(Debug, Clone, PartialEq, Eq)]
+use serde::Deserialize;
+
+/// A source the chat attaches: a `ContextRef` of a kind the window reads, by its own fields
+/// (what the window does not read of it, its folder and its label, is left).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Source {
-    /// The project's uncommitted changes, as a diff and the untracked files' names.
-    Changes,
-    /// What the session's terminal shows and holds above it.
-    Terminal,
+    /// The project's changes: the work tree's against HEAD with the untracked files' names, or
+    /// the index's.
+    Changes { scope: ChangeScope },
+    /// What the session's terminal shows and holds above it (`terminal`: its name on the chip).
+    Terminal { terminal: String },
     /// One commit of the project, by its name (hex digits).
-    Commit(String),
+    Commit { hash: String },
+}
+
+/// Which changes a `changes` source holds, as `ContextRef`'s `ChangeScope` names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangeScope {
+    Working,
+    Staged,
 }
 
 impl Source {
-    /// The source a page names (`changes`, `terminal`, `commit` with its name in `reference`);
-    /// none for one the window does not know or a commit with no name.
-    pub fn named(name: &str, reference: Option<&str>) -> Option<Self> {
-        match (name, reference) {
-            ("changes", _) => Some(Self::Changes),
-            ("terminal", _) => Some(Self::Terminal),
-            ("commit", Some(sha)) if !sha.is_empty() => Some(Self::Commit(sha.to_string())),
-            _ => None,
-        }
+    /// The source a chip's reference is; why not, for a kind the window reads no text of or a
+    /// reference without what its kind needs.
+    pub fn of(reference: Option<&serde_json::Value>) -> Result<Self, String> {
+        let reference = reference.ok_or("the window reads no source without its reference")?;
+        Self::deserialize(reference).map_err(|why| {
+            let kind = reference["kind"].as_str().unwrap_or("?");
+            format!("the window reads no `{kind}` source so: {why}")
+        })
     }
 }
 

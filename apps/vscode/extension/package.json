@@ -676,7 +676,7 @@
         "localix.editorTools": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Let the agent use this window's tools through a local MCP server: problems, definitions, references, types and symbols from the language servers, and the tools other extensions offer. Sessions opened after a change get the new list."
+          "markdownDescription": "Let the agent use this window's tools through a local MCP server: the window itself (files opened in editors, terminals it starts and types into, the workspace's Git and problems), problems, definitions, references, types and symbols from the language servers, and the tools other extensions offer. Sessions opened after a change get the new list."
         },
         "localix.implicitContext": {
           "type": "boolean",

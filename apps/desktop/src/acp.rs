@@ -296,6 +296,7 @@ impl Kind for Agents {
                 let paths: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
                 page::told("dropped", &json!({ "paths": paths }).to_string())
             }
+            Told::Start(prompt) => page::told("start", &json!({ "prompt": prompt }).to_string()),
         };
         tab.paint(&frame);
     }

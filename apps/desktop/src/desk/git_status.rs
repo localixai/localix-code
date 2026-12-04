@@ -12,7 +12,7 @@ use super::Desk;
 /// A window's status bar following its project's Git: what it follows, held while it does.
 pub(super) struct Followed {
     project: ProjectId,
-    _repo: Repo,
+    repo: Repo,
     _listening: Listening,
 }
 
@@ -49,12 +49,22 @@ impl Desk {
         let listening = repo.listen(tell);
         let held = Followed {
             project,
-            _repo: repo,
+            repo,
             _listening: listening,
         };
         let before = followed.insert(window, held);
         drop(followed);
         drop(before);
+    }
+}
+
+impl Desk {
+    /// The repository a status bar follows for `project`, read and watched; none when no
+    /// window shows it.
+    pub(super) fn project_repo(&self, project: ProjectId) -> Option<Repo> {
+        (crate::lock(&self.gits.statuses).values())
+            .find(|held| held.project == project)
+            .map(|held| held.repo.clone())
     }
 }
 

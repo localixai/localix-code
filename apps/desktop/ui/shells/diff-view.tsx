@@ -5,13 +5,16 @@ import { words, type Mark } from './diff-words'
 import { Glyph, type GlyphName } from './git-glyphs'
 import { nth } from '../shared/nth'
 
-export type SectionId = 'staged' | 'changes' | 'untracked'
-const TITLES: Record<SectionId, string> = { staged: 'Staged', changes: 'Changes', untracked: 'Untracked' }
+// A section's id: Git's (staged, changes, untracked), or one of a turn's files, which is titled
+// by its path and offers no action.
+export type SectionId = string
+const TITLES: Readonly<Record<string, string>> = { staged: 'Staged', changes: 'Changes', untracked: 'Untracked' }
 // The icon buttons a block offers in its section: the action each posts, its name and glyph.
-const ACTS: Record<SectionId, [string, string, GlyphName][]> = {
+const ACTS: Readonly<Record<string, [string, string, GlyphName][]>> = {
   changes: [['stage', 'Stage Change', 'plus'], ['revert', 'Revert Change', 'discard']],
   staged: [['unstage', 'Unstage Change', 'minus']], untracked: [],
 }
+const actsOf = (section: SectionId) => ACTS[section] ?? []
 
 // A section read once: its lines and blocks, each line's partner across a block (the removed
 // line and the added line drawn beside it), and the words that differ between partners.
@@ -98,14 +101,14 @@ const Change = memo(function Change({ block, index, all, wide, picked, section }
   } else for (let at = block.from; at < block.to; at++) out.push(inline(nth(all.lines, at), at, all))
   return <div className="db" data-section={section} data-block={index} data-pick={picked ? '' : undefined}>
     {out}
-    {!!ACTS[section].length && <div className="db-acts">{ACTS[section].map(([action, name, glyph]) =>
+    {!!actsOf(section).length && <div className="db-acts">{actsOf(section).map(([action, name, glyph]) =>
       <button key={action} type="button" className="btn plain ico" data-hunk={action} title={name} aria-label={name}>
         <Glyph name={glyph} /></button>)}</div>}
   </div>
 })
 
-export const Section = memo(function Section({ id, all, open, wide, pick }: {
-  id: SectionId; all: Read; open: ReadonlySet<number>; wide: boolean; pick: number
+export const Section = memo(function Section({ id, title, all, open, wide, pick }: {
+  id: SectionId; title?: string | undefined; all: Read; open: ReadonlySet<number>; wide: boolean; pick: number
 }) {
   const out: React.ReactNode[] = []
   fold(all.lines, all.gaps, open).forEach((part, index) => {
@@ -130,8 +133,9 @@ export const Section = memo(function Section({ id, all, open, wide, pick }: {
       at = end
     }
   })
-  return <section className="dsec" data-id={id} aria-label={TITLES[id]}>
-    <h2 className="dsec-head">{TITLES[id]}</h2>
+  const heading = title ?? TITLES[id] ?? id
+  return <section className="dsec" data-id={id} aria-label={heading}>
+    <h2 className="dsec-head">{heading}</h2>
     {all.binary && !all.lines.length ? <p className="diff-empty">Binary file changed.</p> : out}
   </section>
 })

@@ -23,6 +23,7 @@ mod failure;
 mod filter;
 pub(crate) mod gather;
 mod hunk;
+mod line;
 mod log;
 pub(crate) mod nested;
 mod numstat;

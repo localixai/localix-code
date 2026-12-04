@@ -75,7 +75,7 @@ Public paths stay stable through re-exports; implementation modules stay private
 | Boundary | Modules |
 | --- | --- |
 | Board data and rules | `board/model.rs` is the serializable vocabulary; `board/cards.rs` allocates cards; `board.rs` owns worker transitions. Neither depends on the desk or the UI. |
-| Tool calls and events | `desk/call.rs` renders and masks answers; `tab.rs` validates tab keys and kind-specific fields; `actions.rs` dispatches (`close.rs` and `list.rs` are closing tabs and saying what is open); `steps.rs` checks a call's steps, runs them in order on the tab the step before used and stops at the first that fails or misses (`missed`); `heard.rs` adapts window events; `writes.rs` writes what they change on one writer thread, in order. |
+| Tool calls and events | `desk/call.rs` renders and masks answers; `tab.rs` validates tab keys and kind-specific fields; `actions.rs` dispatches (`close.rs` and `list.rs` are closing tabs and saying what is open, `snapshot.rs` the window's state a chat's agent reads first: project, work session, Git from `git/line.rs`, what waits for the person from the Event Center; `args/contract.rs` reads the `window` tool's contract every host shares, `packages/contracts/src/window-tool.json`, for its shared fields, actions and words); `steps.rs` checks a call's steps, runs them in order on the tab the step before used and stops at the first that fails or misses (`missed`); `heard.rs` adapts window events; `writes.rs` writes what they change on one writer thread, in order. |
 | Application flows | `desk/board_ops.rs` applies worker operations; `restore.rs` reopens ledger rows; `layout_moves.rs` mutates tab placement; `layout_drawn.rs` projects the kept layout into browser keys. |
 | Page reads and actions | `desk/web_read.rs` labels untrusted snapshots and slices UTF-16 text; `web_controls.rs` finds a control by its ref or its exact name and acts on it; `web_wait.rs` waits in the page for text; `web.rs` orchestrates a call. |
 | Native UI | `browser/host_commands.rs` is the event-loop protocol; `host_events.rs` handles native events; `host_dispatch.rs` carries out commands (a terminal view's, `host_dispatch_term.rs`, a link the person Command-clicked in one among them, opened where `term_links.rs` says: Settings › Terminal › Open links, or the person's answer to the window's dialog); `host_keys.rs`, `host_newtab.rs` and `host_panes.rs` (the Pane menu) adapt user actions. |
@@ -231,7 +231,9 @@ normal tests in CI.
   filters to it while the person leaves the filter on.
   `desk/board_told.rs` gathers what the person does into one note, told as a comment is. A card the
   person runs by an agent (`desk/board_run.rs`) is handed to its worker and the agent started as a
-  terminal of theirs, as "+" starts one.
+  terminal of theirs, as "+" starts one; run in a chat, a new chat of the session's companion kind
+  opens beside the board and sends the card's first message once its page has linked
+  (`desk/board_chat.rs`, `Told::Start`), its agent working the card as the worker it names.
 - **`terminal/`** is a session: a program on a PTY, its screen kept by the terminal core. What
   is typed is queued and written by a thread of its own, so a program that reads nothing never
   holds the window. Output is untrusted. The core gets all of it and answers a program's
@@ -281,6 +283,11 @@ normal tests in CI.
   belongs to (a diff tab's), and `census.rs` lists them with their branch and changes, kept
   true by a watch of the project while the view is in sight (`census_watch.rs`), and says which
   one the view shows; the desk opens that one's `Repo` (`desk/git_repos.rs`).
+- **`compare.rs`** is a turn's changes the chat showed (Open diff, Review all) as a document
+  kind, found by its role (`Kind::shows_changes`): the chat makes each file's patch from its
+  text before and after (`packages/patch` `createPatch`, the whole file as context) and asks
+  `compare`; the tab draws them on the diff page (`git_diff::page`), each file a section under
+  its path, with no Git action, and holds nothing past a restart.
 - **`git_diff.rs`, `git_diff/`** are a file's comparison as a document kind, one tab per path
   (`Kind::shows`), found by its role (`Kind::compares`) so the desk names no kind; it is told
   the comparison again on each snapshot of its project, and sends what the person does in it
@@ -417,9 +424,9 @@ normal tests in CI.
   context it can read (an optional intent left out is answered by nothing, a reader left out is
   a kind it cannot attach), and the host adds its own keys and drop hint (`HostView`, the view op
   `host`); the ui draws a button, a menu entry or a row only when `useCan` says the host does it
-  (`packages/ui/src/abilities.tsx`). The app has no diff view for the chat yet and answers few
-  optional intents, so its chat has no Open diff, Review all, Fix, editor, insert or favourites,
-  and no keys. The Git chips over the composer are the ui's (`dock/git-chips.tsx`), drawn from
+  (`packages/ui/src/abilities.tsx`). The app shows a change in its Changes tab (`compare.ts`,
+  its `diff` and `changes` ports) and answers few optional intents, so its chat has Open diff
+  and Review all but no Fix, editor, insert or favourites, and no keys. The Git chips over the composer are the ui's (`dock/git-chips.tsx`), drawn from
   `WorkspaceView.git`, which each host reads its own way (the app from its Git snapshot through
   the window's `sources` frame, with the branches its menu lists; the editor from its Git
   extension's API), and they ask the host's own picker (`branch.pick`: the window's menu over

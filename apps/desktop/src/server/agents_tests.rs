@@ -79,6 +79,15 @@ fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_listed_then_only_c
     assert_eq!(status, 200);
     assert!(said.contains("t1"), "{said}");
     let (_, state) = call(&access, "window", &json!({"action": "list"}));
+    // The window as it stands comes first: the project, the session, its Git, what waits.
+    assert!(state.starts_with("Window:\nproject: "), "{state}");
+    for line in [
+        "\nsession: none",
+        "\ngit: ",
+        "\nwaiting: nothing for the person",
+    ] {
+        assert!(state.contains(line), "{line} in {state}");
+    }
     // No chat tab is open here, so the terminal is the agent's elsewhere.
     assert!(state.contains("Yours elsewhere:\nt1 (terminal)"), "{state}");
     assert!(state.ends_with("Version 1."), "{state}");
@@ -91,7 +100,11 @@ fn a_chats_agent_opens_a_terminal_that_is_its_own_and_sees_it_listed_then_only_c
     let close = json!({"action": "close", "tab": "t1"});
     assert_eq!(call(&access, "window", &close).0, 200);
     let (_, closed) = call(&access, "window", &again);
-    assert_eq!(closed, "Since version 1, now 2:\nClosed: t1");
+    assert_eq!(
+        closed,
+        "Since version 1, now 2:\nNo tabs are open for you yet: `open` puts one beside this \
+         chat.\nClosed: t1"
+    );
 }
 
 #[test]
@@ -257,3 +270,6 @@ fn with_agent_access_off_a_chat_gets_no_tools_and_one_that_has_them_is_refused_u
     let (_, listed) = call(&access, "window", &json!({"action": "list"}));
     assert!(!listed.contains("Agent access off"), "{listed}");
 }
+
+#[path = "agents_bench_tests.rs"]
+mod bench;

@@ -326,6 +326,12 @@ pub enum Asked {
         /// Its name on the board: who it is in its terminal.
         who: String,
     },
+    /// A turn's changes a chat showed (`{title, files}`, each file's path whole), in a tab of
+    /// the session in sight (`Kind::shows_changes`).
+    Changes(serde_json::Value),
+    /// A card of the board run in a chat of theirs: a new chat of the project, beside the board
+    /// in its work session, whose first message (`prompt`) says the card is its worker's.
+    Chat { prompt: String },
     /// A coding agent's session continued in a terminal of theirs, in the folder of the project
     /// it works in: the command line that continues it and the terminal's title. `waits` is
     /// whose wait in the Event Center it answers once the terminal opened.

@@ -1,14 +1,18 @@
 /**
- * The patch's properties (S11): for any two texts, the diff between them parses, applies forward
- * to the old text giving the new one, and in reverse to the new text giving the old one; with
- * CRLF line ends too, and after lines were added above every hunk (the offset search).
+ * The patch's properties (S11): for any two texts, the diff `createPatch` makes between them
+ * parses, applies forward to the old text giving the new one, and in reverse to the new text
+ * giving the old one; with CRLF line ends too, and after lines were added above every hunk (the
+ * offset search).
  */
 import { describe, expect, test } from 'bun:test'
 import * as fc from 'fast-check'
 
 import { applyForward, applyReverse } from '../src/apply.ts'
 import { parsePatch } from '../src/parse.ts'
-import { lineDiff } from './support/line-diff.ts'
+import { createPatch } from '../src/create.ts'
+
+const lineDiff = (path: string, before: string, after: string) =>
+  createPatch(path, before, after).patch
 
 const text = fc
   .record({

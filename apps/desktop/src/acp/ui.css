@@ -6585,8 +6585,9 @@ button.lx-setting:hover {
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
-   in the middle of a wide tab; its header's back button and title stand on that column's left, as
-   they do on the panel's own edge when the tab is narrow. */
+   in the middle of a wide tab, as the chat's own messages do; its header, the back button and the
+   title, stands on the tab's left edge as the chat's header does, in one bar with the corner's
+   buttons on the right. */
 .lx-history {
   --lx-history-column: 40rem;
   position: absolute;
@@ -6601,13 +6602,6 @@ button.lx-setting:hover {
 /* The title starts where the panel's rows start their words: after a mark and its gap. */
 .lx-history-title {
   padding-left: var(--lx-space-0);
-}
-
-.lx-history > .lx-header {
-  padding-inline: max(
-    var(--lx-space-2),
-    calc((100% - var(--lx-history-column)) / 2 - var(--lx-gutter) + var(--lx-space-2))
-  );
 }
 
 .lx-history-list {

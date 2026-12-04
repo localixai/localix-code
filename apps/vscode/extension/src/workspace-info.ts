@@ -5,6 +5,7 @@
 import { sep } from 'node:path'
 
 import type { GitView, SettingsView, WorkspaceView } from '@localix-code/contracts'
+import { gitViewOf } from '@localix-code/contracts'
 
 import { stringList } from './settings/model-lists.ts'
 
@@ -42,19 +43,10 @@ export interface HeadLike {
 
 /** The chips' Git of a repository's HEAD; null where there is no repository. The editor's Git
  *  does not count the lines its changes add and take away, so those are left unsaid. */
-const count = (value: number | undefined): number =>
-  value !== undefined && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
-
 export function readGit(head: HeadLike | undefined | null): GitView | null {
   if (head === undefined || head === null) return null
-  return {
-    branch: head.name !== undefined && head.name !== '' ? head.name : null,
-    head: (head.commit ?? '').slice(0, 7),
-    ahead: count(head.ahead),
-    behind: count(head.behind),
-    added: null,
-    removed: null,
-  }
+  const { name: branch, ahead, behind } = head
+  return gitViewOf({ branch, head: (head.commit ?? '').slice(0, 7), ahead, behind })
 }
 
 /** The local folders only: the daemon runs agents on this machine's files. */

@@ -121,6 +121,11 @@ export class WorkspaceWatch implements vscode.Disposable {
     this.publish()
   }
 
+  /** The workspace as it is now. */
+  current(): WorkspaceView {
+    return readWorkspace(vscode.workspace.workspaceFolders, this.counts)
+  }
+
   /** Sends the workspace when anything in it changed since the last one sent. */
   publish(): void {
     const workspace = readWorkspace(vscode.workspace.workspaceFolders, this.counts)

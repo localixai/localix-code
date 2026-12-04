@@ -69,6 +69,11 @@ impl Desk {
         (self.made.kinds.iter().find(|kind| kind.compares())).map(|kind| kind.about())
     }
 
+    /// What the kind whose tabs show a turn's changes says of itself (`Kind::shows_changes`).
+    pub(super) fn changes_kind(&self) -> Option<&'static About> {
+        (self.made.kinds.iter().find(|kind| kind.shows_changes())).map(|kind| kind.about())
+    }
+
     /// Whether a pane of `kind` is a document, as the desk's kinds say (`beside::document`).
     pub(super) fn document(&self, kind: crate::ledger::Kind) -> bool {
         super::beside::document(&self.made.kinds, kind)

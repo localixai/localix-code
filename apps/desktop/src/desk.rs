@@ -12,6 +12,7 @@ mod agents;
 mod args;
 mod beside;
 mod board;
+mod board_chat;
 mod board_file;
 mod board_ops;
 mod board_run;

@@ -150,6 +150,28 @@ press_named() {
   [ -n "$ref" ] && agent-desktop click "$ref" >/dev/null 2>&1
 }
 
+# The control named `$1` clicked by the pointer at its middle, as a person clicks it: for what a
+# press of assistive tools does not reach. With `move` as `$2`, the pointer only comes to it.
+point_click() {
+  command -v agent-desktop >/dev/null || return 1
+  local ref box
+  ref=$(agent-desktop find --app "Localix Code" --name "$1" --state offscreen=false 2>/dev/null |
+    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
+  [ -n "$ref" ] || return 1
+  box=$(agent-desktop get "$ref" --property bounds 2>/dev/null | grep -o '"value":{[^}]*}')
+  local x y w h
+  x=$(grep -oE '"x":[0-9.]+' <<<"$box" | cut -d: -f2)
+  y=$(grep -oE '"y":[0-9.]+' <<<"$box" | cut -d: -f2)
+  w=$(grep -oE '"width":[0-9.]+' <<<"$box" | cut -d: -f2)
+  h=$(grep -oE '"height":[0-9.]+' <<<"$box" | cut -d: -f2)
+  [ -n "$x" ] && [ -n "$y" ] && [ -n "$w" ] && [ -n "$h" ] || return 1
+  local kinds='$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp'
+  [ "${2:-}" != move ] || kinds='$.kCGEventMouseMoved'
+  osascript -l JavaScript -e "ObjC.import('CoreGraphics'); const at = {x: $x + $w / 2, y: $y + $h / 2};
+    for (const kind of [$kinds])
+      \$.CGEventPost(\$.kCGHIDEventTap, \$.CGEventCreateMouseEvent(null, kind, at, 0))" >/dev/null
+}
+
 # AppleScript lines told to the app under test, as System Events knows it: by its process, since
 # the person's app has the same name.
 tell_app() {
@@ -479,12 +501,57 @@ scenes() {
   done
   sleep 1
   shot chat
+  # The agents a chat runs, and an agent of your own added by its command: Manage Agents in the
+  # model picker.
+  press_named "Sonnet" || true
+  sleep 1
+  local manage
+  manage=$(agent-desktop find --app "Localix Code" --surface menu --name "Manage Agents" 2>/dev/null |
+    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+  if [ -n "$manage" ]; then agent-desktop click "$manage" >/dev/null 2>&1; else press_named "Manage Agents" || true; fi
+  sleep 1
+  has "Manage Agents offers an agent of your own by its command" "$(offered)" "Add by command"
+  shot agents
+  press_named "Close agents" || true
+  # A turn's tools open in place under their line, by the pointer as a person opens them.
+  point_click "Edited 2 files" || true
+  sleep 1
+  has "a turn's tools open in place" \
+    "$(agent-desktop find --app "Localix Code" --name "Edited 2 files" --state offscreen=false 2>/dev/null || true)" '"expanded"'
+  shot tools
+  point_click "Edited 2 files" || true
+  # The usage ring: clicked, the usage of the agents.
+  point_click "context used" || point_click "Usage" || true
+  sleep 1
+  has "the usage ring opens the usage" "$(offered)" "Close usage"
+  shot usage
+  press_named "Close usage" || true
+  # Pointed at, the ring shows its card of the session's usage.
+  sleep 1
+  point_click "context used" move || point_click "Usage" move || true
+  sleep 1
+  has "pointing at the usage ring shows its card" \
+    "$(agent-desktop find --app "Localix Code" --role dialog --name "Usage" 2>/dev/null || true)" '"Usage"'
+  tell_app -e "set frontmost to true" >/dev/null 2>&1 || true
+  screencapture -x -R "$x,$y,$width,$height" "$out/usage-card-$theme.png" 2>/dev/null || true
   if command -v agent-desktop >/dev/null; then
     # One count of the files uncommitted, as the picture shows them: the chip's and the status
     # bar's.
     local said
     said=$(offered)
     one_count "the chip and the status bar count the same files" "$said"
+    # The turn's changes in a tab of the window: Review all opens one Changes tab, each file
+    # under its path; the chat stays beside it.
+    press_named "Review all" button || true
+    sleep 1
+    said=$(call '{"action":"list"}')
+    has "Review all opens the turn's changes in a tab" "$said" "(changes)"
+    has "the changes tab shows each file under its path" "$(offered)" "src/cart.test.ts"
+    shot changes
+    for tab in $(call '{"action":"list"}' | sed -n 's/^\(d[0-9][0-9]*\) (changes).*/\1/p'); do
+      call "{\"action\":\"close\",\"tab\":\"$tab\"}" >/dev/null
+    done
+    sleep 1
     # Undo in the turn's changes puts the first file the agent changed back, through localixd,
     # and leaves the other as the agent wrote it.
     press_named Undo button || true
@@ -509,6 +576,48 @@ scenes() {
     press_named "${chip:-no changes chip}" button || true
     sleep 1
     has "the changes chip shows the side's Git" "$(offered)" "Commit message"
+    # A card of the board run in a chat: In a Chat in its Run menu opens a new chat beside the
+    # board, whose first message gives the card to the chat's agent as its worker.
+    local board chats
+    board=$(call '{"action":"open","kind":"board"}' | grep -oE '(^|[^a-z])b[0-9]+' | grep -oE 'b[0-9]+' | head -1 || true)
+    call "{\"action\":\"interact\",\"tab\":\"${board:-b1}\",\"op\":\"move\",\"card\":\"c4\",\"to\":\"todo\"}" >/dev/null
+    sleep 1
+    # Opened in a work session, the board shows that session's cards alone: all of them, as a
+    # person turns its filter off with the pointer (a switch in a page takes no press from
+    # assistive tools). Then In a Chat from the card's menu, Run With.
+    # The page's controls reach assistive tools a moment after it shows.
+    local switch
+    for _ in $(seq 10); do
+      switch=$(agent-desktop find --app "Localix Code" --name "This Session Only" 2>/dev/null || true)
+      if grep -q '"total_matches":0' <<<"$switch"; then sleep 1; continue; fi
+      grep -q '"checked"' <<<"$switch" || break
+      point_click "This Session Only" || true
+      sleep 1
+    done
+    chats=$(call '{"action":"list"}' | grep -c '(chat)' || true)
+    local card item
+    card=$(agent-desktop find --app "Localix Code" --name "c4: " 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+    [ -z "$card" ] || agent-desktop right-click "$card" >/dev/null 2>&1 || true
+    sleep 1
+    item=$(agent-desktop find --app "Localix Code" --surface menu --name "In a Chat" 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+    [ -z "$item" ] || agent-desktop click "$item" >/dev/null 2>&1
+    for _ in $(seq 20); do grep -q 'chat-c4' "$demo/.localix/board.json" 2>/dev/null && break; sleep 0.5; done
+    has "a card run in a chat is its chat's worker's" "$(cat "$demo/.localix/board.json" 2>&1)" '"chat-c4"'
+    has "a card run in a chat opens a chat of its own" \
+      "$(call '{"action":"list"}' | grep -c '(chat)' || true)" "$((chats + 1))"
+    # The chat's agent was given the card as its first message.
+    for _ in $(seq 20); do grep -q 'prompt: Work card c4' "$work/localixd/window.log" 2>/dev/null && break; sleep 0.5; done
+    has "the new chat sends the card's first message" \
+      "$(grep 'prompt: ' "$work/localixd/window.log" 2>&1 || true)" "prompt: Work card c4"
+    shot board-chat
+    # Create (+) offers the board among what it opens.
+    press_named "Create" || true
+    sleep 1
+    has "Create offers the board" \
+      "$(agent-desktop find --app "Localix Code" --surface menu --name "Board" 2>/dev/null || true)" '"Board'
+    agent-desktop press escape >/dev/null 2>&1 || true
   fi
 }
 

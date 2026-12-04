@@ -34,6 +34,8 @@ pub struct Echo {
     pub companion: bool,
     /// It is the person's alone, as the Store is: no tool acts in it.
     pub personal: bool,
+    /// Its tabs show a turn's changes, opened only from a chat.
+    pub changes: bool,
     /// Woken as it is told something (`told`).
     pub more: Condvar,
 }
@@ -59,6 +61,15 @@ impl Echo {
         Arc::new(Self {
             about: Some(about),
             companion: true,
+            ..Self::default()
+        })
+    }
+
+    /// An echo that says `about` of itself and whose tabs show a turn's changes.
+    pub fn changes(about: &'static About) -> Arc<dyn Kind> {
+        Arc::new(Self {
+            about: Some(about),
+            changes: true,
             ..Self::default()
         })
     }
@@ -136,6 +147,10 @@ impl Kind for Echo {
         self.companion
     }
 
+    fn shows_changes(&self) -> bool {
+        self.changes
+    }
+
     fn tooled(&self) -> bool {
         !self.personal
     }
@@ -146,6 +161,7 @@ impl Kind for Echo {
             Told::Sources(sources) => format!("told sources {sources}"),
             Told::Icons(_) => "told icons".into(),
             Told::Dropped(paths) => format!("told dropped {paths:?}"),
+            Told::Start(prompt) => format!("told start {prompt}"),
         };
         crate::lock(&self.heard).push(heard);
         self.more.notify_all();

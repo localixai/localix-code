@@ -1,0 +1,50 @@
+{
+  "name": "window",
+  "title": "Localix Code Window",
+  "actions": ["open", "interact", "screenshot", "close", "show", "list", "steps", "guide"],
+  "kinds": ["browser", "terminal", "board", "file"],
+  "listing": {
+    "window": "Window:",
+    "nothing_open": "No tabs are open for you yet: `open` puts one beside this chat."
+  },
+  "fields": {
+    "action": {
+      "type": "string",
+      "description": "What to do: `list` first, then `open`, `interact`, `screenshot`, `close`; the actions this window offers are the ones listed."
+    },
+    "kind": { "type": "string", "description": "open: the kind of tab." },
+    "tab": {
+      "type": "string",
+      "description": "A tab's id, as `open` or `list` gave it: `w1`, `t2`."
+    },
+    "since": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "list: the version the last listing ended with: only what changed since it is said."
+    },
+    "path": {
+      "type": "string",
+      "description": "file: a text file of the project (UTF-8, up to 2 MB) to open in an editor, relative to the caller's directory; a file has one tab, shown when opened again."
+    },
+    "line": { "type": "integer", "description": "file, open: the line to show the person." },
+    "command": { "type": "string", "description": "terminal: the program to start." },
+    "workdir": {
+      "type": "string",
+      "description": "terminal: where to start it, relative to the caller's directory."
+    },
+    "input": {
+      "type": "string",
+      "description": "terminal: text to type; a line break is Enter. At most 4096 bytes."
+    },
+    "wait_for": {
+      "type": "string",
+      "description": "Return as soon as the tab shows this text: a page's text, or a control's name or value as the outline gives it."
+    },
+    "yield_ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 30000,
+      "description": "The longest the call waits, in ms (a page waits at most 15000)."
+    }
+  }
+}

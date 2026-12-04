@@ -4,6 +4,7 @@
 //! current one checked, then New Branch… (asked in the window's dialog), done as the side's Git
 //! view does them.
 import type { GitView } from '@localix-code/contracts'
+import { gitViewOf } from '@localix-code/contracts'
 
 /** The chips' Git and the branches the app's menu lists. */
 export interface AppGit {
@@ -21,22 +22,12 @@ export type GitOp = { readonly op: 'checkout'; readonly branch: string } | { rea
 
 type Told = Readonly<Record<string, unknown>>
 
-const count = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null
-
 /** What the window told of the project's Git; null where the folder is no repository. */
 export function readGit(given: unknown): AppGit | null {
   if (!given || typeof given !== 'object' || Array.isArray(given)) return null
   const git = given as Told
   return {
-    view: {
-      branch: typeof git.branch === 'string' && git.branch ? git.branch : null,
-      head: typeof git.head === 'string' ? git.head : '',
-      ahead: count(git.ahead) ?? 0,
-      behind: count(git.behind) ?? 0,
-      added: count(git.added),
-      removed: count(git.removed),
-    },
+    view: gitViewOf(git),
     branches: Array.isArray(git.branches)
       ? git.branches.filter((name): name is string => typeof name === 'string' && name !== '')
       : [],

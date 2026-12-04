@@ -1,6 +1,7 @@
 //! What is open: an owner's tabs, a line each, with what the window says of each and where it
-//! lies; for a chat's agent, the session its chat is in and the tabs it opened, under a version
-//! (`list`); and the window and every owner's tabs (`app/status`).
+//! lies; for a chat's agent, the window as it stands (`snapshot.rs`), then the session its chat
+//! is in and the tabs it opened, under a version (`list`); and the window and every owner's tabs
+//! (`app/status`).
 
 use std::fmt::Write as _;
 
@@ -8,9 +9,12 @@ use super::actions::{Kind, parse};
 use super::listed::Entry;
 use super::{Call, Desk};
 
+#[path = "snapshot.rs"]
+mod snapshot;
+
 impl Desk {
     /// What is open, as `call`'s caller reads it. The person's API reads the owner's tabs, a
-    /// line each. A chat's agent reads the panes of its chat's session (the chat marked
+    /// line each. A chat's agent reads the window's state, then the panes of its chat's session (the chat marked
     /// `this chat`, its own `yours`), then its tabs elsewhere, under a version: given that
     /// version back as `since`, it reads only what changed (`listed.rs`).
     pub(super) fn list(&self, call: &Call, since: Option<u64>) -> String {
@@ -26,10 +30,17 @@ impl Desk {
                 false => lines.join("\n"),
             };
         };
-        let entries = self.entries(call.owner, from, &window);
-        let empty = "Nothing is open for you yet: `open` puts a page, a terminal or a file \
-                     beside this chat.";
-        crate::lock(&self.listings).answer(from, entries, since, empty)
+        let mut entries = self.window_entries(call, from);
+        let tabs = self.entries(call.owner, from, &window);
+        if tabs.is_empty() {
+            entries.push(Entry {
+                section: "",
+                key: String::new(),
+                line: super::args::listing("nothing_open").into(),
+            });
+        }
+        entries.extend(tabs);
+        crate::lock(&self.listings).answer(from, entries, since, "")
     }
 
     /// The panes of the session `from` is in, marked, then `owner`'s tabs elsewhere.

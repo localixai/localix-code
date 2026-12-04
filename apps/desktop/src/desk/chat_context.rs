@@ -22,9 +22,13 @@ use crate::git::{Listening, Repo};
 use crate::kind::Told;
 use crate::projects;
 
-/// The chats told of their sessions, by their tab's key.
+/// The chats told of their sessions, by their tab's key; and the first message each new one
+/// waits to send (`board_chat.rs`), by its key.
 #[derive(Default)]
-pub(super) struct Chats(Mutex<HashMap<String, Followed>>);
+pub(super) struct Chats(
+    Mutex<HashMap<String, Followed>>,
+    pub(super) Mutex<HashMap<String, String>>,
+);
 
 /// A chat as it was last told.
 struct Followed {
@@ -71,6 +75,7 @@ impl Desk {
             drop(before);
         }
         self.tell_sources(key);
+        self.chat_start(key);
     }
 
     /// Chat `key` told the sources it can attach, where they are not what it was last told:
@@ -141,6 +146,7 @@ impl Desk {
     pub(super) fn forget_chat(&self, key: &str) {
         self.agent_gone(key);
         crate::lock(&self.listings).forget(key);
+        crate::lock(&self.chats.1).remove(key);
         let gone = crate::lock(&self.chats.0).remove(key);
         // Let go of past the lock: the last holder of a project's Git ends its worker.
         drop(gone);

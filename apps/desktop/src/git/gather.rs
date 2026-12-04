@@ -1,5 +1,6 @@
 //! What a chat attaches of a project's Git, read as its message goes: the uncommitted changes
-//! (the work tree against HEAD, and the untracked files by name) and one commit (its header,
+//! (the work tree against HEAD, and the untracked files by name; or what is staged, the index
+//! against HEAD) and one commit (its header,
 //! what it touched and its patch). Each at most [`MOST`] bytes, cut at a line with a note at
 //! its end. Git runs on the caller's thread, which is never the window's.
 
@@ -14,8 +15,9 @@ pub(crate) const MOST: usize = 200 * 1024;
 /// The tree with nothing in it: what a repository with no commit yet is compared with.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-/// The project's uncommitted changes as one text, and whether it was cut.
-pub(crate) fn changes(root: &Path) -> Result<(String, bool), String> {
+/// The project's uncommitted changes as one text (`staged`: only what is staged), and whether
+/// it was cut.
+pub(crate) fn changes(root: &Path, staged: bool) -> Result<(String, bool), String> {
     let git = found(root)?;
     let head = git.read(&["rev-parse", "--verify", "--quiet", "HEAD"]);
     let base = if head.is_ok_and(|ran| ran.ok) {
@@ -23,10 +25,18 @@ pub(crate) fn changes(root: &Path) -> Result<(String, bool), String> {
     } else {
         EMPTY_TREE
     };
-    let diff = said(
-        &git,
-        &["diff", "--no-color", "--no-ext-diff", base, "--", "."],
-    )?;
+    // The work tree against `base`, or (`--cached`) the index against it.
+    let against: &[&str] = if staged { &["--cached", base] } else { &[base] };
+    let args = [
+        &["diff", "--no-color", "--no-ext-diff"],
+        against,
+        &["--", "."],
+    ]
+    .concat();
+    let diff = said(&git, &args)?;
+    if staged {
+        return Ok(cut(changes_text(&diff, &[]), MOST));
+    }
     let untracked = said(
         &git,
         &[

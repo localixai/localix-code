@@ -51,7 +51,8 @@ impl Desk {
                 }
                 action
             });
-            // A card run by an agent: the board takes it as its worker's, then its terminal starts.
+            // A card run by an agent: the board takes it as its worker's, then its terminal or its
+            // chat starts.
             let prepared = action.and_then(|action| {
                 super::board_run::prepared(action, crate::browser::agent_started_on)
             });
@@ -86,10 +87,17 @@ impl Desk {
             kept.panel.clone().map(|panel| (panel, frame, refused))
         };
         if let (Some(run), Some(desk)) = (started, self.me.upgrade()) {
-            let asked = Asked::Worker {
-                command: run.command,
-                title: run.title,
-                who: run.who,
+            let asked = match run {
+                super::board_run::Started::Terminal {
+                    command,
+                    title,
+                    who,
+                } => Asked::Worker {
+                    command,
+                    title,
+                    who,
+                },
+                super::board_run::Started::Chat { prompt, .. } => Asked::Chat { prompt },
             };
             desk.person_asked(&crate::projects::key(project), asked);
         }

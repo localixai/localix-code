@@ -19,6 +19,9 @@ interface ShellEvents {
 export class TerminalCapture {
   private readonly ring = new TerminalRing()
   private readonly running = new WeakMap<vscode.TerminalShellExecution, Execution>()
+  private readonly heard = new vscode.EventEmitter<string>()
+  /** A terminal's output grew, or its command ended: the terminal's name. */
+  readonly onOutput = this.heard.event
 
   constructor(private readonly log: Log) {}
 
@@ -36,8 +39,10 @@ export class TerminalCapture {
       end((event) => {
         const execution = this.running.get(event.execution)
         if (execution !== undefined) this.ring.end(execution, event.exitCode ?? null)
+        this.heard.fire(event.terminal.name)
       }),
       vscode.window.onDidCloseTerminal((terminal) => this.ring.forget(terminal.name)),
+      new vscode.Disposable(() => this.heard.dispose()),
     ]
   }
 
@@ -45,6 +50,12 @@ export class TerminalCapture {
   lastText(name: string): string | null {
     const execution = this.ring.last(name)
     return execution === null ? null : executionText(execution)
+  }
+
+  /** Whether this editor tells terminals' output at all. */
+  get captures(): boolean {
+    const events: ShellEvents = vscode.window
+    return events.onDidStartTerminalShellExecution !== undefined
   }
 
   /** The named terminal's last command line, for the `@` list. */
@@ -68,6 +79,9 @@ export class TerminalCapture {
     execution: Execution,
     stream: AsyncIterable<string>,
   ): Promise<void> {
-    for await (const chunk of stream) this.ring.append(name, execution, chunk)
+    for await (const chunk of stream) {
+      this.ring.append(name, execution, chunk)
+      this.heard.fire(name)
+    }
   }
 }

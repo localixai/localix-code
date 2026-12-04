@@ -14,6 +14,8 @@ A card waiting in Backlog or Todo can be run by one of your agents: ▶ on a Tod
 
 A session in that terminal is that worker: it acts on the board under its name, and what you say of its card is told to it alone while its terminal runs.
 
+**In a Chat**, at the foot of the same menu, runs the card in a new chat beside the board instead: its first message gives the card to the chat's agent as worker `chat-c3`, and the agent works the card through [the window tool](window-tool.md#the-board), as any worker does. The chat starts on the agent a new chat would.
+
 ## Where it is kept
 
 The board is kept in the app's database (`~/.local/share/localix-code/localix-code.sqlite`), so it outlives the app and every session reads the same one. After each change it is written out to `.localix/board.json` in the project, for git and for an agent in a terminal to read.

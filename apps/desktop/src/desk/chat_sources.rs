@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::Desk;
 use crate::git::{Commit, Snapshot};
-use crate::kind::{Gathered, Shown, Source};
+use crate::kind::{ChangeScope, Gathered, Shown, Source};
 use crate::ledger::{self, Kind, Row};
 
 /// How many lines of a terminal's history and screen a message takes.
@@ -71,9 +71,11 @@ impl Desk {
         source: &Source,
     ) -> Result<Gathered, String> {
         let (text, truncated) = match source {
-            Source::Changes => crate::git::gather::changes(folder)?,
-            Source::Commit(sha) => crate::git::gather::commit(folder, sha)?,
-            Source::Terminal => {
+            Source::Changes { scope } => {
+                crate::git::gather::changes(folder, *scope == ChangeScope::Staged)?
+            }
+            Source::Commit { hash } => crate::git::gather::commit(folder, hash)?,
+            Source::Terminal { .. } => {
                 let term = (self.session_terminal_key(key))
                     .ok_or_else(|| "This session has no terminal.".to_string())?;
                 let id = (term.strip_prefix('t').and_then(|id| id.parse().ok()))
@@ -107,9 +109,6 @@ impl Desk {
         }
     }
 
-    /// The operation `words` a chat `key`'s branch chip asked (a switch of branch, a new one),
-    /// done in the Git the chat follows (its project's own) as the side's Git view's are, on a
-    /// thread of its own: it may wait for the person's answer in the window's dialog.
     /// Text a chat's person copied, on the system's pasteboard.
     pub(super) fn chat_copy(&self, text: &str) {
         if let Some(browser) = &self.browser {
@@ -117,6 +116,9 @@ impl Desk {
         }
     }
 
+    /// The operation `words` a chat `key`'s branch chip asked (a switch of branch, a new one),
+    /// done in the Git the chat follows (its project's own) as the side's Git view's are, on a
+    /// thread of its own: it may wait for the person's answer in the window's dialog.
     pub(super) fn chat_git(self: &Arc<Self>, key: &str, group: &str, words: &str) {
         let Some(repo) = self.chat_repo(key) else {
             return;
@@ -193,6 +195,21 @@ pub(super) fn sources(
         "commits": commits,
         "git": chips,
     })
+}
+
+/// A turn's changes as a tab shows them: each file's path from the project's folder `root`; one
+/// outside it is kept whole.
+pub(super) fn from_project(changes: &Value, root: &Path) -> Value {
+    let mut changes = changes.clone();
+    for file in changes["files"].as_array_mut().into_iter().flatten() {
+        let inside = (file["path"].as_str())
+            .and_then(|path| Path::new(path).strip_prefix(root).ok())
+            .map(|path| path.display().to_string());
+        if let Some(inside) = inside {
+            file["path"] = Value::String(inside);
+        }
+    }
+    changes
 }
 
 #[cfg(test)]

@@ -56,12 +56,15 @@ left it, even after a restart.
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
 - One window for the task. Terminals, a browser, the editor, Git, the project's board, and a
   Store of plugins, skills and MCP servers for your agents.
-- The agent works the window. The agent in the chat opens pages, terminals and files beside it,
-  acts in them and works the board, through the window's own MCP tools, granted to that chat
-  alone; Agent access in Settings turns them off for every chat.
+- The agent works the window. The agent in the chat reads the window as it stands (the project,
+  the work session, its branch and uncommitted files, what waits for you), opens pages, terminals
+  and files beside it, acts in them and works the board, through the window's own MCP tools,
+  granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
+  the board runs in a chat or in an agent's terminal, as you pick.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
-- In your editor too. The same chat and agents in VS Code, Cursor and Windsurf.
+- In your editor too. The same chat and agents in VS Code, Cursor and Windsurf, and the same
+  window tool there: its agent lists, opens and types into the editor's files and terminals.
 
 ## Install
 

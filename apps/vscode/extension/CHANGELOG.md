@@ -5,6 +5,16 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- The chat's Chats, Usage and Agents panels keep their back button and title on the tab's left
+  edge, as the chat's own header does, with the list in the middle; Usage with no agent
+  reporting says so in one quiet line in its middle.
+
+- The agent works this window as it works the app's, through the same `window` tool: `list`
+  says the workspace (its folders, the branch and the files uncommitted, the problems) and then
+  the files open in editors and the terminals, and later only what changed; it opens a file at
+  a line or a terminal with its program, types into a terminal and waits for its output, reads
+  a tab as text and closes one. What VS Code has no place for (a page, the board) is not offered.
+
 - Over the composer, the repository's branch with the commits to push and pull, and how many
   files changed: the branch opens the editor's branch picker, the changes the Source Control
   view. The same chips as the app's.

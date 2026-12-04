@@ -1,21 +1,31 @@
 //! A card run by a coding agent the person picks on the board: the card goes to Doing as the
 //! agent's own (a worker named `codex-c3`), and the agent starts in a terminal of the person's,
 //! in the project's folder, on a first prompt that says which card is its and how the board is
-//! worked. The desk knows nothing more of the agent: it works the card as any worker does.
+//! worked; or, run in a chat (`chat`), a new chat of the person's sends that prompt as its first
+//! message (worker `chat-c3`). The desk knows nothing more of the agent: it works the card as
+//! any worker does.
 
 use serde_json::Value;
 
-/// A terminal to start once the board has taken the run: its command line and its title.
+/// The board's word for a run in a chat rather than an agent's program.
+const IN_CHAT: &str = "chat";
+
+/// What starts once the board has taken the run, and the worker's name on the board (`who`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Started {
-    pub(super) command: String,
-    pub(super) title: String,
-    /// The worker's name on the board.
-    pub(super) who: String,
+pub(super) enum Started {
+    /// An agent's program in a terminal: its command line (its first prompt in it) and the
+    /// terminal's title.
+    Terminal {
+        command: String,
+        title: String,
+        who: String,
+    },
+    /// A chat of the person's, on its default agent: its first message.
+    Chat { prompt: String, who: String },
 }
 
 /// The person's `action` on the board, made ready for the board: a `run` names its worker
-/// (`who`) and gives the terminal to start; any other action is the board's as it is.
+/// (`who`) and gives what to start; any other action is the board's as it is.
 pub(super) fn prepared(
     mut action: Value,
     start: impl Fn(&str, &str) -> Result<String, String>,
@@ -31,14 +41,22 @@ pub(super) fn prepared(
     };
     let (agent, card) = (word("agent")?, word("card")?);
     let who = format!("{agent}-{card}");
-    let command = start(&agent, &prompt(&card, &who))?;
-    action["who"] = Value::String(who.clone());
-    let title = format!("{card} · {}", command.split(' ').next().unwrap_or(&agent));
-    let started = Started {
-        command,
-        title,
-        who,
+    let prompt = prompt(&card, &who);
+    let started = if agent == IN_CHAT {
+        Started::Chat {
+            prompt,
+            who: who.clone(),
+        }
+    } else {
+        let command = start(&agent, &prompt)?;
+        let title = format!("{card} · {}", command.split(' ').next().unwrap_or(&agent));
+        Started::Terminal {
+            command,
+            title,
+            who: who.clone(),
+        }
     };
+    action["who"] = Value::String(who);
     Ok((action, Some(started)))
 }
 

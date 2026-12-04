@@ -31,6 +31,7 @@ export interface FeaturePorts {
 
 export interface EditorFeatures {
   readonly git: Git
+  readonly terminals: TerminalCapture
   readonly editor: EditorTracker
   readonly queries: MentionQueries
   readonly search: Search
@@ -59,6 +60,7 @@ export function editorFeatures(ports: FeaturePorts): EditorFeatures {
   }
   return {
     git,
+    terminals,
     editor,
     queries: MentionQueries.of(sources, ports.answer),
     search: (text, scope, token) => findMentions(text, scope, sources, token),

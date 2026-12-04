@@ -1,6 +1,8 @@
 //! What the `window` tool says of itself (its description and JSON Schema) and the small readers
 //! of its arguments.
 
+mod contract;
+pub(super) use contract::listing;
 mod fields;
 mod guide;
 mod kinds;
@@ -14,26 +16,14 @@ use serde_json::{Map, Value, json};
 
 /// The tool's arguments as a JSON Schema.
 pub fn schema() -> Value {
-    let mut p = Map::new();
+    let mut p = contract::fields(steps::ACTIONS, &["browser", "terminal", "board", "file"]);
     let mut put = |name: &str, value: Value| {
         p.insert(name.to_string(), value);
     };
     put(
-        "kind",
-        json!({"type": "string", "enum": ["browser", "terminal", "board", "file"], "description": "open: the kind of tab."}),
-    );
-    put(
         "tabs",
         json!({"type": "array", "items": {"anyOf": [{"type": "object"}, {"type": "string"}]}, "description":
         "open: several tabs at once, each an object with `kind` and its fields; close: several tab ids."}),
-    );
-    put(
-        "since",
-        json!({"type": "integer", "minimum": 1, "description": "list: the version the last listing ended with: only what changed since it is said."}),
-    );
-    put(
-        "tab",
-        json!({"type": "string", "description": "A tab's id, as `open` or `list` gave it: `w1`, `t2`."}),
     );
     put(
         "dialog",
@@ -87,27 +77,6 @@ pub fn schema() -> Value {
         "selector",
         json!({"type": "string", "description": "screenshot: crop it to the first element this CSS selector matches."}),
     );
-    put(
-        "command",
-        json!({"type": "string", "description": "terminal: the program to start."}),
-    );
-    put(
-        "workdir",
-        json!({"type": "string", "description": "terminal: where to start it, relative to the caller's directory."}),
-    );
-    put(
-        "input",
-        json!({"type": "string", "description": "terminal: text to type; a line break is Enter. At most 4096 bytes."}),
-    );
-    put(
-        "wait_for",
-        json!({"type": "string", "description": "Return as soon as the tab shows this text: a page's text, or a control's name or value as the outline gives it."}),
-    );
-    put(
-        "yield_ms",
-        json!({"type": "integer", "minimum": 100, "maximum": MAX_YIELD_MS, "description": "The longest the call waits, in ms (a page waits at most 15000)."}),
-    );
-    p.extend(fields::file());
     p.extend(layout_fields());
     p.extend(board_fields());
     p.extend(fields::said());

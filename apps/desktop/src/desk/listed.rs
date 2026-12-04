@@ -89,7 +89,8 @@ fn changes(old: &[Entry], new: &[Entry], since: u64, version: u64) -> String {
     let mut out = vec![format!("Since version {since}, now {version}:")];
     out.extend(grouped(changed));
     let closed: Vec<&str> = (old.iter())
-        .filter(|was| new.iter().all(|entry| entry.key != was.key))
+        // A note with no key (nothing open yet) is not a tab that closed.
+        .filter(|was| !was.key.is_empty() && new.iter().all(|entry| entry.key != was.key))
         .map(|was| was.key.as_str())
         .collect();
     if !closed.is_empty() {

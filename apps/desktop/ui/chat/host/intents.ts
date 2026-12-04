@@ -47,9 +47,9 @@ export function appReaders(deps: AppIntentDeps): ContextReaders {
       const same = editor?.path === path && editor.lines?.start === lines.start && editor.lines.end === lines.end
       return same ? editor.text : null
     },
-    terminal: (_name) => deps.window.context('terminal'),
-    changes: (_folder, _scope) => deps.window.context('changes'),
-    commit: (_folder, hash) => deps.window.context('commit', hash),
+    terminal: (terminal) => deps.window.context({ kind: 'terminal', terminal }),
+    changes: (folder, scope) => deps.window.context({ kind: 'changes', folder, scope }),
+    commit: (folder, hash) => deps.window.context({ kind: 'commit', folder, hash, label: hash }),
     log: (text) => deps.log.warn(text),
   }
 }

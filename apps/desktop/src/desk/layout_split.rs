@@ -226,6 +226,8 @@ impl Desk {
             | Asked::Board
             | Asked::Kind(_)
             | Asked::Worker { .. }
+            | Asked::Chat { .. }
+            | Asked::Changes(_)
             | Asked::Session { .. }
             | Asked::Again(_)
             | Asked::Project

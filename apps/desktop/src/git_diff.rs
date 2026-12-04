@@ -189,6 +189,27 @@ impl Diff {
 }
 
 /// Whether the person said yes to `confirm` in the window's dialog.
+/// The diff page titled `title`, drawing `model` from the first: a Git comparison's, or a turn's
+/// changes the chat showed (`crate::compare`).
+pub(crate) fn page(title: &str, model: &Value) -> String {
+    let page = crate::page::bundled(
+        "git-diff",
+        title,
+        concat!(
+            include_str!("page/diff-lines.css"),
+            include_str!("git_diff/page.css")
+        ),
+        include_str!("git_diff/diff.bundle.js"),
+        include_str!("git_diff/diff.sha384"),
+    );
+    let model = crate::page::escaped(&crate::page::json(model));
+    page.replacen(
+        "<div id=\"git-diff\"></div>",
+        &format!("<div id=\"git-diff\" data-model=\"{model}\"></div>"),
+        1,
+    )
+}
+
 fn asked(tab: &Arc<dyn Tab>, confirm: &crate::git::Confirm) -> bool {
     tab.ask(&crate::kind::Question {
         title: confirm.title.clone(),
@@ -221,22 +242,7 @@ impl Kind for Diff {
             )
     }
     fn page_for(&self, title: &str, data: &Value) -> String {
-        let page = crate::page::bundled(
-            "git-diff",
-            title,
-            concat!(
-                include_str!("page/diff-lines.css"),
-                include_str!("git_diff/page.css")
-            ),
-            include_str!("git_diff/diff.bundle.js"),
-            include_str!("git_diff/diff.sha384"),
-        );
-        let model = crate::page::escaped(&crate::page::json(data));
-        page.replacen(
-            "<div id=\"git-diff\"></div>",
-            &format!("<div id=\"git-diff\" data-model=\"{model}\"></div>"),
-            1,
-        )
+        page(title, data)
     }
     fn loaded(&self, tab: &Arc<dyn Tab>) {
         // The page drew what it was first given: it is told the comparison as it is now.

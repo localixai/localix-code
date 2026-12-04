@@ -177,13 +177,13 @@ const SHORTCUTS: &[Shortcut] = &[
     at("quit", "Quit Localix Code", "Localix Code", "cmd+q", "quit"),
 ];
 
-/// Every shortcut there is: the catalog's, after the board's the command of each kind that draws
-/// itself (`crate::kind`), which opens its tab (a kind's is made once and kept), and after the
+/// Every shortcut there is: the catalog's, after the board's the command of each kind a person
+/// opens (`crate::kind::person_opens`), which opens its tab (a kind's is made once and kept), and after the
 /// tabs' the panes' (panes.rs).
 pub(in super::super) fn every() -> Vec<&'static Shortcut> {
     static MADE: std::sync::Mutex<Vec<&'static Shortcut>> = std::sync::Mutex::new(Vec::new());
     let mut made = crate::lock(&MADE);
-    let kinds: Vec<&'static Shortcut> = (crate::kind::abouts().into_iter())
+    let kinds: Vec<&'static Shortcut> = (crate::kind::person_opens().into_iter())
         .map(|about| {
             if let Some(known) = made.iter().find(|known| known.id == about.command()) {
                 return *known;

@@ -23,9 +23,11 @@ describe('createWindow', () => {
   test('two context asks answered out of order each get their own text', async () => {
     const { asks, send } = sent()
     const window = createWindow(send)
-    const changes = window.context('changes')
-    const commit = window.context('commit', 'abc123')
-    expect(asks[1]).toEqual({ llx: 'context', id: 2, source: 'commit', ref: 'abc123' })
+    // What is asked is the chip's own reference, as every host reads it (`ContextRef`).
+    const changes = window.context({ kind: 'changes', folder: '/p', scope: 'staged' })
+    const commit = window.context({ kind: 'commit', folder: '/p', hash: 'abc123', label: 'abc123 Fix' })
+    expect(asks[0]).toEqual({ llx: 'context', id: 1, ref: { kind: 'changes', folder: '/p', scope: 'staged' } })
+    expect(asks[1]).toEqual({ llx: 'context', id: 2, ref: { kind: 'commit', folder: '/p', hash: 'abc123', label: 'abc123 Fix' } })
     window.frame('context', { id: 2, text: 'commit abc123' })
     window.frame('context', { id: 1, text: 'diff' })
     expect(await commit).toBe('commit abc123')
@@ -34,7 +36,7 @@ describe('createWindow', () => {
 
   test('a source the window cannot read is rejected with its reason', async () => {
     const window = createWindow(() => {})
-    const asked = window.context('terminal')
+    const asked = window.context({ kind: 'terminal', terminal: 'zsh' })
     window.frame('context', { id: 1, error: 'no terminal' })
     await expect(asked).rejects.toThrow('no terminal')
   })
@@ -57,7 +59,7 @@ describe('createWindow', () => {
 
   test('a new link drops what was asked of the last one', async () => {
     const window = createWindow(() => {})
-    const asked = window.context('changes')
+    const asked = window.context({ kind: 'changes', folder: '/p', scope: 'working' })
     window.reset()
     await expect(asked).rejects.toThrow('linked again')
   })

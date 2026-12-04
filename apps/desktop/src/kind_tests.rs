@@ -64,6 +64,19 @@ fn the_create_menu_offers_every_kind_but_the_chat_which_has_its_own_line() {
     assert_eq!(companion().map(|about| about.id), Some("talk"));
 }
 
+#[test]
+fn what_only_a_chat_opens_is_neither_in_the_create_menu_nor_among_the_persons_commands() {
+    static CHANGES: About = About {
+        id: "turn",
+        letter: 'd',
+        ..copied()
+    };
+    install(vec![Echo::of(&ECHO), Echo::changes(&CHANGES)]);
+    let ids = |abouts: Vec<&'static About>| abouts.iter().map(|about| about.id).collect::<Vec<_>>();
+    assert_eq!(ids(opened_from_create()), ["echo"]);
+    assert_eq!(ids(person_opens()), ["echo"]);
+}
+
 /// The echo's own description, for a test to change a field of.
 const fn copied() -> About {
     About {

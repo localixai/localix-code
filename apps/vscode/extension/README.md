@@ -94,6 +94,10 @@ editor, the terminal and other clients share the same sessions.
   mode, runs no tool and commits nothing; the chat it took is deleted after. Your own rules
   (Conventional Commits, a language, a ticket from the branch) go in
   `localix.commitMessage.instructions`, in a repository's `.vscode/settings.json` for the team.
+- The agent works this window through the `window` tool the app's agents have: it lists the
+  workspace (folders, branch, files uncommitted, problems) and what is open, opens a file at a
+  line or a terminal with its program, types into a terminal and reads what it shows, and closes
+  what it opened.
 - The agent uses the editor's own knowledge of the code: a local MCP server gives it the
   problems, definitions, references, hover text and symbols the language servers know, and the
   tools other installed extensions declare (`localix.editorTools`). It listens on 127.0.0.1 with
@@ -132,18 +136,18 @@ editor, the terminal and other clients share the same sessions.
 
 ## Settings
 
-| Setting                              | Default | What it does                                                                                                                                                            |
-| ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `localix.daemonPath`                 | empty   | Path to `localixd`. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`.                                                                |
-| `localix.enterSends`                 | `true`  | Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends.                                                                                               |
-| `localix.showThoughts`               | `false` | Keep an agent's thoughts open while they stream.                                                                                                                        |
-| `localix.commitMessage.instructions` | empty   | Your rules for Generate Commit Message, over the repository's own style: a convention, a language, a ticket from the branch name.                                       |
-| `localix.editorTools`                | `true`  | Give the agent this window's tools through a local MCP server: the language servers' problems, definitions, references, types and symbols, and other extensions' tools. |
-| `localix.implicitContext`            | `true`  | Offer the focused editor (its selection, else the file) as context with each prompt.                                                                                    |
-| `localix.favoriteModels`             | `[]`    | Models starred in the model picker.                                                                                                                                     |
-| `localix.location`                   | `right` | Where the chat view goes: `right` (Secondary Side Bar), `left` (Primary Side Bar) or `panel`. It moves when this changes; a view you drag stays put.                    |
-| `localix.openInEditorOnStart`        | `false` | Open the chat as an editor tab beside the current one on start, instead of the view.                                                                                    |
-| `localix.autoInstall`                | `true`  | Download and install `localixd` when it is missing or out of date, each download checked by its signature.                                                              |
+| Setting                              | Default | What it does                                                                                                                                                                                                                                    |
+| ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localix.daemonPath`                 | empty   | Path to `localixd`. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`.                                                                                                                                        |
+| `localix.enterSends`                 | `true`  | Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends.                                                                                                                                                                       |
+| `localix.showThoughts`               | `false` | Keep an agent's thoughts open while they stream.                                                                                                                                                                                                |
+| `localix.commitMessage.instructions` | empty   | Your rules for Generate Commit Message, over the repository's own style: a convention, a language, a ticket from the branch name.                                                                                                               |
+| `localix.editorTools`                | `true`  | Give the agent this window's tools through a local MCP server: the window itself (files, terminals, the workspace's Git and problems), the language servers' problems, definitions, references, types and symbols, and other extensions' tools. |
+| `localix.implicitContext`            | `true`  | Offer the focused editor (its selection, else the file) as context with each prompt.                                                                                                                                                            |
+| `localix.favoriteModels`             | `[]`    | Models starred in the model picker.                                                                                                                                                                                                             |
+| `localix.location`                   | `right` | Where the chat view goes: `right` (Secondary Side Bar), `left` (Primary Side Bar) or `panel`. It moves when this changes; a view you drag stays put.                                                                                            |
+| `localix.openInEditorOnStart`        | `false` | Open the chat as an editor tab beside the current one on start, instead of the view.                                                                                                                                                            |
+| `localix.autoInstall`                | `true`  | Download and install `localixd` when it is missing or out of date, each download checked by its signature.                                                                                                                                      |
 
 ## Privacy
 

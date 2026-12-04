@@ -47,7 +47,7 @@ describe('appIntents', () => {
     ]
     act({ type: 'prompt', session, key: key('k1'), parts })
     await settle()
-    expect(asks).toEqual([{ llx: 'context', source: 'changes', id: 1 }])
+    expect(asks).toEqual([{ llx: 'context', ref: { kind: 'changes', folder: '/p', scope: 'working' }, id: 1 }])
     window.frame('context', { id: 1, text: 'diff --git a b' })
     await settle()
     await settle()

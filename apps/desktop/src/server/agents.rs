@@ -92,7 +92,9 @@ const INSTRUCTIONS: &str = "The Localix Code window the person watches, which th
     web pages (check a page you build, play a UI flow, size it as a phone, take a screenshot), \
     real terminals (a dev server, a REPL, an installer's questions, another agent's interface), \
     files opened for the person, and the project's board of cards. One tool, `window`: start \
-    with `{\"action\": \"list\"}`, what is open in this chat's session and beside it; later \
+    with `{\"action\": \"list\"}`: the window as it stands (the project, the work session, \
+    its Git branch and uncommitted files, what waits for the person), then what is open in \
+    this chat's session and beside it; later \
     give its version back as `since` to read only what changed. What you open lands beside \
     this chat and is yours.";
 

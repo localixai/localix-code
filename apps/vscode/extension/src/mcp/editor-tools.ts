@@ -5,12 +5,11 @@
  * extensions register (`vscode.lm.tools`), passed through by name. A position is a path, a line
  * and the symbol on it, as the agent reads files; the pure half is `editor-tool-parts.ts`.
  */
-import { isAbsolute, join } from 'node:path'
 
 import * as vscode from 'vscode'
 
 import { problemsChipText } from '../context/problems.ts'
-import { relativePath } from '../workspace-path.ts'
+import { relativePath, uriOf } from '../workspace-path.ts'
 import type { Located } from './editor-tool-parts.ts'
 import {
   columnOf,
@@ -27,14 +26,6 @@ import type { ToolInfo, Toolbox, ToolOutput } from './mcp-protocol.ts'
 const MAX_FOUND = 100
 
 const said = (text: string, isError = false): ToolOutput => ({ text, isError })
-
-function uriOf(path: string): vscode.Uri {
-  if (isAbsolute(path)) return vscode.Uri.file(path)
-  const folder = vscode.workspace.workspaceFolders?.[0]
-  return folder === undefined
-    ? vscode.Uri.file(path)
-    : vscode.Uri.file(join(folder.uri.fsPath, path))
-}
 
 type Place = vscode.Location | vscode.LocationLink
 

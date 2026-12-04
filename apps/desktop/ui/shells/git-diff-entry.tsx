@@ -1,4 +1,5 @@
-//! The diff tab of one path: its header and tools, and its sections, told again whenever Git changes.
+//! The diff tab of one path: its header and tools, and its sections, told again whenever Git changes;
+//! or a turn's changes the chat showed, one section a file, titled by its path, with no Git action.
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { blockMessage, parse, type Parsed } from './diff-lines'
@@ -7,8 +8,8 @@ import { Glyph, type GlyphName } from './git-glyphs'
 import { nth } from '../shared/nth'
 
 type Model = {
-  path?: string; picture?: string | null; drawing?: string | null; added?: number | null; removed?: number | null
-  sections?: { id: SectionId; patch: string; binary?: boolean }[]; error?: string | null
+  path?: string; title?: string; picture?: string | null; drawing?: string | null; added?: number | null; removed?: number | null
+  sections?: { id: SectionId; title?: string; patch: string; binary?: boolean }[]; error?: string | null
 }
 
 // A section's patch is read once while it stays the same text.
@@ -84,7 +85,7 @@ function Diff({ initial }: { initial: Model | null }) {
     waiting = null
   }, [])
   const sections = useMemo(() => (model?.sections ?? []).map((section) =>
-    ({ id: section.id, all: read(parsed(section.patch)), binary: section.binary })), [model])
+    ({ id: section.id, title: section.title, all: read(parsed(section.patch)), binary: section.binary })), [model])
   // Every block of every section, in reading order, for Previous and Next Change.
   const blocks = useMemo(() => sections.flatMap(({ id, all }) => all.blocks.map((_, index) => ({ id, index }))), [sections])
   const go = (step: number) => {
@@ -124,12 +125,12 @@ function Diff({ initial }: { initial: Model | null }) {
   const path = model?.path ?? '', cut = path.lastIndexOf('/')
   const has = (id: SectionId) => sections.some((one) => one.id === id)
   const working = has('changes') || has('untracked')
-  const file = (action: string) => act({ op: 'file', action })
+  const file = (action: string) => act({ op: 'file', action, path })
   const picked = pick >= 0 ? blocks[pick] : null
   return <>
     <header className="diff-head pane-seam">
       <Picture drawing={model?.drawing ?? (model?.picture?.trimStart().startsWith('<svg') ? model.picture : null)} />
-      <strong className="diff-name">{path.slice(cut + 1) || 'Git Diff'}</strong>
+      <strong className="diff-name">{path.slice(cut + 1) || model?.title || 'Git Diff'}</strong>
       <Folder folder={path.slice(0, Math.max(cut, 0))} path={path}
         count={model?.added == null && model?.removed == null ? '' : `+${model?.added ?? 0} −${model?.removed ?? 0}`} />
       <div className="diff-tools">
@@ -143,7 +144,7 @@ function Diff({ initial }: { initial: Model | null }) {
       </div>
     </header>
     <main className={`diff-body${wide ? ' wide' : ''}`} aria-label="File comparison" onClick={clicked}>
-      {sections.length ? sections.map(({ id, all }) => <Section key={id} id={id} all={all as Read}
+      {sections.length ? sections.map(({ id, title, all }) => <Section key={id} id={id} title={title} all={all as Read}
         open={open.get(id) ?? NONE} wide={wide} pick={picked?.id === id ? picked.index : -1} />) : <p className="diff-empty">{model?.error ??
         (path ? 'No changes in this file.' : 'Pick a changed file in the Git sidebar.')}</p>}
       {!!sections.length && model?.error && <p className="diff-empty">{model.error}</p>}

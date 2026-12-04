@@ -3,6 +3,7 @@
 //! and what it tells unasked (`editor`: the session's open file and its selection, or null;
 //! `sources`: the uncommitted changes, the session's terminal, the newest commits). An ask is a
 //! message with `llx` in it, which the window keeps and never passes to localixd.
+import type { ContextRef } from '@localix-code/contracts'
 import { readGit, type AppGit } from './branches'
 
 /** A path the window found: where it is and whether it is a folder. */
@@ -91,9 +92,9 @@ export function createWindow(send: (ask: Ask) => void) {
         return [path, at ? { path: at, folder: hit.kind === 'folder' } : null]
       }))
     },
-    /** What `source` holds now (a commit's by its name in `ref`); rejected with why not. */
-    async context(source: 'changes' | 'terminal' | 'commit', ref?: string): Promise<string> {
-      const said = await ask({ llx: 'context', source, ...(ref ? { ref } : {}) })
+    /** What the chip `ref` points at holds now, as every host reads it; rejected with why not. */
+    async context(ref: ContextRef): Promise<string> {
+      const said = await ask({ llx: 'context', ref })
       const gathered = text(said.text)
       if (gathered === null) throw new Error(text(said.error) ?? 'The window gave nothing.')
       return gathered

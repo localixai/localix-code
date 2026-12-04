@@ -242,6 +242,16 @@ impl Desk {
                 title,
                 who,
             } => (self.worker_terminal(&call, group, command, title, who)).map(drop),
+            Asked::Chat { prompt } => self.worker_chat(&call, prompt).map(drop),
+            Asked::Changes(changes) => {
+                let about = self
+                    .changes_kind()
+                    .ok_or("no kind shows a turn's changes")?;
+                let changes = super::chat_sources::from_project(changes, &call.project.path);
+                (self.made(&call, about, &changes))
+                    .map(drop)
+                    .map_err(|failure| failure.message().to_string())
+            }
             Asked::Session {
                 command,
                 title,

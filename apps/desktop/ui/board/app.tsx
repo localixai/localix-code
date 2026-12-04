@@ -80,10 +80,15 @@ type Base = Omit<Controls, keyof Menus>
 
 function boardMenus({ state, bridge, act, fold, move, open, arm }:
   { state: BoardState; bridge: Bridge } & Base): Menus {
-  const agents = (card: Card): KitEntry[] => state.agents.length ? state.agents.map((agent) => ({
-    label: agent.name,
-    run() { fold('doing', false); act({ op: 'run', card: card.id, agent: agent.id }) },
-  })) : [{ label: 'No Agents Installed', off: true }]
+  // Each agent's program in a terminal, then a chat of the person's on its default agent.
+  const runs = (card: Card, agent: string) => () => { fold('doing', false); act({ op: 'run', card: card.id, agent }) }
+  const agents = (card: Card): KitEntry[] => [
+    ...(state.agents.length
+      ? state.agents.map((agent) => ({ label: agent.name, run: runs(card, agent.id) }))
+      : [{ label: 'No Agents Installed', off: true }]),
+    { line: true },
+    { label: 'In a Chat', run: runs(card, 'chat') },
+  ]
   const moves = (card: Card): KitEntry[] => columns.map(([column, label]) => ({
     label, marked: column === card.column, off: column === card.column,
     run: () => move(card.id, column),

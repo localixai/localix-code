@@ -19,6 +19,7 @@ mod refused;
 mod resumes;
 mod sources;
 mod terminals;
+mod waiting;
 
 use event::{Do, Event, Kind};
 use leads::Leads;

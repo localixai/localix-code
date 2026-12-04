@@ -46,6 +46,8 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     // A project's Git: read, changed and watched; it knows no window and no desk.
     ("git", &["agents", "files"]),
     ("git_diff", &["git", "kind", "page"]),
+    // A turn's changes the chat made patches of, drawn on the diff page: no Git action on them.
+    ("compare", &["git", "git_diff", "kind"]),
     // The app kept up to date: it knows where the app is, and nothing of the window or the desk.
     ("update", &["bundle", "fetch", "paths"]),
     // The Store's catalogue: what is published, kept and searched, and put into the agents
@@ -87,7 +89,7 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "start",
         &[
-            "acp", "browser", "catalog", "client", "git_diff", "kind", "paths", "server",
+            "acp", "browser", "catalog", "client", "compare", "git_diff", "kind", "paths", "server",
         ],
     ),
     // The agent's way into the window: it knows no window, desk or transport of the app's.

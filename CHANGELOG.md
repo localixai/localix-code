@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- The chat's Chats, Usage and Agents panels keep their back button and title on the tab's left
+  edge, as the chat's own header does, with the list in the middle; Usage with no agent
+  reporting says so in one quiet line in its middle.
+
+- A chat's agent reads the window as it stands before its tabs: `list` starts with the
+  project and its folder, the work session the chat is in, the branch and how many files are
+  uncommitted, and what waits for the person; `since` says each again only when it changed.
+  The tool's shared fields, actions and words are one contract with Localix Code for VS Code
+  (`packages/contracts/src/window-tool.json`), which serves the same tool.
+
+- A turn's changes open in the window: Open diff on a file the agent changed, and Review all, show
+  a Changes tab beside the chat, each file under its path with what the turn added and took
+  away, the unchanged runs folded, side by side or inline.
+
+- A card on the board runs in a chat as well as in an agent's terminal: Run With, In a Chat
+  opens a new chat beside the board in its work session, whose first message gives the card to
+  its agent as worker `chat-c3`; the agent works the card through the window's tools.
+
 - Settings has Agents, Agent access: on by default; off, no agent in a chat reaches the window
   (a new chat is given none of its tools, and an agent that has them is told it is off).
 - The status bar shows the project's branch and changes from the first, the side's Git view
@@ -15,9 +33,9 @@
   changes the side's Git. The status bar keeps the branch too.
 
 - The chat shows only what the app does: the "+" menu, a code block's actions, the start
-  page's rows, a turn's changes and the model list's favourites leave out what the app cannot do
-  yet (attach a file, Fix, open in the editor, insert, Open diff, Review all, star a model)
-  instead of offering buttons that did nothing.
+  page's rows and the model list's favourites leave out what the app cannot do yet (attach a
+  file, Fix, open in the editor, insert, star a model) instead of offering buttons that did
+  nothing.
 - Undo on a file the agent changed works in the chat: the file is put back through localixd,
   and only while it still holds what the agent wrote.
 
