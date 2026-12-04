@@ -4833,12 +4833,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-size: var(--lx-text-sm);
 }
 
-.lx-usage-head {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
 .lx-usage-line {
   margin: 0;
   color: var(--lx-fg-soft);
@@ -4854,21 +4848,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-usage-kv > span:last-child {
   color: var(--lx-fg);
-}
-
-.lx-usage-limit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
-  margin-top: var(--lx-space-2);
-  padding-top: var(--lx-space-2);
-  border-top: 1px solid var(--lx-line-soft);
-}
-
-.lx-usage-note {
-  margin: 0;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
 }
 
 .lx-meter {
@@ -6760,7 +6739,7 @@ img.lx-file-icon {
 }
 
 /*
- * Usage: plan windows as small cards (ink, warning from 80 %, error from 95 %), the usage card the
+ * Usage: plan windows as quiet rows (ink, warning from 80 %, error from 95 %), the usage card the
  * ring opens, the warning over the composer near a limit, and plan usage atop the history.
  */
 
@@ -6768,7 +6747,7 @@ img.lx-file-icon {
 .lx-quota {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-3);
 }
 
 .lx-quota[data-stale] .lx-quota-card,
@@ -6819,15 +6798,11 @@ img.lx-file-icon {
   white-space: nowrap;
 }
 
-/* One window: a faint card with an inset ring, title and share, a bar, what remains. */
+/* One window: its title and share, a thin bar, when it resets; no frame of its own. */
 .lx-quota-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: var(--lx-veil-1);
-  box-shadow: inset 0 0 0 1px var(--lx-line-soft);
+  gap: var(--lx-space-1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -6864,11 +6839,6 @@ img.lx-file-icon {
   overflow: hidden;
   border-radius: 2px;
   background: var(--lx-veil-3);
-}
-
-.lx-quota-card .lx-quota-bar {
-  height: 6px;
-  border-radius: 3px;
 }
 
 .lx-quota-fill {
@@ -6920,22 +6890,11 @@ img.lx-file-icon {
   width: min(280px, calc(100vw - 32px));
 }
 
-.lx-usage-section {
+/* One line of the ring's card: a label and its figure, a dim line of detail under them. */
+.lx-usage-row {
   display: flex;
   flex-direction: column;
-  gap: var(--lx-space-1);
-}
-
-.lx-usage-card > * + .lx-usage-section {
-  padding-top: var(--lx-space-3);
-  border-top: 1px solid var(--lx-line-soft);
-}
-
-.lx-usage-title {
-  margin: 0;
-  color: var(--lx-fg);
-  font-size: var(--lx-text-xs);
-  font-weight: 600;
+  gap: 2px;
 }
 
 .lx-usage-top {
@@ -6958,14 +6917,9 @@ img.lx-file-icon {
   font-variant-numeric: tabular-nums;
 }
 
-.lx-usage-actions {
-  display: flex;
+.lx-usage-compact {
   align-self: flex-start;
-  gap: var(--lx-space-2);
-}
-
-.lx-usage-card .lx-quota-card {
-  padding: 6px 8px;
+  font-size: var(--lx-text-xs);
 }
 
 /* The ring: 14px, a faint track, a round cap, toned by how full it is. */
@@ -6984,10 +6938,6 @@ img.lx-file-icon {
 
 .lx-usage-button[data-level='error'] {
   color: var(--lx-error);
-}
-
-.lx-ring[data-plan] .lx-ring-track {
-  stroke-dasharray: 2 2;
 }
 
 /* ─── Near a plan limit, over the composer ─── */

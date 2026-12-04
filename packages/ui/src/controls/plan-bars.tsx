@@ -1,7 +1,7 @@
 /**
- * One harness's plan usage as localixd reports it, each window (five hours, a week) a small card:
+ * One harness's plan usage as localixd reports it, each window (five hours, a week) one quiet row:
  * its title and the share used, a thin bar in the ink's tone until 80 %, the warning tone from
- * there and the error tone from 95 %, and under it what remains and when it resets. Under the
+ * there and the error tone from 95 %, and under it when it resets. Under the
  * cards, when the figures were said; stale figures (a window reset since) are dimmed and say so.
  * A harness that reports none says so in one dim line. `compact` draws one line instead: the
  * harness and `42% 5h · 17% wk`, for narrow places.
@@ -37,7 +37,7 @@ function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now
     <section className="lx-quota-card" data-level={level(window.percent)}>
       <p className="lx-quota-head">
         <span className="lx-quota-title">{title}</span>
-        <span className="lx-quota-used">{used}% used</span>
+        <span className="lx-quota-used">{used}%</span>
       </p>
       <span
         className="lx-quota-bar"
@@ -49,10 +49,7 @@ function WindowCard({ window, now }: { readonly window: PlanWindow; readonly now
       >
         <span className="lx-quota-fill" style={{ width: `${used}%` }} />
       </span>
-      <p className="lx-quota-foot">
-        <span>{100 - used}% remaining</span>
-        {resets ? <span>{resets}</span> : null}
-      </p>
+      {resets ? <p className="lx-quota-foot">{resets}</p> : null}
     </section>
   )
 }

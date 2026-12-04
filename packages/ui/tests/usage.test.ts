@@ -18,7 +18,6 @@ import {
   ringLevel,
   shortLabel,
   staleText,
-  tokenRows,
   turnMetrics,
   updatedText,
   warningText,
@@ -116,11 +115,6 @@ test('chip words and short labels', () => {
 
 test('a turn shows only the token kinds the agent gave', () => {
   const tokens = { total: 1500, input: 1000, output: 400, thought: 100 }
-  expect(tokenRows({ ...tokens, cachedRead: null, cachedWrite: null })).toEqual([
-    { label: 'Input', value: 1000 },
-    { label: 'Output', value: 400 },
-    { label: 'Thinking', value: 100 },
-  ])
   expect(turnMetrics({ ...tokens, cachedRead: null, cachedWrite: null })).toBe(
     '1K input · 400 output · 100 thinking',
   )

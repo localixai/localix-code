@@ -170,7 +170,7 @@ export function Toolbar(props: ToolbarProps) {
           </span>
         ) : null}
       </div>
-      <UsageRing usage={session.usage} limits={limits} compact={draft ? null : compact} />
+      <UsageRing usage={session.usage} compact={draft ? null : compact} />
       <SendButton {...send} />
       <RowMeasure ref={fit.measure} plan={plan} usage={{ limits, ...mark }} />
     </div>

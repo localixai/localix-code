@@ -189,20 +189,3 @@ export function warningText(window: PlanWindow): string {
   const at = `${window.label} limit at ${Math.round(window.percent)}%`
   return window.resetsAt === null ? at : `${at} · resets ${clock(window.resetsAt)}`
 }
-
-export interface TokenRow {
-  readonly label: string
-  readonly value: number
-}
-
-/** A turn's tokens as rows, only the kinds the agent gave. */
-export function tokenRows(tokens: TokenUsage): TokenRow[] {
-  const rows: { readonly label: string; readonly value: number | null }[] = [
-    { label: 'Input', value: tokens.input },
-    { label: 'Output', value: tokens.output },
-    { label: 'Cached read', value: tokens.cachedRead },
-    { label: 'Cached write', value: tokens.cachedWrite },
-    { label: 'Thinking', value: tokens.thought },
-  ]
-  return rows.flatMap((row) => (row.value === null ? [] : [{ label: row.label, value: row.value }]))
-}

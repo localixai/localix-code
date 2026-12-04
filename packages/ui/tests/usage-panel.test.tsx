@@ -66,7 +66,7 @@ async function drawn() {
       <HostProvider value={idle() as UiHost}>
         <HistoryProvider state={EMPTY_STATE}>
           <ChatsButton />
-          <UsageRing usage={usage} limits={[]} />
+          <UsageRing usage={usage} />
         </HistoryProvider>
       </HostProvider>,
     )

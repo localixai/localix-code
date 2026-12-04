@@ -1,6 +1,6 @@
 /**
  * The harness's plan usage as a chip in the composer's row: its mark, a mini bar of the fullest
- * window, and `42% 5h · 17% wk`. Hover, focus or a click opens the windows as cards. Hidden when
+ * window, and `42% 5h · 17% wk`. Hover, focus or a click opens the windows, a quiet row each. Hidden when
  * the harness reports nothing, and when the row folds it away (`form` hidden).
  */
 import type { PlanUsage } from '@localix-code/contracts'
@@ -36,7 +36,6 @@ function PlanCard({ plan }: { readonly plan: PlanUsage }) {
   const now = useClock(false)
   return (
     <div className="lx-usage-card lx-plan-chip-card" role="dialog" aria-label="Plan usage">
-      <h3 className="lx-usage-title">Plan usage</h3>
       <PlanBars usage={plan} now={now} />
     </div>
   )

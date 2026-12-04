@@ -3,6 +3,8 @@
  * latest" shows and the place they read stays put. Older history put on top keeps the reader's
  * line where it was (the distance from the bottom is held across the prepend). Switching session
  * starts at the end again. The end is kept when the content grows and when the view shrinks.
+ * Only a move up lets go of the end: the scroll event of a move to the end can arrive after the
+ * next batch of history has made the content taller, and that is not the person scrolling away.
  */
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -26,20 +28,26 @@ export function useFollow(
 ): Follow {
   const pinned = useRef(true)
   const fromBottom = useRef(0)
+  /** Where the scroller stood at the last scroll seen, to tell a move up from content growing. */
+  const lastTop = useRef(0)
   const [away, setAway] = useState(false)
 
   const toEnd = useCallback(() => {
     const node = scroller.current
-    if (node) node.scrollTop = node.scrollHeight
+    if (!node) return
+    node.scrollTop = node.scrollHeight
+    lastTop.current = node.scrollTop
   }, [scroller])
 
   const onScroll = useCallback(() => {
     const node = scroller.current
     if (!node) return
     const gap = node.scrollHeight - node.scrollTop - node.clientHeight
-    pinned.current = gap < PINNED_GAP
+    const up = node.scrollTop < lastTop.current
+    lastTop.current = node.scrollTop
+    pinned.current = gap < PINNED_GAP || (pinned.current && !up)
     fromBottom.current = node.scrollHeight - node.scrollTop
-    setAway(gap > AWAY_GAP)
+    setAway(!pinned.current && gap > AWAY_GAP)
   }, [scroller])
 
   useLayoutEffect(() => {
@@ -53,6 +61,7 @@ export function useFollow(
     const node = scroller.current
     if (!node || pinned.current || fromBottom.current === 0) return
     node.scrollTop = node.scrollHeight - fromBottom.current
+    lastTop.current = node.scrollTop
   }, [firstId, scroller])
 
   // The content growing (a reply streaming) or the view shrinking (the composer growing a line,
