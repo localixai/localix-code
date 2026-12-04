@@ -14,7 +14,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Popover } from '../controls/popover.tsx'
 import { useShowUsage } from '../home/history.tsx'
 import { contextShare } from '../lib/session-facts.ts'
-import { ringLevel } from '../lib/usage.ts'
+import { ringLevel } from '@localix-code/view'
 import { MOTION } from '../motion/transitions.ts'
 import { UsageCard } from './usage-card.tsx'
 

@@ -1,5 +1,5 @@
 /**
- * Usage as the chat words it: tokens in a few characters, a cost with its currency, how long until
+ * Usage as every host words it, the chat and the editor's status bar alike: tokens in a few characters, a cost with its currency, how long until
  * a plan window resets, how old stale figures are, a window's level (warning from 80 %, error from
  * 95 %), the worst window of a harness, the one that earns a warning over the composer, and a
  * turn's tokens as rows. Pure: every moment is passed in.
@@ -55,7 +55,7 @@ export function agoText(at: number, now: number): string {
 
 /** When the figures were last said: the latest window's moment, else when localixd checked. */
 function saidAt(usage: PlanUsage): number | null {
-  const seen = usage.windows.flatMap((window) => (window.seenAt === null ? [] : [window.seenAt]))
+  const seen = usage.windows.flatMap((limit) => (limit.seenAt === null ? [] : [limit.seenAt]))
   return seen.length > 0 ? Math.max(...seen) : usage.checkedAt
 }
 
@@ -72,7 +72,7 @@ export function staleText(usage: PlanUsage, now: number): string {
   return `${age}, a window has reset since`
 }
 
-const LEVELS = ['normal', 'warning', 'error'] as const
+export const LEVELS = ['normal', 'warning', 'error'] as const
 export type Level = (typeof LEVELS)[number]
 
 /** How a window's share reads: warning from 80 %, error from 95 %. */
@@ -114,12 +114,12 @@ const SHORT: Readonly<Record<string, string>> = {
 }
 
 /** A window's short name for a chip; its own label when not a common one. */
-export function shortLabel(window: PlanWindow): string {
-  return SHORT[window.label.toLowerCase()] ?? SHORT[window.id.toLowerCase()] ?? window.label
+export function shortLabel(limit: PlanWindow): string {
+  return SHORT[limit.label.toLowerCase()] ?? SHORT[limit.id.toLowerCase()] ?? limit.label
 }
 
 /** A window's card title: `5-hour limit`. */
-export const windowTitle = (window: PlanWindow): string => `${window.label} limit`
+export const windowTitle = (limit: PlanWindow): string => `${limit.label} limit`
 
 /** The chip's words: `42% 5h · 17% wk`. */
 export function chipText(usage: PlanUsage): string {
@@ -169,7 +169,7 @@ export function silentText(names: readonly string[]): string {
 export function worstWindow(usage: PlanUsage | null): PlanWindow | null {
   if (!usage || !REPORTS[usage.state]) return null
   let worst: PlanWindow | null = null
-  for (const window of usage.windows) if (!worst || window.percent > worst.percent) worst = window
+  for (const limit of usage.windows) if (!worst || limit.percent > worst.percent) worst = limit
   return worst
 }
 
@@ -193,13 +193,13 @@ const RESET_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '
  * The warning's words: `Approaching weekly usage limit` (or `5-hour usage limit reached` once
  * full) and, dim beside it, `Resets Mon, Dec 7, 9:00 PM`; empty when the reset is not said.
  */
-export function warningWords(window: PlanWindow): { title: string; resets: string } {
-  const label = window.label
+export function warningWords(limit: PlanWindow): { title: string; resets: string } {
+  const label = limit.label
   const title =
-    window.percent >= 100
+    limit.percent >= 100
       ? `${label} usage limit reached`
       : `Approaching ${label.charAt(0).toLowerCase()}${label.slice(1)} usage limit`
-  const at = window.resetsAt
+  const at = limit.resetsAt
   return {
     title,
     resets: at === null ? '' : `Resets ${RESET_DAY.format(at)}, ${RESET_TIME.format(at)}`,

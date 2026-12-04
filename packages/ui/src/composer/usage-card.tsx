@@ -8,7 +8,7 @@
  */
 import type { UsageView } from '@localix-code/contracts'
 
-import { formatCost, formatTokens, turnMetrics } from '../lib/usage.ts'
+import { formatCost, formatTokens, turnMetrics } from '@localix-code/view'
 
 function Line(props: {
   readonly label: string

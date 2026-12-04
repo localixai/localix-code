@@ -1,6 +1,6 @@
 /**
- * Plan usage in the status bar: the tone's thresholds, the ten-cell bar, spans until a reset and
- * since a check, the item's figure (stale, several harnesses), and the tooltip's blocks: windows
+ * Plan usage in the status bar: the tone's thresholds and words are the chat's (their own tests
+ * are `packages/view`'s), the ten-cell bar, the item's figure (stale, several harnesses), and the tooltip's blocks: windows
  * with their bars, stale and unavailable plans dimmed, the active chat's context and cost, and
  * the footer saying when localixd checked.
  */
@@ -8,16 +8,9 @@ import { describe, expect, test } from 'bun:test'
 
 import type { HarnessId, PlanUsage } from '@localix-code/contracts'
 
-import {
-  agoText,
-  chatLine,
-  limitText,
-  limitTone,
-  meter,
-  resetText,
-  spanText,
-  usageMarkdown,
-} from '../src/status/usage-text.ts'
+import { level } from '@localix-code/view'
+
+import { chatLine, limitText, limitTone, meter, usageMarkdown } from '../src/status/usage-text.ts'
 
 const MIN = 60_000
 const claude = 'claude' as HarnessId
@@ -42,25 +35,14 @@ const plan = (harness: HarnessId, state: PlanUsage['state'], percent = 42): Plan
 })
 
 describe('usage text', () => {
-  test('warns at 80 % and alarms at 95 %', () => {
-    expect([79.9, 80, 94.9, 95].map(limitTone)).toEqual(['normal', 'warning', 'warning', 'error'])
+  test('a limit is as loud as the chat says it', () => {
+    expect([79.9, 80, 94.9, 95].map(limitTone)).toEqual([79.9, 80, 94.9, 95].map(level))
   })
 
   test('draws ten cells', () => {
     expect(meter(42)).toBe('▕████░░░░░░▏')
     expect(meter(0)).toBe('▕░░░░░░░░░░▏')
     expect(meter(130)).toBe('▕██████████▏')
-  })
-
-  test('says spans as people do', () => {
-    expect(spanText(130 * MIN)).toBe('2 h 10 min')
-    expect(spanText(12 * MIN)).toBe('12 min')
-    expect(spanText((24 * 60 + 4 * 60) * MIN)).toBe('1 d 4 h')
-    expect(resetText(null, 0)).toBeNull()
-    expect(resetText(130 * MIN, 0)).toBe('resets in 2 h 10 min')
-    expect(resetText(0, MIN)).toBe('reset')
-    expect(agoText(0, 30_000)).toBe('just now')
-    expect(agoText(0, MIN)).toBe('1 min ago')
   })
 
   test('marks stale figures and names the harness only among several', () => {
@@ -84,9 +66,7 @@ describe('usage text', () => {
       lastTurn: null,
       seen: null,
     }
-    expect(chatLine('Fix login', usage)).toBe(
-      '**Fix login** · context 45% (90k of 200k) · 1.23 USD',
-    )
+    expect(chatLine('Fix login', usage)).toBe('**Fix login** · context 45% (90K of 200K) · $1.23')
     expect(chatLine('x', { ...usage, contextUsed: null, cost: null })).toBeNull()
     expect(chatLine('x', null)).toBeNull()
   })
@@ -100,12 +80,12 @@ describe('usage text', () => {
       chat: null,
       now: MIN,
     })
-    expect(markdown).toContain('**Claude Code**  \n5-hour ▕████░░░░░░▏ 42% · resets in 2 h 9 min')
-    expect(markdown).toContain('*5-hour ▕█████████░▏ 90% · resets in 2 h 9 min*')
-    expect(markdown).toContain('*These figures are from before a reset.*')
+    expect(markdown).toContain('**Claude Code**  \n5-hour ▕████░░░░░░▏ 42% · Resets in 2h 9m')
+    expect(markdown).toContain('*5-hour ▕█████████░▏ 90% · Resets in 2h 9m*')
+    expect(markdown).toContain('*As of 1m ago, a window has reset since.*')
     expect(markdown).toContain("*Gemini doesn't report plan usage*")
     expect(markdown).not.toContain('**Gemini**')
-    expect(markdown).toContain('*Checked 1 min ago* · Click to open the chat')
+    expect(markdown).toContain('*Checked 1m ago* · Click to open the chat')
     expect(markdown).toContain('*Localix Code 0.1.0 · localixd 0.1.0*')
   })
 
@@ -115,11 +95,11 @@ describe('usage text', () => {
       summary: '**localixd is running**',
       plans: [plan(claude, 'unavailable'), plan(codex, 'unavailable')],
       names,
-      chat: '**Fix login** · context 45% (90k of 200k)',
+      chat: '**Fix login** · context 45% (90K of 200K)',
       now: MIN,
     })
     expect(markdown).toBe(
-      '**localixd is running**\n\n**Fix login** · context 45% (90k of 200k)\n\n---\n\nClick to open the chat  \n*Localix Code 0.1.0*',
+      '**localixd is running**\n\n**Fix login** · context 45% (90K of 200K)\n\n---\n\nClick to open the chat  \n*Localix Code 0.1.0*',
     )
   })
 })

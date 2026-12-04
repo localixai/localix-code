@@ -5,6 +5,9 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- The status bar's usage tooltip says a limit as the chat does (`Resets in 2h 9m`, `90K of 200K`,
+  `$1.23`, and why stale figures are dim): one set of words for both.
+
 - The chat reads what the editor can do from the host itself: its keys come from the
   extension's own key bindings and its drop hint from the extension, so the shared chat no
   longer carries either. Nothing you see changes.

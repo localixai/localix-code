@@ -7,7 +7,7 @@
 import type { AccountView, HarnessId, HarnessView, PlanUsage } from '@localix-code/contracts'
 
 import { PlanBars } from '../controls/plan-bars.tsx'
-import { reports, silentText, unsaid, unsaidText } from '../lib/usage.ts'
+import { reports, silentText, unsaid, unsaidText } from '@localix-code/view'
 import { useClock } from '../motion/use-clock.ts'
 
 /** The account a harness uses now: the active one, else the first it said. */

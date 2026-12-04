@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { Button, IconButton } from '../controls/button.tsx'
 import { useShowUsage } from '../home/history.tsx'
 import { Icon } from '../icons/icon.tsx'
-import { level, warningWindow, warningWords } from '../lib/usage.ts'
+import { level, warningWindow, warningWords } from '@localix-code/view'
 
 export function PlanWarning({ limits }: { readonly limits: readonly PlanUsage[] }) {
   const [hidden, setHidden] = useState<string | null>(null)

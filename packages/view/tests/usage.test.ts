@@ -23,7 +23,7 @@ import {
   warningWords,
   warningWindow,
   worstWindow,
-} from '../src/lib/usage.ts'
+} from '../src/usage.ts'
 
 const MIN = 60_000
 const NOW = 1_800_000_000_000

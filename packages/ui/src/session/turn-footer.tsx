@@ -10,7 +10,7 @@ import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Popover } from '../controls/popover.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { clock } from '../lib/time.ts'
-import { turnMetrics } from '../lib/usage.ts'
+import { turnMetrics } from '@localix-code/view'
 
 /** The turn states after which the footer stands: a turn that has ended. */
 const ENDED: { readonly [S in TurnState]: boolean } = {

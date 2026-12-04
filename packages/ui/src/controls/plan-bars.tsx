@@ -17,7 +17,7 @@ import {
   staleText,
   updatedText,
   windowTitle,
-} from '../lib/usage.ts'
+} from '@localix-code/view'
 
 export interface PlanBarsProps {
   readonly usage: PlanUsage

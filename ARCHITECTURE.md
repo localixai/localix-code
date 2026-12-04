@@ -160,7 +160,10 @@ normal tests in CI.
   says which project a page it opens is of, `Browser::opening`), and that project is marked in the
   switcher until the person goes to it: the window never jumps from what the person looks at.
   The side lists the project's tabs; a terminal that runs a coding agent (`agents.rs`, by its
-  command) shows the agent's mark, and under its name the title its program sets (OSC 0/2, kept
+  command) shows the agent's mark. `agents.rs` is the terminal's list of agent programs (a
+  command, how it takes a first prompt and goes on with the last session, its mark), which is
+  not localixd's: localixd lists ACP harnesses and the adapters it installs, which a terminal
+  never runs, so the two share only a command's name, and under its name the title its program sets (OSC 0/2, kept
   aside by `terminal/screen.rs`); a terminal whose program says it is at work (OSC 7501) carries
   a still ring on its icon (`Browser::working`, `strip/marks.rs`). The person's settings (`settings.rs`: theme, transparency,
   fonts, which Option key is Meta in a terminal, the shortcuts they changed) are kept in `settings.json` under the config directory and
