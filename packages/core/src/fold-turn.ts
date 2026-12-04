@@ -44,7 +44,7 @@ export function finalizeThoughts(tx: Tx, ctx: Pick<Ctx, 'session' | 'at' | 'suba
 }
 
 /** States of a turn under way: going from one to the other is the same turn, its start kept. */
-const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
+export const UNDER_WAY: { readonly [S in TurnState]: boolean } = {
   idle: false,
   running: true,
   waiting: true,

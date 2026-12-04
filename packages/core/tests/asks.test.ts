@@ -15,6 +15,7 @@ import {
   REPLAY_COMPLETE,
   RESUME_RESULT,
   S,
+  update,
 } from './support/fixtures.ts'
 
 function opened(shown: boolean): Driver {
@@ -234,5 +235,23 @@ describe('questions of several answers', () => {
       action: 'accept',
       content: { q0: 'A', q1: ['B', 'C'] },
     })
+  })
+})
+
+const state = (value: string, at: number) =>
+  update({ sessionUpdate: 'state_update', state: value }, { 'ai.localix/at': at })
+
+describe('a question to an idle chat', () => {
+  test('starts the turn when it comes, not when the last turn ended', () => {
+    const driver = opened(true)
+    driver.line(state('running', 1000))
+    driver.line(state('idle', 9000))
+    // The person comes back an hour later; the agent asks before its `running` arrives.
+    driver.now = 9000 + 3_600_000
+    driver.line(PERMISSION)
+    const turn = { state: 'waiting' as const, since: driver.now, stopReason: null }
+    expect(driver.view.open[SID]?.turn).toEqual(turn)
+    driver.line(state('running', driver.now + 200))
+    expect(driver.view.open[SID]?.turn).toEqual(turn)
   })
 })

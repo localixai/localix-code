@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A chat whose agent asks a question before it says the turn has started (a permission, a
+  form) counts the turn's time from that question. It counted from the end of the last turn,
+  so a turn begun after a pause read "Working 54m" from its first second.
 - The agent in the app's chat controls the window: every chat session is given the window's
   tools as an MCP server of the app's, on 127.0.0.1, with a token of that chat's own, taken back
   when its tab closes. `state` says in a few lines what is open beside the chat; `window` opens

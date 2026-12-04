@@ -28,6 +28,7 @@ import { fieldsOf } from './ask-form.ts'
 import { chatOf } from './child-sessions.ts'
 import type { AskRef } from './state.ts'
 import { without } from './state.ts'
+import { UNDER_WAY } from './fold-turn.ts'
 import { mergeTool } from './tools.ts'
 import type { Tx } from './tx.ts'
 import { effect, log, meta, own, refuse, reply } from './tx.ts'
@@ -51,7 +52,10 @@ function setAsks(tx: Tx, session: SessionId, asks: readonly Ask[]): void {
   const turn = tx.state.view.open[session]?.turn
   if (!turn) return
   const state: TurnState = asks.length > 0 ? 'waiting' : ANSWERED[turn.state]
-  meta(tx, session, { asks, turn: { ...turn, state } })
+  // A question to an idle chat starts a turn now: the last turn's end is not its start.
+  const starts = !UNDER_WAY[turn.state] && UNDER_WAY[state]
+  const next = starts ? { state, since: tx.now, stopReason: null } : { ...turn, state }
+  meta(tx, session, { asks, turn: next })
 }
 
 function add(tx: Tx, ref: AskRef, ask: Ask, text: string): void {
