@@ -108,7 +108,7 @@ does yet, and a reviewer holds it.
 | S20 | LS-ARCH-2                       | The ui draws only `contracts`' view model and emits only its intents; it never sees the wire.          | `config/layers.cjs` (ui does not use `core` or the SDK)                           |
 | S21 | product rule                    | The extension speaks only to `localixd`. No agent is spawned, named or branched on (localixd D1).      | **review**                                                                        |
 | S22 | product rule                    | A turn ends only by the person's cancel. Closing a panel or VS Code never cancels one.                 | `packages/core/tests` (turns)                                                     |
-| S23 | product rule                    | One look: colors come from the editor's theme through `--lx-*` tokens, never a literal in a component. | `packages/ui/tests/tokens.test.ts`                                                |
+| S23 | product rule                    | One look: colors come from the host's theme through `--lx-*` tokens, never a literal in a component; the ui's tokens name no host (`apps/vscode/page/src/editor-theme.css` is the editor's). | `packages/ui/tests/tokens.test.ts`, `apps/vscode/page/tests/editor-theme.test.ts` |
 
 The whole standard: `standard/README.md` in the lab's workspace repository.
 

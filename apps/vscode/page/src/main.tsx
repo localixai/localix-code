@@ -9,6 +9,9 @@
 import '@localix-code/ui/styles.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import '@localix-code/ui/page.css'
+// The editor's theme over the ui's tokens: after the ui's sheets, so it wins.
+// oxlint-disable-next-line import/no-unassigned-import
+import './editor-theme.css'
 
 import { decodeHostMessage } from '@localix-code/contracts'
 import type { Draft, Saved } from '@localix-code/ui'

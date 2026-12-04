@@ -1,6 +1,7 @@
 /**
- * S23: colours come from the editor's theme through `--lx-*` tokens. No hex, rgb or hsl colour
- * literal appears in the ui's sources outside `styles/tokens.css`.
+ * S23: colours come from the host's theme through `--lx-*` tokens. No hex, rgb or hsl colour
+ * literal appears in the ui's sources outside `styles/tokens.css`, and that sheet names no host's
+ * theme: each host puts its own over it.
  */
 import { expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -31,33 +32,36 @@ test('no colour literal outside the tokens file', () => {
   expect(found).toEqual([])
 })
 
-test('the tokens file maps colours to the theme', () => {
-  const tokens = readFileSync(join(SRC, TOKENS), 'utf8')
-  expect(tokens).toContain('var(--vscode-foreground')
-  expect(tokens).toContain('var(--vscode-focusBorder')
-  // Every colour token falls back from a theme variable, never a bare literal first.
-  const bare = tokens.split('\n').filter((line) => /^\s*--lx-[\w-]+:\s*#/.test(line))
-  expect(bare).toEqual([])
+test('the tokens name no host: the editor and the window put their themes over them', () => {
+  const sheets = files(SRC).filter((path) => path.endsWith('.css'))
+  const named = sheets.flatMap((path) =>
+    readFileSync(path, 'utf8')
+      .split('\n')
+      .flatMap((line, index) =>
+        /--vscode-|var\(--(?:ground|ink|ov-\d|line)\b/.test(line)
+          ? [`${relative(SRC, path)}:${index + 1}`]
+          : [],
+      ),
+  )
+  expect(named).toEqual([])
 })
 
 test('the composer stands on its panel with no fill, its edge darkening as it is used', () => {
   // A grey field over the chat stood out more than anything in it: the composer is the panel's
-  // ground, its edge the field's, a little darker when pointed at and more when typed in. A high
-  // contrast theme draws both edges itself.
+  // ground, its edge the field's, a little darker when pointed at and more when typed in. (A high
+  // contrast theme drawing both edges itself is the editor's page's: its own test.)
   // The formatter wraps a long value, so the sheet is read with its whitespace folded.
   const tokens = readFileSync(join(SRC, TOKENS), 'utf8')
     .replace(/\(\s+/g, '(')
     .replace(/,\s+/g, ', ')
     .replace(/\s+\)/g, ')')
   expect(tokens).toContain('--lx-composer-bg: transparent;')
+  expect(tokens).toContain('--lx-composer-border: var(--lx-field-border);')
   expect(tokens).toContain(
-    '--lx-composer-border: var(--vscode-contrastBorder, var(--lx-field-border));',
+    '--lx-composer-border-hover: color-mix(in srgb, var(--lx-fg) 23%, transparent);',
   )
   expect(tokens).toContain(
-    '--lx-composer-border-hover: var(--vscode-contrastBorder, color-mix(in srgb, var(--lx-fg) 23%, transparent));',
-  )
-  expect(tokens).toContain(
-    '--lx-composer-border-focus: var(--vscode-contrastActiveBorder, color-mix(in srgb, var(--lx-fg) 36%, transparent));',
+    '--lx-composer-border-focus: color-mix(in srgb, var(--lx-fg) 36%, transparent);',
   )
   const composer = readFileSync(join(SRC, 'styles', 'composer.css'), 'utf8')
   const frame = composer.slice(

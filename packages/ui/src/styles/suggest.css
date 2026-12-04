@@ -16,7 +16,7 @@
   background: var(--lx-suggest-bg);
   color: var(--lx-suggest-fg);
   box-shadow: 0 0 8px 2px var(--lx-shadow-color);
-  font-family: var(--lx-mono);
+  font-family: var(--lx-suggest-font);
   font-size: var(--lx-editor-text);
 }
 

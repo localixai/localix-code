@@ -54,9 +54,3 @@ html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-
-/* The `/` and `@` list is the window's own, as its search's list is: the interface's font, not
-   an editor's (the extension keeps the editor's suggest widget). */
-.lx-sw {
-  font-family: var(--lx-font);
-}

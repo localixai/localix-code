@@ -12,6 +12,9 @@
 
   --lx-font: var(--ui-sys);
   --lx-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  /* The `/` and `@` list is the window's own, as its search's list is: the interface's font, not
+     an editor's. */
+  --lx-suggest-font: var(--lx-font);
   --lx-text-base: 13px;
   --lx-editor-text: 12px;
 
