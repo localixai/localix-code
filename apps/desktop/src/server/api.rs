@@ -1,8 +1,8 @@
 //! The API, once: every method the server answers, with what it is for, its params as JSON
 //! Schema, and whether it is work (it acts in the window or a terminal and takes as long as it
-//! takes, so it runs on a thread of its own). The dispatch (`methods::call`), `api/describe` and,
-//! through it, every adapter (the CLI, `llxcode mcp`, a plugin) read this one table: a method
-//! added here is served, described and reachable everywhere, with nothing else to keep in step.
+//! takes, so it runs on a thread of its own). The dispatch (`methods::call`) and `api/describe`
+//! read this one table: a method added here is served and described, with nothing else to keep
+//! in step.
 
 use serde_json::{Value, json};
 
@@ -42,7 +42,7 @@ const fn method(
 }
 
 /// Every method, in the order `api/describe` lists them.
-pub(super) const METHODS: [Method; 12] = [
+pub(super) const METHODS: [Method; 11] = [
     method(
         "window/call",
         "One call of the window tool: open, interact, screenshot, close, show, list. `args` is the \
@@ -80,16 +80,6 @@ pub(super) const METHODS: [Method; 12] = [
         ack_params,
         false,
         m::acknowledge,
-    ),
-    method(
-        "permission/ask",
-        "A permission a coding agent in one of the window's terminals asks the person for (`llxcode \
-         hook permission`), held in the Event Center until it is answered: the person's \
-         `choice`, or `undecided` once the agent goes on in its terminal, the terminal goes or \
-         this connection drops.",
-        super::permit::params,
-        true,
-        super::permit::ask,
     ),
     method(
         "events/subscribe",

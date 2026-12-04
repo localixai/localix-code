@@ -43,7 +43,6 @@ mod lifecycle;
 mod list;
 mod made;
 mod open;
-mod permits;
 mod registry;
 mod relay;
 mod restore;
@@ -74,7 +73,6 @@ use call::plain;
 pub use call::{Answered, Call, Failure, Output};
 pub use center::agent_of;
 pub use events::{Events, Quiet, said_block};
-pub use permits::{Choice, Permission};
 use registry::Registry;
 pub use registry::Said;
 
@@ -106,8 +104,6 @@ pub struct Desk {
     painting: Mutex<()>,
     /// What the agent asked the person to do, by tab, for the Event Center.
     asks: Mutex<HashMap<center::Subject, center::Ask>>,
-    /// The permissions coding agents in the terminals wait for the person's answer to.
-    permits: permits::Permits,
     /// Each web tab's page as the caller last read it whole.
     seen: Mutex<HashMap<u32, Arc<Mutex<changes::Seen>>>>,
     /// One lock per web tab: work in one never waits on another's.
@@ -189,7 +185,6 @@ impl Desk {
                 center: Mutex::default(),
                 painting: Mutex::new(()),
                 asks: Mutex::default(),
-                permits: permits::Permits::default(),
                 seen: Mutex::default(),
                 locks: Mutex::default(),
                 tabs_change: Mutex::new(()),

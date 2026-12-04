@@ -2,8 +2,6 @@
 //! its own, every call it shows is one the tool takes, the tool's description is built from it,
 //! and the Claude Code plugin's skills are stubs whose calls are the guide's own.
 
-use std::path::Path;
-
 use super::{description, guide};
 
 /// The topics this build has, the overview first.
@@ -73,17 +71,6 @@ fn arguments(call: &str) -> serde_json::Value {
     serde_json::from_str(json).unwrap_or_else(|why| panic!("{call}: {why}"))
 }
 
-/// A file of the plugin's, by its path from the plugin's folder.
-fn plugin(path: &str) -> String {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("plugins/claude-code");
-    std::fs::read_to_string(root.join(path)).unwrap()
-}
-
-/// A skill's or an agent's body: what follows its frontmatter.
-fn body(text: &str) -> &str {
-    text.splitn(3, "---\n").nth(2).unwrap_or(text)
-}
-
 #[test]
 fn every_topic_prints_alone_within_what_a_host_keeps() {
     assert_eq!(guide(None, &[]), guide(Some("window"), &[]));
@@ -133,63 +120,4 @@ fn the_description_is_the_overviews_lead_and_a_line_a_topic() {
     assert!(said.contains("llxcode guide <topic>"), "{said}");
     // It is the short form: the rest is a topic away.
     assert!(said.len() <= 2560, "{} bytes", said.len());
-}
-
-#[test]
-fn the_plugins_skills_are_stubs_of_the_guide() {
-    let text = whole();
-    for skill in ["window", "board"] {
-        let file = plugin(&format!("skills/{skill}/SKILL.md"));
-        let stub = body(&file);
-        assert!(stub.len() <= 1024, "{skill}: {} bytes", stub.len());
-        assert!(
-            file.contains("Bash(llxcode guide:*)"),
-            "{skill} may not run the guide"
-        );
-        let shown = calls(stub);
-        let short = short_calls(stub);
-        assert!(
-            shown.len() + short.len() >= 3,
-            "{skill} shows {} calls",
-            shown.len()
-        );
-        for call in shown {
-            assert!(text.contains(&call), "{skill}: the guide has no {call}");
-        }
-        for (line, _) in short {
-            assert!(text.contains(&line), "{skill}: the guide has no {line}");
-        }
-        // Each topic a stub sends to is one the guide has.
-        for after in stub.split("llxcode guide ").skip(1) {
-            let topic: String = after.chars().take_while(char::is_ascii_lowercase).collect();
-            assert!(
-                TOPICS.contains(&topic.as_str()),
-                "{skill}: no topic `{topic}`"
-            );
-        }
-    }
-    // The worker's calls are the guide's too.
-    for call in calls(&plugin("agents/worker.md")) {
-        assert!(text.contains(&call), "worker: the guide has no {call}");
-    }
-}
-
-#[test]
-fn the_window_skill_may_run_each_short_command_and_nothing_else_of_the_app() {
-    let file = plugin("skills/window/SKILL.md");
-    let allowed = (file.lines())
-        .find_map(|line| line.strip_prefix("allowed-tools: "))
-        .unwrap_or_default();
-    for verb in &crate::short::VERBS {
-        let rule = format!("Bash(llxcode {}:*)", verb.name());
-        assert!(
-            allowed.contains(&rule),
-            "the window skill may not run {rule}"
-        );
-    }
-    // The whole command would also let a skill quit the app or forget a secret.
-    assert!(!allowed.contains("Bash(llxcode:*)"), "{allowed}");
-    for never in ["quit", "secret"] {
-        assert!(!allowed.contains(&format!("llxcode {never}")), "{allowed}");
-    }
 }

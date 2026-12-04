@@ -1,6 +1,6 @@
 //! The client's side of the socket: find the server, start it when a call needs one (the app,
 //! through LaunchServices, when this program is the app's; else this program as `serve`), say
-//! `initialize`, and keep a [`Link`] to ask on. The CLI and `--said --follow` are its clients.
+//! `initialize`, and keep a [`Link`] to ask on. `llxcode open` is its client.
 
 mod link;
 mod params;
@@ -16,7 +16,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 pub use link::{Answer, Error, Link, Notes};
-pub use params::{Caller, environment, window_params};
+pub use params::{Caller, environment};
 
 use crate::wire::PROTOCOL;
 
@@ -103,7 +103,7 @@ impl Client {
             .request("initialize", hello, Some(SHAKE))
             .map_err(|why| match why {
                 Error::Foreign(detail) => format!(
-                    "another build's server answers, of another protocol: quit Localix Code (`llxcode quit`) and call again ({detail})"
+                    "another build's server answers, of another protocol: quit Localix Code and call again ({detail})"
                 ),
                 Error::Broken(_) | Error::Timeout => {
                     format!("the server did not complete the handshake: {why}")
@@ -137,7 +137,7 @@ pub enum Trouble {
 }
 
 /// `method` asked of the server, once more after a connection that broke under it: the one
-/// request every adapter (the CLI, `llxcode mcp`) makes.
+/// request `llxcode open` makes.
 pub fn ask(start: Start, method: &str, params: &Value) -> Result<Answer, Trouble> {
     let notes: Notes = Arc::new(|_, _| {});
     // Every request has a key, so that the one made again is not done twice.
@@ -185,9 +185,7 @@ fn start_server() -> Result<Child, String> {
         None => {
             let exe = std::env::current_exe().map_err(|e| format!("cannot find itself: {e}"))?;
             let mut server = Command::new(exe);
-            // The server starts terminals too: with what the person set, not the caller's
-            // session.
-            server.env_clear().envs(params::scrubbed()).arg("serve");
+            server.arg("serve");
             // SAFETY: the hook calls only setsid, which is async-signal-safe: the server outlives
             // this caller's terminal and its process group.
             unsafe { server.pre_exec(detach) };

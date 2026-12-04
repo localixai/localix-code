@@ -1,6 +1,5 @@
 //! A terminal's tab: starting a program in a session, typing into it, reading its screen.
 
-mod env;
 mod listen;
 mod room;
 
@@ -85,11 +84,7 @@ impl Desk {
             self.drop_session(ended);
         }
         let id = self.next_terminal.fetch_add(1, Ordering::SeqCst);
-        let folder = crate::projects::of_key(group)
-            .and_then(|project| self.project_by_id(project))
-            .map(|project| project.path);
-        let own = env::own(id, folder.as_deref(), vars);
-        let session = Session::start_after(command, dir, vars, None, before, &own)
+        let session = Session::start_after(command, dir, vars, None, before)
             .map_err(|e| format!("could not start it: {e}"))?;
         let session = Arc::new(session);
         if let Some(view) = self.view(id, command, (group, aside), &session) {

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A terminal of the app is a plain terminal: the app puts nothing of its own in it, no
+  `llxcode` on its `PATH`, no variables, no Claude Code plugin. The `llxcode` command keeps
+  `open [DIR]`, `serve` and `--version`; `window`, `guide`, `status`, `quit`, `mcp`, `secret`
+  and `hook` are gone, and so is the Claude Code plugin. What went with them: an agent in a
+  terminal no longer controls the window; a terminal agent's permission requests are no longer
+  answered in the Event Center; Claude Code's session id no longer comes from its hooks (the
+  command line and "+" still give it); a page's comments no longer reach an agent in a
+  terminal as a turn. The agent in the app's chat will control the window instead, through MCP.
+  A card run by an agent from the board starts it on a prompt that reads the card from
+  `.localix/board.json`. A secret is saved as a file of its own, `secrets/NAME` in the config
+  folder. Scripts call the app's API with `apps/desktop/scripts/api.mjs`.
 - A thin status bar at the window's foot: the cup and Settings, the project's branch with what
   is to push and pull (it shows Git), the count of uncommitted changes (it opens Git Diff),
   localixd (its version, "Installing localixd …" while it installs or updates, a dot when an

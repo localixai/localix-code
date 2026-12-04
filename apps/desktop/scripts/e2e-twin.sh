@@ -43,10 +43,12 @@ twin sh "$name" -- 'twin guest display --set 1512x982' >/dev/null
 # shellcheck disable=SC2016 # $(id -u) is the twin's user, expanded in the twin.
 twin sh "$name" -- 'launchctl disable gui/$(id -u)/com.apple.tipsd; launchctl bootout gui/$(id -u)/com.apple.tipsd 2>/dev/null; true' >/dev/null
 
-# The tree as e2e.sh reads it: the script, the demo project, and assets/ for --update.
+# The tree as e2e.sh reads it: the script, its client of the app's API, the demo project, and
+# assets/ for --update.
 guest=/Users/twin/llxcode
 twin sh "$name" -- "rm -rf $guest && mkdir -p $guest/apps/desktop/scripts $guest/assets $guest/target/e2e" >/dev/null
 twin put "$name" apps/desktop/scripts/e2e.sh "$guest/apps/desktop/scripts/e2e.sh" >/dev/null
+twin put "$name" apps/desktop/scripts/api.mjs "$guest/apps/desktop/scripts/api.mjs" >/dev/null
 twin put "$name" apps/desktop/e2e "$guest/apps/desktop/e2e" >/dev/null
 twin put "$name" "$app" "$guest/Localix Code.app" >/dev/null
 for mine in "$HOME/.local/share/llxcode" "$HOME/.local/share/llxterm"; do

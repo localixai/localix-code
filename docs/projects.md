@@ -75,9 +75,7 @@ change_events, change_cursors                          -- the feed, as now
 
 - Every call names its project by path: `project` (absolute) replaces `owner`, with `agent`
   (optional) and `cwd`. The server canonicalizes it and finds or makes its row.
-- The CLI, `llxcode mcp` and the plugin resolve the project the same way: `--project DIR`, else
-  `LLXCODE_PROJECT`, else `root_of(cwd)` (`client::Caller`). The plugin passes its session's
-  folder with every call it runs (`--project`), wherever its hooks run.
+- A client resolves the project as `root_of(folder)` (`client::Caller`).
 - `llxcode open [path]`: the app, showing the project of `path` (as `code .` opens a folder).
 - A note (`comment/added`) carries the project's path and the agent's name. It reaches the
   tab's owner and, as well, the session in the terminal of the app's that the opening call came
@@ -138,4 +136,4 @@ do not.
 - `browser/`: the window knows the shown project (`scope.rs`) and each tab's project; the strip and
   the side draw the shown one's tabs; history and suggestions are told by the desk (the store), not
   kept in the window; the switcher is `host_project.rs`.
-- The plugin and MCP: no owner logic of their own; they pass the folder.
+- A client: no owner logic of its own; it passes the folder.

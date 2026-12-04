@@ -98,11 +98,6 @@ pub(in crate::desk::center) enum Do {
     Answer { tab: String },
     /// The command that resumes, or continues, terminal `key`'s agent typed into it again.
     Resume { key: String },
-    /// The person's answer to permission `request`, held for a coding agent (desk/permits.rs).
-    Permit {
-        request: u64,
-        choice: crate::desk::permits::Choice,
-    },
     /// Gone from the center until it changes.
     Dismiss,
 }
@@ -124,8 +119,7 @@ impl Do {
             | Do::Unblock { .. }
             | Do::Close { .. }
             | Do::Answer { .. }
-            | Do::Resume { .. }
-            | Do::Permit { .. } => Role::Act,
+            | Do::Resume { .. } => Role::Act,
             Do::Dismiss => Role::Dismiss,
         }
     }

@@ -2,7 +2,7 @@
 # Installs Localix Code, the app, which is all there is to install:
 #   curl -fsSL https://raw.githubusercontent.com/localixai/localix-code/main/install.sh | sh
 # macOS: Localix Code.app into ~/Applications. Linux: the program into ~/.local/share/llxcode.
-# Nothing else is put anywhere: `llxcode` and the agents' plugin are in the app's own terminals.
+# Nothing else is put anywhere.
 # LLXCODE_VERSION=0.1.0 picks a release. The download's checksum is verified against the
 # release's SHA256SUMS before anything is written.
 set -eu

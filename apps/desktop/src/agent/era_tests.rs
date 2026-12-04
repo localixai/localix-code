@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::{Era, LEGACY, MODERN, discovered, initialized, of};
+use super::{Era, INSTRUCTIONS, LEGACY, MODERN, discovered, initialized, of};
 
 /// The `_meta` of a modern request in revision `revision`.
 fn meta(revision: &str) -> serde_json::Value {
@@ -14,21 +14,24 @@ fn meta(revision: &str) -> serde_json::Value {
 
 #[test]
 fn the_revision_asked_is_spoken_when_known_else_the_newest_legacy_one() {
-    let known = initialized(&json!({"protocolVersion": "2025-03-26"}));
+    let known = initialized(&json!({"protocolVersion": "2025-03-26"}), INSTRUCTIONS);
     assert_eq!(known["protocolVersion"], "2025-03-26");
-    let newest = initialized(&json!({"protocolVersion": "2025-11-25"}));
+    let newest = initialized(&json!({"protocolVersion": "2025-11-25"}), INSTRUCTIONS);
     assert_eq!(newest["protocolVersion"], "2025-11-25");
     // The modern revision has no `initialize`: a host that asks for it there, or for one
     // unknown, is spoken to in the newest revision that has.
     for asked in ["1999-01-01", MODERN] {
-        let other = initialized(&json!({"protocolVersion": asked}));
+        let other = initialized(&json!({"protocolVersion": asked}), INSTRUCTIONS);
         assert_eq!(other["protocolVersion"], LEGACY[0], "{asked}");
     }
 }
 
 #[test]
 fn a_host_that_searches_tools_by_the_instructions_finds_every_kind_of_tab() {
-    for said in [initialized(&json!({})), discovered()] {
+    for said in [
+        initialized(&json!({}), INSTRUCTIONS),
+        discovered(INSTRUCTIONS),
+    ] {
         let said = said["instructions"]
             .as_str()
             .unwrap_or_default()
@@ -78,7 +81,7 @@ fn a_modern_request_is_refused_as_the_protocol_says_when_it_cannot_be_served() {
 
 #[test]
 fn discovery_says_every_revision_served_and_what_the_server_is() {
-    let said = discovered();
+    let said = discovered(INSTRUCTIONS);
     assert_eq!(said["resultType"], "complete");
     let versions: Vec<_> = (said["supportedVersions"].as_array().unwrap().iter())
         .map(|version| version.as_str().unwrap())

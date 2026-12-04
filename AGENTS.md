@@ -21,7 +21,7 @@ TypeScript workspace: `packages/` (contracts, patch, view, the sans-I/O core, th
 `apps/vscode/` (the extension's host and its page), one Bun workspace at the root. Every change
 under `packages/` or `apps/vscode/` follows [docs/typescript.md](docs/typescript.md), its rules
 S1–S23 and its commands (`bun install`, then `bun run check` at the root), not the Rust rules of
-this file. The app's own TypeScript (`apps/desktop/ui`, `apps/desktop/editor`, `apps/desktop/plugins/`, `site/`) keeps
+this file. The app's own TypeScript (`apps/desktop/ui`, `apps/desktop/editor`, `site/`) keeps
 its checks here and in CONTRIBUTING.md.
 
 ## Always
@@ -132,8 +132,8 @@ screen is not finished, and the person should not be the first to see it.
 - **Capture the window.** Bring the app to the front (`open -a ~/Applications/"Localix Code.app"`),
   read the window's place from System Events, and `screencapture -x -R x,y,w,h` it to the
   scratch directory. If another app is in front, the capture shows that app: check which process
-  is frontmost, and read the picture before trusting it. `llxcode window screenshot` captures a
-  tab's page, not the window's own parts.
+  is frontmost, and read the picture before trusting it. A `window/call` screenshot
+  (`apps/desktop/scripts/api.mjs`) captures a tab's page, not the window's own parts.
 - **Measure what a picture cannot settle.** `agent-desktop snapshot --app "Localix Code" -i
   --compact --include-bounds` gives each control's name, role and rectangle: use it to check
   that a thing is centred, aligned, the size meant, and named for assistive tools. Its own
@@ -165,16 +165,16 @@ Each of these has already cost a round.
   `serve`, and the other way round; check the one that was not used while developing.
 - **Nothing waits for a chance redraw.** What must be shown is shown when its cause happens,
   with the window in front or behind.
-- **Nothing is written into an agent's settings or the person's home.** Agents reach the app
-  only through its terminals' environment (`reach`); the Store writes into an agent only on the
-  person's yes.
+- **Nothing is written into an agent's settings or the person's home.** A terminal of the app
+  is a plain terminal, with nothing of the app's in its environment; the Store writes into an
+  agent only on the person's yes.
 
 ## A change is done when
 
 One pass, and the person has nothing to send back for a detail that could have been seen.
 
 1. The test written first passes, with `cargo fmt --check`, `cargo clippy --all-targets -- -D
-   warnings` and `cargo test` clean, and the plugin's `bun test` where the plugin changed.
+   warnings` and `cargo test` clean.
 2. What a person sees was looked at in the running app (above), measured where placement
    matters, in the states it has.
 3. It was used as a person would use it: the click, the key, the wrong input, the second time.
@@ -186,18 +186,18 @@ One pass, and the person has nothing to send back for a detail that could have b
 
 ## Running a build on this machine
 
-The app is the server, in `~/Applications/Localix Code.app`; its terminals have its `llxcode`
-first on their `PATH`. Outside them, call the bundle's program:
-`~/Applications/"Localix Code.app"/Contents/MacOS/llxcode`.
+The app is the server, in `~/Applications/Localix Code.app`. Its API is asked with
+`node apps/desktop/scripts/api.mjs METHOD [PARAMS]` (`app/status`, `app/quit`, `window/call`…;
+`api/describe` lists them).
 
 1. Build and bundle: `cargo build --release && apps/desktop/scripts/bundle-macos.sh`.
 2. Replace the bundle whole. `ditto` it to `Localix Code.app.new`, then move that over the old one.
    Never copy over the binary.
-3. Restart: run `llxcode quit`, wait until the old process is gone (`pgrep -f "Localix
-   Code.app/Contents/MacOS"`; an `open` sent sooner fails with error -600), then
+3. Restart: run `node apps/desktop/scripts/api.mjs app/quit`, wait until the old process is gone
+   (`pgrep -f "Localix Code.app/Contents/MacOS"`; an `open` sent sooner fails with error -600), then
    `env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin open -g -a ~/Applications/"Localix Code.app" --args serve`.
    The bare environment matters: an app opened from an agent's shell hands that session's
    variables to every terminal the person opens in it. Under `serve` the window opens when the
    app is brought forward: `open -a ~/Applications/"Localix Code.app"`.
-4. Check that `llxcode status` names the new build. Another session may start an older app after
-   the quit. If it does, open the new one again: it takes over.
+4. Check that `node apps/desktop/scripts/api.mjs app/status` names the new build. Another session
+   may start an older app after the quit. If it does, open the new one again: it takes over.

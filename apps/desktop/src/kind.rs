@@ -26,7 +26,7 @@ pub struct About {
     pub glyph: &'static str,
     /// The fields the tool takes on its tab, each with its JSON Schema.
     pub fields: &'static [(&'static str, &'static str)],
-    /// Its topic of the guide (`llxcode guide <id>`): its first sentence is its line in the
+    /// Its topic of the guide (the tool's `guide` action): its first sentence is its line in the
     /// tool's description.
     pub guide: &'static str,
     /// How it is acted on, said after a field it does not take.

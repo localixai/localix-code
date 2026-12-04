@@ -63,8 +63,7 @@ impl Home {
             .current_dir(cwd)
             .env("LLXCODE_TEST_DIR", &self.dir)
             .env("LLXCODE_HOME", &self.dir)
-            .env("XDG_CONFIG_HOME", &self.dir)
-            .env_remove("LLXCODE_PROJECT");
+            .env("XDG_CONFIG_HOME", &self.dir);
         command
     }
 
@@ -78,12 +77,28 @@ impl Home {
         command.output().unwrap()
     }
 
-    /// One `window` call: whether it came to what it asked, and what it printed.
+    /// One `window` call from a caller in `cwd`, over the API (`window/call`), the server
+    /// started first if none listens: whether it came to what it asked, and what it said.
     pub fn window(&self, cwd: &Path, json: &str) -> (bool, String) {
-        let out = self.run(cwd, &["window", json]);
-        let text = String::from_utf8_lossy(&out.stdout).to_string()
-            + &String::from_utf8_lossy(&out.stderr);
-        (out.status.success(), text)
+        let args: Value = serde_json::from_str(json).unwrap();
+        if UnixStream::connect(self.socket()).is_err() {
+            self.start(&[]);
+        }
+        let caller = crate::client::Caller::at(cwd, None);
+        let starts = args.get("action").and_then(Value::as_str) == Some("open")
+            || args.get("command").is_some();
+        let params = caller.with(serde_json::json!({
+            "cwd": cwd.display().to_string(),
+            "env": starts.then(crate::client::environment),
+            "args": args,
+            "idempotencyKey": crate::token(),
+        }));
+        let (client, _) = self.client();
+        match client.request("window/call", params) {
+            Ok(answer) => (true, said(&answer)),
+            Err(crate::client::Error::Rpc(why)) => (false, why.message),
+            Err(why) => panic!("window/call: {why:?}"),
+        }
     }
 
     /// A server started now, with `envs` added to its environment (a build of another name); it
@@ -166,7 +181,12 @@ impl Home {
 impl Drop for Home {
     fn drop(&mut self) {
         let pid = self.pid();
-        self.run(Path::new("/tmp"), &["quit"]);
+        if let Ok(stream) = UnixStream::connect(self.socket()) {
+            let notes: Notes = Arc::new(|_, _| {});
+            if let Ok(client) = Client::over(stream, &notes) {
+                let _ = client.request("app/quit", serde_json::json!({}));
+            }
+        }
         if let Some(pid) = pid {
             Self::wait_gone(pid);
             // SAFETY: as above; a server that did not stop is ended.
@@ -179,4 +199,16 @@ impl Drop for Home {
 /// `method` asked of `client`, and what it answered; a failure fails the test.
 pub fn asked(client: &Client, method: &str, params: Value) -> Value {
     client.request(method, params).unwrap().value
+}
+
+/// What an answer says: its text, and for a picture that came as bytes, its size.
+fn said(answer: &crate::client::Answer) -> String {
+    let text = answer.value["text"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    match &answer.blob {
+        Some(blob) => format!("{text}\n\nScreenshot ({} bytes)", blob.bytes.len()),
+        None => text,
+    }
 }

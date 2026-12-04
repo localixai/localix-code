@@ -23,7 +23,7 @@ A change is done only when it looks right in each of these states, alone and tog
 | Accessibility | Reduce Transparency, Increase Contrast, Reduce Motion                  |
 | Accent       | any the person chose: none reaches the window (its accent is the ink)  |
 
-Ask the person to look, or take a `llxcode window` screenshot of a tab. Compare against Finder,
+Ask the person to look, or take a `window/call` screenshot of a tab (`apps/desktop/scripts/api.mjs`). Compare against Finder,
 Safari or System Settings side by side when no number decides.
 
 ## Layers

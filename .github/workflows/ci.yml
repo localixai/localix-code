@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - run: apps/desktop/scripts/check-versions.sh
-      - run: sh -n install.sh && sh -n apps/desktop/plugins/claude-code/bin/llxcode
+      - run: sh -n install.sh
       # The terminal core is built from source on Linux, with the Zig its bindings take.
       - name: Zig for the terminal core
         run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
@@ -57,7 +57,7 @@ jobs:
           cargo "+$msrv" check --locked --all-targets
 
   # What is the same on every system and needs no Rust build: the scripts, the dependency tree's
-  # advisories and licences, and the TypeScript of the WebViews, the editor and the plugin's hooks.
+  # advisories and licences, and the TypeScript of the WebViews and the editor.
   web:
     runs-on: [self-hosted, linux, x64, llxterm]
     timeout-minutes: 30
@@ -71,10 +71,10 @@ jobs:
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-deny@0.20.2,shellcheck@0.11.0
-      - run: shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/e2e/agent/home.sh apps/desktop/plugins/claude-code/bin/llxcode
+      - run: shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/e2e/agent/home.sh
       # Advisories, licences and sources of the dependency tree, as deny.toml says.
       - run: cargo deny --locked check
-      - run: bun test src/browser src/editor plugins/claude-code/hooks
+      - run: bun test src/browser src/editor
         working-directory: apps/desktop
       # The editor's packages first: the WebViews' typecheck checks its page and scripts with them.
       - name: The editor's packages

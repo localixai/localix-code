@@ -53,7 +53,7 @@ impl Desk {
             });
             // A card run by an agent: the board takes it as its worker's, then its terminal starts.
             let prepared = action.and_then(|action| {
-                super::board_run::prepared(action, &kept.key, crate::browser::agent_started_on)
+                super::board_run::prepared(action, crate::browser::agent_started_on)
             });
             let done = prepared
                 .and_then(|(action, run)| {

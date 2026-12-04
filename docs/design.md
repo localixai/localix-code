@@ -1,26 +1,20 @@
 # The app, protocol and updates (design)
 
-What llxcode is to an agent: one command, `llxcode window '<json>'` (or the same action as a short
-command, `llxcode click e12`, several joined by `+` into one call), that reaches the one app
-of the user, which holds the window and all its state. The desk calls no model and knows no agent:
-an integration (a plugin of the agent's host, loaded in the app's own terminals) adds what
-that host offers on top of the same command. Each part below is built test first; a live check uses a hidden window only.
+The app is one per user and holds the window and all its state. Its API is JSON-RPC on a unix
+socket: `llxcode open [DIR]` is its client, and so are scripts and the end-to-end run
+(`apps/desktop/scripts/api.mjs`). A terminal of the app is a plain terminal: nothing of the app
+is put in its environment, and a program in it does not control the window. The agent in the
+app's chat is the one that controls the window, through an MCP server the app gives each chat
+session (`agent/`). The desk calls no model and knows no agent. Each part below is built test
+first; a live check uses a hidden window only.
 
 ## Layers
 
 ```text
-an agent ──shell──▶ llxcode window '<json>' ──one socket a call──▶ the app ──▶ window, tabs, PTYs
-                                                                     (one per user, holds
-an integration ──▶ llxcode window --watch ═══════one socket══▶      all the state)
+llxcode open, a script ──one socket a call──▶ the app ──▶ window, tabs, PTYs
+                                               (one per user, holds all the state)
+an agent in the chat ──MCP──▶ the app
 ```
-
-- Every agent drives the desk the same way, from its shell: a call is a process that connects,
-  asks, prints the answer and exits. Nothing of an agent's host is in the crate.
-- The app is the only owner of the window, and there is one per user (below).
-- An integration keeps what its host needs: one follower of the app's events (`--watch`: the
-  app, its tabs, the board and the person's comments, or `--said --follow` for the comments
-  alone), the board in brief at a session's start (`llxcode window --board`), its own
-  instructions (skills), its own model and settings. It looks at nothing now and then.
 
 ## One app per user
 
@@ -44,8 +38,7 @@ an integration ──▶ llxcode window --watch ═══════one socket�
 - Notifications from the server, by subscription: `comment/added`, `tab/closed`,
   `app/quitting`. No polling.
 - The API describes itself (`api/describe`): every method with its params as JSON Schema, the
-  events, the window tool. The adapters (the CLI, `llxcode mcp`, a plugin) hold no list of their
-  own.
+  events, the window tool. A client holds no list of its own.
 - Binary payloads (screenshots) travel on the same connection, as a frame that announces its
   length, not as a temporary file.
 - Each request has an idempotency key: a call retried after a broken connection is not done
@@ -54,21 +47,18 @@ an integration ──▶ llxcode window --watch ═══════one socket�
 
 ## What survives a break
 
-- Comments are kept by the app until their delivery is acknowledged, so a follower that
+- Comments are kept by the app until their delivery is acknowledged, so a subscriber that
   reconnects loses none; it subscribes again and is told them again.
 - The app outlives its window: a closed window or a crashed WebView opens again on the next
   call.
 
 ## Updates
 
-One thing moves: the app. The command, the MCP server and the Claude Code plugin are its own.
+One thing moves: the app.
 
 - **The app.** `install.sh` (or the release's `Localix-Code-macos.zip`) replaces it whole. A running
-  app is the old one until it quits; the next call starts the new one.
-- **The command, the MCP server and the plugin** reach the agents only through the app's
-  terminals' environment (`reach`): the bundle's `llxcode` first on their `PATH`, the app's copy
-  of its plugin, the settings files that declare its server by the bare command. A terminal
-  started after an update is told the new ones; nothing outside the app names its program.
+  app is the old one until it quits; the next call starts the new one. Nothing outside the app
+  names its program.
 - **Client and server.** `initialize` compares protocol versions; a server of another protocol is
   named, never joined: quit it, and the next call starts this build's.
 
@@ -77,5 +67,5 @@ One thing moves: the app. The command, the MCP server and the Claude Code plugin
 1. One server per user; a second start is quiet.
 2. The protocol: `initialize`, ids and pipelining, notifications, binary screenshots, idempotent
    retries.
-3. The app as the server; the API that describes itself; the adapters on it (CLI, MCP, plugin).
-4. The app's terminals reach the app: the command, the plugin, the MCP server.
+3. The app as the server; the API that describes itself.
+4. The agent in the chat controls the window through MCP.

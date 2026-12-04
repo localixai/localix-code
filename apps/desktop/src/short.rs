@@ -87,11 +87,6 @@ impl Verb {
     }
 }
 
-/// Whether `name` is a verb of the table.
-pub fn is_verb(name: &str) -> bool {
-    VERBS.iter().any(|verb| verb.name == name)
-}
-
 /// The steps `argv` (the words after `llxcode`, a verb first) asks for, `+` between them; `do`
 /// takes them as strings, `do -` a line each from `stdin`, which also gives a `-` text.
 pub fn steps(

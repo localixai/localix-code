@@ -7,8 +7,6 @@ use serde_json::{Value, json};
 use super::*;
 #[path = "desk/events_tests.rs"]
 mod events;
-#[path = "desk/plugin_tests.rs"]
-mod plugin;
 #[path = "desk/said_tests.rs"]
 mod said;
 use crate::testing::Scratch;

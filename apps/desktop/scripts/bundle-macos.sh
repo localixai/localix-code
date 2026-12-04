@@ -1,10 +1,7 @@
 #!/bin/sh
 # Builds Localix Code.app around a release build: the program as the app's executable, its icon and
-# Info.plist (apps/desktop/packaging/macos), the version Cargo.toml says, the Claude Code plugin
-# (Contents/Resources/claude-code), which its terminals load a copy of (apps/desktop/src/reach/claude.rs), and
-# a folder with one link to the program for its terminals' PATH (Contents/Resources/bin). The app
-# is all there is to install, and it puts nothing anywhere else; the CLI and the app are the one
-# program.
+# Info.plist (apps/desktop/packaging/macos) and the version Cargo.toml says. The app is all there
+# is to install, and it puts nothing anywhere else.
 #   apps/desktop/scripts/bundle-macos.sh [target/release/llxcode] [out-dir]
 # Signed ad hoc, so the system runs it here, unless LLXCODE_SIGN names an identity
 # ("Developer ID Application: …"): then it is signed with that, with a secure timestamp, and a
@@ -20,8 +17,6 @@ binary=${1:-target/release/llxcode}
 out=${2:-target/release/bundle/macos}
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/desktop/Cargo.toml | head -n 1)
 [ -x "$binary" ] || { echo "no program at $binary: cargo build --release first" >&2; exit 1; }
-# The plugin is the app's: one version for both, or the app would call its plugin old.
-apps/desktop/scripts/check-versions.sh >/dev/null
 
 app="$out/Localix Code.app"
 stage="$out/.Localix Code.app.new"
@@ -36,11 +31,6 @@ plutil -lint "$stage/Contents/Info.plist" >/dev/null
 cp "$binary" "$stage/Contents/MacOS/llxcode"
 chmod 0755 "$stage/Contents/MacOS/llxcode"
 cp apps/desktop/packaging/macos/llxcode.icns "$stage/Contents/Resources/llxcode.icns"
-# The folder the app's terminals put first on their PATH (apps/desktop/src/reach.rs): one relative link to the
-# program, so nothing else of the bundle is on it, sealed by the bundle's signature.
-mkdir -p "$stage/Contents/Resources/bin"
-ln -s ../../MacOS/llxcode "$stage/Contents/Resources/bin/llxcode"
-rsync -a --exclude .DS_Store --exclude node_modules --exclude '*.spec.ts' apps/desktop/plugins/claude-code/ "$stage/Contents/Resources/claude-code/"
 printf 'APPL????' > "$stage/Contents/PkgInfo"
 # The one signature of the bundle covers its program and its resources, but a Mach-O file among the
 # resources would not be signed as code: it has to be signed before the bundle, so it stops here.

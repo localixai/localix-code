@@ -2,14 +2,14 @@
 //! `initialize` and is answered in the revision it asks for; a modern one (2026-07-28) opens
 //! with nothing: each request names its revision and the host's capabilities in `_meta`, is
 //! served on its own, and its result says its type. Which one a request is of is read from the
-//! request alone, so both are served on the one process.
+//! request alone, so both are served on the one endpoint.
 
 use serde_json::{Value, json};
 
 /// The revision served request by request.
-pub(super) const MODERN: &str = "2026-07-28";
+pub const MODERN: &str = "2026-07-28";
 /// The revisions that open with `initialize`, newest first.
-pub(super) const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+pub const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// Where a modern request names its revision, and the capabilities of the host that sent it.
 const REVISION: &str = "io.modelcontextprotocol/protocolVersion";
@@ -22,8 +22,8 @@ const LISTED_FOR: u64 = 300_000;
 
 /// What the server is for, which a host may keep in view while the tool itself waits to be
 /// looked up: every kind of tab and what one would ask of it, and nothing the tool's own
-/// description says.
-const INSTRUCTIONS: &str = "A window the person watches, holding this project's tabs: web pages \
+/// description says. A server with more tools says more (`agent::INSTRUCTIONS`).
+pub const INSTRUCTIONS: &str = "A window the person watches, holding this project's tabs: web pages \
     (check a page you build, play a UI flow, size it as a phone, take a screenshot), real \
     terminals (a REPL, an installer's questions, a login, another agent's interface) and the \
     project's kanban board of cards (plan work, take a card, hand it in for the person's review). \
@@ -31,23 +31,23 @@ const INSTRUCTIONS: &str = "A window the person watches, holding this project's 
 
 /// The era a request is served in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Era {
+pub enum Era {
     Legacy,
     Modern,
 }
 
 /// A request refused before it is served: the error's code, its words and what it carries.
 #[derive(Debug, PartialEq)]
-pub(super) struct Refusal {
-    pub(super) code: i64,
-    pub(super) message: &'static str,
-    pub(super) data: Option<Value>,
+pub struct Refusal {
+    pub(crate) code: i64,
+    pub(crate) message: &'static str,
+    pub(crate) data: Option<Value>,
 }
 
 /// The era of the request `method` with `params`: modern when its `_meta` names a revision,
 /// which must be the modern one and come with the host's capabilities; else legacy. Discovery
 /// is modern only, so one that names no revision is malformed.
-pub(super) fn of(method: &str, params: &Value) -> Result<Era, Refusal> {
+pub fn of(method: &str, params: &Value) -> Result<Era, Refusal> {
     let meta = &params["_meta"];
     let refused = |code, message, data| {
         Err(Refusal {
@@ -84,7 +84,7 @@ fn server_info() -> Value {
 
 /// The `initialize` result: the legacy revision to speak (the one asked when it is known, else
 /// the newest), and what the server offers.
-pub(super) fn initialized(params: &Value) -> Value {
+pub fn initialized(params: &Value, instructions: &str) -> Value {
     let asked = params["protocolVersion"].as_str().unwrap_or_default();
     let revision = (LEGACY.iter())
         .find(|known| **known == asked)
@@ -93,18 +93,18 @@ pub(super) fn initialized(params: &Value) -> Value {
         "protocolVersion": revision,
         "capabilities": {"tools": {}},
         "serverInfo": server_info(),
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions,
     })
 }
 
 /// The `server/discover` result: the revisions served, and what the server offers.
-pub(super) fn discovered() -> Value {
+pub fn discovered(instructions: &str) -> Value {
     json!({
         "resultType": "complete",
         "supportedVersions": supported(),
         "capabilities": {"tools": {}},
         "_meta": {"io.modelcontextprotocol/serverInfo": server_info()},
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions,
         "ttlMs": DISCOVERED_FOR,
         "cacheScope": "public",
     })
@@ -112,7 +112,7 @@ pub(super) fn discovered() -> Value {
 
 impl Era {
     /// `result` as this era has a finished one: a modern result says that it is complete.
-    pub(super) fn complete(self, mut result: Value) -> Value {
+    pub fn complete(self, mut result: Value) -> Value {
         if self == Self::Modern {
             result["resultType"] = "complete".into();
         }
@@ -121,7 +121,7 @@ impl Era {
 
     /// `result`, a list, as this era has one: a modern list says how long it may be kept, and
     /// that it is the same for every caller.
-    pub(super) fn listed(self, result: Value) -> Value {
+    pub fn listed(self, result: Value) -> Value {
         let mut result = self.complete(result);
         if self == Self::Modern {
             result["ttlMs"] = LISTED_FOR.into();

@@ -9,8 +9,6 @@ apps/desktop/ui/node_modules/
 apps/desktop/bench/target/
 apps/desktop/bench/quick/target/
 .localix/
-# The plugin API declarations Claude Code writes beside a plugin it loads from a folder.
-apps/desktop/plugins/claude-code/.claude-plugin/types/
 # The TypeScript workspace (packages/, apps/vscode/): its installs, the extension's build and
 # package, coverage and logs.
 node_modules/

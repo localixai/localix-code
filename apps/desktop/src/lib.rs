@@ -3,20 +3,20 @@
 //! in a PTY, painted into tabs of the window; pages on the system's WebView (WKWebView on macOS,
 //! WebKitGTK on Linux), each driven through a probe script; a bar and a side that list the tabs of one project at a time, kept as one layout of
 //! windows, workspaces and tabs; on macOS a small preview in a screen corner. The app is the
-//! server (`llxcode open`, or the bundle; `llxcode serve` is its launch out of sight, as a call
-//! starts it): an agent calls it from its shell, `llxcode window '<json>'`, over a unix socket,
-//! and the app keeps each caller's tabs apart, within the project they work in.
+//! server (the bundle, or `llxcode open`; `llxcode serve` is its launch out of sight), and keeps
+//! each caller's tabs apart, within the project they work in. Its terminals are plain terminals:
+//! nothing of the app's is put into them.
 //!
 //! The layers, from the window up: [`browser`] (the window and its pages), [`terminal`]
 //! (sessions), [`desk`] (the `window` actions over both, tabs kept per owner and project), [`board`]
 //! (the project's cards), [`projects`], [`ledger`] and [`layout`] (what the desk keeps of a
-//! project, its panes and its windows), [`store`] (the database under them), [`reach`] (how
-//! what runs in the app's terminals reaches it), [`server`] and [`client`] (the socket), [`cli`].
-//! The desk knows no model: an agent of any kind drives it through the CLI, and its plugin is
-//! its own.
+//! project, its panes and its windows), [`store`] (the database under them), [`agent`] (what an
+//! agent is served to control the window), [`server`] and [`client`] (the socket), [`cli`] (the
+//! program's start). The desk knows no model.
 
 pub mod account;
 pub mod acp;
+pub mod agent;
 pub(crate) mod agents;
 pub mod board;
 pub mod browser;
@@ -30,7 +30,6 @@ pub(crate) mod fds;
 pub mod feed;
 pub mod fetch;
 pub mod files;
-pub mod follow;
 mod git;
 mod git_diff;
 #[cfg(feature = "test-server")]
@@ -38,13 +37,11 @@ pub mod harness;
 pub mod kind;
 pub mod layout;
 pub mod ledger;
-pub mod mcp;
 pub mod offers;
 pub mod out;
 pub mod page;
 pub mod paths;
 pub mod projects;
-pub mod reach;
 pub mod secrets;
 pub mod served;
 pub mod server;

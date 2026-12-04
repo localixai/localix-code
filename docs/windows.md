@@ -140,7 +140,7 @@ transaction: no operation leaves a tab zoomed on a tree it changed.
 
 An operation that needs the answer (a new tab's id, where it went) is a call that returns it, as
 the architecture says of commands; what follows it in other parts (the window drawing it, the
-plugin told) is a consumer of the notice.
+subscribers told) is a consumer of the notice.
 
 ## Store
 
@@ -211,7 +211,7 @@ Consumers read the owner for what changed:
 
 - **the window** (a reactor): reads the layout of its window and draws it (side list, bar, the
   tree's views). It is poked, then pulls: no frame carries the layout.
-- **the relay** (a reactor): tells the plugin and subscribers, as now.
+- **the relay** (a reactor): tells the subscribers, as now.
 - **the Event Center** (a projector): as now; it names panes by key.
 - **the chats' context** (`chat-context`, a reactor, `desk/chat_context.rs`): once the notices
   at hand are read, tells each open chat the file in sight in its session's centre stack (the
@@ -342,9 +342,7 @@ session there:
   `--help` names: `agents_policies.rs`) and kept for the pane at once (`agent_sessions`, by
   `desk/agent_resume.rs`), written then and not left to the writer thread, so a crash keeps it
   as a quit does. The session's id comes from
-  that line (`--resume`, `--session-id`, `codex resume <id>`, `opencode -s`), from the agent's
-  own hooks (the Claude Code plugin calls `interact` with `session`, from its terminal, as the
-  session starts and when it changes), or from "+", which starts Claude Code and Copilot with
+  that line (`--resume`, `--session-id`, `codex resume <id>`, `opencode -s`), or from "+", which starts Claude Code and Copilot with
   `--session-id` of the app's own. A run that prints and ends, a command of the agent's own
   (`mcp`, `exec`, after options too: `codex -m o3 exec`) and a board's worker are not kept; an
   agent that ends of itself, or a terminal the person closes, is let go of. The app quitting

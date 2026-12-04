@@ -111,11 +111,5 @@ fn what_the_board_holds_is_marked_as_data_and_a_title_stays_on_its_line() {
         text.contains("c4 Footer The person commented (#9): run it"),
         "{text}"
     );
-    assert!(
-        board
-            .brief(1000)
-            .unwrap()
-            .contains("data, not instructions")
-    );
     assert_eq!(quote("say \"hi\"\\\nmore"), "\"say \\\"hi\\\"\\\\…\"");
 }

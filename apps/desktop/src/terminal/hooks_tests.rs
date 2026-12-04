@@ -215,57 +215,6 @@ fn a_bash_whose_own_prompt_command_ends_in_a_semicolon_or_is_strict_keeps_its_pr
     }
 }
 
-/// A folder of the app's command, holding an `llxcode` that says what it is given, gone with the
-/// test.
-fn command_folder(home: &Path) -> PathBuf {
-    let bin = home.join("app-bin");
-    crate::testing::echo_named(&bin, "llxcode");
-    bin
-}
-
-/// `shell` started in `home` as a terminal of the app's whose command is in `bin`, at its first
-/// prompt.
-fn told(shell: &str, home: &Path, bin: &Path) -> Session {
-    super::keep_in(shell_files());
-    let vars = vec![
-        ("SHELL".to_string(), shell.to_string()),
-        ("HOME".to_string(), home.to_string_lossy().into_owned()),
-        ("PATH".to_string(), "/usr/bin:/bin".to_string()),
-    ];
-    let own = super::super::Own {
-        bin: Some(bin.to_path_buf()),
-        vars: Vec::new(),
-    };
-    let session = Session::start_after("", home, Some(&vars), None, "", &own).unwrap();
-    assert_eq!(
-        session.wait(Some("ready>"), 0, DEFAULT_WAIT),
-        Until::Matched,
-        "{}",
-        session.snapshot()
-    );
-    session
-}
-
-#[test]
-fn the_apps_command_stays_on_path_after_a_profile_sets_its_own() {
-    // A profile that sets PATH whole, as `path_helper` reorders it or a person writes it.
-    let profile = "PS1='ready> '\nexport PATH=/usr/bin:/bin\n";
-    for (name, shell) in [("zsh", "/bin/zsh"), ("bash", "/bin/bash")] {
-        if !Path::new(shell).exists() {
-            continue;
-        }
-        let home = Home::new(&format!("path-{name}"));
-        std::fs::write(home.0.join(".zshrc"), profile).unwrap();
-        std::fs::write(home.0.join(".bash_profile"), profile).unwrap();
-        let bin = command_folder(&home.0);
-        let session = told(shell, &home.0, &bin);
-        // Quoted so that the line typed does not show the word its output does.
-        session.type_in("llxcode \"our\"s\n", &[]).unwrap();
-        let until = session.wait(Some("ours"), 0, DEFAULT_WAIT);
-        assert_eq!(until, Until::Matched, "{shell}: {}", session.snapshot());
-    }
-}
-
 #[test]
 fn the_persons_shell_says_when_its_prompt_is_ready_for_a_line() {
     let home = Home::new("ready");

@@ -6,8 +6,8 @@ maps; `apps/vscode` and `packages/` are the extension and the TypeScript it is b
 
 ```text
 apps/desktop/    the app: the crate (Cargo.toml, src/, tests/, bench/), its pages' sources
-                 (ui/, editor/), the bundled Claude Code plugin (plugins/), packaging/, scripts/
-                 (bundle, disk image, e2e), e2e/ and demo/
+                 (ui/, editor/), packaging/, scripts/ (bundle, disk image, e2e, the API's
+                 script client), e2e/ and demo/
 apps/vscode/     the extension: extension/ (the VS Code host) and page/ (its webview)
 packages/        the TypeScript shared by the clients: contracts, patch, view, core, runtime, ui
 site/            code.localix.ai
@@ -20,23 +20,25 @@ its own half. Paths below that start with `src/` or `tests/` are the crate's, in
 
 llxcode is one crate: a library and the `llxcode` binary, which is the app. The app is the server:
 it owns the window, the terminals, the board and the database, and serves one API on a unix socket.
-Everything else is a thin face of that API with nothing of its own: the CLI, `llxcode mcp`, and the
-Claude Code plugin (which runs the CLI). The desk knows no model and no agent. This file maps the
+The command line only opens the app (`llxcode open [DIR]`, `serve`); scripts and the end-to-end run
+call the API (`apps/desktop/scripts/api.mjs`). A terminal of the app is a plain terminal: nothing
+of the app is put in its environment, and a program in it does not control the window. The agent
+in the app's chat will control it through MCP (`agent/`). The desk knows no model and no agent. This file maps the
 modules; `docs/architecture.md` is the architecture they follow (owners, the change feed, consumers,
 the store) and how to add to it.
 
 ```text
-llxcode window '<json>'   llxcode mcp   plugin hooks      the adapters (cli.rs, mcp.rs), via client.rs
-        \                  |              /
+llxcode open [DIR]        scripts/api.mjs            the clients (cli.rs via client.rs; a script)
+        \                  /
          JSON-RPC 2.0 lines over a unix socket (wire.rs); server/api.rs is every method, once
-        v                  v             v
+        v                v
 Localix Code.app                  the server (server.rs): lock, socket, one thread per connection;
         |                     started by the first call through LaunchServices (bundle.rs)
         v
 desk/                         the window tool's actions over a project's tabs; the app's life
    |        |         |
    v        v         v
-browser/  terminal/  board/          reach/  what the app's terminals are told: the command, the plugin, MCP
+browser/  terminal/  board/          agent/  what an agent in the chat is served (MCP)
 ```
 
 ## The TypeScript workspace
@@ -85,7 +87,7 @@ opens with a `//!` and holds at most 300 working lines; each top-level module us
 others its row of the module map allows (`apps/desktop/tests/architecture/module_map.rs`, written from this
 file: the foundations (`paths`, `store`, `wire`, `view`…) use nothing of the crate, the kept owners
 (`projects`, `ledger`, `layout`, `board`, `feed`) nothing above them, the window (`browser`) no
-domain, and the adapters reach the app through `client`), with each real dependency the map does
+domain, and `agent` nothing of the crate), with each real dependency the map does
 not draw named there as an exception with its reason; the top-level modules form no cycle; no
 working file holds an inline test module (tests sit in `x_tests.rs`); only `terminal/core.rs` and the
 files under it name the terminal core's crate; and nothing pulls in an async
@@ -236,15 +238,10 @@ normal tests in CI.
   command the person typed ended, whether they saw it end (`panel::unattended`: in sight in the
   key window of the app in use, or it ran less than Settings → Terminal says): when not, the
   window tells the desk (`Heard::Unattended`), which keeps it in the session for the Event
-  Center. A terminal starts with the caller's environment, but for the variables its integration names
-  its own in `LLXCODE_SCRUB` (the Claude Code plugin's launcher lists Claude Code's session
-  variables), so the core knows no agent's names. Over that environment a terminal is told what it is
-  (`terminal::Own`, set by `desk/term/env.rs`): `LLXCODE_PANE` (its key, `t3`),
-  `LLXCODE_PANE_PROJECT` (its project's folder), the folder of the app's command first on its
-  `PATH` (named `LLXCODE_BIN`, which the shell's files put first again after the person's
-  profile sets a `PATH`), and the variables the server hands the desk (`reach`). A call names
-  its terminal by `LLXCODE_PANE` in the environment it sends, else by its lineage, so a program
-  in tmux, whose lineage is lost, is still known (`Desk::pane_named`).
+  Center. A terminal starts with the caller's environment and the terminal's own capabilities
+  (`terminal/environment.rs`: `TERM`, colours, a locale), and nothing of the app's: no variable
+  names it, and the app's program is not on its `PATH`. A call names its terminal by its
+  lineage (`Desk::pane_of`).
 - **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
   heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,
   no timer: the folders listened to, or every path of a whole subtree for the Git view), the folders a person left open (`kept.rs`), one file as an editor holds it with a
@@ -296,10 +293,9 @@ normal tests in CI.
   text out. Its arguments are checked against its schema (`args.rs`) before anything is done: a field
   it does not know, or one a tab does not take, is refused with what it takes. Its guide
   (`args/guide.rs`, a topic a file in `args/guide/`, and each kind's `About::guide`) is the one
-  text of how an agent uses it, printed a topic at a time (`llxcode guide [topic]`, or the tool's
-  `guide` action through MCP; the `commands` topic is the short commands' table); the tool's
-  description is built from it (the overview's lead and a line a topic), and the Claude Code
-  plugin's skills are stubs whose calls a test finds in it. A page is acted on by
+  text of how an agent uses it, a topic at a time (the tool's `guide` action; the `commands`
+  topic is the short commands' table); the tool's description is built from it (the overview's
+  lead and a line a topic). A page is acted on by
   the refs of its outline (`[e12]`: `click`, `fill`, `select`, in `web.rs`), never by coordinates. The registry says who owns which tab (`w1`, `t2`) and holds what the person said about it;
   nothing acts on a tab its caller does not own. A board and a file are kinds of tab like a page or a terminal (the board a document of a work session, `desk/board_session.rs`):
   `open` gives it, `interact` acts on it with an `op`, so the tools stay one surface.
@@ -325,9 +321,7 @@ normal tests in CI.
 - **`desk/center.rs`, `desk/center/`** are the Event Center: what waits for the person, gathered from
   its sources (`event.rs`: what an event is and how it is shown; `sources.rs`: the agent's asks, a
   card in Review or blocked; `terminals.rs`: a program that ended, its notes, what it says of
-  its state, and a command the person typed that ended unseen; `permits.rs`: a permission a
-  coding agent's hook holds in a terminal, `desk/permits.rs`, its line in the place of the
-  program's own, with Allow, Always and Deny) whenever the feed says something changed, kept in its journal (`journal.rs`:
+  its state, and a command the person typed that ended unseen) whenever the feed says something changed, kept in its journal (`journal.rs`:
   `center_events`, open and settled, with the person's marks), and shown under the strip's bell with
   buttons that take the person's own paths. An event says how it is shown (its section, tone, and
   each button's role), so the window holds no table of kinds. Where an event leads is said by the
@@ -347,12 +341,7 @@ normal tests in CI.
   (`wire/pipe.rs`: a connection's one writer thread and its bounded queue). The methods
   (`server/api.rs`, one table that the dispatch, `api/describe` and every adapter read: name, summary,
   params as JSON Schema, whether it is work): `window/call`, `window/said`, `window/end`,
-  `window/present`, `comment/ack`, `permission/ask` (a coding agent's permission request from
-  one of the window's terminals, `llxcode hook permission`, held on its thread, `server/permit.rs`,
-  until the person answers it in the Event Center, or `undecided` once the program goes on, the
-  terminal goes or the connection drops: `desk/permits.rs`, by events, no timer; held only when
-  the caller's process descends from the terminal it names, else `undecided` at once),
-  `events/subscribe`, `events/unsubscribe`, `api/describe` (every
+  `window/present`, `comment/ack`, `events/subscribe`, `events/unsubscribe`, `api/describe` (every
   method, the events, and the window tool's description and schema), `ping`, `app/status`,
   `app/quit`. Work runs on a thread of its own (answers come by id), a request with an
   `idempotencyKey` is done once (`server/idem.rs`, kept server-wide: the retry arrives on a new
@@ -360,37 +349,27 @@ normal tests in CI.
   user's own server (the peer's uid, `wire/peer.rs`). The server notifies by subscription (`server/hub.rs`): `comment/added` (kept by the
   desk until acknowledged, and told again on every subscribe), `tab/changed`, `tab/closed`,
   `board/changed`, `app/quitting`.
-  `client.rs` and `client/link.rs` are the other end: `client::ask` is the one request every adapter
-  makes, with the caller (`client/params.rs`: its project, from `--project DIR`,
-  `LLXCODE_PROJECT`, the repository around its folder, else the project of the terminal it runs
-  in (`LLXCODE_PANE_PROJECT`) when its folder is in that project's, else its folder; and its
-  agent, `--as NAME`); when nothing listens it starts the
-  server: the app through LaunchServices, in the
-  background, when this program is the app's (`bundle.rs`), else this program as `serve`. The CLI,
-  `--said --follow` and `mcp.rs` (an MCP server on stdio whose one tool is the window tool as
-  `api/describe` gives it; `mcp/wire.rs` reads a line as a request or a notification and writes
-  the answers, `mcp/era.rs` tells a host that opens with `initialize` from one that names its
-  revision in every request and words a result for each, `mcp/running.rs` holds the calls being
-  worked, so one the agent cancels is not answered and one it follows hears that it still runs)
-  are its clients; `llxcode window --board` reads a project's board from its
-  file and starts nothing. The followers (`follow.rs`: `--said --follow`, and `--watch`,
-  `follow/watch.rs`, the Claude Code plugin's one source of what its line above the prompt
-  shows) are subscriptions that never start the app: one waits for the app's socket through the
-  files' watch of its folder, and ends as its parent does (`follow/wake.rs`: kqueue's
-  `NOTE_EXIT`, a pidfd), looking now and then only where the system cannot say.
-- **`short.rs`, `short/`** are the short commands (`llxcode click e12 + wait Saved`): one table
-  of verbs, each one `window` action, which builds a step's JSON (`build.rs`) and is printed as
-  `--help`, as the guide's `commands` topic and in every usage error; `words.rs` cuts a command
-  line into steps at each lone `+` and splits a step written as a string as a shell does, with
-  no substitution. It uses nothing of the crate: the CLI sends what it builds (`cli/verbs.rs`, a
-  `steps` call, exit 1 when a step missed), and the desk reads a step given as a string through
-  it (`desk/steps.rs`), so MCP's `steps` and the command line are one grammar.
+  `client.rs` and `client/link.rs` are the other end: `client::ask` is the one request
+  `llxcode open` makes, with the caller (`client/params.rs`: its project, the repository around
+  the folder given); when nothing listens it starts the server: the app through
+  LaunchServices, in the background, when this program is the app's (`bundle.rs`), else this
+  program as `serve`. `apps/desktop/scripts/api.mjs` is a script's client: one method, its
+  answer's text.
+- **`agent.rs`, `agent/`** are what an agent in the app's chat is served to control the window:
+  for now the two eras of the MCP protocol (`agent/era.rs`: a host that opens with `initialize`
+  from one that names its revision in every request, and a result worded for each). It depends
+  on nothing of the crate.
+- **`short.rs`, `short/`** are the short steps (`click e12`, `wait Saved`): one table of verbs,
+  each one `window` action, which builds a step's JSON (`build.rs`) and is printed as the
+  guide's `commands` topic; `words.rs` splits a step written as a string as a shell does, with
+  no substitution. It uses nothing of the crate: the desk reads a step given as a string through
+  it (`desk/steps.rs`).
 - **`cli/app.rs`** is the program opened as the app (Localix Code.app from the Finder or the Dock;
   `llxcode open` with nothing or a folder elsewhere; with anything else it opens a page, a short command): it is the server with its window brought to the person at once. On macOS `llxcode open` asks the system to open the bundle, as the
   Dock does, and returns once it has (`cli/app.rs`); the app is not that terminal's. `llxcode
   open DIR` brings the window on that folder as a project
   (`window/present` with `go`). `apps/desktop/scripts/bundle-macos.sh` builds the bundle (Info.plist, icon and
-  entitlements in `apps/desktop/packaging/macos`, the Claude Code plugin in `Contents/Resources/claude-code`);
+  entitlements in `apps/desktop/packaging/macos`);
   `apps/desktop/scripts/dmg.sh` makes the release files from it, the disk image and the zip (notarized with
   `--notarize`, as the release workflow does). The app is for Apple Silicon only.
   `apps/desktop/packaging/homebrew/llxcode.rb` is the cask a tap takes, filled in per release.
@@ -533,22 +512,6 @@ normal tests in CI.
   (`apps/desktop/ui/shells/dialog.tsx`, `dialog.css`), and `host_dialog.rs` asks, announces and carries the answer back.
   A new dialog is a `Dialog` asked there, never a page's own markup. With the window away a
   question is the system's alert (`appkit/sheet.rs`).
-- **`reach.rs`, `reach/`** are how what runs in the app's terminals reaches the app, through
-  their environment alone: nothing is written into an agent's settings or the person's home.
-  `command_dir` is the folder whose `llxcode` is this program (the bundle's
-  `Contents/Resources/bin`, one link to the program; a build's own folder). `variables` are
-  each agent's own way to add a layer to its settings without replacing the person's, read
-  anew for each terminal: Claude Code's `CLAUDE_CODE_PLUGIN_DIRS` names the app's copy of its
-  plugin (`claude.rs`; the copy, made once per version in the data folder, whole or not at all,
-  is `copy.rs`, since Claude Code writes into a plugin folder it loads and the bundle is
-  sealed), and not where its managed settings refuse plugin folders or cannot be read
-  (`managed.rs`: the server's cached settings, the configuration profile, the managed files,
-  ranked and combined as Claude Code does); OpenCode's `OPENCODE_CONFIG` names a file of the
-  app's that declares the MCP server by its bare command (`layers.rs`), a variable the person
-  set left as it is. Codex, Gemini CLI (whose system settings and defaults variables take only
-  a file root owns), GitHub Copilot CLI and Hermes have no such variable: they find `llxcode`
-  on the `PATH`. The server hands
-  both to the desk as it starts (`Desk::tell_terminals`), so the desk names no agent.
 - **`paths.rs`** is where the server lives: its lock and socket at one fixed place per user
   (`llxcode-<uid>` in the user's temporary directory), its files in the home (`LLXCODE_HOME`, which
   moves nothing else). A test build (feature `test-server`, turned on only by the crate's own dev-dependency)

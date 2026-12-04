@@ -14,7 +14,6 @@ mod parse;
 
 use std::collections::HashMap;
 
-pub(crate) use parse::plain;
 pub(super) use parse::{BODY_MOST, Report, Said, read};
 
 /// The terminal's answer to `OSC 7501 ; ?`: the states and kinds of asking it reads.

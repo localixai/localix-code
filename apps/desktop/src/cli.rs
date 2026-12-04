@@ -1,14 +1,10 @@
-//! The command line, a client of the app: `llxcode window`, the short commands (`click e12 + wait
-//! Saved`, verbs.rs), `guide [topic]`, `status`, `quit`, `mcp`, `open`, `secret`, and `hook
-//! permission`, a coding agent's hook (hook.rs). Exit codes: 0 done, 1 the call failed (the output says why), 3 the app could
-//! not be reached or the arguments are wrong. `serve` is the app's own launch, not the person's.
+//! The program's start: Localix Code opened as an app (the Finder, the Dock, `open`), or
+//! `serve`, the app's own launch out of sight (LaunchServices, the end-to-end runs, the test
+//! server). The app has no command line of its own: agents reach it from the app's chats.
+//! Exit codes: 0 done, 1 the app failed, 3 the arguments are wrong.
 
 mod app;
-mod call;
 mod former;
-mod hook;
-mod secret;
-mod verbs;
 
 use std::process::ExitCode;
 
@@ -18,57 +14,15 @@ const OK: u8 = 0;
 const FAILED: u8 = 1;
 const UNREACHABLE: u8 = 3;
 
-const HELP: &str = "llxcode: the command of Localix Code, the native workspace for many coding agents at once
+const HELP: &str =
+    "llxcode: the program of Localix Code, the native workspace for many coding agents at once
 
 Usage:
-  llxcode window '<json>' [--as NAME] [--project DIR]   one call: open, interact, screenshot,
-                                         close, show, list, steps, guide
-  llxcode window '<json>' --peek        as above, a look for a pane: what the person sent stays for your
-                                         own next call
-  llxcode window                        how to call it: the actions and their arguments (JSON Schema)
-  llxcode guide [TOPIC]                 how to use the window tool, a topic at a time: with none,
-                                         the overview and the list of topics
-  llxcode window --end [--as NAME]      close the caller's tabs
-  llxcode window --said [--as NAME]     print what the person sent from the window since last asked
-  llxcode window --board                the project's open cards, for an agent starting work (read
-                                         from its file: the app need not run); nothing when none is open
-  llxcode window --said --follow [--json]   keep waiting, and print each comment as it comes (for a
-                                         monitor); --json: each one a JSON string on one line
-  llxcode window --watch                the app, this project's tabs and board, and the person's
-                                         comments: a JSON line for each change, as it comes
-
-Short commands, each one action of `window`; ` + ` joins several into one call, and a step that
-misses (a ref gone, text that never showed) stops the rest and exits 1 (`llxcode guide commands`):
-";
-
-const HELP_ADMIN: &str = "  llxcode status                        what the app holds (exit 3 when it is not running)
-  llxcode quit                          quit the app: its tabs and terminals end
-  llxcode mcp [--as NAME]               the window tool as an MCP server on stdio, for an agent
-                                         in a terminal of the app's whose host speaks MCP
-  llxcode open [DIR]                    the app: the window to you (the app's icon does the same);
-                                         with DIR, a folder, on it as a project (`llxcode open .`)
-  llxcode secret NAME < FILE            save a secret (a password) a call types as {{secret:NAME}}, never shown
-  llxcode secret [--forget NAME]        list the secrets saved | forget one
-  llxcode hook permission               Claude Code's PermissionRequest hook: the request (stdin)
-                                         waits in the Event Center for your answer; prints the
-                                         decision, `{}` when there is none (never starts the app)
+  llxcode open [DIR]     the app: the window to you (the app's icon does the same); with DIR, a
+                         folder, on it as a project
   llxcode --version
 
-Tabs, the board and history belong to a project: a folder (the nearest one with a .git around the
-current directory; --project DIR or LLXCODE_PROJECT names another). --as NAME is an agent of it
-with tabs of its own.
-Give the JSON as the argument, or `-` to read it from stdin.
-A call starts the app, out of sight, when it is not running.
-In a terminal of the app's, `llxcode` is on the PATH, LLXCODE_PANE names the terminal (t3) and
-LLXCODE_PANE_PROJECT its project's folder, which a call from a folder in it with no repository of its own takes.
-Environment: LLXCODE_PROJECT (the project, when not the one around the current directory); LLXCODE_HOME (where its log, screenshots and comments go).
-Exit codes: 0 done, 1 the call failed (or a short command's step missed), 3 the app could not be
-reached or the arguments are wrong.";
-
-/// The help: the calls, the short commands from their table, then the rest.
-fn help() -> String {
-    format!("{HELP}{}\n{HELP_ADMIN}", crate::short::help())
-}
+Environment: LLXCODE_HOME (where its log and screenshots go).";
 
 pub fn run(args: Vec<String>) -> ExitCode {
     let opened = crate::bundle::opened(&args);
@@ -76,62 +30,36 @@ pub fn run(args: Vec<String>) -> ExitCode {
     if let Some(code) = former::begin(&args, opened) {
         return ExitCode::from(code);
     }
-    // Opened as Localix Code.app: the app itself, not the CLI's help.
+    // Opened as Localix Code.app: the app itself.
     if opened {
         return ExitCode::from(app::run());
     }
     let mut args = args.into_iter();
     let command = args.next();
     let rest: Vec<String> = args.collect();
-    let whole: Vec<String> = command.iter().chain(&rest).cloned().collect();
     let code = match command.as_deref() {
         None | Some("help" | "-h" | "--help") => {
-            say(&help());
+            say(HELP);
             OK
         }
         Some("-V" | "--version") => {
             say(concat!("llxcode ", env!("CARGO_PKG_VERSION")));
             OK
         }
-        Some("window") => call::window(&rest),
-        // The guide as this build has it, a topic at a time; it starts nothing.
-        Some("guide") => match rest.as_slice() {
-            [] => guide(None),
-            [topic] => guide(Some(topic)),
-            _ => call::usage("guide takes one topic at most"),
-        },
         Some("serve") => return serve(&rest),
-        Some(name @ ("status" | "quit")) if !rest.is_empty() => {
-            call::usage(&format!("{name} takes no arguments"))
-        }
-        // Not running is an answer to `status`, but one a script tells apart; nothing to quit is
-        // done.
-        Some("status") => call::admin("app/status", UNREACHABLE),
-        Some("quit") => call::admin("app/quit", OK),
-        Some("secret") => secret::run(&rest),
-        Some("hook") => hook::run(&rest),
-        Some("mcp") => crate::mcp::run(&rest),
-        // With nothing or a folder, the app; anything else is a page (verbs.rs).
         Some("open") => match rest.as_slice() {
             [] => app::open(),
-            [flag] if matches!(flag.as_str(), "-h" | "--help") => {
-                say(&help());
-                OK
-            }
             [dir] if std::path::Path::new(dir).is_dir() => app::open_in(dir),
-            _ => verbs::run(&whole),
+            _ => usage("open takes one folder at most"),
         },
-        Some(verb) if crate::short::is_verb(verb) || matches!(verb, "--as" | "--project") => {
-            verbs::run(&whole)
-        }
-        Some(other) => {
-            let why = crate::short::steps(&whole, &mut || Err(String::new())).err();
-            let why = why.unwrap_or_else(|| format!("no command `{other}`"));
-            warn(&format!("llxcode: {why}\n\n{}", help()));
-            UNREACHABLE
-        }
+        Some(other) => usage(&format!("no command `{other}`\n\n{HELP}")),
     };
     ExitCode::from(code)
+}
+
+fn usage(why: &str) -> u8 {
+    warn(&format!("llxcode: {why}"));
+    UNREACHABLE
 }
 
 /// `serve`: the app's launch out of sight, as a call starts it (LaunchServices, or a plain
@@ -142,7 +70,7 @@ fn serve(args: &[String]) -> ExitCode {
         .iter()
         .find(|f| !["--headless", "--no-window"].contains(f))
     {
-        return ExitCode::from(call::usage(&format!(
+        return ExitCode::from(usage(&format!(
             "serve takes --headless and --no-window, not `{bad}`"
         )));
     }
@@ -152,7 +80,7 @@ fn serve(args: &[String]) -> ExitCode {
         // Another server of this user holds the lock, whatever its build: there is one, and the
         // clients reach it. Nothing to say.
         Ok(crate::server::Binding::Running) => return ExitCode::SUCCESS,
-        Err(why) => return ExitCode::from(call::usage(&format!("cannot serve: {why}"))),
+        Err(why) => return ExitCode::from(usage(&format!("cannot serve: {why}"))),
     };
     let serve = Serving {
         headless: flags.contains(&"--headless"),
@@ -218,22 +146,6 @@ fn list_kinds() {
         })
         .collect();
     crate::kind::install(kinds);
-}
-
-/// What each listed kind says of itself, none opened: the guide's and the description's.
-fn kinds() -> Vec<&'static crate::kind::About> {
-    KINDS.iter().map(|listed| listed.about).collect()
-}
-
-/// `guide [topic]`: the guide as this build has it, the kinds it lists among the topics.
-fn guide(topic: Option<&str>) -> u8 {
-    match crate::desk::guide(topic, &kinds()) {
-        Ok(text) => {
-            say(&text);
-            OK
-        }
-        Err(why) => call::usage(&why),
-    }
 }
 
 /// Serve on `bound` until the server stops; its exit code. With a display the window's event

@@ -15,14 +15,6 @@ for _llxcode_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile";
   fi
 done
 unset _llxcode_file
-if [ -n "${LLXCODE_BIN-}" ]; then
-  _llxcode_path=":$PATH:"
-  _llxcode_path=${_llxcode_path//":$LLXCODE_BIN:"/:}
-  _llxcode_path=${_llxcode_path#:}
-  _llxcode_path=${_llxcode_path%:}
-  PATH="$LLXCODE_BIN${_llxcode_path:+:$_llxcode_path}"
-  unset _llxcode_path
-fi
 # A shell with a DEBUG trap of its own is left as it is: there is one such trap.
 if [[ $- == *i* && -z $(trap -p DEBUG) ]]; then
   # Set from the start, and read as `${name-}`: a profile may make an unset name an error.

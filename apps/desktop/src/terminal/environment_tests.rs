@@ -82,62 +82,12 @@ fn a_command_the_app_starts_finds_what_the_persons_own_terminal_finds() {
     assert_eq!(super::command_path(Some(&theirs), person), None);
 }
 
-/// What `command` prints in a terminal of the app's, told `own`, started with `vars`.
-fn run_own(command: &str, vars: &[(&str, &str)], own: &super::super::Own) -> String {
-    let vars: Vec<(String, String)> = (vars.iter())
-        .map(|(name, value)| ((*name).to_string(), (*value).to_string()))
-        .collect();
-    ended(
-        &Session::start_after(command, &std::env::temp_dir(), Some(&vars), None, "", own).unwrap(),
-    )
-}
-
 #[test]
-fn a_terminal_opened_with_an_agents_environment_says_which_terminal_it_is_itself() {
-    // An agent in t1 opens a terminal with its own environment: the new one is t9, not t1.
-    let own = super::super::Own {
-        bin: None,
-        vars: vec![
-            ("LLXCODE_PANE".into(), "t9".into()),
-            ("LLXCODE_PANE_PROJECT".into(), "/work/shop".into()),
-        ],
-    };
-    let vars = [("PATH", "/usr/bin:/bin"), ("LLXCODE_PANE", "t1")];
-    let text = run_own(
-        r#"printf '%s %s' "$LLXCODE_PANE" "$LLXCODE_PANE_PROJECT""#,
-        &vars,
-        &own,
+fn a_terminal_is_a_plain_terminal_with_nothing_of_the_apps_on_its_path() {
+    let vars = [("PATH".to_string(), "/usr/bin:/bin".to_string())];
+    let text = run(
+        r#"printf '%s|%s' "$PATH" "${LLXCODE_BIN-none}""#,
+        Some(&vars),
     );
-    assert_eq!(text, "t9 /work/shop");
-}
-
-#[test]
-fn the_apps_command_is_first_on_a_terminals_path() {
-    let scratch = crate::testing::Scratch::new();
-    let bin = scratch.path().join("bin");
-    crate::testing::echo_named(&bin, "llxcode");
-    let own = super::super::Own {
-        bin: Some(bin.clone()),
-        vars: Vec::new(),
-    };
-    let vars = [("PATH", "/usr/bin:/bin")];
-    let text = run_own(
-        r#"llxcode ours; printf '%s\n%s' "$PATH" "$LLXCODE_BIN""#,
-        &vars,
-        &own,
-    );
-    assert_eq!(
-        text,
-        format!("ours\n{0}:/usr/bin:/bin\n{0}", bin.display()),
-        "the app's command runs, its folder first and named"
-    );
-}
-
-#[test]
-fn the_apps_folder_is_put_first_once() {
-    let bin = std::path::Path::new("/app/bin");
-    let first = |path: &str| super::super::environment::first_on(bin, Some(&path.into()));
-    assert_eq!(first("/usr/bin:/bin"), "/app/bin:/usr/bin:/bin");
-    assert_eq!(first("/usr/bin:/app/bin:/bin"), "/app/bin:/usr/bin:/bin");
-    assert_eq!(super::super::environment::first_on(bin, None), "/app/bin");
+    assert_eq!(text, "/usr/bin:/bin|none");
 }

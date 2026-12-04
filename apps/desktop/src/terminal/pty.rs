@@ -11,7 +11,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
 
 use super::{COLUMNS, ROWS, environment, hooks};
-use environment::Own;
 
 /// Who says the person's `PATH` (their login shell's): given once by the app, which can ask
 /// their shell; without it a command has the environment's own.
@@ -41,13 +40,12 @@ pub(super) struct Pty {
 
 /// Start `command` (the user's shell when empty, as a login shell, as a terminal app starts it:
 /// it reads the person's profile, so an app started from the Finder still gives them their
-/// PATH; a command is given that PATH, [`command_path`]) in `dir`. The environment comes from `vars`, else this process, with the terminal's own
-/// identity (`own`) and color capabilities applied before the shell reads the person's profile.
+/// PATH; a command is given that PATH, [`command_path`]) in `dir`. The environment comes from `vars`, else this process, with the
+/// terminal's color capabilities applied before the shell reads the person's profile.
 pub(super) fn spawn(
     command: &str,
     dir: &Path,
     vars: Option<&[(String, String)]>,
-    own: &Own,
 ) -> io::Result<Pty> {
     let (master, slave) = open()?;
     let shell = vars
@@ -72,7 +70,7 @@ pub(super) fn spawn(
             sh
         }
     };
-    environment::apply(&mut program, vars, own);
+    environment::apply(&mut program, vars);
     // A shell started from an app given no `SHELL` still tells its programs which shell it is.
     if shell_name.is_some() && !has_shell(vars) {
         program.env("SHELL", &shell);
@@ -81,10 +79,6 @@ pub(super) fn spawn(
         Some(name) => hooks::apply(&mut program, name, vars),
         None => {
             if let Some(path) = command_path(vars, || PERSON_PATH.get().and_then(|ask| ask())) {
-                let path = match &own.bin {
-                    Some(bin) => environment::first_on(bin, Some(&path)),
-                    None => path,
-                };
                 program.env("PATH", path);
             }
         }

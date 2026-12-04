@@ -25,10 +25,6 @@ impl Desk {
                 &crate::feed::Entity::Terminal { id },
                 crate::feed::Op::Upserted,
             );
-            // A permission asked in it waits for nobody now.
-            if let Some(desk) = me.upgrade() {
-                desk.permits_gone(&format!("t{id}"));
-            }
             let me = Weak::clone(&me);
             let closed = std::thread::Builder::new()
                 .name("desk-terminal-ended".into())
@@ -109,14 +105,9 @@ impl Desk {
     /// the Event Center, which reads them again, told once until it has (a program that flips
     /// its state cannot flood the feed); the tab is marked at work while the record that wants
     /// the person most is one at work (what waits for them is the center's dot), told to the
-    /// window only when that mark changes. A permission held in it is let go of once its
-    /// program no longer waits.
+    /// window only when that mark changes.
     fn listen_status(&self, id: u32, session: &Arc<Session>) {
-        let (feed, browser, me) = (
-            self.feed.clone(),
-            self.browser.clone(),
-            Weak::clone(&self.me),
-        );
+        let (feed, browser) = (self.feed.clone(), self.browser.clone());
         let weak = Arc::downgrade(session);
         let marked = std::sync::Mutex::new(None::<Option<Working>>);
         session.on_status(move || {
@@ -128,9 +119,6 @@ impl Desk {
                     &crate::feed::Entity::Terminal { id },
                     crate::feed::Op::Upserted,
                 );
-            }
-            if let Some(desk) = me.upgrade() {
-                desk.permit_status(id, &session);
             }
             let Some(browser) = &browser else {
                 return;

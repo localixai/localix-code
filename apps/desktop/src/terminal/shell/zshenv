@@ -24,11 +24,7 @@ if [[ -o interactive ]]; then
     _llxcode_ran=
     builtin print -n '\e]133;A\a'
   }
-  _llxcode_path() {
-    precmd_functions=(${precmd_functions:#_llxcode_path})
-    [[ -n ${LLXCODE_BIN-} ]] && path=("$LLXCODE_BIN" ${path:#$LLXCODE_BIN})
-  }
   builtin typeset -ga preexec_functions precmd_functions
   preexec_functions+=(_llxcode_preexec)
-  precmd_functions=(_llxcode_precmd $precmd_functions _llxcode_path)
+  precmd_functions=(_llxcode_precmd $precmd_functions)
 fi

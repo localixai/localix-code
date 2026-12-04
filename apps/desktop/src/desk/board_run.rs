@@ -14,11 +14,10 @@ pub(super) struct Started {
     pub(super) who: String,
 }
 
-/// The person's `action` on board tab `key`, made ready for the board: a `run` names its worker
+/// The person's `action` on the board, made ready for the board: a `run` names its worker
 /// (`who`) and gives the terminal to start; any other action is the board's as it is.
 pub(super) fn prepared(
     mut action: Value,
-    key: &str,
     start: impl Fn(&str, &str) -> Result<String, String>,
 ) -> Result<(Value, Option<Started>), String> {
     if action.get("op").and_then(Value::as_str) != Some("run") {
@@ -32,7 +31,7 @@ pub(super) fn prepared(
     };
     let (agent, card) = (word("agent")?, word("card")?);
     let who = format!("{agent}-{card}");
-    let command = start(&agent, &prompt(&card, &who, key))?;
+    let command = start(&agent, &prompt(&card, &who))?;
     action["who"] = Value::String(who.clone());
     let title = format!("{card} · {}", command.split(' ').next().unwrap_or(&agent));
     let started = Started {
@@ -44,14 +43,12 @@ pub(super) fn prepared(
 }
 
 /// What the agent is told first: its card, its name on the board, and how to work it there.
-pub(super) fn prompt(card: &str, who: &str, key: &str) -> String {
-    let read = serde_json::json!({"action": "interact", "tab": key, "op": "card", "card": card, "who": who});
+pub(super) fn prompt(card: &str, who: &str) -> String {
     format!(
-        "Work card {card} of this project's llxcode board (its tab {key}) as its worker {who}: it \
-         is already yours in Doing. Read it with `llxcode window '{read}'` and do what its title \
-         and note ask. If the work needs the person, `block` the card with a `reason`. When it is \
-         done and checked, hand it in with `review` and a `note` of what you did and how you \
-         checked it; never move it to Done yourself."
+        "Work card {card} of this project's board in Localix Code as its worker {who}: it is \
+         already yours in Doing. Read it in `.localix/board.json` (the card with id {card}) and \
+         do what its title and note ask. When it is done and checked, say what you did and how \
+         you checked it; the person moves the card on the board."
     )
 }
 

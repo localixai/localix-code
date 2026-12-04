@@ -41,7 +41,6 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     ("secrets", &["paths"]),
     // What the app's terminals are told for the agents run in them: where the program is, and
     // the app's own data folder for what it names, and a system tool run within a deadline.
-    ("reach", &["bundle", "fetch", "paths"]),
     ("terminal", &["account", "fds", "surface"]),
     // An editor's page and what it is told: it knows no file but the text it is handed.
     ("editor", &["page"]),
@@ -80,7 +79,7 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "server",
         &[
-            "browser", "desk", "fds", "paths", "projects", "reach", "shots", "store", "wire",
+            "browser", "desk", "fds", "paths", "projects", "shots", "store", "wire",
         ],
     ),
     // The adapters. `cli/app.rs` is the program opened as the app: the server with its window.
@@ -88,13 +87,12 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     (
         "cli",
         &[
-            "acp", "board", "browser", "bundle", "catalog", "client", "follow", "git_diff", "kind",
-            "mcp", "out", "paths", "secrets", "server", "short", "shots",
+            "acp", "board", "browser", "bundle", "catalog", "client", "git_diff", "kind", "out",
+            "paths", "secrets", "server", "short", "shots",
         ],
     ),
-    ("mcp", &["client", "out"]),
-    // A follower waits for the app's socket with the files' watch of its folder.
-    ("follow", &["client", "files", "paths"]),
+    // The agent's way into the window: it knows no window, desk or transport of the app's.
+    ("agent", &[]),
     ("harness", &["client"]),
 ];
 
@@ -110,20 +108,5 @@ pub(crate) const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "client",
         "server",
         "`initialize` names this build as the server computes it",
-    ),
-    (
-        "cli",
-        "desk",
-        "`window` with no JSON and `guide` print this build's tool description, starting nothing",
-    ),
-    (
-        "mcp",
-        "desk",
-        "the tool's description from this build when no app answers `api/describe`",
-    ),
-    (
-        "follow",
-        "desk",
-        "a note is printed as the desk renders what the person said",
     ),
 ];

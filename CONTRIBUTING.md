@@ -5,21 +5,14 @@ Issues and pull requests are welcome. Keep a change small and focused.
 ```sh
 cargo build
 cargo clippy --all-targets -- -D warnings
-cargo test                                   # unit tests, and the CLI against a server with no window
-bun test apps/desktop/plugins/claude-code/hooks/register.spec.ts  # plugin hooks with a mocked host; Bun 1.3+
+cargo test                                   # unit tests, and the API against a server with no window
 bun test apps/desktop/src/browser apps/desktop/src/editor                    # UI gestures, frame cadence, motion, the editor's page
 (cd apps/desktop/ui && bun install --frozen-lockfile && bun run typecheck && bun test && bun run build --check)
-bunx tsc -p apps/desktop/plugins/claude-code                    # the plugin's types (see below)
-shellcheck install.sh apps/desktop/scripts/*.sh apps/desktop/plugins/claude-code/bin/llxcode
+shellcheck install.sh apps/desktop/scripts/*.sh
 cargo deny --locked check                          # advisories, licences and sources (deny.toml)
 LLXCODE_DISPLAY_TESTS=1 cargo test --test browser   # real windows: needs a display, and shows some
 LLXCODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only the scenes whose names hold the word
 ```
-
-- The plugin's type check needs the `claude-code` module's declarations, which Claude Code writes
-  to `apps/desktop/plugins/claude-code/.claude-plugin/types/` (ignored by git) when it loads the plugin from the
-  folder: run `claude --plugin-dir apps/desktop/plugins/claude-code` once. CI cannot get them, so it does not run
-  this check; run it before you change the hooks.
 
 - `cargo test` builds a test build (the `test-server` feature, turned on only by the crate's own
   dev-dependency): its server never opens a window and keeps its lock and socket in `LLXCODE_TEST_DIR`,
@@ -124,8 +117,8 @@ is the tag `talk-codebase`.
 
 ## Releasing
 
-1. Set the new version in `apps/desktop/Cargo.toml` and `apps/desktop/plugins/claude-code/.claude-plugin/plugin.json`;
-   `apps/desktop/scripts/check-versions.sh` says when they differ.
+1. Set the new version in `apps/desktop/Cargo.toml`; `apps/desktop/scripts/check-versions.sh v0.2.0`
+   says when the tag or the changelog does not match it.
 2. Rename `## Unreleased` in `CHANGELOG.md` to `## 0.2.0` (the version) and open a new `## Unreleased`
    above it; that section is the release's notes.
 3. Commit, then `git tag v0.2.0 && git push origin main v0.2.0`. The Release workflow first checks that

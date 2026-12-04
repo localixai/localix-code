@@ -1,8 +1,0 @@
-{
-  "modules": ["./register.tsx"],
-  "hooks": {
-    "PermissionRequest": [
-      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/permission.sh\"", "timeout": 600 }] }
-    ]
-  }
-}

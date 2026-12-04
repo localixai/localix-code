@@ -24,6 +24,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 app=${E2E_APP:-$PWD/target/release/bundle/macos/Localix Code.app}
 cli="$app/Contents/MacOS/llxcode"
+# The app's API, which every call of the run goes through (apps/desktop/scripts/api.mjs).
+api_script=$PWD/apps/desktop/scripts/api.mjs
+node_bin=$(command -v node) || { echo "e2e: node is needed" >&2; exit 1; }
 out=$PWD/target/e2e
 update=0
 if [ "${1:-}" = --update ]; then update=1; shift; fi
@@ -57,8 +60,13 @@ apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LLXCODE_RUNTIME=$wor
 apps/desktop/e2e/agent/home.sh "$work/localixd"
 pid=""
 
+# One method of the app under test's API, its answer's text printed.
+api() {
+  "${apart[@]}" "$node_bin" "$api_script" "$@"
+}
+
 quit_app() {
-  "${apart[@]}" "$cli" quit >/dev/null 2>&1 || true
+  api app/quit >/dev/null 2>&1 || true
   [ -z "$pid" ] || for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
   pid=""
 }
@@ -91,8 +99,8 @@ project() {
 # until it is asked for one.
 serve() {
   "${apart[@]}" "$cli" serve > "$work/app.log" 2>&1 &
-  for _ in $(seq 20); do "${apart[@]}" "$cli" status >/dev/null 2>&1 && break; sleep 0.5; done
-  pid=$("${apart[@]}" "$cli" status | sed -n 's/.*(pid \([0-9]*\)).*/\1/p' | head -1)
+  for _ in $(seq 20); do api app/status >/dev/null 2>&1 && break; sleep 0.5; done
+  pid=$(api app/status | sed -n 's/.*(pid \([0-9]*\)).*/\1/p' | head -1)
 }
 
 # The app under test asked to open again, as its Dock icon and `open -a` ask it: the system's
@@ -147,12 +155,14 @@ tell_app() {
 }
 
 # One call of the window tool on the demo project, its report printed; `as NAME` first makes it
-# that agent's. It runs in the project with a bare environment, as a terminal the person opens
-# has.
+# that agent's. A call that opens something sends a bare environment, as a terminal the person
+# opens has.
 call() {
-  local who=()
-  if [ "$1" = as ]; then who=(--as "$2"); shift 2; fi
-  (cd "$demo" && "${apart[@]}" "$cli" window "$1" --project "$demo" ${who[@]+"${who[@]}"}) 2>&1 || true
+  local who=''
+  if [ "$1" = as ]; then who=",\"agent\":\"$2\""; shift 2; fi
+  local env
+  env=$(printf '{"HOME":"%s","USER":"%s","PATH":"/usr/bin:/bin"}' "$HOME" "$USER")
+  api window/call "{\"project\":\"$demo\",\"cwd\":\"$demo\",\"env\":$env$who,\"args\":$1}" 2>&1 || true
 }
 
 # What a call answers once it holds WORDS, asked again for up to five seconds: the window
@@ -236,7 +246,7 @@ scenes() {
   theme=$1
   local said agent shown path
   start "$theme"
-  has "the app runs apart from the person's" "$("${apart[@]}" "$cli" status)" "pid $pid"
+  has "the app runs apart from the person's" "$(api app/status)" "pid $pid"
   has "a project opened anew has no tabs" "$(call '{"action":"list"}')" "No tabs"
   shot empty
 
@@ -471,9 +481,9 @@ reopening() {
   quit_app
   rm -rf "$work/gone"
   serve
-  has "started in the background, the app has no window yet" "$("${apart[@]}" "$cli" status)" "window: not open yet"
+  has "started in the background, the app has no window yet" "$(api app/status)" "window: not open yet"
   reopen
-  has "asked again, it opens its window, though the project used last is gone" "$("${apart[@]}" "$cli" status)" "window: open"
+  has "asked again, it opens its window, though the project used last is gone" "$(api app/status)" "window: open"
 }
 reopening
 

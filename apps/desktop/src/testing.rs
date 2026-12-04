@@ -3,7 +3,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) struct Scratch(PathBuf);
@@ -41,41 +40,5 @@ impl Scratch {
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
-    }
-}
-
-/// A program called `name` in `folder` that prints its arguments: a link to the system's `echo`.
-/// Not a script written for the test: macOS assesses each new executable file on its first run,
-/// one at a time across the machine, and behind the other new scripts of a parallel run that
-/// first run waited for seconds.
-pub(crate) fn echo_named(folder: &Path, name: &str) -> PathBuf {
-    std::fs::create_dir_all(folder).unwrap();
-    let program = folder.join(name);
-    std::os::unix::fs::symlink("/bin/echo", &program).unwrap();
-    program
-}
-
-/// A stream a writer thread is given in a test: what was written to it, read back as the JSON
-/// lines it holds.
-#[derive(Clone, Default)]
-pub(crate) struct Sink(Arc<Mutex<Vec<u8>>>);
-
-impl Sink {
-    pub(crate) fn lines(&self) -> Vec<serde_json::Value> {
-        let written = crate::lock(&self.0).clone();
-        (String::from_utf8_lossy(&written).lines())
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
-    }
-}
-
-impl std::io::Write for Sink {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        crate::lock(&self.0).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
     }
 }

@@ -107,9 +107,7 @@ impl Desk {
             // A call from another directory is another owner's: say whose, so the agent sees it
             // left its project (a `cd` into a scratch directory) rather than lost the tab.
             _ => Err(format!(
-                "there is no tab {} among yours, {}: `list` names them. Tabs are kept per \
-                 project, the directory with `.git` around where the call runs (or \
-                 LLXCODE_PROJECT, or `--as`): run it from the project's directory",
+                "there is no tab {} among yours, {}: `list` names them",
                 tab.key, call.owner
             )),
         };
