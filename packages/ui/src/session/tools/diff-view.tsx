@@ -8,6 +8,7 @@
 import type { DiffFile, DiffLine, DiffOp, ItemId, LineKind, Lines } from '@localix-code/contracts'
 import { memo, useState } from 'react'
 
+import { useCan } from '../../abilities.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import type { IconName } from '../../lib/icon-names.ts'
 import { dirname, relativeTo } from '../../lib/paths.ts'
@@ -84,6 +85,7 @@ function FileHeader(props: {
   const { file, tool, done } = props
   const scope = useSessionScope()
   const folder = dirname(relativeTo(file.path, scope.cwd))
+  const diffs = useCan('diff.open')
   return (
     <div
       className="lx-diff-file-head"
@@ -96,8 +98,11 @@ function FileHeader(props: {
       </span>
       <ChangeCount added={file.added} removed={file.removed} />
       <ChangeActions
-        open={() =>
-          scope.post({ type: 'diff.open', session: scope.id, tools: [tool], path: file.path })
+        open={
+          diffs
+            ? () =>
+                scope.post({ type: 'diff.open', session: scope.id, tools: [tool], path: file.path })
+            : null
         }
         undo={
           done

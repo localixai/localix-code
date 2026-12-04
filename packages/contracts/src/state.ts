@@ -4,6 +4,7 @@
  * Which session a webview shows is its route (`Route`), its own.
  */
 import type { HarnessId, SessionId } from './brand.ts'
+import type { ContextKind } from './context.ts'
 import type { CommandView, OptionView, SessionRow, SessionView } from './session.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
@@ -213,7 +214,63 @@ export interface DraftView {
   readonly loading: boolean
 }
 
+/**
+ * The intents a host may answer or leave out: the chat works without them. A control that posts
+ * one is drawn only when the host answers it, so a host shows what it does and nothing it does
+ * not; no shared code asks which host it runs in.
+ */
+export const OPTIONAL_HOST_INTENTS = [
+  'attach',
+  'attach.file',
+  'context.pick',
+  'image.open',
+  'text.show',
+  'session.pop',
+  'chat.pop',
+  'daemon',
+  'model.favorite',
+  'problems.fix',
+  'folder.open',
+  'changes.review',
+  'code.insert',
+  'code.file',
+  'code.terminal',
+] as const
+export type OptionalHostIntent = (typeof OPTIONAL_HOST_INTENTS)[number]
+
+/**
+ * The intents the core answers whose result only the host can show (a diff editor): a control
+ * that posts one is drawn only when the host has the port that shows it.
+ */
+export const HOST_SHOWN_INTENTS = ['diff.open', 'changes.open'] as const
+export type HostShownIntent = (typeof HOST_SHOWN_INTENTS)[number]
+
+/** What a control may need the host for: an optional intent, or a result only it shows. */
+export type HostAbility = OptionalHostIntent | HostShownIntent
+
+/**
+ * What the host does beyond the chat itself, as it said when it started: the optional intents it
+ * answers and the results it can show, the kinds of context it can read into a prompt (read from
+ * its own handlers, ports and readers, `@localix-code/runtime`, never written by hand beside
+ * them), its commands' keys and what it asks of a drag.
+ */
+export interface HostView {
+  readonly intents: readonly HostAbility[]
+  readonly context: readonly ContextKind[]
+  /** The keys of the host's own commands, by command, as it binds them; none when it has none. */
+  readonly bindings: Readonly<Record<string, KeyBinding>>
+  /** What to do for a drag the page cannot take (the editor wants Shift held); null for none. */
+  readonly dropHint: string | null
+}
+
+/** A command's keys, as the host binds them: elsewhere and on a Mac (`ctrl+cmd+k`). */
+export interface KeyBinding {
+  readonly key: string
+  readonly mac: string
+}
+
 export interface ViewState {
+  readonly host: HostView
   readonly connection: ConnectionView
   readonly draft: DraftView
   readonly sessions: readonly SessionRow[]

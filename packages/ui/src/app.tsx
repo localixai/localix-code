@@ -9,6 +9,7 @@ import type { Phase, Route, ViewState } from '@localix-code/contracts'
 import { MotionConfig } from 'motion/react'
 import type { FC } from 'react'
 
+import { AbilitiesProvider } from './abilities.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider, useHost } from './host.tsx'
 import { ConnectionScreen } from './home/connection-screen.tsx'
@@ -63,18 +64,20 @@ export function App({ state, route, host, place, slots = {} }: AppProps) {
   return (
     <MotionConfig reducedMotion="user">
       <HostProvider value={host}>
-        <PlaceProvider value={place}>
-          <SlotsProvider value={slots}>
-            <IconThemeProvider>
-              <div className="lx-app">
-                <Corner />
-                <HistoryProvider state={state}>
-                  <Screen state={state} route={route} />
-                </HistoryProvider>
-              </div>
-            </IconThemeProvider>
-          </SlotsProvider>
-        </PlaceProvider>
+        <AbilitiesProvider value={state.host}>
+          <PlaceProvider value={place}>
+            <SlotsProvider value={slots}>
+              <IconThemeProvider>
+                <div className="lx-app">
+                  <Corner />
+                  <HistoryProvider state={state}>
+                    <Screen state={state} route={route} />
+                  </HistoryProvider>
+                </div>
+              </IconThemeProvider>
+            </SlotsProvider>
+          </PlaceProvider>
+        </AbilitiesProvider>
       </HostProvider>
     </MotionConfig>
   )

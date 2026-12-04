@@ -8,8 +8,9 @@ import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import type { Intent } from '@localix-code/contracts'
+import type { Intent, OptionalHostIntent } from '@localix-code/contracts'
 
+import { AbilitiesProvider } from '../src/abilities.tsx'
 import { NoFolder } from '../src/home/no-folder.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
@@ -39,17 +40,26 @@ function recording(posted: Intent[]): UiHost {
   }) as UiHost
 }
 
-test('with no folder open, the new chat asks for one and its button opens one', async () => {
-  const posted: Intent[] = []
+/** Draws the no-folder chat for a host that does `can`, keeping what it posts. */
+async function draw(can: readonly OptionalHostIntent[], posted: Intent[]): Promise<HTMLElement> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
+  const host = { intents: can, context: [], bindings: {}, dropHint: null }
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={recording(posted)}>
-        <NoFolder />
+        <AbilitiesProvider value={host}>
+          <NoFolder />
+        </AbilitiesProvider>
       </HostProvider>,
     )
   })
+  return root as unknown as HTMLElement
+}
+
+test('with no folder open, the new chat asks for one and its button opens one', async () => {
+  const posted: Intent[] = []
+  const root = await draw(['folder.open'], posted)
   expect(root.textContent).toContain('Open a folder to start a chat')
   const button = root.querySelector('button')
   expect(button?.textContent).toBe('Open Folder…')
@@ -57,4 +67,11 @@ test('with no folder open, the new chat asks for one and its button opens one', 
     ;(button as unknown as HTMLButtonElement).click()
   })
   expect(posted).toEqual([{ type: 'folder.open' }])
+})
+
+test('a host that opens no folder says what is needed and draws no button for it', async () => {
+  const posted: Intent[] = []
+  const root = await draw([], posted)
+  expect(root.textContent).toContain('Open a folder to start a chat')
+  expect(root.querySelector('button')).toBeNull()
 })

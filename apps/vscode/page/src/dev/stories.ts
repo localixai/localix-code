@@ -11,7 +11,18 @@ import { EMPTY_STATE } from '@localix-code/view'
 import { AGENTS_STORIES } from './agents-stories.ts'
 import { ASK_STORIES } from './ask-stories.ts'
 import { COMPOSER_STORIES } from './composer-story.ts'
-import { CWD, iid, listState, must, session, sid, terminal, tool, user } from './fixtures.ts'
+import {
+  CWD,
+  EDITOR_HOST,
+  iid,
+  listState,
+  must,
+  session,
+  sid,
+  terminal,
+  tool,
+  user,
+} from './fixtures.ts'
 import { editBody, TEST_OUTPUT, turn } from './scenes.ts'
 import type { Beat, Story } from './story-types.ts'
 import { streamBeats } from './stream-story.ts'
@@ -41,6 +52,9 @@ function chainItems(now: number) {
     }),
   ]
 }
+
+/** Nothing known yet, in the editor: the state before the first snapshot, its host said. */
+const BARE = { ...EMPTY_STATE, host: EDITOR_HOST }
 
 const STORIES: Readonly<Record<string, (now: number) => Story>> = {
   ...COMPOSER_STORIES,
@@ -84,15 +98,15 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
     screen: 'history',
     keys: ['wait', '=zzzz'],
   }),
-  starting: () => ({ state: EMPTY_STATE, route: { kind: 'home' }, beats: [] }),
+  starting: () => ({ state: BARE, route: { kind: 'home' }, beats: [] }),
   missing: () => ({
-    state: { ...EMPTY_STATE, connection: { ...EMPTY_STATE.connection, phase: 'missing' } },
+    state: { ...BARE, connection: { ...EMPTY_STATE.connection, phase: 'missing' } },
     route: { kind: 'home' },
     beats: [],
   }),
   failed: () => ({
     state: {
-      ...EMPTY_STATE,
+      ...BARE,
       connection: {
         ...EMPTY_STATE.connection,
         phase: 'failed',
@@ -282,7 +296,5 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
 }
 
 export function story(name: string, now: number): Story {
-  return (STORIES[name] ?? STORIES['list'] ?? (() => ({ state: EMPTY_STATE, route, beats: [] })))(
-    now,
-  )
+  return (STORIES[name] ?? STORIES['list'] ?? (() => ({ state: BARE, route, beats: [] })))(now)
 }

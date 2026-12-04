@@ -10,6 +10,7 @@ import type {
   AgentsView,
   ConnectionView,
   DraftView,
+  HostView,
   PlanUsage,
   Listing,
   SettingsView,
@@ -35,6 +36,7 @@ export const OP_NAMES = [
   'settings',
   'draft',
   'agents',
+  'host',
 ] as const
 export type OpName = (typeof OP_NAMES)[number]
 
@@ -70,6 +72,7 @@ export type ViewOp =
   | { readonly op: 'items.prepend'; readonly session: SessionId; readonly items: readonly Item[] }
   | { readonly op: 'limits'; readonly limits: readonly PlanUsage[] }
   | { readonly op: 'workspace'; readonly workspace: WorkspaceView }
+  | { readonly op: 'host'; readonly host: HostView }
   | { readonly op: 'settings'; readonly settings: SettingsView }
   | { readonly op: 'draft'; readonly draft: DraftView }
   | { readonly op: 'agents'; readonly agents: AgentsView }

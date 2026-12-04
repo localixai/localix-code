@@ -399,11 +399,18 @@ normal tests in CI.
   `intents.ts` answers the intents the runtime leaves to a host (a message's chips read as it
   goes, the `@` list from the window's sources and localixd's search of the project, written
   paths linked, a file opened), and `window.ts` is the window's side of it (its asks by id and
-  what it tells unasked). What the app has of its own in the chat goes into the ui's slots
-  (`packages/ui/src/slots.tsx`): the branch and changes pills over the composer
-  (`chat/pills/`, the window's menu for the branches), New Chat and Chat History in the corner
-  (`chat/corner.tsx`; the editor puts them in its view's title bar), and no keys for the
-  editor's commands. The page is loaded from a string, so it is no secure context: a copy goes
+  what it tells unasked), and `files.ts` reads and writes the project's files through localixd
+  (`files/read`, and `files/write` on the hash it read, so an undo never overwrites a later
+  edit). What a host can do is in the view model, not in the ui: the runtime's `hostAbilities`
+  reads the intents a host answers, the ports it has to show a result (`diff`, `changes`) and the
+  context it can read (an optional intent left out is answered by nothing, a reader left out is
+  a kind it cannot attach), and the host adds its own keys and drop hint (`HostView`, the view op
+  `host`); the ui draws a button, a menu entry or a row only when `useCan` says the host does it
+  (`packages/ui/src/abilities.tsx`). The app has no diff view for the chat yet and answers few
+  optional intents, so its chat has no Open diff, Review all, Fix, editor, insert or favourites,
+  and no keys. New Chat and Chat History go into the ui's corner slot
+  (`packages/ui/src/slots.tsx`, `chat/corner.tsx`; the editor puts them in its view's title
+  bar). The page is loaded from a string, so it is no secure context: a copy goes
   through the window (`copy`, the system's pasteboard), and a prompt's key is made from random
   bytes where `crypto.randomUUID` is missing (`packages/ui/src/lib/prompt-key.ts`).
   `entry.tsx` alone uses the native page kit. Each tab has its own

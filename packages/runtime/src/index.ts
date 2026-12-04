@@ -10,14 +10,20 @@ export type { LinkDeps } from './link.ts'
 export { DaemonLink, watched } from './link.ts'
 export type { Log } from './log.ts'
 export { describeError, logFailure } from './log.ts'
-export type { HostIntents, IntentHandlers } from './intent-router.ts'
-export { HOST_HANDLED, intentHandlers, routeIntent } from './intent-router.ts'
+export type { HostIntents, HostOwn, HostParts, IntentHandlers } from './intent-router.ts'
+export {
+  HOST_HANDLED,
+  HOST_REQUIRED,
+  hostAbilities,
+  intentHandlers,
+  routeIntent,
+} from './intent-router.ts'
 export type { ParsedLink } from './parse-link.ts'
 export { parseLink } from './parse-link.ts'
 export type { ChainPorts, PromptChain } from './prompt-chain.ts'
 export { promptChain } from './prompt-chain.ts'
 export type { ContextReaders } from './resolve-draft.ts'
-export { linesLabel, resolveDraft } from './resolve-draft.ts'
+export { linesLabel, readableContext, resolveDraft } from './resolve-draft.ts'
 export type { Loop, LoopOptions } from './loop.ts'
 export { createLoop } from './loop.ts'
 export type { EffectHandlers } from './registry.ts'

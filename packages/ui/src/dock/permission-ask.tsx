@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import { basename, relativeTo } from '../lib/paths.ts'
 import { KIND_FACES, toolSubject } from '../lib/tool-face.ts'
+import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import type { AskViewProps } from './ask-frame.tsx'
 import { AskFrame } from './ask-frame.tsx'
@@ -53,21 +54,36 @@ function titleOf(ask: PermissionAsk, tool: ToolItem | null, subject: string, fil
 function Files(props: { session: SessionView; tool: ItemId; files: readonly string[] }) {
   const { session, tool, files } = props
   const host = useHost()
+  const diffs = useCan('diff.open')
+  const named = (path: string) => (
+    <>
+      <span className="lx-ask-file-name">{basename(path)}</span>
+      <span className="lx-ask-file-dir">{relativeTo(path, session.cwd)}</span>
+    </>
+  )
   return (
     <div className="lx-ask-files">
-      {files.map((path) => (
-        <button
-          key={path}
-          type="button"
-          className="lx-ask-file"
-          title={`Review ${path}`}
-          onClick={() => host.post({ type: 'diff.open', session: session.id, tools: [tool], path })}
-        >
-          <Icon name="diff" size={12} />
-          <span className="lx-ask-file-name">{basename(path)}</span>
-          <span className="lx-ask-file-dir">{relativeTo(path, session.cwd)}</span>
-        </button>
-      ))}
+      {files.map((path) =>
+        diffs ? (
+          <button
+            key={path}
+            type="button"
+            className="lx-ask-file"
+            title={`Review ${path}`}
+            onClick={() =>
+              host.post({ type: 'diff.open', session: session.id, tools: [tool], path })
+            }
+          >
+            <Icon name="diff" size={12} />
+            {named(path)}
+          </button>
+        ) : (
+          <div key={path} className="lx-ask-file" title={path}>
+            <Icon name="file" size={12} />
+            {named(path)}
+          </div>
+        ),
+      )}
     </div>
   )
 }

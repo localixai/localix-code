@@ -461,6 +461,15 @@ scenes() {
   done
   sleep 1
   shot chat
+  # Undo in the turn's changes puts the first file the agent changed back, through localixd, and
+  # leaves the other as the agent wrote it.
+  if command -v agent-desktop >/dev/null; then
+    press_named Undo button || true
+    for _ in $(seq 20); do git -C "$demo" diff --quiet -- src/cart.ts && break; sleep 0.5; done
+    same() { git -C "$demo" diff --quiet -- "$1" && echo as-committed || echo changed; }
+    has "Undo in the chat puts the agent's file back" "$(same src/cart.ts)" "as-committed"
+    has "the file not undone keeps the agent's change" "$(same src/cart.test.ts)" "changed"
+  fi
 }
 
 # A line asked in the chat, as a person types it: pasted, so the keyboard's layout does not

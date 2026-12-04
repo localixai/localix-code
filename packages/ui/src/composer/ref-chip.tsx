@@ -10,6 +10,7 @@ import type { ContextRef, DraftPart, Intent } from '@localix-code/contracts'
 import { sessionId } from '@localix-code/contracts'
 import type { FC, KeyboardEvent } from 'react'
 
+import { useCan } from '../abilities.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { fileContext } from '../lib/vscode-context.ts'
 import type { RefFace } from './ref-face.ts'
@@ -118,16 +119,21 @@ const VIEWS: Views = {
       <Remove remove={remove} name={refFace(part.ref).label} />
     </span>
   ),
-  image: ({ part, post, remove }) => {
+  image: function ImageChip({ part, post, remove }) {
+    const opens = useCan('image.open')
     const name = part.name ?? 'Pasted image'
+    // A button either way: it is where the keyboard removes the chip.
     return (
       <span className="lx-chip lx-chip-image">
         <button
           type="button"
           className="lx-chip-main"
-          title={`Open ${name}`}
-          onClick={() =>
-            post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+          title={opens ? `Open ${name}` : name}
+          onClick={
+            opens
+              ? () =>
+                  post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+              : undefined
           }
           onKeyDown={(event) => removeKey(event, remove)}
         >

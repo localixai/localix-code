@@ -7,6 +7,7 @@
 import type { Action, ConnectionView, Intent, Problem } from '@localix-code/contracts'
 import { useState } from 'react'
 
+import { useCan } from '../abilities.tsx'
 import { Button } from '../controls/button.tsx'
 import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -66,6 +67,9 @@ function Actions({
   readonly actions: readonly Action[]
   readonly post: (intent: Intent) => void
 }) {
+  // A host that starts localixd itself, with no install or restart of its own, offers none.
+  const offered = useCan('daemon')
+  if (!offered) return null
   // The first theme-looking action leads; the others stay quiet beside it.
   let led = false
   return (

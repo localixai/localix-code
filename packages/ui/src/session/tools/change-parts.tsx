@@ -23,7 +23,8 @@ export function ChangeCount({
 }
 
 export interface ChangeActionsProps {
-  readonly open: () => void
+  /** Null when the host has no diff view to open it in. */
+  readonly open: (() => void) | null
   /** Null while the change cannot be undone yet (its call still works). */
   readonly undo: (() => void) | null
   /** Icons alone, the words in their tooltips: a summary's narrow rows. */
@@ -34,16 +35,18 @@ export function ChangeActions({ open, undo, compact = false }: ChangeActionsProp
   const [undone, setUndone] = useState(false)
   return (
     <span className="lx-change-actions" data-compact={compact ? '' : undefined}>
-      <button
-        type="button"
-        className="lx-ghost-button"
-        title="Open diff"
-        aria-label={compact ? 'Open diff' : undefined}
-        onClick={open}
-      >
-        <Icon name="diff" size={12} />
-        {compact ? null : 'Open diff'}
-      </button>
+      {open ? (
+        <button
+          type="button"
+          className="lx-ghost-button"
+          title="Open diff"
+          aria-label={compact ? 'Open diff' : undefined}
+          onClick={open}
+        >
+          <Icon name="diff" size={12} />
+          {compact ? null : 'Open diff'}
+        </button>
+      ) : null}
       {undo ? (
         <button
           type="button"

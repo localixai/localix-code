@@ -4,6 +4,7 @@
  * `main.tsx`, which imports nothing from here.
  */
 import type {
+  HostView,
   ConnectionView,
   HarnessView,
   Item,
@@ -14,7 +15,14 @@ import type {
   ToolItem,
   ViewState,
 } from '@localix-code/contracts'
-import { harnessId, itemId, sessionId } from '@localix-code/contracts'
+import {
+  CONTEXT_KINDS,
+  harnessId,
+  HOST_SHOWN_INTENTS,
+  itemId,
+  OPTIONAL_HOST_INTENTS,
+  sessionId,
+} from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { planLimits, SESSION_USAGE } from './fake-usage.ts'
@@ -72,6 +80,17 @@ const HARNESSES: readonly HarnessView[] = [
   },
 ]
 
+/** The editor as a host: every optional intent answered, diffs shown, every context read. */
+export const EDITOR_HOST: HostView = {
+  intents: [...OPTIONAL_HOST_INTENTS, ...HOST_SHOWN_INTENTS],
+  context: CONTEXT_KINDS,
+  bindings: {
+    'localix.focus': { key: 'ctrl+shift+alt+l', mac: 'ctrl+cmd+l' },
+    'localix.addSelection': { key: 'ctrl+shift+alt+k', mac: 'ctrl+cmd+k' },
+  },
+  dropHint: 'Hold Shift while dragging files from VS Code',
+}
+
 const READY: ConnectionView = {
   phase: 'ready',
   daemon: { version: '0.4.0', protocol: 2 },
@@ -121,6 +140,7 @@ function rows(now: number): SessionRow[] {
 export function listState(now: number): ViewState {
   return {
     ...EMPTY_STATE,
+    host: EDITOR_HOST,
     connection: READY,
     sessions: rows(now),
     listing: 'complete',

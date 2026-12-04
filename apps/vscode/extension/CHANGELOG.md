@@ -5,6 +5,10 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- The chat reads what the editor can do from the host itself: its keys come from the
+  extension's own key bindings and its drop hint from the extension, so the shared chat no
+  longer carries either. Nothing you see changes.
+
 ## [0.5.0] - 2026-12-04
 
 - Manage Agents adds an agent the ACP registry does not list, by its name and the command that

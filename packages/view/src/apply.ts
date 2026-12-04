@@ -119,6 +119,7 @@ const HANDLERS: Handlers = {
   limits: (state, op) => ({ ...state, limits: op.limits }),
   agents: (state, op) => ({ ...state, agents: op.agents }),
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
+  host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
 }
 

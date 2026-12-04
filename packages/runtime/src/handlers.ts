@@ -3,7 +3,8 @@
  * effect to the port that owns it; asynchronous work reports its failure to the log, and a
  * `read` always answers with a `file` event, null when the file cannot be read, and a `write`
  * with a `written` event, not ok when it failed. What each port does is the host's: the editor's
- * diff and status bar in VS Code, the window's in the app.
+ * diff and status bar in VS Code, the window's in the app. `diff` and `changes` are a host's to
+ * leave out: one without them is not offered the controls that ask for them (`hostAbilities`).
  */
 import type { HostMessage, SessionId, ViewId } from '@localix-code/contracts'
 import type { Effect, HostEvent, LogLevel, Persisted, StatusView } from '@localix-code/core'
@@ -28,8 +29,10 @@ export interface EffectPorts {
   /** A file's text, or null when it is gone or cannot be read: the core shows a change without it. */
   readonly read: (path: string) => Promise<string | null>
   readonly timer: (at: number | null) => void
-  readonly diff: (path: string, title: string, before: string, after: string) => Promise<void>
-  readonly changes: (title: string, files: readonly ChangedFile[]) => Promise<void>
+  /** Shows one file's change; a host without a diff view leaves it out. */
+  readonly diff?: (path: string, title: string, before: string, after: string) => Promise<void>
+  /** Shows a turn's changes together; a host without a diff view leaves it out. */
+  readonly changes?: (title: string, files: readonly ChangedFile[]) => Promise<void>
   /** Replaces a file's text while it reads `expected`; whether it did. */
   readonly write: (path: string, expected: string, text: string) => Promise<boolean>
   readonly notify: (
@@ -41,6 +44,9 @@ export interface EffectPorts {
   readonly persist: (persisted: Persisted) => void
   readonly log: Log
 }
+
+/** A result the host cannot show: no control asked for it, so it is refused, never dropped. */
+const unshown = (): Promise<never> => Promise.reject(new Error('this host has no diff view'))
 
 export function effectHandlers(ports: EffectPorts): EffectHandlers {
   const failed = (what: string) => (error: unknown) =>
@@ -66,11 +72,13 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
         .catch(() => null)
         .then((text) => ports.feed({ kind: 'file', request: effect.request, text })),
     diff: (effect) =>
-      void ports
-        .diff(effect.path, effect.title, effect.before, effect.after)
-        .catch(failed('opening the diff')),
+      void (ports.diff ?? unshown)(effect.path, effect.title, effect.before, effect.after).catch(
+        failed('opening the diff'),
+      ),
     changes: (effect) =>
-      void ports.changes(effect.title, effect.files).catch(failed('opening the changes')),
+      void (ports.changes ?? unshown)(effect.title, effect.files).catch(
+        failed('opening the changes'),
+      ),
     write: (effect) =>
       void ports
         .write(effect.path, effect.expected, effect.text)

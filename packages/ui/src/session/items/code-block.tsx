@@ -9,6 +9,7 @@ import { childrenToText, getLanguage } from '@localix-ai/flowdown/react'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { Children, isValidElement, useState } from 'react'
 
+import { useCan } from '../../abilities.tsx'
 import { useHost } from '../../host.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import type { IconName } from '../../lib/icon-names.ts'
@@ -88,6 +89,9 @@ function Action(props: {
 function Actions({ fence }: { readonly fence: Fence }) {
   const host = useHost()
   const [copied, setCopied] = useState(false)
+  const insert = useCan('code.insert')
+  const toFile = useCan('code.file')
+  const toTerminal = useCan('code.terminal')
   const { text, language } = fence
   return (
     <span className="lx-code-actions">
@@ -100,17 +104,21 @@ function Actions({ fence }: { readonly fence: Fence }) {
         }}
         onLeave={() => setCopied(false)}
       />
-      <Action
-        icon="insert"
-        label="Insert at Cursor"
-        run={() => host.post({ type: 'code.insert', text })}
-      />
-      <Action
-        icon="file-plus"
-        label="Insert into New File"
-        run={() => host.post({ type: 'code.file', text, language })}
-      />
-      {language && SHELLS.has(language.toLowerCase()) ? (
+      {insert ? (
+        <Action
+          icon="insert"
+          label="Insert at Cursor"
+          run={() => host.post({ type: 'code.insert', text })}
+        />
+      ) : null}
+      {toFile ? (
+        <Action
+          icon="file-plus"
+          label="Insert into New File"
+          run={() => host.post({ type: 'code.file', text, language })}
+        />
+      ) : null}
+      {toTerminal && language && SHELLS.has(language.toLowerCase()) ? (
         <Action
           icon="terminal"
           label="Insert into Terminal"

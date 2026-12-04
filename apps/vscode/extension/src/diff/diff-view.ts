@@ -6,6 +6,7 @@
  */
 import { basename } from 'node:path'
 
+import type { EffectPorts } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import type { DiffSide } from './diff-store.ts'
@@ -76,4 +77,12 @@ export interface ChangedFile {
   readonly path: string
   readonly before: string
   readonly after: string
+}
+
+/** The editor's diff editors, as the ports that show a change and a turn's changes. */
+export function diffPorts(diff: DiffView): Pick<EffectPorts, 'diff' | 'changes'> {
+  return {
+    diff: (path, title, before, after) => diff.open(path, title, before, after),
+    changes: (title, files) => diff.openMany(title, files),
+  }
 }

@@ -2,9 +2,9 @@
  * Which rows the new chat's start page shows, in their order, and what each does: ask about the
  * focused file (its ref into the composer), fix the workspace's problems and review its changes
  * (the host fills the composer for those), add context (`@`), commands (`/`), the history, and the chat in
- * an editor tab. A row shows only when it applies. Pure.
+ * an editor tab. A row shows only when it applies and the host does what it asks for. Pure.
  */
-import type { ContextRef, DraftPart, WorkspaceView } from '@localix-code/contracts'
+import type { ContextRef, DraftPart, HostAbility, WorkspaceView } from '@localix-code/contracts'
 
 const START_ACTIONS = [
   'insert',
@@ -37,6 +37,8 @@ export interface StartFacts {
   readonly workspace: WorkspaceView
   /** The page is an editor tab already: no row opens one. */
   readonly inEditor: boolean
+  /** The optional intents the host answers: a row that posts another is not shown. */
+  readonly can: readonly HostAbility[]
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -60,7 +62,7 @@ const row = (
 })
 
 export function startRows(facts: StartFacts): readonly StartRow[] {
-  const { editor, label, workspace } = facts
+  const { editor, label, workspace, can } = facts
   const { errors, warnings } = workspace.problems
   const rows: StartRow[] = []
   if (editor && label) {
@@ -75,12 +77,12 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
       }),
     )
   }
-  if (errors + warnings > 0) {
+  if (errors + warnings > 0 && can.includes('problems.fix')) {
     rows.push(
       row({ id: 'fix', glyph: 'warning', label: problemsLabel(errors, warnings), action: 'fix' }),
     )
   }
-  if (workspace.changes > 0) {
+  if (workspace.changes > 0 && can.includes('changes.review')) {
     rows.push(
       row({
         id: 'review',
@@ -95,7 +97,7 @@ export function startRows(facts: StartFacts): readonly StartRow[] {
     row({ id: 'commands', glyph: 'terminal', label: 'Commands', action: 'command', keys: ['/'] }),
     row({ id: 'history', glyph: 'history', label: 'Chat history', action: 'history' }),
   )
-  if (!facts.inEditor) {
+  if (!facts.inEditor && can.includes('chat.pop')) {
     rows.push(
       row({ id: 'editor', glyph: 'link-external', label: 'Open chat in editor', action: 'editor' }),
     )

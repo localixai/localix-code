@@ -17,7 +17,7 @@ import type { UiHost } from '../host.tsx'
 import { useHost, usePlace } from '../host.tsx'
 import { Codicon } from '../icons/icon.tsx'
 import { keycaps, onMac } from '../lib/keycaps.ts'
-import { useBindings } from '../slots.tsx'
+import { useAbilities, useBindings } from '../abilities.tsx'
 import { useHistoryToggle } from './history.tsx'
 import { startRows } from './start-rows.ts'
 import type { StartRow } from './start-rows.ts'
@@ -71,6 +71,7 @@ export function EmptyDraft({ workspace, slot, quiet }: EmptyDraftProps) {
     label: editor?.label ?? null,
     workspace,
     inEditor: usePlace() === 'editor',
+    can: useAbilities().intents,
   })
   const run: { readonly [K in StartRow['action']]: (row: StartRow) => void } = {
     insert: (row) => insert(row.parts),

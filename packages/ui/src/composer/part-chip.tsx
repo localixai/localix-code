@@ -9,6 +9,7 @@
 import type { Intent, PromptPart } from '@localix-code/contracts'
 import type { FC, ReactNode } from 'react'
 
+import { useCan } from '../abilities.tsx'
 import { basename } from '../lib/paths.ts'
 import { fileContext } from '../lib/vscode-context.ts'
 import type { Glyph } from './ref-face.ts'
@@ -99,30 +100,45 @@ const CHIPS: ChipViews = {
       open={() => post({ type: 'file.open', path: part.path, lines: part.lines, side: false })}
     />
   ),
-  context: ({ part, post }) => (
-    <Face
-      glyph={SOURCE_GLYPHS[part.source]}
-      label={part.label}
-      suffix=""
-      title={`Show what was sent: ${part.label}`}
-      open={() => post({ type: 'text.show', title: part.label, text: part.text })}
-    />
-  ),
-  image: ({ part, post }) => {
+  context: function ContextChip({ part, post }) {
+    const show = useCan('text.show')
+    return (
+      <Face
+        glyph={SOURCE_GLYPHS[part.source]}
+        label={part.label}
+        suffix=""
+        title={show ? `Show what was sent: ${part.label}` : part.label}
+        open={show ? () => post({ type: 'text.show', title: part.label, text: part.text }) : null}
+      />
+    )
+  },
+  image: function ImageChip({ part, post }) {
+    const opens = useCan('image.open')
     const name = part.name ?? 'Image'
+    const face = (
+      <>
+        <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
+        <span className="lx-chip-name">{name}</span>
+      </>
+    )
     return (
       <span className="lx-chip lx-chip-image">
-        <button
-          type="button"
-          className="lx-chip-main"
-          title={`Open ${name}`}
-          onClick={() =>
-            post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
-          }
-        >
-          <img className="lx-chip-thumb" src={`data:${part.mime};base64,${part.data}`} alt="" />
-          <span className="lx-chip-name">{name}</span>
-        </button>
+        {opens ? (
+          <button
+            type="button"
+            className="lx-chip-main"
+            title={`Open ${name}`}
+            onClick={() =>
+              post({ type: 'image.open', mime: part.mime, data: part.data, name: part.name })
+            }
+          >
+            {face}
+          </button>
+        ) : (
+          <span className="lx-chip-main" title={name}>
+            {face}
+          </span>
+        )}
         <ImagePreview mime={part.mime} data={part.data} />
       </span>
     )

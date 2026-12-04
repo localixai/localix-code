@@ -87,7 +87,8 @@ export interface ListProps {
   readonly empty: string
   readonly setActive: (index: number) => void
   readonly pick: (entry: ModelEntry) => void
-  readonly star: (entry: ModelEntry, on: boolean) => void
+  /** Stars a model; null where the host keeps no favourites, and no star is drawn. */
+  readonly star: ((entry: ModelEntry, on: boolean) => void) | null
 }
 
 interface RowProps {
@@ -118,21 +119,23 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
         <span className="lx-model-desc">{entry.description}</span>
       ) : null}
       {suffix ? <span className="lx-model-suffix">{suffix}</span> : null}
-      <button
-        type="button"
-        tabIndex={-1}
-        className="lx-model-star"
-        data-on={starred ? '' : undefined}
-        aria-label={starred ? 'Remove from favourites' : 'Add to favourites'}
-        title={starred ? 'Remove from favourites' : 'Add to favourites'}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={(event) => {
-          event.stopPropagation()
-          list.star(entry, !starred)
-        }}
-      >
-        <Codicon name={starred ? 'star-full' : 'star-empty'} size={13} />
-      </button>
+      {list.star ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          className="lx-model-star"
+          data-on={starred ? '' : undefined}
+          aria-label={starred ? 'Remove from favourites' : 'Add to favourites'}
+          title={starred ? 'Remove from favourites' : 'Add to favourites'}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            event.stopPropagation()
+            list.star?.(entry, !starred)
+          }}
+        >
+          <Codicon name={starred ? 'star-full' : 'star-empty'} size={13} />
+        </button>
+      ) : null}
       <span className="lx-model-check" aria-hidden="true">
         {entry.value === list.current ? <Codicon name="check" size={16} /> : null}
       </span>

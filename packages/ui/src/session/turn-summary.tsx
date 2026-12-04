@@ -5,6 +5,7 @@
  */
 import { memo, useState } from 'react'
 
+import { useCan } from '../abilities.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { relativeTo, dirname } from '../lib/paths.ts'
 import type { FileChange, TurnChanges } from '../lib/turn-changes.ts'
@@ -21,6 +22,7 @@ function FileRow({ file }: { readonly file: FileChange }) {
   const scope = useSessionScope()
   const folder = dirname(relativeTo(file.path, scope.cwd))
   const path = file.path
+  const diffs = useCan('diff.open')
   return (
     <li
       className="lx-turn-file"
@@ -32,7 +34,11 @@ function FileRow({ file }: { readonly file: FileChange }) {
       <ChangeCount added={file.added} removed={file.removed} />
       <ChangeActions
         compact
-        open={() => scope.post({ type: 'diff.open', session: scope.id, tools: file.tools, path })}
+        open={
+          diffs
+            ? () => scope.post({ type: 'diff.open', session: scope.id, tools: file.tools, path })
+            : null
+        }
         undo={() => scope.post({ type: 'change.undo', session: scope.id, tools: file.tools, path })}
       />
     </li>
@@ -47,6 +53,7 @@ export const TurnSummary = memo(function TurnSummary({
   const scope = useSessionScope()
   const count = changes.files.length
   const [open, setOpen] = useState(count < FOLD_FROM)
+  const reviews = useCan('changes.open')
   return (
     <section className="lx-turn-summary" aria-label="Files changed in this turn">
       <div className="lx-turn-head">
@@ -62,16 +69,18 @@ export const TurnSummary = memo(function TurnSummary({
           </span>
           <ChangeCount added={changes.added} removed={changes.removed} />
         </button>
-        <button
-          type="button"
-          className="lx-ghost-button"
-          onClick={() =>
-            scope.post({ type: 'changes.open', session: scope.id, tools: changes.tools })
-          }
-        >
-          <Icon name="diff" size={12} />
-          Review all
-        </button>
+        {reviews ? (
+          <button
+            type="button"
+            className="lx-ghost-button"
+            onClick={() =>
+              scope.post({ type: 'changes.open', session: scope.id, tools: changes.tools })
+            }
+          >
+            <Icon name="diff" size={12} />
+            Review all
+          </button>
+        ) : null}
       </div>
       <Collapse open={open}>
         <ul className="lx-turn-files">

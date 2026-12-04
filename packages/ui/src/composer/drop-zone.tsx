@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import type { DragEvent } from 'react'
 import { useRef, useState } from 'react'
 
+import { useCan, useDropHint } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { ComposerHandle, Slot } from './composer-handle.tsx'
@@ -27,12 +28,13 @@ const MAX_DROP_BYTES = 25 * 1024 * 1024
 /** The page flag that remembers the Shift hint was seen and dismissed. */
 const HINT_SEEN = 'dropShiftHint'
 
-const NOTES = ['shift', 'large'] as const
+const NOTES = ['hint', 'large', 'files'] as const
 type Note = (typeof NOTES)[number]
 
-const NOTE_WORDS: { readonly [N in Note]: string } = {
-  shift: 'Hold Shift while dragging files from VS Code',
+/** A note's words; the hint's are the host's own (`dropHint`). */
+const NOTE_WORDS: { readonly [N in Exclude<Note, 'hint'>]: string } = {
   large: 'Files over 25 MB are not attached',
+  files: 'Only images and paths can be added here',
 }
 
 export interface DropZoneProps {
@@ -57,6 +59,8 @@ function keep(event: DragEvent): void {
 
 function useDrop(slot: DropZoneProps['slot']) {
   const host = useHost()
+  const keepsFiles = useCan('attach.file')
+  const hint = useDropHint()
   const depth = useRef(0)
   const [over, setOver] = useState(false)
   const [note, setNote] = useState<Note | null>(null)
@@ -68,17 +72,18 @@ function useDrop(slot: DropZoneProps['slot']) {
   return {
     over,
     landing,
+    hint,
     landed: () => setLanding(null),
     note,
     dismiss: () => {
-      if (note === 'shift') host.writeFlag(HINT_SEEN, true)
+      if (note === 'hint') host.writeFlag(HINT_SEEN, true)
       setNote(null)
     },
     props: {
       onDragEnter: (event: DragEvent) => {
         depth.current += 1
         if (!usableDrag(types(event))) {
-          if (!host.readFlag(HINT_SEEN)) setNote('shift')
+          if (hint && !host.readFlag(HINT_SEEN)) setNote('hint')
           return
         }
         keep(event)
@@ -108,6 +113,10 @@ function useDrop(slot: DropZoneProps['slot']) {
         const images = read.images.flatMap((index) => files[index] ?? [])
         if (images.length > 0) void readImages(images).then(attach)
         const others = read.others.flatMap((index) => files[index] ?? [])
+        if (!keepsFiles) {
+          setNote(others.length > 0 ? 'files' : null)
+          return
+        }
         const fit = others.filter((file) => file.size <= MAX_DROP_BYTES)
         for (const file of fit) {
           void readBase64(file).then((bytes) =>
@@ -134,7 +143,7 @@ export function DropZone({ slot, className, children }: DropZoneProps) {
         <DropOverlay over={drop.over} landing={drop.landing} landed={drop.landed} />
         {drop.note ? (
           <p className="lx-drop-note" role="status">
-            <span>{NOTE_WORDS[drop.note]}</span>
+            <span>{drop.note === 'hint' ? drop.hint : NOTE_WORDS[drop.note]}</span>
             <button
               type="button"
               className="lx-drop-note-close"

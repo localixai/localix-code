@@ -9,6 +9,7 @@ import type { SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useMemo, useRef, useState } from 'react'
 
+import { useCan } from '../../abilities.tsx'
 import { useHost } from '../../host.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import type { ModelEntry } from './model-catalog.ts'
@@ -25,8 +26,11 @@ export interface ModelPickerInput {
   readonly close: () => void
 }
 
-/** The tab ids on the rail, Favourites first. */
-const tabIdsOf = (face: ModelFace): string[] => [FAVOURITES, ...face.catalog.tabs.map((t) => t.id)]
+/** The tab ids on the rail, Favourites first where the host keeps a person's favourites. */
+const tabIdsOf = (face: ModelFace, starrable: boolean): string[] => [
+  ...(starrable ? [FAVOURITES] : []),
+  ...face.catalog.tabs.map((t) => t.id),
+]
 
 function firstFocus(face: ModelFace, tabs: readonly string[]): PickerFocus {
   const tab = Math.max(0, tabs.indexOf(face.tab?.id ?? FAVOURITES))
@@ -42,7 +46,8 @@ const rowOf = (rows: ModelRows, value: string | undefined): number =>
 
 export function useModelPicker({ session, face, favourites, close }: ModelPickerInput) {
   const host = useHost()
-  const tabs = useMemo(() => tabIdsOf(face), [face])
+  const starrable = useCan('model.favorite')
+  const tabs = useMemo(() => tabIdsOf(face, starrable), [face, starrable])
   const [query, setQueryNow] = useState('')
   const [focus, setFocus] = useState<PickerFocus>(() => {
     const first = firstFocus(face, tabs)
@@ -62,8 +67,10 @@ export function useModelPicker({ session, face, favourites, close }: ModelPicker
     }
     close()
   }
-  const star = (entry: ModelEntry, on: boolean) =>
-    host.post({ type: 'model.favorite', value: entry.value, on })
+  const star = starrable
+    ? (entry: ModelEntry, on: boolean) =>
+        host.post({ type: 'model.favorite', value: entry.value, on })
+    : null
   /** Tab `index` with its list on the current model's row. */
   const landOn = (index: number, zone: PickerFocus['zone']): PickerFocus => {
     const shown = rowsFor(face.catalog, tabs[index] ?? FAVOURITES, '', favourites)

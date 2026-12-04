@@ -3,18 +3,20 @@
 //! starts `localixd acp`, installs it, ends it with the tab); the page is the core's host for the
 //! rest: the link over the window's pipe, a timer, the tab's one view, the chat it keeps. What the
 //! core posts to its view goes to the page's store (`@localix-code/ui`), and what the person does
-//! comes back from it as intents. What only an editor does (its diff editors, its status bar,
-//! writing a file back) is nothing here.
+//! comes back from it as intents. Files are read and written back (an undo) through localixd
+//! (`files.ts`); what only an editor has (its diff editors, its status bar) the app leaves out,
+//! so the chat offers no control that asks for it.
 import { iconTheme } from './icons'
-import type { ActiveEditor, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
+import type { ActiveEditor, CoreIntent, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
 import { sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
-import { createLoop, DaemonLink, effectHandlers, intentHandlers, routeIntent, runEffect } from '@localix-code/runtime'
+import { createLoop, DaemonLink, effectHandlers, hostAbilities, intentHandlers, routeIntent, runEffect } from '@localix-code/runtime'
 import { windowServer, type Begun } from '../link'
+import { projectFiles } from './files'
 import { linkFrames } from './frames'
-import { appIntents, type FoundFile } from './intents'
+import { appIntents, appReaders, type FoundFile } from './intents'
 import { createWindow, type Editor } from './window'
 
 /** How a session names the window's MCP server: the agent sees its tools as this server's. */
@@ -128,10 +130,7 @@ export function createClient(deps: ClientDeps) {
     },
     link,
     post: (_view, message) => deps.post(message),
-    read: async () => null,
-    diff: async () => {},
-    changes: async () => {},
-    write: async () => false,
+    ...projectFiles((method, params) => link.request(method, params), () => project),
     notify: (level, text) => deps.notify({ level, text }),
     status: () => {},
     persist: keep,
@@ -153,13 +152,13 @@ export function createClient(deps: ClientDeps) {
     const matches = (found as { readonly matches?: unknown }).matches
     return Array.isArray(matches) ? matches.filter(isFound) : []
   }
-  const intents = intentHandlers(
-    appIntents({ window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, log,
-      toCore: (view, intent) => feed({ kind: 'intent', view, intent }) }),
-    (view, intent) => feed({ kind: 'intent', view, intent }),
-  )
+  const intentDeps = { window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, log,
+    toCore: (view: ViewId, intent: CoreIntent) => feed({ kind: 'intent', view, intent }) }
+  const answers = appIntents(intentDeps)
+  const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
   loop.start(init(null, clock()))
   feedLoop = loop.feed
+  loop.feed({ kind: 'host', host: hostAbilities({ answers, readers: appReaders(intentDeps), ports: {} }) })
   for (const event of queued.splice(0)) loop.feed(event)
   return {
     link,

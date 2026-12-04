@@ -8,7 +8,13 @@ import type { CoreIntent, Intent, ViewId } from '@localix-code/contracts'
 import { decodeIntent, INTENTS, promptKey, sessionId, viewId } from '@localix-code/contracts'
 
 import type { HostIntents } from '../src/intent-router.ts'
-import { HOST_HANDLED, intentHandlers, routeIntent } from '../src/intent-router.ts'
+import {
+  HOST_HANDLED,
+  HOST_REQUIRED,
+  hostAbilities,
+  intentHandlers,
+  routeIntent,
+} from '../src/intent-router.ts'
 
 function setup() {
   const host: string[] = []
@@ -63,7 +69,7 @@ describe('intent router', () => {
       { type: 'folder.open' as const },
     ]
     for (const intent of samples) routeIntent(handlers, view, intent)
-    expect(host).toEqual([...HOST_HANDLED])
+    expect(host.toSorted()).toEqual(HOST_HANDLED.toSorted())
     expect(core).toEqual([])
   })
 
@@ -78,5 +84,56 @@ describe('intent router', () => {
 
   test('the table has an entry for every intent and no other', () => {
     expect(Object.keys(setup().handlers).toSorted()).toEqual([...INTENTS].toSorted())
+  })
+})
+
+describe('what a host does', () => {
+  const view = viewId('sidebar')
+  if (view === null) throw new Error('view id')
+
+  test('the optional intents a host leaves out are not offered, and posting one goes nowhere', () => {
+    const asked: string[] = []
+    const required = Object.fromEntries(
+      HOST_REQUIRED.map((name) => [name, () => asked.push(name)]),
+    ) as unknown as HostIntents
+    const host: HostIntents = { ...required, 'folder.open': () => asked.push('folder.open') }
+    const core: CoreIntent[] = []
+    const handlers = intentHandlers(host, (_view, intent) => core.push(intent))
+    const seen = hostAbilities({ answers: host, readers: { log: () => undefined }, ports: {} })
+    expect(seen.intents).toEqual(['folder.open'])
+    routeIntent(handlers, view, { type: 'folder.open' })
+    routeIntent(handlers, view, { type: 'problems.fix' })
+    expect(asked).toEqual(['folder.open'])
+    expect(core).toEqual([])
+  })
+
+  test('the kinds of context offered are those the host has a reader for', () => {
+    const host = Object.fromEntries(
+      HOST_REQUIRED.map((name) => [name, () => undefined]),
+    ) as unknown as HostIntents
+    const read = { log: () => undefined, terminal: async () => 'ok' }
+    expect(hostAbilities({ answers: host, readers: read, ports: {} }).context).toEqual([
+      'file',
+      'folder',
+      'terminal',
+      'session',
+    ])
+  })
+
+  test('a diff is offered only by a host that can show one', () => {
+    const host = Object.fromEntries(
+      HOST_REQUIRED.map((name) => [name, () => undefined]),
+    ) as unknown as HostIntents
+    const readers = { log: () => undefined }
+    const none = hostAbilities({ answers: host, readers, ports: {} })
+    expect(none.intents).toEqual([])
+    const one = hostAbilities({ answers: host, readers, ports: { diff: async () => undefined } })
+    expect(one.intents).toEqual(['diff.open'])
+    const both = hostAbilities({
+      answers: host,
+      readers,
+      ports: { diff: async () => undefined, changes: async () => undefined },
+    })
+    expect(both.intents).toEqual(['diff.open', 'changes.open'])
   })
 })

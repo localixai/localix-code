@@ -106,6 +106,15 @@ describe('effect table', () => {
     ])
   })
 
+  test('a diff for a host with no diff view is logged as refused, never shown or dropped', async () => {
+    const { ports, calls } = recordingPorts()
+    const { diff: _diff, changes: _changes, ...without } = ports
+    runEffect(effectHandlers(without), SAMPLES.diff)
+    runEffect(effectHandlers(without), SAMPLES.changes)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(calls).toEqual(['log', 'log'])
+  })
+
   test('a read of a missing file answers null with its request number', async () => {
     const { ports, events } = recordingPorts()
     runEffect(effectHandlers(ports), SAMPLES.read)

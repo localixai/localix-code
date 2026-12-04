@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The chat shows only what the app does: the "+" menu, a code block's actions, the start
+  page's rows, a turn's changes and the model list's favourites leave out what the app cannot do
+  yet (attach a file, Fix, open in the editor, insert, Open diff, Review all, star a model)
+  instead of offering buttons that did nothing.
+- Undo on a file the agent changed works in the chat: the file is put back through localixd,
+  and only while it still holds what the agent wrote.
+
 ## 0.8.0
 
 - Manage Agents adds an agent the ACP registry does not list, by its name and the command that

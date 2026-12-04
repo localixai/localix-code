@@ -2,9 +2,9 @@
 //! runtime). A message's chips are read as it goes (`resolveDraft` over the window's sources and
 //! the editor's selection); the `@` list is the window's sources and localixd's search of the
 //! project; written paths are linked through the window; a file opens in the project; a review
-//! puts the uncommitted changes in the field. What the
-//! app has no place for yet (a second panel, a folder picker, the editor's commands) is answered
-//! with nothing, so the page never waits on it.
+//! puts the uncommitted changes in the field. What the app does not do (a second panel, a folder
+//! picker, the editor's commands, problems, a branch's or GitHub's text) it has no answer or
+//! reader for, so the pages do not draw it (`hostAbilities`).
 import type { CoreIntent, HostMessage, LinkHit, Suggestion, ViewId } from '@localix-code/contracts'
 import type { ContextReaders, HostIntents, Log } from '@localix-code/runtime'
 import { logFailure, parseLink, promptChain, resolveDraft } from '@localix-code/runtime'
@@ -92,30 +92,28 @@ async function linkHits(deps: AppIntentDeps, base: string | null, candidates: re
   })
 }
 
-function readers(deps: AppIntentDeps): ContextReaders {
+/** What the window reads into a prompt; the kinds it has no reader for are not offered. */
+export function appReaders(deps: AppIntentDeps): ContextReaders {
   return {
     lines: async (path, lines) => {
       const editor = deps.window.editor()
       const same = editor?.path === path && editor.lines?.start === lines.start && editor.lines.end === lines.end
       return same ? editor.text : null
     },
-    problems: async () => '',
     terminal: (_name) => deps.window.context('terminal'),
     changes: (_folder, _scope) => deps.window.context('changes'),
     commit: (_folder, hash) => deps.window.context('commit', hash),
-    branch: async () => null,
-    github: async () => null,
     log: (text) => deps.log.warn(text),
   }
 }
 
 export function appIntents(deps: AppIntentDeps): HostIntents {
   const { log, post, send } = deps
-  const chain = promptChain({ resolve: (parts) => resolveDraft(parts, readers(deps)), toCore: deps.toCore, log })
+  const chain = promptChain({ resolve: (parts) => resolveDraft(parts, appReaders(deps)), toCore: deps.toCore, log })
   const open = (path: string, line?: number) => send({ llx: 'open', path, ...(line ? { line } : {}) })
-  const nothing = () => {}
   return {
-    ready: nothing,
+    // The window answers a page's greeting by its frames; nothing is owed here.
+    ready: () => undefined,
     mentions: (_view, intent) =>
       void mentionRows(deps, intent.text, intent.scope)
         .then(({ results, crumbs }) => post({ type: 'mentions', query: intent.query, results, crumbs, partial: false }))
@@ -124,9 +122,6 @@ export function appIntents(deps: AppIntentDeps): HostIntents {
       void linkHits(deps, intent.base, intent.candidates)
         .then((hits) => post({ type: 'links', base: intent.base, hits }))
         .catch(logFailure(log, 'linking written paths')),
-    attach: nothing,
-    'attach.file': nothing,
-    'context.pick': nothing,
     prompt: (view, intent) => chain.prompt(view, intent),
     'session.new': (view, intent) => chain.sessionNew(view, intent),
     'file.open': (_view, intent) => open(intent.path, intent.lines?.start),
@@ -138,19 +133,8 @@ export function appIntents(deps: AppIntentDeps): HostIntents {
         send({ llx: 'show', what: ref.kind === 'terminal' ? 'terminal' : 'git' })
       }
     },
-    'image.open': nothing,
-    'text.show': nothing,
-    'code.insert': (_view, intent) => deps.copy(intent.text),
-    'code.file': (_view, intent) => deps.copy(intent.text),
-    'code.terminal': (_view, intent) => deps.copy(intent.text),
     copy: (_view, intent) => deps.copy(intent.text),
-    'session.pop': nothing,
-    'chat.pop': nothing,
     pick: (_view, intent) => post({ type: 'picked', request: intent.request, value: null }),
-    daemon: nothing,
-    'model.favorite': nothing,
-    'problems.fix': nothing,
-    'folder.open': nothing,
     'changes.review': () => {
       const sources = deps.window.sources()
       if (sources.changes === 0) return

@@ -8,33 +8,69 @@
  */
 import type {
   ChangeScope,
+  ContextKind,
   ContextSource,
   ContextRef,
   DraftPart,
   Lines,
   PromptPart,
 } from '@localix-code/contracts'
+import { CONTEXT_KINDS } from '@localix-code/contracts'
 
 /** A path's last part, with `/` or `\\` between parts: the page and the host both run this. */
 const basename = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 
-/** Where each kind of chip is read from; null when there is nothing to read. */
+/**
+ * Where each kind of chip is read from, by the host's own means. A host gives the readers it has;
+ * a kind whose reader it lacks is not offered (`readableContext`), and one that comes anyway
+ * becomes a note, like any chip that cannot be read.
+ */
 export interface ContextReaders {
   /** The open document's (or the file's) text of these lines. */
-  lines(path: string, lines: Lines): Promise<string | null>
+  readonly lines?: (path: string, lines: Lines) => Promise<string | null>
   /** The diagnostics of one file, or of the workspace for null, as text. */
-  problems(path: string | null): Promise<string>
+  readonly problems?: (path: string | null) => Promise<string | null>
   /** The named terminal's last command and its output. */
-  terminal(name: string): Promise<string | null>
+  readonly terminal?: (name: string) => Promise<string | null>
   /** One repository's diff. */
-  changes(folder: string, scope: ChangeScope): Promise<string | null>
+  readonly changes?: (folder: string, scope: ChangeScope) => Promise<string | null>
   /** A commit's header and patch. */
-  commit(folder: string, hash: string): Promise<string | null>
+  readonly commit?: (folder: string, hash: string) => Promise<string | null>
   /** The current branch's commits and diff since its merge base with `base`. */
-  branch(folder: string, base: string): Promise<string | null>
+  readonly branch?: (folder: string, base: string) => Promise<string | null>
   /** An issue's or a pull request's text. */
-  github(kind: 'issues' | 'pulls', repo: string, number: number): Promise<string | null>
-  log(text: string): void
+  readonly github?: (
+    kind: 'issues' | 'pulls',
+    repo: string,
+    number: number,
+  ) => Promise<string | null>
+  readonly log: (text: string) => void
+}
+
+type ReaderName = Exclude<keyof ContextReaders, 'log'>
+
+/** The reader each kind of chip needs; null for a kind the agent reads itself or the core fills. */
+const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
+  file: null,
+  folder: null,
+  selection: 'lines',
+  symbol: 'lines',
+  problems: 'problems',
+  terminal: 'terminal',
+  changes: 'changes',
+  commit: 'commit',
+  branch: 'branch',
+  session: null,
+  issue: 'github',
+  pull: 'github',
+}
+
+/** The kinds of chip a host with these readers can put into a prompt. */
+export function readableContext(read: ContextReaders): readonly ContextKind[] {
+  return CONTEXT_KINDS.filter((kind) => {
+    const reader = NEEDS[kind]
+    return reader === null || read[reader] !== undefined
+  })
 }
 
 type RefResolvers = {
@@ -60,7 +96,7 @@ async function snippet(
   lines: Lines,
   label: string,
 ): Promise<PromptPart> {
-  const text = await read.lines(path, lines)
+  const text = (await read.lines?.(path, lines)) ?? null
   if (text === null) return note(read, `${label}: the file could not be read`)
   return { kind: 'snippet', path, lines, text, label }
 }
@@ -88,17 +124,22 @@ const RESOLVERS: RefResolvers = {
   symbol: (ref, read) => snippet(read, ref.path, ref.lines, ref.name),
   problems: async (ref, read) => {
     const label = ref.path === null ? 'Problems' : `Problems in ${basename(ref.path)}`
-    return context(read, { source: 'problems', label }, await read.problems(ref.path), '')
+    return context(
+      read,
+      { source: 'problems', label },
+      (await read.problems?.(ref.path)) ?? null,
+      'they could not be read',
+    )
   },
   terminal: async (ref, read) =>
     context(
       read,
       { source: 'terminal', label: `Terminal: ${ref.terminal}` },
-      await read.terminal(ref.terminal),
+      (await read.terminal?.(ref.terminal)) ?? null,
       'no command output was captured',
     ),
   changes: async (ref, read) => {
-    const text = await read.changes(ref.folder, ref.scope)
+    const text = (await read.changes?.(ref.folder, ref.scope)) ?? null
     const label = `${SCOPE_LABEL[ref.scope]} in ${basename(ref.folder)}`
     const shown = text === null || text.length > 0 ? text : 'No changes.'
     return context(read, { source: 'changes', label }, shown, 'the repository could not be read')
@@ -107,28 +148,28 @@ const RESOLVERS: RefResolvers = {
     context(
       read,
       { source: 'commit', label: ref.label },
-      await read.commit(ref.folder, ref.hash),
+      (await read.commit?.(ref.folder, ref.hash)) ?? null,
       'the commit could not be read',
     ),
   branch: async (ref, read) =>
     context(
       read,
       { source: 'branch', label: ref.label },
-      await read.branch(ref.folder, ref.base),
+      (await read.branch?.(ref.folder, ref.base)) ?? null,
       'the branch could not be compared',
     ),
   issue: async (ref, read) =>
     context(
       read,
       { source: 'issue', label: ref.label },
-      await read.github('issues', ref.repo, ref.number),
+      (await read.github?.('issues', ref.repo, ref.number)) ?? null,
       'GitHub did not answer',
     ),
   pull: async (ref, read) =>
     context(
       read,
       { source: 'pull', label: ref.label },
-      await read.github('pulls', ref.repo, ref.number),
+      (await read.github?.('pulls', ref.repo, ref.number)) ?? null,
       'GitHub did not answer',
     ),
   // The core fills a chat's text from its transcript; the host only names it.

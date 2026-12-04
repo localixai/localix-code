@@ -260,7 +260,7 @@
   text-align: left;
 }
 
-.lx-ask-file:hover {
+button.lx-ask-file:hover {
   background: var(--lx-veil-2);
 }
 

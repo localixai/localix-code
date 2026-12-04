@@ -24,7 +24,7 @@ import type { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import type { DaemonInstaller } from './daemon/install/installer.ts'
 import type { ProtocolGuard } from './daemon/install/protocol-guard.ts'
 import { announceUpdate } from './whats-new.ts'
-import { DiffView } from './diff/diff-view.ts'
+import { DiffView, diffPorts } from './diff/diff-view.ts'
 import { DueTimer } from './due-timer.ts'
 import type { EditorFeatures } from './editor-features.ts'
 import { editorFeatures } from './editor-features.ts'
@@ -32,8 +32,9 @@ import { writeIfUnchanged } from './edits/write-file.ts'
 import { chatPlacement, modelListsOf, pagePorts, titlesOf } from './host-parts.ts'
 import type { ModelLists } from './settings/model-lists.ts'
 import { hostIntents } from './host-intents.ts'
-import type { IntentHandlers } from '@localix-code/runtime'
-import { intentHandlers, routeIntent } from '@localix-code/runtime'
+import type { HostIntents, IntentHandlers } from '@localix-code/runtime'
+import { hostAbilities, intentHandlers, routeIntent } from '@localix-code/runtime'
+import { editorOwn } from './own-keys.ts'
 import { notify } from './notify.ts'
 import { decodePersisted, PERSISTED_KEY } from './persisted.ts'
 import type { SafeLog } from './safe-log.ts'
@@ -170,8 +171,7 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
       hub.postFromCore(view, message)
     },
     timer: (at) => timer.set(at),
-    diff: (path, title, before, after) => diff.open(path, title, before, after),
-    changes: (title, files) => diff.openMany(title, files),
+    ...diffPorts(diff),
     read: (path) => readFile(path, 'utf8'),
     write: writeIfUnchanged,
     notify: (level, text, session) => notify(level, text, session, adapters.openSession),
@@ -203,6 +203,42 @@ function pagesOf(
       }
     },
     closed: (view, returns) => route.feed({ kind: 'view.closed', view, returns }),
+  })
+}
+
+/** The editor's own answers to its pages' intents, over the parts `startHost` made. */
+function editorAnswers(parts: {
+  readonly context: vscode.ExtensionContext
+  readonly feed: (event: HostEvent) => void
+  readonly hub: ViewHub
+  readonly pages: ReturnType<typeof pagesOf>
+  readonly log: SafeLog
+  readonly chat: ReturnType<typeof chatOf>
+  readonly features: ReturnType<typeof editorFeatures>
+  readonly icons: ReturnType<typeof pagePorts>['icons']
+  readonly picks: ReturnType<typeof pagePorts>['picks']
+  readonly installer: ReturnType<typeof daemonParts>['installer']
+  readonly models: ReturnType<typeof modelListsOf>
+}): HostIntents {
+  const { context, feed, hub, pages, log, chat, features, icons, picks, installer, models } = parts
+  return hostIntents({
+    feed,
+    hub,
+    pages,
+    log,
+    openSettings,
+    showLogs: () => chat.showLogs(),
+    queries: features.queries,
+    search: features.search,
+    links: features.links,
+    readers: features.readers,
+    editor: () => features.editor.message(),
+    icons: (view) => icons.send(view),
+    pick: (view, intent) => picks.pick(view, intent),
+    install: () => installer.installNow(),
+    favorite: (value, on) => models.lists.favorite(value, on),
+    repositories: () => features.git.repositories(),
+    extensionId: context.extension.id,
   })
 }
 
@@ -244,26 +280,10 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   })
   queue.feed = (event) => loop.feed(event)
   startEditorMcp(context, feed, log)
+  const own = { context, feed, hub, pages, log, chat, features, icons, picks, installer, models }
+  const answers = editorAnswers(own)
   route.intents = intentHandlers(
-    hostIntents({
-      feed,
-      hub,
-      pages,
-      log,
-      openSettings,
-      showLogs: () => chat.showLogs(),
-      queries: features.queries,
-      search: features.search,
-      links: features.links,
-      readers: features.readers,
-      editor: () => features.editor.message(),
-      icons: (view) => icons.send(view),
-      pick: (view, intent) => picks.pick(view, intent),
-      install: () => installer.installNow(),
-      favorite: (value, on) => models.lists.favorite(value, on),
-      repositories: () => features.git.repositories(),
-      extensionId: context.extension.id,
-    }),
+    answers,
     (view, intent) => feed({ kind: 'intent', view, intent }),
     (session, option, value) => models.lists.optionSet(session, option, value),
   )
@@ -276,6 +296,15 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   announceUpdate(context, clientVersion(context))
   const persisted = decodePersisted(context.workspaceState.get(PERSISTED_KEY))
   loop.start(init(persisted, Date.now()))
+  feed({
+    kind: 'host',
+    host: hostAbilities({
+      answers,
+      readers: features.readers,
+      ports: diffPorts(diff),
+      own: editorOwn(context.extension.packageJSON),
+    }),
+  })
   subscribe({ context, feed, features, models, log })
   const client = { name: 'localix.code', version: clientVersion(context) }
   return {

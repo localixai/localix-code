@@ -32,10 +32,8 @@ window.A = (name, data, link) => {
 }
 // A tab of its own: the ui's editor place, which offers no move to another tab.
 document.documentElement.dataset['place'] = 'editor'
-// The editor's commands and their keys are not the app's: no start row shows keys of its own.
 mount(byId('chat', HTMLElement), store, {
   corner: <ChatCorner tell={store.receive} />,
-  bindings: {},
 })
 joinFindRow(document)
 // A web link in an answer opens where the window opens links: the page itself goes nowhere.

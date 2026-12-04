@@ -9,6 +9,7 @@ import type { ConnectFailure, InitializeResponse, McpServer, RpcId } from '@loca
 import type {
   HarnessId,
   HostMessage,
+  HostView,
   CoreIntent,
   Phase,
   PlanUsage,
@@ -51,6 +52,7 @@ export const EVENT_KINDS = [
   'view.opened',
   'view.closed',
   'workspace',
+  'host',
   'settings',
   'mcp',
   'file',
@@ -107,6 +109,8 @@ export type HostEvent =
   /** A page went away; `returns`: it can come back with the same id (the sidebar's). */
   | { readonly kind: 'view.closed'; readonly view: ViewId; readonly returns: boolean }
   | { readonly kind: 'workspace'; readonly workspace: WorkspaceView }
+  /** What the host does beyond the chat (`HostView`), said once as it starts: pages draw only that. */
+  | { readonly kind: 'host'; readonly host: HostView }
   | { readonly kind: 'settings'; readonly settings: SettingsView }
   /**
    * The MCP servers every session this core opens, resumes or reads from now on gets, as the host
