@@ -186,7 +186,7 @@ mod tests {
         let scratch = Scratch::new("held-copy")?;
         fs::create_dir_all(scratch.path().join("done"))?;
         fs::write(scratch.path().join("done/copy"), "0123456789abcdef")?;
-        assert_eq!(read(scratch.path()).localixd.as_deref(), Some("0.6.0"));
+        assert_eq!(read(scratch.path()).localixd.as_deref(), Some("0.6.1"));
         let mut pins = BUILTIN;
         pins.localixd.version = "0.7.0".into();
         copied(scratch.path(), &pins)?;
