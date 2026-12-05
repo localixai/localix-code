@@ -19,6 +19,8 @@ import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
 import { PlanUsageBlock } from './plan-usage.tsx'
 import { SessionList } from './session-list.tsx'
+import { touchFirst } from '../lib/caret.ts'
+import { useSlots } from '../slots.tsx'
 
 /** Which panel is over the screen. */
 type Shown = 'chats' | 'usage' | 'agents'
@@ -85,15 +87,9 @@ interface PanelProps {
   readonly close: () => void
 }
 
-function Panel({ shown, state, close }: PanelProps) {
+/** A panel's content, the same in the ui's own frame and in a host's (`Slots.panel`). */
+function PanelBody({ shown, state, close }: PanelProps) {
   const host = useHost()
-  const still = useReducedMotion() ?? false
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const field = box.current?.querySelector('input')
-    if (field) field.focus({ preventScroll: true })
-    else box.current?.focus({ preventScroll: true })
-  }, [])
   const folders = useMemo(() => state.workspace.folders.map((f) => f.path), [state.workspace])
   const open = (row: SessionRow) => {
     close()
@@ -105,6 +101,32 @@ function Panel({ shown, state, close }: PanelProps) {
         close()
         host.navigate({ kind: 'home' })
       }
+  return (
+    <>
+      {shown === 'usage' ? <Usage state={state} /> : null}
+      {shown === 'agents' ? <AgentsPanel state={state} /> : null}
+      {shown === 'chats' ? (
+        <SessionList
+          rows={state.sessions}
+          listing={state.listing}
+          harnesses={state.connection.harnesses}
+          folders={folders}
+          open={open}
+          start={start}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function Panel({ shown, state, close }: PanelProps) {
+  const still = useReducedMotion() ?? false
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const field = box.current?.querySelector('input')
+    if (field && !touchFirst()) field.focus({ preventScroll: true })
+    else box.current?.focus({ preventScroll: true })
+  }, [])
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     const field = event.target instanceof HTMLInputElement ? event.target : null
@@ -129,20 +151,39 @@ function Panel({ shown, state, close }: PanelProps) {
         <h1 className="lx-title lx-history-title">{PANELS[shown].title}</h1>
       </header>
       <div className="lx-home lx-history-list">
-        {shown === 'usage' ? <Usage state={state} /> : null}
-        {shown === 'agents' ? <AgentsPanel state={state} /> : null}
-        {shown === 'chats' ? (
-          <SessionList
-            rows={state.sessions}
-            listing={state.listing}
-            harnesses={state.connection.harnesses}
-            folders={folders}
-            open={open}
-            start={start}
-          />
-        ) : null}
+        <PanelBody shown={shown} state={state} close={close} />
       </div>
     </motion.div>
+  )
+}
+
+/**
+ * The panels in a host's own frame when it gives one (`Slots.panel`, the phone's sheet), else in
+ * the ui's: the last panel shown stays in the host's frame while it closes.
+ */
+function Panels(props: {
+  readonly shown: Shown | null
+  readonly state: ViewState
+  readonly close: () => void
+}) {
+  const frame = useSlots().panel
+  const last = useRef<Shown>('chats')
+  if (props.shown !== null) last.current = props.shown
+  if (frame) {
+    const kind = last.current
+    return frame({
+      open: props.shown !== null,
+      title: PANELS[kind].title,
+      close: props.close,
+      body: <PanelBody shown={kind} state={props.state} close={props.close} />,
+    })
+  }
+  return (
+    <AnimatePresence>
+      {props.shown ? (
+        <Panel key={props.shown} shown={props.shown} state={props.state} close={props.close} />
+      ) : null}
+    </AnimatePresence>
   )
 }
 
@@ -172,9 +213,7 @@ export function HistoryProvider(props: {
   return (
     <HistoryContext.Provider value={value}>
       {props.children}
-      <AnimatePresence>
-        {shown ? <Panel key={shown} shown={shown} state={props.state} close={close} /> : null}
-      </AnimatePresence>
+      <Panels shown={shown} state={props.state} close={close} />
     </HistoryContext.Provider>
   )
 }

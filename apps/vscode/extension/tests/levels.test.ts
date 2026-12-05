@@ -1,6 +1,5 @@
 /**
- * The editor's `@` levels' pure parts: a folder's entries (folders first, ignored names out) and
- * the crumbs down to it, the kind rows, the chats (this workspace's first), the problems level, a
+ * The editor's `@` levels' pure parts: the kind rows, the chats (this workspace's first), the problems level, a
  * level filtered by typed text, and the base branch and GitHub remote of a repository. The rows
  * every host shares are the runtime's (`packages/runtime/tests/mentions.test.ts`).
  */
@@ -10,44 +9,8 @@ import type { SessionRow } from '@localix-code/contracts'
 import { harnessId, sessionId } from '@localix-code/contracts'
 
 import { baseBranch, githubOf, githubRepo } from '../src/context/git-refs.ts'
-import {
-  dirCrumbs,
-  dirRows,
-  kindRows,
-  problemLevelRows,
-  sessionRows,
-} from '../src/mentions/level-rows.ts'
+import { kindRows, problemLevelRows, sessionRows } from '../src/mentions/level-rows.ts'
 import { filterLevel } from '@localix-code/runtime'
-
-describe('folder level', () => {
-  test('folders first (each attaching and leading in), then files, ignored names out', () => {
-    const rows = dirRows('/w', [
-      { name: 'b.ts', folder: false },
-      { name: 'src', folder: true },
-      { name: 'node_modules', folder: true },
-      { name: 'A.md', folder: false },
-      { name: 'Docs', folder: true },
-    ])
-    expect(rows.map((row) => [row.label, row.scope, row.icon])).toEqual([
-      ['Docs', 'dir:/w/Docs', 'folder'],
-      ['src', 'dir:/w/src', 'folder'],
-      ['A.md', null, 'file'],
-      ['b.ts', null, 'file'],
-    ])
-    expect(rows[0]?.ref).toEqual({ kind: 'folder', path: '/w/Docs' })
-  })
-
-  test('crumbs from the workspace folder down; outside it one crumb', () => {
-    const roots = [{ name: 'shop', path: '/w/shop' }]
-    expect(dirCrumbs('/w/shop/src/ui', roots)).toEqual([
-      { scope: 'dir:/w/shop', label: 'shop' },
-      { scope: 'dir:/w/shop/src', label: 'src' },
-      { scope: 'dir:/w/shop/src/ui', label: 'ui' },
-    ])
-    expect(dirCrumbs('/w/shop', roots)).toEqual([{ scope: 'dir:/w/shop', label: 'shop' }])
-    expect(dirCrumbs('/tmp/x', roots)).toEqual([{ scope: 'dir:/tmp/x', label: 'x' }])
-  })
-})
 
 const sid = (raw: string) => {
   const made = sessionId(raw)

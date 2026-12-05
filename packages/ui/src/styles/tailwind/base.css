@@ -1,0 +1,23 @@
+/*
+ * What Tailwind's reset would give a control drawn with utilities, and only those: a control
+ * the ui's own sheets draw (an `lx-` class) keeps its look untouched. In the base layer, so a
+ * utility on the control (a filled button's background) wins over it. The whole reset is not
+ * taken: the chat's Markdown relies on the browser's lists and headings.
+ */
+@layer base {
+  :where(button, input, textarea, select):not([class*='lx-']) {
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  :where(button):not([class*='lx-']) {
+    cursor: pointer;
+  }
+  :where([class]):not([class*='lx-']) {
+    border-color: var(--border);
+  }
+}

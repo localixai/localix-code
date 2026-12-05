@@ -9,6 +9,9 @@
 import '@localix-code/ui/styles.css'
 // oxlint-disable-next-line import/no-unassigned-import
 import '@localix-code/ui/page.css'
+// Tailwind's theme and utilities, in layers under the ui's own sheets.
+// oxlint-disable-next-line import/no-unassigned-import
+import './tailwind.css'
 // The editor's theme over the ui's tokens: after the ui's sheets, so it wins.
 // oxlint-disable-next-line import/no-unassigned-import
 import './editor-theme.css'

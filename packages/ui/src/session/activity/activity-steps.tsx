@@ -3,6 +3,7 @@
  * a line that opens its body (code highlighted with its line numbers, a diff with Open diff and
  * Undo, a terminal's output), each thought a line that opens its words. A call that failed opens
  * by itself, and so does the only call of a chain. A call that launched a subagent is its card.
+ * A chain of one call draws that call's step alone (`ToolStep`), with no chain line around it.
  */
 import type { ToolItem } from '@localix-code/contracts'
 import { memo } from 'react'
@@ -38,7 +39,7 @@ function nestedSteps(tools: readonly ToolItem[]) {
   )
 }
 
-const ToolStep = memo(function ToolStep(props: {
+export const ToolStep = memo(function ToolStep(props: {
   readonly tool: ToolItem
   readonly nested: readonly ToolItem[]
   /** Opened from the start: the chain's only call. */

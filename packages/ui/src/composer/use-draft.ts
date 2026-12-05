@@ -10,6 +10,7 @@ import type { Draft } from '../host.tsx'
 import { EMPTY_DRAFT, useHost } from '../host.tsx'
 import { insertParts } from './draft-parts.ts'
 import { listenTo } from './signals.ts'
+import { offerCaret } from '../lib/caret.ts'
 
 export interface DraftState {
   readonly draft: Draft
@@ -37,9 +38,9 @@ export function useDraft(key: string, input: RefObject<HTMLTextAreaElement | nul
       listenTo(host, {
         insert: (signal) => {
           update((now) => insertParts(now, signal.parts))
-          input.current?.focus()
+          offerCaret(input.current)
         },
-        focus: () => input.current?.focus(),
+        focus: () => offerCaret(input.current),
       }),
     [host, update, input],
   )

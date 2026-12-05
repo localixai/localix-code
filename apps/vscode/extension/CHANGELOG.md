@@ -5,6 +5,18 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- The usage warning over the composer lies over the chat's foot: its coming and its closing no
+  longer move the composer.
+
+- The model picker's effort is one row like the other settings, its value and a chevron that
+  opens its levels below, instead of a strip of buttons across the picker.
+
+- A chain of one tool call is that call's own step: it opens straight to its output, with no
+  chain line folded around a single step.
+
+- The ui's pages build on a shared Tailwind base (its theme on the chat's tokens and a reset
+  that touches only controls drawn with utilities); nothing the chat draws looks different.
+
 - A chat the host shows takes the place of a panel over it: New Chat, or a session a command
   opens, closes Chats, Usage or Agents instead of opening under them.
 

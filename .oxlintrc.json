@@ -44,13 +44,17 @@
       "rules": { "no-console": "off" }
     },
     {
-      // The ui and the page are React: hooks' rules, keys and accessibility hold there too.
-      "files": ["packages/ui/**", "apps/vscode/page/**"],
+      // The ui and the pages are React: hooks' rules, keys and accessibility hold there too.
+      "files": ["packages/ui/**", "apps/vscode/page/**", "apps/mobile/**"],
       "plugins": ["typescript", "unicorn", "oxc", "import", "react", "jsx-a11y"]
     },
     {
       // Vite reads its configuration from a default export.
-      "files": ["apps/vscode/page/vite.config.ts", "apps/vscode/page/vite.dev.config.ts"],
+      "files": [
+        "apps/vscode/page/vite.config.ts",
+        "apps/vscode/page/vite.dev.config.ts",
+        "apps/mobile/vite.config.ts"
+      ],
       "rules": { "import/no-default-export": "off" }
     }
   ]

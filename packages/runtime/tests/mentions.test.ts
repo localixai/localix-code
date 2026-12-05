@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Suggestion } from '@localix-code/contracts'
 
 import type { MentionRepo, Scope } from '../src/index.ts'
+import { dirCrumbs, dirRows } from '../src/index.ts'
 import {
   ago,
   commitRow,
@@ -251,5 +252,52 @@ describe('git rows', () => {
       label: '0123456 Fix the cart',
     })
     expect(filterLevel('01234', [row])).toHaveLength(1)
+  })
+})
+
+describe('folder level', () => {
+  test('folders first (each attaching and leading in), then files, ignored names out', () => {
+    const rows = dirRows('/w', [
+      { name: 'b.ts', folder: false },
+      { name: 'src', folder: true },
+      { name: 'node_modules', folder: true },
+      { name: 'A.md', folder: false },
+      { name: 'Docs', folder: true },
+    ])
+    expect(rows.map((row) => [row.label, row.scope, row.icon])).toEqual([
+      ['Docs', 'dir:/w/Docs', 'folder'],
+      ['src', 'dir:/w/src', 'folder'],
+      ['A.md', null, 'file'],
+      ['b.ts', null, 'file'],
+    ])
+    expect(rows[0]?.ref).toEqual({ kind: 'folder', path: '/w/Docs' })
+  })
+
+  test('crumbs from the workspace folder down; outside it one crumb', () => {
+    const roots = [{ name: 'shop', path: '/w/shop' }]
+    expect(dirCrumbs('/w/shop/src/ui', roots)).toEqual([
+      { scope: 'dir:/w/shop', label: 'shop' },
+      { scope: 'dir:/w/shop/src', label: 'src' },
+      { scope: 'dir:/w/shop/src/ui', label: 'ui' },
+    ])
+    expect(dirCrumbs('/w/shop', roots)).toEqual([{ scope: 'dir:/w/shop', label: 'shop' }])
+    expect(dirCrumbs('/tmp/x', roots)).toEqual([{ scope: 'dir:/tmp/x', label: 'x' }])
+  })
+})
+
+describe('folder level paths', () => {
+  test('a Windows path keeps its separator; a trailing one is dropped', () => {
+    expect(dirRows('C:\\w', [{ name: 'a.ts', folder: false }])[0]?.ref).toEqual({
+      kind: 'file',
+      path: 'C:\\w\\a.ts',
+      lines: null,
+    })
+    expect(dirCrumbs('/w/shop/src/', [{ name: 'shop', path: '/w/shop/' }])).toEqual([
+      { scope: 'dir:/w/shop', label: 'shop' },
+      { scope: 'dir:/w/shop/src', label: 'src' },
+    ])
+    expect(dirCrumbs('/w/shopping', [{ name: 'shop', path: '/w/shop' }])).toEqual([
+      { scope: 'dir:/w/shopping', label: 'shopping' },
+    ])
   })
 })

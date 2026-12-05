@@ -128,7 +128,7 @@ function Jump({ away, jump }: { readonly away: boolean; readonly jump: () => voi
           transition={MOTION.item}
         >
           <Icon name="arrow-up" size={12} className="lx-jump-icon" />
-          Jump to latest
+          <span className="lx-jump-label">Jump to latest</span>
         </motion.button>
       ) : null}
     </AnimatePresence>

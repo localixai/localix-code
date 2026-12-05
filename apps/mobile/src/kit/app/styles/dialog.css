@@ -1,0 +1,219 @@
+/*
+ * How a dialog arrives (shared/ui/dialog.tsx). The card rises 8px and settles from 98% on the
+ * soft ease (no blur: a large panel never blurs), and its regions (header with its mark, body,
+ * footer) follow in order, inside a form too: a dialog interrupts, and its arrival is the one
+ * moment the person is looking for it. It leaves in under half the time, on the exit ease.
+ */
+.modal-motion[data-state='open'] {
+  animation: modal-in var(--duration-moderate) var(--ease-soft) both;
+}
+.modal-motion[data-state='closed'] {
+  animation: modal-out 120ms var(--ease-exit) both;
+}
+.modal-motion[data-state='open']
+  :is([data-slot='dialog-header'], [data-slot='dialog-body'], [data-slot='dialog-footer']) {
+  animation: modal-region-in var(--duration-moderate) var(--ease-soft) both;
+}
+.modal-motion[data-state='open'] [data-slot='dialog-header'] {
+  animation-delay: 40ms;
+}
+.modal-motion[data-state='open'] [data-slot='dialog-body'] {
+  animation-delay: 80ms;
+}
+.modal-motion[data-state='open'] [data-slot='dialog-footer'] {
+  animation-delay: 120ms;
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+}
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes modal-region-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/*
+ * The mark a dialog opens with (shared/ui/dialog-hero.tsx): the tile rises, a ring draws around
+ * it in the tone's colour, a glow settles behind it, and a halo breathes out twice.
+ */
+.dialog-hero {
+  --hero-tone: var(--primary);
+  --hero-line: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --hero-mark: 3.5rem;
+  --hero-tile: 2.375rem;
+  --hero-draw: 700ms;
+  --hero-draw-delay: 150ms;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  width: var(--hero-mark);
+  height: var(--hero-mark);
+  margin-bottom: 0.625rem;
+  pointer-events: none;
+  user-select: none;
+}
+.dialog-hero[data-tone='danger'] {
+  --hero-tone: var(--destructive);
+}
+.dialog-hero[data-tone='success'] {
+  --hero-tone: var(--status-success);
+}
+.dialog-hero[data-tone='attention'] {
+  --hero-tone: var(--status-warning);
+}
+
+.hero-glow {
+  position: absolute;
+  inset: -45%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--hero-tone) 18%, transparent),
+    transparent
+  );
+  animation: hero-fade 900ms var(--ease-soft) both;
+}
+.hero-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--hero-mark);
+  height: var(--hero-mark);
+}
+.hero-tile {
+  display: grid;
+  place-items: center;
+  width: var(--hero-tile);
+  height: var(--hero-tile);
+  border: 1px solid var(--hero-line);
+  border-radius: calc(var(--hero-tile) * 0.27);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 14px 28px -16px color-mix(in oklab, black 60%, transparent);
+  animation: hero-rise 520ms var(--ease-soft) both;
+}
+.dialog-hero:is([data-tone='danger'], [data-tone='success'], [data-tone='attention']) .hero-tile {
+  color: var(--hero-tone);
+}
+/*
+ * Something worked: the single status pulse (app/styles/ambient.css, `lx-status-ring`) leaves the
+ * mark once the ring has closed.
+ */
+.dialog-hero[data-tone='success'] .hero-halo {
+  --status-pulse-scale: 1.5;
+  animation: lx-status-ring var(--status-pulse-once) var(--ease-soft)
+    calc(var(--hero-draw) + var(--hero-draw-delay)) 1;
+}
+.hero-tile svg {
+  width: 45%;
+  height: 45%;
+}
+/*
+ * A mark that is the loading indicator stands bare: no tile under it. The tile says "this is the
+ * thing the dialog is about"; a spinner is not a thing, it is the wait, and a plate behind it
+ * reads as a button. The ring around it stays, so the dialog's head keeps its shape.
+ */
+.hero-tile:has(> .activity-orb) {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.hero-tile > .activity-orb {
+  width: 56%;
+  height: 56%;
+}
+.hero-ring {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.hero-ring-track {
+  stroke: var(--hero-line);
+  animation: hero-fade 400ms var(--ease-soft) 100ms both;
+}
+.hero-ring-fill {
+  stroke: var(--hero-tone);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hero-draw var(--hero-draw) var(--ease-emphasized) var(--hero-draw-delay) forwards;
+}
+.hero-halo {
+  position: absolute;
+  inset: 0.25rem;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--hero-tone) 55%, transparent);
+  opacity: 0;
+  animation: hero-halo 3.2s var(--ease-soft) calc(var(--hero-draw) + var(--hero-draw-delay)) 2;
+}
+
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.92);
+    filter: blur(5px);
+  }
+}
+@keyframes hero-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes hero-halo {
+  0% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 1.45;
+  }
+}
+
+/* Reduced motion: the card only fades, and the mark is drawn finished (closed ring, no halo). */
+@media (prefers-reduced-motion: reduce) {
+  .modal-motion[data-state='open'],
+  .modal-motion[data-state='open']
+    :is([data-slot='dialog-header'], [data-slot='dialog-body'], [data-slot='dialog-footer']) {
+    animation-name: modal-fade-in;
+  }
+  .modal-motion[data-state='closed'] {
+    animation-name: modal-fade-out;
+  }
+  .dialog-hero * {
+    animation: none !important;
+  }
+  .hero-ring-fill {
+    stroke-dashoffset: 0;
+  }
+  .hero-halo {
+    opacity: 0;
+  }
+}
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-fade-out {
+  to {
+    opacity: 0;
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * The session list: a search field, which folders it shows (by default only chats whose folder
+ * The session list: a search field (or the host's, given as `query`), which folders it shows (by default only chats whose folder
  * lies in the workspace, with a quiet switch to every folder, remembered by the page), then the
  * chats grouped by day, newest first. With a daemon that knows a thousand chats, only the first
  * ones are drawn and "Show more" draws the next; search narrows the shown set. An empty workspace
@@ -30,6 +30,11 @@ export interface SessionListProps {
   readonly open: (row: Row) => void
   /** Starts a chat in the workspace; null when the device may not. */
   readonly start: (() => void) | null
+  /**
+   * The search, when the host draws its field elsewhere (the phone's drawer keeps it at its top);
+   * absent, the list draws its own field above the chats.
+   */
+  readonly query?: string | undefined
 }
 
 function Search(props: { readonly query: string; readonly setQuery: (query: string) => void }) {
@@ -146,8 +151,15 @@ function useScoped(rows: readonly Row[], folders: readonly string[]) {
   }
 }
 
-export function SessionList({ rows, listing, harnesses, folders, open, start }: SessionListProps) {
-  const [query, setQuery] = useState('')
+/** The search: the host's when it gives one, else the list's own, with its own field. */
+function useQuery(given: string | undefined) {
+  const [own, setQuery] = useState('')
+  return { query: given ?? own, setQuery, ownField: given === undefined }
+}
+
+export function SessionList(props: SessionListProps) {
+  const { rows, listing, harnesses, folders, open, start } = props
+  const { query, setQuery, ownField } = useQuery(props.query)
   const [limit, setLimit] = useState(PAGE)
   const now = useClock(false)
   const scope = useScoped(rows, folders)
@@ -164,7 +176,7 @@ export function SessionList({ rows, listing, harnesses, folders, open, start }: 
   const emptyHere = !loading && !query && found.length === 0 && listing !== 'loading'
   return (
     <section className="lx-sessions" aria-label="Chats">
-      {rows.length > 0 ? <Search query={query} setQuery={setQuery} /> : null}
+      {rows.length > 0 && ownField ? <Search query={query} setQuery={setQuery} /> : null}
       {scope.scoped && rows.length > 0 ? (
         <Scope all={scope.all} hidden={scope.hidden} toggle={() => scope.setScope(!scope.all)} />
       ) : null}

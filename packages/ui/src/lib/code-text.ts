@@ -125,6 +125,17 @@ export function codeText(text: string, language: string | null, first: number | 
   }
 }
 
+/** A file's whole text as code: every line numbered from 1, its language by its name. */
+export function fileCode(path: string, text: string): CodeText {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  if (lines.length > 1 && lines.at(-1) === '') lines.pop()
+  return {
+    language: languageOf(path),
+    lines: lines.map((line, index) => ({ number: index + 1, text: line })),
+    numbered: true,
+  }
+}
+
 export interface CodeHint {
   /** The file the call is about, for its language. */
   readonly path: string | null

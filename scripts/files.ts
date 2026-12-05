@@ -17,14 +17,15 @@ export function repoFiles(): string[] {
 }
 
 /**
- * A workspace's own folder: the shared packages (`packages/*`) and the editor's apps
- * (`apps/vscode/*`). The app's own TypeScript (`apps/desktop`: its pages, editor and plugin; `site/`)
+ * A workspace's own folder: the shared packages (`packages/*`), the editor's apps
+ * (`apps/vscode/*`) and the phone's page (`apps/mobile`, its TypeScript; its Rust shell in
+ * `src-tauri/` keeps Rust's checks). The app's own TypeScript (`apps/desktop`: its pages, editor and plugin; `site/`)
  * is outside, under its own checks.
  */
-export const WORKSPACE = /^(?:packages|apps\/vscode)\/[^/]+\//
+export const WORKSPACE = /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile)\//
 
 /** A workspace's tests folder. */
-export const WORKSPACE_TESTS = /^(?:packages|apps\/vscode)\/[^/]+\/tests\//
+export const WORKSPACE_TESTS = /^(?:packages\/[^/]+|apps\/vscode\/[^/]+|apps\/mobile)\/tests\//
 
 /** The checks' own files at the root: these scripts, the configs they read. */
 const ROOT_OWN = /^(?:scripts\/[^/]+\.ts|config\/.+|\.dependency-cruiser\.cjs)$/

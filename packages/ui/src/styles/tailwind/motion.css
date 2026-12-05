@@ -1,0 +1,250 @@
+/* Keyframes shared by the utilities (utilities.css), the skeleton and the Shimmer text. */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Used by the Shimmer text component: pure CSS, no JS. */
+@keyframes text-shimmer {
+  from {
+    background-position: 100% center;
+  }
+
+  to {
+    background-position: 0% center;
+  }
+}
+
+/* `animate-appear-late` (theme.css): hidden through its delay, then a fade; no transform. */
+@keyframes appear-late {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes app-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes app-panel-in {
+  from {
+    opacity: 0.85;
+    transform: translateX(-0.5rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes app-soft-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateX(-18%);
+  }
+
+  50% {
+    opacity: 0.85;
+    transform: translateX(18%);
+  }
+}
+
+/* `animate-mount-glow` (theme.css): the mount's pastel glow drifting slowly across its shell. */
+@keyframes mount-glow-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* `animate-caret-blink` (theme.css): the waiting cell of a code field (shared/ui/otp-code.tsx), a CSS loop. */
+@keyframes caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* `animate-field-shake` (theme.css): a refused field, shaken once (shared/hooks/use-shake.ts). */
+@keyframes field-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  15% {
+    transform: translateX(-7px);
+  }
+
+  35% {
+    transform: translateX(7px);
+  }
+
+  55% {
+    transform: translateX(-5px);
+  }
+
+  75% {
+    transform: translateX(5px);
+  }
+
+  90% {
+    transform: translateX(-2px);
+  }
+}
+
+/* `animate-live-ping` (theme.css): a ring growing off a live mark and fading, behind it. */
+@keyframes live-ping {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+/* `animate-toast-line` (theme.css): a toast's time running out, as a line shrinking to its start. */
+@keyframes toast-line {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/*
+ * `DropFrame` (shared/ui/drop-frame.tsx): a dashed border that marches while the frame is active.
+ * One dash period (12px) per cycle, so the loop is seamless; paused while inactive (a paused CSS
+ * animation costs nothing) and still under reduced motion.
+ */
+@keyframes drop-frame-march {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+.lx-drop-frame-rect {
+  stroke-dasharray: 6 6;
+  animation: drop-frame-march 600ms linear infinite paused;
+}
+
+[data-active='true'] .lx-drop-frame-rect {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drop-frame-rect {
+    animation: none;
+  }
+}
+
+/* `BlurWords` (shared/ui/blur-words.tsx): a word rising out of a short blur into place. */
+@keyframes blur-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.lx-blur-word {
+  display: inline-block;
+  white-space: pre;
+  animation: blur-word-in 450ms var(--ease-soft) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-blur-word {
+    animation: none;
+  }
+}
+
+/*
+ * `scroll-edge-fade` (a vertical scroller): the first and last 20px fade out while there is more
+ * above or below, and not at all while the list fits or sits at its end. Driven by the scroller's
+ * own scroll position (no script); a browser without scroll timelines shows the list unfaded.
+ */
+@property --edge-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-edge-fade {
+  0% {
+    --edge-top: 0px;
+    --edge-bottom: 20px;
+  }
+
+  4% {
+    --edge-top: 20px;
+  }
+
+  96% {
+    --edge-bottom: 20px;
+  }
+
+  100% {
+    --edge-top: 20px;
+    --edge-bottom: 0px;
+  }
+}
+
+@utility scroll-edge-fade {
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-edge-fade linear both;
+    animation-timeline: scroll(self block);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      currentcolor var(--edge-top),
+      currentcolor calc(100% - var(--edge-bottom)),
+      transparent
+    );
+  }
+}

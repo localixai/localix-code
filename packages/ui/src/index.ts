@@ -5,7 +5,7 @@
  */
 export { App } from './app.tsx'
 export type { AppProps } from './app.tsx'
-export type { Slots } from './slots.tsx'
+export type { HostPanel, Slots } from './slots.tsx'
 export { EMPTY_DRAFT, PLACES } from './host.tsx'
 export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'
 // The page a host mounts: its store over the host's messages and intents, and the mount itself.
@@ -15,3 +15,10 @@ export type { PageStore, Saved, StoreOptions } from './page/store.ts'
 
 // A host's own controls, drawn as the chat's are.
 export { IconButton } from './controls/button.tsx'
+export { Icon } from './icons/icon.tsx'
+// The chats' list, for a host that shows it in a place of its own (a phone's drawer).
+export { SessionList } from './home/session-list.tsx'
+export type { SessionListProps } from './home/session-list.tsx'
+export { Markdown } from './session/items/markdown.tsx'
+export { CodeView } from './session/tools/code-view.tsx'
+export { fileCode } from './lib/code-text.ts'

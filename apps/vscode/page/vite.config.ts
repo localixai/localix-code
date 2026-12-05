@@ -4,6 +4,7 @@
  * splitting, no CDN: the webview loads exactly these files under a strict content security policy
  * (the font through `font-src`, by a URL relative to the stylesheet).
  */
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
@@ -11,7 +12,7 @@ import { defineConfig } from 'vite'
 const here = import.meta.dirname
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   // Asset URLs relative to the stylesheet, so the font resolves inside the webview's resource root.
   base: './',
   define: { 'process.env.NODE_ENV': JSON.stringify('production') },

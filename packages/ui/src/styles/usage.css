@@ -202,12 +202,20 @@
 
 /* ─── Near a plan limit, over the composer ─── */
 /* Over the composer, its ends on the composer's row's: the clock on "+", × on Send. */
+/* It lies over the chat's foot, just above the dock, and takes no room of its own: appearing or
+   hidden with ×, it moves nothing. Its ground hides what scrolls under it, fading in at its top. */
 .lx-quota-warning {
+  position: absolute;
+  right: calc(var(--lx-gutter) - 4px);
+  bottom: 100%;
+  left: calc(var(--lx-gutter) - 4px);
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  margin: 0 0 var(--lx-space-1);
-  padding: 0 calc(1px + var(--lx-space-2));
+  margin: 0;
+  padding: var(--lx-space-3) calc(1px + var(--lx-space-2)) var(--lx-space-1);
+  background: linear-gradient(to top, var(--lx-bg) 70%, transparent);
   color: var(--lx-fg);
   font-size: var(--lx-text-sm);
 }

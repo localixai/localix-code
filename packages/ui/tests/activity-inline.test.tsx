@@ -1,6 +1,7 @@
 /**
  * A chain of tool calls opens where it stands: its line is a disclosure, its steps unfold under it
- * in the conversation, and pressed again they fold away. Nothing opens over the chat.
+ * in the conversation, and pressed again they fold away. Nothing opens over the chat. A lone call
+ * is its own step: no chain line around it.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -44,14 +45,14 @@ const scope = {
   post: () => undefined,
 }
 
-async function drawn() {
+async function drawn(chain: readonly Step[] = steps) {
   const box = page.document.createElement('div')
   page.document.body.append(box)
   const root = createRoot(box as unknown as HTMLElement)
   await act(async () => {
     root.render(
       <SessionScopeProvider value={scope}>
-        <ActivityLine id={id('c1')} steps={steps} />
+        <ActivityLine id={id('c1')} steps={chain} />
       </SessionScopeProvider>,
     )
   })
@@ -71,5 +72,21 @@ describe('a chain opens inline', () => {
     expect(page.document.querySelector('[role="dialog"]')).toBeNull()
     await act(async () => (line as unknown as HTMLElement).click())
     expect(line?.getAttribute('aria-expanded')).toBe('false')
+  })
+})
+
+describe('a lone call is its own step', () => {
+  test('one call with something to show is one fold, not a chain line around a step', async () => {
+    const lone: readonly Step[] = [
+      {
+        kind: 'tool',
+        tool: tool('t3', { title: 'Run', tool: 'execute', output: 'Exit code: 0' }),
+        children: [],
+      },
+    ]
+    const box = await drawn(lone)
+    expect(box.querySelector('button.lx-activity-line')).toBeNull()
+    expect(box.querySelectorAll('.lx-step')).toHaveLength(1)
+    expect(box.querySelector('[aria-label="Steps"]')).toBeNull()
   })
 })

@@ -5,7 +5,7 @@
  */
 import { expect, test } from 'bun:test'
 
-import { codeText, languageOf, toolCode, unfence } from '../src/lib/code-text.ts'
+import { codeText, fileCode, languageOf, toolCode, unfence } from '../src/lib/code-text.ts'
 
 const READ = { path: '/w/src/a.ts', line: null, read: true }
 
@@ -67,4 +67,17 @@ test('an unnumbered read counts from the line the call names', () => {
   expect(code?.numbered).toBe(true)
   expect(code?.lines.map((line) => line.number)).toEqual([40, 41])
   expect(toolCode('a', READ)?.numbered).toBe(false)
+})
+
+test('a file reads whole: every line numbered from 1, numbers in its text kept as text', () => {
+  const code = fileCode('src/a.rs', '1 one\n2 two\n\nend\n')
+  expect(code.language).toBe(languageOf('src/a.rs'))
+  expect(code.numbered).toBe(true)
+  expect(code.lines).toEqual([
+    { number: 1, text: '1 one' },
+    { number: 2, text: '2 two' },
+    { number: 3, text: '' },
+    { number: 4, text: 'end' },
+  ])
+  expect(fileCode('notes', '').lines).toEqual([{ number: 1, text: '' }])
 })

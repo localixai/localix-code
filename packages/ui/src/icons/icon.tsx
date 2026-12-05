@@ -25,6 +25,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   globe: 'globe',
   image: 'file-media',
   list: 'list-unordered',
+  menu: 'menu',
   paperclip: 'attach',
   plus: 'add',
   read: 'book',

@@ -1,0 +1,193 @@
+/* Utilities: easings, press and entrance helpers, GPU hints and scrollbar variants. */
+@layer utilities {
+  .animate-in {
+    animation-fill-mode: both;
+    animation-timing-function: var(--ease-out-expo);
+  }
+
+  .animate-shimmer {
+    animation: shimmer 2s infinite linear;
+  }
+
+  /*
+   * A tap target of at least 44px centred on a smaller drawn control, unless the pointer is fine
+   * (the control must be positioned). Sized from the padding box, so a 1px border never shaves the target to 42px.
+   */
+  .touch-hit::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+
+  /* Only a finger needs the larger target, at any width (docs/LAYOUT.md, input capability). */
+  @media (pointer: fine) {
+    .touch-hit::after {
+      content: none;
+    }
+  }
+
+  /*
+   * The keyboard focus ring of a hand-rolled control that sets outline-none (Localix
+   * `focus-ring`): 1px in --control-border-focus, inset so an overflow never clips it.
+   */
+  .focus-ring:focus-visible {
+    outline: 1px solid var(--control-border-focus);
+    outline-offset: -1px;
+  }
+
+  .ease-out-expo {
+    transition-timing-function: var(--ease-out-expo);
+  }
+
+  .ease-spring {
+    transition-timing-function: var(--ease-spring);
+  }
+
+  .ease-in-out-subtle {
+    transition-timing-function: var(--ease-in-out-subtle);
+  }
+
+  .animate-app-fade-in {
+    animation: app-fade-in 180ms var(--ease-smooth) both;
+  }
+
+  .animate-app-panel-in {
+    animation: app-panel-in 200ms var(--ease-smooth) both;
+  }
+
+  .animate-app-soft-pulse {
+    animation: app-soft-pulse 1.65s var(--ease-smooth) infinite;
+  }
+
+  .icon-crisp {
+    shape-rendering: geometricPrecision;
+    text-rendering: geometricPrecision;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .gpu-accelerated {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+  }
+
+  .force-gpu {
+    will-change: transform, opacity;
+    transform: translate3d(0, 0, 0);
+  }
+
+  /*
+   * Frosted glass (menus, docs/CONTEXT_MENU.md): solid by default, translucent and blurred only
+   * where the browser can blur, and solid again when the person asks for less transparency or
+   * forced colors are on.
+   */
+  .glass-surface {
+    background-color: var(--glass-solid);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-glass);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .glass-surface {
+      background-color: var(--glass-fill);
+      -webkit-backdrop-filter: var(--glass-backdrop);
+      backdrop-filter: var(--glass-backdrop);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .glass-surface {
+      background-color: var(--glass-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .glass-surface {
+      outline: 1px solid var(--control-border-hover);
+      outline-offset: -1px;
+    }
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: var(--muted-foreground);
+    opacity: 0.2;
+    border-radius: 2px;
+  }
+
+  /* Hides the scrollbar on every platform. */
+  .scrollbar-none {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  /* A message revealed from elsewhere (a schedule's run): a brief wash of the ring colour. */
+  @keyframes message-flash {
+    from {
+      background-color: color-mix(in oklch, var(--ring) 22%, transparent);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  [data-flash] {
+    animation: message-flash 1.6s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    /*
+     * Layers (docs/UI_PRIMITIVES.md, "Layers"): a sheet or a drawer does not slide, it fades in
+     * place (modal-fade-in/out, dialog.css), and so do a dialog and every scrim, in 150ms rather
+     * than a jump. A sheet a finger dragged fades where it was let go; dragging still follows the
+     * finger (vaul sets the transform inline, with no transition). Same layer as the rule above,
+     * so the more specific selector wins.
+     */
+    [data-vaul-drawer][data-state]:not([data-vaul-animate='false']),
+    [data-vaul-overlay][data-state],
+    [data-slot='dialog-overlay'][data-state],
+    .modal-motion[data-state] {
+      animation-duration: 150ms !important;
+    }
+    [data-vaul-drawer][data-state='open']:not([data-vaul-animate='false']) {
+      animation-name: modal-fade-in !important;
+    }
+    [data-vaul-drawer][data-state='closed']:not([data-vaul-animate='false']) {
+      animation-name: modal-fade-out !important;
+    }
+  }
+}
+
+/*
+ * The one backdrop behind a dialog, a drawer or a retained sheet: the scrim token, and a slight
+ * blur where the browser has it.
+ */
+@utility scrim {
+  background-color: var(--scrim);
+
+  @supports (backdrop-filter: blur(0)) {
+    backdrop-filter: blur(var(--scrim-blur));
+  }
+}

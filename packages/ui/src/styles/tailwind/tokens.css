@@ -1,0 +1,135 @@
+/*
+ * The names Localix Remote's components draw with (`bg-surface-raised`, `text-text-faint`,
+ * `border-border`...), said in the chat's own tokens, so a part taken from Remote takes the
+ * colours of wherever the ui runs: the editor's theme in VS Code, the dark page on a phone.
+ * What the chat's tokens do not say directly (shadows, glass, the scrim) is made from its
+ * shadow colour and ink at Remote's dark strengths.
+ */
+:root {
+  --background: var(--lx-bg);
+  --foreground: var(--lx-fg);
+  --card: var(--lx-bg);
+  --card-foreground: var(--lx-fg);
+  --popover: var(--lx-popover-bg);
+  --popover-foreground: var(--lx-popover-fg);
+  --primary: var(--lx-button-bg);
+  --primary-foreground: var(--lx-button-fg);
+  --secondary: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+  --secondary-foreground: var(--lx-fg);
+  --muted: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  --muted-foreground: var(--lx-fg-soft);
+  --accent: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+  --accent-foreground: var(--lx-fg);
+  --destructive: var(--lx-error);
+  --destructive-foreground: var(--lx-fg);
+  --border: var(--lx-line);
+  --input: var(--lx-field-border);
+  --ring: var(--lx-focus);
+  --text-strong: var(--lx-fg);
+  --text-soft: var(--lx-fg-soft);
+  --text-faint: var(--lx-fg-faint);
+  --surface-0: var(--lx-bg);
+  --surface-1: color-mix(in srgb, var(--lx-fg) 3%, var(--lx-bg));
+  --surface-2: color-mix(in srgb, var(--lx-fg) 6%, var(--lx-bg));
+  --surface-3: color-mix(in srgb, var(--lx-fg) 9%, var(--lx-bg));
+  --surface-raised: color-mix(in srgb, var(--lx-fg) 4%, var(--lx-bg));
+  --surface-hover: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  --surface-active: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+  --surface-code: var(--lx-code-bg);
+  --field-fill: var(--lx-field-bg);
+  --control-border: var(--lx-composer-border);
+  --control-border-hover: var(--lx-composer-border-hover);
+  --control-border-focus: var(--lx-composer-border-focus);
+  --composer-accent: var(--lx-focus);
+  --composer-accent-deep: var(--lx-focus);
+  --success: var(--lx-ok);
+  --warning: var(--lx-warning);
+  --info: var(--lx-link);
+  --status-success: var(--lx-ok);
+  --status-warning: var(--lx-warning);
+  --status-error: var(--lx-error);
+  --font-ui: var(--lx-font);
+  --font-display: var(--lx-font);
+  --font-code: var(--lx-mono);
+  --ease-soft: var(--lx-ease-soft);
+  --ease-emphasized: var(--lx-ease-emphasized);
+  --ease-exit: var(--lx-ease-exit);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-subtle: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-smooth: cubic-bezier(0.165, 0.85, 0.45, 1);
+  --duration-fast: 100ms;
+  --duration-normal: 200ms;
+  --duration-moderate: 260ms;
+  --duration-slow: 300ms;
+  --radius: 0.625rem;
+  --viewport-height: 100dvh;
+  --keyboard-height: 0px;
+  --chat-measure: 48.75rem;
+  --chrome-control-xs: 20px;
+  --chrome-control-sm: 24px;
+  --chrome-control-md: 28px;
+  --chrome-control-lg: 32px;
+  --chrome-control-xl: 36px;
+  --scrim: color-mix(in srgb, var(--lx-shadow-color) 50%, transparent);
+  --scrim-blur: 2px;
+  --z-hide: -1;
+  --z-base: 0;
+  --z-elevated: 10;
+  --z-dropdown: 50;
+  --z-sticky: 100;
+  --z-overlay: 500;
+  --z-modal: 1000;
+  --z-popover: 1500;
+  --z-toast: 9999;
+  --z-max: 99999;
+  /* Shadows and glass, in the chat's shadow colour and ink, at Remote's dark strengths. */
+  --shadow-xs: 0 1px 2px color-mix(in srgb, var(--lx-shadow-color) 25%, transparent);
+  --shadow-sm:
+    0 1px 3px color-mix(in srgb, var(--lx-shadow-color) 30%, transparent),
+    0 1px 2px -1px color-mix(in srgb, var(--lx-shadow-color) 20%, transparent);
+  --shadow-md:
+    0 4px 6px -1px color-mix(in srgb, var(--lx-shadow-color) 30%, transparent),
+    0 2px 4px -2px color-mix(in srgb, var(--lx-shadow-color) 20%, transparent);
+  --shadow-lg:
+    0 10px 15px -3px color-mix(in srgb, var(--lx-shadow-color) 35%, transparent),
+    0 4px 6px -4px color-mix(in srgb, var(--lx-shadow-color) 22%, transparent);
+  --shadow-xl:
+    0 20px 25px -5px color-mix(in srgb, var(--lx-shadow-color) 40%, transparent),
+    0 8px 10px -6px color-mix(in srgb, var(--lx-shadow-color) 22%, transparent);
+  --shadow-input:
+    0 0.25rem 1.25rem color-mix(in srgb, var(--lx-shadow-color) 18%, transparent),
+    0 0 0 0.5px color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  --shadow-input-hover:
+    0 0.25rem 1.25rem color-mix(in srgb, var(--lx-shadow-color) 18%, transparent),
+    0 0 0 0.5px color-mix(in srgb, var(--lx-fg) 10%, transparent);
+  --shadow-input-focus:
+    0 0.25rem 1.25rem color-mix(in srgb, var(--lx-shadow-color) 25%, transparent),
+    0 0 0 0.5px color-mix(in srgb, var(--lx-fg) 12%, transparent);
+  --shadow-popover:
+    0 0 0 1px color-mix(in srgb, var(--lx-fg) 4%, transparent),
+    0 12px 36px -10px color-mix(in srgb, var(--lx-shadow-color) 72%, transparent);
+  --shadow-glass:
+    0 0 0 0.5px color-mix(in srgb, var(--lx-shadow-color) 40%, transparent),
+    0 12px 36px -10px color-mix(in srgb, var(--lx-shadow-color) 70%, transparent);
+  --shadow-soft: 0 14px 40px -28px color-mix(in srgb, var(--lx-shadow-color) 85%, transparent);
+  --shadow-drawer:
+    0 0 0 1px color-mix(in srgb, var(--lx-shadow-color) 40%, transparent),
+    0 24px 60px -20px color-mix(in srgb, var(--lx-shadow-color) 70%, transparent);
+  --shadow-sheet:
+    0 0 0 0.5px color-mix(in srgb, var(--lx-fg) 8%, transparent),
+    0 -16px 48px -16px color-mix(in srgb, var(--lx-shadow-color) 75%, transparent);
+  --glass-solid: var(--lx-popover-bg);
+  --glass-fill: color-mix(in srgb, var(--lx-bg) 60%, transparent);
+  --glass-backdrop: blur(20px) saturate(1.4);
+  --glass-border: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+  --glass-hover: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+  --sidebar: var(--lx-bg);
+  --sidebar-foreground: var(--lx-fg);
+  --sidebar-primary: var(--lx-button-bg);
+  --sidebar-primary-foreground: var(--lx-button-fg);
+  --sidebar-accent: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+  --sidebar-accent-foreground: var(--lx-fg);
+  --sidebar-border: var(--lx-line);
+  --sidebar-ring: var(--lx-focus);
+}

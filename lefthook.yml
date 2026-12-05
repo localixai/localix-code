@@ -1,4 +1,4 @@
-# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`; LS-GATE-3), installed by
+# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/mobile/`; LS-GATE-3), installed by
 # `bun install` at the root through the `prepare` script. Pre-commit runs the fast gates on what is
 # staged in the workspace; pre-push the whole static gate when the push touches the workspace. The
 # tests run before a change is called done (`bun run check`) and in CI; never in a hook. The Rust
@@ -7,29 +7,29 @@ pre-commit:
   parallel: true
   jobs:
     - name: format
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx,js,mjs,cjs,json}'
+      glob: '{packages,apps/vscode,apps/mobile/src,apps/mobile/tests}/**/*.{ts,tsx,js,mjs,cjs,json}'
       run: bunx oxfmt --check {staged_files}
     - name: lint
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps/vscode,apps/mobile/src,apps/mobile/tests}/**/*.{ts,tsx}'
       run: bunx oxlint --type-aware {staged_files}
     - name: files
-      glob: '{packages/**,apps/vscode/**,scripts/*.ts,config/**}'
+      glob: '{packages/**,apps/vscode/**,apps/mobile/**,scripts/*.ts,config/**}'
       run: bun scripts/check-files.ts
     - name: layers
-      glob: '{packages/*/package.json,apps/vscode/*/package.json,config/layers.cjs}'
+      glob: '{packages/*/package.json,apps/vscode/*/package.json,apps/mobile/package.json,config/layers.cjs}'
       run: bun scripts/check-layers.ts
     - name: quality
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps/vscode,apps/mobile/src,apps/mobile/tests}/**/*.{ts,tsx}'
       run: bun scripts/check-quality.ts
     - name: timers
-      glob: '{packages,apps/vscode}/**/*.{ts,tsx}'
+      glob: '{packages,apps/vscode,apps/mobile/src,apps/mobile/tests}/**/*.{ts,tsx}'
       run: bun scripts/check-timers.ts
     - name: test-layout
-      glob: '{packages/**,apps/vscode/**}'
+      glob: '{packages/**,apps/vscode/**,apps/mobile/**}'
       run: bun scripts/check-test-layout.ts
 
 pre-push:
   jobs:
     - name: check-static
-      glob: '{packages/**,apps/vscode/**,scripts/*.ts,config/**,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
+      glob: '{packages/**,apps/vscode/**,apps/mobile/**,scripts/*.ts,config/**,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
       run: bun run check:static

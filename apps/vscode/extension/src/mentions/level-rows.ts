@@ -1,12 +1,12 @@
 /**
- * Rows of the `@` list's levels, pure: the kind rows at the top that lead into a level, a
- * folder's entries (folders first, ignored names left out) and the crumbs down to it, the chats.
+ * Rows of the `@` list's levels, pure: the kind rows at the top that lead into a level, and the
+ * chats. A folder's entries and its crumbs are the runtime's (`dirRows`, `dirCrumbs`).
  */
-import { basename, join, relative, sep } from 'node:path'
+import { basename, sep } from 'node:path'
 
-import type { Crumb, SessionRow, Suggestion, SuggestionIcon } from '@localix-code/contracts'
+import type { SessionRow, Suggestion, SuggestionIcon } from '@localix-code/contracts'
 import type { Scope } from '@localix-code/runtime'
-import { IGNORED_NAMES, ago, encodeScope, plural } from '@localix-code/runtime'
+import { ago, encodeScope, plural } from '@localix-code/runtime'
 
 const lead = (scope: Scope, label: string, icon: SuggestionIcon, detail = ''): Suggestion => ({
   ref: null,
@@ -30,66 +30,6 @@ export function kindRows(firstFolder: string | null, github: boolean): readonly 
     lead({ level: 'sessions' }, 'Chats', 'session'),
     ...(github ? [lead({ level: 'github' }, 'GitHub', 'github')] : []),
   ]
-}
-
-export interface Entry {
-  readonly name: string
-  readonly folder: boolean
-}
-
-const IGNORED: ReadonlySet<string> = new Set(IGNORED_NAMES)
-
-/** A folder's entries as rows: folders first (each attaches and leads in), then files, by name. */
-export function dirRows(path: string, entries: readonly Entry[]): readonly Suggestion[] {
-  const byName = (a: Entry, b: Entry): number =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-  const kept = entries.filter((entry) => !IGNORED.has(entry.name))
-  const folders = kept.filter((entry) => entry.folder).toSorted(byName)
-  const files = kept.filter((entry) => !entry.folder).toSorted(byName)
-  return [
-    ...folders.map((entry): Suggestion => {
-      const full = join(path, entry.name)
-      return {
-        ref: { kind: 'folder', path: full },
-        scope: encodeScope({ level: 'dir', path: full }),
-        label: entry.name,
-        detail: '',
-        group: 'folders',
-        icon: 'folder',
-      }
-    }),
-    ...files.map((entry): Suggestion => ({
-      ref: { kind: 'file', path: join(path, entry.name), lines: null },
-      scope: null,
-      label: entry.name,
-      detail: '',
-      group: 'files',
-      icon: 'file',
-    })),
-  ]
-}
-
-/** The crumbs from the workspace folder holding `path` down to it; a path outside is one crumb. */
-export function dirCrumbs(
-  path: string,
-  roots: readonly { readonly name: string; readonly path: string }[],
-): readonly Crumb[] {
-  const root = roots.find(
-    (candidate) => path === candidate.path || path.startsWith(candidate.path + sep),
-  )
-  if (root === undefined)
-    return [{ scope: encodeScope({ level: 'dir', path }), label: basename(path) || path }]
-  const crumbs: Crumb[] = [
-    { scope: encodeScope({ level: 'dir', path: root.path }), label: root.name },
-  ]
-  let at = root.path
-  for (const segment of relative(root.path, path)
-    .split(sep)
-    .filter((part) => part.length > 0)) {
-    at = join(at, segment)
-    crumbs.push({ scope: encodeScope({ level: 'dir', path: at }), label: segment })
-  }
-  return crumbs
 }
 
 /** The chats, those in the workspace's folders first, each newest first. */

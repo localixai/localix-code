@@ -19,14 +19,13 @@ import { ModelSettings } from './model-settings.tsx'
 import { OptionPage } from './option-page.tsx'
 import type { ModelPicker } from './use-model-picker.ts'
 import { useModelPicker } from './use-model-picker.ts'
+import { offerCaret } from '../../lib/caret.ts'
 
 export interface ModelPanelProps {
   readonly session: SessionId
   readonly face: ModelFace
   readonly settings: readonly OptionView[]
   readonly favourites: readonly string[]
-  /** The panel's width, fixed while it is open. */
-  readonly width: number
   readonly close: () => void
 }
 
@@ -50,7 +49,7 @@ function Browser({ picker, face, favourites, manage }: BrowserProps) {
   const { field, focus, rows } = picker
   useEffect(() => {
     // The panel arrives on the next frame; focusing earlier would be dropped.
-    const frame = requestAnimationFrame(() => field.current?.focus({ preventScroll: true }))
+    const frame = requestAnimationFrame(() => offerCaret(field.current))
     return () => cancelAnimationFrame(frame)
   }, [field])
   const active = rows.models.length > 0 ? rowId(prefix, focus.row) : undefined
@@ -99,7 +98,7 @@ function Browser({ picker, face, favourites, manage }: BrowserProps) {
 }
 
 export function ModelPanel(props: ModelPanelProps) {
-  const { session, face, settings, favourites, width, close } = props
+  const { session, face, settings, favourites, close } = props
   const picker = useModelPicker({ session, face, favourites, close })
   const [open, setOpen] = useState<string | null>(null)
   const shown = settings.find((option) => option.id === open)
@@ -117,7 +116,7 @@ export function ModelPanel(props: ModelPanelProps) {
   }
   return (
     <div className="lx-model-panel" role="dialog" aria-label="Model" onKeyDown={onKeyDown}>
-      <ModelSettings session={session} settings={settings} width={width} open={setOpen} />
+      <ModelSettings session={session} settings={settings} open={setOpen} />
       <div className="lx-model-lower">
         {shown && 'choices' in shown ? (
           <OptionPage session={session} option={shown} back={() => setOpen(null)} />

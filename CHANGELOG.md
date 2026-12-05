@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Localix Code for phones (`apps/mobile`), a first sample for Android: the same chat as Localix
+  Code for VS Code, on the shared core run in the app's page, connected to a localixd running on
+  the phone through its loopback port (a device token traded for a ticket, then the WebSocket).
+  The first launch asks for the port, the token and the folder new chats start in. Then: a drawer
+  with the server and the project, Chats and Files as pages a swipe turns, search, Buy Us a Coffee
+  and Settings at its foot; servers, projects (a folder walked on the server) and settings as
+  sheets from the bottom; a top bar with the chat's title and its menu (rename, delete); the
+  model picker, usage and agents as sheets that open to half the screen and rise to all of it;
+  every link leaves the app through one question; a file that cannot be attached says why. A
+  release build is about 7 MB; the launcher icon is the lab's bird on the macOS app's tile.
+
+- The usage warning over the composer lies over the chat's foot: its coming and its closing no
+  longer move the composer.
+
 - A chat the host shows takes the place of a panel over it: New Chat, or a session a command
   opens, closes Chats, Usage or Agents instead of opening under them.
 

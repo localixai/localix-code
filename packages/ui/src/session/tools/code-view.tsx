@@ -1,7 +1,8 @@
 /**
  * A tool's code body: the lines coloured by flowdown's highlighter in the theme's syntax hues,
  * a gutter of their file's line numbers that stays put while the code scrolls sideways, the
- * editor's font, and at most 30 lines until "Show all N lines" (kept per body for the session).
+ * editor's font, and at most 30 lines until "Show all N lines" (kept per body for the session),
+ * or every line for a file opened to be read (`whole`).
  * A language the highlighter does not know is drawn plain.
  */
 import { highlight } from '@localix-ai/flowdown/highlight'
@@ -29,9 +30,12 @@ export const CodeView = memo(function CodeView(props: {
   readonly code: CodeText
   /** The body's key, for remembering that it shows whole. */
   readonly id: string
+  /** Every line at once, with no "Show all": a file opened to be read. */
+  readonly whole?: boolean
 }) {
-  const { code, id } = props
-  const [all, showAll] = useShowAll(id)
+  const { code, id, whole = false } = props
+  const [shownAll, showAll] = useShowAll(id)
+  const all = whole || shownAll
   const html = useMemo(() => colour(code), [code])
   const total = code.lines.length
   const lines = all ? code.lines : code.lines.slice(0, SHOWN)

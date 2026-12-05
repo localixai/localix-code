@@ -1,0 +1,22 @@
+/*
+ * Tailwind for every page the ui runs in (VS Code, the phone): its theme and utilities, Remote's
+ * names for the chat's tokens (`tokens.css`, `theme.css`), the data-state variants and keyframes
+ * Remote's components use (`variants.css`, `motion.css`), and a reset that touches only controls
+ * drawn with utilities (`base.css`). The ui's own sheets stay outside the layers, so they always
+ * win: adding this changes nothing they draw. A page imports this from its own sheet and adds
+ * `@source` for its own files; the ui's are listed here.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import 'tw-animate-css';
+@import './variants.css';
+@import './tokens.css';
+@import './theme.css';
+@import './motion.css';
+@import './base.css';
+
+@source '../../';
+
+/* Dark is the page's own mark: the phone's `.dark`, or the editor's dark and high-contrast themes. */
+@custom-variant dark (&:is(.dark *, .vscode-dark *, .vscode-high-contrast *));

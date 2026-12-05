@@ -1,7 +1,8 @@
 /**
  * The agent asks the person to open a page (a sign-in, a consent): its message, the address in
  * full so it can be read before it is opened, Open (Enter; the editor opens the link outside and
- * it answers yes) and Decline (Escape).
+ * it answers yes) and Decline (Escape). Open is marked `data-lx-asked`: this card is the question,
+ * so a host that asks before a link leaves (the phone) opens it without asking again.
  */
 import type { Ask } from '@localix-code/contracts'
 import { useRef } from 'react'
@@ -38,6 +39,7 @@ export function LinkAskCard({ ask, session, place }: AskViewProps<LinkAsk>) {
             href={ask.url}
             target="_blank"
             rel="noreferrer"
+            data-lx-asked=""
             onClick={() => reply('accept')}
           >
             <Icon name="open" />

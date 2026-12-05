@@ -19,6 +19,8 @@
  *                 webviews); the composition
  *   3 vscode-page apps/vscode/page: the page inside a webview, the bridge to    contracts, view, ui
  *                 the host and the ui
+ *   3 mobile      apps/mobile: the phone's page, the core's whole host in a     contracts, core,
+ *                 WebView (localixd over its loopback WebSocket) and the ui     runtime, ui
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
  * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
@@ -52,6 +54,10 @@ module.exports = {
       'motion',
       '@localix-ai/flowdown',
       '@vscode/codicons',
+      // Tailwind's theme and utilities and the animations its data-state variants use, the base a
+      // page builds the ui's utility classes with (src/styles/tailwind).
+      'tailwindcss',
+      'tw-animate-css',
       '@types/react',
       '@types/react-dom',
       // A DOM for the tests that draw and redraw (tests/ only).
@@ -70,6 +76,12 @@ module.exports = {
     dir: 'apps/vscode/page',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}view`, `${SCOPE}ui`],
+    npm: '*',
+  },
+  [`${SCOPE}mobile`]: {
+    dir: 'apps/mobile',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}core`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',
   },
 }

@@ -13,6 +13,7 @@ import type { ListEntry } from './option-list.tsx'
 import { entryId, filterEntries, OptionList } from './option-list.tsx'
 import type { Side } from './popover.tsx'
 import { Popover } from './popover.tsx'
+import { touchFirst } from '../lib/caret.ts'
 
 /** From this many entries a list that may be filtered shows its filter field. */
 const FILTER_FROM = 10
@@ -61,7 +62,7 @@ function MenuPanel({ props, choose, shut }: PanelProps) {
   const prefix = useId()
   const filtering = filter !== undefined && entries.length >= FILTER_FROM
   useEffect(() => {
-    if (filtering) field.current?.focus({ preventScroll: true })
+    if (filtering && !touchFirst()) field.current?.focus({ preventScroll: true })
     else panel.current?.focus({ preventScroll: true })
   }, [filtering])
   const pickAt = (index: number) => {

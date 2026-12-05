@@ -19,6 +19,7 @@ import { useImplicit } from './use-implicit.ts'
 import { useRowPicks } from './use-row-picks.ts'
 import { useSuggest } from './use-suggest.ts'
 import { newPromptKey } from '../lib/prompt-key.ts'
+import { offerCaret } from '../lib/caret.ts'
 
 /** Puts the caret where an edit left it, once the field shows the edit. */
 function useCaret(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
@@ -48,7 +49,7 @@ function draftEdits(
       update((now) => ({ ...now, parts: addParts(now.parts, more) })),
     restore: (more: readonly DraftPart[]) => {
       update((now) => insertParts(now, more))
-      input.current?.focus()
+      offerCaret(input.current)
     },
     detach: (index: number) =>
       update((now) => ({ ...now, parts: now.parts.filter((_, at) => at !== index) })),

@@ -1,0 +1,869 @@
+/*
+ * The phone's place for the chat, over the ui's own sheets: the page keeps clear of the system's
+ * bars (an app is drawn edge to edge on current Android), the text is a touch larger than an
+ * editor's, and the first screen's form. Colours come only from the ui's tokens.
+ */
+:root {
+  /* Sized for a finger and a phone's distance from the eye: larger text, and controls whose
+     smallest step is 32px and largest 44px, the reach a touch target needs. */
+  --lx-text-base: 15px;
+  --lx-text-xs: 12px;
+  --lx-text-sm: 13px;
+  --lx-text-md: 15px;
+  --lx-text-lg: 16px;
+  --lx-text-xl: 18px;
+  --lx-editor-text: 14px;
+  --lx-control-sm: 32px;
+  --lx-control-md: 36px;
+  --lx-control-lg: 44px;
+  /* The field one step above the black ground, so its edge still reads. */
+  --lx-field-bg: #0c0c0b;
+  /* What opens over the field (commands, mentions, the + menu, the model and mode pickers) is
+     the field's own colour with its edge, as the editor's theme makes it there: no grey panel
+     over a field that has none. */
+  --lx-popover-bg: var(--lx-bg);
+  --lx-popover-border: var(--lx-composer-border-hover);
+  --lx-suggest-bg: var(--lx-bg);
+  --lx-suggest-border: var(--lx-composer-border-hover);
+}
+
+/* A phone's OLED screen draws black as no light at all: the ground is true black, over the ground
+   the ui gives a chat in a place of its own too. */
+:root,
+:root[data-place] {
+  --lx-bg: #000;
+}
+
+/* The page fills the WebView and never scrolls as a whole. The app's window pads the WebView by
+   the status and navigation bars, the camera's cutout and the on-screen keyboard (MainActivity),
+   so the page keeps no safe-area padding and no keyboard handling of its own. */
+html {
+  overscroll-behavior: none;
+}
+
+.phone-setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  max-width: 420px;
+  height: 100%;
+  margin: 0 auto;
+  padding: var(--lx-space-8) var(--lx-space-5);
+  overflow-y: auto;
+}
+
+.phone-mark {
+  align-self: center;
+}
+
+.phone-title {
+  margin: 0;
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  text-align: center;
+}
+
+.phone-lead {
+  margin: 0 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  text-align: center;
+}
+
+.phone-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.phone-label {
+  font-weight: 600;
+}
+
+.phone-hint {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.phone-problem {
+  margin: 0;
+  color: var(--lx-error);
+}
+
+.phone-connect {
+  align-self: stretch;
+  justify-content: center;
+  height: var(--lx-control-lg);
+}
+
+/* The address a link leads to, in full, before it leaves the app. */
+.phone-link-url {
+  margin: 0 0 var(--lx-space-2);
+  max-height: 30vh;
+  overflow-y: auto;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Rows and controls the ui draws at a fixed editor size, each one a finger's reach on a phone. */
+.lx-sw-row {
+  height: 40px;
+}
+
+.lx-list-entry,
+.lx-start-row,
+.lx-setting,
+.lx-model-row,
+.lx-model-search,
+.lx-option-back {
+  min-height: 44px;
+  height: 44px;
+}
+
+.lx-session-button {
+  padding: var(--lx-space-3) var(--lx-space-2);
+}
+
+.lx-model-rail {
+  width: 52px;
+}
+
+.lx-model-tab {
+  width: 40px;
+  height: 40px;
+}
+
+.lx-switch {
+  width: 40px;
+  height: 24px;
+}
+
+.lx-switch-knob {
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+}
+
+.lx-switch[data-on] .lx-switch-knob {
+  translate: 16px 0;
+}
+
+.lx-send {
+  width: 40px;
+  height: 40px;
+}
+
+/* The composer's foot: Add, the mode and the model, usage and Send, each a finger's reach, the
+   chips' words at the page's small text, and their glyphs grown with them. */
+.lx-composer-foot {
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-1) var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-foot-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.lx-foot-chip {
+  height: 40px;
+  padding: 0 var(--lx-space-3);
+  font-size: 14px;
+}
+
+.lx-usage-button {
+  min-width: 40px;
+  height: 40px;
+  justify-content: center;
+}
+
+.lx-composer-foot .lx-icon {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+}
+
+.lx-chip {
+  height: 28px;
+}
+
+/* A phone has no keyboard to press them with: the keys a row or a button names are not shown. */
+.lx-start-keys,
+.lx-kbd {
+  display: none;
+}
+
+/* The phone's top bar is the chat's corner: the drawer's button or back, the chat's title with
+   its project and server under it, and the chat's menu, in one row the height of two lines, the
+   system's bar above it. */
+.lx-corner {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-1);
+  height: 56px;
+  padding: 4px;
+}
+
+.phone-top-titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--lx-space-1);
+}
+
+.phone-top-title {
+  overflow: hidden;
+  color: var(--lx-fg);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-top-place {
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chat's menu: its rows a finger's height, delete in the error's colour. */
+.phone-menu {
+  min-width: 220px;
+}
+
+.phone-menu-danger,
+.phone-menu-danger svg {
+  color: var(--lx-error);
+}
+
+.phone-danger {
+  background: var(--lx-error);
+  color: #fff;
+}
+
+/* A file opened in its sheet: the code lies on the sheet itself, not on a block of its own, and
+   the line numbers keep the sheet's ground with a hairline, so code scrolled sideways passes
+   under them. */
+.phone-file-code .lx-codeview-pre {
+  padding: var(--lx-space-2) 0 var(--lx-space-6);
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+}
+
+.phone-file-code .lx-codeview-num {
+  background: var(--lx-bg);
+  box-shadow: inset -1px 0 0 var(--lx-line-soft);
+}
+
+/* The drawer as glass across the whole screen: the chat shows through it, blurred and darkened
+   almost to the ground, so the system's bar above it and the glass read as one black, and the
+   person keeps their place; nothing dims beside it.
+
+   One grid holds every part of it: a left edge 24px in, where the large rows' marks, the tabs,
+   the day and each chat's mark start, and the words after a mark 60px in. */
+.phone-glass {
+  --phone-edge: 24px;
+  --phone-words: 60px;
+  /* A dark material over the chat: a far blur with the colours and light behind it held down,
+     so a bright word or mark under it melts into the ground instead of showing as a patch, and a
+     faint grain over the tint that keeps the smooth dark from banding into patches of its own. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.02 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    color-mix(in srgb, var(--lx-bg) 92%, transparent);
+  border: 0;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: blur(64px) saturate(110%) brightness(0.5);
+  backdrop-filter: blur(64px) saturate(110%) brightness(0.5);
+}
+
+[data-slot='drawer-overlay']:has(+ .phone-glass) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.phone-glass-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: var(--lx-space-3);
+}
+
+/* Where the person is, in large rows: the server with its project, the agents. Each row's fill
+   when pressed keeps 8px from the screen's edges. */
+.phone-big-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+  padding: 0 8px;
+}
+
+.phone-big-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--phone-words) - var(--phone-edge) - 24px);
+  min-height: 56px;
+  padding: 6px calc(var(--phone-edge) - 8px);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+  transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-big-row:active {
+  background: var(--lx-veil-2);
+}
+
+.phone-big-glyph {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--lx-fg-soft);
+}
+
+.phone-big-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.phone-big-label {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-big-detail {
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chats and Files: two words on the left edge, the shown one in the text's colour, the other
+   faint; one line under them follows the pages as they scroll (`DrawerPages`), and a hairline
+   under both parts them from the pages. */
+.phone-tabs {
+  position: relative;
+  display: flex;
+  gap: var(--lx-space-6);
+  margin: var(--lx-space-4) var(--phone-edge) 0;
+  box-shadow: inset 0 -1px 0 var(--lx-line-soft);
+}
+
+.phone-tab {
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-lg);
+  font-weight: 500;
+  transition: color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-tab[aria-selected='true'] {
+  color: var(--lx-fg);
+}
+
+.phone-tab-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--lx-fg);
+  will-change: transform, width;
+}
+
+/* The pages side by side: the row scrolls sideways and snaps to a page, each page scrolls down
+   on its own, under the floating foot with its last row clear of it. */
+.phone-pages {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.phone-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--lx-space-2) 8px 104px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* The chats on the grid: the scope line, the day and each chat's mark on the left edge, the
+   chat's words where the large rows' words are. */
+.phone-glass .lx-sessions {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.phone-glass .lx-scope,
+.phone-glass .lx-group-label {
+  padding: 0 calc(var(--phone-edge) - 8px);
+}
+
+.phone-glass .lx-scope {
+  margin: var(--lx-space-1) 0 var(--lx-space-2);
+}
+
+.phone-glass .lx-session-button {
+  column-gap: calc(var(--phone-words) - var(--phone-edge) - 20px);
+  padding-left: calc(var(--phone-edge) - 8px);
+  border-radius: 12px;
+  background: transparent;
+}
+
+.phone-glass .lx-row-lead {
+  width: 20px;
+}
+
+/* The files' tree on the same edge. */
+.phone-glass .phone-page [role='tree'] {
+  padding-left: calc(var(--phone-edge) - 8px - 8px);
+}
+
+/* The foot floats over the list: New Chat at the left, the capsule of search and settings at the
+   right, or the search field and its close while searching; the list fades out under it. */
+.phone-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+  padding: var(--lx-space-6) var(--lx-space-4) var(--lx-space-4);
+  background: linear-gradient(to top, var(--lx-bg) 30%, transparent);
+}
+
+/* New Chat and the capsule are one height, 48px, each a finger's reach; New Chat is a short word
+   by its glyph, not a bar. */
+.phone-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 14px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--lx-button-bg);
+  color: #000;
+  font-size: 15px;
+  font-weight: 600;
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-new:active {
+  transform: scale(0.97);
+}
+
+.phone-capsule {
+  display: inline-flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 3px;
+  border: 1px solid var(--lx-line);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--lx-fg) 6%, var(--lx-bg));
+  color: var(--lx-fg);
+}
+
+.phone-capsule > button,
+.phone-capsule-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: inherit;
+  transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-capsule-icon {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+
+.phone-capsule > button:active,
+.phone-capsule-icon:active {
+  background: var(--lx-veil-3);
+}
+
+.phone-search {
+  flex: 1;
+  gap: 10px;
+  padding: 0 16px;
+  color: var(--lx-fg-soft);
+}
+
+.phone-search > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-lg);
+}
+
+.phone-search > input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Settings: sections of rows on a raised ground, as a phone's own settings are. */
+.phone-settings-group {
+  background: var(--lx-field-bg);
+}
+
+.phone-settings-group > * + * {
+  box-shadow: inset 0 1px 0 var(--lx-line-soft);
+}
+
+.phone-lab-mark {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: var(--lx-fg-soft);
+  mask: url('../../../packages/ui/src/styles/localix-mark.svg') center / 20px 20px no-repeat;
+}
+
+/* A tab's content and the foot's two faces come in with a short fade and rise, as a native tab
+   bar's pages do; with Reduce Motion they simply appear. */
+@keyframes phone-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.phone-arrive {
+  animation: phone-arrive var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-arrive {
+    animation: none;
+  }
+
+  .phone-new:active {
+    transform: none;
+  }
+}
+
+/* The folder walk's crumbs: from `/` down, one line that scrolls sideways, the folder shown last
+   in the text's colour, the ones above it faint. */
+.phone-walk-crumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: var(--lx-text-lg);
+}
+
+.phone-walk-crumbs > button {
+  flex: none;
+  height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg-faint);
+  white-space: nowrap;
+}
+
+.phone-walk-crumbs > button + button::before {
+  margin-right: 8px;
+  color: var(--lx-fg-faint);
+  content: '/';
+}
+
+.phone-walk-crumbs > button:first-child + button::before {
+  content: none;
+}
+
+.phone-walk-crumbs > button[aria-current] {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
+/* One quiet line where a list is still read, empty or unreadable. */
+.phone-quiet {
+  margin: 0;
+  padding: var(--lx-space-4) var(--lx-space-3);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+/* A sheet's one action at its foot, over the list that scrolls under it. */
+.phone-sheet-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: var(--lx-space-6) var(--lx-space-4) var(--lx-space-4);
+  background: linear-gradient(to top, var(--lx-bg) 45%, transparent);
+}
+
+.phone-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--lx-button-bg);
+  color: #000;
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-secondary {
+  background: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+  color: var(--lx-fg);
+}
+
+.phone-primary:active {
+  transform: scale(0.98);
+}
+
+/* A server's form in a sheet: the sheet's own title is its heading, so the form starts at its
+   first field and keeps the sheet's insets. */
+.phone-setup-sheet {
+  height: auto;
+  max-width: none;
+  padding: var(--lx-space-2) var(--lx-space-4) var(--lx-space-8);
+  overflow: visible;
+}
+
+/* A panel in its sheet: the ui's content keeps the sheet's insets, and the model picker fills the
+   sheet's height, its list scrolling inside it. */
+.phone-panel {
+  padding: 0 var(--lx-space-4) var(--lx-space-8);
+}
+
+.phone-panel:has(> .lx-model-panel) {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A tap draws nothing of the WebView's own (Android washes a tapped element in its colour); each
+   control answers a press itself. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* An empty chat on a phone is the mark alone, in the middle: the drawer, the composer's @ and /
+   already offer what the start rows would. */
+.lx-empty-draft .lx-start {
+  display: none;
+}
+
+/* Plan usage in its sheet, as a phone's own settings draw it: each agent a quiet heading (its
+   name, then its plan and account), each window a card with its share used on the right, a thick
+   bar, and when it resets under it. */
+.phone-panel .lx-quota-usage {
+  gap: var(--lx-space-6);
+  padding-top: var(--lx-space-2);
+}
+
+.phone-panel .lx-quota {
+  gap: 10px;
+}
+
+.phone-panel .lx-quota-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 4px 4px;
+}
+
+.phone-panel .lx-quota-name {
+  color: var(--lx-fg-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.phone-panel .lx-quota-whose {
+  color: var(--lx-fg-faint);
+  font-size: 13px;
+}
+
+.phone-panel .lx-quota-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--lx-fg) 8%, var(--lx-bg));
+}
+
+.phone-panel .lx-quota-head {
+  align-items: baseline;
+}
+
+.phone-panel .lx-quota-title {
+  color: var(--lx-fg);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.phone-panel .lx-quota-used {
+  color: var(--lx-fg-soft);
+  font-size: 15px;
+}
+
+.phone-panel .lx-quota-used::after {
+  content: ' used';
+}
+
+.phone-panel .lx-quota-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+}
+
+.phone-panel .lx-quota-fill {
+  border-radius: 4px;
+}
+
+.phone-panel .lx-quota-foot {
+  color: var(--lx-fg-faint);
+  font-size: 14px;
+}
+
+.phone-panel .lx-quota-note {
+  margin: 0 4px;
+  color: var(--lx-fg-faint);
+  font-size: 14px;
+}
+
+/* A word from the app (a file that did not attach): a quiet card over the foot of the screen,
+   above the composer, moving nothing under it. */
+.phone-toast {
+  position: fixed;
+  right: var(--lx-space-4);
+  bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+  left: var(--lx-space-4);
+  z-index: 200;
+  padding: 12px 16px;
+  border: 1px solid var(--lx-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lx-fg) 8%, var(--lx-bg));
+  color: var(--lx-fg);
+  font-size: 14px;
+  line-height: 1.4;
+  animation: phone-toast-in var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+@keyframes phone-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-toast {
+    animation: none;
+  }
+}
+
+/* A focus ring is the keyboard's alone (`focus-ring.ts`), and ours wherever it shows, in a sheet
+   too: never the WebView's own in the system's accent colour. */
+:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 1px;
+}
+
+html:not([data-keys]) :focus-visible {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+/* Back to the latest message: a round button with the arrow alone, its words for assistive
+   tools. */
+.lx-jump {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid var(--lx-line);
+  background: color-mix(in srgb, var(--lx-fg) 10%, var(--lx-bg));
+  box-shadow: none;
+}
+
+.lx-jump-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.lx-jump-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A sheet with stops eases between its heights as vaul eases it back to rest; while a finger
+   drags it, it follows the finger alone. */
+[data-stops]:not(.vaul-dragging) {
+  transition:
+    transform 0.5s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.5s cubic-bezier(0.32, 0.72, 0, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-stops]:not(.vaul-dragging) {
+    transition: none !important;
+  }
+}

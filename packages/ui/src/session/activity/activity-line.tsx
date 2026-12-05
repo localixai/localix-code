@@ -5,7 +5,8 @@
  * with how long the calls took. A failure count stands in the error tone, a wait for permission
  * says so. Pressed, the line unfolds its steps under it, in the conversation, and pressed again
  * folds them away; they are drawn only once first opened. A lone call with nothing to show is the
- * line alone; a lone call that launched a subagent is that subagent's card.
+ * line alone, a lone call with something to show is its own step (no chain line around it), and a
+ * lone call that launched a subagent is that subagent's card.
  */
 import type { ItemId } from '@localix-code/contracts'
 import { memo, useId, useRef, useState } from 'react'
@@ -23,7 +24,7 @@ import { useSessionScope } from '../session-context.tsx'
 import { SubagentCard } from '../subagents/subagent-card.tsx'
 import { useSubagents } from '../subagents/subagents-context.tsx'
 import { ToolFace } from '../tools/tool-face.tsx'
-import { ActivitySteps } from './activity-steps.tsx'
+import { ActivitySteps, ToolStep } from './activity-steps.tsx'
 
 /** What a chain's line says beside its words: progress, a wait, failures, then its time. */
 function FactsView(props: {
@@ -86,6 +87,16 @@ function LineView({ steps }: { readonly id: ItemId; readonly steps: readonly Ste
     </>
   )
   if (still) return <div className="lx-activity-line">{content}</div>
+  // One call with something to show is that call's own step: a chain line around a single step
+  // would only fold the same thing twice.
+  const step = steps[0]
+  if (only && step && 'tool' in step) {
+    return (
+      <div className="lx-activity-chain">
+        <ToolStep tool={only} nested={step.children} open={false} />
+      </div>
+    )
+  }
   return (
     <div className="lx-activity-chain">
       <button

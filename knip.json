@@ -15,6 +15,11 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["react", "react-dom"]
     },
+    "apps/mobile": {
+      "entry": ["src/main.tsx"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "ignoreDependencies": ["react", "tailwindcss", "tw-animate-css"]
+    },
     "apps/desktop/ui": {
       "entry": ["scripts.ts", "chat/entry.tsx", "board/entry.tsx", "shells/*-entry.{ts,tsx}"],
       "project": ["**/*.{ts,tsx}"],

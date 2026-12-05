@@ -1,0 +1,127 @@
+/*
+ * Maps the tokens into Tailwind utilities (bg-background, text-text-soft, shadow-soft, ...), with
+ * Localix Remote's type scale and motion, so a part taken from Remote draws the same here.
+ */
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-display);
+  --font-mono: var(--font-code);
+
+  /*
+   * The type scale, Localix Remote's own (set on this app's
+   * 16px root). Every step is in rem, so the person's text size (15-18px, appearance-options.ts)
+   * moves the whole scale; nothing follows the window's width. The px in each comment is at 16px.
+   * Steps keep the sizes the app was drawn with, so owning the scale moved no box.
+   */
+  /* 10/14: counts, change letters and other marks beside a label. */
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 0.875rem;
+  /* 11/16 (Localix `text-2xs`): one-line system facts in the transcript. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  /* 12/16: secondary lines, hints, a row's fact. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  /* 14/20: the interface's body: rows, menus, buttons. */
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  /* 16/24: the composer's field and what a finger types in. */
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  /* 18/28: a drawer's or a card's title. */
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  /* 20/28 and 24/32: the greeting and a dialog's hero title. */
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  /*
+   * Prose (a reply, a plan, a thought: `leading-prose` on the Markdown root): long lines read
+   * better a little looser than the interface's 1.5, and the transcript is read, not scanned.
+   */
+  --leading-prose: 1.6;
+
+  /*
+   * A wait's mark (a spinner, a busy line) shows only once the wait is long enough to notice:
+   * a fast load never shows it, and it fades in without moving anything (docs/LAYOUT.md,
+   * "Loading").
+   */
+  --animate-appear-late: appear-late 200ms ease-out 300ms both;
+  /* The mount's glow drifting across its shell (shared/ui/mount-card.tsx); stops under reduced motion. */
+  /* A refused field's shake (shared/hooks/use-shake.ts); set by `data-shaking`, off under reduced motion. */
+  --animate-field-shake: field-shake 450ms var(--ease-soft) both;
+  /* The caret of the cell a code field waits on (shared/ui/otp-code.tsx); off under reduced motion. */
+  --animate-caret-blink: caret-blink 1s step-end infinite;
+  /* A live status mark's ring (shared/ui/status-mark.tsx). */
+  --animate-live-ping: live-ping 1.8s var(--ease-soft) infinite;
+  /* A toast's time left (shared/ui/toaster.tsx); its duration is the toast's own, set inline. */
+  --animate-toast-line: toast-line linear forwards;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-error: var(--status-error);
+  --color-composer-accent: var(--composer-accent);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
+  --color-surface-code: var(--surface-code);
+  --color-text-strong: var(--text-strong);
+  --color-text-soft: var(--text-soft);
+  --color-text-faint: var(--text-faint);
+  --color-control-border: var(--control-border);
+  --color-control-border-hover: var(--control-border-hover);
+  --color-control-border-focus: var(--control-border-focus);
+  --color-field-fill: var(--field-fill);
+  --color-glass-border: var(--glass-border);
+  --color-glass-hover: var(--glass-hover);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-input: var(--shadow-input);
+  --shadow-input-hover: var(--shadow-input-hover);
+  --shadow-input-focus: var(--shadow-input-focus);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-drawer: var(--shadow-drawer);
+  --shadow-sheet: var(--shadow-sheet);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}

@@ -31,6 +31,7 @@ import { SuggestPopup } from './suggest-popup.tsx'
 import { Toolbar } from './toolbar.tsx'
 import { useComposer } from './use-composer.ts'
 import type { Implicit } from './use-implicit.ts'
+import { offerCaret } from '../lib/caret.ts'
 
 export interface ComposerProps {
   readonly session: SessionView
@@ -91,7 +92,7 @@ export function Composer(props: ComposerProps) {
     implicitContext: settings.implicitContext,
     openModel: () => setModelOpen(true),
   })
-  const restore = useCallback(() => c.input.current?.focus({ preventScroll: true }), [c.input])
+  const restore = useCallback(() => offerCaret(c.input.current), [c.input])
   useComposerHandle({
     mention: c.mention,
     command: c.command,
@@ -105,7 +106,7 @@ export function Composer(props: ComposerProps) {
   const stood = useRef(instead !== null && instead !== undefined)
   useEffect(() => {
     const now = instead !== null && instead !== undefined
-    if (stood.current && !now) c.input.current?.focus({ preventScroll: true })
+    if (stood.current && !now) offerCaret(c.input.current)
     stood.current = now
   }, [instead, c.input])
   const open = c.suggest.open

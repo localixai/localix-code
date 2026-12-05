@@ -116,63 +116,6 @@ button.lx-setting:hover {
   color: var(--lx-fg-faint);
 }
 
-/* The effort: a small caption with the option's name, one segmented control under it. */
-.lx-setting-effort {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px var(--lx-space-2) 6px;
-}
-
-.lx-setting-caption {
-  height: 16px;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  line-height: 16px;
-}
-
-.lx-effort {
-  display: flex;
-  gap: 2px;
-  height: 26px;
-  padding: 2px;
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-veil-1);
-  outline: 0;
-}
-
-.lx-effort:focus-visible {
-  box-shadow: 0 0 0 1px var(--lx-focus);
-}
-
-/* Equal segments; the labels are chosen to fit (`effort-labels.ts`), never cut. */
-.lx-effort-tile {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
-  white-space: nowrap;
-  transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-.lx-effort-tile:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
-}
-
-.lx-effort-tile[aria-checked='true'] {
-  background: var(--lx-veil-4);
-  color: var(--lx-fg);
-}
-
 /* A boolean as a small switch. */
 .lx-switch {
   position: relative;

@@ -17,6 +17,8 @@ import '@localix-code/ui/page.css'
 // The editor's theme over the ui's tokens, as the real page has it.
 // oxlint-disable-next-line import/no-unassigned-import
 import '../editor-theme.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import '../tailwind.css'
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
 import './themes.css'

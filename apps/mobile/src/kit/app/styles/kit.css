@@ -1,0 +1,21 @@
+/*
+ * The phone's Tailwind: the ui's base (its theme, Remote's names for the chat's tokens, the scoped
+ * reset), then the sheets of the parts taken from Localix Remote's web client: the drawers'
+ * dialogs, Remote's utilities and the file tree.
+ */
+@import '@localix-code/ui/tailwind.css';
+@import './dialog.css';
+@import './utilities.css';
+@import '../../entities/workspace-files/ui/tree.css';
+
+@source '../../../';
+
+/* The kit's controls inside a drawer or the trail, as Remote's reset left them. */
+@layer base {
+  [data-slot] :where(button, input) {
+    border: 0 solid;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+}

@@ -55,5 +55,6 @@ const ICON_NAMES = [
   'enter',
   'merge',
   'branch',
+  'menu',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
