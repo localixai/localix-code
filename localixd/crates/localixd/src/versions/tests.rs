@@ -197,6 +197,25 @@ fn a_v2_answer_of_the_wrong_shape_is_no_start() {
     assert_ne!(i32::from(error.code), LOWER_VERSION);
 }
 
+#[test]
+fn a_harness_naming_two_but_answering_in_v1s_form_is_driven_as_v1() {
+    // Some harnesses say 2 and write the rest of their answer, and of what follows, as v1
+    // does: `agentInfo`, `agentCapabilities`, methods by `id`. Read as v2 it is no answer.
+    let answer = json!({
+        "protocolVersion": 2,
+        "agentInfo": { "name": "a", "version": "1" },
+        "agentCapabilities": { "loadSession": true },
+        "authMethods": [{ "id": "oauth", "name": "Log in" }]
+    });
+    let (wire, frame) = answered(answer);
+    assert!(matches!(wire, HarnessWire::V1(_)));
+    let Inbound::Answer { result: Ok(v2), .. } = frame else {
+        panic!("not answered: {frame:?}");
+    };
+    assert_eq!(v2["info"]["name"], json!("a"));
+    assert_eq!(v2["authMethods"][0]["methodId"], json!("oauth"));
+}
+
 /// The daemon's `initialize` goes out as a request a v1 harness reads too: v1's terminal
 /// sign-in marker beside v2's (`localixd_acp1::harness_initialize`).
 #[test]

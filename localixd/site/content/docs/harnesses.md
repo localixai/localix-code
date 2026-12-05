@@ -204,7 +204,7 @@ disabled = true
 Top level, `default` names the harness a session starts in when `session/new` names none.
 
 The base environment every harness gets is `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`,
-`LC_*`, `TMPDIR`, `TERM`, `XDG_*`, the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`
+`LC_*`, `TMPDIR`, `TERM`, `BROWSER`, `XDG_*`, the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`
 and their lower-case forms) and `SSL_CERT_FILE`, `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS`. Nothing
 else reaches a harness unless `passEnv` names it, so a harness someone added does not see another
 vendor's keys.

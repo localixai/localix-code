@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 
 use localixd_harness::definition::EnvPattern;
 
-/// The names every harness sees; a trailing `*` is a prefix.
-const BASE: [&str; 19] = [
+/// The names every harness sees; a trailing `*` is a prefix. `BROWSER` is the browser the person
+/// chose, which a harness that signs in through one opens where no desktop says which.
+const BASE: [&str; 20] = [
     "PATH",
     "HOME",
     "USER",
@@ -18,6 +19,7 @@ const BASE: [&str; 19] = [
     "LC_*",
     "TMPDIR",
     "TERM",
+    "BROWSER",
     "XDG_*",
     "HTTP_PROXY",
     "HTTPS_PROXY",
@@ -77,6 +79,14 @@ mod tests {
             harness_environment(&source, &[]),
             env(&[("XDG_CONFIG_HOME", "x"), ("https_proxy", "p")])
         );
+    }
+
+    #[test]
+    fn passes_the_browser_the_person_chose() {
+        // A harness that signs in through a browser opens the one `BROWSER` names, where no
+        // desktop says which (a server, a phone's): without it the sign-in waits for nothing.
+        let source = env(&[("BROWSER", "/usr/local/bin/xdg-open")]);
+        assert_eq!(harness_environment(&source, &[]), source);
     }
 
     #[test]

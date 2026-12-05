@@ -150,7 +150,8 @@ impl HarnessWire {
 
 /// The version the harness's answer to `initialize` selects, and the answer the core reads: v2
 /// as it came (once it parses as v2's `InitializeResponse`), v1 made v2 by the translator, any
-/// other version refused with [`LOWER_VERSION`].
+/// other version refused with [`LOWER_VERSION`]. An answer that names 2 but is written in v1's
+/// form ([`v1_form`]) is a v1 harness that misnames its version, and is driven as v1.
 fn negotiated(result: Result<Value, Error>) -> (HarnessWire, Result<Value, Error>) {
     let answer = match result {
         Ok(answer) => answer,
@@ -159,7 +160,10 @@ fn negotiated(result: Result<Value, Error>) -> (HarnessWire, Result<Value, Error
     match harness_version(&answer) {
         Some(Version::V2) => match serde_json::from_value::<InitializeResponse>(answer.clone()) {
             Ok(_) => (HarnessWire::V2, Ok(answer)),
-            Err(error) => (HarnessWire::Opening, Err(not_initialized(&error))),
+            Err(error) => match v1_form(&answer).map(HarnessV1::new) {
+                Some(Ok((codec, v2))) => (HarnessWire::V1(Box::new(codec)), Ok(v2)),
+                Some(Err(_)) | None => (HarnessWire::Opening, Err(not_initialized(&error))),
+            },
         },
         Some(Version::V1) => match HarnessV1::new(answer) {
             Ok((codec, v2)) => (HarnessWire::V1(Box::new(codec)), Ok(v2)),
@@ -175,6 +179,24 @@ fn negotiated(result: Result<Value, Error>) -> (HarnessWire, Result<Value, Error
             (HarnessWire::Opening, Err(error))
         }
     }
+}
+
+/// An answer naming 2 that has v1's fields (`agentInfo`, `agentCapabilities`) and not v2's
+/// (`info`, `capabilities`), as v1 names itself; None for any other.
+fn v1_form(answer: &Value) -> Option<Value> {
+    let fields = answer.as_object()?;
+    let v1 = ["agentInfo", "agentCapabilities"]
+        .iter()
+        .any(|key| fields.contains_key(*key));
+    let v2 = ["info", "capabilities"]
+        .iter()
+        .any(|key| fields.contains_key(*key));
+    if !v1 || v2 {
+        return None;
+    }
+    let mut as_v1 = fields.clone();
+    as_v1.insert("protocolVersion".into(), json!(1));
+    Some(Value::Object(as_v1))
 }
 
 /// An answer to `initialize` that is no answer of the version it names.

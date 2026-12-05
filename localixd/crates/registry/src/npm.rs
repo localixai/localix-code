@@ -220,25 +220,28 @@ pub fn parse_release(
     })
 }
 
-/// The `dependencies` not named in `bundleDependencies` (or its older spelling), which may be
-/// `true` for all of them.
+/// The `dependencies` and `optionalDependencies` not named in `bundleDependencies` (or its older
+/// spelling, which may be `true` for all of them). An optional dependency counts: a package that
+/// ships its program per platform names each build there, and npm installs only the one that
+/// fits this machine.
 fn unbundled(document: &Value) -> usize {
-    let Some(Value::Object(dependencies)) = document.get("dependencies") else {
-        return 0;
-    };
+    let names = ["dependencies", "optionalDependencies"]
+        .iter()
+        .filter_map(|key| document.get(key)?.as_object())
+        .flat_map(|dependencies| dependencies.keys().map(String::as_str));
     let bundled = document
         .get("bundleDependencies")
         .or_else(|| document.get("bundledDependencies"));
     match bundled {
         Some(Value::Bool(true)) => 0,
-        Some(Value::Array(names)) => {
-            let names: BTreeSet<&str> = names.iter().filter_map(Value::as_str).collect();
-            dependencies
-                .keys()
-                .filter(|name| !names.contains(name.as_str()))
+        Some(Value::Array(listed)) => {
+            let listed: BTreeSet<&str> = listed.iter().filter_map(Value::as_str).collect();
+            names
+                .collect::<BTreeSet<&str>>()
+                .difference(&listed)
                 .count()
         }
-        Some(_) | None => dependencies.len(),
+        Some(_) | None => names.collect::<BTreeSet<&str>>().len(),
     }
 }
 
@@ -347,6 +350,16 @@ mod tests {
         assert_eq!(
             unbundled(&json!({ "dependencies": deps, "bundledDependencies": true })),
             0
+        );
+    }
+
+    #[test]
+    fn optional_dependencies_are_counted_too() {
+        let optional = json!({ "cli-linux-arm64": "1", "cli-darwin-arm64": "1" });
+        assert_eq!(unbundled(&json!({ "optionalDependencies": optional })), 2);
+        assert_eq!(
+            unbundled(&json!({ "dependencies": { "a": "1" }, "optionalDependencies": optional })),
+            3
         );
     }
 

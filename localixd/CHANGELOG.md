@@ -6,6 +6,18 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- A sign-in method whose `_meta["terminal-auth"]` names the harness's own login program (GitHub
+  Copilot's `copilot login`) is listed to clients as a terminal method again; the boundary used to
+  cut that key before the daemon read it.
+- A harness that says protocol 2 at `initialize` but answers in protocol 1's form (Antigravity)
+  starts instead of failing to initialize.
+- Harnesses see `BROWSER`, so a sign-in that opens a browser page (Codex, Factory Droid, Localix
+  CLI) opens the one the machine names.
+- An npm harness's `optionalDependencies` are installed with it, so a package that ships its
+  program per platform that way (Factory Droid) gets the one for the machine.
+
 ## [0.6.1] - 2026-12-05
 
 ### Fixed

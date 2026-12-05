@@ -5,7 +5,9 @@
 //! a client runs for it: the harness's own argv as the daemon starts it, the method's `args`
 //! after it, and the variables its definition sets with the method's `env` (S3); a device that
 //! may not sign the harness in is told the method without it ([`for_device`]). A method with no
-//! `type` is read as the agent kind, as ACP's first version wrote one.
+//! `type` is read as the agent kind, as ACP's first version wrote one. An agent method whose
+//! `_meta["terminal-auth"]` names a program of the harness's own to run (as some v1 harnesses
+//! list their login, which `acp1` reads as the agent kind) is a terminal method that runs it.
 
 use std::collections::BTreeMap;
 
@@ -28,9 +30,71 @@ pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<Harne
         return Vec::new();
     };
     (listed.iter())
-        .filter_map(|method| serde_json::from_value::<AuthMethod>(typed(method)?).ok())
-        .filter_map(|method| self::method(method, entry))
+        .filter_map(|listed| {
+            meta_terminal(listed, entry).or_else(|| {
+                let method = serde_json::from_value::<AuthMethod>(typed(listed)?).ok()?;
+                self::method(method, entry)
+            })
+        })
         .collect()
+}
+
+/// An agent method (no `type`, or `agent`) whose `_meta["terminal-auth"]` names the program to
+/// run (`command`, its `args`, the variables `env` sets over the definition's): a terminal
+/// method that runs it. None for any other method.
+fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<HarnessAuthMethod> {
+    let map = method.as_object()?;
+    if map
+        .get("type")
+        .is_some_and(|kind| kind.as_str() != Some("agent"))
+    {
+        return None;
+    }
+    let program = map.get("_meta")?.get("terminal-auth")?;
+    let command = program.get("command")?.as_str()?.to_owned();
+    let args = (program
+        .get("args")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten())
+    .filter_map(Value::as_str)
+    .map(str::to_owned)
+    .collect();
+    let mut env: BTreeMap<String, String> = (entry.into_iter())
+        .flat_map(|entry| entry.checked.set_env.iter())
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    for (name, value) in program
+        .get("env")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(value) = value.as_str() {
+            env.insert(name.clone(), value.to_owned());
+        }
+    }
+    let id = map
+        .get("id")
+        .or_else(|| map.get("methodId"))?
+        .as_str()?
+        .to_owned();
+    Some(HarnessAuthMethod {
+        id,
+        name: map.get("name")?.as_str()?.to_owned(),
+        description: map
+            .get("description")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        kind: AuthMethodKind::Terminal,
+        terminal: Some(TerminalSignIn {
+            command,
+            args,
+            env: (env.into_iter())
+                .map(|(name, value)| TerminalVariable { name, value })
+                .collect(),
+        }),
+    })
 }
 
 /// `method` with the `type` ACP reads it by: one without a type is the agent kind, as ACP's
@@ -167,6 +231,40 @@ mod tests {
                 .all(|method| method.kind == AuthMethodKind::Agent)
         );
         assert_eq!(read[1].description.as_deref(), Some("A key"));
+    }
+
+    #[test]
+    fn a_method_whose_meta_names_a_terminal_program_is_the_terminal_kind() {
+        // Some harnesses list their own login program only under `_meta["terminal-auth"]`, with
+        // no `type`: asked to sign in by itself such a harness answers that it needs signing in.
+        // `acp1` hands it on as v2 wrote it: `type` agent, `methodId`, `_meta` kept.
+        let answer = json!({ "authMethods": [{
+            "type": "agent",
+            "methodId": "copilot-login",
+            "name": "Log in with Copilot CLI",
+            "description": "Run `copilot login` in the terminal",
+            "_meta": { "terminal-auth": {
+                "command": "/opt/copilot/copilot",
+                "args": ["login"],
+                "env": { "COPILOT_HOME": "/root/.copilot" },
+                "label": "Copilot Login",
+            }},
+        }]});
+        let read = methods(&answer, None);
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].id, "copilot-login");
+        assert_eq!(read[0].kind, AuthMethodKind::Terminal);
+        assert_eq!(
+            read[0].terminal,
+            Some(TerminalSignIn {
+                command: "/opt/copilot/copilot".to_owned(),
+                args: vec!["login".to_owned()],
+                env: vec![TerminalVariable {
+                    name: "COPILOT_HOME".to_owned(),
+                    value: "/root/.copilot".to_owned(),
+                }],
+            })
+        );
     }
 
     #[test]

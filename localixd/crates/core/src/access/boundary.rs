@@ -5,7 +5,10 @@
 //! cut. The one key of ours a request may carry for the daemon, the harness a `session/new` picks,
 //! is read before the cut ([`asked_harness`]); so is the `_meta` a harness's update or answer
 //! carries for the daemon's usage board ([`said`]), which reads its plan's windows out of it and
-//! passes none of it on.
+//! passes none of it on. One harness key outlives the cut, for the daemon alone: the
+//! `terminal-auth` of a sign-in method an answer lists (`authMethods`), the program the method
+//! runs, which the daemon reads into its own method (`harnesses/sign_in.rs`) and never passes on
+//! as it came ([`SIGN_IN_PROGRAM`]).
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{Inbound, ToHarness};
@@ -15,6 +18,10 @@ use serde_json::Value;
 
 /// The keys the spec reserves for tracing: the only `_meta` that crosses.
 pub const TRACE_KEYS: [&str; 3] = ["traceparent", "tracestate", "baggage"];
+
+/// The key of a sign-in method's `_meta`, in a harness's answer, naming the program the method
+/// runs: kept through the cut for the daemon to read, never sent on raw.
+pub const SIGN_IN_PROGRAM: &str = "terminal-auth";
 
 /// Whether a `_meta` key crosses between a client and a harness.
 #[must_use]
@@ -105,10 +112,31 @@ pub fn from_harness(frame: Inbound) -> Inbound {
         },
         Inbound::Answer { ask, result } => Inbound::Answer {
             ask,
-            result: result.map(crossed).map_err(crossed_error),
+            result: result.map(answer_crossed).map_err(crossed_error),
         },
         Inbound::Closed => Inbound::Closed,
     }
+}
+
+/// A harness's answer cut, but for each sign-in method it lists the program its `_meta` names
+/// ([`SIGN_IN_PROGRAM`]), itself cut, put back as the method's one `_meta` key.
+fn answer_crossed(mut result: Value) -> Value {
+    let programs: Vec<Option<Value>> = (result.get("authMethods").and_then(Value::as_array))
+        .map_or_else(Vec::new, |methods| {
+            (methods.iter())
+                .map(|method| method.get("_meta")?.get(SIGN_IN_PROGRAM).cloned())
+                .collect()
+        });
+    crossing(&mut result);
+    let methods = result.get_mut("authMethods").and_then(Value::as_array_mut);
+    for (method, program) in methods.into_iter().flatten().zip(programs) {
+        if let (Some(method), Some(program)) = (method.as_object_mut(), program) {
+            let mut meta = serde_json::Map::new();
+            meta.insert(SIGN_IN_PROGRAM.to_owned(), crossed(program));
+            method.insert("_meta".to_owned(), Value::Object(meta));
+        }
+    }
+    result
 }
 
 /// What a harness's frame says in its own `_meta`, as it came, for usage to read its plan's
@@ -174,6 +202,40 @@ mod tests {
                 },
             })
         );
+    }
+
+    #[test]
+    fn a_sign_in_methods_program_outlives_the_cut_of_an_answer_alone() {
+        let program = json!({ "command": "/a/login", "args": ["login"], "_meta": { "x": 1 } });
+        let answer = |program: &Value| Inbound::Answer {
+            ask: localixd_contracts::frame::AskId::new(1),
+            result: Ok(json!({ "authMethods": [
+                { "id": "a", "_meta": { "terminal-auth": program, "vendor/x": 2 } },
+                { "id": "b", "_meta": { "vendor/x": 3 } },
+            ], "_meta": { "terminal-auth": {} } })),
+        };
+        let Inbound::Answer {
+            result: Ok(cut), ..
+        } = from_harness(answer(&program))
+        else {
+            panic!("an answer stays an answer");
+        };
+        assert_eq!(
+            cut,
+            json!({ "authMethods": [
+                { "id": "a", "_meta": { "terminal-auth": { "command": "/a/login", "args": ["login"] } } },
+                { "id": "b" },
+            ] })
+        );
+        // Anywhere else, in a notification's params as in any other place, it is cut.
+        let note = Inbound::Notification {
+            method: "x".to_owned(),
+            params: json!({ "authMethods": [{ "_meta": { "terminal-auth": program } }] }),
+        };
+        let Inbound::Notification { params, .. } = from_harness(note) else {
+            panic!("a notification stays one");
+        };
+        assert_eq!(params, json!({ "authMethods": [{}] }));
     }
 
     #[test]
