@@ -4,7 +4,7 @@
  * open yet is asked for once and drawn as placeholders until it arrives; while its history
  * replays a quiet line says so.
  */
-import type { ItemId, SessionId, ViewState } from '@localix-code/contracts'
+import type { ItemId, SessionId, SessionView, ViewState } from '@localix-code/contracts'
 import { useEffect, useMemo, useRef } from 'react'
 
 import { subagentsOf } from '../lib/subagents.ts'
@@ -17,6 +17,7 @@ import { Dock } from '../dock/dock.tsx'
 import type { SessionScope } from './session-context.tsx'
 import { SessionScopeProvider } from './session-context.tsx'
 import { SubagentsProvider } from './subagents/subagents-context.tsx'
+import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
 
 function Opening({ title }: { readonly title: string }) {
@@ -48,6 +49,16 @@ function useOpenOnce(id: SessionId, open: boolean) {
   }, [host, id, open])
 }
 
+/** The session with the rows last seen live while its history is fetched again (`steady-items.ts`). */
+function useSteady(session: SessionView | undefined): SessionView | undefined {
+  const held = useRef<{ readonly id: SessionId; readonly items: SessionView['items'] } | null>(null)
+  if (!session) return session
+  if (held.current?.id !== session.id) held.current = null
+  if (session.open === 'live') held.current = { id: session.id, items: session.items }
+  const items = steadyItems(session.open, session.items, held.current?.items ?? null)
+  return items === session.items ? session : { ...session, items }
+}
+
 export function SessionScreen({
   state,
   id,
@@ -57,7 +68,7 @@ export function SessionScreen({
 }) {
   const host = useHost()
   const slot = useComposerSlot()
-  const session = state.open[id]
+  const session = useSteady(state.open[id])
   useOpenOnce(id, session !== undefined)
   const asked = useMemo(() => {
     const ids = new Set<ItemId>()
@@ -68,9 +79,18 @@ export function SessionScreen({
   const busy = session ? BUSY[session.turn.state] : false
   const showThoughts = state.settings.showThoughts
   // Built from the session's stable parts only, so a streaming reply does not redraw every row.
+  const agent = session?.harness?.id
   const scope = useMemo<SessionScope>(
-    () => ({ id, cwd, asked, busy, showThoughts, post: host.post }),
-    [id, cwd, asked, busy, showThoughts, host],
+    () => ({
+      id,
+      cwd,
+      asked,
+      busy,
+      showThoughts,
+      post: host.post,
+      ...(agent ? { harness: agent } : {}),
+    }),
+    [id, cwd, asked, busy, showThoughts, host, agent],
   )
   if (!session) {
     const row = state.sessions.find((entry) => entry.id === id)
@@ -88,6 +108,7 @@ export function SessionScreen({
             session={session}
             settings={state.settings}
             harnesses={state.connection.harnesses}
+            signedIn={state.agents.signedIn}
             limits={limitsFor(state, harness?.id ?? null)}
           />
         </SubagentsProvider>

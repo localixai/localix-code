@@ -42,7 +42,20 @@ const ADDED = {
       name: 'Other Agent',
       source: 'installed',
       state: 'ready',
-      authMethods: [{ id: 'browser', name: 'Sign in with a browser', kind: 'agent' }],
+      authMethods: [
+        { id: 'browser', name: 'Sign in with a browser', kind: 'agent' },
+        {
+          id: 'own-login',
+          name: 'In a terminal',
+          kind: 'terminal',
+          terminal: {
+            command: '/agents/other/bin/other',
+            args: ['auth', 'login'],
+            env: [{ name: 'OTHER_HOME', value: '/agents/other' }],
+          },
+        },
+        { id: 'no-program', name: 'Elsewhere', kind: 'terminal' },
+      ],
     },
   ],
   changed: ['other-agent'],
@@ -97,7 +110,9 @@ describe('the agents panel', () => {
     expect(driver.view.agents.catalog).toBe('failed')
     expect(driver.view.agents.catalogError).toBe('the registry could not be fetched')
   })
+})
 
+describe('the agents panel, adding', () => {
   test('an agent added: the new harnesses taken, its mark and notes kept, nothing busy', () => {
     const driver = catalogued()
     driver.intent({ type: 'agent.add', id: OTHER, force: false })
@@ -113,7 +128,30 @@ describe('the agents panel', () => {
     expect(driver.view.agents.notes).toEqual(['It drives a CLI you install and sign in to.'])
     const added = driver.view.connection.harnesses.find((harness) => harness.id === OTHER)
     expect(plain(added?.signIn)).toEqual([
-      { id: 'browser', name: 'Sign in with a browser', description: null, kind: 'agent' },
+      {
+        id: 'browser',
+        name: 'Sign in with a browser',
+        description: null,
+        kind: 'agent',
+        command: null,
+      },
+      {
+        id: 'own-login',
+        name: 'In a terminal',
+        description: null,
+        kind: 'terminal',
+        command: {
+          argv: ['/agents/other/bin/other', 'auth', 'login'],
+          env: [{ name: 'OTHER_HOME', value: '/agents/other' }],
+        },
+      },
+      {
+        id: 'no-program',
+        name: 'Elsewhere',
+        description: null,
+        kind: 'terminal',
+        command: null,
+      },
     ])
   })
 
@@ -233,18 +271,19 @@ describe('the accounts harnesses say they use', () => {
 
   test('the panel and the usage asked again ask every harness that runs for its account', () => {
     const driver = new Driver().ready()
-    driver.intent({ type: 'agents.catalog' })
     const asked = () =>
       driver
         .sent()
         .filter((message) => message.method === 'auth/status')
         .map((message) => JSON.stringify(message.params))
-    expect(asked()).toEqual([
+    const ready = asked().length
+    driver.intent({ type: 'agents.catalog' })
+    expect(asked().slice(ready)).toEqual([
       JSON.stringify({ _meta: { 'ai.localix/harness': { id: 'claude-acp' } } }),
       JSON.stringify({ _meta: { 'ai.localix/harness': { id: 'codex-acp' } } }),
     ])
     driver.intent({ type: 'usage.refresh' })
-    expect(asked()).toHaveLength(4)
+    expect(asked()).toHaveLength(ready + 4)
   })
 })
 

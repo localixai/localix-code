@@ -80,8 +80,6 @@ export function createClient(deps: ClientDeps): Client {
     feed,
     log,
     client: { name: 'localix-code-mobile', title: 'Localix Code', version: deps.version },
-    // The chat draws no form or link question yet: localixd asks it none.
-    capabilities: {},
   })
   const daemon = daemonPort({ feed, connect: deps.connect, open: (t) => link.open(t) })
   const request = (method: string, params: unknown) => link.request(method, params)

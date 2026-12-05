@@ -15,8 +15,11 @@ import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { AddMenu } from './add-menu.tsx'
 import type { FolderSlot } from './folder-button.tsx'
 import { FolderButton } from './folder-button.tsx'
+import { useState } from 'react'
+
 import { ModeChip } from './mode-chip.tsx'
 import { ModelChip } from './model/model-chip.tsx'
+import { SettingsChip } from './model/settings-chip.tsx'
 import type { ToolbarPlan } from './picker-face.ts'
 import { toolbarPlan } from './picker-face.ts'
 import { RowMeasure } from './row-measure.tsx'
@@ -60,6 +63,7 @@ const signatureOf = (plan: ToolbarPlan): string =>
   [
     plan.mode ? `mode|${plan.mode.name}` : '',
     plan.model ? `model|${plan.model.short}|${plan.model.effort ?? ''}|${plan.model.tab?.id}` : '',
+    plan.settings.length > 0 ? 'settings' : '',
     ...plan.tags.map((tag) => `tag|${tag.label}`),
   ].join('\n')
 
@@ -72,7 +76,8 @@ function Tags({
   forms: (n: number) => Form
   open: () => void
 }) {
-  const first = Number(plan.mode !== null) + Number(plan.model !== null)
+  const first =
+    Number(plan.mode !== null) + Number(plan.model !== null) + Number(plan.settings.length > 0)
   return plan.tags.map((tag, n) =>
     forms(first + n) === 'hidden' ? null : (
       <button
@@ -110,6 +115,7 @@ function useCompact(session: SessionView): (() => void) | null {
 const itemsOf = (plan: ToolbarPlan): RowItems => ({
   mode: plan.mode !== null,
   model: plan.model !== null,
+  settings: plan.settings.length > 0,
   tags: plan.tags.length,
 })
 
@@ -123,6 +129,7 @@ export function Toolbar(props: ToolbarProps) {
   const fit = useToolbarFit(signatureOf(plan), steps)
   const form = (index: number): Form => fit.forms[index] ?? 'full'
   const modelAt = Number(items.mode)
+  const [tuning, setTuning] = useState(false)
   return (
     <div className="lx-composer-foot">
       <AddMenu mention={props.mention} command={props.command} />
@@ -140,7 +147,6 @@ export function Toolbar(props: ToolbarProps) {
           <ModelChip
             session={session.id}
             face={plan.model}
-            settings={plan.settings}
             favourites={settings.favoriteModels}
             recents={settings.recentModels}
             form={form(modelAt)}
@@ -149,7 +155,16 @@ export function Toolbar(props: ToolbarProps) {
             restore={restore}
           />
         ) : null}
-        <Tags plan={plan} forms={form} open={() => model.setOpen(true)} />
+        {items.settings ? (
+          <SettingsChip
+            session={session.id}
+            settings={plan.settings}
+            open={tuning}
+            setOpen={setTuning}
+            restore={restore}
+          />
+        ) : null}
+        <Tags plan={plan} forms={form} open={() => setTuning(true)} />
       </div>
       <UsageRing usage={session.usage} compact={draft ? null : compact} />
       <SendButton {...send} />

@@ -13,6 +13,7 @@ import type { ContextReaders, HostIntents, Log } from '@localix-code/runtime'
 
 import { bytesOf, missedText, partsOf, pickFiles } from './attach.ts'
 import { tell } from './toast.tsx'
+import { feel } from './haptics.ts'
 import { mentionLevel } from './mentions.ts'
 import { logFailure, promptChain, resolveDraft } from '@localix-code/runtime'
 
@@ -102,7 +103,10 @@ export function phoneIntents(deps: PhoneIntentDeps, view: ViewId): HostIntents {
           if (missed.length > 0) said(missedText(missed))
         })
         .catch(logFailure(log, `attaching ${intent.name}`)),
-    prompt: (from, intent) => chain.prompt(from, intent),
+    prompt: (from, intent) => {
+      feel('send')
+      return chain.prompt(from, intent)
+    },
     'session.new': (from, intent) => chain.sessionNew(from, intent),
     'file.open': () => undefined,
     'file.reveal': () => undefined,

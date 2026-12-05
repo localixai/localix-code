@@ -182,4 +182,13 @@ export const TRANSCRIPT_STORIES: Readonly<Record<string, (now: number) => Story>
   'history-loading': (now) => story(now, session('s1', [], { history: 'loading' })),
   'history-more': (now) => story(now, session('s1', [], { history: 'more' })),
   'chat-new': (now) => story(now, session('s1', [], { history: 'complete' })),
+  // An agent not signed in: news of its state, offered over the composer before anything fails.
+  'sign-in-reply': (now) => {
+    const view = session('s1', [user('u1', 'Hi', now - 8_000)])
+    const base = story(now, view)
+    const id = view.harness?.id
+    if (!id) return base
+    const agents = { ...base.state.agents, signedIn: { [id]: 'unauthenticated' as const } }
+    return { ...base, state: { ...base.state, agents } }
+  },
 }

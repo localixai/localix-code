@@ -27,6 +27,7 @@ import { promptChain } from '@localix-code/runtime'
 import { logFailure } from '@localix-code/runtime'
 import type { ChatPages } from './webview/chat-pages.ts'
 import type { ViewHub } from './webview/view-hub.ts'
+import { runSignIn } from './sign-in-terminal.ts'
 
 export interface HostIntentDeps {
   readonly feed: (event: HostEvent) => void
@@ -159,6 +160,10 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
       void deps.pages.openPanel({ kind: 'session', session: intent.id }),
     'chat.pop': () => void deps.pages.openPanel({ kind: 'home' }),
     pick: deps.pick,
+    'agent.signin.run': (view, intent) =>
+      runSignIn(intent.id, intent.command, () =>
+        feed({ kind: 'intent', view, intent: { type: 'agents.catalog' } }),
+      ),
     'model.favorite': (_view, intent) => deps.favorite(intent.value, intent.on),
     // Removed from the contracts next; nothing uses it.
     daemon: (_view, intent) => actions[intent.action](),

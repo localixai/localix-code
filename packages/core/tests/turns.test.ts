@@ -283,18 +283,17 @@ describe('a failed reply', () => {
   })
 })
 
-// ACP's -32000 is "authentication required": an agent just added and not signed in yet. The
-// reason alone leaves the person to find the agents panel; the notice offers its sign-in, when
-// the agent has a way to sign in there (one that names none is signed in in its own terminal).
-const withSignIn = (methods: readonly object[]) => ({
+// ACP's -32000 is "authentication required": an agent just added and not signed in yet. That is
+// news of the agent, not a failure of the chat: it reads as signed out, and the composer offers
+// its sign-in from that state.
+const harnessList = {
   jsonrpc: '2.0',
   method: '_ai.localix/harnesses/changed',
   params: {
     changed: [],
-    harnesses: [{ id: 'claude-acp', name: 'Claude Code', state: 'ready', authMethods: methods }],
+    harnesses: [{ id: 'claude-acp', name: 'Claude Code', state: 'ready', authMethods: [] }],
   },
-})
-const BROWSER = { id: 'browser', name: 'Sign in with a browser', kind: 'agent' }
+}
 const authFailed = update({
   sessionUpdate: 'state_update',
   state: 'idle',
@@ -303,35 +302,33 @@ const authFailed = update({
 })
 
 describe('signing in', () => {
-  test('a turn that needs the agent signed in offers Sign In', () => {
+  test('a turn that needs the agent signed in marks it signed out and adds no error', () => {
     const driver = opened()
-    driver.line(withSignIn([BROWSER]))
+    driver.line(harnessList)
+    const before = driver.view.open[SID]?.items.length
     driver.line(state('running', 1000))
     driver.line(authFailed)
-    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+    expect(driver.view.open[SID]?.items.length).toBe(before)
+    const harness = driver.view.open[SID]?.harness?.id
+    expect(harness).toBeDefined()
+    expect(driver.view.agents.signedIn[harness ?? ('' as never)]).toBe('unauthenticated')
   })
 
-  test('a prompt refused for want of sign-in offers Sign In too', () => {
+  test('a prompt refused for want of sign-in is the same news', () => {
     const driver = opened()
-    driver.line(withSignIn([BROWSER]))
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
     driver.fail('session/prompt', -32000, 'Authentication required')
-    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', signIn: true })
+    const last = driver.view.open[SID]?.items.at(-1)
+    expect(last && 'level' in last).toBe(false)
+    const harness = driver.view.open[SID]?.harness?.id ?? ('' as never)
+    expect(driver.view.agents.signedIn[harness]).toBe('unauthenticated')
   })
 
-  test('no Sign In when the agent offers no way to sign in here', () => {
+  test('any other failure is a notice, and says nothing of the sign-in', () => {
     const driver = opened()
-    driver.line(withSignIn([]))
-    driver.line(state('running', 1000))
-    driver.line(authFailed)
-    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
-  })
-
-  test('any other failure offers no sign-in', () => {
-    const driver = opened()
-    driver.line(withSignIn([BROWSER]))
     driver.intent({ type: 'prompt', session: SID, key: KEY, parts: text('list the files') })
     driver.fail('session/prompt', -32603, 'The agent stopped')
-    expect(driver.view.open[SID]?.items.at(-1)).not.toHaveProperty('signIn')
+    expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'notice', level: 'error' })
+    expect(Object.values(driver.view.agents.signedIn)).not.toContain('unauthenticated')
   })
 })

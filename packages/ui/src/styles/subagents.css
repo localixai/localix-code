@@ -265,10 +265,12 @@
   text-align: left;
 }
 
-.lx-strip-head:enabled:hover,
-.lx-strip-main:enabled:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-strip-head:enabled:hover,
+  .lx-strip-main:enabled:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-strip-head:disabled,
@@ -384,10 +386,12 @@
   color: var(--lx-fg-soft);
 }
 
-.lx-strip-back:hover,
-.lx-strip-stop:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-strip-back:hover,
+  .lx-strip-stop:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-strip-fold {

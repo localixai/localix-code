@@ -23,8 +23,10 @@
   transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-file-link:hover {
-  background: var(--lx-veil-3);
+@media (hover: hover) {
+  .lx-file-link:hover {
+    background: var(--lx-veil-3);
+  }
 }
 
 .lx-file-link:focus-visible {
@@ -119,9 +121,11 @@
   cursor: pointer;
 }
 
-.lx-code-action:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-code-action:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-code-action:focus-visible {
@@ -246,8 +250,10 @@
   font-family: var(--lx-mono);
 }
 
-.lx-turn-file .lx-file-link:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-turn-file .lx-file-link:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-turn-file[data-op='delete'] .lx-file-link-name {

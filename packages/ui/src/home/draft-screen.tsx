@@ -35,6 +35,7 @@ import { NoFolder } from './no-folder.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
 import type { FirstPrompt } from './use-first-prompt.ts'
 import { useFirstPrompt } from './use-first-prompt.ts'
+import type { Alert } from '../dock/alert.ts'
 
 /** The draft's own id: it keeps the unsent text across a reload, and is never sent. */
 const DRAFT = sessionId('draft')
@@ -122,6 +123,19 @@ interface BodyProps {
   readonly first: FirstPrompt
 }
 
+/** A chat that did not start, said over the composer with its Retry; null when none failed. */
+function launchAlert(first: FirstPrompt): Alert | null {
+  if (first.error === null) return null
+  return {
+    tone: 'error',
+    icon: 'warn',
+    text: first.error,
+    aside: null,
+    action: { label: 'Retry', run: first.retry },
+    hide: null,
+  }
+}
+
 function Body(props: BodyProps) {
   if (props.state.connection.phase === 'starting') return <Starting />
   if (props.allowed && !canStartChat(props.state.connection.harnesses)) {
@@ -138,7 +152,7 @@ function Body(props: BodyProps) {
       </div>
     )
   }
-  if (props.first.waiting || props.first.error) return <LaunchState first={props.first} />
+  if (props.first.waiting) return <LaunchState />
   return (
     <div className="lx-draft-body">
       {props.allowed ? (
@@ -194,6 +208,8 @@ export function DraftScreen({ state }: { readonly state: ViewState }) {
             session={view}
             settings={state.settings}
             harnesses={state.connection.harnesses}
+            signedIn={state.agents.signedIn}
+            alert={launchAlert(first)}
             limits={limitsFor(state, harness?.id ?? null)}
             draft={{ loading: state.draft.loading }}
             folder={folderSlot}

@@ -5,6 +5,7 @@
  */
 import type { NoticeLevel, PromptPart, SessionId } from '@localix-code/contracts'
 
+import { wantsSignIn } from './sign-in.ts'
 import type { CallError } from './link.ts'
 import type { Tx } from './tx.ts'
 import { effect, log, makeId, put } from './tx.ts'
@@ -29,21 +30,6 @@ export function describe(error: CallError): string {
   return extra.length > 0 ? `${head} (${extra.join(', ')})` : head
 }
 
-/** ACP's "authentication required": the agent must be signed in first. */
-const AUTH_REQUIRED = -32000
-
-/**
- * `signIn` when the failure is the agent's want of a sign-in and the session's agent has a way
- * to sign in from the agents panel; one that names none signs in in its own terminal, so the
- * notice's reason is all there is to say.
- */
-function signInOf(tx: Tx, session: SessionId, code: number | null) {
-  if (code !== AUTH_REQUIRED) return {}
-  const harness = tx.state.view.open[session]?.harness?.id
-  const entry = tx.state.view.connection.harnesses.find((known) => known.id === harness)
-  return entry && entry.signIn.length > 0 ? { signIn: true as const } : {}
-}
-
 export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: string): void {
   if (!tx.state.view.open[session]) return
   put(tx, session, {
@@ -56,9 +42,13 @@ export function notice(tx: Tx, session: SessionId, level: NoticeLevel, text: str
   })
 }
 
-/** An error notice for a failure with an ACP code: Sign In offered when the code asks for one. */
+/**
+ * An error notice for a failure with an ACP code; none when the agent only wants a sign-in, which
+ * is the news that it is signed out (`sign-in.ts`) and offered as such over the composer.
+ */
 export function errorNotice(tx: Tx, session: SessionId, text: string, code: number | null): void {
-  if (!tx.state.view.open[session]) return
+  const view = tx.state.view.open[session]
+  if (!view || wantsSignIn(tx, view.harness?.id ?? null, code)) return
   put(tx, session, {
     kind: 'notice',
     id: makeId(tx, 'notice'),
@@ -66,7 +56,6 @@ export function errorNotice(tx: Tx, session: SessionId, text: string, code: numb
     text,
     subagent: null,
     retry: null,
-    ...signInOf(tx, session, code),
   })
 }
 
@@ -107,6 +96,8 @@ export function failedPrompt(
   const gone = error.code === CANNOT_REOPEN
   const text = gone ? REOPEN_TEXT : `The prompt was not sent: ${describe(error)}`
   log(tx, 'warn', `The prompt was not sent: ${describe(error)} [${error.code}]`)
+  const harness = tx.state.view.open[session]?.harness?.id ?? null
+  if (wantsSignIn(tx, harness, error.code)) return
   if (!tx.state.view.open[session])
     return effect(tx, { kind: 'notify', level: 'error', text, session })
   const id = makeId(tx, 'notice')
@@ -118,6 +109,5 @@ export function failedPrompt(
     text,
     subagent: null,
     retry,
-    ...signInOf(tx, session, error.code),
   })
 }

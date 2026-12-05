@@ -95,6 +95,9 @@
 
   /* Status tones: glyphs and words, never a fill. */
   --lx-error: #f2706a;
+  /* What reads on the error colour (a dialog's red act), and the veil under a dialog. */
+  --lx-on-error: #fff;
+  --lx-scrim: rgb(0 0 0 / 0.42);
   --lx-warning: #e2b450;
   --lx-ok: #72c48b;
 

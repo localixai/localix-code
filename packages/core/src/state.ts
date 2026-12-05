@@ -158,7 +158,10 @@ interface Held {
 
 /** A question the daemon put to this client, by the id it gave the ask. */
 export interface AskRef {
-  readonly session: SessionId
+  /** The chat it is asked in; null for a question of a sign-in (`signIn`). */
+  readonly session: SessionId | null
+  /** The agent whose sign-in asks it; null for a chat's question. */
+  readonly signIn: HarnessId | null
   /** The daemon's request's id, which `reply` and `refuse` answer. */
   readonly ask: RpcId
   readonly kind: AskKind

@@ -49,7 +49,9 @@ const HARNESSES: readonly HarnessView[] = [
     icon: ICON_A,
     source: 'installed',
     removable: true,
-    signIn: [{ id: 'claude-login', name: 'Sign in', description: null, kind: 'agent' }],
+    signIn: [
+      { id: 'claude-login', name: 'Sign in', description: null, kind: 'agent', command: null },
+    ],
   },
   {
     id: must(harnessId('codex')),

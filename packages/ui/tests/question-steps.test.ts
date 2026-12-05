@@ -18,6 +18,7 @@ function field(name: string, type: FormField['type'], fields: Partial<FormField>
     description: null,
     type,
     required: false,
+    secret: false,
     choices,
     initial: null,
     ...fields,

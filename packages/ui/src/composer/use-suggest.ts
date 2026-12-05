@@ -27,7 +27,13 @@ export type Suggestions =
       /** The breadcrumb's path, below the top. */
       readonly crumbs: readonly Crumb[]
     }
-  | { readonly kind: 'command'; readonly trigger: Trigger; readonly items: readonly CommandView[] }
+  | {
+      readonly kind: 'command'
+      readonly trigger: Trigger
+      readonly items: readonly CommandView[]
+      /** Whether the agent has said any commands yet: none known reads "No commands yet". */
+      readonly known: boolean
+    }
 
 export interface Suggest {
   readonly open: Suggestions | null
@@ -71,10 +77,14 @@ const BUILD: Builders = {
     levels,
     crumbs: shownCrumbs(levels, mentions.crumbs),
   }),
-  command: (trigger, commands) =>
-    commands.length === 0
-      ? null
-      : { kind: 'command', trigger, items: filterCommands(commands, trigger.query) },
+  // An agent that has not said its commands yet still answers "/": the list opens and says so,
+  // rather than nothing happening (its commands come once it answers, or with its first chat).
+  command: (trigger, commands) => ({
+    kind: 'command',
+    trigger,
+    items: filterCommands(commands, trigger.query),
+    known: commands.length > 0,
+  }),
 }
 
 const ASKS: { readonly [K in TriggerKind]: boolean } = { mention: true, command: false }

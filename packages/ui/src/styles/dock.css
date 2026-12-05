@@ -261,8 +261,10 @@
   text-align: left;
 }
 
-button.lx-ask-file:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  button.lx-ask-file:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-ask-file-name {
@@ -448,9 +450,11 @@ button.lx-ask-file:hover {
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-suggestion:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-suggestion:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,

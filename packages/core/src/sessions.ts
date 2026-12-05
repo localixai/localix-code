@@ -28,11 +28,11 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
   const launch = intent.prompt
   if (cwd === null) {
     const text = 'Open a folder first: a session runs in a folder.'
-    if (launch) return launchFailed(tx, view, launch, text)
+    if (launch) return launchFailed(tx, { view, launch }, text)
     return effect(tx, { kind: 'notify', level: 'warning', text, session: null })
   }
   if (launch && !tx.state.conn.greeted) {
-    return launchFailed(tx, view, launch, 'localixd is not running yet; try again in a moment.')
+    return launchFailed(tx, { view, launch }, 'localixd is not running yet; try again in a moment.')
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
   const configOptions = initialOptions(tx)
@@ -50,7 +50,7 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
   const answer = obj(result)
   const id = sessionOf(answer)
   if (!id) {
-    launchFailed(tx, view, launch, 'localixd answered without a session.')
+    launchFailed(tx, { view, launch }, 'localixd answered without a session.')
     return refused(tx, 'The session was not started', null, malformed('session/new'))
   }
   const row = tx.state.view.sessions.find((entry) => entry.id === id)
@@ -76,7 +76,7 @@ export function onCreated(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, result: un
 
 /** `session/new` was refused: a launch hears why, a plain one is told as before. */
 export function onCreateFailed(tx: Tx, tag: Extract<Tag, { kind: 'new' }>, error: CallError): void {
-  if (tag.launch) return launchFailed(tx, tag.view, tag.launch, describe(error))
+  if (tag.launch) return launchFailed(tx, tag, describe(error), error.code)
   onSessionCallFailed(tx, 'new', null, error)
 }
 

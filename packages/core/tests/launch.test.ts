@@ -44,7 +44,7 @@ describe('a chat started by its first prompt', () => {
       prompt: [{ type: 'text', text: 'fix the build' }],
     })
     expect(driver.view.open[SID]?.items.at(-1)).toMatchObject({ kind: 'user', echo: 'sent' })
-    expect(launches(driver)).toEqual([{ type: 'launch', key: KEY, error: null }])
+    expect(launches(driver)).toEqual([{ type: 'launch', key: KEY, error: null, signIn: false }])
   })
 
   test('a refused session/new tells the page why and sends no prompt', () => {
@@ -53,8 +53,20 @@ describe('a chat started by its first prompt', () => {
     driver.fail('session/new', -32602, 'Invalid params', { reason: 'no such harness' })
     expect(driver.count('session/prompt')).toBe(0)
     expect(launches(driver)).toEqual([
-      { type: 'launch', key: KEY, error: 'Refused: Invalid params (no such harness)' },
+      {
+        type: 'launch',
+        key: KEY,
+        error: 'Refused: Invalid params (no such harness)',
+        signIn: false,
+      },
     ])
+  })
+
+  test('a session/new refused for want of a sign-in says so with the reason', () => {
+    const driver = new Driver().ready()
+    launching(driver)
+    driver.fail('session/new', -32000, 'Authentication required')
+    expect(launches(driver)).toMatchObject([{ key: KEY, signIn: true }])
   })
 
   test('the daemon down, or ending before it answers, fails the launch', () => {

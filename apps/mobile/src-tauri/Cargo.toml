@@ -22,6 +22,25 @@ tauri-build = { version = "=2.8.0", features = [] }
 [dependencies]
 tauri = { version = "=2.13.0", features = [] }
 tauri-plugin-opener = "=2.7.3"
+tauri-plugin-haptics = "=2.4.2"
+# The phone's own server (`src/local`): its records and events as JSON, the downloads checked by
+# SHA-256 and unpacked from tar.gz in Rust (no shell on Android to do it).
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+flate2 = "=1.1.11"
+tar = { version = "=0.4.46", default-features = false }
+# The app's updates (`src/update`): the release's manifest is signed as localixd's releases are
+# (an OpenSSH Ed25519 signature), checked here in Rust.
+ed25519-dalek = { version = "=2.1.1", default-features = false, features = ["std"] }
+base64 = "=0.22.1"
+
+# What only the phone runs: HTTPS downloads (rustls with its bundled roots, so no system store is
+# needed), the process group stopped as one, and the opener's folder watched by inotify.
+[target.'cfg(target_os = "android")'.dependencies]
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+rustix = { version = "=1.1.6", features = ["process"] }
+inotify = { version = "=0.11.5", default-features = false }
 
 [workspace]
 

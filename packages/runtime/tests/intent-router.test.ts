@@ -58,6 +58,11 @@ describe('intent router', () => {
       { type: 'code.insert', text: 'x' },
       { type: 'code.file', text: 'x', language: 'ts' },
       { type: 'code.terminal', text: 'ls' },
+      {
+        type: 'agent.signin.run' as const,
+        id: 'claude-acp' as never,
+        command: { argv: ['claude', 'auth', 'login'], env: [] },
+      },
       { type: 'copy', text: 'x' },
       ...(s === null ? [] : [{ type: 'session.pop' as const, id: s }]),
       { type: 'chat.pop' as const },

@@ -1,7 +1,7 @@
 /**
- * The agents panel, as a person uses it: opening it asks for the registry's list, an agent of the
- * list is added by its button, one added from the registry is removed by its, a harness that signs
- * in is signed in by its way, and what is being done or went wrong is said in the panel.
+ * The agents panel, as a person uses it: opening it asks for the registry's list, an agent is added
+ * by its button and removed by its (asked first), a harness signs in by its way, and what is done
+ * or went wrong is said. One on the machine is not offered again; one being added shows progress.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -12,9 +12,12 @@ import type { AgentsView, HarnessView, Intent, ViewState } from '@localix-code/c
 import { harnessId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
+import { confirm } from './support/dialog.ts'
 import { AgentsPanel } from '../src/home/agents-panel.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import type { Slots } from '../src/slots.tsx'
+import { SlotsProvider } from '../src/slots.tsx'
 
 const page = new Window()
 
@@ -58,7 +61,15 @@ const installed: HarnessView = {
   icon: null,
   source: 'installed',
   removable: true,
-  signIn: [{ id: 'browser', name: 'Sign in with a browser', description: null, kind: 'agent' }],
+  signIn: [
+    {
+      id: 'browser',
+      name: 'Sign in with a browser',
+      description: null,
+      kind: 'agent',
+      command: null,
+    },
+  ],
 }
 
 const found: HarnessView = {
@@ -105,14 +116,16 @@ function stateWith(agents: Partial<AgentsView>): ViewState {
   }
 }
 
-async function drawn(state: ViewState, posted: Intent[]) {
+async function drawn(state: ViewState, posted: Intent[], slots: Slots = {}) {
   const element = page.document.createElement('div')
   page.document.body.appendChild(element)
   const root = createRoot(element as unknown as Element)
   await act(async () => {
     root.render(
       <HostProvider value={recording(posted)}>
-        <AgentsPanel state={state} />
+        <SlotsProvider value={slots}>
+          <AgentsPanel state={state} />
+        </SlotsProvider>
       </HostProvider>,
     )
   })
@@ -145,11 +158,39 @@ test('an agent of the registry is added, one added from it removed', async () =>
   const { element, root } = await drawn(stateWith({}), posted)
   await act(async () => press(element as Found, 'Add Other Agent'))
   await act(async () => press(element as Found, 'Remove Example Agent'))
+  await act(async () => confirm('Remove'))
   expect(posted).toContainEqual({ type: 'agent.add', id: id('other-agent'), force: false })
   expect(posted).toContainEqual({ type: 'agent.remove', id: id('example-agent') })
   // One found on PATH is not ours to remove.
   expect(element.textContent).not.toContain('Remove Found Agent')
   await act(async () => root.unmount())
+})
+
+test('an agent with no way of its own signs in by the host, when the host can', async () => {
+  const posted: Intent[] = []
+  const asked: string[] = []
+  const out = stateWith({ signedIn: { [id('found-agent')]: 'unauthenticated' } })
+  const without = await drawn(out, posted)
+  expect(() => press(without.element as Found, 'Sign in to Found Agent')).toThrow()
+  await act(async () => without.root.unmount())
+
+  const host = await drawn(out, posted, {
+    signIn: (harness) => (harness === id('found-agent') ? () => void asked.push(harness) : null),
+  })
+  await act(async () => press(host.element as Found, 'Sign in to Found Agent'))
+  expect(asked).toEqual(['found-agent'])
+  await act(async () => host.root.unmount())
+
+  // An agent with ways of its own signs in by the host's one sheet too, its ways shown there.
+  const both = await drawn(
+    stateWith({ signedIn: { [id('example-agent')]: 'unauthenticated' } }),
+    posted,
+    { signIn: (harness) => () => void asked.push(harness) },
+  )
+  await act(async () => press(both.element as Found, 'Sign in to Example Agent'))
+  expect(asked).toEqual(['found-agent', 'example-agent'])
+  expect(posted.some((intent) => intent.type === 'agent.signin')).toBe(false)
+  await act(async () => both.root.unmount())
 })
 
 test('a harness signs in by its way', async () => {
@@ -163,6 +204,33 @@ test('a harness signs in by its way', async () => {
     type: 'agent.signin',
     id: id('example-agent'),
     method: 'browser',
+  })
+  await act(async () => root.unmount())
+})
+
+test('what an agent asks while it signs in is shown under it and answered with no chat', async () => {
+  const posted: Intent[] = []
+  const ask = {
+    kind: 'link' as const,
+    id: 'k1' as never,
+    message: 'Sign in to OpenRouter',
+    url: 'https://openrouter.ai/auth?code=1',
+  }
+  const { element, root } = await drawn(
+    stateWith({ asking: { id: id('example-agent'), ask } }),
+    posted,
+  )
+  expect(element.textContent).toContain('Sign in to OpenRouter')
+  expect(element.textContent).toContain('https://openrouter.ai/auth?code=1')
+  const link = (
+    element as unknown as { querySelector: (s: string) => HTMLAnchorElement | null }
+  ).querySelector('a[data-lx-asked]')
+  await act(async () => link?.click())
+  expect(posted).toContainEqual({
+    type: 'answer',
+    session: null,
+    ask: ask.id,
+    answer: { kind: 'accept' },
   })
   await act(async () => root.unmount())
 })
@@ -181,14 +249,93 @@ test('what is being done and what failed is said', async () => {
   await act(async () => failed.root.unmount())
 })
 
-test('an agent is added by its command from a form between the two lists', async () => {
+test('an agent of the registry already on the machine, by its id or its name, is not offered', async () => {
+  const posted: Intent[] = []
+  const state = stateWith({})
+  const [first] = state.agents.available
+  if (!first) throw new Error('no registry agent')
+  const named = {
+    ...first,
+    id: id('found-agent-acp'),
+    name: 'Found Agent',
+    added: false,
+  }
+  const { element, root } = await drawn(
+    { ...state, agents: { ...state.agents, available: [...state.agents.available, named] } },
+    posted,
+  )
+  expect(() => press(element as Found, 'Add Found Agent')).toThrow()
+  expect(() => press(element as Found, 'Add Other Agent')).not.toThrow()
+  await act(async () => root.unmount())
+})
+
+test('an agent being added is on the machine at once, with its progress, and no longer offered', async () => {
+  const posted: Intent[] = []
+  const { element, root } = await drawn(
+    stateWith({ busy: { id: id('other-agent'), action: 'add' } }),
+    posted,
+  )
+  const machine = (element as unknown as Element).querySelector('.lx-agents-list')
+  expect(machine?.textContent).toContain('Other Agent')
+  expect(machine?.querySelector('[role="progressbar"]')).not.toBeNull()
+  expect(() => press(element as Found, 'Add Other Agent')).toThrow()
+  await act(async () => root.unmount())
+})
+
+/** One of the daemon's install steps for the agent being added. */
+function step(state: 'done' | 'running') {
+  return {
+    kind: 'install',
+    harness: id('other-agent'),
+    name: 'Other Agent',
+    version: '1.2.0',
+    state,
+    error: null,
+  }
+}
+
+function bar(element: unknown) {
+  return (element as Element).querySelector('[role="progressbar"]')
+}
+
+test('the install bar fills by the steps done, and moves before the first', async () => {
+  const posted: Intent[] = []
+  const half = await drawn(
+    stateWith({
+      busy: { id: id('other-agent'), action: 'add' },
+      preparing: [{ ...step('done'), kind: 'runtime' }, step('running')],
+    }),
+    posted,
+  )
+  expect(bar(half.element)?.getAttribute('aria-valuenow')).toBe('50')
+  expect(half.element.textContent).toContain('Installing Other Agent 1.2.0')
+  await act(async () => half.root.unmount())
+
+  const before = await drawn(stateWith({ busy: { id: id('other-agent'), action: 'add' } }), posted)
+  expect(bar(before.element)?.getAttribute('aria-valuenow')).toBeNull()
+  await act(async () => before.root.unmount())
+})
+
+test('adding an agent by its command is folded at the end, after the registry', async () => {
   const posted: Intent[] = []
   const { element, root } = await drawn(stateWith({}), posted)
   const text = element.textContent ?? ''
-  expect(text.indexOf('Add by command')).toBeGreaterThan(text.indexOf('On this machine'))
-  expect(text.indexOf('Add by command')).toBeLessThan(text.indexOf('Add from the ACP registry'))
+  expect(text.indexOf('Add by command')).toBeGreaterThan(text.indexOf('Add from the ACP registry'))
+  // Folded until asked for.
+  expect(element.querySelector('[aria-label="Add this agent"]')).toBeNull()
+  await act(async () => press(element as Found, 'Add by command'))
   // Nothing typed: Add waits.
   await act(async () => press(element as Found, 'Add this agent'))
   expect(posted.filter((intent) => intent.type === 'agent.define')).toEqual([])
+  await act(async () => root.unmount())
+})
+
+test("the host's own way of adding agents stands after those on the machine, before the registry", async () => {
+  const { element, root } = await drawn(stateWith({}), [], {
+    agentsOffer: <section>Add to this phone</section>,
+  })
+  const text = element.textContent ?? ''
+  expect(text.indexOf('Add to this phone')).toBeGreaterThan(text.indexOf('On this machine'))
+  expect(text.indexOf('Add to this phone')).toBeLessThan(text.indexOf('Add from the ACP registry'))
   await act(async () => root.unmount())
 })

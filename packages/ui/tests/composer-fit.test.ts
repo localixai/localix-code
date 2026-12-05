@@ -11,7 +11,7 @@ const picker = { full: 100, compact: 60, icon: 24, hidden: 0 }
 const tag = { full: 40, compact: 40, icon: 40, hidden: 0 }
 /** Mode, model and two tags: 100 + 100 + 40 + 40 and three gaps of 2 = 286 at full. */
 const row = [picker, picker, tag, tag]
-const steps = foldSteps({ mode: true, model: true, tags: 2 })
+const steps = foldSteps({ mode: true, model: true, settings: false, tags: 2 })
 const fit = (room: number) => fitRow(row, steps, room, 2)
 
 test('the fold order: tags right to left, the model drops its effort, the mode to its glyph', () => {
@@ -21,12 +21,23 @@ test('the fold order: tags right to left, the model drops its effort, the mode t
     { index: 1, form: 'compact' },
     { index: 0, form: 'icon' },
   ])
-  expect(foldSteps({ mode: false, model: true, tags: 1 })).toEqual([
+  expect(foldSteps({ mode: false, model: true, settings: false, tags: 1 })).toEqual([
     { index: 1, form: 'hidden' },
     { index: 0, form: 'compact' },
   ])
-  expect(foldSteps({ mode: true, model: false, tags: 0 })).toEqual([{ index: 0, form: 'icon' }])
-  expect(foldSteps({ mode: false, model: false, tags: 0 })).toEqual([])
+  expect(foldSteps({ mode: true, model: false, settings: false, tags: 0 })).toEqual([
+    { index: 0, form: 'icon' },
+  ])
+  expect(foldSteps({ mode: false, model: false, settings: false, tags: 0 })).toEqual([])
+})
+
+test('the settings chip follows the model and never folds; the tags after it fold first', () => {
+  expect(foldSteps({ mode: true, model: true, settings: true, tags: 2 })).toEqual([
+    { index: 4, form: 'hidden' },
+    { index: 3, form: 'hidden' },
+    { index: 1, form: 'compact' },
+    { index: 0, form: 'icon' },
+  ])
 })
 
 test('the row folds only as far as it must; hidden items take no gap', () => {

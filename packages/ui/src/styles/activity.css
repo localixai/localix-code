@@ -31,9 +31,11 @@
   max-width: none;
 }
 
-button.lx-activity-line:hover {
-  background: var(--lx-veil-1);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  button.lx-activity-line:hover {
+    background: var(--lx-veil-1);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-activity-facts {

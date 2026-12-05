@@ -58,7 +58,15 @@ const installed: HarnessView = {
   icon: null,
   source: 'installed',
   removable: true,
-  signIn: [{ id: 'browser', name: 'Sign in with a browser', description: null, kind: 'agent' }],
+  signIn: [
+    {
+      id: 'browser',
+      name: 'Sign in with a browser',
+      description: null,
+      kind: 'agent',
+      command: null,
+    },
+  ],
 }
 
 const found: HarnessView = {

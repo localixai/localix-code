@@ -18,7 +18,8 @@ function TextField({ field, value, id, set }: FieldProps) {
     <input
       id={id}
       className="lx-input"
-      type="text"
+      type={field.secret ? 'password' : 'text'}
+      autoComplete={field.secret ? 'off' : undefined}
       required={field.required}
       value={typeof value === 'string' ? value : ''}
       onChange={(event) => set(event.target.value)}

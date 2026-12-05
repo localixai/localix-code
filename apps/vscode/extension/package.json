@@ -30,7 +30,7 @@
     "package": "bun run --cwd ../../.. build && vsce package --no-dependencies"
   },
   "devDependencies": {
-    "@localix-ai/localixd-sdk": "0.5.0",
+    "@localix-ai/localixd-sdk": "0.6.0",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/runtime": "workspace:*",

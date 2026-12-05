@@ -4,9 +4,9 @@
  * name is cut, never the mark). A press, a tag, or Cmd/Ctrl+. in the field opens the picker above
  * it (`model-panel.tsx`); a right press opens the recent models instead (`recent-menu.tsx`).
  */
-import type { OptionView, SessionId } from '@localix-code/contracts'
+import type { SessionId } from '@localix-code/contracts'
 import type { FC } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { RefObject } from 'react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
@@ -19,7 +19,7 @@ import { ModelPanel } from './model-panel.tsx'
 import { panelPlace } from './panel-place.ts'
 import { RecentMenu } from './recent-menu.tsx'
 import { touchFirst } from '../../lib/caret.ts'
-import { useSlots } from '../../slots.tsx'
+import { PickerFrame } from './picker-frame.tsx'
 
 const Body: FC<{ readonly face: ModelFace; readonly effort: boolean }> = ({ face, effort }) => (
   <>
@@ -41,7 +41,6 @@ const MODEL_KEYS = 'Meta+. Control+.'
 export interface ModelChipProps {
   readonly session: SessionId
   readonly face: ModelFace
-  readonly settings: readonly OptionView[]
   readonly favourites: readonly string[]
   readonly recents: readonly string[]
   readonly form: Form
@@ -71,37 +70,8 @@ function usePlace(root: RefObject<HTMLDivElement | null>, open: boolean): PanelP
   return place
 }
 
-/**
- * Where the picker is drawn: in the host's own frame when it gives one (`Slots.panel`, the
- * phone's sheet from the bottom with its swipes), else in a popover over the chip.
- */
-function PickerFrame(props: {
-  readonly open: boolean
-  readonly place: PanelPlace | null
-  readonly close: () => void
-  readonly anchor: RefObject<HTMLDivElement | null>
-  readonly children: ReactNode
-}) {
-  const frame = useSlots().panel
-  if (frame)
-    return frame({ open: props.open, title: 'Model', close: props.close, body: props.children })
-  return (
-    <Popover
-      open={props.open && props.place !== null}
-      close={props.close}
-      anchor={props.anchor}
-      side="top"
-      className="lx-model-pop"
-      place={props.place}
-      escape={false}
-    >
-      {props.children}
-    </Popover>
-  )
-}
-
 export function ModelChip(props: ModelChipProps) {
-  const { session, face, settings, favourites, recents, form, open, setOpen, restore } = props
+  const { session, face, favourites, recents, form, open, setOpen, restore } = props
   const root = useRef<HTMLDivElement>(null)
   const [recent, setRecent] = useState(false)
   const close = useCallback(() => {
@@ -131,14 +101,15 @@ export function ModelChip(props: ModelChipProps) {
       >
         <ModelFormView face={face} form={form} />
       </button>
-      <PickerFrame open={open} place={place} close={close} anchor={root}>
-        <ModelPanel
-          session={session}
-          face={face}
-          settings={settings}
-          favourites={favourites}
-          close={close}
-        />
+      <PickerFrame
+        open={open}
+        place={place}
+        close={close}
+        anchor={root}
+        title="Model"
+        className="lx-model-pop"
+      >
+        <ModelPanel session={session} face={face} favourites={favourites} close={close} />
       </PickerFrame>
       <Popover open={recent} close={closeRecent} anchor={root} side="top" className="lx-recent-pop">
         <RecentMenu session={session} face={face} recents={recents} close={closeRecent} />

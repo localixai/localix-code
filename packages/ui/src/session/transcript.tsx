@@ -15,6 +15,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 
 import { Icon } from '../icons/icon.tsx'
+import { liveError } from '../lib/live-error.ts'
 import { lastAnswer, toRows } from '../lib/rows.ts'
 import { RUNNING } from '../lib/session-facts.ts'
 import { mainItems, ownItems } from '../lib/subagents.ts'
@@ -23,7 +24,6 @@ import { turnChanges } from '../lib/turn-changes.ts'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { MOTION } from '../motion/transitions.ts'
 import { ActivityProvider, useActivityHost } from './activity/activity-context.tsx'
-import { RetryFailed } from './retry-failed.tsx'
 import { RowView } from './row-view.tsx'
 import { SubagentLayer } from './subagents/subagent-layer.tsx'
 import { useSubagents } from './subagents/subagents-context.tsx'
@@ -153,6 +153,8 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
   const follow = useFollow(scroller, content, session.id, session.items[0]?.id)
   const running = RUNNING[session.turn.state]
   const changes = useMemo(() => summariesByPlace(items, running), [items, running])
+  // The live failure is said over the composer, with what can be done about it.
+  const failure = liveError(items, !running && session.asks.length === 0)
   const face = emptyFace(rows.length, session.history, session.open, running)
   const activity = useActivityHost()
   return (
@@ -165,15 +167,12 @@ export function Transcript(props: { readonly session: SessionView; readonly icon
             {rows.map((row) => (
               <Fragment key={row.id}>
                 {placed(changes.get(row.id))}
-                <RowView row={row} fresh={!settled.has(row.id)} last={row.id === answer} />
+                {row.id === failure?.id ? null : (
+                  <RowView row={row} fresh={!settled.has(row.id)} last={row.id === answer} />
+                )}
               </Fragment>
             ))}
             {placed(changes.get(END))}
-            <RetryFailed
-              session={session.id}
-              items={items}
-              idle={!running && session.asks.length === 0}
-            />
             <TurnLine turn={session.turn} asking={session.asks.length > 0} />
             <TurnFooter
               state={session.turn.state}

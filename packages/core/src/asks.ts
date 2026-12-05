@@ -3,7 +3,9 @@
  * or a link (`elicitation/create`). Each waits in its session (the turn reads `waiting`) until
  * the person answers, the daemon withdraws it (`$/cancel_request`: someone else answered first)
  * or a link's flow completes (`elicitation/complete`). When no page shows its session, the person
- * is told outside the chat.
+ * is told outside the chat. A form or a link tied to an agent's sign-in rather than a session (its
+ * `requestId` is this client's `auth/login`, as ACP scopes a question asked before any session)
+ * waits with that agent (`AgentsView.asking`) until answered, completed or the login ends.
  */
 import type {
   CreateElicitationResponse,
@@ -13,12 +15,14 @@ import type {
 } from '@localix-ai/localixd-sdk'
 import { isKnownCreateElicitationRequest } from '@localix-ai/localixd-sdk'
 import type {
+  AgentAction,
   Answer,
   Ask,
   AskId,
   AskKind,
   Choice,
   CoreIntent,
+  HarnessId,
   SessionId,
   TurnState,
 } from '@localix-code/contracts'
@@ -31,7 +35,7 @@ import { without } from './state.ts'
 import { UNDER_WAY } from './fold-turn.ts'
 import { mergeTool } from './tools.ts'
 import type { Tx } from './tx.ts'
-import { effect, log, meta, own, refuse, reply } from './tx.ts'
+import { effect, emit, log, meta, own, refuse, reply } from './tx.ts'
 import { child, knownTag, list, obj, sessionOf, str, within } from './wire.ts'
 
 function shown(tx: Tx, session: SessionId): boolean {
@@ -58,7 +62,17 @@ function setAsks(tx: Tx, session: SessionId, asks: readonly Ask[]): void {
   meta(tx, session, { asks, turn: next })
 }
 
+/** The agent's sign-in question, shown with it, or none. */
+function setAsking(tx: Tx, asking: { readonly id: HarnessId; readonly ask: Ask } | null): void {
+  emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking } })
+}
+
 function add(tx: Tx, ref: AskRef, ask: Ask, text: string): void {
+  if (ref.session === null) {
+    if (ref.signIn === null) return
+    tx.state = { ...tx.state, asks: { ...tx.state.asks, [ask.id]: ref } }
+    return setAsking(tx, { id: ref.signIn, ask })
+  }
   const view = tx.state.view.open[ref.session]
   if (!view) return
   tx.state = { ...tx.state, asks: { ...tx.state.asks, [ask.id]: ref } }
@@ -72,6 +86,10 @@ function remove(tx: Tx, id: AskId): AskRef | null {
   const ref = tx.state.asks[id]
   if (!ref) return null
   tx.state = { ...tx.state, asks: without(tx.state.asks, id) }
+  if (ref.session === null) {
+    if (tx.state.view.agents.asking?.ask.id === id) setAsking(tx, null)
+    return ref
+  }
   const view = tx.state.view.open[ref.session]
   if (view)
     setAsks(
@@ -107,7 +125,7 @@ export function onPermission(tx: Tx, rpc: RpcId, params: unknown): void {
     return [{ id, name: str(option, 'name') ?? id, choice }]
   })
   const id = idOf(rpc)
-  const ref: AskRef = { session, ask: rpc, kind: 'permission', elicitation: null }
+  const ref: AskRef = { session, signIn: null, ask: rpc, kind: 'permission', elicitation: null }
   add(tx, ref, { kind: 'permission', id, title, tool, options }, `The agent asks: ${title}`)
 }
 
@@ -125,18 +143,47 @@ const MODES: { readonly [K in KnownCreateElicitationRequest['mode']]: Make } = {
   },
 }
 
+/** Which of an agent's changes may ask the person something on the way. */
+const SIGNS_IN: { readonly [A in AgentAction]: boolean } = {
+  add: false,
+  remove: false,
+  signin: true,
+  signout: false,
+}
+
+/**
+ * The agent whose sign-in a question tied to a request belongs to. localixd sends such a question
+ * only to the client whose call it is, numbered by that call's id on the wire, which the core does
+ * not see (the SDK numbers it). The core runs one agent change at a time (`agents.busy`), so a
+ * question tied to a request while a sign-in runs is that sign-in's; while none runs, it is no one's.
+ */
+function signInOf(tx: Tx, body: ReturnType<typeof obj>): HarnessId | null {
+  if (typeof body?.['requestId'] !== 'number') return null
+  const busy = tx.state.view.agents.busy
+  return busy && SIGNS_IN[busy.action] ? busy.id : null
+}
+
 export function onElicitation(tx: Tx, rpc: RpcId, params: unknown): void {
   const body = obj(params)
-  const session = sessionOf(body)
+  const asked = sessionOf(body)
+  const session = asked && tx.state.view.open[asked] ? asked : null
+  const signIn = asked ? null : signInOf(tx, body)
   const mode = knownTag(body, isKnownCreateElicitationRequest, (known) => known.mode)
   const ask = body && mode ? MODES[mode](tx, idOf(rpc), body) : null
-  if (!session || !tx.state.view.open[session] || !ask) {
+  if ((!session && !signIn) || !ask) {
     log(tx, 'warn', `a ${str(body, 'mode') ?? ''} question this client cannot show was declined`)
     return reply(tx, rpc, { action: 'decline' } satisfies CreateElicitationResponse)
   }
   const elicitation = str(body, 'elicitationId')
-  const ref: AskRef = { session, ask: rpc, kind: ask.kind, elicitation }
+  const ref: AskRef = { session, signIn, ask: rpc, kind: ask.kind, elicitation }
   add(tx, ref, ask, `The agent asks: ${str(body, 'message') ?? 'a question'}`)
+}
+
+/** `id`'s login ended: what it asked waits for nothing now, so it goes, unanswered. */
+export function dropSignInAsks(tx: Tx, id: HarnessId): void {
+  for (const [ask, ref] of Object.entries(tx.state.asks)) {
+    if (ref.signIn === id) remove(tx, own(askId, ask))
+  }
 }
 
 export function onElicitationComplete(tx: Tx, params: unknown): void {

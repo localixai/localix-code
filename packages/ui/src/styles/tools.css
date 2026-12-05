@@ -123,9 +123,11 @@
   text-overflow: ellipsis;
 }
 
-.lx-place:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-place:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-place-line {
@@ -333,4 +335,10 @@
 .lx-term-hidden {
   color: var(--lx-fg-faint);
   font-style: italic;
+}
+
+/* A fold's chevron follows the time at the row's end: the time alone takes the free space, so it
+   stands at the right edge, not halfway where two automatic margins would split the space. */
+.lx-tool-time ~ .lx-fold-chevron {
+  margin-left: 0;
 }

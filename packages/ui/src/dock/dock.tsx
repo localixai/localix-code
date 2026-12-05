@@ -1,27 +1,33 @@
 /**
- * Everything under the conversation: suggested prompts between turns, a warning when the harness
- * nears a plan limit and the workspace's Git chips over the composer, and the composer itself. In the composer's top
+ * Everything under the conversation: suggested prompts between turns, the one line over the
+ * composer that says what needs the person (a sign-in the agent wants, the chat's live failure, a
+ * plan limit near: `alerts.ts`) and the workspace's Git chips, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
  * subagents, the work in the background); a question waiting on the person takes the field's
  * place, and so does the opened subagent's panel, as a subagent takes no messages. The composer is keyed by session, so its draft is the session's own.
  */
 import type {
+  HarnessId,
   HarnessView,
   PlanUsage,
   SessionView,
   SettingsView,
+  SignInState,
   WorkspaceView,
 } from '@localix-code/contracts'
 
 import type { FolderSlot } from '../composer/folder-button.tsx'
 import type { DraftSlot } from '../composer/toolbar.tsx'
 import { Composer } from '../composer/composer.tsx'
-import { BUSY } from '../lib/session-facts.ts'
+import { BUSY, RUNNING } from '../lib/session-facts.ts'
+import { mainItems } from '../lib/subagents.ts'
 import { AgentsStrip } from './agents-strip.tsx'
 import { Asks, asking } from './asks.tsx'
 import { BackgroundStrip } from './background-strip.tsx'
+import type { Alert } from './alert.ts'
+import { AlertLine } from './alert-line.tsx'
+import { useAlert } from './alerts.ts'
 import { Plan } from './plan.tsx'
-import { PlanWarning } from './plan-warning.tsx'
 import { PromptSuggestions } from './prompt-suggestions.tsx'
 import { Queue } from './queue.tsx'
 import { SubagentPanel } from './subagent-panel.tsx'
@@ -33,6 +39,10 @@ export interface DockProps {
   readonly settings: SettingsView
   readonly harnesses: readonly HarnessView[]
   readonly limits: readonly PlanUsage[]
+  /** Each agent's sign-in as it last said it, for the offer over the composer. */
+  readonly signedIn: Readonly<Record<HarnessId, SignInState>>
+  /** The page's own word over the composer (a chat that did not start). */
+  readonly alert?: Alert | null
   /** The workspace: its Git for the chips over the composer. */
   readonly workspace: WorkspaceView
   /** A new chat: its options may still be loading. */
@@ -62,16 +72,26 @@ function useInstead(session: SessionView) {
 }
 
 export function Dock(props: DockProps) {
-  const { session, settings, harnesses, limits, workspace, draft, folder } = props
+  const { session, settings, harnesses, limits, workspace, draft, folder, signedIn } = props
   const busy = BUSY[session.turn.state]
   const instead = useInstead(session)
   const suggest = !busy && !asking(session) && session.suggestions.length > 0
+  const idle = !RUNNING[session.turn.state] && session.asks.length === 0
+  const alert = useAlert({
+    harness: session.harness,
+    harnesses,
+    signedIn,
+    chat: draft ? null : { id: session.id, items: mainItems(session.items) },
+    idle,
+    limits,
+    page: props.alert ?? null,
+  })
   return (
     <div className="lx-dock">
       {suggest ? (
         <PromptSuggestions session={session.id} suggestions={session.suggestions} />
       ) : null}
-      <PlanWarning limits={limits} />
+      {alert ? <AlertLine alert={alert} /> : null}
       <GitChips workspace={workspace} />
       <Composer
         key={session.id}

@@ -8,6 +8,8 @@
 import type { ReactNode } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { feel } from './haptics.ts'
+
 export interface Page {
   readonly id: string
   readonly label: string
@@ -59,6 +61,12 @@ export function DrawerPages({ pages }: { readonly pages: readonly Page[] }) {
   const row = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const { line, shown, place } = useLine(row, tabs)
+  // A page turned to, by a tab or a swipe, is a choice the hand feels; the first is none.
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) first.current = false
+    else feel('choice')
+  }, [shown])
   const go = (index: number): void => {
     const scroller = row.current
     if (scroller) scroller.scrollTo({ left: index * scroller.clientWidth, behavior: 'smooth' })

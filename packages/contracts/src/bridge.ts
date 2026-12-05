@@ -6,7 +6,7 @@
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
-import type { Action, Route } from './state.ts'
+import type { Action, Route, SignInCommand } from './state.ts'
 import type {
   ActiveEditor,
   ContextRef,
@@ -36,8 +36,11 @@ export const HOST_MESSAGES = [
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
-export const SCREENS = ['history', 'agents'] as const
-/** A layer a page opens over its chat when a view title action asks: the chat history. */
+export const SCREENS = ['history', 'agents', 'usage'] as const
+/**
+ * A layer a page opens over its chat when a host's action asks: the chat history, the agents,
+ * the plan's usage (the phone's Settings opens the last two).
+ */
 export type Screen = (typeof SCREENS)[number]
 
 export type HostMessage =
@@ -73,7 +76,13 @@ export type HostMessage =
    * How a new chat started by its first prompt went: `error` null when the session exists and
    * the prompt was sent (a `route` to it comes too), else why not; the page keeps the draft then.
    */
-  | { readonly type: 'launch'; readonly key: PromptKey; readonly error: string | null }
+  | {
+      readonly type: 'launch'
+      readonly key: PromptKey
+      readonly error: string | null
+      /** The agent refused for want of a sign-in (ACP's `-32000`). */
+      readonly signIn: boolean
+    }
   /** The answer to a `pick` of a harness or a folder: what the person chose, null if nothing. */
   | { readonly type: 'picked'; readonly request: number; readonly value: string | null }
 
@@ -128,6 +137,7 @@ export const INTENTS = [
   'agent.define',
   'agent.remove',
   'agent.signin',
+  'agent.signin.run',
   'agent.signout',
   'mentions',
   'links',
@@ -193,7 +203,8 @@ export type Intent =
   | { readonly type: 'prompt.retry'; readonly session: SessionId; readonly key: PromptKey }
   | {
       readonly type: 'answer'
-      readonly session: SessionId
+      /** The chat the question is in; null for one a sign-in asks (`AgentsView.asking`). */
+      readonly session: SessionId | null
       readonly ask: AskId
       readonly answer: Answer
     }
@@ -272,6 +283,11 @@ export type Intent =
   | { readonly type: 'agent.remove'; readonly id: HarnessId }
   /** Sign a harness in by one of its ways (`HarnessView.signIn`). */
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
+  /**
+   * Run a harness's own sign-in program (ACP's terminal way, its command as localixd gives it) where
+   * the host can show it, a terminal of the editor; the host asks the harnesses again when it ends.
+   */
+  | { readonly type: 'agent.signin.run'; readonly id: HarnessId; readonly command: SignInCommand }
   | { readonly type: 'agent.signout'; readonly id: HarnessId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {

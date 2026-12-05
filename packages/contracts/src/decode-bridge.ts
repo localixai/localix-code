@@ -112,7 +112,12 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'queue.resume': fields({ type: literal('queue.resume'), session }),
   'queue.merge': fields({ type: literal('queue.merge'), session }),
   'prompt.retry': fields({ type: literal('prompt.retry'), session, key: branded(promptKey) }),
-  answer: fields({ type: literal('answer'), session, ask: branded(askId), answer }),
+  answer: fields({
+    type: literal('answer'),
+    session: orNull(session),
+    ask: branded(askId),
+    answer,
+  }),
   option: fields({
     type: literal('option'),
     session,
@@ -164,6 +169,14 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   'agent.remove': fields({ type: literal('agent.remove'), id: harness }),
   'agent.signin': fields({ type: literal('agent.signin'), id: harness, method: string }),
+  'agent.signin.run': fields({
+    type: literal('agent.signin.run'),
+    id: harness,
+    command: fields({
+      argv: array(string),
+      env: array(fields({ name: string, value: string })),
+    }),
+  }),
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
   mentions: fields({
     type: literal('mentions'),
@@ -279,7 +292,12 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   editor: fields({ type: literal('editor'), editor: orNull(editor) }),
   links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
   icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
-  launch: fields({ type: literal('launch'), key: branded(promptKey), error: orNull(string) }),
+  launch: fields({
+    type: literal('launch'),
+    key: branded(promptKey),
+    error: orNull(string),
+    signIn: boolean,
+  }),
   picked: fields({ type: literal('picked'), request: number, value: orNull(string) }),
   show: fields({ type: literal('show'), screen: oneOf(SCREENS) }),
   setup: fields({ type: literal('setup'), step: orNull(string) }),

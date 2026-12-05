@@ -77,9 +77,11 @@
   text-align: left;
 }
 
-.lx-start-row:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-start-row:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-start-row:focus-visible {
@@ -130,12 +132,22 @@
   position: relative;
 }
 
-/* What the history covers is put away while it is open: on a window of glass the page has no
+/* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
    no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
    stay, as they open and close it. */
-.lx-app:has(> .lx-history) > :not(.lx-history, .lx-corner) {
+.lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
+}
+
+/* The daemon gone after it answered: its page over the chat, which stays as it was under it. */
+.lx-down {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--lx-bg);
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
@@ -284,10 +296,16 @@ img.lx-file-icon {
   color: var(--lx-fg-faint);
 }
 
-.lx-turn-metrics-button:hover,
 .lx-turn-metrics-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-turn-metrics-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-turn-metrics-card {

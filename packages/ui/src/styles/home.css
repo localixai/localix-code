@@ -125,8 +125,10 @@
   transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-session-button:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-session-button:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-row-main {

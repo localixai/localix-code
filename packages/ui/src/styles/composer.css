@@ -94,11 +94,17 @@
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-foot-chip:hover,
 .lx-foot-chip[aria-expanded='true'],
 .lx-foot-chip[aria-pressed='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-foot-chip:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-foot-chip-text {
@@ -117,10 +123,16 @@
   color: var(--lx-fg-soft);
 }
 
-.lx-usage-button:hover,
 .lx-usage-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-usage-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-usage-button[data-high] {
@@ -310,9 +322,11 @@ button.lx-chip-main:focus-visible {
   color: var(--lx-fg-faint);
 }
 
-.lx-chip-remove:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-chip-remove:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 /* A narrow side bar: the field keeps its text off the edges. */

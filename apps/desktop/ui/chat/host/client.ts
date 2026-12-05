@@ -93,8 +93,6 @@ export function createClient(deps: ClientDeps) {
   const client = { name: 'localix-code', title: 'Localix Code', version: '' }
   const link = new DaemonLink({
     feed, log, client,
-    // The chat draws no form or link question yet: localixd asks it none.
-    capabilities: {},
   })
   let opened = false
   let project = ''

@@ -5,7 +5,7 @@
  */
 import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
-import type { CommandView, OptionView, SessionRow, SessionView } from './session.ts'
+import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -43,12 +43,24 @@ export const SIGN_IN_KINDS = ['agent', 'terminal', 'other'] as const
  */
 export type SignInKind = (typeof SIGN_IN_KINDS)[number]
 
+/** What to run, on the daemon's machine, for a sign-in the agent does in a program of its own. */
+export interface SignInCommand {
+  readonly argv: readonly string[]
+  readonly env: readonly { readonly name: string; readonly value: string }[]
+}
+
 /** One way a harness signs in, as its own `initialize` said. */
 export interface SignInMethod {
   readonly id: string
   readonly name: string
   readonly description: string | null
   readonly kind: SignInKind
+  /**
+   * For a `terminal` way, the program to run with its arguments, as the daemon starts the agent;
+   * a host on the daemon's machine runs it where the person can answer it. Null for the others,
+   * and for a terminal way the daemon gave no command for.
+   */
+  readonly command: SignInCommand | null
 }
 
 export interface HarnessView {
@@ -133,6 +145,11 @@ export interface AgentsView {
   readonly signedIn: Readonly<Record<HarnessId, SignInState>>
   /** The accounts each harness last said it uses; none once it is signed out. */
   readonly accounts: Readonly<Record<HarnessId, readonly AccountView[]>>
+  /**
+   * What an agent signing in asks the person (ACP's elicitation tied to its `auth/login`): a link
+   * to open or a form (a key, a code); null when none waits. Answered with `answer`, no session.
+   */
+  readonly asking: { readonly id: HarnessId; readonly ask: Ask } | null
 }
 
 export interface ConnectionView {
@@ -253,6 +270,7 @@ export const OPTIONAL_HOST_INTENTS = [
   'code.insert',
   'code.file',
   'code.terminal',
+  'agent.signin.run',
 ] as const
 export type OptionalHostIntent = (typeof OPTIONAL_HOST_INTENTS)[number]
 

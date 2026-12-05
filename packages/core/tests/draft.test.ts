@@ -215,3 +215,44 @@ describe('the new chat’s options when an agent comes', () => {
     expect(driver.count('session/options')).toBe(before)
   })
 })
+
+describe('the agents that run', () => {
+  // A server's sheet counts the agents signed in: each one that runs is asked once as the
+  // connection is ready and as it comes, not only when the agents panel opens.
+  test('each is asked once whether it is signed in, as the connection is ready and as it comes', () => {
+    const driver = new Driver().ready()
+    const asked = (id: string) =>
+      driver
+        .sent()
+        .filter((each) => each.method === 'auth/status')
+        .filter((each) => JSON.stringify(each.params).includes(`"${id}"`))
+    expect(asked('claude-acp')).toHaveLength(1)
+    expect(asked('codex-acp')).toHaveLength(1)
+    driver.line(harnesses('ready', 'missing'))
+    expect(asked('agent-0')).toHaveLength(1)
+    expect(asked('agent-1')).toHaveLength(0)
+    driver.line(harnesses('ready', 'ready'))
+    expect(asked('agent-0')).toHaveLength(1)
+    expect(asked('agent-1')).toHaveLength(1)
+  })
+})
+
+describe('the chosen agent', () => {
+  // The composer offers the sign-in before anything is sent: the chosen agent is asked once.
+  test("the new chat's agent is asked once whether it is signed in", () => {
+    const driver = drafted()
+    const asks = () =>
+      driver
+        .sent()
+        .filter((each) => each.method === 'auth/status')
+        .filter((each) => JSON.stringify(each.params).includes('"claude-acp"'))
+    const claude = () => asks().length
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', []))
+    expect(claude()).toBe(1)
+    driver.intent({ type: 'draft.option', option: 'model', value: 'claude-acp/smart' })
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/smart', []))
+    expect(claude()).toBe(1)
+    driver.line({ jsonrpc: '2.0', id: asks()[0]?.id, result: { state: 'unauthenticated' } })
+    expect(driver.view.agents.signedIn['claude-acp' as never]).toBe('unauthenticated')
+  })
+})

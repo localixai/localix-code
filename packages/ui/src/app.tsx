@@ -5,13 +5,15 @@
  * are in the history, a panel over any screen. The editor's file icon theme is heard here. Motion follows the person's
  * reduced-motion setting everywhere.
  */
-import type { Phase, Route, ViewState } from '@localix-code/contracts'
+import type { Route, ViewState } from '@localix-code/contracts'
 import { MotionConfig } from 'motion/react'
 import type { FC } from 'react'
+import { useRef } from 'react'
 
 import { AbilitiesProvider } from './abilities.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider, useHost } from './host.tsx'
+import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
 import { IconThemeProvider } from './controls/file-icon.tsx'
 import { DraftScreen } from './home/draft-screen.tsx'
@@ -34,21 +36,29 @@ const ROUTES: RouteViews = {
   ),
 }
 
-/** The phases in which the daemon cannot be talked to. */
-const DOWN: { readonly [P in Phase]: boolean } = {
-  starting: false,
-  ready: false,
-  missing: true,
-  failed: true,
-  stopped: true,
-}
-
+/**
+ * The route's screen, or the connection's page. Once the daemon has answered in this page, a drop
+ * keeps the screen mounted under the page (`connection-face.ts`): it is the same element in the
+ * same place either way, so its return reloads and moves nothing.
+ */
 function Screen({ state, route }: { readonly state: ViewState; readonly route: Route }) {
   const host = useHost()
-  if (DOWN[state.connection.phase])
+  const reached = useRef(false)
+  if (state.connection.phase === 'ready') reached.current = true
+  const face = faceOf(state.connection.phase, reached.current)
+  if (face === 'connection')
     return <ConnectionScreen connection={state.connection} post={host.post} />
   const View = ROUTES[route.kind] as FC<{ readonly state: ViewState; readonly route: Route }>
-  return <View state={state} route={route} />
+  return (
+    <>
+      <View state={state} route={route} />
+      {face === 'kept' ? (
+        <div className="lx-down">
+          <ConnectionScreen connection={state.connection} post={host.post} />
+        </div>
+      ) : null}
+    </>
+  )
 }
 
 export interface AppProps {

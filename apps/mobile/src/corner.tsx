@@ -2,17 +2,15 @@
  * The phone's own parts over the chat, drawn in the chat's corner: the top bar (`TopBar`), the
  * drawer that holds where the person is, and the sheets opened from them: the servers and a
  * server's form, the projects and the folder walk, a file of the project, the settings, and the
- * chat menu's rename and delete.
+ * chat menu's rename and delete, and the servers' own sheets (`server-sheets.tsx`).
  */
+import type { Intent } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { PhoneDrawer } from './drawer.tsx'
-import type { FormShown } from './connection-sheet.tsx'
-import { ConnectionSheet } from './connection-sheet.tsx'
 import { FileSheet } from './file-sheet.tsx'
 import { ProjectsSheet } from './projects-sheet.tsx'
-import { ServersSheet } from './servers-sheet.tsx'
 import { SettingsSheet } from './settings-sheet.tsx'
 import type { ChatQuestion } from './chat-sheets.tsx'
 import { ChatSheets } from './chat-sheets.tsx'
@@ -20,6 +18,10 @@ import { chatFolders } from './folders.ts'
 import { TopBar } from './top-bar.tsx'
 import type { Daemons } from './connections.ts'
 import { projectsOf } from './connections.ts'
+import { useConnectionName } from './connection-name.ts'
+import { StoppedCover } from './local-stopped.tsx'
+import type { Updates } from './update.ts'
+import { ServerSheets, useServerSheets } from './server-sheets.tsx'
 
 export interface CornerProps {
   readonly store: PageStore
@@ -32,27 +34,37 @@ export interface CornerProps {
   readonly version: string
   /** Where the page asks for a server's form (a problem's Settings button). */
   readonly forms: { open: (shown: 'edit' | 'add') => void }
+  /** The server of this phone whose sheet opens as the page starts (its install runs). */
+  readonly showLocal?: string | null
+  /** Where the agents panel asks for an agent's sign-in on this phone's server. */
+  readonly signIns: { open: (harness: string) => void }
+  /** The page's intents, for a sheet that asks localixd itself (an agent's sign-in). */
+  readonly act: (intent: Intent) => void
+  /** The app's updates, for the settings; null in a browser. */
+  readonly updates: Updates | null
 }
 
 export function PhoneCorner(props: CornerProps) {
-  const { store, request, folder, openFolder, daemons, version, forms } = props
+  const { store, request, folder, openFolder, daemons, version, forms, signIns } = props
+  const { showLocal = null } = props
   const [drawer, setDrawer] = useState(false)
   const [file, setFile] = useState<string | null>(null)
-  const [servers, setServers] = useState(false)
   const [settings, setSettings] = useState(false)
   const [projects, setProjects] = useState(false)
-  const [form, setForm] = useState<FormShown>(null)
   const [question, setQuestion] = useState<ChatQuestion>(null)
+  const sheets = useServerSheets(daemons, showLocal)
   useEffect(() => {
-    forms.open = setForm
-  }, [forms])
+    forms.open = sheets.edit
+    signIns.open = sheets.setSignIn
+  })
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
+  const serverName = useConnectionName(daemons.current, daemons.local)
   return (
     <>
       <TopBar
         store={store}
         folder={folder}
-        server={daemons.current.name}
+        server={serverName}
         drawer={() => setDrawer(true)}
         rename={(chat) => setQuestion({ kind: 'rename', chat })}
         remove={(chat) => setQuestion({ kind: 'delete', chat })}
@@ -65,7 +77,7 @@ export function PhoneCorner(props: CornerProps) {
         folder={folder}
         daemons={daemons}
         openFile={setFile}
-        servers={() => setServers(true)}
+        servers={() => sheets.setServers(true)}
         projects={() => setProjects(true)}
         settings={() => setSettings(true)}
       />
@@ -73,21 +85,15 @@ export function PhoneCorner(props: CornerProps) {
         open={projects}
         setOpen={setProjects}
         request={request}
-        server={daemons.current.name}
+        server={serverName}
         folder={folder}
         projects={projectsOf(daemons.current)}
         seen={chatFolders(folder, view.sessions)}
         openFolder={openFolder}
       />
       <FileSheet root={folder} request={request} file={file} close={() => setFile(null)} />
-      <ServersSheet
-        store={store}
-        daemons={daemons}
-        open={servers}
-        setOpen={setServers}
-        form={setForm}
-      />
-      <ConnectionSheet shown={form} close={() => setForm(null)} daemons={daemons} />
+      <StoppedCover local={daemons.local} id={daemons.current.local} />
+      <ServerSheets store={store} daemons={daemons} sheets={sheets} act={props.act} />
       <ChatSheets store={store} question={question} close={() => setQuestion(null)} />
       <SettingsSheet
         store={store}
@@ -95,8 +101,9 @@ export function PhoneCorner(props: CornerProps) {
         version={version}
         open={settings}
         setOpen={setSettings}
-        servers={() => setServers(true)}
-        edit={() => setForm('edit')}
+        servers={() => sheets.setServers(true)}
+        edit={() => sheets.edit('edit')}
+        updates={props.updates}
       />
     </>
   )

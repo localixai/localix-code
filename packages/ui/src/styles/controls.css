@@ -40,17 +40,21 @@
   color: var(--lx-on-ink);
 }
 
-.lx-button-ink:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+@media (hover: hover) {
+  .lx-button-ink:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+  }
 }
 
 .lx-button-quiet {
   color: var(--lx-fg-soft);
 }
 
-.lx-button-quiet:hover:not(:disabled) {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-button-quiet:hover:not(:disabled) {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-button-theme {
@@ -58,8 +62,10 @@
   color: var(--lx-button-fg);
 }
 
-.lx-button-theme:hover:not(:disabled) {
-  background: var(--lx-button-hover);
+@media (hover: hover) {
+  .lx-button-theme:hover:not(:disabled) {
+    background: var(--lx-button-hover);
+  }
 }
 
 .lx-button-danger {
@@ -119,10 +125,16 @@
   height: var(--lx-control-sm);
 }
 
-.lx-icon-button:hover,
 .lx-icon-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-icon-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* A small text button under content: Copy, Open diff, Stop this call. */
@@ -141,9 +153,11 @@
   white-space: nowrap;
 }
 
-.lx-ghost-button:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-ghost-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-link-button {
@@ -426,10 +440,16 @@ button.lx-chooser:hover,
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-button.lx-fold-line:hover,
 .lx-fold[data-open] > .lx-fold-line {
   background: var(--lx-veil-1);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  button.lx-fold-line:hover {
+    background: var(--lx-veil-1);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-fold-mark {
@@ -502,4 +522,113 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
+}
+
+/* The ui's dialog (`controls/dialog.tsx`): a veil over the whole screen and one card on it, as
+   wide as a system alert and no taller than its words. The screen under it stays where it was. */
+.lx-dialog {
+  position: fixed;
+  inset: 0;
+  /* Over every sheet and panel a host draws (a phone's sheet sits at 1001), and taking the
+     pointer even where a modal sheet turned it off for the page. */
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: var(--lx-space-4);
+  background: var(--lx-scrim);
+  pointer-events: auto;
+  animation: lx-dialog-veil var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+.lx-dialog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(340px, 100%);
+  padding: var(--lx-space-6) var(--lx-space-5) var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-fg);
+  text-align: center;
+  animation: lx-dialog-in var(--lx-duration-item) var(--lx-ease-emphasized) both;
+}
+
+.lx-dialog-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--lx-radius-round);
+  box-shadow: inset 0 0 0 1px var(--lx-line);
+  color: var(--lx-fg-soft);
+}
+
+.lx-dialog-card[data-tone='danger'] .lx-dialog-mark {
+  color: var(--lx-error);
+}
+
+.lx-dialog-title {
+  margin: var(--lx-space-3) 0 0;
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lx-dialog-detail {
+  margin: var(--lx-space-1) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.lx-dialog-field {
+  width: 100%;
+  margin-top: var(--lx-space-4);
+}
+
+.lx-dialog-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--lx-space-2);
+  width: 100%;
+  margin-top: var(--lx-space-5);
+}
+
+.lx-dialog-acts > .lx-button {
+  height: auto;
+  min-height: 36px;
+}
+
+.lx-dialog-yes {
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
+}
+
+.lx-dialog-card[data-tone='danger'] .lx-dialog-yes {
+  background: var(--lx-error);
+  color: var(--lx-on-error);
+}
+
+@keyframes lx-dialog-veil {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lx-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-dialog,
+  .lx-dialog-card {
+    animation: none;
+  }
 }

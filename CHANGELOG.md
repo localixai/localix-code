@@ -2,6 +2,84 @@
 
 ## Unreleased
 
+- Localix Code for Android and VS Code: one dialog asks before what cannot be taken back and for
+  a new name (a title, a sentence, a field, Cancel and the act, red when it removes): removing or
+  renaming a server or a chat, removing an agent, signing out of one. On the phone it sits over
+  the sheet that asked, and the sheet does not move; Back is Cancel. A server renamed shows its
+  new name at once, with no reload.
+- Localix Code for Android: an agent that unpacks a zip archive (Antigravity) installs on a server
+  of the phone. A server made from the phone's ready system kept links into that system's folder;
+  the copy now takes them over, and System packages in a server's updates repairs a server made
+  before.
+- Localix Code for Android and VS Code: each agent that runs is asked whether it is signed in as
+  the connection is ready and as it comes, so a server's sheet counts the agents signed in before
+  the agents panel was ever opened.
+
+- Localix Code for Android: a server of the phone is one connection in the list of servers. The
+  setup and the list of servers both added the server just made, so it showed twice or more;
+  copies kept before are taken as one. The servers take localixd 0.6.0 (sign-in by ACP for every
+  agent), and the TypeScript workspace its SDK 0.6.0.
+- Signing an agent in follows ACP for every agent: the agents panel offers the ways the agent
+  names, several as one Sign In with a list to pick from; what the agent asks while it signs in
+  (a page to open, a key to give) shows under its row and is answered there. A way that is a
+  program of the agent's own runs where the host can show it: a terminal of the editor, a
+  server of the phone. Localix Code for Android names no agent's sign-in command any more.
+- Localix Code for Android: a server on the phone reads as running, and its chat opens, only once
+  localixd can run every agent chosen for it. Claude Code and Codex are installed with the ACP
+  adapters localixd runs them through, at the registry's version, instead of localixd installing
+  those after it started; a new step, Agents ready, asks localixd for its list before each start
+  that follows a change (a new server, a repair, an added agent, an update) and stops with which
+  agent it cannot run and why.
+- Localix Code for Android and VS Code: one line over the composer says what needs the person,
+  with its recommended action: an agent not signed in is offered Sign In as soon as it is chosen
+  (no error first), a failed reply or chat Retry, a plan limit near Details; one line that scrolls
+  sideways. "/" says "No commands yet" where the agent has said none.
+- Localix Code for Android: a first screen of its own: a phone drawn in one line whose rows (the
+  agents) appear and write in turn, Set up on this phone at the thumb; each step has a way back,
+  and Android's Back steps back. The first server is set up in that screen, its install in one
+  line with its bar, and the chat opens once it runs. The agents show their own marks.
+- Localix Code for Android: updates, from one manifest a release signs with its key (an OpenSSH
+  Ed25519 signature, checked in the app). The app looks when it starts and when it comes back to
+  the front, at most every six hours, or when asked; downloads its own newer APK (resumed,
+  checked by size and SHA-256) and hands it to Android's installer, where the person confirms.
+  The servers on the phone bring in a newer localixd (on trial: the old one comes back if the
+  new one does not start), the system's packages and Node.js, and their agents, on their own
+  when idle by default or on a tap; each remembers what it holds (`versions.json`). A raised
+  `min` makes an update urgent. Settings shows the app's version with its update (Check, Update,
+  Install, Retry, with the download's bar) and the switch for the servers; a server's sheet
+  shows what it holds, what is newer (marked when it is an important fix, and when it waits for
+  the chat to finish) with Update, and a localixd taken back with why.
+- Localix Code for Android and VS Code: a chat no longer empties and fills again when localixd
+  stops, restarts or a phone's server is stopped and started; the install of a phone's server
+  reads as one line with its bar, every step a tap away; the registry's agents packed as zip
+  archives install on a phone's server; no scroll bar on the phone.
+
+- Localix Code for Android: one Agents page for a server (those on it with their sign-in, the
+  agents this phone's server installs, the ACP registry, and adding one by its command), opened
+  from the server's page, Settings and the model's picker; the model's settings as a chip of
+  their own; a half sheet follows the finger as it rises; a sheet that waits for a sign-in stays
+  open when the person comes back from the browser; Codex runs without its own sandbox on a
+  phone's server, where it cannot start.
+
+- The phone: Android's Back closes the newest open sheet first, one at a time, and with nothing
+  left to close puts the app behind the others instead of closing it (its server keeps running).
+  A chat whose server on this phone is stopped says so, with Start, instead of "Starting localixd".
+
+- Localix Code for Android runs a server on the phone itself: "Set up on this phone" (or Add
+  server, On this phone) installs Ubuntu 24.04 in the app's own storage under proot, then
+  Node.js, localixd and the agents chosen (Claude Code, Codex, Localix CLI), each download
+  checked against its pinned SHA-256, with each step's progress in a sheet that survives closing
+  the app. The app starts it, keeps it alive with a notification that has Stop, and connects the
+  chat to it over 127.0.0.1. Each server can be started, stopped, renamed, repaired (every step
+  again, files kept) or removed (with the space it frees); agents can be added later. An agent
+  signs in from its row: the address it asks for opens in the phone's browser, and a code it asks
+  for is pasted in the sheet; an API key or token is the alternative. Settings lists the
+  open-source programs the APK carries for this (PRoot, talloc, libandroid-shmem) with their
+  licences and sources.
+
+- Agents (the phone and VS Code): the registry no longer offers an agent already on the machine;
+  one being added is among those on the machine at once, with its progress.
+
 - Localix Code for phones (`apps/mobile`), a first sample for Android: the same chat as Localix
   Code for VS Code, on the shared core run in the app's page, connected to a localixd running on
   the phone through its loopback port (a device token traded for a ticket, then the WebSocket).
@@ -10,8 +88,11 @@
   and Settings at its foot; servers, projects (a folder walked on the server) and settings as
   sheets from the bottom; a top bar with the chat's title and its menu (rename, delete); the
   model picker, usage and agents as sheets that open to half the screen and rise to all of it;
-  every link leaves the app through one question; a file that cannot be attached says why. A
-  release build is about 7 MB; the launcher icon is the lab's bird on the macOS app's tile.
+  every link leaves the app through one question; a file that cannot be attached says why.
+  Settings: the colour mode (light, dark or the system's, the bars around the page with it), the
+  text's size and font, haptics (a choice, a message sent, a reply's start, its steps spaced out,
+  its end, an agent's question), and About with the app's and the lab's places. A release build
+  is about 7 MB; the launcher icon is the lab's bird on the macOS app's tile.
 
 - The usage warning over the composer lies over the chat's foot: its coming and its closing no
   longer move the composer.
@@ -1649,7 +1730,7 @@
 - **Settings → Integrations** and `llxterm setup`: the command line, the Claude Code plugin
   (installed from the app's own bundle, of its version, and refreshed when the app updates), and
   the window tool as an MCP server in Codex, with one click; any other MCP host
-  takes the entry *Copy MCP Entry* gives (`llxterm setup mcp`).
+  takes the entry _Copy MCP Entry_ gives (`llxterm setup mcp`).
 - **The API describes itself**: `api/describe` gives every method with its params as JSON Schema,
   the events, and the window tool's description and schema, from one table the dispatch reads
   too. `llxterm mcp` is back as an MCP server on stdio whose one tool is that window tool. Only
@@ -1671,7 +1752,7 @@
   its own that read in another colour than the tab list beside it: it starts below the bar.
 - **Offers, at the moment they fit**: run Claude Code or Codex in a terminal of the window (opened
   as an agent, or typed in its shell) while its integration is off, and a bar under the strip
-  offers it: *Add Plugin* / *Add to Codex*, or *Not Now*, which asks again after a day, then three,
+  offers it: _Add Plugin_ / _Add to Codex_, or _Not Now_, which asks again after a day, then three,
   a week, a month. Taken, never again. The bar is one component any part of the app can offer
   through. A terminal shows the mark of the agent in front, typed in its shell too.
 - **Only what fits the tab, and a bar that stays still**: back, forward, reload, the page size

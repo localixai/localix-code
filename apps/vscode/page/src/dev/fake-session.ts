@@ -30,7 +30,9 @@ function newChat(
 ): void {
   const first = intent.prompt
   if (first && FAIL_LAUNCH) {
-    context.later(900, () => context.send({ type: 'launch', key: first.key, error: LAUNCH_ERROR }))
+    context.later(900, () =>
+      context.send({ type: 'launch', key: first.key, error: LAUNCH_ERROR, signIn: false }),
+    )
     return
   }
   context.later(first ? 700 : 0, () => {
@@ -38,7 +40,7 @@ function newChat(
     context.ops([{ op: 'session.open', session: fresh }])
     if (first) {
       sendPrompt({ type: 'prompt', session: fresh.id, key: first.key, parts: first.parts })
-      context.send({ type: 'launch', key: first.key, error: null })
+      context.send({ type: 'launch', key: first.key, error: null, signIn: false })
     }
     context.send({ type: 'route', route: { kind: 'session', session: fresh.id } })
   })

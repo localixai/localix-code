@@ -206,7 +206,9 @@ export function SuggestPopup(props: SuggestPopupProps) {
             />
           </div>
         ))}
-        {!mentions && rows.length === 0 ? <div className="lx-sw-note">No such command</div> : null}
+        {!mentions && rows.length === 0 ? (
+          <div className="lx-sw-note">{open.known ? 'No such command' : 'No commands yet'}</div>
+        ) : null}
       </div>
       {mentions ? <MentionNote open={open} /> : null}
     </div>

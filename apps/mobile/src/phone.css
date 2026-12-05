@@ -483,7 +483,7 @@ html {
   border: 0;
   border-radius: 24px;
   background: var(--lx-button-bg);
-  color: #000;
+  color: var(--lx-button-fg);
   font-size: 15px;
   font-weight: 600;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
@@ -550,22 +550,226 @@ html {
   display: none;
 }
 
-/* Settings: sections of rows on a raised ground, as a phone's own settings are. */
+/* Settings, as a phone's own: each section's name, then its rows on a card a step above the
+   ground, a hairline between rows; a row is a finger's height. */
+.phone-settings-title {
+  margin: 0 4px;
+  color: var(--lx-fg-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .phone-settings-group {
-  background: var(--lx-field-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
 }
 
 .phone-settings-group > * + * {
   box-shadow: inset 0 1px 0 var(--lx-line-soft);
 }
 
+.phone-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+/* A block of its own in a section: its name, then its control under it. */
+.phone-settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.phone-settings-block-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  font-size: 16px;
+}
+
+/* The colour mode's three pictures: the chosen one ringed in the text's colour. */
+.phone-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.phone-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: 14px;
+}
+
+.phone-mode[aria-checked='true'] {
+  color: var(--lx-fg);
+  font-weight: 500;
+}
+
+.phone-mode-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.45;
+  padding: 7px;
+  border-radius: 16px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.2s;
+}
+
+.phone-mode[aria-checked='true'] .phone-mode-picture {
+  outline-color: var(--lx-fg);
+}
+
+.phone-mode-picture[data-mode='light'] {
+  --mode-bg: #fff;
+  --mode-fg: #1d1d1f;
+  background: #f2f2f2;
+}
+
+.phone-mode-picture[data-mode='dark'] {
+  --mode-bg: #000;
+  --mode-fg: #f4f4f2;
+  background: #1c1c1e;
+}
+
+.phone-mode-picture[data-mode='system'] {
+  --mode-bg: linear-gradient(135deg, #fff 50%, #000 50%);
+  --mode-fg: #8e8e93;
+  background: linear-gradient(135deg, #f2f2f2 50%, #1c1c1e 50%);
+}
+
+.phone-mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--mode-fg) 14%, transparent);
+  border-radius: 10px;
+  background: var(--mode-bg);
+}
+
+.phone-mode-line {
+  width: 60%;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--mode-fg) 55%, transparent);
+}
+
+.phone-mode-line[data-short] {
+  width: 40%;
+}
+
+.phone-mode-dot {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--mode-fg);
+}
+
+/* A choice of a few: a track with the chosen option raised on it. */
+.phone-segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+}
+
+.phone-segmented > button {
+  height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: 15px;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.phone-segmented > button[aria-checked='true'] {
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+  box-shadow: 0 1px 3px var(--lx-shadow-color);
+}
+
+/* A switch: a track, its knob at the end that says on. */
+.phone-switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lx-fg) 18%, transparent);
+  transition: background-color 0.2s;
+}
+
+.phone-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.phone-switch[data-on] {
+  background: var(--lx-fg);
+}
+
+.phone-switch[data-on]::after {
+  background: var(--lx-bg);
+  transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-mode-picture,
+  .phone-segmented > button,
+  .phone-switch,
+  .phone-switch::after {
+    transition: none;
+  }
+}
+
 .phone-lab-mark {
   display: inline-block;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   background: var(--lx-fg-soft);
-  mask: url('../../../packages/ui/src/styles/localix-mark.svg') center / 20px 20px no-repeat;
+  mask: url('../../../packages/ui/src/styles/localix-mark.svg') center / 22px 22px no-repeat;
 }
 
 /* A tab's content and the foot's two faces come in with a short fade and rise, as a native tab
@@ -657,7 +861,7 @@ html {
   border: 0;
   border-radius: 26px;
   background: var(--lx-button-bg);
-  color: #000;
+  color: var(--lx-button-fg);
   font-size: var(--lx-text-lg);
   font-weight: 600;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
@@ -677,14 +881,16 @@ html {
 .phone-setup-sheet {
   height: auto;
   max-width: none;
-  padding: var(--lx-space-2) var(--lx-space-4) var(--lx-space-8);
+  padding: var(--lx-space-2) var(--lx-space-5) var(--lx-space-8);
   overflow: visible;
 }
 
 /* A panel in its sheet: the ui's content keeps the sheet's insets, and the model picker fills the
    sheet's height, its list scrolling inside it. */
+/* Every sheet holds its content on one edge, 16px in: a card's, a field's and a button's side,
+   with a row's words 16px further in. */
 .phone-panel {
-  padding: 0 var(--lx-space-4) var(--lx-space-8);
+  padding: 0 var(--lx-space-5) var(--lx-space-8);
 }
 
 .phone-panel:has(> .lx-model-panel) {
@@ -865,5 +1071,381 @@ html:not([data-keys]) :focus-visible {
 @media (prefers-reduced-motion: reduce) {
   [data-stops]:not(.vaul-dragging) {
     transition: none !important;
+  }
+}
+
+/* ─── The person's settings (`prefs.ts`) ─── */
+
+/* The colour mode: dark is the ground above; light is white, the macOS app's light palette (its
+   `frame.css`), so the two products read as one. Every grey of the ui is its text colour at a few
+   percent, so a ground, a text and a button colour carry the whole theme. Code's hues are a pair
+   per mode, as the macOS app's. */
+:root,
+:root[data-place] {
+  color-scheme: dark;
+  --lx-code-keyword: light-dark(#cf222e, #ff7b72);
+  --lx-code-string: light-dark(#0a3069, #a5d6ff);
+  --lx-code-number: light-dark(#0550ae, #79c0ff);
+  --lx-code-literal: light-dark(#0550ae, #79c0ff);
+  --lx-code-function: light-dark(#8250df, #d2a8ff);
+  --lx-code-type: light-dark(#953800, #ffa657);
+  --lx-code-variable: light-dark(#953800, #ffa657);
+  --lx-code-tag: light-dark(#116329, #7ee787);
+}
+
+:root[data-theme='light'],
+:root[data-theme='light'][data-place] {
+  color-scheme: light;
+  --lx-bg: #fff;
+  --lx-fg: #1d1d1f;
+  --lx-fg-soft: color-mix(in srgb, #1d1d1f 72%, transparent);
+  --lx-field-bg: #fff;
+  --lx-on-ink: #fff;
+  --lx-shadow-color: rgb(0 0 0 / 0.14);
+  --lx-error: #c4262e;
+  --lx-warning: #b25000;
+  --lx-ok: #1f8a3e;
+  --lx-added: #1f8a3e;
+  --lx-removed: #c4262e;
+}
+
+/* On a light ground the material lifts what is behind it rather than dimming it, and its grain
+   is dark. */
+:root[data-theme='light'] .phone-glass {
+  -webkit-backdrop-filter: blur(64px) saturate(110%) brightness(1.08);
+  backdrop-filter: blur(64px) saturate(110%) brightness(1.08);
+}
+
+/* The text's size: each of the ui's steps one or two pixels smaller or larger. */
+:root[data-text='small'] {
+  --lx-text-base: 14px;
+  --lx-text-xs: 11px;
+  --lx-text-sm: 12px;
+  --lx-text-md: 14px;
+  --lx-text-lg: 15px;
+  --lx-text-xl: 17px;
+  --lx-editor-text: 13px;
+}
+
+:root[data-text='large'] {
+  --lx-text-base: 17px;
+  --lx-text-xs: 13px;
+  --lx-text-sm: 15px;
+  --lx-text-md: 17px;
+  --lx-text-lg: 18px;
+  --lx-text-xl: 20px;
+  --lx-editor-text: 15px;
+}
+
+/* The font: the system's own (Roboto on Android), or one of the lab's, carried by the app. */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/fonts/dm-sans.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --lx-font: system-ui, -apple-system, 'Roboto', sans-serif;
+}
+
+:root[data-font='inter'] {
+  --lx-font: 'Inter', system-ui, sans-serif;
+}
+
+:root[data-font='dm-sans'] {
+  --lx-font: 'DM Sans', system-ui, sans-serif;
+}
+
+body,
+.lx-app {
+  font-family: var(--lx-font);
+}
+
+/* A chat whose server on this phone is stopped: the words and Start in the middle, over the
+   chat's own "starting" line, under the top bar. */
+.phone-stopped {
+  position: fixed;
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+  padding: 0 var(--lx-space-7);
+  background: var(--lx-bg);
+  text-align: center;
+}
+
+.phone-stopped-title {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+}
+
+.phone-stopped-why {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.phone-stopped-start {
+  width: auto;
+  margin-top: var(--lx-space-3);
+  padding: 0 28px;
+}
+
+/* A touch screen scrolls by the finger and has no pointer to drag a bar with: the thin grey bar a
+   list draws at its right edge while it scrolls reads as a smudge over the glass, so no scrolling
+   part of the phone draws one. */
+* {
+  scrollbar-width: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* A row with one action at its end: the word on a quiet button a finger's height, the error's
+   colour when it removes; under the row, while something runs, the thin bar of its share. */
+.phone-action-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-action-row > .lx-install-bar {
+  margin: -4px 16px 12px calc(16px + 22px + 14px);
+  width: auto;
+}
+
+.phone-row-action {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 8%, transparent);
+  color: var(--lx-fg);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.phone-row-action[data-danger] {
+  color: var(--lx-error);
+}
+
+/* The first screen: the picture and its words in the middle of what is left, the actions at the
+   thumb; each step slides in from the side it was reached from. */
+.setup-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+  animation: setup-on 260ms var(--lx-ease-soft) both;
+}
+
+.setup-step[data-way='back'] {
+  animation-name: setup-back;
+}
+
+@keyframes setup-on {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes setup-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.setup-top {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+}
+
+/* A step's main button sits at the thumb, as the first screen's does. */
+.setup-step > .local-new {
+  flex: 1;
+}
+
+.setup-step > .local-new > .phone-primary {
+  margin-top: auto;
+}
+
+.setup-title {
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+
+.setup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+}
+
+.setup-other {
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+}
+
+.setup-other:active {
+  color: var(--lx-fg);
+}
+
+.setup-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  margin: calc(-1 * var(--lx-space-4)) calc(-1 * var(--lx-space-3)) var(--lx-space-2);
+}
+
+.setup-head-title {
+  margin: 0;
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+  text-align: center;
+}
+
+.setup-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  color: var(--lx-fg);
+}
+
+.setup-back:active {
+  background: color-mix(in srgb, var(--lx-fg) 10%, transparent);
+}
+
+.setup-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-4);
+}
+
+/* The picture: a phone drawn in one stroke, its three rows rising in turn, then writing by turns. */
+.setup-hero {
+  margin-bottom: var(--lx-space-3);
+  color: var(--lx-fg);
+  overflow: visible;
+}
+
+.setup-hero-body {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  animation: setup-draw 900ms var(--lx-ease-soft) both;
+}
+
+.setup-hero-speaker {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.4;
+  animation: setup-fade 400ms 600ms both;
+}
+
+.setup-hero-row {
+  animation: setup-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
+}
+
+.setup-hero-row rect {
+  fill: currentColor;
+}
+
+.setup-hero-line {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.3;
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: setup-write 3.6s calc(1.6s + var(--row) * 1.2s) var(--lx-ease-soft) infinite;
+}
+
+@keyframes setup-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes setup-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes setup-row {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes setup-write {
+  0% {
+    transform: scaleX(1);
+  }
+  6% {
+    transform: scaleX(0.12);
+    opacity: 0.7;
+  }
+  30% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+  42%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-step,
+  .setup-hero * {
+    animation: none;
+  }
+}
+
+/* A sheet that takes the size of what it holds eases to a new size (settling-height.tsx). */
+.phone-settling {
+  flex: none;
+  overflow: hidden;
+}
+
+.phone-settling[data-measured] {
+  transition: height 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-settling[data-measured] {
+    transition: none;
   }
 }

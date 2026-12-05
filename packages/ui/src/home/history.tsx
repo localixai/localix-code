@@ -8,7 +8,7 @@
  * command opened) closes any. The
  * page opens on a new chat; the history is where earlier ones are found.
  */
-import type { Route, SessionRow, ViewState } from '@localix-code/contracts'
+import type { Route, Screen, SessionRow, ViewState } from '@localix-code/contracts'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +24,13 @@ import { useSlots } from '../slots.tsx'
 
 /** Which panel is over the screen. */
 type Shown = 'chats' | 'usage' | 'agents'
+
+/** The panel each screen a host asks for opens. */
+const SHOWN_FOR: { readonly [S in Screen]: Shown } = {
+  history: 'chats',
+  agents: 'agents',
+  usage: 'usage',
+}
 
 /** Each panel's title and the name its back button says. */
 const PANELS: {
@@ -205,7 +212,7 @@ export function HistoryProvider(props: {
   useEffect(
     () =>
       host.listen((signal) =>
-        'screen' in signal ? setShown(signal.screen === 'agents' ? 'agents' : 'chats') : undefined,
+        'screen' in signal ? setShown(SHOWN_FOR[signal.screen]) : undefined,
       ),
     [host],
   )

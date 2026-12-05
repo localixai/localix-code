@@ -180,6 +180,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
                 description: 'How many times to try before giving up',
                 type: 'integer',
                 required: true,
+                secret: false,
                 choices: [],
                 initial: 5,
               },
@@ -189,6 +190,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
                 description: null,
                 type: 'choice',
                 required: true,
+                secret: false,
                 choices: [
                   { value: 'exp', label: 'Exponential', description: null },
                   { value: 'linear', label: 'Linear', description: null },
@@ -201,6 +203,7 @@ const STORIES: Readonly<Record<string, (now: number) => Story>> = {
                 description: null,
                 type: 'boolean',
                 required: false,
+                secret: false,
                 choices: [],
                 initial: true,
               },

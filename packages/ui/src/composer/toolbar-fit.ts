@@ -42,22 +42,25 @@ export function fitRow(
   return forms
 }
 
-/** What the option row holds, laid out as [mode?, model?, ...tags]. */
+/** What the option row holds, laid out as [mode?, model?, settings?, ...tags]. */
 export interface RowItems {
   readonly mode: boolean
   readonly model: boolean
+  /** The model's settings chip, a glyph that never folds. */
+  readonly settings: boolean
   readonly tags: number
 }
 
 /**
  * How the option row folds: the tags go first, the rightmost first; then the model drops its
  * effort; then the mode becomes its glyph. The model never folds
- * to a glyph: past its last step its name is cut at the end, its mark kept.
+ * to a glyph: past its last step its name is cut at the end, its mark kept. The settings chip
+ * is a glyph already and stays.
  */
 export function foldSteps(row: RowItems): FoldStep[] {
   const mode = row.mode ? 0 : -1
   const model = row.model ? (row.mode ? 1 : 0) : -1
-  const first = Number(row.mode) + Number(row.model)
+  const first = Number(row.mode) + Number(row.model) + Number(row.settings)
   const steps: FoldStep[] = []
   for (let n = first + row.tags - 1; n >= first; n--) steps.push({ index: n, form: 'hidden' })
   if (model >= 0) steps.push({ index: model, form: 'compact' })

@@ -63,6 +63,8 @@ export interface FormField {
   readonly description: string | null
   readonly type: FieldType
   readonly required: boolean
+  /** A secret the agent asks (a key, a password): typed hidden, never kept by the page. */
+  readonly secret: boolean
   readonly choices: readonly FieldChoice[]
   readonly initial: FieldValue | null
 }

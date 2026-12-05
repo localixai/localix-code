@@ -1,0 +1,298 @@
+/* The servers this phone runs for itself: their install's steps, the notes over their choices,
+   a sign-in's output, and the small buttons beside a field. On the chat's tokens, so they follow
+   the colour mode; the install's bar is the ui's own (`.lx-install-bar`). */
+
+.phone-note {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* One step: its mark, then its name over what it does now; the words keep their line's height, so
+   a step that starts or ends moves nothing. */
+.phone-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.phone-step > svg {
+  margin-top: 2px;
+}
+
+.phone-step-said {
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phone-step[data-state='failed'] .phone-step-said {
+  color: var(--lx-error);
+  white-space: normal;
+}
+
+.phone-spin {
+  animation: phone-spin 0.9s linear infinite;
+}
+
+@keyframes phone-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The ways an agent names to sign in, one group of rows as the settings are; many (a key for
+   each provider) take a search over them. A key it asks is typed in the same field. */
+.phone-signin-ways {
+  display: flex;
+  flex-direction: column;
+  max-height: 46dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+}
+
+.phone-signin-ways > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--lx-fg) 8%, transparent);
+}
+
+.phone-signin-way {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+.phone-signin-way:active {
+  background: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+}
+
+.phone-signin-way-name {
+  font-size: var(--lx-text-md);
+}
+
+.phone-signin-way-say {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.4;
+}
+
+.phone-signin-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--lx-fg) 14%, transparent);
+  border-radius: 12px;
+  outline: none;
+  background: transparent;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+}
+
+.phone-signin-search:focus {
+  border-color: color-mix(in srgb, var(--lx-fg) 40%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-spin {
+    animation: none;
+  }
+}
+
+/* The main button's look, at a field's height, beside the field. */
+.phone-small {
+  width: auto;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+
+.phone-primary:disabled {
+  opacity: 0.4;
+}
+
+/* A sign-in's output: the agent's own words, monospace, scrolling inside the sheet; an address in
+   it is a link that opens in the phone's browser. */
+.phone-signin {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 160px;
+  max-height: 46vh;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+  font-family: var(--lx-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.phone-signin-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone-signin-line a {
+  color: var(--lx-fg);
+  text-decoration: underline;
+}
+
+/* An agent's sign-in: what will happen in a line, the wait with its turning mark, quiet links
+   for the rarer turns (the page again, a code), the agent's own lines folded under Details. */
+.phone-signin-say {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: 1.45;
+}
+
+.phone-signin-title {
+  margin: 0;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+}
+
+.phone-signin-wait {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lx-space-3);
+}
+
+.phone-spin {
+  flex: none;
+  margin-top: 2px;
+  animation: phone-spin 1s linear infinite;
+}
+
+@keyframes phone-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The ways an agent names to sign in, one group of rows as the settings are; many (a key for
+   each provider) take a search over them. A key it asks is typed in the same field. */
+.phone-signin-ways {
+  display: flex;
+  flex-direction: column;
+  max-height: 46dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+}
+
+.phone-signin-ways > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--lx-fg) 8%, transparent);
+}
+
+.phone-signin-way {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+.phone-signin-way:active {
+  background: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+}
+
+.phone-signin-way-name {
+  font-size: var(--lx-text-md);
+}
+
+.phone-signin-way-say {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.4;
+}
+
+.phone-signin-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--lx-fg) 14%, transparent);
+  border-radius: 12px;
+  outline: none;
+  background: transparent;
+  color: var(--lx-fg);
+  font-size: var(--lx-text-md);
+}
+
+.phone-signin-search:focus {
+  border-color: color-mix(in srgb, var(--lx-fg) 40%, transparent);
+}
+
+.phone-quiet-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-spin {
+    animation: none;
+  }
+}
+
+/* An install's progress in one line: a card the width of the sheet, the step that runs with what
+   it does now, the share at its end, and the bar along its foot; a tap opens every step. */
+.phone-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 16px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  color: var(--lx-fg);
+}
+
+.phone-status-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.phone-status-said {
+  overflow: hidden;
+  color: var(--lx-fg-faint);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-status-chevron {
+  color: var(--lx-fg-faint);
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.phone-status[aria-expanded='true'] .phone-status-chevron {
+  transform: rotate(180deg);
+}

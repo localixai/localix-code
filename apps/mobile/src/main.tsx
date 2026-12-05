@@ -3,7 +3,8 @@
  * is the shared ui (`@localix-code/ui`, the same the editor's extension draws) on the shared core
  * run in this page (`client.ts`), connected to localixd's loopback port. Servers and their
  * projects are kept on the phone; switching to another, or saving one's form, ends the
- * connection and loads the page again on it.
+ * connection and loads the page again on it. A server this phone runs for itself (`local.ts`) is
+ * reached the same way, its port and token asked of the app's shell as the chat connects.
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -19,6 +20,8 @@ import './kit/shared/i18n/index.ts'
 // The phone's own place over the ui's sheets: after them, so it wins.
 // oxlint-disable-next-line import/no-unassigned-import
 import './phone.css'
+// oxlint-disable-next-line import/no-unassigned-import
+import './local.css'
 
 import type { Intent } from '@localix-code/contracts'
 import { createPageStore, mount } from '@localix-code/ui'
@@ -29,19 +32,37 @@ import manifest from '../package.json'
 import { createClient } from './client.ts'
 import { PhoneCorner } from './corner.tsx'
 import { PanelSheet } from './panel-sheet.tsx'
-import { watchLinks } from './links.tsx'
+import { openLink, watchLinks } from './links.tsx'
 import { watchToasts } from './toast.tsx'
 import { watchFocusRing } from './focus-ring.ts'
+import { watchBackKey } from './back.ts'
+import { watchResume } from './resume.ts'
+import { AgentsOffer } from './agents-offer.tsx'
+import type { Updates } from './update.ts'
+import { createUpdates } from './update.ts'
+import { watchPrefs } from './prefs.ts'
+import { feel } from './haptics.ts'
+import { watchCues } from './cue-watch.ts'
+import { setChoiceFeel } from './kit/shared/lib/feel.ts'
+import type { ReactNode } from 'react'
+import { DialogLayer } from './kit/shared/ui/dialog-layer.tsx'
+import { useLayer } from './kit/shared/ui/layer-store.ts'
 import { consoleLog } from './log.ts'
-import type { Connection, NewConnection } from './connections.ts'
+import type { Connection, Daemons, NewConnection } from './connections.ts'
 import {
   addConnection,
   chooseConnection,
+  localConnection,
   openProject,
   readConnections,
   removeConnection,
   replaceConnection,
+  syncLocal,
 } from './connections.ts'
+import type { Local } from './local.ts'
+import { appShell, createLocal } from './local.ts'
+import { cueOf } from './local-status.ts'
+import type { AgentKey, Phase } from './local-wire.ts'
 import { Setup } from './setup.tsx'
 import { typedOf } from './settings.ts'
 import { connectDaemon, pageNet } from './socket.ts'
@@ -55,10 +76,104 @@ const restart = (close: () => Promise<void>): void => {
   void close().finally(() => location.reload())
 }
 
-function startChat(current: Connection, all: readonly Connection[]): void {
+/** Makes a server on this phone and connects to it: the page starts again on it. */
+async function makeLocal(local: Local, agents: readonly AgentKey[]): Promise<void> {
+  const server = await local.create('', agents)
+  if (server === null) throw new Error('The app could not make the server.')
+  addConnection(localStorage, localConnection(server))
+}
+
+/** The chat's way to a server: its saved port and token, or those of one this phone runs. */
+function connectTo(current: Connection, local: Local | null) {
+  const mine = current.local
+  if (mine === undefined) return () => connectDaemon(current, pageNet, location.origin)
+  return async () => {
+    if (local === null) throw new Error('This app cannot run a server here.')
+    const { port, token } = await local.ready(mine)
+    return connectDaemon({ port, token, folder: current.folder }, pageNet, location.origin)
+  }
+}
+
+/** A finished install in the hand: done when the server runs, a warning when it failed. */
+function feelLocal(local: Local): void {
+  const seen = new Map<string, Phase>()
+  local.subscribe(() => {
+    for (const server of local.snapshot().servers) {
+      const cue = cueOf(seen.get(server.id), server.phase)
+      seen.set(server.id, server.phase)
+      if (cue !== null) feel(cue)
+    }
+  })
+}
+
+/**
+ * A server of this phone renamed: its connection keeps the name, for the next start. The page
+ * reads the name from the server itself (`connection-name.ts`), so nothing starts again.
+ */
+function followNames(local: Local): void {
+  local.subscribe(() => syncLocal(localStorage, local.snapshot().servers))
+}
+
+/** The server of this phone whose sheet opens as the page starts: one being set up. */
+function installing(current: Connection, local: Local | null): string | null {
+  const mine = local?.snapshot().servers.find((each) => each.id === current.local)
+  return mine !== undefined && !mine.installed ? mine.id : null
+}
+
+/** The servers the phone knows and what the page does with them; each change starts it again. */
+function daemonsOf(
+  current: Connection,
+  all: readonly Connection[],
+  local: Local | null,
+  close: () => Promise<void>,
+): Daemons {
+  return {
+    current,
+    all,
+    choose: (id) => {
+      chooseConnection(localStorage, id)
+      restart(close)
+    },
+    save: (given) => {
+      replaceConnection(localStorage, { ...current, ...given })
+      openProject(localStorage, current.id, given.folder)
+      restart(close)
+    },
+    create: (given) => {
+      addConnection(localStorage, given)
+      restart(close)
+    },
+    forget: () => {
+      removeConnection(localStorage, current.id)
+      restart(close)
+    },
+    local,
+    createLocal: async (agents) => {
+      if (local === null) return
+      await makeLocal(local, agents)
+      restart(close)
+    },
+    removedLocal: (id) => {
+      const gone = all.find((each) => each.local === id)
+      if (gone !== undefined) removeConnection(localStorage, gone.id)
+      restart(close)
+    },
+  }
+}
+
+/** What this phone runs itself, each null where the app cannot. */
+interface Phone {
+  readonly local: Local | null
+  readonly updates: Updates | null
+}
+
+function startChat(current: Connection, all: readonly Connection[], phone: Phone): void {
+  const { local, updates } = phone
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
   // The corner opens a server's form when it mounts; a problem's Settings button asks it to.
   const forms: { open: (shown: 'edit' | 'add') => void } = { open: () => undefined }
+  // The agents panel signs an agent of this phone's server in through the corner's sheet.
+  const signIns: { open: (harness: string) => void } = { open: () => undefined }
   const store = createPageStore({
     post: (intent) => intents.act(intent),
     saved: null,
@@ -66,7 +181,7 @@ function startChat(current: Connection, all: readonly Connection[]): void {
   })
   const client = createClient({
     post: (message) => store.receive(message),
-    connect: () => connectDaemon(current, pageNet, location.origin),
+    connect: connectTo(current, local),
     folder: current.folder,
     version: manifest.version,
     copy: (text) => navigator.clipboard.writeText(text),
@@ -76,6 +191,8 @@ function startChat(current: Connection, all: readonly Connection[]): void {
   intents.act = client.act
   watchToasts()
   watchFocusRing()
+  watchPrefs()
+  setChoiceFeel(() => feel('choice'))
   watchLinks({
     // The phone's own app for the address; the page alone in a browser (its preview) opens a tab.
     open: (url) =>
@@ -85,8 +202,20 @@ function startChat(current: Connection, all: readonly Connection[]): void {
     copy: (text) => navigator.clipboard.writeText(text),
     log: (text) => consoleLog.warn(text),
   })
+  watchCues(store)
+  if (local !== null) {
+    local.onOpen(({ url }) => openLink(url))
+    feelLocal(local)
+    followNames(local)
+  }
   mount(rootElement(), store, {
     panel: (panel) => <PanelSheet {...panel} />,
+    signIn: (id: string) => () => signIns.open(id),
+    agentsOffer: <AgentsOffer local={local} current={current} />,
+    useLayer: (open: boolean, close: () => void) => {
+      useLayer({ open, close })
+    },
+    frameDialog: (card: ReactNode, close: () => void) => <DialogLayer card={card} close={close} />,
     corner: (
       <PhoneCorner
         store={store}
@@ -97,36 +226,21 @@ function startChat(current: Connection, all: readonly Connection[]): void {
           openProject(localStorage, current.id, folder)
           restart(client.close)
         }}
-        daemons={{
-          current,
-          all,
-          choose: (id) => {
-            chooseConnection(localStorage, id)
-            restart(client.close)
-          },
-          save: (given) => {
-            replaceConnection(localStorage, { ...current, ...given })
-            openProject(localStorage, current.id, given.folder)
-            restart(client.close)
-          },
-          create: (given) => {
-            addConnection(localStorage, given)
-            restart(client.close)
-          },
-          forget: () => {
-            removeConnection(localStorage, current.id)
-            restart(client.close)
-          },
-        }}
+        daemons={daemonsOf(current, all, local, client.close)}
         forms={forms}
+        showLocal={installing(current, local)}
+        signIns={signIns}
+        act={client.act}
+        updates={updates}
       />
     ),
   })
   client.act({ type: 'ready' })
 }
 
-/** The first screen, while the phone knows no server: the form, then the chat. */
-function showSetup(): void {
+/** The first screen, while the phone knows no server: this phone or the form, then the chat. */
+function showSetup(local: Local | null): void {
+  watchPrefs()
   const root = createRoot(rootElement())
   root.render(
     <Setup
@@ -136,10 +250,54 @@ function showSetup(): void {
         addConnection(localStorage, given)
         location.reload()
       }}
+      local={local}
+      createLocal={async (agents) => {
+        const server = local === null ? null : await local.create('', agents)
+        if (server === null) throw new Error('The app could not make the server.')
+        return server.id
+      }}
+      openLocal={(server) => {
+        addConnection(localStorage, localConnection(server))
+        location.reload()
+      }}
     />,
   )
 }
 
-const { current, all } = readConnections(localStorage)
-if (current === null) showSetup()
-else startChat(current, all)
+/** The app's updates, when the app can take them; null in a browser or another system. */
+async function loadUpdates(): Promise<Updates | null> {
+  const shell = await appShell()
+  if (shell === null) return null
+  const updates = createUpdates(shell)
+  try {
+    await updates.load()
+  } catch (error) {
+    consoleLog.warn(`updates are not offered: ${String(error)}`)
+    return null
+  }
+  return updates
+}
+
+/** The servers this phone runs, when the app can run them; null in a browser or another system. */
+async function loadLocal(): Promise<Local | null> {
+  const shell = await appShell()
+  if (shell === null) return null
+  const local = createLocal(shell)
+  try {
+    await local.load()
+  } catch (error) {
+    consoleLog.warn(`servers on this phone are not offered: ${String(error)}`)
+    return null
+  }
+  syncLocal(localStorage, local.snapshot().servers)
+  return local
+}
+
+watchBackKey()
+watchResume()
+
+void Promise.all([loadLocal(), loadUpdates()]).then(([local, updates]) => {
+  const { current, all } = readConnections(localStorage)
+  if (current === null) showSetup(local)
+  else startChat(current, all, { local, updates })
+})

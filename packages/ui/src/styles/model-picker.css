@@ -91,8 +91,10 @@
   text-align: left;
 }
 
-button.lx-setting:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  button.lx-setting:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-setting-name {
@@ -179,8 +181,10 @@ button.lx-setting:hover {
   text-align: left;
 }
 
-.lx-option-back:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-option-back:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-option-values {
@@ -236,9 +240,11 @@ button.lx-setting:hover {
     opacity var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-model-tab:hover {
-  background: var(--lx-veil-2);
-  opacity: 1;
+@media (hover: hover) {
+  .lx-model-tab:hover {
+    background: var(--lx-veil-2);
+    opacity: 1;
+  }
 }
 
 .lx-model-tab[aria-selected='true'] {
@@ -397,9 +403,11 @@ button.lx-setting:hover {
   color: var(--lx-fg-soft);
 }
 
-.lx-model-star:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-model-star:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-model-check {
@@ -476,4 +484,31 @@ button.lx-setting:hover {
 
 .lx-mode-check {
   color: var(--lx-fg-soft);
+}
+
+/* The model's settings, a chip of their own beside the model's: a panel of a fixed width whose
+   height is what it holds; a select's values take the settings' place in it. */
+.lx-settings-chip {
+  display: flex;
+  flex: none;
+}
+
+.lx-popover.lx-settings-pop {
+  width: 280px;
+}
+
+.lx-settings-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(360px, 60vh);
+  font-size: var(--lx-text-md);
+}
+
+.lx-settings-panel > .lx-model-settings {
+  border-bottom: 0;
+}
+
+.lx-settings-panel > .lx-option-page {
+  overflow-y: auto;
 }

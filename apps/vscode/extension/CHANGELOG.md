@@ -5,6 +5,38 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Signing an agent in follows ACP for every agent: the agents panel offers the ways the agent
+  names, several as one Sign In with a list to pick from; what the agent asks while it signs in
+  (a page to open, a key to give) shows under its row and is answered there. A way that is a
+  program of the agent's own runs where the host can show it: a terminal of the editor, a
+  server of the phone. Localix Code for Android names no agent's sign-in command any more.
+- One line over the composer says what needs the person, one thing at a time, each with the
+  action recommended for it: an agent that is not signed in ("Claude Code is not signed in",
+  Sign In), known as soon as it is chosen and gone once it says it is signed in, never an error;
+  a reply that failed or a chat that did not start, in the agent's own words (Retry when the
+  message can be sent again); a plan limit near (Details, ×). Its words stay on one line and
+  scroll sideways when longer; the line steps aside while the list of commands is open. Once
+  anything follows a failure, it reads as a line of the chat.
+- "/" opens the list of commands even before the agent has said any, and says "No commands yet".
+
+- When localixd stops or restarts, the chat stays as it was under the page that says so, and its
+  history, fetched again when it comes back, takes the place of the rows already shown only once
+  it is whole: the chat no longer empties, fills again and jumps to its end.
+
+- The model's settings (effort, fast mode and the agent's other options) have a chip of their own
+  beside the model's; the model's picker holds the models alone. A tag of a setting that is on
+  opens them.
+
+- Agents: adding one by its command is folded at the end of the panel, after the registry.
+
+- A tool's time stands at its row's right edge, before its chevron.
+
+- On a touch screen a control no longer keeps the grey of a pointer resting on it after a tap.
+
+- Agents: the registry no longer offers an agent already on the machine, by its id or its name.
+  An agent being added is among those on the machine at once, its step and a thin bar of the
+  steps done under its name.
+
 - The usage warning over the composer lies over the chat's foot: its coming and its closing no
   longer move the composer.
 

@@ -1,22 +1,19 @@
 /**
  * The model picker's panel, its size fixed by its place (`panel-place.ts`) so nothing inside moves
- * it: the model's settings on top (`model-settings.tsx`), then the lower area, which is either the
- * rail beside the search field and the list (`model-list.tsx`) or, while a select setting is
- * open, that setting's values (`option-page.tsx`) in the same box. The search field takes the
- * focus on open and keeps it: typing searches every harness, the keys move through the rail and
- * the list (`use-model-picker.ts`). Escape on the values goes back; anywhere else it closes.
+ * it: the rail beside the search field and the list (`model-list.tsx`). The model's settings have
+ * a chip of their own beside it (`settings-chip.tsx`). The search field takes the focus on open
+ * and keeps it: typing searches every agent, the keys move through the rail and the list
+ * (`use-model-picker.ts`). Escape closes.
  */
-import type { OptionView, SessionId } from '@localix-code/contracts'
+import type { SessionId } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId } from 'react'
 
 import { useShowAgents } from '../../home/history.tsx'
 import { Codicon } from '../../icons/icon.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import { ModelList, ModelRail, rowId } from './model-list.tsx'
 import { FAVOURITES } from './model-rows.ts'
-import { ModelSettings } from './model-settings.tsx'
-import { OptionPage } from './option-page.tsx'
 import type { ModelPicker } from './use-model-picker.ts'
 import { useModelPicker } from './use-model-picker.ts'
 import { offerCaret } from '../../lib/caret.ts'
@@ -24,7 +21,6 @@ import { offerCaret } from '../../lib/caret.ts'
 export interface ModelPanelProps {
   readonly session: SessionId
   readonly face: ModelFace
-  readonly settings: readonly OptionView[]
   readonly favourites: readonly string[]
   readonly close: () => void
 }
@@ -98,10 +94,8 @@ function Browser({ picker, face, favourites, manage }: BrowserProps) {
 }
 
 export function ModelPanel(props: ModelPanelProps) {
-  const { session, face, settings, favourites, close } = props
+  const { session, face, favourites, close } = props
   const picker = useModelPicker({ session, face, favourites, close })
-  const [open, setOpen] = useState<string | null>(null)
-  const shown = settings.find((option) => option.id === open)
   const showAgents = useShowAgents()
   const manage = showAgents
     ? () => {
@@ -116,13 +110,8 @@ export function ModelPanel(props: ModelPanelProps) {
   }
   return (
     <div className="lx-model-panel" role="dialog" aria-label="Model" onKeyDown={onKeyDown}>
-      <ModelSettings session={session} settings={settings} open={setOpen} />
       <div className="lx-model-lower">
-        {shown && 'choices' in shown ? (
-          <OptionPage session={session} option={shown} back={() => setOpen(null)} />
-        ) : (
-          <Browser picker={picker} face={face} favourites={favourites} manage={manage} />
-        )}
+        <Browser picker={picker} face={face} favourites={favourites} manage={manage} />
       </div>
     </div>
   )

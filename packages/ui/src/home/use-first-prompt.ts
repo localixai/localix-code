@@ -3,7 +3,9 @@
  * (`session.new` with `prompt`); the core starts the session, sends the prompt and answers
  * `launch` with the prompt's key, then routes the page to the session. While it waits the text
  * and chips stay in the composer, which cannot send; when it fails they stay too, with the reason
- * and a Retry. Success clears the draft, as the route takes the page to the new chat.
+ * and a Retry, said over the composer; when the agent only wanted a sign-in there is no failure
+ * to say (the offer comes from its state). Success clears the draft, as the route takes the page
+ * to the new chat.
  */
 import type { DraftPart, HarnessId, PromptKey } from '@localix-code/contracts'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -19,7 +21,7 @@ interface Launching {
 export interface FirstPrompt {
   /** The prompt waiting for its session, or null. */
   readonly waiting: Launching | null
-  /** Why the last try failed, or null. */
+  /** Why the last try failed, or null; null too when the agent only wanted a sign-in. */
   readonly error: string | null
   /** Bumped when the composer must read the draft again (after a send put it back). */
   readonly generation: number
@@ -33,7 +35,10 @@ export function useFirstPrompt(
 ): FirstPrompt {
   const host = useHost()
   const [waiting, setWaiting] = useState<Launching | null>(null)
-  const [failed, setFailed] = useState<{ parts: readonly DraftPart[]; error: string } | null>(null)
+  const [failed, setFailed] = useState<{
+    parts: readonly DraftPart[]
+    error: string | null
+  } | null>(null)
   const [generation, setGeneration] = useState(0)
   const pending = useRef<Launching | null>(null)
   const { harness, cwd } = target
@@ -63,7 +68,7 @@ export function useFirstPrompt(
         pending.current = null
         setWaiting(null)
         if (signal.error === null) host.writeDraft(draftKey, EMPTY_DRAFT)
-        else setFailed({ parts: kept.parts, error: signal.error })
+        else setFailed({ parts: kept.parts, error: signal.signIn ? null : signal.error })
       }),
     [host, draftKey],
   )

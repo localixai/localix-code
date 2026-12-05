@@ -24,6 +24,7 @@ import type { CallError } from './link.ts'
 import { describe } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { nextSeq } from './reads.ts'
+import { askEverySignIn, askSignIn } from './sign-in.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
 import { list, obj } from './wire.ts'
@@ -80,6 +81,7 @@ const running = (harnesses: readonly HarnessView[]): string =>
 export function harnessesChanged(tx: Tx, harnesses: readonly HarnessView[]): void {
   const before = running(tx.state.view.connection.harnesses)
   emit(tx, { op: 'connection', connection: { ...tx.state.view.connection, harnesses } })
+  askEverySignIn(tx)
   if (running(harnesses) !== before) fetchDraft(tx)
 }
 
@@ -120,6 +122,7 @@ export function onDraftOptions(tx: Tx, fetch: number, result: unknown): void {
     commands,
     loading: false,
   })
+  askSignIn(tx, tx.state.view.draft.harness)
 }
 
 export function onDraftFailed(tx: Tx, fetch: number, error: CallError): void {
@@ -140,6 +143,7 @@ export function onDraftOption(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
   const harness = option.category === MODEL ? groupOf(option, intent.value) : null
   if (harness === null || harness === tx.state.view.draft.harness) return
   setDraft(tx, { harness })
+  askSignIn(tx, harness)
   fetchDraft(tx)
 }
 

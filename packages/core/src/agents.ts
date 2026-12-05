@@ -19,6 +19,7 @@ import type {
 } from '@localix-code/contracts'
 import { harnessId, PREP_STATES } from '@localix-code/contracts'
 
+import { dropSignInAsks } from './asks.ts'
 import { harnessViews } from './daemon.ts'
 import type { CallError } from './link.ts'
 import { harnessesChanged } from './draft.ts'
@@ -199,6 +200,7 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
       : agent,
   )
   put(tx, { busy: null, notes, available })
+  if (action === 'signin') dropSignInAsks(tx, id)
   if (action === 'signin' || action === 'signout') {
     call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
   }
@@ -206,6 +208,7 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
 
 export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error: CallError): void {
   log(tx, 'warn', `${action} ${id} failed: ${error.message}`)
+  if (action === 'signin') dropSignInAsks(tx, id)
   put(tx, { busy: null, failed: { id, message: error.message } })
 }
 

@@ -30,5 +30,6 @@ export const EMPTY_STATE: ViewState = {
     failed: null,
     signedIn: {},
     accounts: {},
+    asking: null,
   },
 }

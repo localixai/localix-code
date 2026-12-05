@@ -15,7 +15,7 @@ export interface RowMeasureProps {
 }
 
 export function RowMeasure({ ref, plan }: RowMeasureProps) {
-  const { mode, model, tags } = plan
+  const { mode, model, settings, tags } = plan
   return (
     <div ref={ref} className="lx-pickers-measure" aria-hidden="true">
       {mode ? (
@@ -36,6 +36,13 @@ export function RowMeasure({ ref, plan }: RowMeasureProps) {
           <span className="lx-foot-chip" data-form="compact">
             <ModelFormView face={model} form="compact" />
           </span>
+        </span>
+      ) : null}
+      {settings.length > 0 ? (
+        <span data-measure="">
+          <span className="lx-foot-icon" data-form="full" />
+          <span className="lx-foot-icon" data-form="compact" />
+          <span className="lx-foot-icon" data-form="icon" />
         </span>
       ) : null}
       {tags.map((tag) => (

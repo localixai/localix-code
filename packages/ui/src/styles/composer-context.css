@@ -115,10 +115,16 @@
   color: var(--lx-fg-soft);
 }
 
-.lx-foot-icon:hover,
 .lx-foot-icon[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-foot-icon:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-foot-chip[data-form='icon'] {
@@ -158,9 +164,11 @@
   white-space: nowrap;
 }
 
-.lx-option-tag:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-option-tag:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* A new chat's options while the daemon is asked: a quiet word where the pickers will be. */
@@ -309,7 +317,9 @@
   color: var(--lx-fg-faint);
 }
 
-.lx-drop-note-close:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-drop-note-close:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }

@@ -16,6 +16,7 @@ import { describe } from './errors.ts'
 import { dropLaunches } from './launch.ts'
 import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
+import { askEverySignIn } from './sign-in.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, emit, forgetCalls, log, setConn } from './tx.ts'
@@ -87,6 +88,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   })
   log(tx, 'info', `localixd ${info.version} (protocol ${info.protocol}) is ready`)
   requestList(tx)
+  askEverySignIn(tx)
   if (!info.denied.includes('usage.read')) {
     call(tx, '_ai.localix/usage/list', {}, { kind: 'usage' })
     call(tx, '_ai.localix/usage/watch', {}, { kind: 'watch' })

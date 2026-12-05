@@ -6,10 +6,12 @@
  */
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { feelChoice } from '../lib/feel.ts'
 import { cn } from '../lib/utils.ts'
 import { Drawer, DrawerContent, DrawerTrigger } from './drawer.tsx'
 import { useLayer } from './layer-store.ts'
 import { DrawerFocusScope, DrawerLayout, RetainedBackdrop } from './mobile-drawer-parts.tsx'
+import { SettlingHeight } from './settling-height.tsx'
 
 interface MobileDrawerProps {
   open: boolean
@@ -146,6 +148,13 @@ function restoreOpenerFocus(opener: HTMLElement | null): void {
   opener.focus({ preventScroll: true })
 }
 
+/** A sheet or drawer that opens is a choice the hand feels. */
+function useFeelOpening(open: boolean): void {
+  useEffect(() => {
+    if (open) feelChoice()
+  }, [open])
+}
+
 /**
  * How far a sheet is dragged toward its edge, as a share of what shows of it, before letting go
  * shuts it: a fifth, as a phone's own sheets do, slow or quick (a quick flick shuts it sooner).
@@ -170,6 +179,11 @@ function useSnaps(points: readonly number[] | undefined, open: boolean) {
   }, [open])
   if (!points || points.length === 0) return { root: {}, content: {}, height: undefined }
   const lowest = points[0] ?? 1
+  const height = full ? '100dvh' : `${lowest * 100}dvh`
+  // The height React gave the sheet, put back once a finger's rise lets go of it.
+  const settle = (sheet: HTMLElement): void => {
+    sheet.style.height = height
+  }
   return {
     root: {},
     // The finger's way is read on the sheet itself: vaul, let go after a drag up, tells nothing.
@@ -180,16 +194,34 @@ function useSnaps(points: readonly number[] | undefined, open: boolean) {
       onPointerDown: (event: { readonly clientY: number }) => {
         start.current = event.clientY
       },
-      onPointerUp: (event: { readonly clientY: number }) => {
+      // A half sheet follows the finger up as it rises, to the screen's top at most, so it is
+      // the sheet that moves under the finger and not its list or the page behind.
+      onPointerMove: (event: { readonly clientY: number; readonly currentTarget: HTMLElement }) => {
+        const from = start.current
+        if (from === null || full) return
+        const up = Math.max(0, from - event.clientY)
+        event.currentTarget.style.height = `min(100dvh, calc(${lowest * 100}dvh + ${up}px))`
+      },
+      onPointerCancel: (event: { readonly currentTarget: HTMLElement }) => {
+        start.current = null
+        settle(event.currentTarget)
+      },
+      onPointerUp: (event: { readonly clientY: number; readonly currentTarget: HTMLElement }) => {
         const from = start.current
         start.current = null
+        settle(event.currentTarget)
         if (from === null) return
         const moved = event.clientY - from
-        if (!full && moved < -RISE_PX) setFull(true)
-        else if (full && moved > RISE_PX) setFull(false)
+        if (!full && moved < -RISE_PX) {
+          setFull(true)
+          feelChoice()
+        } else if (full && moved > RISE_PX) {
+          setFull(false)
+          feelChoice()
+        }
       },
     },
-    height: full ? '100dvh' : `${lowest * 100}dvh`,
+    height,
   }
 }
 
@@ -236,6 +268,7 @@ function MobileDrawer({
 }: MobileDrawerProps) {
   const { closeRef, bodyRef, openerRef } = useRetainedFocus(keepMounted && open, returnFocus)
   const snaps = useSnaps(snapPoints, open)
+  useFeelOpening(open)
   const left = edge === 'left'
   const depth = useLayer({ open, close: () => onOpenChange(false) })
 
@@ -267,6 +300,10 @@ function MobileDrawer({
           edge={edge}
           depth={depth}
           aria-describedby={undefined}
+          // A sheet shuts by a gesture, a tap above it or Back, never because focus went
+          // elsewhere: coming back from the browser (a sign-in) moves focus to the page's body,
+          // which would otherwise shut the sheet that waits for the sign-in's end.
+          onFocusOutside={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             if (keepMounted) return
@@ -292,7 +329,7 @@ function MobileDrawer({
               closeRef={closeRef}
               bodyRef={bodyRef}
             >
-              {children}
+              {height === 'auto' ? <SettlingHeight>{children}</SettlingHeight> : children}
             </DrawerLayout>
           </DrawerFocusScope>
         </DrawerContent>

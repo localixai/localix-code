@@ -1,20 +1,23 @@
 /**
- * The phone's settings, in a sheet from the bottom, in sections as the editor's and Remote's are:
- * the server (the one connected now, what it says of itself, the list of servers and its own
- * form), the agents (the agents panel the ui draws, where each is added, signed in or taken away),
- * and the app (its version, and Buy Us a Coffee).
+ * The phone's settings, in a sheet from the bottom, in sections as a phone's own settings are:
+ * the server (the one connected now and its form), the agents and the plan's usage (the ui's own
+ * panels), the app's look (`settings-appearance.tsx`), the hand (haptics), and About, with
+ * where the app and the lab live (`settings-about.tsx`).
  */
 import type { PageStore } from '@localix-code/ui'
-import { Bot, ChevronRight, Coffee, Pencil, Server } from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
+import { Bot, Gauge, Pencil, Server, Vibrate } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
-import { PRESS } from './kit/shared/lib/kit.ts'
-import { cn } from './kit/shared/lib/utils.ts'
 import type { Daemons } from './connections.ts'
-import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
-import { openSupport } from './support.ts'
 import { folderName } from './folders.ts'
+import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
+import { prefs } from './prefs.ts'
+import { About, OpenSource } from './settings-about.tsx'
+import { UpdatesSection } from './settings-updates.tsx'
+import type { Updates } from './update.ts'
+import { useConnectionName } from './connection-name.ts'
+import { Appearance } from './settings-appearance.tsx'
+import { Row, Section, SwitchRow } from './settings-parts.tsx'
 import { stateOf } from './servers-sheet.tsx'
 
 export interface SettingsSheetProps {
@@ -27,68 +30,29 @@ export interface SettingsSheetProps {
   readonly servers: () => void
   /** Opens the connected server's form. */
   readonly edit: () => void
-}
-
-const ROW = cn(
-  'flex min-h-12 w-full min-w-0 items-center gap-3 px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
-  PRESS.row,
-)
-
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="px-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        {title}
-      </h3>
-      <div className="phone-settings-group flex flex-col overflow-hidden rounded-2xl">
-        {children}
-      </div>
-    </section>
-  )
-}
-
-function Row(props: {
-  readonly icon: ComponentType<{ className?: string }>
-  readonly label: string
-  readonly detail?: string
-  readonly onSelect?: () => void
-}) {
-  const { icon: Glyph, label, detail, onSelect } = props
-  const body = (
-    <>
-      <Glyph className="size-5 shrink-0 stroke-[1.5] text-muted-foreground" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px]">{label}</span>
-        {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}
-      </span>
-      {onSelect ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" /> : null}
-    </>
-  )
-  return onSelect ? (
-    <button type="button" className={ROW} onClick={onSelect}>
-      {body}
-    </button>
-  ) : (
-    <div className={cn(ROW, 'pointer-events-none')}>{body}</div>
-  )
+  /** The app's updates, when the app can take them; null in a browser. */
+  readonly updates: Updates | null
 }
 
 export function SettingsSheet(props: SettingsSheetProps) {
-  const { store, daemons, version, open, setOpen, servers, edit } = props
+  const { store, daemons, version, open, setOpen, servers, edit, updates } = props
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
   const { current } = daemons
+  const currentName = useConnectionName(current, daemons.local)
   const state = stateOf(view.connection.phase, view.connection.daemon?.version ?? null)
   const then = (act: () => void) => () => {
     setOpen(false)
     act()
   }
+  const hand = useSyncExternalStore(prefs.subscribe, prefs.get).haptics
+  const show = (screen: 'agents' | 'usage') => then(() => store.receive({ type: 'show', screen }))
   return (
     <MobileDrawer open={open} onOpenChange={setOpen} title="Settings" showHeader={false}>
-      <div className="flex flex-col gap-6 px-3 pt-1 pb-6">
+      <div className="flex flex-col gap-7 px-4 pt-1 pb-8">
         <Section title="Server">
           <Row
             icon={Server}
-            label={current.name}
+            label={currentName}
             detail={`${state} · ${folderName(current.folder)}`}
             onSelect={servers}
           />
@@ -99,24 +63,24 @@ export function SettingsSheet(props: SettingsSheetProps) {
             icon={Bot}
             label="Agents"
             detail={`${view.connection.harnesses.length} on this server`}
-            onSelect={then(() => store.receive({ type: 'show', screen: 'agents' }))}
+            onSelect={show('agents')}
+          />
+          <Row icon={Gauge} label="Usage" detail="Plan limits" onSelect={show('usage')} />
+        </Section>
+        <Appearance />
+        <Section title="App">
+          <SwitchRow
+            icon={Vibrate}
+            label="Haptic feedback"
+            detail="Taps, a reply's start and end"
+            on={hand}
+            turn={(on) => prefs.set({ haptics: on })}
           />
         </Section>
-        <Section title="About">
-          <Row icon={LabMark} label="Localix Code" detail={`Version ${version}`} />
-          <Row
-            icon={Coffee}
-            label="Buy Us a Coffee"
-            detail="Support the lab"
-            onSelect={openSupport}
-          />
-        </Section>
+        {updates === null ? null : <UpdatesSection updates={updates} />}
+        <About version={version} />
+        <OpenSource />
       </div>
     </MobileDrawer>
   )
-}
-
-/** The lab's bird, the app's own mark, at an icon's size. */
-function LabMark({ className }: { readonly className?: string }) {
-  return <span aria-hidden="true" className={cn('phone-lab-mark', className)} />
 }

@@ -57,6 +57,18 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // proot and the libraries it links, shipped as native libraries (`src/main/proot`, made by
+    // `apps/mobile/scripts/android-proot.sh`): Android lets an app start a program only from its
+    // native library folder, so they are unpacked there on install, not kept in the APK.
+    sourceSets.getByName("main").jniLibs.directories.add("src/main/proot")
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        // Built and stripped already; proot's loader is a program, which a strip must not touch.
+        jniLibs.keepDebugSymbols.add("**/libproot.so")
+        jniLibs.keepDebugSymbols.add("**/libproot-loader.so")
+        jniLibs.keepDebugSymbols.add("**/libtalloc.so")
+        jniLibs.keepDebugSymbols.add("**/libandroid-shmem.so")
+    }
 }
 
 kotlin {

@@ -4,11 +4,17 @@
  * harness lists. Harnesses are opaque data here: nothing branches on one (S21, localixd D1).
  */
 import type { DaemonMeta } from '@localix-ai/localixd-sdk'
-import type { HarnessSource, HarnessView, SignInKind, SignInMethod } from '@localix-code/contracts'
+import type {
+  HarnessSource,
+  HarnessView,
+  SignInCommand,
+  SignInKind,
+  SignInMethod,
+} from '@localix-code/contracts'
 import { HARNESS_SOURCES, harnessId, SIGN_IN_KINDS } from '@localix-code/contracts'
 
 import type { Obj } from './wire.ts'
-import { bool, child, list, str } from './wire.ts'
+import { bool, child, list, str, strings } from './wire.ts'
 
 const SOURCES: readonly string[] = HARNESS_SOURCES
 const KINDS: readonly string[] = SIGN_IN_KINDS
@@ -38,9 +44,25 @@ function signInOf(entry: Obj): SignInMethod[] {
         name: str(method, 'name') ?? id,
         description: str(method, 'description'),
         kind: (KINDS.includes(kind) ? kind : 'other') as SignInKind,
+        command: commandOf(child(method, 'terminal')),
       },
     ]
   })
+}
+
+/**
+ * A terminal way's program as the daemon gives it (`terminal`, in ACP's McpServerStdio shape: the
+ * command, its arguments, the variables to add); none without a program to run.
+ */
+function commandOf(said: Obj | null): SignInCommand | null {
+  const program = str(said, 'command')
+  if (!program) return null
+  const env = list(said, 'env').flatMap((entry) => {
+    const name = str(entry, 'name')
+    const value = str(entry, 'value')
+    return name === null || value === null ? [] : [{ name, value }]
+  })
+  return { argv: [program, ...strings(said, 'args')], env }
 }
 
 interface DaemonInfo {

@@ -26,6 +26,7 @@ const other = (name: string) => ({
   description: 'Type your own answer (optional).',
   type: 'string' as const,
   required: false,
+  secret: false,
   choices: [],
   initial: null,
 })
@@ -41,6 +42,7 @@ const QUESTIONS: Ask = {
       description: null,
       type: 'choice',
       required: false,
+      secret: false,
       choices: [
         { value: 'Subagent 1', label: 'Subagent 1', description: 'Finished first, in about 13 s' },
         { value: 'Subagent 2', label: 'Subagent 2', description: 'Finished second' },
@@ -56,6 +58,7 @@ const QUESTIONS: Ask = {
       description: null,
       type: 'choices',
       required: false,
+      secret: false,
       choices: [
         { value: 'Subagents', label: 'Subagents', description: 'A strip with their tree' },
         { value: 'Background work', label: 'Background work', description: null },

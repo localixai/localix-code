@@ -94,6 +94,7 @@ const INTENTS: Intents = {
   'code.insert': hosts,
   'code.file': hosts,
   'code.terminal': hosts,
+  'agent.signin.run': hosts,
   pick: hosts,
   'model.favorite': hosts,
   'problems.fix': hosts,

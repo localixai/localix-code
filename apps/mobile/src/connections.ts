@@ -2,9 +2,13 @@
  * The daemons this phone connects to: several kept at once, each with its name, port, device
  * token, its projects (folders on that machine the person opened, newest first) and the one open
  * now, where its new chats start; one daemon is current. The top bar's first crumb
- * switches between them, and the setup form adds or edits one. They live in the WebView's
- * `localStorage`; what an older version kept there (one daemon, no list) is read as a list of one.
+ * switches between them, and the setup form adds or edits one. A server this phone runs for itself
+ * is one of them too, named by its id in the app's shell (`local`): its port and token are the
+ * shell's, asked for as the chat connects. They live in the WebView's `localStorage`; what an
+ * older version kept there (one daemon, no list) is read as a list of one.
  */
+import type { Local } from './local.ts'
+import type { AgentKey } from './local-wire.ts'
 import type { Settings, Shelf } from './settings.ts'
 import { readSettings } from './settings.ts'
 
@@ -14,6 +18,8 @@ export interface Connection extends Settings {
   readonly name: string
   /** The folders opened before, newest first; the open one is `folder`. */
   readonly projects?: readonly string[] | undefined
+  /** The id of the server this phone runs for itself, when it is one. */
+  readonly local?: string | undefined
 }
 
 /** A daemon as the setup form gives it, before it has an id. */
@@ -51,8 +57,9 @@ function newId(): string {
 
 function isConnection(value: unknown): value is Connection {
   if (typeof value !== 'object' || value === null) return false
-  const { id, name, port, token, folder } = value as Record<string, unknown>
+  const { id, name, port, token, folder, local } = value as Record<string, unknown>
   return (
+    (local === undefined || typeof local === 'string') &&
     typeof id === 'string' &&
     typeof name === 'string' &&
     typeof port === 'number' &&
@@ -101,11 +108,15 @@ export function readConnections(shelf: Shelf): Connections {
   return { current, all: kept.all }
 }
 
-/** Adds a daemon and makes it current. */
+/**
+ * Adds a daemon and makes it current. A server of this phone has one connection: adding it again
+ * (the setup's and the list of servers' both bring the one just made) makes that one current.
+ */
 export function addConnection(shelf: Shelf, given: NewConnection): Connection {
-  const added = { ...given, id: newId() }
   const { all } = readConnections(shelf)
-  keep(shelf, { current: added.id, all: [...all, added] })
+  const had = given.local === undefined ? undefined : all.find((each) => each.local === given.local)
+  const added = had ?? { ...given, id: newId() }
+  keep(shelf, { current: added.id, all: had ? all : [...all, added] })
   return added
 }
 
@@ -147,6 +158,44 @@ export function openProject(shelf: Shelf, id: string, folder: string): void {
   keep(shelf, { current: id, all })
 }
 
+/** Where new chats start on a server of this phone: its system's home. */
+const LOCAL_FOLDER = '/root'
+
+/** A server this phone runs, as a connection: its port and token come from the app's shell. */
+export function localConnection(server: { readonly id: string; readonly name: string }) {
+  return { name: server.name, port: 0, token: '', folder: LOCAL_FOLDER, local: server.id }
+}
+
+/**
+ * Keeps the connections in step with the servers this phone runs: one for each (named as it is),
+ * none for a server that is gone. Read only from a list the shell gave, never from a failure.
+ */
+export function syncLocal(
+  shelf: Shelf,
+  servers: readonly { readonly id: string; readonly name: string }[],
+): void {
+  const kept = readKept(shelf)
+  const all = kept?.all ?? []
+  const named = new Map(servers.map((server) => [server.id, server.name]))
+  const seen = new Set<string>()
+  // One connection a server: a copy an older version kept beside the first is let go.
+  const left = all.flatMap((each) => {
+    if (each.local === undefined) return [each]
+    const name = named.get(each.local)
+    if (name === undefined || seen.has(each.local)) return []
+    seen.add(each.local)
+    return [{ ...each, name }]
+  })
+  const added = servers
+    .filter((server) => !left.some((each) => each.local === server.id))
+    .map((server) => ({ ...localConnection(server), id: newId() }))
+  const next = [...left, ...added]
+  const changed = next.length !== all.length || next.some((each, at) => each.name !== all[at]?.name)
+  if (!changed) return
+  const current = next.some((each) => each.id === kept?.current) ? kept?.current : next[0]?.id
+  keep(shelf, { current: current ?? '', all: next })
+}
+
 /** The servers the phone knows, the one connected now, and what the page does with them. */
 export interface Daemons {
   readonly current: Connection
@@ -158,4 +207,10 @@ export interface Daemons {
   readonly create: (given: NewConnection) => void
   /** Forgets the connected server. */
   readonly forget: () => void
+  /** The servers this phone runs, when the app can run them; null in a browser. */
+  readonly local: Local | null
+  /** Makes a server on this phone with these agents and connects to it. */
+  readonly createLocal: (agents: readonly AgentKey[]) => Promise<void>
+  /** After a server of this phone was removed: its connection goes, and the page starts again. */
+  readonly removedLocal: (id: string) => void
 }

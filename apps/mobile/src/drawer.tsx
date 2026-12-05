@@ -20,6 +20,7 @@ import { openSupport } from './support.ts'
 import { FileTree } from './file-tree.tsx'
 import type { Daemons } from './connections.ts'
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
+import { useConnectionName } from './connection-name.ts'
 import { folderName } from './folders.ts'
 import { opensDrawer, swipeable } from './swipe.ts'
 
@@ -174,6 +175,7 @@ export function PhoneDrawer(props: DrawerProps) {
   const { store, open, setOpen, request, folder, daemons, openFile, servers, projects, settings } =
     props
   const [query, setQuery] = useState<string | null>(null)
+  const serverName = useConnectionName(daemons.current, daemons.local)
   useSwipeOpen(open, () => setOpen(true))
   useEffect(() => {
     if (!open) setQuery(null)
@@ -195,7 +197,7 @@ export function PhoneDrawer(props: DrawerProps) {
       <div className="phone-glass-body">
         {searching ? null : (
           <nav aria-label="Where" className="phone-big-rows">
-            <BigRow icon={Server} label={daemons.current.name} detail="Server" onSelect={servers} />
+            <BigRow icon={Server} label={serverName} detail="Server" onSelect={servers} />
             <BigRow
               icon={FolderOpen}
               label={folderName(folder)}

@@ -200,7 +200,7 @@
   color: var(--lx-error);
 }
 
-/* ─── Near a plan limit, over the composer ─── */
+/* ─── Over the composer: what needs the person (dock/alerts.ts) ─── */
 /* Over the composer, its ends on the composer's row's: the clock on "+", × on Send. */
 /* It lies over the chat's foot, just above the dock, and takes no room of its own: appearing or
    hidden with ×, it moves nothing. Its ground hides what scrolls under it, fading in at its top. */
@@ -234,14 +234,64 @@
   white-space: nowrap;
 }
 
-/* The reset, dim, takes the room left and is cut first. */
-.lx-quota-warning-resets {
+/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), one line: its words
+   never wrap and never cut, they scroll sideways, an edge with more past it fading; the action
+   and × keep their size at its end. */
+.lx-alert-words {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: var(--lx-space-2);
   min-width: 0;
-  overflow: hidden;
-  color: var(--lx-fg-faint);
-  text-overflow: ellipsis;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   white-space: nowrap;
+}
+
+.lx-alert-words::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-alert-words > * {
+  flex: none;
+}
+
+.lx-alert-words[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--lx-space-4));
+}
+
+.lx-alert-words[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--lx-space-4));
+}
+
+.lx-alert-words[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--lx-space-4),
+    black calc(100% - var(--lx-space-4)),
+    transparent
+  );
+}
+
+.lx-alert-aside {
+  color: var(--lx-fg-faint);
+}
+
+.lx-alert > button {
+  flex: none;
+}
+
+/* One thing over the composer at a time: while the list of commands or context is open, the line
+   steps aside (it comes back as the list shuts), rather than peek out from under it. */
+.lx-dock:has(.lx-sw) .lx-alert {
+  visibility: hidden;
+}
+
+/* An offer is no warning: its glyph is the text's own colour, quiet. */
+.lx-quota-warning[data-level='offer'] > .lx-icon {
+  color: var(--lx-fg-soft);
 }
 
 /* ─── Plan usage, the usage panel's body ─── */

@@ -47,10 +47,14 @@
   gap: var(--lx-space-1);
 }
 
+/* A row: the mark, the words, then the actions. When the actions do not fit beside words of a
+   readable width they go to the next line, under the words (not under the mark), and their own
+   buttons wrap there: a narrow panel never squeezes a name into a column of letters. */
 .lx-agents-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--lx-space-3);
+  gap: var(--lx-space-1) var(--lx-space-3);
   line-height: var(--lx-agents-line);
 }
 
@@ -61,7 +65,7 @@
 
 .lx-agents-text {
   display: flex;
-  flex: 1;
+  flex: 1 1 12em;
   flex-direction: column;
   min-width: 0;
 }
@@ -98,14 +102,24 @@
   font-size: var(--lx-text-xs);
 }
 
-/* As tall as a button and centred on the name, so a word and a glyph sit on one line. */
+/* As tall as a button and centred on the name, so a word and a glyph sit on one line; wrapped
+   under the words, it starts where they start (the mark's width and the gap in). */
 .lx-agents-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--lx-space-1);
-  height: var(--lx-control-md);
+  min-height: var(--lx-control-md);
+  max-width: calc(100% - 16px - var(--lx-space-3));
   margin-top: calc((var(--lx-agents-line) - var(--lx-control-md)) / 2);
+  /* Beside the words, these take nothing (the words grow to the actions); wrapped, the actions
+     start under the words. */
+  margin-left: calc(16px + var(--lx-space-3));
+}
+
+.lx-agents-actions:empty {
+  display: none;
 }
 
 .lx-agents-failed {
@@ -194,4 +208,87 @@
 
 .lx-no-folder > .lx-quiet {
   margin: 0;
+}
+
+/* An agent being added: a thin bar under its words, filled by the daemon's steps done, or a
+   short stripe that moves while none is known yet. */
+.lx-install-bar {
+  position: relative;
+  display: block;
+  height: 3px;
+  margin-top: var(--lx-space-2);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lx-line);
+}
+
+.lx-install-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-fg-soft);
+  transform-origin: left center;
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-install-bar:not([data-known]) .lx-install-fill {
+  width: 32%;
+  animation: lx-install-stripe 1.4s var(--lx-ease-soft) infinite;
+}
+
+@keyframes lx-install-stripe {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-install-fill {
+    transition: none;
+  }
+
+  .lx-install-bar:not([data-known]) .lx-install-fill {
+    width: 100%;
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+/* The fold that opens the form adding an agent by its command, the rarest way, at the end. */
+.lx-agents-more {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-5) 0 var(--lx-space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+}
+
+/* What an agent asks while it signs in, under its row: the page to open or a key to give. */
+.lx-agents-ask {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-1) 0 var(--lx-space-2) calc(16px + var(--lx-space-3));
+}
+
+.lx-agents-ask-say {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+.lx-agents-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
 }

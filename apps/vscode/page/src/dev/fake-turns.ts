@@ -66,16 +66,19 @@ export function turnHandlers(context: FakeContext): Handlers {
       context.ops([{ op: 'session.meta', id: intent.session, meta: { turn: idle('cancelled') } }])
     },
     answer: (intent) => {
-      const asks = context.read().open[intent.session]?.asks ?? []
+      const session = intent.session
+      // The stories' sign-in asks nothing; a chat's question is answered and the turn goes on.
+      if (session === null) return
+      const asks = context.read().open[session]?.asks ?? []
       context.ops([
         {
           op: 'session.meta',
-          id: intent.session,
+          id: session,
           meta: { asks: asks.filter((ask) => ask.id !== intent.ask), turn: running() },
         },
       ])
       context.later(1500, () =>
-        context.ops([{ op: 'session.meta', id: intent.session, meta: { turn: idle('end_turn') } }]),
+        context.ops([{ op: 'session.meta', id: session, meta: { turn: idle('end_turn') } }]),
       )
     },
   }

@@ -11,7 +11,10 @@ import type { FieldChoice, FormField } from '@localix-code/contracts'
 import type { Obj } from './wire.ts'
 import { bool, child, knownTag, list, num, str, strings } from './wire.ts'
 
-type Base = Pick<FormField, 'name' | 'title' | 'description' | 'required'>
+type Base = Pick<FormField, 'name' | 'title' | 'description' | 'required' | 'secret'>
+
+/** Where an agent marks a field secret: ACP has no word for it, so it is said in `_meta`. */
+const SECRET = 'ai.localix/secret'
 
 /** The values a property lists: `oneOf`/`anyOf` entries with `const`, else a plain `enum`. */
 function choicesOf(property: Obj | null): FieldChoice[] {
@@ -78,6 +81,7 @@ export function fieldsOf(schema: Obj | null): { fields: FormField[]; skipped: st
       title: str(property, 'title') ?? name,
       description: str(property, 'description'),
       required: required.has(name),
+      secret: bool(child(property, '_meta'), SECRET) ?? false,
     }
     const field = property && make && raw !== null ? make(property, base) : null
     if (field) fields.push(field)

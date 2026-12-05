@@ -30,7 +30,7 @@ export interface ProjectsSheetProps {
 }
 
 const ROW = cn(
-  'flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
+  'flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/80',
   PRESS.row,
 )
 
@@ -58,18 +58,14 @@ function Row(props: {
 }
 
 function Heading({ children }: { readonly children: string }) {
-  return (
-    <h3 className="px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-      {children}
-    </h3>
-  )
+  return <h3 className="phone-settings-title pt-2 pb-2">{children}</h3>
 }
 
 function List(props: ProjectsSheetProps & { readonly walk: () => void }) {
   const { folder, projects, seen, openFolder, server, walk } = props
   const others = seen.filter((path) => !projects.includes(path))
   return (
-    <div className="phone-arrive flex flex-col px-3 pb-6">
+    <div className="phone-arrive flex flex-col px-4 pb-6">
       <Heading>{`Projects on ${server}`}</Heading>
       {projects.map((path) => (
         <Row
@@ -151,7 +147,7 @@ function Walk(props: {
           ))}
         </nav>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-28">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-28">
         {listed === null ? <p className="phone-quiet">Reading…</p> : null}
         {listed !== null && 'note' in listed ? <p className="phone-quiet">{listed.note}</p> : null}
         {listed !== null && 'folders' in listed && listed.folders.length === 0 ? (

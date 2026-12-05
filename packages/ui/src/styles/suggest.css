@@ -202,10 +202,12 @@
   padding: 0;
 }
 
-.lx-sw-back:hover,
-.lx-sw-crumb:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-suggest-fg);
+@media (hover: hover) {
+  .lx-sw-back:hover,
+  .lx-sw-crumb:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-suggest-fg);
+  }
 }
 
 .lx-sw-crumb[aria-current='location'] {

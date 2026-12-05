@@ -1,9 +1,12 @@
 /**
  * The agents panel, over the screen: the harnesses the daemon knows, each signed in or out by its
- * own ways and, when it was added from the ACP registry or by its command, removed; then a form
- * that adds an agent by its command, and the registry's agents, each added by its button. Opening
+ * own ways and, when it was added from the ACP registry or by its command, removed; then the
+ * host's own way of adding agents (`Slots.agentsOffer`, the phone's), the registry's agents, each
+ * added by its button, and, folded at the end, a form that adds one by its command. Opening
  * it asks the daemon for the registry's list and each signing harness's state; what is being
- * done, the daemon's steps and what went wrong are said in it.
+ * done, the daemon's steps and what went wrong are said in it. An agent being added is among
+ * those on the machine at once, with its progress; the registry offers none already there, by
+ * its id or its name (one found on PATH has an id of its own).
  * Harnesses are opaque data: nothing branches on one (S21).
  */
 import type {
@@ -13,7 +16,6 @@ import type {
   PrepStep,
   PrepState,
   RegistryAgentView,
-  SignInKind,
   SignInState,
   ViewState,
 } from '@localix-code/contracts'
@@ -21,24 +23,22 @@ import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button, IconButton } from '../controls/button.tsx'
+import { Dialog } from '../controls/dialog.tsx'
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useHost } from '../host.tsx'
+import { useSlots } from '../slots.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
+import { InstallRow, installing } from './agent-install.tsx'
 import { OwnAgent } from './own-agent.tsx'
+import { HarnessSignIn } from './harness-sign-in.tsx'
+import { SignInAsk } from './sign-in-ask.tsx'
 
 const SIGNED_WORDS: Readonly<Record<SignInState, string | null>> = {
   authenticated: 'Signed in',
   unauthenticated: 'Not signed in',
   not_required: null,
   unknown: null,
-}
-
-/** The ways a panel can start: the harness signs in itself; a terminal's or another is not ours. */
-const ASKS_ITSELF: { readonly [K in SignInKind]: boolean } = {
-  agent: true,
-  terminal: false,
-  other: false,
 }
 
 /** A harness state not worth saying beside its name. */
@@ -60,8 +60,9 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
   const busy = busyFor(agents, harness.id)
   const locked = agents.busy !== null
   const signed = agents.signedIn[harness.id] ?? 'unknown'
-  const ways = harness.signIn.filter((way) => ASKS_ITSELF[way.kind])
+  const asking = agents.asking?.id === harness.id ? agents.asking.ask : null
   const accounts = agents.accounts[harness.id] ?? []
+  const [removing, setRemoving] = useState(false)
   const account = accounts.find((each) => each.active) ?? accounts[0]
   // Signed in with a known account, its plan and email say more than "Signed in".
   const sign = account ? [account.label, account.email].filter(Boolean).join(' · ') : null
@@ -83,48 +84,37 @@ function HarnessRow({ harness, agents }: { harness: HarnessView; agents: AgentsV
         ) : null}
       </span>
       <span className="lx-agents-actions">
-        {signed === 'authenticated' ? (
-          <Button
-            aria-label={`Sign out of ${harness.name}`}
-            disabled={locked}
-            onClick={() => host.post({ type: 'agent.signout', id: harness.id })}
-          >
-            Sign Out
-          </Button>
-        ) : (
-          ways.map((way) => (
-            <Button
-              key={way.id}
-              aria-label={
-                ways.length > 1
-                  ? `Sign in to ${harness.name} with ${way.name}`
-                  : `Sign in to ${harness.name}`
-              }
-              title={way.description ?? way.name}
-              disabled={locked}
-              onClick={() => host.post({ type: 'agent.signin', id: harness.id, method: way.id })}
-            >
-              {ways.length > 1 ? way.name : 'Sign In'}
-            </Button>
-          ))
-        )}
+        <HarnessSignIn harness={harness} agents={agents} />
         {harness.removable ? (
           <IconButton
             icon="trash"
             size="sm"
             label={`Remove ${harness.name}`}
             disabled={locked}
-            onClick={() => host.post({ type: 'agent.remove', id: harness.id })}
+            onClick={() => setRemoving(true)}
           />
         ) : null}
+        <Dialog
+          open={removing}
+          tone="danger"
+          icon="trash"
+          title={`Remove ${harness.name}?`}
+          detail="Its install leaves this machine. Its chats stay; adding it again brings it back."
+          yes="Remove"
+          onYes={() => {
+            setRemoving(false)
+            host.post({ type: 'agent.remove', id: harness.id })
+          }}
+          onClose={() => setRemoving(false)}
+        />
       </span>
+      {asking ? <SignInAsk ask={asking} /> : null}
     </li>
   )
 }
 
 function RegistryRow({ agent, agents }: { agent: RegistryAgentView; agents: AgentsView }) {
   const host = useHost()
-  const busy = busyFor(agents, agent.id)
   return (
     <li className="lx-agents-row">
       <HarnessIcon svg={agent.icon} name={agent.name} size={16} />
@@ -134,11 +124,7 @@ function RegistryRow({ agent, agents }: { agent: RegistryAgentView; agents: Agen
           <span className="lx-agents-version">{agent.version}</span>
         </span>
         {agent.description ? <span className="lx-agents-about">{agent.description}</span> : null}
-        {busy ? (
-          <ShimmerText className="lx-agents-said">{busy}</ShimmerText>
-        ) : (
-          <span className="lx-agents-how">{agent.unavailable ?? agent.install}</span>
-        )}
+        <span className="lx-agents-how">{agent.unavailable ?? agent.install}</span>
       </span>
       <span className="lx-agents-actions">
         {agent.unavailable ? null : (
@@ -191,16 +177,35 @@ function Steps({ steps }: { readonly steps: readonly PrepStep[] }) {
   )
 }
 
-function Catalog({ agents }: { readonly agents: AgentsView }) {
+/** Whether a registry agent is on the machine already: added, being added, or there by id or name. */
+function onMachine(
+  agent: RegistryAgentView,
+  agents: AgentsView,
+  harnesses: readonly HarnessView[],
+): boolean {
+  if (agent.added || agents.busy?.id === agent.id) return true
+  const name = agent.name.trim().toLowerCase()
+  return harnesses.some(
+    (harness) => harness.id === agent.id || harness.name.trim().toLowerCase() === name,
+  )
+}
+
+function Catalog({
+  agents,
+  harnesses,
+}: {
+  readonly agents: AgentsView
+  readonly harnesses: readonly HarnessView[]
+}) {
   const [filter, setFilter] = useState('')
   const shown = useMemo(() => {
     const words = filter.trim().toLowerCase()
     return agents.available.filter(
       (agent) =>
-        !agent.added &&
+        !onMachine(agent, agents, harnesses) &&
         (!words || `${agent.name} ${agent.description ?? ''}`.toLowerCase().includes(words)),
     )
-  }, [agents.available, filter])
+  }, [agents, harnesses, filter])
   if (agents.catalog === 'loading' || agents.catalog === 'idle') {
     return <ShimmerText className="lx-quiet lx-panel-empty">Reading the ACP registry</ShimmerText>
   }
@@ -236,10 +241,38 @@ function Catalog({ agents }: { readonly agents: AgentsView }) {
   )
 }
 
+/** Adding an agent by its command, the rarest way: folded under one row until asked for. */
+function ByCommand({
+  agents,
+  harnesses,
+}: {
+  readonly agents: AgentsView
+  readonly harnesses: readonly HarnessView[]
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        className="lx-agents-more"
+        aria-label="Add by command"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+        Add by command
+      </button>
+      {open ? <OwnAgent agents={agents} harnesses={harnesses} /> : null}
+    </>
+  )
+}
+
 export function AgentsPanel({ state }: { readonly state: ViewState }) {
   const host = useHost()
   const { agents } = state
   const { harnesses } = state.connection
+  const adding = installing(agents, harnesses)
+  const offer = useSlots().agentsOffer
   useEffect(() => {
     host.post({ type: 'agents.catalog' })
   }, [host])
@@ -255,21 +288,22 @@ export function AgentsPanel({ state }: { readonly state: ViewState }) {
           {note}
         </p>
       ))}
-      <Steps steps={agents.preparing} />
+      {adding ? null : <Steps steps={agents.preparing} />}
       <h2 className="lx-agents-head">On this machine</h2>
-      {harnesses.length === 0 ? (
+      {harnesses.length === 0 && !adding ? (
         <p className="lx-quiet lx-panel-empty">No agent yet.</p>
       ) : (
         <ul className="lx-agents-list">
           {harnesses.map((harness) => (
             <HarnessRow key={harness.id} harness={harness} agents={agents} />
           ))}
+          {adding ? <InstallRow agent={adding} steps={agents.preparing} /> : null}
         </ul>
       )}
-      <h2 className="lx-agents-head">Add by command</h2>
-      <OwnAgent agents={agents} harnesses={harnesses} />
+      {offer ?? null}
       <h2 className="lx-agents-head">Add from the ACP registry</h2>
-      <Catalog agents={agents} />
+      <Catalog agents={agents} harnesses={harnesses} />
+      <ByCommand agents={agents} harnesses={harnesses} />
     </div>
   )
 }

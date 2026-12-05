@@ -53,6 +53,18 @@ function removeLayer(id: string): void {
   layerStore.setState(({ layers }) => ({ layers: layers.filter((layer) => layer.id !== id) }))
 }
 
+/**
+ * Closes the newest open layer as its own close would; false when none is open. The phone's
+ * Back key reaches the page through the app's window rather than the browser's close request.
+ */
+export function closeTopLayer(): boolean {
+  const open = layerStore.getState().layers.filter((layer) => !layer.leaving)
+  const top = open.at(-1)
+  if (!top) return false
+  top.close()
+  return true
+}
+
 /** The browser's close request (`CloseWatcher`): Android's Back gesture and button reach it. */
 interface CloseWatcherLike {
   addEventListener(type: 'close', listener: () => void): void

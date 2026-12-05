@@ -16,6 +16,7 @@ import { newLive, without } from './state.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
 import { list, obj, sessionOf, str } from './wire.ts'
+import { askSignIn } from './sign-in.ts'
 
 /** How many turns a cold open shows, and a page of older history holds. */
 const TAIL_TURNS = 20
@@ -79,6 +80,7 @@ export function openSession(tx: Tx, id: SessionId, cwd: string | null): void {
   const place = row ?? { title: '', cwd: folder, harness: null }
   tx.state = { ...tx.state, live: { ...tx.state.live, [id]: newLive(folder) } }
   emit(tx, { op: 'session.open', session: freshView(id, place, 'opening') })
+  askSignIn(tx, place.harness?.id ?? null)
   if (tx.state.conn.greeted) resume(tx, id)
 }
 
@@ -147,6 +149,8 @@ export function detachAll(tx: Tx): void {
     meta(tx, id, { open: 'opening', asks: [] })
   }
   tx.state = { ...tx.state, asks: {} }
+  if (tx.state.view.agents.asking)
+    emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking: null } })
 }
 
 /** `_ai.localix/session/gap`: after a restart or expiry the whole history follows again. */
