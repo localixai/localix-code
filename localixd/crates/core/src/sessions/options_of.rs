@@ -63,8 +63,10 @@ impl Sessions {
         if !world.pool().advertised(&harness, &["session", "options"]) {
             let answer = self.offered(world, from.conn, (&harness, &cwd), true);
             world.answer(from.conn, from.req, Ok(answer));
-            // The `session/new` this composer leads to finds the harness started (`warm.rs`).
-            return world.warm(&harness);
+            // The `session/new` this composer leads to finds the harness started (`warm.rs`)
+            // and, where spares are kept, a session made ahead in this folder (`spare.rs`).
+            world.warm(&harness);
+            return self.keep_spare(world, &harness, &cwd);
         }
         let waiting = Wait::Optioned {
             from,
@@ -75,8 +77,9 @@ impl Sessions {
         if let Err(error) =
             world.ask_harness(&harness, "session/options", json!({ "cwd": cwd }), waiting)
         {
-            world.answer(from.conn, from.req, Err(error));
+            return world.answer(from.conn, from.req, Err(error));
         }
+        self.keep_spare(world, &harness, &cwd);
     }
 
     /// The harness said what a session in the folder would start with: learnt (its commands for

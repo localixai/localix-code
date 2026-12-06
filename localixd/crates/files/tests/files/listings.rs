@@ -2,11 +2,12 @@
 //! together share one listing and a later search reads again (here with the clock the test
 //! moves; the same case on a real root is `crates/fs/tests/fs/search.rs`).
 
+use std::path::Path;
 use std::sync::Arc;
 
 use localixd_contracts::ext::files::SEARCH_FILES;
 use localixd_contracts::time::Now;
-use localixd_files::listing::{Listing, Walk, from_git};
+use localixd_files::listing::{Listing, Walk, from_git, walks_below};
 use localixd_files::listings::{Ask, FRESH_MS, KEPT_ROOTS, Listings};
 
 fn at(millis: u64) -> Now {
@@ -133,4 +134,35 @@ fn a_walk_stops_at_the_most_files_and_says_it_was_cut() {
     let listed = walk.finish();
     assert_eq!(listed.files.len(), SEARCH_FILES);
     assert!(listed.truncated);
+}
+
+#[test]
+fn a_walk_never_goes_below_the_home_or_a_folder_holding_it() {
+    let home = Some(Path::new("/home/p"));
+    assert!(!walks_below(Path::new("/home/p"), home));
+    assert!(!walks_below(Path::new("/home"), home));
+    assert!(!walks_below(Path::new("/"), home));
+    assert!(walks_below(Path::new("/home/p/code/shop"), home));
+    assert!(
+        walks_below(Path::new("/home/pa"), home),
+        "a sibling sharing a prefix is not above it"
+    );
+    assert!(walks_below(Path::new("/srv/code"), home));
+    assert!(
+        walks_below(Path::new("/home/p"), None),
+        "no home known: nothing to keep out of"
+    );
+}
+
+#[test]
+fn a_walk_of_the_root_alone_lists_its_files_and_goes_into_no_folder() {
+    let mut walk = Walk::root_only();
+    walk.entries([("notes.md", false), ("Pictures", true), ("Library", true)]);
+    assert_eq!(walk.next_folder(), None);
+    let listed = walk.finish();
+    assert_eq!(listed.files, vec!["notes.md".to_owned()]);
+    assert!(
+        listed.truncated,
+        "folders were left out, so the listing says it was cut"
+    );
 }

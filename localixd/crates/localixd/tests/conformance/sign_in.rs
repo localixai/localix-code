@@ -64,8 +64,8 @@ fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
 }
 
 /// The harness started by a sign-in call lists its methods; its terminal one says only that it is
-/// one. Opened as a terminal's source, the daemon runs its program as the definition says: the
-/// fake says it signed in and ends with 0.
+/// one. Opened as a terminal's source, with no folder named, the daemon runs its program as the
+/// definition says, in the harness's home: the fake says it signed in and ends with 0.
 pub(crate) fn sign_in_terminal_method_listed(daemon: &mut Daemon) -> Outcome {
     initialize(daemon)?;
     let meta = json!({ "ai.localix/harness": { "id": "fake" } });
@@ -78,8 +78,7 @@ pub(crate) fn sign_in_terminal_method_listed(daemon: &mut Daemon) -> Outcome {
         || format!("listed: {listed}"),
     )?;
     let source = json!({ "kind": "signIn", "harnessId": "fake", "methodId": "terminal" });
-    let cwd = daemon.home().work().display().to_string();
-    let open = json!({ "source": source, "cwd": cwd, "cols": 80, "rows": 24 });
+    let open = json!({ "source": source, "cols": 80, "rows": 24 });
     let opened = daemon.request("_ai.localix/terminals/open", &open)?;
     ensure(opened["result"]["terminalId"].is_string(), || {
         format!("opened: {opened}")

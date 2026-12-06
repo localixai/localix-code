@@ -113,9 +113,9 @@ impl<'a> Touched<'a> {
 
     /// `_ai.localix/terminals/open`: what it runs and the folder it runs in.
     #[must_use]
-    pub fn terminal(source: &'a TerminalSource, cwd: &'a str) -> Self {
+    pub fn terminal(source: &'a TerminalSource, cwd: Option<&'a str>) -> Self {
         Self {
-            cwd: Some(Path::new(cwd)),
+            cwd: cwd.map(Path::new),
             terminal: Some(source),
             ..Self::NOTHING
         }

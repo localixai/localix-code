@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::access::{AskTarget, Capability, Decision};
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::meta::HARNESS;
+use localixd_contracts::meta::{HARNESS, MetaKey};
 use localixd_contracts::store::HarnessFacts;
 use serde_json::{Value, json};
 
@@ -86,7 +86,8 @@ pub(crate) fn offers(picker: &Value, value: &str) -> bool {
         .any(|option| option["value"] == value)
 }
 
-/// A select's choices without groups; a grouped choice keeps its group's name in front.
+/// A select's choices without groups; a grouped choice keeps its group's name in front, and says
+/// its group and its own name under `ai.localix/provider` for a client that groups by provider.
 fn choices(select: &Value) -> Vec<Value> {
     let mut out = Vec::new();
     for entry in select["options"].as_array().into_iter().flatten() {
@@ -95,10 +96,16 @@ fn choices(select: &Value) -> Vec<Value> {
             continue;
         };
         let prefix = entry["name"].as_str().unwrap_or_default();
+        let id = entry["groupId"].as_str().unwrap_or(prefix);
         for option in group {
             let mut named = option.clone();
             let name = option["name"].as_str().unwrap_or_default();
             named["name"] = format!("{prefix} · {name}").into();
+            let provider = json!({ "id": id, "name": prefix, "model": name });
+            if !named["_meta"].is_object() {
+                named["_meta"] = json!({});
+            }
+            named["_meta"][MetaKey::Provider.as_str()] = provider;
             out.push(named);
         }
     }

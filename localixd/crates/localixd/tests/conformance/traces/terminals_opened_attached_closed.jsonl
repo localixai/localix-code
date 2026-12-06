@@ -19,5 +19,7 @@
 {"dir":"from-daemon","msg":{"id":7,"jsonrpc":"2.0","result":{}}}
 {"dir":"to-daemon","msg":{"id":8,"jsonrpc":"2.0","method":"_ai.localix/terminals/list","params":{}}}
 {"dir":"from-daemon","msg":{"id":8,"jsonrpc":"2.0","result":{"terminals":[]}}}
-{"dir":"to-daemon","msg":{"id":9,"jsonrpc":"2.0","method":"_ai.localix/terminals/open","params":{"cols":80,"cwd":"<noise>","rows":24,"source":{"kind":"shell"}}}}
-{"dir":"from-daemon","msg":{"error":{"code":-32003,"data":{"capability":"terminals.shell","reason":"not-granted"},"message":"this device may not do that (terminals.shell)"},"id":9,"jsonrpc":"2.0"}}
+{"dir":"to-daemon","msg":{"id":9,"jsonrpc":"2.0","method":"_ai.localix/terminals/open","params":{"cols":80,"rows":24,"source":{"harnessId":"fake","kind":"harness"}}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32602,"data":{"cwd":""},"message":"Invalid params: a folder to run in is needed"},"id":9,"jsonrpc":"2.0"}}
+{"dir":"to-daemon","msg":{"id":10,"jsonrpc":"2.0","method":"_ai.localix/terminals/open","params":{"cols":80,"cwd":"<noise>","rows":24,"source":{"kind":"shell"}}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32003,"data":{"capability":"terminals.shell","reason":"not-granted"},"message":"this device may not do that (terminals.shell)"},"id":10,"jsonrpc":"2.0"}}

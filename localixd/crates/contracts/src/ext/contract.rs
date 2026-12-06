@@ -20,7 +20,7 @@ use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
-    PromptMeta, ProtocolMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnMeta,
+    PromptMeta, ProtocolMeta, ProviderMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta};
 use crate::wire::{Open, OpenKind};
@@ -85,6 +85,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<PlaceMeta>(MetaKey::Place, "PlaceMeta");
     visit.meta::<HistoryMeta>(MetaKey::History, "HistoryMeta");
     visit.meta::<ApprovalsMeta>(MetaKey::Approvals, "ApprovalsMeta");
+    visit.meta::<ProviderMeta>(MetaKey::Provider, "ProviderMeta");
     visit.meta::<TerminalsMeta>(MetaKey::Terminals, "TerminalsMeta");
     visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");

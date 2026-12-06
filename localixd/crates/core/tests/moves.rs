@@ -14,6 +14,8 @@
 
 #[path = "moves/props.rs"]
 mod props;
+#[path = "moves/providers.rs"]
+mod providers;
 #[path = "moves/refused.rs"]
 mod refused;
 #[path = "moves/remade_props.rs"]

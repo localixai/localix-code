@@ -65,8 +65,8 @@ impl Rig {
                 if change.options_at.is_some() {
                     facts.options_at = change.options_at;
                 }
-                if change.no_options.is_some() {
-                    facts.no_options = change.no_options;
+                if change.unlearned.is_some() {
+                    facts.unlearned = change.unlearned;
                 }
                 if change.commands.is_some() {
                     facts.commands = change.commands;

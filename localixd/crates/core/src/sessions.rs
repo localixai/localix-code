@@ -35,12 +35,14 @@ mod outside;
 mod passed;
 mod picker;
 mod places;
+mod pool;
 mod prompt_keys;
 mod remade;
 mod replay;
 mod replies;
 mod routing;
 mod rules;
+mod spare;
 mod stream;
 mod streams;
 mod subagents;
@@ -75,7 +77,7 @@ pub use rules::{Match, Rules, Subagents};
 pub(crate) use streams::epoch_of;
 
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::{ConnId, HarnessConn, World, harnesses, index};
+use crate::{ConnId, HarnessConn, World, index};
 use asks::Asks;
 use commands::Commands;
 use folder::Then;
@@ -174,6 +176,8 @@ pub struct Sessions {
     learning: learning::Learning,
     /// Each harness's slash commands as last offered, per folder (`commands.rs`).
     commands: Commands,
+    /// The session each harness keeps made ahead for the next new chat (`spare.rs`).
+    spares: spare::Spares,
     /// `session/new` answers held until the list has the session, so it is told first.
     announcing: BTreeMap<SessionId, (Caller, Value)>,
     /// `session_info_update`s held until the list has their new title, so it is told first.
@@ -211,7 +215,7 @@ impl Sessions {
     /// Whether a session of `harness` keeps its process running: the idle stop waits for none to.
     #[must_use]
     pub fn holds(&self, harness: &HarnessId) -> bool {
-        self.live.holds(harness)
+        self.live.holds(harness) || self.spares.holds(harness)
     }
 
     /// Whether any session has a turn running, work beside one or a question waiting.
@@ -264,24 +268,8 @@ impl Sessions {
                     self.route(world, id, kinds::Kind::Info, message, false);
                 }
             }
-            machine::Event::Pool(harnesses::Event::Ended(harness)) => {
-                self.harness_ended(world, harness);
-                self.learn_gone(world, harness);
-            }
-            machine::Event::Pool(harnesses::Event::Checked) => {
-                self.follow(world.pool().entries());
-                self.learn_next(world);
-            }
-            machine::Event::Pool(harnesses::Event::Ready(harness)) => {
-                self.learn_ready(world, harness);
-            }
-            machine::Event::Pool(
-                harnesses::Event::NotStarted(harness) | harnesses::Event::Unsupported(harness),
-            ) => self.learn_gone(world, harness),
-            machine::Event::Pool(harnesses::Event::SignIn(_))
-            | machine::Event::Sessions(_)
-            | machine::Event::Access(_)
-            | machine::Event::Peer(_) => {}
+            machine::Event::Pool(event) => self.on_pool(world, event),
+            machine::Event::Sessions(_) | machine::Event::Access(_) | machine::Event::Peer(_) => {}
         }
     }
 }

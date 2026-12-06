@@ -39,7 +39,7 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         .enable_all()
         .build()?;
     let base: Vec<_> = std::env::vars_os().collect();
-    let link = runtime.block_on(async { FilesLink::start(base.into()) });
+    let link = runtime.block_on(async { FilesLink::start(base.into(), None) });
     let call = FilesCall {
         root: root.to_string_lossy().into_owned(),
         op: FilesOp::List {

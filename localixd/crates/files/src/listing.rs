@@ -4,6 +4,8 @@
 //! [`from_git`]; the walk is a machine ([`Walk`]) that names the next folder to list and is fed
 //! its entries by the file system adapter.
 
+use std::path::Path;
+
 use localixd_contracts::ext::files::SEARCH_FILES;
 
 /// The files of a root, relative to it, and whether the list was cut.
@@ -70,12 +72,22 @@ pub fn from_git(stdout: &[u8], cut: bool) -> Listing {
     }
 }
 
+/// Whether a walk of `root` may go below the root's own entries. Not when `root` is the person's
+/// `home` or a folder that holds it: a home is no project, and below it are the person's media
+/// and other apps' data, which a system may guard with a question of its own that a search
+/// would make it ask. Any other root, a project inside the home among them, is walked whole.
+#[must_use]
+pub fn walks_below(root: &Path, home: Option<&Path>) -> bool {
+    home.is_none_or(|home| !home.starts_with(root))
+}
+
 /// A walk of a root, breadth first, never through a link, skipping [`SKIPPED`] folders; at most
-/// [`SEARCH_FILES`] files and [`WALK_DEPTH`] levels. Asked [`Walk::next_folder`], it names the
-/// folder to list next; fed that folder's entries, it moves on.
+/// [`SEARCH_FILES`] files and [`WALK_DEPTH`] levels, or one level ([`Walk::root_only`]). Asked
+/// [`Walk::next_folder`], it names the folder to list next; fed that folder's entries, it moves on.
 #[derive(Debug, Clone)]
 pub struct Walk {
     files: Vec<String>,
+    levels: usize,
     level: Vec<String>,
     next: Vec<String>,
     at: usize,
@@ -95,11 +107,22 @@ impl Walk {
     pub fn new() -> Self {
         Self {
             files: Vec::with_capacity(1024),
+            levels: WALK_DEPTH,
             level: vec![String::new()],
             next: Vec::new(),
             at: 0,
             depth: 0,
             truncated: None,
+        }
+    }
+
+    /// A walk of the root's own entries alone, for a root [`walks_below`] keeps a walk out of:
+    /// its files are listed, its folders are not gone into, and the listing says it was cut.
+    #[must_use]
+    pub fn root_only() -> Self {
+        Self {
+            levels: 1,
+            ..Self::new()
         }
     }
 
@@ -141,7 +164,7 @@ impl Walk {
             self.depth = self.depth.saturating_add(1);
             if self.level.is_empty() {
                 self.truncated = Some(false);
-            } else if self.depth == WALK_DEPTH {
+            } else if self.depth == self.levels {
                 self.truncated = Some(true);
             }
         }

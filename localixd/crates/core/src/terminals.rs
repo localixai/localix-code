@@ -80,6 +80,8 @@ pub enum Due {
 /// A terminal asked for while its folder is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opening {
+    /// The folder it runs in: the one named, else its harness's home.
+    cwd: String,
     params: TerminalsOpenParams,
     run: Run,
 }
@@ -245,7 +247,7 @@ impl Machine for Terminals {
         self.opening = self.opening.saturating_sub(1);
         let folder = match reply {
             Reply::Read(ReadAnswer::Folder(answer)) => {
-                crate::files::said::work_folder(&opening.params.cwd, answer)
+                crate::files::said::work_folder(&opening.cwd, answer)
             }
             Reply::Rpc(Err(error)) => Err(error),
             Reply::Rpc(Ok(_)) | Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {

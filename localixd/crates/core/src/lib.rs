@@ -89,6 +89,18 @@ impl HarnessConn {
     }
 }
 
+/// Where the daemon asks harnesses ahead of any session: a folder of its own that stays empty,
+/// so an agent that looks through its folder as a session starts reads nothing of the person's
+/// (no prompt of the system's for their photos or music), and the person's home, where no spare
+/// session is made since no project is there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Learning {
+    /// The empty folder harnesses are asked in, by its real path.
+    pub folder: String,
+    /// The person's home, by its real path.
+    pub home: String,
+}
+
 /// What the core starts from, as the shell read it at boot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Boot {
@@ -111,11 +123,10 @@ pub struct Boot {
     /// What earlier runs learned of each harness (`Store::facts`): the picker offers a harness's
     /// options before it answers this run.
     pub facts: BTreeMap<HarnessId, HarnessFacts>,
-    /// The real folder each harness that can run here is asked, before any session, what a
-    /// session would offer (`session/options`: its models, modes and commands, learned into its
-    /// facts): the person's home. None, nothing is asked before a session (`daemon.toml`'s
-    /// `[harnesses] learn = false`, and the tests).
-    pub learn_in: Option<String>,
+    /// Where each harness that can run here is asked, before any session, what a session would
+    /// offer, and where no spare session is ever made. None, nothing is asked before a session
+    /// and no spare is kept (`daemon.toml`'s `[harnesses] learn = false`, and the tests).
+    pub learn_in: Option<Learning>,
     /// How each harness says its plan's usage in its `_meta` (its definition's `limits`, made
     /// into the core's own [`usage::Limits`] by the composition root); every other harness reads
     /// `not-supported`.

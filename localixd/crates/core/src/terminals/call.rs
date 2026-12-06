@@ -81,7 +81,7 @@ impl Call {
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
         match self {
-            Self::Open(p) => Touched::terminal(&p.source, &p.cwd),
+            Self::Open(p) => Touched::terminal(&p.source, p.cwd.as_deref()),
             Self::List(_)
             | Self::Attach(_)
             | Self::Detach(_)

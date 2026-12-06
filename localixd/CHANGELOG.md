@@ -8,6 +8,21 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- `ai.localix/provider` on each model of a harness that groups its own models by provider
+  (Localix CLI): the group's id and name and the model's own name, so a client can group the
+  daemon's model picker by provider. The name keeps the group in front as before.
+
+- Spare sessions: a new chat starts at once. When a client shows a new chat (`session/options`
+  for a new session), the harness it would start in makes a session in that folder ahead of time;
+  the client's `session/new` there with no MCP servers takes it with no wait on the agent, and the
+  next spare is made. One per harness, never listed; it keeps its harness running.
+- What each harness offers is learned in an empty folder of the daemon's (`localixd/learn` in the
+  person's cache folder), no longer in their home: an agent looking through its folder read the
+  whole home, and the system asked for photos and music on the app's behalf.
+- A harness that does not offer `session/options` is learned before any session by a trial
+  `session/new` in that folder, closed once answered, so every model menu lists its models
+  from the first chat. Launches an earlier daemon kept as offering no options are tried again.
+
 - Terminals (`_ai.localix/terminals/open`, `list`, `attach`, `detach`, `input`, `resize`,
   `scroll`, `close`; notifications `frame` and `exited`): a program the daemon runs in a
   pseudo-terminal of its own, which a client opens and any device that may reach it attaches to,
@@ -36,6 +51,12 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- File search (`@` in a chat) no longer walks below the person's home when a chat's folder is
+  the home or a folder that holds it: it lists that folder's own files and says the list was
+  cut. A home is no project, and walking it made the system ask for the person's photos, music
+  and other apps' data. A project anywhere inside the home is searched whole as before. The
+  home is the one the system names (`std::env::home_dir`), read once at start.
+
 - Terminals show a screen the daemon keeps (protocol 5, as below). A client is sent
   `_ai.localix/terminals/frame` instead of `terminals/output`: rows of styled text (spans, a
   table of styles, colours as `#rrggbb`), the cursor, where the rows are in the history and
@@ -45,7 +66,8 @@ Every change a person who runs localixd would notice. The format is
   base64 bytes. `attach` takes no `cursor` and answers `{}`; a listed terminal has no `cursor`.
   The new `terminals/scroll` moves the rows shown through the kept history. A `terminal` sign-in
   method no longer carries the program's `command`, `args` and `env`: a client runs it by opening
-  `terminals/open` with source `signIn`, from this machine or over the link. In the SDK and in
+  `terminals/open` with source `signIn`, from this machine or over the link, with no `cwd`
+  needed: it runs in its harness's home. In the SDK and in
   Rust, `TerminalSignIn`, `TerminalVariable` and `TerminalsOutputNotification` are gone.
 - The extension's protocol is 5. Every string enum and tagged union a client receives is open,
   in ACP's own form: a harness state, a capability, a decision, a file, match or git state, a

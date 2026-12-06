@@ -9,6 +9,7 @@
  */
 import {
   decodeApprovalsMeta,
+  decodeProviderMeta,
   decodeAt,
   decodeCursor,
   decodeDaemonMeta,
@@ -82,7 +83,10 @@ const carriers: CarrierDecoders = {
   SessionEntry: { ...harness, 'ai.localix/turn': decodeTurnMeta },
   ListSessionsResponse: { 'ai.localix/list': decodeListMeta },
   ConfigOptionUpdate: { 'ai.localix/place': decodePlaceMeta },
-  SessionConfigSelectOption: { 'ai.localix/approvals': decodeApprovalsMeta },
+  SessionConfigSelectOption: {
+    'ai.localix/approvals': decodeApprovalsMeta,
+    'ai.localix/provider': decodeProviderMeta,
+  },
 }
 
 /** A value that may carry `_meta`, as every generated carrier type does. */

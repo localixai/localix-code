@@ -63,7 +63,7 @@ impl Sessions {
         match then {
             Then::New(mut request) => {
                 request.cwd = folder;
-                Self::new_session(world, from, *request);
+                self.new_session(world, from, *request);
             }
             Then::Resume(mut request) => {
                 request.cwd = folder;

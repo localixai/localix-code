@@ -69,7 +69,7 @@ pub(super) struct Files(pub(super) FilesLink);
 impl Files {
     pub(super) fn start() -> Self {
         let base = std::env::vars_os().collect::<Vec<_>>();
-        Self(FilesLink::start(base.into()))
+        Self(FilesLink::start(base.into(), None))
     }
 
     pub(super) async fn call(&self, root: &Folder, op: FilesOp) -> Result<FilesDone, FilesFailure> {

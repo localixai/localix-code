@@ -423,7 +423,7 @@ export interface AgentRequests {
    */
   "_ai.localix/devices/revoke": { params: T.DevicesRevokeParams; result: T.DevicesRevokeResult };
   /**
-   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
+   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
    */
   "_ai.localix/terminals/open": { params: T.TerminalsOpenParams; result: T.TerminalsOpenResult };
   /**
@@ -733,6 +733,10 @@ export interface MetaKeys {
    */
   "ai.localix/approvals": T.ApprovalsMeta;
   /**
+   * On a model of the daemon's model select whose harness groups its own models by provider: the group it came in, and the model's own name.
+   */
+  "ai.localix/provider": T.ProviderMeta;
+  /**
    * On clientCapabilities._meta of a v1 client's initialize params: it takes a command's output as _ai.localix/session/terminal and keeps a tool call's terminal content.
    */
   "ai.localix/terminals": T.TerminalsMeta;
@@ -789,7 +793,7 @@ export interface MetaCarriers {
   "UpdateSessionNotification": { "ai.localix/cursor"?: T.Cursor; "ai.localix/at"?: T.At; "ai.localix/history"?: T.HistoryMeta };
   "ListSessionsResponse": { "ai.localix/list"?: T.ListMeta };
   "ConfigOptionUpdate": { "ai.localix/place"?: T.PlaceMeta };
-  "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta };
+  "SessionConfigSelectOption": { "ai.localix/approvals"?: T.ApprovalsMeta; "ai.localix/provider"?: T.ProviderMeta };
 }
 
 /** The types this module's side receives whose own `_meta` carries keys: each with those keys. */

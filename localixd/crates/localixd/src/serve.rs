@@ -185,7 +185,7 @@ async fn serve(
         serve: claimed.is_some(),
     };
     adapters.follow_access(follow).await;
-    adapters.serve_git(GitShell::new(&home, env));
+    adapters.serve_git(GitShell::new(&home, env), boot::person_home());
     serve_harnesses(&mut adapters, (&home, env, log), probes, &send).await;
     // What an earlier daemon of this folder left is stopped; this one's groups are kept (S3).
     adapters.keep_groups(crate::groups::Keeper::start(&home, log));

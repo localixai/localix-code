@@ -63,6 +63,8 @@ pub enum MetaKey {
     At,
     /// `false` ([`False`]) on a mode value under which the agent acts without asking.
     Approvals,
+    /// [`ProviderMeta`] on a model of a harness that groups its own models by provider.
+    Provider,
     /// [`TurnMeta`] on each `session/list` entry.
     Turn,
     /// [`PromptMeta`] on a `user_message` echoed live.
@@ -81,7 +83,7 @@ pub enum MetaKey {
 
 impl MetaKey {
     /// Every key, in the contract's order (`META`).
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Harness,
         Self::Daemon,
         Self::Protocol,
@@ -89,6 +91,7 @@ impl MetaKey {
         Self::Cursor,
         Self::At,
         Self::Approvals,
+        Self::Provider,
         Self::Turn,
         Self::Prompt,
         Self::History,
@@ -109,6 +112,7 @@ impl MetaKey {
             Self::Cursor => CURSOR,
             Self::At => AT,
             Self::Approvals => "ai.localix/approvals",
+            Self::Provider => "ai.localix/provider",
             Self::Turn => "ai.localix/turn",
             Self::Prompt => "ai.localix/prompt",
             Self::History => "ai.localix/history",
@@ -211,6 +215,20 @@ pub struct TurnMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub since: Option<Timestamp>,
+}
+
+/// `ai.localix/provider` on a model of the daemon's model select whose harness groups its own
+/// models (by the provider that serves each): the group it came in. The model's `name` keeps the
+/// group's name in front (`Acme · Model 2`) for a client that does not read this.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct ProviderMeta {
+    /// The harness's own id of the group (`acme`).
+    pub id: String,
+    /// The group's name, to show (`Acme`).
+    pub name: String,
+    /// The model's own name, without the group's in front.
+    pub model: String,
 }
 
 /// `ai.localix/list` on a `session/list` result: where the list stood when it was read, and the
@@ -340,6 +358,7 @@ crate::wire::objects!(
     HarnessMeta,
     HarnessPick,
     TurnMeta,
+    ProviderMeta,
     ListMeta,
     PromptMeta,
     PlaceMeta,

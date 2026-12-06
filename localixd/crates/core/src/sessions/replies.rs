@@ -34,6 +34,7 @@ fn caller(wait: &Wait) -> Option<Caller> {
         | Wait::Reset { .. }
         | Wait::Written
         | Wait::Learned { .. }
+        | Wait::Spared { .. }
         | Wait::Answer { .. }
         | Wait::Tied { .. }
         | Wait::Noted { .. }
@@ -166,8 +167,11 @@ impl Sessions {
             (Wait::Optioned { from, harness, cwd }, Reply::Rpc(Ok(answer))) => {
                 self.optioned(world, from, (&harness, &cwd), &answer);
             }
-            (Wait::Learned { harness }, Reply::Rpc(result)) => {
-                self.learned(world, &harness, result);
+            (Wait::Learned { harness, trial }, Reply::Rpc(result)) => {
+                self.learned(world, (&harness, trial), result);
+            }
+            (Wait::Spared { harness, cwd }, Reply::Rpc(result)) => {
+                self.spared(world, (&harness, cwd), result);
             }
             (Wait::OptionsOf { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.options_of_record(world, from, &id, record);

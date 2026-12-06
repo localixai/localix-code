@@ -408,16 +408,21 @@ models, and a session with no turn yet is sent its picker again (`config_option_
 answer comes, so a menu already drawn fills in. The agent's own modes and switches are read with
 `session/options` and the agent named in `_meta` `ai.localix/harness`, without a session.
 
-- It is asked in your home folder (its real path): a folder that is always there and holds no
-  project, so no project's settings or hooks take part. `session/options` makes no session and
-  keeps nothing of the question in the agent's history; an agent may still run its own start
-  hooks (Claude Code's `SessionStart`) for it.
-- A harness that does not advertise `session.options` (OpenCode today) is learned at its first
-  session, as before; that is kept in `daemon.db` with its version and command, so it is not
-  started for this again until either changes.
+- It is asked in an empty folder of the daemon's, `localixd/learn` in your cache folder
+  (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere), never in your home:
+  an agent may look through its folder as a session starts, and in an empty one it reads nothing
+  of yours, so the system never asks for your photos or music because of it, and no project's
+  settings or hooks take part. `session/options` makes no session and keeps nothing of the
+  question in the agent's history; an agent may still run its own start hooks (Claude Code's
+  `SessionStart`) for it.
+- A harness that does not advertise `session.options` is asked by a trial session: a
+  `session/new` in that empty folder, never listed or shown, closed once answered (or ended with the
+  process learning started). Its answer is the only place such an agent says its models. A trial
+  that fails or names no models is kept in `daemon.db` with the agent's version and command, so it
+  is not started for this again until either changes; its first session still teaches them.
 - One that does not answer within two minutes, fails or does not start is not asked again until
   its version changes; the log says `harness.learned`, `harness.not_learned` or
-  `harness.learned_at_use`.
+  `harness.learned_by_trial`.
 - A process started only to learn is stopped as soon as its learning ends
   (`harness.learned_stopped`). One a client warmed meanwhile for a new chat
   (`session/options`), or that a session or another request uses, keeps running under the idle

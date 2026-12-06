@@ -93,6 +93,12 @@ pub(crate) fn terminals_opened_attached_closed(daemon: &mut Daemon) -> Outcome {
     ensure(listed["result"]["terminals"] == json!([]), || {
         format!("listed after the close: {listed}")
     })?;
+    let source = json!({ "kind": "harness", "harnessId": "fake" });
+    let nowhere = json!({ "source": source, "cols": 80, "rows": 24 });
+    let refused = daemon.request("_ai.localix/terminals/open", &nowhere)?;
+    ensure(refused["error"]["code"] == -32602, || {
+        format!("a harness with no folder: {refused}")
+    })?;
     let shell = json!({ "source": { "kind": "shell" }, "cwd": cwd, "cols": 80, "rows": 24 });
     let refused = daemon.request("_ai.localix/terminals/open", &shell)?;
     ensure(

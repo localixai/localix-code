@@ -16,7 +16,7 @@ use super::live::Live;
 use super::{Event, Sessions, Wait, Waiting, picker, rules};
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
-use crate::{ConnId, World};
+use crate::{ConnId, Level, Log, World};
 
 impl Sessions {
     /// What a client gets back about a session's state: its options as the picker presents
@@ -97,7 +97,12 @@ impl Sessions {
         world.store(call, machine::Waiting::Sessions(Waiting(Wait::Written)));
     }
 
-    pub(super) fn new_session(world: &mut World, from: Caller, mut request: NewSessionRequest) {
+    pub(super) fn new_session(
+        &mut self,
+        world: &mut World,
+        from: Caller,
+        mut request: NewSessionRequest,
+    ) {
         let picked = request
             .meta
             .take()
@@ -123,17 +128,30 @@ impl Sessions {
             .iter()
             .filter_map(|entry| serde_json::to_value(entry).ok())
             .collect();
+        // A spare made ahead in this folder is the session at once; the next is asked for.
+        if let Some(spare) = self.take_spare(&harness, &cwd, &mcp) {
+            let said = Log::new(Level::Info, "session.spare_taken");
+            world.log(said.with("harness", harness.as_str()));
+            Self::apply_initial(
+                world,
+                (from, harness.clone(), cwd.clone(), mcp),
+                spare,
+                initial,
+            );
+            return self.keep_spare(world, &harness, &cwd);
+        }
         let waiting = Wait::Made {
             from,
             harness: harness.clone(),
-            cwd,
+            cwd: cwd.clone(),
             mcp,
             initial,
         };
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
         if let Err(error) = world.ask_harness(&harness, "session/new", made, waiting) {
-            world.answer(from.conn, from.req, Err(error));
+            return world.answer(from.conn, from.req, Err(error));
         }
+        self.keep_spare(world, &harness, &cwd);
     }
 
     /// The harness made the session: the store is asked its id.

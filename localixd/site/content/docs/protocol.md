@@ -274,8 +274,10 @@ learned in its folder; `-32002` for one the daemon does not know. It needs `sess
 that folder and harness.
 
 What the daemon learned of a harness does not wait for a session of it: after each check of the
-harnesses it asks, once per version, each harness that offers `session.options` in the person's
-home ([harnesses.md](harnesses.md#what-each-agent-offers-learned-before-any-session)). So the model
+harnesses it asks, once per version, each harness in an empty folder of its own (never the
+person's home): `session/options` where the
+harness offers it, else a trial `session/new` it never lists
+([harnesses.md](harnesses.md#what-each-agent-offers-learned-before-any-session)). So the model
 select lists every agent's models from the first chat, and a session with no turn yet is sent a
 `config_option_update` with its select again as each harness is learned.
 
@@ -284,6 +286,14 @@ For a new session, a harness with no process is started once the answer is sent,
 that fails does not change it. A harness that runs keeps running ten idle minutes from that
 `session/options` ([running.md](running.md#running-it)). A client asks it as it shows a new chat's
 composer.
+
+The harness is also asked for a spare: a `session/new` in that folder with no MCP servers, made
+ahead and kept aside (never listed, its updates dropped). A client's `session/new` of that harness
+in that folder with no MCP servers takes it at once, with no wait on the agent, and the next spare
+is asked for. Each harness keeps one spare, in the folder last shown; showing a new chat in another
+folder closes the old one. None is made in the person's home, which holds no project: an agent
+there would look through all of it before the person asked for anything. A spare keeps its harness running: the idle stop waits for none. With
+`[harnesses] learn = false` no spare is made.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":9,"method":"session/options","params":{"cwd":"/home/ana/shop","_meta":{"ai.localix/harness":{"id":"codex-acp"}}}}
@@ -309,6 +319,11 @@ by however many daemons the session is opened. Choosing a value of another harne
 session: the daemon opens a session in that harness with the same folder and MCP servers, sets
 the model there, ends the one it left, keeps the session's id and answers with the new options.
 A client that knows nothing of harnesses picks one by its model.
+
+A harness that groups its own models (by the provider that serves each) has them flattened into
+its group: each model's name keeps its own group's name in front (`OpenAI · GPT-6.2`), and its
+`_meta` says the group and the model's own name under `ai.localix/provider`, so a client can group
+them again.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":2,"method":"session/set_config_option","params":{"sessionId":"6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03","configId":"model","type":"id","value":"codex-acp/default"}}
@@ -1306,6 +1321,7 @@ harness sent (D4); between a client and a harness only trace keys cross. A clien
 | `ai.localix/history`   | the `replay_complete` of a tail                                                                                                                              |
 | `ai.localix/subagent`  | an update made by, or launching, a subagent the harness runs in the session                                                                                  |
 | `ai.localix/approvals` | a mode value under which the agent acts without asking                                                                                                       |
+| `ai.localix/provider`  | a model of a harness that groups its own models: its group and its own name                                                                                   |
 | `ai.localix/terminals` | `clientCapabilities._meta` of a v1 client's `initialize`: it takes a command's output                                                                        |
 | `ai.localix/state`     | `clientCapabilities._meta` of a v1 client's `initialize`: it takes each `state_update`                                                                       |
 
@@ -1403,6 +1419,13 @@ category), wherever the daemon presents a session's options:
 
 ```json localix ai.localix/approvals
 false
+```
+
+`ai.localix/provider` is on each model of a harness that groups its own models by provider: the
+group's id and name as the harness gave them, and the model's own name without the group's:
+
+```json localix ai.localix/provider
+{ "id": "openai", "name": "OpenAI", "model": "GPT-6.2" }
 ```
 
 ## Errors

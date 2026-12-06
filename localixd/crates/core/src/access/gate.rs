@@ -241,12 +241,15 @@ pub fn needs_of(
             vec![need(at(Some(folder_of("cwd", root, own)?), None))]
         }
         // What the source runs decides the capability; the folder is checked whatever it is (S2).
+        // A sign-in program may name none: it runs in its harness's home, no folder of the
+        // person's, and any other terminal must.
         Target::Terminal => {
-            let folder = Some(folder_of(
-                "cwd",
-                reach.cwd.as_deref().unwrap_or_default(),
-                own,
-            )?);
+            let signing_in = matches!(reach.terminal, Some(TerminalSource::SignIn { .. }));
+            let folder = match reach.cwd.as_deref() {
+                Some(cwd) => Some(folder_of("cwd", cwd, own)?),
+                None if signing_in => None,
+                None => return Err(invalid("cwd", "", "a folder to run in is needed")),
+            };
             match &reach.terminal {
                 Some(source) => vec![crate::terminals::need_of(capability, source, folder)],
                 None => vec![need(at(folder, None))],

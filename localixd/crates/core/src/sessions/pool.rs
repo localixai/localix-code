@@ -1,0 +1,29 @@
+//! What the pool says of a harness reaches the sessions here: its process ended or never
+//! started (its sessions fail their turns, its spare and learning end), the machine checked (the
+//! session files followed, the next harness learned), a process ready (asked what it offers).
+
+use super::Sessions;
+use crate::{World, harnesses};
+
+impl Sessions {
+    /// What the pool said of a harness: its sessions, spare and learning follow it.
+    pub(super) fn on_pool(&mut self, world: &mut World, event: &harnesses::Event) {
+        match event {
+            harnesses::Event::Ended(harness) => {
+                self.harness_ended(world, harness);
+                self.spare_gone(harness);
+                self.learn_gone(world, harness);
+            }
+            harnesses::Event::Checked => {
+                self.follow(world.pool().entries());
+                self.learn_next(world);
+            }
+            harnesses::Event::Ready(harness) => self.learn_ready(world, harness),
+            harnesses::Event::NotStarted(harness) | harnesses::Event::Unsupported(harness) => {
+                self.spare_gone(harness);
+                self.learn_gone(world, harness);
+            }
+            harnesses::Event::SignIn(_) => {}
+        }
+    }
+}

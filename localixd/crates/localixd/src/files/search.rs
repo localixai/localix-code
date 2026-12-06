@@ -16,7 +16,9 @@ use localixd_contracts::ext::files::{FilesSearchResult, SearchLimit, SearchQuery
 use localixd_contracts::time::Now;
 use localixd_core::{FilesDone, FilesFailure};
 use localixd_files::bounded::READ_DEADLINE;
-use localixd_files::listing::{GIT_ARGS, GIT_TIMEOUT_MS, LISTING_BYTES, Listing, Walk, from_git};
+use localixd_files::listing::{
+    GIT_ARGS, GIT_TIMEOUT_MS, LISTING_BYTES, Listing, Walk, from_git, walks_below,
+};
 use localixd_files::listings::{Ask, Listings, Ticket};
 use localixd_files::rank::rank;
 use localixd_process::{Ended, Exit, Program, Run};
@@ -50,11 +52,13 @@ impl std::fmt::Debug for Order {
 
 impl FilesLink {
     /// Starts the listings' task. Inside the runtime. Git is run from `base`, the daemon's
-    /// environment as the shell was given it (`crate::git::GitShell::base`), never read here.
+    /// environment as the shell was given it (`crate::git::GitShell::base`), never read here;
+    /// `home` is the person's home by its real path, which a walk never goes below
+    /// (`walks_below`); none when the system names none.
     #[must_use]
-    pub fn start(base: Arc<[(OsString, OsString)]>) -> Self {
+    pub fn start(base: Arc<[(OsString, OsString)]>, home: Option<Arc<Path>>) -> Self {
         let (send, orders) = mpsc::channel(QUEUE);
-        tokio::spawn(run(orders, base));
+        tokio::spawn(run(orders, base, home));
         Self(send)
     }
 
@@ -83,7 +87,11 @@ impl FilesLink {
     }
 }
 
-async fn run(mut orders: mpsc::Receiver<Order>, env: Arc<[(OsString, OsString)]>) {
+async fn run(
+    mut orders: mpsc::Receiver<Order>,
+    env: Arc<[(OsString, OsString)]>,
+    home: Option<Arc<Path>>,
+) {
     let started = Instant::now();
     let mut listings: Listings<Reply> = Listings::new();
     let mut reads = FuturesUnordered::new();
@@ -101,7 +109,7 @@ async fn run(mut orders: mpsc::Receiver<Order>, env: Arc<[(OsString, OsString)]>
                         Ask::Pending(ticket) => wait(&mut listings, ticket, reply),
                         Ask::Start(ticket) => {
                             wait(&mut listings, ticket, reply);
-                            let read = tokio::spawn(listing_of(root, Arc::clone(&env)));
+                            let read = tokio::spawn(listing_of(root, Arc::clone(&env), home.clone()));
                             reads.push(async move { (ticket, read.await.ok().flatten()) });
                         }
                     }
@@ -153,15 +161,21 @@ fn wait(listings: &mut Listings<Reply>, ticket: Ticket, reply: Reply) {
 }
 
 /// `root`'s listing: git's when it is in a repository, else a walk, given up on as git is.
-async fn listing_of(root: String, env: Arc<[(OsString, OsString)]>) -> Option<Listing> {
+async fn listing_of(
+    root: String,
+    env: Arc<[(OsString, OsString)]>,
+    home: Option<Arc<Path>>,
+) -> Option<Listing> {
     if let Some(listed) = git_listing(&root, &env).await {
         return Some(listed);
     }
     let root = PathBuf::from(root);
     let deadline = Duration::from_millis(GIT_TIMEOUT_MS);
-    localixd_fs::bounded(deadline, move || Ok(walk(&root)))
-        .await
-        .ok()
+    localixd_fs::bounded(deadline, move || {
+        Ok(walk(&root, walks_below(&root, home.as_deref())))
+    })
+    .await
+    .ok()
 }
 
 /// What `git ls-files` lists under `root`; `None` when the root is in no repository or git
@@ -179,9 +193,14 @@ async fn git_listing(root: &str, env: &[(OsString, OsString)]) -> Option<Listing
     (whole || output.cut).then(|| from_git(&output.stdout, output.cut))
 }
 
-/// A walk of `root`'s tree, folder by folder as `Walk` names them.
-fn walk(root: &Path) -> Listing {
-    let mut walk = Walk::new();
+/// A walk of `root`'s tree, folder by folder as `Walk` names them; its own entries alone when it
+/// may not go `below` them.
+fn walk(root: &Path, below: bool) -> Listing {
+    let mut walk = if below {
+        Walk::new()
+    } else {
+        Walk::root_only()
+    };
     while let Some(folder) = walk.next_folder() {
         let entries = localixd_fs::tree::walk_entries(&root.join(folder));
         walk.entries(entries.iter().map(|(name, dir)| (name.as_str(), *dir)));

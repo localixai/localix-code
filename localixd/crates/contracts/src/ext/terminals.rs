@@ -73,8 +73,11 @@ pub struct TerminalsOpenParams {
     /// What it runs.
     #[serde(deserialize_with = "source_named")]
     pub source: TerminalSource,
-    /// The folder it runs in: absolute, a folder that exists (S2).
-    pub cwd: String,
+    /// The folder it runs in: absolute, a folder that exists (S2). Absent only for a sign-in
+    /// method's program, which runs in the home of the environment its harness starts with.
+    #[serde(default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
     /// Its width.
     pub cols: Cells,
     /// Its height.

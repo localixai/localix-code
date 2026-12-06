@@ -14,7 +14,7 @@ use localixd_config::merge::{Sources, merge_definitions};
 use localixd_config::probe::{commands_to_find, versions_to_ask};
 use localixd_config::resolve::{HarnessState, Machine, ResolvedHarness, resolve_harnesses};
 use localixd_contracts::ext::harnesses::HarnessSummary;
-use localixd_core::{Boot, HarnessEntry, Launch};
+use localixd_core::{Boot, HarnessEntry, Launch, Learning};
 
 use crate::probes::Probes;
 
@@ -106,23 +106,46 @@ pub fn harness_idle_ms(settings: &DaemonSettings) -> u64 {
         .map_or(localixd_core::harnesses::IDLE_MS, IdleMinutes::millis)
 }
 
+/// The person's home by its real path, as the system names it on any platform
+/// (`std::env::home_dir`: `HOME`, else the account's record on Unix; the profile folder on
+/// Windows); none when it names none. Read once at start.
+#[must_use]
+pub fn person_home() -> Option<std::sync::Arc<Path>> {
+    let home = std::env::home_dir().filter(|home| home.is_absolute())?;
+    Some(std::fs::canonicalize(&home).unwrap_or(home).into())
+}
+
 /// Where each harness is asked what a session of it would offer before any session
-/// (`Boot::learn_in`): the person's home by its real path, a folder that is always there and
-/// holds no project, so no project's own settings or hooks take part; none when `daemon.toml`
-/// says `[harnesses] learn = false`, or there is no such folder, or it is the daemon's own (S2).
+/// (`Boot::learn_in`): `localixd/learn` in the person's cache folder (`$XDG_CACHE_HOME`, else
+/// `~/Library/Caches` on macOS and `~/.cache` elsewhere), made empty here. An agent may look
+/// through its folder as a session starts; in an empty one it reads nothing of the person's, so
+/// no prompt of the system's asks for their photos or music on the daemon's behalf, and no
+/// project's own settings or hooks take part. None when `daemon.toml` says
+/// `[harnesses] learn = false`, there is no home, the folder cannot be made, or it would be the
+/// daemon's own (S2).
 #[must_use]
 pub fn learn_in(
     settings: &DaemonSettings,
     env: &BTreeMap<String, String>,
     home: &Path,
-) -> Option<String> {
+) -> Option<Learning> {
     if !settings.harnesses.learn.unwrap_or(true) {
         return None;
     }
     let person = std::fs::canonicalize(env.get("HOME")?).ok()?;
-    let own = std::fs::canonicalize(home).ok();
-    (person.is_dir() && own.as_deref() != Some(person.as_path()))
-        .then(|| person.to_string_lossy().into_owned())
+    let caches = match env.get("XDG_CACHE_HOME") {
+        Some(caches) if Path::new(caches).is_absolute() => PathBuf::from(caches),
+        _ if cfg!(target_os = "macos") => person.join("Library/Caches"),
+        _ => person.join(".cache"),
+    };
+    let folder = caches.join("localixd/learn");
+    std::fs::create_dir_all(&folder).ok()?;
+    let folder = std::fs::canonicalize(folder).ok()?;
+    let own = std::fs::canonicalize(home).ok()?;
+    (!folder.starts_with(&own) && !own.starts_with(&folder)).then(|| Learning {
+        folder: folder.to_string_lossy().into_owned(),
+        home: person.to_string_lossy().into_owned(),
+    })
 }
 
 /// The core's start: every harness resolved against this machine.

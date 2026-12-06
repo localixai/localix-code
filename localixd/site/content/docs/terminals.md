@@ -23,7 +23,9 @@ the base environment, the variables its harness's definition sets or passes, and
 `_ai.localix/harnesses/list` (`"terminal": true`); one that cannot, a sign-in method that is not a
 terminal one, or a harness that has not said its methods yet (start it once), is refused with
 `-32602` and the reason in `data`. The folder, `cwd`, is checked as a session's is: an absolute
-path to a folder that exists and is not the daemon's own.
+path to a folder that exists and is not the daemon's own. A `signIn` terminal may leave it out:
+its program then runs in the home of the environment its harness starts with, so a client signs
+in before it knows any folder. Every other source needs one.
 
 A `signIn` terminal is how a client runs a harness's `terminal` sign-in method: the daemon starts
 the harness's own program with the method's arguments, and a zero exit status is a sign-in made,

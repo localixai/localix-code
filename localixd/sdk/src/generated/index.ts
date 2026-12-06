@@ -377,6 +377,7 @@ export type {
   StateMeta,
   SubagentMeta,
   TerminalsMeta,
+  ProviderMeta,
   TurnMeta,
   UsageChangedNotification,
   TerminalEnd,

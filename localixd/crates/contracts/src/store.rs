@@ -80,10 +80,12 @@ pub struct HarnessFacts {
     /// The harness's slash commands, as it last offered them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commands: Option<HarnessCommands>,
-    /// The launch at which the harness was found to offer no `session/options`: it is not
-    /// started again to learn its options before a session until its version or command changes.
+    /// The launch at which learning its options before a session failed (its trial session
+    /// refused or gave none): it is not started again for this until its version or command
+    /// changes. Kept under its own name: the launches an earlier daemon kept as offering no
+    /// `session/options` (`noOptions`) are tried again by the trial session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub no_options: Option<Launched>,
+    pub unlearned: Option<Launched>,
     /// Its plan windows as it last said them, so a client sees them after a restart, with their
     /// age, before the harness says them again (S8: only what its `limits` read).
     #[serde(default, skip_serializing_if = "Option::is_none")]

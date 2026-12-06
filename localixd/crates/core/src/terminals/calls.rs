@@ -36,7 +36,7 @@ impl Terminals {
         else {
             return;
         };
-        let Opening { params, run } = opening;
+        let Opening { params, run, .. } = opening;
         let size = size(params.cols.get(), params.rows.get());
         let made = Ghostty::new(size.rows, size.cols)
             .and_then(|screen| Ok((Engine::view(&screen)?, screen)));
@@ -159,9 +159,18 @@ impl Terminals {
             Ok(run) => run,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
+        let Some(cwd) = (params.cwd.clone()).or_else(|| run.env.get("HOME").cloned()) else {
+            let error = Error::invalid_params().data(json!({
+                "reason": "no home is known to run it in: name a folder (cwd)",
+            }));
+            return world.answer(from.conn, from.req, Err(error));
+        };
         self.opening = self.opening.saturating_add(1);
-        let cwd = params.cwd.clone();
-        let opening = Box::new(Opening { params, run });
+        let opening = Box::new(Opening {
+            cwd: cwd.clone(),
+            params,
+            run,
+        });
         let waiting = machine::Waiting::Terminals(Waiting::Folder { from, opening });
         world.read(ReadCall::Folder(cwd), waiting);
     }

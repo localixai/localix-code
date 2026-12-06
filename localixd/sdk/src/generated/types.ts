@@ -8699,6 +8699,13 @@ export type TerminalsMeta = {
   [key: string]: unknown;
 };
 
+export type ProviderMeta = {
+  id: string;
+  name: string;
+  model: string;
+  [key: string]: unknown;
+};
+
 export type TurnMeta = {
   /** A state a client does not know is shown as it came. */
   state: "idle" | "running" | "waiting" | string;
@@ -9010,7 +9017,8 @@ export type TerminalsListResult = {
 
 export type TerminalsOpenParams = {
   source: TerminalSource;
-  cwd: string;
+  /** The folder it runs in: absolute, a folder that exists. Absent only for a sign-in method's program, which runs in the home of the environment its harness starts with; any other source without it is -32602. */
+  cwd?: string;
   cols: number;
   rows: number;
   _meta?: {
