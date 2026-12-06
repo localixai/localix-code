@@ -1,0 +1,72 @@
+[package]
+name = "localixd-vt"
+description = "A terminal's screen: a program's output in, frames of cells and encoded input out"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# A moment as the daemon passes it in (P1), and the wire's base64.
+localixd-contracts = { path = "../contracts" }
+ghostty-vt-sys.workspace = true
+memchr.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints.cargo]
+# A dependency no target uses is an error (P6): cargo's own check, so no separate tool is needed.
+unused_dependencies = "deny"
+
+[lints.rust]
+# The workspace's, but `unsafe` denied rather than forbidden: allowed on the adapter of the terminal
+# library alone (`src/ghostty.rs`, AGENTS.md P5). `tests/layers.rs` holds this table to the
+# workspace's in every other line.
+unsafe_code = "deny"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+
+[lints.clippy]
+# Pedantic as a whole (lint-pedantic-selective is taken stricter: all of it, set aside only in
+# place with `#[expect(..., reason = "...")]`, never here).
+pedantic = { level = "deny", priority = -1 }
+# A panic is a bug (err-no-unwrap-prod, anti-unwrap-abuse): none in working code.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+string_slice = "deny"
+# What reaches stdout is the protocol; people read stderr through the log (S7).
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+mem_forget = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+clone_on_ref_ptr = "deny"
+redundant_clone = "deny"
+# Our own enums are matched exhaustively (pat-exhaustive-enum).
+wildcard_enum_match_arm = "deny"
+map_err_ignore = "deny"
+unwrap_in_result = "deny"
+unused_result_ok = "deny"
+significant_drop_in_scrutinee = "deny"
+unchecked_time_subtraction = "deny"
+# One module layout: `x.rs` beside `x/`, never `x/mod.rs`.
+mod_module_files = "deny"
+partial_pub_fields = "deny"
+iter_over_hash_type = "deny"
+rc_mutex = "deny"
+mutex_atomic = "deny"
+infinite_loop = "deny"
+panic_in_result_fn = "deny"
+large_futures = "deny"
+await_holding_lock = "deny"

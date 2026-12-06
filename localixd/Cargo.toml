@@ -50,6 +50,13 @@ serde = { version = "=1.0.229", features = ["derive"] }
 # transports that make lines): the copy the SDK already links, no feature of its own beyond std.
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
 serde_json = "=1.0.154"
+# The terminal library behind crates/vt (AGENTS.md P5, R2): libghostty-vt 1.0.1 through its raw
+# bindings, linked statically. Its build fetches the release's library where one is published
+# (macOS) and holds it to the sha256 the crate pins, or builds it from the pinned source with Zig
+# 0.17 (Linux, as the release's build does). An exact version: its C ABI is the release's.
+ghostty-vt-sys = "=0.9.0"
+# The marks of a frame a program holds back, looked for in every read of its output.
+memchr = "=2.8.3"
 thiserror = "=2.0.21"
 # Noise handshakes only; frames are ours (transport mode caps a message at 65535 bytes,
 # snow-0.10.3/src/constants.rs `MAXMSGLEN`, and ours carry up to 32 MiB). 0.10.3 for

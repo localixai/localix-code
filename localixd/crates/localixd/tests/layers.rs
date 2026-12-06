@@ -24,6 +24,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("e2e", Some(&[])),
     // A password login keys e2e's sealed frames (R2).
     ("login", Some(&["e2e"])),
+    // A terminal's screen, the one crate that may use `unsafe`, in its adapter alone (P5).
+    ("vt", Some(&["contracts"])),
     ("files", Some(&["contracts"])),
     ("git", Some(&["contracts"])),
     // A registry entry becomes a harness definition, held to its checks (R2).
@@ -54,6 +56,7 @@ const PURE: &[&str] = &[
     "link",
     "e2e",
     "login",
+    "vt",
     "files",
     "git",
     "registry",
@@ -84,6 +87,9 @@ const PURE_VENDORS: &[&str] = &[
     "argon2",
     "opaque-ke",
     "voprf",
+    // vt's terminal library and the search for a held frame's marks (AGENTS.md R2, 2026-12-06).
+    "ghostty-vt-sys",
+    "memchr",
     // config's edits that keep the person's comments and layout (AGENTS.md R2, 2026-11-28).
     "toml_edit",
 ];
@@ -336,3 +342,6 @@ fn c2_no_source_file_is_over_300_lines() {
         over.join("\n")
     );
 }
+
+#[path = "layers/unsafe_home.rs"]
+mod unsafe_home;
