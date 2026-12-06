@@ -6,12 +6,12 @@
 
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::{AskId, Inbound, ReqId};
-use localixd_contracts::ids::SessionId;
+use localixd_contracts::ids::{SessionId, TerminalId};
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::wire::Meta;
 use serde_json::Value;
 
-use crate::io::{GitAnswer, ReadAnswer, WatchEvent};
+use crate::io::{GitAnswer, ReadAnswer, TerminalEvent, WatchEvent};
 use crate::route::{Call, HarnessCall, HarnessNote, Note};
 use crate::{ConnId, DeviceGrant, HarnessConn};
 
@@ -55,6 +55,9 @@ pub enum Input {
     /// Where the shell's warm-up stands: every step, whole. Kept for `_ai.localix/harnesses/list`
     /// and told to every client as `_ai.localix/harnesses/preparing`.
     Preparing(localixd_contracts::ext::harnesses::HarnessesPreparing),
+    /// What a terminal's PTY wrote, or its end (an [`Effect::Terminal`](crate::Effect::Terminal)
+    /// opened it).
+    Terminal(TerminalId, TerminalEvent),
 }
 
 impl Input {

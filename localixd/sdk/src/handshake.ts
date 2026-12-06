@@ -18,7 +18,7 @@ import { readMeta } from './meta.js'
  * The extension's protocol number this SDK speaks: the daemon's `LOCALIX_PROTOCOL`
  * (`crates/contracts/src/meta.rs`), which its tests hold this to.
  */
-export const LOCALIX_PROTOCOL = 4
+export const LOCALIX_PROTOCOL = 5
 
 /** The ACP version this SDK speaks (D3: the daemon's core speaks v2). */
 export const ACP_VERSION = 2

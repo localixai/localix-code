@@ -151,7 +151,7 @@ pub(crate) fn paths(paths: &[&str]) -> Vec<GitPath> {
 
 pub(crate) fn kind<T: std::fmt::Debug>(result: Result<T, GitError>) -> GitErrorKind {
     match result {
-        Err(GitError::Refused(refusal)) => refusal.kind,
+        Err(GitError::Refused(refusal)) => refusal.kind.get().unwrap(),
         other => panic!("not a refusal: {other:?}"),
     }
 }
@@ -163,7 +163,13 @@ pub(crate) fn states(repo: &Repo) -> Vec<(String, GitState, GitState)> {
     status
         .files
         .into_iter()
-        .map(|file| (file.path, file.index, file.worktree))
+        .map(|file| {
+            (
+                file.path,
+                file.index.get().unwrap(),
+                file.worktree.get().unwrap(),
+            )
+        })
         .collect()
 }
 

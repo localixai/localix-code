@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::HarnessId;
 use crate::time::Timestamp;
-use crate::wire::{Count, Meta, Percent, present, text};
+use crate::wire::{Count, Meta, Open, Percent, Variant, present, text};
 
 /// Whether a harness says anything of its usage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -17,6 +17,8 @@ pub enum UsageState {
     Unavailable,
 }
 
+impl Variant for UsageState {}
+
 /// Why a harness's usage is not `ok`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -24,6 +26,8 @@ pub enum UsageReason {
     /// The harness's definition says nothing of how it tells its usage (no `limits`).
     NotSupported,
 }
+
+impl Variant for UsageReason {}
 
 /// `[a-z]` and then `[a-z0-9_]`: a window's id.
 fn window_id(text: &str) -> Option<&str> {
@@ -74,14 +78,14 @@ pub struct HarnessUsage {
     /// The harness.
     pub harness: HarnessId,
     /// Whether it says anything of its usage.
-    pub state: UsageState,
+    pub state: Open<UsageState>,
     /// Why not.
     #[serde(
         default,
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
-    pub reason: Option<UsageReason>,
+    pub reason: Option<Open<UsageReason>>,
     /// Its windows, in the order it first said them.
     pub windows: Vec<UsageWindow>,
     /// When it last said one (the moment of the answer, before it said any).

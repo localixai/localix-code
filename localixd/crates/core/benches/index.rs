@@ -51,8 +51,8 @@ fn core() -> Core {
         name: "Alpha".to_owned(),
         description: None,
         icon: None,
-        state: HarnessStateKind::Ready,
-        source: Some(HarnessSource::Config),
+        state: HarnessStateKind::Ready.into(),
+        source: Some(HarnessSource::Config.into()),
     };
     let launch = Launch {
         argv: vec!["alpha".to_owned()],

@@ -86,7 +86,7 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<Harness
             .get("description")
             .and_then(Value::as_str)
             .map(str::to_owned),
-        kind: AuthMethodKind::Terminal,
+        kind: AuthMethodKind::Terminal.into(),
         terminal: Some(TerminalSignIn {
             command,
             args,
@@ -121,7 +121,7 @@ fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<HarnessAut
             id: agent.method_id.0.to_string(),
             name: agent.name,
             description: agent.description,
-            kind: AuthMethodKind::Agent,
+            kind: AuthMethodKind::Agent.into(),
             terminal: None,
         },
         AuthMethod::Terminal(terminal) => HarnessAuthMethod {
@@ -129,13 +129,13 @@ fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<HarnessAut
             id: terminal.method_id.0.to_string(),
             name: terminal.name,
             description: terminal.description,
-            kind: AuthMethodKind::Terminal,
+            kind: AuthMethodKind::Terminal.into(),
         },
         AuthMethod::Other(other) => HarnessAuthMethod {
             id: other.method_id.0.to_string(),
             name: other.name,
             description: None,
-            kind: AuthMethodKind::Other,
+            kind: AuthMethodKind::Other.into(),
             terminal: None,
         },
         _ => return None,

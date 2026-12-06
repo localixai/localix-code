@@ -5,7 +5,7 @@
 
 use localixd_contracts::access::Capability::{
     self, DevicesManage, FilesRead, SessionsApprove, SessionsCancel, SessionsPrompt, SessionsRead,
-    SessionsStart, UsageRead,
+    SessionsStart, TerminalsShell, UsageRead,
 };
 use localixd_contracts::access::{
     ASK_TIMEOUT_SECONDS, Decision, Decisions, DeviceGrant, normal, within,
@@ -18,9 +18,9 @@ use super::{AccessConfig, AccessProfile, Folder};
 /// The profiles every daemon knows, by name, and what each allows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuiltIn {
-    /// Everything: the person at this machine.
+    /// Everything but a shell in a terminal: the person at this machine.
     Owner,
-    /// Everything but managing devices.
+    /// Everything but managing devices and a shell in a terminal.
     Full,
     /// Day-to-day work in the device's folders and harnesses.
     Chat,
@@ -70,12 +70,13 @@ impl BuiltIn {
         }
     }
 
-    /// Whether it allows `capability`.
+    /// Whether it allows `capability`. No profile allows `terminals.shell`: a person names it
+    /// in a device's or a profile's `allow` (S1).
     #[must_use]
     pub fn allows(self, capability: Capability) -> bool {
         match self {
-            Self::Owner => true,
-            Self::Full => capability != DevicesManage,
+            Self::Owner => capability != TerminalsShell,
+            Self::Full => capability != DevicesManage && capability != TerminalsShell,
             Self::Chat => CHAT.contains(&capability),
             Self::Approver => APPROVER.contains(&capability),
             Self::Viewer => VIEWER.contains(&capability),

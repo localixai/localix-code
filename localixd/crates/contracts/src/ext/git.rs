@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ext::files::{EntryPath, Root};
-use crate::wire::{Count, Meta, Whole, present};
+use crate::wire::{Count, Meta, Open, Variant, Whole, present};
 
 pub use super::git_change::{
     BranchName, CommitMessage, GIT_PATHS, GIT_REFUSED, GitCheckoutParams, GitCommitParams,
@@ -46,6 +46,8 @@ pub enum GitState {
     Conflicted,
 }
 
+impl Variant for GitState {}
+
 /// One changed file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -60,9 +62,9 @@ pub struct GitFile {
     )]
     pub from: Option<String>,
     /// Its state in the index.
-    pub index: GitState,
+    pub index: Open<GitState>,
     /// Its state in the work tree.
-    pub worktree: GitState,
+    pub worktree: Open<GitState>,
 }
 
 /// `_ai.localix/git/status`'s result: branch, upstream distance and every changed file.

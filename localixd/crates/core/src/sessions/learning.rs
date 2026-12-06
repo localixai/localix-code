@@ -109,8 +109,8 @@ impl Learning {
             .filter(|entry| entry.launch.is_some())
             .filter(|entry| {
                 matches!(
-                    entry.summary.state,
-                    HarnessStateKind::Ready | HarnessStateKind::Outdated
+                    entry.summary.state.get(),
+                    Some(HarnessStateKind::Ready | HarnessStateKind::Outdated)
                 )
             })
             .filter(|entry| !self.known(entry) && !self.now.contains_key(&entry.summary.id))

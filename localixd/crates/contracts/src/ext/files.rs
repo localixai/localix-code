@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::wire::{Base64, Count, Meta, NonNegative, SafeInt, nullable, present};
+use crate::wire::{Base64, Count, Meta, NonNegative, Open, SafeInt, Variant, nullable, present};
 
 pub use super::paths::{EntryPath, RelativePath, Root};
 pub use super::search::{
@@ -34,6 +34,8 @@ pub enum FileKind {
     Other,
 }
 
+impl Variant for FileKind {}
+
 /// One entry of a folder.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -41,7 +43,7 @@ pub struct FileEntry {
     /// Its name.
     pub name: String,
     /// What it is.
-    pub kind: FileKind,
+    pub kind: Open<FileKind>,
     /// Bytes, for a file.
     #[serde(
         default,

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::HarnessId;
-use crate::wire::{Meta, present};
+use crate::wire::{Meta, Open, True, Variant, present};
 
 /// Whether a harness can run here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -20,6 +20,8 @@ pub enum HarnessStateKind {
     Unsupported,
 }
 
+impl Variant for HarnessStateKind {}
+
 /// Where a harness comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -31,6 +33,8 @@ pub enum HarnessSource {
     /// Found already installed on this machine.
     Detected,
 }
+
+impl Variant for HarnessSource {}
 
 /// A harness as every client may see it. The icon is a standalone SVG to draw as an image (S5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,14 +59,14 @@ pub struct HarnessSummary {
     )]
     pub icon: Option<String>,
     /// Whether it can run here.
-    pub state: HarnessStateKind,
+    pub state: Open<HarnessStateKind>,
     /// Where it comes from.
     #[serde(
         default,
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
-    pub source: Option<HarnessSource>,
+    pub source: Option<Open<HarnessSource>>,
 }
 
 /// A harness with what a person needs to make it run: the command it looks for, the version
@@ -135,6 +139,15 @@ pub struct HarnessDetail {
         skip_serializing_if = "Option::is_none"
     )]
     pub removable: Option<bool>,
+    /// `true` when it can be opened in a terminal (`_ai.localix/terminals/open` with a harness
+    /// source): its definition names an interactive command and it can run here; absent
+    /// otherwise.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub terminal: Option<True>,
 }
 
 /// What a step of making the harnesses ready does.
@@ -151,6 +164,8 @@ pub enum PreparingKind {
     Install,
 }
 
+impl Variant for PreparingKind {}
+
 /// Where a step stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -165,12 +180,14 @@ pub enum PreparingState {
     Failed,
 }
 
+impl Variant for PreparingState {}
+
 /// One step of making the harnesses ready.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct PreparingStep {
     /// What it does.
-    pub kind: PreparingKind,
+    pub kind: Open<PreparingKind>,
     /// The harness an adapter step makes ready.
     #[serde(
         default,
@@ -193,7 +210,7 @@ pub struct PreparingStep {
     )]
     pub version: Option<String>,
     /// Where it stands.
-    pub state: PreparingState,
+    pub state: Open<PreparingState>,
     /// Why it failed, in words.
     #[serde(
         default,

@@ -41,7 +41,7 @@ impl Group {
     }
 
     /// Whether `signal` reached any member; false once nothing is left (ESRCH).
-    fn signal(&self, signal: Signal) -> bool {
+    pub(crate) fn signal(&self, signal: Signal) -> bool {
         kill_process_group(self.id, signal).is_ok()
     }
 

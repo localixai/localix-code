@@ -12,6 +12,7 @@ mod files_call;
 mod git;
 mod harness_change;
 mod machine_facts;
+mod terminal;
 mod watch;
 
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
@@ -21,4 +22,5 @@ pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
 pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
 pub use harness_change::{ChangeFailure, HarnessChange};
 pub use machine_facts::MachineFacts;
+pub use terminal::{Bytes, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use watch::{WatchCall, WatchEvent};

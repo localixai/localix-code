@@ -51,8 +51,8 @@ impl Usage {
         let age = wall.saturating_sub(checked);
         Some(HarnessUsage {
             harness: harness.clone(),
-            state,
-            reason,
+            state: state.into(),
+            reason: reason.map(Into::into),
             stale: past_reset(&windows, wall),
             windows,
             checked_at: Timestamp::from_unix_millis(checked)?,

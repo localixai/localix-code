@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ext::files::{EntryPath, Root};
-use crate::wire::{Meta, chars_within, present, text};
+use crate::wire::{Meta, Open, Variant, chars_within, present, text};
 
 /// The most paths one stage, unstage or discard names.
 pub const GIT_PATHS: usize = 1000;
@@ -125,12 +125,14 @@ pub enum GitErrorKind {
     Failed,
 }
 
+impl Variant for GitErrorKind {}
+
 /// The `data` of a [`GIT_REFUSED`] error.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct GitRefusal {
     /// Why.
-    pub kind: GitErrorKind,
+    pub kind: Open<GitErrorKind>,
     /// Git's own words.
     pub message: String,
     /// The files concerned.

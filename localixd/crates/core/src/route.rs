@@ -11,7 +11,7 @@ use localixd_contracts::acp::Error;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{access, auth, files, git, host, index, protocol, sessions, usage};
+use crate::{access, auth, cancel, files, git, host, index, protocol, sessions, terminals, usage};
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
 /// its own, the params handed back for the next family.
@@ -108,6 +108,8 @@ families!(
         Usage(usage::Call),
         /// A harness signed in, passed through: `auth/*`, `providers/*`.
         Auth(auth::Call),
+        /// The daemon's terminals: `_ai.localix/terminals/*`.
+        Terminals(terminals::Call),
     }
 );
 
@@ -116,6 +118,8 @@ families!(
 pub enum Note {
     /// The sessions'.
     Sessions(sessions::Note),
+    /// `$/cancel_request`: a call of the client's own cancelled (`cancel.rs`).
+    Cancel(cancel::Cancel),
 }
 
 impl Note {
@@ -123,8 +127,12 @@ impl Note {
     /// none when no family takes it, and it is ignored as JSON-RPC has it.
     #[must_use]
     pub fn parse(method: &str, params: Value) -> Option<Result<Self, Error>> {
-        match sessions::Note::parse(method, params) {
-            Parsed::Mine(parsed) => Some(parsed.map(Self::Sessions)),
+        let params = match sessions::Note::parse(method, params) {
+            Parsed::Mine(parsed) => return Some(parsed.map(Self::Sessions)),
+            Parsed::Other(params) => params,
+        };
+        match cancel::Cancel::parse(method, params) {
+            Parsed::Mine(parsed) => Some(parsed.map(Self::Cancel)),
             Parsed::Other(_) => None,
         }
     }
@@ -145,6 +153,8 @@ pub enum HarnessNote {
     Sessions(sessions::HarnessNote),
     /// Its sign-in's (`auth/status_update`).
     Auth(auth::HarnessNote),
+    /// `$/cancel_request`: a question of the harness's own withdrawn (`sessions/asks.rs`).
+    Cancel(cancel::Cancel),
 }
 
 impl HarnessNote {
@@ -156,8 +166,12 @@ impl HarnessNote {
             Parsed::Mine(parsed) => return Some(parsed.map(Self::Sessions)),
             Parsed::Other(params) => params,
         };
-        match auth::HarnessNote::parse(method, params) {
-            Parsed::Mine(parsed) => Some(parsed.map(Self::Auth)),
+        let params = match auth::HarnessNote::parse(method, params) {
+            Parsed::Mine(parsed) => return Some(parsed.map(Self::Auth)),
+            Parsed::Other(params) => params,
+        };
+        match cancel::Cancel::parse(method, params) {
+            Parsed::Mine(parsed) => Some(parsed.map(Self::Cancel)),
             Parsed::Other(_) => None,
         }
     }

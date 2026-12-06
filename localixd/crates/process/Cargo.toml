@@ -8,13 +8,19 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-rustix.workspace = true
+# `pty` (the terminal a program runs in: `openpt`, `grantpt`, `unlockpt`, `ptsname`, and `fs`'s
+# `open` of its other end, all safe calls, P5) and `termios` (`tcsetwinsize`, its size), for
+# `pty.rs`. Lost: `libc`'s `openpty` and `ioctl` (`unsafe`), `portable-pty` (a thread per
+# terminal and `unsafe` of its own).
+rustix = { workspace = true, features = ["pty", "termios"] }
 thiserror.workspace = true
 # `process` (children, their exit as an event: SIGCHLD, or a pidfd on Linux), `io-util` (reads
 # and writes of their pipes), `time` (one deadline a run), `macros` (`select!` over a harness's
 # exit, its stop and its error output), `signal` (a handler in place of a stop signal the process
-# was started ignoring, so its children get the default action back: `signals.rs`).
-tokio = { workspace = true, features = ["process", "io-util", "time", "macros", "signal"] }
+# was started ignoring, so its children get the default action back: `signals.rs`), `net`
+# (`AsyncFd`: a terminal's end read and written as the runtime says it is ready, no thread of its
+# own, `pty.rs`), `sync` (a terminal's control, a bounded channel its owner sends on).
+tokio = { workspace = true, features = ["process", "io-util", "time", "macros", "signal", "net", "sync"] }
 
 [dev-dependencies]
 proptest.workspace = true

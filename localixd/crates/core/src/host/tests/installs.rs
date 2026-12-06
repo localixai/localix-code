@@ -46,6 +46,7 @@ fn follows(world: &mut World) -> Vec<(bool, String)> {
             | Effect::Read(..)
             | Effect::Git(..)
             | Effect::Devices(..)
+            | Effect::Terminal(_)
             | Effect::Log(_)
             | Effect::Exit => None,
         })

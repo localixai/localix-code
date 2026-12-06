@@ -66,8 +66,8 @@ impl Rig {
             name: "Fake".to_owned(),
             description: None,
             icon: None,
-            state: HarnessStateKind::Ready,
-            source: Some(HarnessSource::Config),
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
         };
         let launch = Launch {
             argv: vec!["fake".to_owned()],
@@ -143,6 +143,7 @@ impl Rig {
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..) => None,

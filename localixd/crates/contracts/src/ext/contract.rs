@@ -3,7 +3,7 @@
 //! their own, and the `data` of our error codes. A checker visits it with its own [`Visit`] (the
 //! schema test does), so nothing is listed twice.
 
-use crate::access::{ACCESS_REFUSED, AccessRefusal, DeviceGrant};
+use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
 use crate::ext::manage::RegistryAgent;
@@ -11,12 +11,14 @@ use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::sessions::SessionEntry;
 use crate::ext::sign_in::{HarnessAuthMethod, TerminalSignIn, TerminalVariable};
+use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
     PromptMeta, ProtocolMeta, StateMeta, SubagentMeta, TerminalsMeta, TurnMeta,
 };
 use crate::stream::{Cursor, HistoryMeta};
+use crate::wire::{Open, OpenKind};
 
 /// What a walk of the contract is shown, one call per piece.
 pub trait Visit {
@@ -42,11 +44,16 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TerminalSignIn>("TerminalSignIn");
     visit.shape::<TerminalVariable>("TerminalVariable");
     visit.shape::<RegistryAgent>("RegistryAgent");
+    visit.shape::<Open<Decision>>("Decision");
     visit.shape::<DeviceGrant>("DeviceGrant");
     visit.shape::<AccessRefusal>("AccessRefusal");
     visit.shape::<GitRefusal>("GitRefusal");
     visit.shape::<HarnessUsage>("HarnessUsage");
     visit.shape::<SessionEntry>("SessionEntry");
+    visit.shape::<TerminalSource>("TerminalSource");
+    visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");
+    visit.shape::<TerminalEnd>("TerminalEnd");
+    visit.shape::<TerminalEntry>("TerminalEntry");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

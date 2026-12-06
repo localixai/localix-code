@@ -87,7 +87,7 @@ pub fn list(folder: &Path, most: usize) -> Result<(Vec<FileEntry>, usize), Error
             .flatten();
         entries.push(FileEntry {
             name: name.file_name().to_string_lossy().into_owned(),
-            kind,
+            kind: kind.into(),
             size,
             modified,
         });

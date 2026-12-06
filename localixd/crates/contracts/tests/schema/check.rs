@@ -70,7 +70,7 @@ pub(crate) fn schema_doc() -> Value {
 }
 
 /// `doc` with its root a reference to the shape `def`.
-fn compiled(doc: &Value, def: &str) -> Schema {
+pub(crate) fn compiled(doc: &Value, def: &str) -> Schema {
     let one = json!({ "$schema": doc["$schema"], "$defs": doc["$defs"], "$ref": format!("#/$defs/{def}") });
     let schema = Schema::new(&one);
     assert_eq!(
@@ -95,7 +95,7 @@ pub(crate) fn def_named(reference: &Value) -> String {
 }
 
 /// Whether every field `had` has is in `has`, with the same value; `null` is as absent.
-fn keeps(has: &Value, had: &Value) -> bool {
+pub(crate) fn keeps(has: &Value, had: &Value) -> bool {
     match (has, had) {
         (Value::Object(has), Value::Object(had)) => had.iter().all(|(key, value)| {
             value.is_null() && !has.contains_key(key)

@@ -33,8 +33,8 @@ fn entry(harness: &str, name: &str) -> HarnessEntry {
         name: name.to_owned(),
         description: None,
         icon: None,
-        state: HarnessStateKind::Ready,
-        source: Some(HarnessSource::Config),
+        state: HarnessStateKind::Ready.into(),
+        source: Some(HarnessSource::Config.into()),
     };
     let launch = Launch {
         argv: vec![harness.to_owned()],
@@ -115,6 +115,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             )
             | Effect::Git(..)
             | Effect::Watch(_)
+            | Effect::Terminal(_)
             | Effect::Log(_)
             | Effect::Exit
             | Effect::Devices(..) => continue,

@@ -36,8 +36,8 @@ fn entry(id: &str, name: &str, sessions_dir: Option<&str>) -> HarnessEntry {
             name: name.to_owned(),
             description: None,
             icon: None,
-            state: HarnessStateKind::Ready,
-            source: Some(HarnessSource::Config),
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
         },
         launch: Some(Launch {
             argv: vec![id.to_owned()],
@@ -165,7 +165,8 @@ impl Daemon {
                     .push_back(Input::Read(ask, ReadAnswer::Print(None)));
             }
             Effect::CloseClient(_)
-            | Effect::Exit
+
+            | Effect::Terminal(_)            | Effect::Exit
             | Effect::Devices(..)
             // The index's cases call no files, git or machine and follow no root's files.
             | Effect::Git(..)
@@ -229,7 +230,7 @@ impl Daemon {
                 let made = self.agents.get_mut(&id).unwrap().new_unprompted(&cwd);
                 (ask, json!({ "sessionId": made, "configOptions": [] }))
             }
-            ToHarness::Notify { .. } | ToHarness::Answer { .. } => return,
+            ToHarness::Notify { .. } | ToHarness::Answer { .. } | ToHarness::Withdraw(_) => return,
         };
         self.answer(conn, &id, ask, result);
     }

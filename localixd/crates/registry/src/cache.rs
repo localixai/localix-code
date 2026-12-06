@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use localixd_harness::definition::Icon;
+use localixd_harness::definition::{HarnessDefinition, Icon};
 use localixd_harness::text::within;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -110,17 +110,35 @@ impl RegistryCache {
         }
     }
 
-    /// The entries of found harnesses whose icon the cache does not hold yet.
+    /// The entries named in `ids` (found here, or added with no icon) that have an icon the
+    /// cache does not hold yet.
     #[must_use]
-    pub fn icons_missing(&self, detected: &[Detected]) -> Vec<&Entry> {
+    pub fn icons_missing(&self, ids: &[&str]) -> Vec<&Entry> {
         self.entries
             .iter()
             .filter(|entry| {
-                detected
-                    .iter()
-                    .any(|found| found.definition.id.as_str() == entry.id)
+                ids.contains(&entry.id.as_str())
                     && entry.icon.is_some()
                     && !self.icons.contains_key(&entry.id)
+            })
+            .collect()
+    }
+
+    /// Each definition with no icon of its own given the one the cache holds for its id: an
+    /// agent added before the registry had its icon gets it at the next fetch, with no change to
+    /// what was added. The configuration checks it (S5) where the sources merge.
+    #[must_use]
+    pub fn fill_icons(&self, definitions: Vec<HarnessDefinition>) -> Vec<HarnessDefinition> {
+        definitions
+            .into_iter()
+            .map(|mut definition| {
+                if definition.icon.is_none() {
+                    definition.icon = self
+                        .icons
+                        .get(definition.id.as_str())
+                        .and_then(|icon| Icon::try_from(icon.svg.clone()).ok());
+                }
+                definition
             })
             .collect()
     }

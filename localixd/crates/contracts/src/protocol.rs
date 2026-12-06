@@ -82,6 +82,10 @@ pub enum Target {
     Root,
     /// The harness asked for in `_meta` (else the default): a call passed through to it.
     Harness,
+    /// `source` and `cwd` of a terminal opened: a harness's command needs the row's capability
+    /// for the folder and harness, a sign-in `agents.login` for the harness, a shell
+    /// `terminals.shell` for the folder.
+    Terminal,
 }
 
 /// Who may call a method: the capability it needs and what the call touches.

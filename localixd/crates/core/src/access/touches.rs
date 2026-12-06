@@ -10,6 +10,7 @@ use localixd_contracts::acp::{
     InitialSessionConfigOption, McpServer, NewSessionRequest, SessionConfigOptionValue,
     SessionOptionsRequest,
 };
+use localixd_contracts::ext::terminals::TerminalSource;
 use localixd_contracts::wire::Meta;
 
 use crate::machine;
@@ -28,6 +29,7 @@ pub struct Touched<'a> {
     pub(super) servers: &'a [McpServer],
     pub(super) option: Option<(&'a str, &'a SessionConfigOptionValue)>,
     pub(super) initial: &'a [InitialSessionConfigOption],
+    pub(super) terminal: Option<&'a TerminalSource>,
 }
 
 impl<'a> Touched<'a> {
@@ -40,6 +42,7 @@ impl<'a> Touched<'a> {
         servers: &[],
         option: None,
         initial: &[],
+        terminal: None,
     };
 
     /// A call on one session (`sessionId`).
@@ -108,6 +111,16 @@ impl<'a> Touched<'a> {
         }
     }
 
+    /// `_ai.localix/terminals/open`: what it runs and the folder it runs in.
+    #[must_use]
+    pub fn terminal(source: &'a TerminalSource, cwd: &'a str) -> Self {
+        Self {
+            cwd: Some(Path::new(cwd)),
+            terminal: Some(source),
+            ..Self::NOTHING
+        }
+    }
+
     /// A call on a folder's files (`root`).
     #[must_use]
     pub fn root(root: &'a str) -> Self {
@@ -153,6 +166,7 @@ impl Touches for Call {
             Self::Host(call) => call.touches(),
             Self::Usage(call) => call.touches(),
             Self::Auth(call) => call.touches(),
+            Self::Terminals(call) => call.touches(),
         }
     }
 }

@@ -17,11 +17,11 @@ use crate::{ConnId, World};
 
 fn step(kind: PreparingKind, harness: Option<&str>, state: PreparingState) -> PreparingStep {
     PreparingStep {
-        kind,
+        kind: kind.into(),
         harness: harness.map(|id| HarnessId::try_from(id.to_owned()).unwrap()),
         name: None,
         version: None,
-        state,
+        state: state.into(),
         error: None,
     }
 }

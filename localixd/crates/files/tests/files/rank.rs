@@ -37,7 +37,7 @@ fn a_whole_name_first_then_a_start_then_inside_a_name_then_the_path_then_scatter
 fn an_empty_query_answers_the_shortest_paths_folders_among_them() {
     let dir = |path: &str| SearchMatch {
         path: path.to_owned(),
-        kind: MatchKind::Dir,
+        kind: MatchKind::Dir.into(),
     };
     assert_eq!(rank(&["a/b/c.txt", "z.txt"], "", 2), [dir("a"), dir("a/b")]);
 }

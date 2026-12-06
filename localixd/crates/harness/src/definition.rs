@@ -156,6 +156,15 @@ pub struct HarnessDefinition {
     pub icon: Option<Icon>,
     /// Its literal argv.
     pub argv: Argv,
+    /// The literal argv of its own interactive command, which a client opens in a terminal
+    /// (`_ai.localix/terminals/open`); absent, it is not opened in one. Run with the same
+    /// environment as `argv`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub terminal: Option<Argv>,
     /// Variables set for it.
     #[serde(
         default,

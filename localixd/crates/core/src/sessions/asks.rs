@@ -257,6 +257,38 @@ impl Sessions {
         self.turned(world, &open.session);
     }
 
+    /// A harness withdrew a question of its own (`$/cancel_request`, `from` as the edge numbers
+    /// it), tied to a request or put to a session's watchers: taken back from every client it was
+    /// put to, so a late answer reaches nobody, and the harness's request answered `-32800`, as
+    /// a receiver answers a cancelled request. One naming no question open does nothing.
+    pub(crate) fn withdrawn(&mut self, world: &mut World, from: HarnessCaller) {
+        if self.asks_withdrawn(world, from) || self.tied_withdrawn(world, from) {
+            let cancelled = localixd_contracts::acp::Error::request_cancelled();
+            world.answer_harness(from.conn, from.req, Err(cancelled));
+        }
+    }
+
+    /// The harness withdrew its session question `from`: taken back from every watcher it was put
+    /// to; whether it was one.
+    fn asks_withdrawn(&mut self, world: &mut World, from: HarnessCaller) -> bool {
+        let open = &mut self.asks.open;
+        let Some(number) = (open.iter()).find_map(|(n, open)| (open.from == from).then_some(*n))
+        else {
+            return false;
+        };
+        let Some(open) = open.remove(&number) else {
+            return false;
+        };
+        for (conn, ask) in open.sent {
+            world.withdraw(conn, ask);
+        }
+        if let Some(live) = self.live.get_mut(&open.session) {
+            live.asks.remove(&number);
+        }
+        self.turned(world, &open.session);
+        true
+    }
+
     /// The harness's process ended: its sessions are closed in it, their turns failed and their
     /// questions withdrawn (there is nobody to answer).
     pub(super) fn harness_ended(&mut self, world: &mut World, harness: &HarnessId) {

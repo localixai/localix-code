@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_client_protocol::{
-    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, UntypedMessage,
+    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, RawJsonRpcId, UntypedMessage,
 };
 use futures::{Sink, Stream};
 use localixd_contracts::acp::Error;
@@ -69,7 +69,10 @@ where
                                 .await;
                         }
                     }
-                    Dispatch::Notification(UntypedMessage { method, params }) => {
+                    Dispatch::Notification(UntypedMessage { method, mut params }) => {
+                        if let Some(named) = ids::cancelled_by_peer(&method, &params) {
+                            ids::cancel_for_core(&mut params, owed_req(&keeper, named).await);
+                        }
                         handed
                             .deliver(Inbound::Notification { method, params })
                             .await;
@@ -131,9 +134,8 @@ async fn run<D: Deliver>(
                 sent.remove(&ask);
             }
             // A client's requests are never looked up: only a harness names the core's.
-            Some(Msg::Lookup(_, answer)) => {
-                let _gone = answer.send(None);
-            }
+            Some(Msg::Lookup(_, answer)) => tell(answer, None),
+            Some(Msg::Owed(named, answer)) => tell(answer, owed.req_of(&named)),
             Some(Msg::Frame(frame)) => {
                 let alive = match frame {
                     ToClient::Answer { req, result } => {
@@ -180,6 +182,11 @@ async fn run<D: Deliver>(
     }
 }
 
+/// Answers a lookup; the asker may be gone, and then nothing is to be told.
+fn tell<T>(answer: oneshot::Sender<T>, value: T) {
+    let _gone = answer.send(value);
+}
+
 /// How sending a request of the core's went.
 enum Asked {
     /// It is out; its cancellation, kept until it settles.
@@ -188,6 +195,18 @@ enum Asked {
     Failed,
     /// The shell is gone.
     Gone,
+}
+
+/// The adapter's number for the call the client knows by `named`, asked of the connection's
+/// task, which alone keeps the responders (one order, no lock, P2); none when nothing is owed
+/// under it or the task is gone. Every request read before the cancel was kept before it: the
+/// SDK hands messages over in order and the handler keeps each request before it returns.
+async fn owed_req(keeper: &Outbox<ToClient>, named: RawJsonRpcId) -> Option<ReqId> {
+    let (answer, answered) = oneshot::channel();
+    if !keeper.keep(Msg::Owed(named, answer)).await {
+        return None;
+    }
+    answered.await.ok().flatten()
 }
 
 /// A question tied to one of the client's calls (`ids`) names it by the client's own id; a call

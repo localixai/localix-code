@@ -148,7 +148,10 @@ fn said(report: &HarnessesPreparing) -> String {
         PreparingState::Failed => "failed",
     };
     let steps: Vec<String> = (report.steps.iter())
-        .map(|step| format!("{:?} {}", step.kind, state(step.state)).to_lowercase())
+        .map(|step| {
+            let (kind, now) = (step.kind.get().unwrap(), step.state.get().unwrap());
+            format!("{kind:?} {}", state(now)).to_lowercase()
+        })
         .collect();
     format!(
         "{}{}",

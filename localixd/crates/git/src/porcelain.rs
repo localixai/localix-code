@@ -107,8 +107,8 @@ fn tracked(fields: &[u8], skip: usize) -> Option<GitFile> {
     (!rest.is_empty()).then(|| GitFile {
         path: text(rest),
         from: None,
-        index: state(xy.first()),
-        worktree: state(xy.get(1)),
+        index: state(xy.first()).into(),
+        worktree: state(xy.get(1)).into(),
     })
 }
 
@@ -116,8 +116,8 @@ fn untracked(path: &[u8], kind: GitState) -> GitFile {
     GitFile {
         path: text(path),
         from: None,
-        index: kind,
-        worktree: kind,
+        index: kind.into(),
+        worktree: kind.into(),
     }
 }
 
@@ -144,8 +144,8 @@ pub fn parse_status(output: &[u8], cap: usize, mut keep: impl FnMut(&GitFile) ->
             }
             Some(b'2') => tracked(rest, 8),
             Some(b'u') => tracked(rest, 9).map(|file| GitFile {
-                index: GitState::Conflicted,
-                worktree: GitState::Conflicted,
+                index: GitState::Conflicted.into(),
+                worktree: GitState::Conflicted.into(),
                 ..file
             }),
             Some(b'?') => Some(untracked(rest, GitState::Untracked)),
@@ -174,8 +174,8 @@ mod tests {
         GitFile {
             path: path.to_owned(),
             from: from.map(str::to_owned),
-            index,
-            worktree,
+            index: index.into(),
+            worktree: worktree.into(),
         }
     }
 

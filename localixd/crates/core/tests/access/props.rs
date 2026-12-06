@@ -6,13 +6,14 @@
 use std::net::Ipv4Addr;
 
 use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant, within};
+use localixd_contracts::ext::terminals::TerminalSource;
 use localixd_contracts::protocol::{AGENT_ACCESS_V2, EXTENSION_ACCESS, MethodAccess, Target};
 use localixd_core::access::boundary::crossed;
 use localixd_core::access::{Need, Reach, decision_for, needs_of, reaches_this_machine};
 use proptest::prelude::*;
 
 use crate::models::{
-    FOLDERS, config, grant, json, keeps_what_may_cross, metas_hold_trace_keys_alone, model,
+    FOLDERS, config, grant, id, json, keeps_what_may_cross, metas_hold_trace_keys_alone, model,
     rewritten, segments, target, verdict, without_meta,
 };
 
@@ -34,7 +35,7 @@ proptest! {
         };
         let reach = Reach::default();
         match target {
-            Target::Root => {
+            Target::Root | Target::Terminal => {
                 let error = needs_of(capability, target, &reach, Some(&place), None).unwrap_err();
                 prop_assert_eq!(i32::from(error.code), -32602, "{}", method);
             }
@@ -61,13 +62,47 @@ proptest! {
         }
     }
 
+    /// Opening a terminal, for any grant, source and folder: a harness's own command needs what a
+    /// session of it there needs, a sign-in `agents.login` for the harness alone, a shell
+    /// `terminals.shell` for the folder (S1).
+    #[test]
+    fn a_terminal_needs_what_its_source_says(
+        grant in grant(),
+        place in target(),
+        kind in 0..3_u8,
+        allowed in any::<bool>(),
+    ) {
+        let folder = place.folder.unwrap_or_else(|| "/w".to_owned());
+        let harness = place.harness.unwrap_or_else(|| id("alpha"));
+        let (source, capability, at) = match kind {
+            0 => (
+                TerminalSource::Harness { harness_id: harness.clone() },
+                Capability::SessionsStart,
+                AskTarget { folder: Some(folder.clone()), harness: Some(harness) },
+            ),
+            1 => (
+                TerminalSource::SignIn { harness_id: harness.clone(), method_id: "m".to_owned() },
+                Capability::AgentsLogin,
+                AskTarget { folder: None, harness: Some(harness) },
+            ),
+            _ => (
+                TerminalSource::Shell,
+                Capability::TerminalsShell,
+                AskTarget { folder: Some(folder.clone()), harness: None },
+            ),
+        };
+        let reach = Reach::default().with_cwd(&folder).with_terminal(source);
+        let needs = needs_of(Capability::SessionsStart, Target::Terminal, &reach, None, None).unwrap();
+        prop_assert_eq!(verdict(&grant, &needs, allowed), model(&grant, capability, &at, allowed));
+    }
+
     /// One decision, any grant, target and capability: the gate's is the model's.
     #[test]
     fn one_decision_is_the_models(
         grant in grant(),
         place in target(),
         allowed in any::<bool>(),
-        at in 0..16_usize,
+        at in 0..Capability::ALL.len(),
     ) {
         let capability = Capability::ALL[at];
         let need = Need { capability, target: place.clone() };

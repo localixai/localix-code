@@ -266,6 +266,11 @@ impl World {
         self.out.push(Effect::Watch(call));
     }
 
+    /// Drives a terminal's PTY (`terminals`): what it says comes back as `Input::Terminal`.
+    pub fn terminal(&mut self, call: crate::io::TerminalCall) {
+        self.out.push(Effect::Terminal(call));
+    }
+
     /// Raises an event for every machine, delivered after this step.
     pub fn emit(&mut self, event: Event) {
         self.events.push_back(event);

@@ -36,11 +36,11 @@ impl<'a> Report<'a> {
         version: Option<String>,
     ) -> usize {
         self.steps.push(PreparingStep {
-            kind,
+            kind: kind.into(),
             harness,
             name,
             version,
-            state: PreparingState::Waiting,
+            state: PreparingState::Waiting.into(),
             error: None,
         });
         self.steps.len() - 1
@@ -63,7 +63,7 @@ impl<'a> Report<'a> {
     pub(crate) fn fail_waiting(&mut self, why: &str) {
         for step in &mut self.steps {
             if step.state == PreparingState::Waiting {
-                step.state = PreparingState::Failed;
+                step.state = PreparingState::Failed.into();
                 step.error = Some(why.to_owned());
             }
         }
@@ -78,7 +78,7 @@ impl<'a> Report<'a> {
 
     async fn set(&mut self, at: usize, state: PreparingState, error: Option<String>) {
         if let Some(step) = self.steps.get_mut(at) {
-            step.state = state;
+            step.state = state.into();
             step.error = error;
         }
         self.send(false).await;

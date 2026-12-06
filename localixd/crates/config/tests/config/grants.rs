@@ -166,12 +166,17 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
 }
 
 #[test]
-fn the_owner_may_do_everything_and_local_is_the_owner_until_listed() {
+fn the_owner_may_do_everything_but_a_shell_and_local_is_the_owner_until_listed() {
     let owner = DeviceGrant::owner();
+    // A shell in a terminal is allowed only where a grant names it (S1), the owner's too.
     assert!(
-        Capability::ALL
-            .iter()
+        (Capability::ALL.iter())
+            .filter(|each| **each != Capability::TerminalsShell)
             .all(|each| owner.decisions.of(*each) == Decision::Allow)
+    );
+    assert_eq!(
+        owner.decisions.of(Capability::TerminalsShell),
+        Decision::Deny
     );
     let today = day("2026-11-22");
     assert_eq!(

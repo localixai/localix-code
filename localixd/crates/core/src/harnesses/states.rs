@@ -6,6 +6,7 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ext::harnesses::HarnessStateKind;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
+use localixd_contracts::wire::Open;
 use serde_json::json;
 
 use super::{CRASH_COOLDOWN_MS, CRASH_WINDOW_MS, CRASHES, HarnessEntry, Pool};
@@ -52,9 +53,9 @@ pub(crate) fn did_not_start(entry: &HarnessEntry) -> Error {
 /// Why the harness's state refuses a start, if it does.
 pub(super) fn of_state(entry: &HarnessEntry) -> Option<Error> {
     let (id, name) = (entry.summary.id.as_str(), entry.summary.name.as_str());
-    match entry.summary.state {
-        HarnessStateKind::Ready | HarnessStateKind::Outdated => None,
-        HarnessStateKind::Missing => {
+    match &entry.summary.state {
+        Open::Known(HarnessStateKind::Ready | HarnessStateKind::Outdated) => None,
+        Open::Known(HarnessStateKind::Missing) => {
             // By its name alone, as the harness list tells it (a path names the person's home),
             // with the line that installs it when the definition gives one.
             let command = entry.checked.command.as_deref().unwrap_or(id);
@@ -66,9 +67,17 @@ pub(super) fn of_state(entry: &HarnessEntry) -> Option<Error> {
                 json!({ "harness": id, "missing": command }),
             ))
         }
-        HarnessStateKind::Unsupported => Some(invalid(
+        Open::Known(HarnessStateKind::Unsupported) => Some(invalid(
             &format!("{name} speaks an ACP version localixd does not; it speaks v1 and v2"),
             json!({ "harness": id, "supported": SPOKEN }),
+        )),
+        // The pool sets every state itself; one this build does not know starts nothing.
+        Open::Unknown(state) => Some(invalid(
+            &format!(
+                "{name} is {}, a state localixd does not know",
+                state.as_str()
+            ),
+            json!({ "harness": id }),
         )),
     }
 }

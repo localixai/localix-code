@@ -11,7 +11,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::SessionId;
-use crate::wire::{Meta, Whole, WireError, present, text};
+use crate::wire::{Meta, Open, Variant, Whole, WireError, present, text};
 
 /// The `replayFrom` type ACP leaves to an implementation (`_`-prefixed): replay after a cursor.
 pub const REPLAY_AFTER: &str = "_ai.localix/after";
@@ -238,6 +238,8 @@ pub enum GapReason {
     Behind,
 }
 
+impl Variant for GapReason {}
+
 /// `_ai.localix/session/gap`: a watcher did not get every update of a session after its cursor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -246,7 +248,7 @@ pub struct SessionGap {
     /// The session.
     pub session_id: SessionId,
     /// Whether the whole history follows or the client resumes.
-    pub reason: GapReason,
+    pub reason: Open<GapReason>,
     /// For `behind`, the last cursor the client was sent; resume after it.
     #[serde(
         default,

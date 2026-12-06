@@ -5,19 +5,17 @@
 
 use std::collections::BTreeMap;
 
-use localixd_acp::{Deliver, Inbound, Lines, Outbox, ToClient, ToHarness};
+use localixd_acp::{Deliver, Inbound, Outbox, ToClient, ToHarness};
 use localixd_contracts::access::DeviceGrant;
-use localixd_core::{
-    ClientEvent, ConnId, Effect, Ended, HarnessConn, HarnessEvent, Input, Level, Log, Spawn,
-};
-use localixd_process::{Launch, Launched, Program};
-use localixd_transport::{HARNESS_MESSAGE_BYTES, Lines as LinePair};
+use localixd_core::{ClientEvent, ConnId, Effect, HarnessConn, HarnessEvent, Input, TerminalEvent};
+use localixd_transport::Lines as LinePair;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinSet;
 
 mod client;
 mod harness;
 mod revocations;
+mod terminals;
 mod wire;
 
 use crate::files::FilesLink;
@@ -27,6 +25,7 @@ use crate::shell::{Arrived, Executor, Mail};
 use crate::store::StoreLink;
 use crate::watch::{AccessFollow, WatchLink};
 use revocations::Revocations;
+use terminals::TerminalsLink;
 
 /// A client connection a listener accepted: its lines and its device's grant.
 pub struct Accepted {
@@ -114,6 +113,8 @@ pub struct Adapters {
     /// The keeper of the devices' files (`Adapters::serve_devices`); none, as for
     /// `acp --embedded`, and every devices call says the daemon keeps none.
     devices: crate::devices::DevicesLink,
+    /// The terminals' PTYs.
+    terminals: TerminalsLink,
 }
 
 impl Adapters {
@@ -123,6 +124,7 @@ impl Adapters {
         Self {
             watch: WatchLink::start(mailbox.clone()),
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
+            terminals: TerminalsLink::new(mailbox.clone(), log),
             mailbox,
             clients: BTreeMap::new(),
             revocations: Revocations::default(),
@@ -138,80 +140,6 @@ impl Adapters {
             groups: crate::groups::Keeper::default(),
             catalog: None,
         }
-    }
-
-    async fn spawn(&mut self, spawn: Spawn) {
-        let conn = spawn.conn;
-        let Some((program, args)) = spawn.argv.split_first() else {
-            return self.not_started(conn, "an empty argv").await;
-        };
-        let started = Program::new(program).args(args).env(&spawn.env);
-        let Launched {
-            stdin,
-            stdout,
-            life,
-        } = match localixd_process::launch(&Launch::new(started)).await {
-            Ok(launched) => launched,
-            Err(error) => return self.not_started(conn, &error.to_string()).await,
-        };
-        let mut line =
-            Log::new(Level::Info, "harness.started").with("harness", spawn.harness.as_str());
-        if life.busy() > 0 {
-            // Its program was busy for a moment (written just before, ETXTBSY) and was tried
-            // again: said once, on the line that says it started.
-            line = line.with("busy_tries", life.busy());
-        }
-        self.log.write(&line);
-        self.groups.started(life.id()).await;
-        let (sink, stream) = localixd_transport::over(stdout, stdin, HARNESS_MESSAGE_BYTES);
-        let (outbox, inbox) = localixd_acp::outbox();
-        let deliver = ToCore {
-            conn,
-            mailbox: self.mailbox.clone(),
-        };
-        let (driven, log) = (outbox.clone(), self.log);
-        self.tasks.spawn(async move {
-            if let Err(error) =
-                localixd_acp::drive_harness(Lines::new(sink, stream), deliver, driven, inbox).await
-            {
-                log.write(&Log::new(Level::Warn, "harness.connection_failed").with("error", error));
-            }
-        });
-        let (stop, stopped) = oneshot::channel::<()>();
-        let (mailbox, waited) = (self.mailbox.clone(), self.log);
-        let (kept, group) = (self.groups.clone(), life.id());
-        self.tasks.spawn(async move {
-            // A dropped sender stops it too: the daemon is ending and nothing it started outlives it.
-            let finished = life.run(async { drop(stopped.await) }).await;
-            kept.ended(group).await;
-            let ended = match finished {
-                Ok(finished) => harness::ended_of(&finished),
-                Err(error) => {
-                    waited
-                        .write(&Log::new(Level::Warn, "harness.wait_failed").with("error", error));
-                    Ended {
-                        code: None,
-                        signal: None,
-                        stopped: false,
-                    }
-                }
-            };
-            drop(
-                mailbox
-                    .send(Mail::Input(Input::Harness(
-                        conn,
-                        HarnessEvent::Ended(ended),
-                    )))
-                    .await,
-            );
-        });
-        self.harnesses.insert(
-            conn,
-            Harness {
-                outbox,
-                stop: Some(stop),
-            },
-        );
     }
 
     /// Follows `access.toml` from now on: each change reaches the core as each device's grant.
@@ -302,6 +230,7 @@ impl Executor for Adapters {
             Effect::Log(log) => self.log.write(&log),
             Effect::Exit => {}
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
+            Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
         }
     }
 
@@ -350,7 +279,11 @@ impl Executor for Adapters {
                 self.harnesses.remove(conn);
                 self.wires.harness_gone(*conn);
             }
+            Input::Terminal(id, TerminalEvent::Exited(_) | TerminalEvent::Failed(_)) => {
+                self.terminals.gone(id);
+            }
             Input::Client(..)
+            | Input::Terminal(..)
             | Input::Harness(..)
             | Input::Store(..)
             | Input::Read(..)

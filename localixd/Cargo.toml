@@ -112,6 +112,20 @@ curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["
 # flate2 (an io::Read/Write wrapper over this same crate, which a sans-IO codec does not need);
 # zlib-rs (faster, but unsafe throughout).
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+# A password login (`localixd-login`, AGENTS.md R2, P6, 2026-12-05): OPAQUE, RFC 9807, the
+# asymmetric PAKE (the daemon keeps nothing equal to the password, and a recorded login gives
+# nothing to guess offline), ristretto255-SHA512 with 3DH and argon2id. opaque-ke 4.0.1 is the
+# latest release (5.0.0-pre.0 is a pre-release), audited (NCC Group, 2021), sans-IO (the caller
+# gives the random source), and the very code `@serenity-kit/opaque` 1.x compiles to WASM for a
+# browser, so both ends run one implementation. It is on the RustCrypto line before snow's (digest
+# 0.10, curve25519-dalek 4): a second SHA-2 and curve beside snow's, in this crate only. voprf is
+# named for one type, the hash its ristretto255 suite fixes (SHA-512), so `sha2` keeps one entry
+# here; argon2 0.5.3 is the line opaque-ke 4 takes (0.6.0 is not). Lost (map LXD-031): SPAKE2
+# (no maintained browser pair), CPace (not an RFC, no vetted Rust and JS pair), SRP (old
+# libraries, and the server keeps a verifier an offline guess can test).
+opaque-ke = { version = "=4.0.1", default-features = false, features = ["ristretto255", "argon2"] }
+voprf = { version = "=0.5.0", default-features = false, features = ["ristretto255-ciphersuite"] }
+argon2 = { version = "=0.5.3", default-features = false, features = ["alloc"] }
 # The machine's watches (`localixd-fs`, plan section 5): FSEvents on macOS, inotify on Linux, as
 # `RecommendedWatcher` only (`PollWatcher` is refused in clippy.toml, E5); folding the events is
 # `localixd-files`'s, as due moments. Lost: notify-debouncer-full 0.8.0 (its thread runs

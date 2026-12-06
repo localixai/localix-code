@@ -24,8 +24,8 @@ fn entry(name: &str) -> HarnessEntry {
             name: name.to_uppercase(),
             description: None,
             icon: None,
-            state: HarnessStateKind::Ready,
-            source: Some(HarnessSource::Config),
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
         },
         launch: Some(Launch {
             argv: vec![name.to_owned()],
@@ -235,5 +235,6 @@ fn an_unknown_harness_is_refused() {
     );
 }
 
+mod cancel;
 mod terminal;
 mod tied;

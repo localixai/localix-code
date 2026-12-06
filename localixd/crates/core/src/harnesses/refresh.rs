@@ -9,20 +9,28 @@ use localixd_contracts::ids::HarnessId;
 
 use super::{HarnessEntry, Pool};
 
-/// What tells a harness's check from another: its state and the version found.
-fn key(entry: &HarnessEntry) -> (HarnessStateKind, Option<&str>) {
-    (entry.summary.state, entry.checked.found.as_deref())
+/// A harness's state and version found, as [`key`] tells them, kept past the entry.
+type Checked = (Option<HarnessStateKind>, Option<String>);
+
+/// What tells a harness's check from another: its state and the version found. The pool's
+/// states are always ones it set (`None`, a state it does not know, is never one of them).
+fn key(entry: &HarnessEntry) -> (Option<HarnessStateKind>, Option<&str>) {
+    (entry.summary.state.get(), entry.checked.found.as_deref())
 }
 
-const fn runs(state: HarnessStateKind) -> bool {
-    matches!(state, HarnessStateKind::Ready | HarnessStateKind::Outdated)
+/// Whether the state is one a harness runs in; a state this build does not know is not.
+const fn runs(state: Option<HarnessStateKind>) -> bool {
+    matches!(
+        state,
+        Some(HarnessStateKind::Ready | HarnessStateKind::Outdated)
+    )
 }
 
 impl Pool {
     /// Takes the harnesses `found` by a check of the machine; answers the ids whose state or
     /// version changed, a harness gone among them, in the order the pool lists them.
     pub(crate) fn update(&mut self, found: Vec<HarnessEntry>) -> Vec<HarnessId> {
-        let before: Vec<(HarnessId, (HarnessStateKind, Option<String>))> = self
+        let before: Vec<(HarnessId, Checked)> = self
             .entries
             .iter()
             .map(|entry| {
@@ -43,7 +51,7 @@ impl Pool {
                     .command
                     .clone()
                     .or_else(|| known.launch.as_ref()?.argv.first().cloned());
-                known.summary.state = HarnessStateKind::Missing;
+                known.summary.state = HarnessStateKind::Missing.into();
                 known.checked.command = command;
                 known.launch = None;
             }
@@ -102,7 +110,7 @@ impl Pool {
         let Some(argv) = self.unsupported.get(id) else {
             return entry;
         };
-        if !runs(entry.summary.state) {
+        if !runs(entry.summary.state.get()) {
             return entry;
         }
         let same = entry
@@ -110,7 +118,7 @@ impl Pool {
             .as_ref()
             .is_some_and(|launch| launch.argv == *argv);
         if same {
-            entry.summary.state = HarnessStateKind::Unsupported;
+            entry.summary.state = HarnessStateKind::Unsupported.into();
         } else {
             self.unsupported.remove(id);
         }

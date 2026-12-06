@@ -31,8 +31,8 @@ fn entry(name: &str, state: HarnessStateKind) -> HarnessEntry {
             name: name.to_uppercase(),
             description: None,
             icon: None,
-            state,
-            source: Some(HarnessSource::Config),
+            state: state.into(),
+            source: Some(HarnessSource::Config.into()),
         },
         launch: Some(Launch {
             argv: vec![name.to_owned()],

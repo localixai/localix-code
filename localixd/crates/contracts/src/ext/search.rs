@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::paths::Root;
-use crate::wire::{Meta, Whole, chars_within, present, text};
+use crate::wire::{Meta, Open, Variant, Whole, chars_within, present, text};
 
 /// The most matches a search answers.
 pub const SEARCH_LIMIT: u64 = 200;
@@ -20,6 +20,8 @@ pub enum MatchKind {
     Dir,
 }
 
+impl Variant for MatchKind {}
+
 /// One match of a search.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -27,7 +29,7 @@ pub struct SearchMatch {
     /// Its path, relative to the root.
     pub path: String,
     /// What it is.
-    pub kind: MatchKind,
+    pub kind: Open<MatchKind>,
 }
 
 fn query(text: &str) -> Option<&str> {

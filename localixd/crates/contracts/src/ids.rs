@@ -18,6 +18,12 @@ opaque!(
     SessionId
 );
 
+opaque!(
+    /// A terminal the daemon keeps open (`_ai.localix/terminals/*`): made by the daemon for this
+    /// run, never reused within it, and gone with it.
+    TerminalId
+);
+
 /// A harness's id: opaque everywhere (D1), routed and filtered by only.
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,

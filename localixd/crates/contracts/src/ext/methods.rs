@@ -30,6 +30,10 @@ use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
 };
+use crate::ext::terminals::{
+    TerminalRef, TerminalsAttachParams, TerminalsAttachResult, TerminalsInputParams,
+    TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams,
+};
 use crate::ext::usage::UsageListResult;
 
 /// A value of the wire: what every params, result and notification type is.
@@ -227,6 +231,20 @@ methods! {
     DevicesList = "_ai.localix/devices/list": Bare => DevicesListResult;
     /// Revokes a device: its tokens or key and its grant go, and its live connections close.
     DevicesRevoke = "_ai.localix/devices/revoke": DevicesRevokeParams => Bare;
+    /// Opens a terminal running what its source names, in a folder; the opener is attached.
+    TerminalsOpen = "_ai.localix/terminals/open": TerminalsOpenParams => TerminalsOpenResult;
+    /// Every open terminal this device may reach.
+    TerminalsList = "_ai.localix/terminals/list": Bare => TerminalsListResult;
+    /// Sends this connection a terminal's kept output from a cursor, then its live output.
+    TerminalsAttach = "_ai.localix/terminals/attach": TerminalsAttachParams => TerminalsAttachResult;
+    /// Stops a terminal's output reaching this connection; the terminal runs on.
+    TerminalsDetach = "_ai.localix/terminals/detach": TerminalRef => Bare;
+    /// Types bytes into a terminal.
+    TerminalsInput = "_ai.localix/terminals/input": TerminalsInputParams => Bare;
+    /// Gives a terminal a new size; its program is told (SIGWINCH).
+    TerminalsResize = "_ai.localix/terminals/resize": TerminalsResizeParams => Bare;
+    /// Ends a terminal's program and everything it started, and forgets the terminal.
+    TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

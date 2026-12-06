@@ -27,7 +27,7 @@ pub(crate) fn decision() -> impl Strategy<Value = Decision> {
 }
 
 pub(crate) fn decisions() -> impl Strategy<Value = Decisions> {
-    proptest::array::uniform16(decision()).prop_map(|each| {
+    proptest::collection::vec(decision(), Capability::ALL.len()).prop_map(|each| {
         Capability::ALL.into_iter().zip(each).fold(
             Decisions::all(Decision::Deny),
             |all, (capability, decision)| all.with(capability, decision),

@@ -1,20 +1,20 @@
 //! What a connection may do: the same vocabulary for every client on every transport. A device is
 //! granted a decision per capability; the scoped ones count only inside its folders and harnesses.
 
-use std::collections::BTreeMap;
-
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::ids::{DeviceId, HarnessId};
-use crate::wire::present;
+use crate::wire::{Open, Variant, present};
 
 mod ask;
+mod decisions;
 mod scope;
 
 pub use ask::{
     ASK_TIMEOUT_SECONDS, AccessAnswer, AccessAskParams, AccessAskResult, AccessChanged, AskTarget,
     AskedFor,
 };
+pub use decisions::Decisions;
 pub use scope::{normal, within};
 
 /// Everything a device may be granted, in the contract's order.
@@ -62,6 +62,11 @@ pub enum Capability {
     /// Name MCP servers that run as programs on this machine, or reach its private network.
     #[serde(rename = "mcp.local")]
     McpLocal,
+    /// Open the person's own shell in a terminal on this machine (`_ai.localix/terminals/open`
+    /// with a `shell` source). No built-in grant allows it, the owner's included: a person
+    /// grants it in `access.toml`. Scoped.
+    #[serde(rename = "terminals.shell")]
+    TerminalsShell,
     /// Update the daemon and the harnesses.
     #[serde(rename = "daemon.update")]
     DaemonUpdate,
@@ -70,9 +75,11 @@ pub enum Capability {
     DevicesManage,
 }
 
+impl Variant for Capability {}
+
 impl Capability {
     /// Every capability, in the contract's order.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::SessionsRead,
         Self::SessionsPrompt,
         Self::SessionsApprove,
@@ -87,6 +94,7 @@ impl Capability {
         Self::UsageRead,
         Self::AgentsLogin,
         Self::McpLocal,
+        Self::TerminalsShell,
         Self::DaemonUpdate,
         Self::DevicesManage,
     ];
@@ -103,7 +111,8 @@ impl Capability {
             | Self::FsBrowse
             | Self::FilesRead
             | Self::FilesWrite
-            | Self::GitWrite => true,
+            | Self::GitWrite
+            | Self::TerminalsShell => true,
             Self::SessionsCancel
             | Self::SessionsDelete
             | Self::UsageRead
@@ -114,7 +123,7 @@ impl Capability {
         }
     }
 
-    const fn index(self) -> usize {
+    pub(crate) const fn index(self) -> usize {
         self as usize
     }
 }
@@ -131,53 +140,7 @@ pub enum Decision {
     Deny,
 }
 
-/// One decision for every capability: on the wire an object naming each of them, so a grant
-/// that leaves one out does not parse (the contract's `required`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Decisions([Decision; 16]);
-
-impl Decisions {
-    /// The same decision for every capability.
-    #[must_use]
-    pub const fn all(decision: Decision) -> Self {
-        Self([decision; 16])
-    }
-
-    /// The decision for `capability`.
-    #[must_use]
-    pub const fn of(&self, capability: Capability) -> Decision {
-        self.0[capability.index()]
-    }
-
-    /// These decisions with `capability` decided `decision`.
-    #[must_use]
-    pub const fn with(mut self, capability: Capability, decision: Decision) -> Self {
-        self.0[capability.index()] = decision;
-        self
-    }
-}
-
-impl Serialize for Decisions {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(Capability::ALL.iter().map(|each| (each, self.of(*each))))
-    }
-}
-
-impl<'de> Deserialize<'de> for Decisions {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let named = BTreeMap::<Capability, Decision>::deserialize(deserializer)?;
-        let mut decisions = [Decision::Deny; 16];
-        for capability in Capability::ALL {
-            let Some(decision) = named.get(&capability) else {
-                return Err(serde::de::Error::custom(format_args!(
-                    "a grant decides every capability; {capability:?} is missing"
-                )));
-            };
-            decisions[capability.index()] = *decision;
-        }
-        Ok(Self(decisions))
-    }
-}
+impl Variant for Decision {}
 
 /// What a connection's device was granted, as `initialize` says it in `ai.localix/daemon`: a
 /// client hides what it may not do. Absent `folders` or `harnesses` means every one.
@@ -208,13 +171,14 @@ pub struct DeviceGrant {
 
 impl DeviceGrant {
     /// The grant of the person at this machine when `access.toml` says nothing of them:
-    /// everything.
+    /// everything but a shell in a terminal, which a person grants themselves (S1).
     #[must_use]
     pub fn owner() -> Self {
         Self {
             device: DeviceId::local(),
             name: "This machine".to_owned(),
-            decisions: Decisions::all(Decision::Allow),
+            decisions: Decisions::all(Decision::Allow)
+                .with(Capability::TerminalsShell, Decision::Deny),
             folders: None,
             harnesses: None,
         }
@@ -240,8 +204,10 @@ pub enum RefusalReason {
     Revoked,
 }
 
+impl Variant for RefusalReason {}
+
 /// The `data` of an [`ACCESS_REFUSED`] error.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct AccessRefusal {
     /// The capability the call needed.
@@ -250,9 +216,9 @@ pub struct AccessRefusal {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
-    pub capability: Option<Capability>,
+    pub capability: Option<Open<Capability>>,
     /// Why it was refused.
-    pub reason: RefusalReason,
+    pub reason: Open<RefusalReason>,
 }
 
 crate::wire::objects!(DeviceGrant, AccessRefusal,);

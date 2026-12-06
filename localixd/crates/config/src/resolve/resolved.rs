@@ -93,6 +93,9 @@ pub struct ResolvedHarness {
     pub state: HarnessState,
     /// Its argv.
     pub argv: Argv,
+    /// The argv of its own interactive command, opened in a terminal; run with [`env`](Self::env).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terminal: Option<Argv>,
     /// Its whole environment.
     pub env: BTreeMap<String, String>,
     /// The variables of [`env`](Self::env) its definition sets itself (`env`, and `bind`'s

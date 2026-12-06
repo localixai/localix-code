@@ -10,7 +10,9 @@
 //!   output and the tail of the error output read, one deadline;
 //! - [`launch`]: a long-lived child spoken to over stdio (a harness) and its [`Life`];
 //! - [`stop_left_group`]: a group an earlier run left, stopped as the daemon's own are;
-//! - [`detach`]: the one program meant to outlive its starter (`serve`, started by `acp`).
+//! - [`detach`]: the one program meant to outlive its starter (`serve`, started by `acp`);
+//! - [`pty`]: a program in a pseudo-terminal of its own, its session's leader, read and written
+//!   as its end is ready, stopped with its group.
 //!
 //! No harness is named here (D1).
 
@@ -21,6 +23,7 @@ mod group;
 mod launch;
 mod left;
 mod program;
+pub mod pty;
 mod run;
 mod signals;
 mod spawn;

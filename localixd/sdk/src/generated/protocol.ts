@@ -422,6 +422,34 @@ export interface AgentRequests {
    * Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile.
    */
   "_ai.localix/devices/revoke": { params: T.DevicesRevokeParams; result: T.DevicesRevokeResult };
+  /**
+   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. The opener is attached at cursor 0. At most 16 terminals are open at once.
+   */
+  "_ai.localix/terminals/open": { params: T.TerminalsOpenParams; result: T.TerminalsOpenResult };
+  /**
+   * Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one.
+   */
+  "_ai.localix/terminals/list": { params?: T.TerminalsListParams; result: T.TerminalsListResult };
+  /**
+   * Sends this connection the terminal's kept output (its last 256 KiB) from cursor (absent: the first byte kept) as _ai.localix/terminals/output after the answer, then its live output until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its output. truncated says bytes asked for are no longer kept. A connection going away only detaches: the terminal runs on.
+   */
+  "_ai.localix/terminals/attach": { params: T.TerminalsAttachParams; result: T.TerminalsAttachResult };
+  /**
+   * Stops the terminal's output reaching this connection; the terminal runs on.
+   */
+  "_ai.localix/terminals/detach": { params: T.TerminalsDetachParams; result: T.TerminalsDetachResult };
+  /**
+   * Types bytes into the terminal, at most 64 KiB a call, in the order calls arrive. A terminal whose program ended refuses input (-32602).
+   */
+  "_ai.localix/terminals/input": { params: T.TerminalsInputParams; result: T.TerminalsInputResult };
+  /**
+   * Gives the terminal a new size in cells; its program is told (SIGWINCH).
+   */
+  "_ai.localix/terminals/resize": { params: T.TerminalsResizeParams; result: T.TerminalsResizeResult };
+  /**
+   * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
+   */
+  "_ai.localix/terminals/close": { params: T.TerminalsCloseParams; result: T.TerminalsCloseResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -555,6 +583,14 @@ export interface ClientNotifications {
    * A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list).
    */
   "_ai.localix/sessions/pending": T.SessionsPendingNotification;
+  /**
+   * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after the program's last output. The terminal stays until closed.
+   */
+  "_ai.localix/terminals/exited": T.TerminalsExitedNotification;
+  /**
+   * Bytes a terminal wrote, base64, to each connection attached; seq is the place of the first byte in everything the terminal wrote, so a client resumes from the seq after the last byte it has (_ai.localix/terminals/attach's cursor).
+   */
+  "_ai.localix/terminals/output": T.TerminalsOutputNotification;
   /**
    * A harness's usage reads differently now (`_ai.localix/usage/watch`).
    */
@@ -1092,6 +1128,21 @@ export function isKnownCreateElicitationResponse(value: T.CreateElicitationRespo
 }
 
 const knownCreateElicitationResponse: ReadonlySet<string> = new Set(["accept", "decline", "cancel"]);
+
+/**
+ * `TerminalEntrySource` without its catch-all: the variants the protocol names, each by its `kind`, which
+ * a `switch` narrows. `TerminalEntrySource` stays the type of what arrives.
+ */
+export type KnownTerminalEntrySource = Extract<T.TerminalEntrySource, { "kind": "harness" | "signIn" | "shell" }>;
+
+/**
+ * Whether a `TerminalEntrySource` is one of the variants the protocol names.
+ */
+export function isKnownTerminalEntrySource(value: T.TerminalEntrySource): value is KnownTerminalEntrySource {
+  return knownTerminalEntrySource.has(value["kind"]);
+}
+
+const knownTerminalEntrySource: ReadonlySet<string> = new Set(["harness", "signIn", "shell"]);
 
 /** Every table of the protocol, as the peer reads them. */
 export interface ProtocolTables {

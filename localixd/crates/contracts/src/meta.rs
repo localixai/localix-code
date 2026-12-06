@@ -10,11 +10,14 @@ use crate::ext::harnesses::HarnessSummary;
 use crate::ids::HarnessId;
 use crate::stream::Cursor;
 use crate::time::Timestamp;
-use crate::wire::{Count, False, Meta, True, Whole, present};
+use crate::wire::{Count, False, Meta, Open, True, Variant, Whole, present};
 
 /// Raised by any change a client must follow; a client and a daemon that say different numbers do
-/// not work together.
-pub const LOCALIX_PROTOCOL: u32 = 4;
+/// not work together. A value added to an open enum or tagged union of what a client receives is
+/// not such a change (ACP: new capabilities and variants are not breaking): 5 is the first number
+/// whose clients read every one of them open, so a client of 4 is told to update rather than
+/// refusing a newer daemon's answer.
+pub const LOCALIX_PROTOCOL: u32 = 5;
 
 /// What every method and notification of the extension is named with (`_ai.localix/...`).
 pub const METHOD_PREFIX: &str = "_ai.localix/";
@@ -193,12 +196,14 @@ pub enum TurnState {
     Waiting,
 }
 
+impl Variant for TurnState {}
+
 /// `ai.localix/turn`: the turn's state and since when.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct TurnMeta {
     /// The state.
-    pub state: TurnState,
+    pub state: Open<TurnState>,
     /// Since when.
     #[serde(
         default,

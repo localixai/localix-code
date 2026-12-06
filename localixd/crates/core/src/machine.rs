@@ -15,7 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, sessions, usage,
+    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, sessions,
+    terminals, usage,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -117,6 +118,8 @@ pub enum Waiting {
     Auth(auth::Waiting),
     /// Usage's (a harness's program asked, its windows kept).
     Usage(usage::Waiting),
+    /// The terminals' (a terminal's folder read before it opens).
+    Terminals(terminals::Waiting),
 }
 
 impl Waiting {
@@ -137,7 +140,29 @@ impl Waiting {
             | Self::Files(_)
             | Self::Git(_)
             | Self::Host(_)
-            | Self::Usage(_) => None,
+            | Self::Usage(_)
+            | Self::Terminals(_) => None,
+        }
+    }
+
+    /// The client's call a request to a harness passes through as it is, which that client's
+    /// `$/cancel_request` (or its leaving) withdraws from the harness (`cancel.rs`): the family
+    /// keeps nothing of its own for it, so dropping its wait loses nothing. A session's call
+    /// passed through is not one: its answer is the sessions' to finish (their state, a turn
+    /// that only `session/cancel` ends, D6).
+    #[must_use]
+    pub(crate) const fn passed_through(&self) -> Option<Caller> {
+        match self {
+            Self::Auth(auth::Waiting::Forward(from)) => Some(*from),
+            Self::Pool(_)
+            | Self::Sessions(_)
+            | Self::Index(_)
+            | Self::Access(_)
+            | Self::Files(_)
+            | Self::Git(_)
+            | Self::Host(_)
+            | Self::Usage(_)
+            | Self::Terminals(_) => None,
         }
     }
 }

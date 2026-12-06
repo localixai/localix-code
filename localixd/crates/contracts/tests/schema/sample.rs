@@ -87,8 +87,12 @@ pub(crate) fn resolve<'a>(doc: &'a Value, node: &'a Value) -> &'a Value {
 }
 
 /// The keywords sample.rs reads or may ignore: `x-side` and `x-method` only annotate the shape a
-/// method names (ACP's own convention), they constrain no value.
+/// method names (ACP's own convention), they constrain no value; `title` names an open enum's
+/// `other` fallback, and `not` keeps an open tagged union's fallback off the kinds it knows (a
+/// fallback's kind is a made-up string, which the schema's check of each sample holds to it).
 const KNOWN: &[&str] = &[
+    "title",
+    "not",
     "type",
     "properties",
     "required",

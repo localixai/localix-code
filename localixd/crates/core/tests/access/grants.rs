@@ -15,8 +15,8 @@ pub(crate) fn harness(id: &str) -> HarnessEntry {
             id,
             description: None,
             icon: None,
-            state: HarnessStateKind::Ready,
-            source: Some(HarnessSource::Config),
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
         },
         launch: Some(Launch {
             argv: vec!["fake".to_owned()],

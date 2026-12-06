@@ -24,7 +24,19 @@ reader takes the whole protocol through one convention:
   variant, and accepted only when each variant, followed through its `allOf` references, has a
   `_meta` property. Where only some variants carry the key, the variants are listed one by one.
 - `x-errors` maps an error code to its message and the shape of its `data`.
+- What a client receives is open where a newer daemon may add a value, in ACP's own form: a string
+  enum is an `anyOf` of `{ "type": "string", "const": … }` and a last `{ "title": "other",
+  "type": "string" }`; a tagged union adds an `other` object whose kind is any string, kept off the
+  known kinds by `not`. The description says how a client handles a value it does not know. What a
+  client sends stays closed (`enum`, or a union with no `other`), and no shape with an enum is both
+  sent and received: `TerminalSource` is what a client sends, `TerminalEntrySource` what it reads.
+  A received enum may stay closed only with its description starting `Closed:`, listed in
+  `tests/schema/forward.rs`.
 
+`tests/schema/forward.rs` holds that rule: every received enum is open or listed closed, what is
+sent has no fallback, and at every open place a value `"future-value"` is taken by the schema and
+read and written back by the Rust type (an `Open<T>` or `OpenKind<T>`, `src/wire/open.rs`);
+`sdk/tests/forward.test.ts` holds the SDK's decoders to the same.
 `tests/schema.rs` holds every Rust type of the contract to `ai.localix.schema.json` both ways:
 what the schema takes parses, what it refuses does not, but where `tests/schema/check.rs`'s
 `REFINED` says why Rust refuses more. `tests/schema_form.rs` holds the form above: `x-methods` and

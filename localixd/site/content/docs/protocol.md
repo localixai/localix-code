@@ -102,8 +102,8 @@ The first request is `initialize`. A v2 client asks for 2 and names the extensio
 capabilities:
 
 ```jsonl acp-v2
-{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":4}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":4},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":4,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"deny","daemon.update":"allow","devices.manage":"allow"}}}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -129,7 +129,7 @@ extension under `clientCapabilities._meta`:
     "clientCapabilities": {
       "fs": { "readTextFile": false, "writeTextFile": false },
       "terminal": false,
-      "_meta": { "ai.localix/protocol": 4 }
+      "_meta": { "ai.localix/protocol": 5 }
     }
   }
 }
@@ -161,7 +161,7 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 4 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
 `harnesses/preparing`, `usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
@@ -175,8 +175,14 @@ and its shape are in `crates/contracts/src/meta.rs` and `ai.localix.schema.json`
 The number is raised by any change a client must follow. A client built for another number than
 the answer carries may misread the daemon, and should tell the person so.
 
+A new value is not such a change. Since protocol 5, as in ACP itself, every string enum and tagged
+union a client receives is open: a client must take a value it does not know (a harness state, a
+capability, a kind) and handle it as the field says in `ai.localix.schema.json`, usually by showing
+it as it came. What a client sends stays strict: a value the daemon does not know in a request's
+params is refused with `-32602`, and the reason names the field.
+
 ```json localix ai.localix/protocol
-4
+5
 ```
 
 `ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
@@ -187,7 +193,7 @@ client hides what the grant denies.
 ```json localix ai.localix/daemon
 {
   "version": "0.1.0",
-  "protocol": 4,
+  "protocol": 5,
   "harnesses": [
     { "id": "claude-acp", "name": "Claude Code", "source": "installed", "state": "ready" }
   ],
@@ -209,6 +215,7 @@ client hides what the grant denies.
       "usage.read": "allow",
       "agents.login": "deny",
       "mcp.local": "deny",
+      "terminals.shell": "deny",
       "daemon.update": "deny",
       "devices.manage": "deny"
     },
@@ -385,6 +392,12 @@ client that leaves or fails the question is answered `cancel` for it. The harnes
 `elicitation/complete` of such a link goes to that client. Anything else tied to a request is
 `-32602` to the harness, and at most 64 such questions are open at once.
 
+A harness that stops waiting on a question of its own (a sign-in cancelled or ended, a session's
+question it no longer needs) withdraws it with `$/cancel_request`. The daemon withdraws it from
+every client it was put to with `$/cancel_request` under that client's id of the question, answers
+the harness `-32800`, and drops a client's answer that comes later. This holds for permissions,
+forms and links alike, tied to a session or to a request.
+
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":17,"method":"auth/login","params":{"methodId":"device","_meta":{"ai.localix/harness":{"id":"example-agent"}}}}
 {"jsonrpc":"2.0","id":"q-8","method":"elicitation/create","params":{"requestId":17,"mode":"url","elicitationId":"device-1","url":"https://example.com/device","message":"Open the link to sign in"}}
@@ -553,15 +566,18 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 | `usage.read`         | each harness's plan usage                                          | no     |
 | `agents.login`       | signing a harness in or out                                        | no     |
 | `mcp.local`          | naming stdio MCP servers, or ones on a loopback or private address | no     |
+| `terminals.shell`    | opening the person's own shell in a terminal                       | yes    |
 | `daemon.update`      | updating the daemon and the harnesses                              | no     |
 | `devices.manage`     | pairing, changing and revoking devices, answering their asks       | no     |
 
-The built-in profiles: `owner` allows everything; `full` everything but `devices.manage`; `chat`
-allows `sessions.read`, `sessions.prompt`, `sessions.approve`, `sessions.cancel`,
-`sessions.start`, `files.read` and `usage.read`; `approver` allows `sessions.read`,
-`sessions.approve` and `sessions.cancel`; `viewer` allows `sessions.read`, `files.read` and
-`usage.read`. A person's own profile extends one and lists what it allows, asks and denies (deny
-over ask over allow):
+The built-in profiles: `owner` allows everything but `terminals.shell`; `full` everything but
+`devices.manage` and `terminals.shell`; `chat` allows `sessions.read`, `sessions.prompt`,
+`sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and `usage.read`; `approver`
+allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer` allows
+`sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell does
+anything the person can, so a device gets it only where `access.toml` allows it by name. A
+person's own profile extends one and lists what it allows, asks and denies (deny over ask over
+allow):
 
 ```toml access
 [defaults]
@@ -758,6 +774,15 @@ terminal on the daemon's machine, then asks `auth/status`:
 
 A harness with no browser of its own asks the client a link and a code during `auth/login`
 ([Forms and links](#forms-and-links)), so a client on another machine signs it in the same way.
+
+A client stops a sign-in it no longer waits for (a browser sign-in the person gave up on) as it
+would any request: `$/cancel_request` with its own id of the call,
+`{"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":17}}`. The daemon sends the
+harness `$/cancel_request` for its own request, answers the call `-32800` at once
+(`{"jsonrpc":"2.0","id":17,"error":{"code":-32800,"message":"Request cancelled"}}`), and drops
+whatever the harness answers later. A client that disconnects in the middle of a sign-in cancels
+it at the harness in the same way. This holds for each of the sign-in methods above. A cancel
+that names a call already answered, or another connection's call, does nothing.
 
 ### `_ai.localix/files/list`
 
@@ -1018,6 +1043,16 @@ last device of the `owner` profile. Needs `devices.manage`.
 {"jsonrpc":"2.0","id":44,"result":{}}
 ```
 
+### `_ai.localix/terminals/*`
+
+`open`, `list`, `attach`, `detach`, `input`, `resize` and `close`: programs the daemon runs in a
+pseudo-terminal of their own, which any device that may reach one attaches to; their output comes
+as `_ai.localix/terminals/output` and their end as `_ai.localix/terminals/exited`, to the
+connections attached. `open` needs its source's capability (`sessions.start`, `agents.login` or
+`terminals.shell`); a call on an open terminal is decided against that same need, for every
+device but the one that opened it; `list` and `detach` are free. All of it is in
+[terminals.md](terminals.md).
+
 ## Notifications of the extension
 
 The daemon sends these to clients that advertised the extension, each only to devices that may
@@ -1233,6 +1268,7 @@ It comes in order with the session's other updates.
         "usage.read": "allow",
         "agents.login": "deny",
         "mcp.local": "deny",
+        "terminals.shell": "deny",
         "daemon.update": "deny",
         "devices.manage": "deny"
       }

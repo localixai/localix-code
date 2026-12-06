@@ -6,8 +6,50 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- Terminals (`_ai.localix/terminals/open`, `list`, `attach`, `detach`, `input`, `resize`,
+  `close`; notifications `output` and `exited`): a program the daemon runs in a pseudo-terminal of
+  its own, which a client opens and any device that may reach it attaches to, types into, resizes
+  and closes. It keeps running when every client leaves; the last 256 KiB of its output are kept,
+  numbered by byte, so a client attaching later reads from its cursor. Three sources: a harness's
+  own interactive command (a new `terminal` key of its definition, and an ACP adapter's agent
+  command from the registry list; `harnesses/list` says `"terminal": true`), the program of a
+  terminal sign-in method (`agents.login`), and the person's shell. At most 16 at once.
+- The capability `terminals.shell`, which a shell terminal needs. No profile allows it, the
+  owner's neither: `access.toml` allows it by name. Grants now name it (`"terminals.shell":
+  "deny"` in every built-in profile), and `localixd devices show` lists it.
+- A compatibility test for every value a newer daemon may add: each string enum and tagged union
+  a client receives must have the `other` fallback (or a reason, in the schema, to stay closed),
+  and a daemon answer carrying `"future-value"` in each of them is read by the Rust types and by
+  the SDK's generated decoders. A shape both sent and received cannot hold an enum, so what a
+  client sends stays closed.
+- A client can cancel a sign-in: `$/cancel_request` naming its own `auth/login` (or any other
+  sign-in call passed to a harness) sends the harness `$/cancel_request` for it, answers the call
+  `-32800` at once, and drops whatever the harness answers later.
+- A harness can withdraw a question of its own: its `$/cancel_request` for a permission, form or
+  link (a sign-in's link when the sign-in is cancelled) reaches every client it was put to as
+  `$/cancel_request` under that client's id of the question; the harness is answered `-32800`
+  and a client's late answer is dropped.
+
+### Changed
+
+- The extension's protocol is 5. Every string enum and tagged union a client receives is open,
+  in ACP's own form: a harness state, a capability, a decision, a file, match or git state, a
+  usage state, a refusal's reason, a sessions change's op, a gap's reason, a turn's state, a
+  terminal's source. A value a client does not know is read and kept, and handled as the schema
+  says, so a new value no longer breaks a released client (SDK 0.6.1 refused the whole
+  `initialize` answer for `terminals.shell`). What a client sends stays closed: an unknown value
+  in request params is `-32602`, the reason naming the field. A client of protocol 4 is told to
+  update. In the SDK these fields widen to `… | string` and a listed terminal's source is
+  `TerminalEntrySource`; in Rust they are `Open<T>` (`OpenKind<T>` for the source).
+
 ### Fixed
 
+- A daemon updated in place fetches the registry again at its first check instead of keeping the
+  one an older daemon kept for up to an hour, so its built-in agents (an icon added to one, a new
+  one) show at once. An agent added before the registry had an icon for it takes the icon at the
+  next fetch.
 - A sign-in method whose `_meta["terminal-auth"]` names the harness's own login program (GitHub
   Copilot's `copilot login`) is listed to clients as a terminal method again; the boundary used to
   cut that key before the daemon read it.
@@ -17,6 +59,9 @@ Every change a person who runs localixd would notice. The format is
   CLI) opens the one the machine names.
 - An npm harness's `optionalDependencies` are installed with it, so a package that ships its
   program per platform that way (Factory Droid) gets the one for the machine.
+- A client's `$/cancel_request` was ignored, so a browser sign-in it gave up on held its Sign In
+  until the harness's own deadline (ten minutes in Localix CLI). A client that disconnects in the
+  middle of a sign-in now cancels it at the harness too, instead of leaving the harness waiting.
 
 ## [0.6.1] - 2026-12-05
 

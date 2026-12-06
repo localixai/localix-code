@@ -105,7 +105,9 @@ impl HarnessV1 {
     /// core (`back`: synthesized answers and updates).
     pub fn to_harness(&mut self, frame: ToHarness) -> Step<ToHarness, Inbound> {
         match frame {
-            ToHarness::Initialize { .. } => Step::on(frame),
+            // v1 has `$/cancel_request` too: a withdrawal is sent by the edge under the harness's
+            // wire id, and the request's entry goes with its answer, if one comes.
+            ToHarness::Initialize { .. } | ToHarness::Withdraw(_) => Step::on(frame),
             ToHarness::Request {
                 ask,
                 method,

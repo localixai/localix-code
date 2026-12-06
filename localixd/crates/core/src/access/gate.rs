@@ -7,6 +7,7 @@ use localixd_contracts::access::{
     ACCESS_REFUSED, AskTarget, Capability, Decision, DeviceGrant, RefusalReason, normal, within,
 };
 use localixd_contracts::acp::Error;
+use localixd_contracts::ext::terminals::TerminalSource;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::protocol::Target;
 use serde_json::json;
@@ -36,6 +37,8 @@ pub struct Reach {
     pub(super) local_servers: bool,
     pub(super) moved: Option<HarnessId>,
     pub(super) initial: Option<Vec<HarnessId>>,
+    /// What a terminal opened runs.
+    pub(super) terminal: Option<TerminalSource>,
     /// Whether the folder the call names is its real path already, read by the gate: a link
     /// inside a granted folder that points outside it is decided by where it points.
     pub(super) real: bool,
@@ -80,6 +83,7 @@ impl Reach {
                 .and_then(|(config, value)| picked_harness(config, value))
                 .and_then(harness),
             initial,
+            terminal: touched.terminal.cloned(),
             real: false,
         }
     }
@@ -88,7 +92,7 @@ impl Reach {
     /// never read (the gate refuses it as written).
     pub(super) fn unread(&self, target: Target) -> Option<&str> {
         let folder = match target {
-            Target::New | Target::Open => self.cwd.as_deref(),
+            Target::New | Target::Open | Target::Terminal => self.cwd.as_deref(),
             Target::Root => self.root.as_deref(),
             Target::Nothing | Target::Session | Target::Option | Target::Harness => None,
         };
@@ -101,7 +105,7 @@ impl Reach {
         self.real = true;
         let Some(real) = real else { return };
         match target {
-            Target::New | Target::Open => self.cwd = Some(real),
+            Target::New | Target::Open | Target::Terminal => self.cwd = Some(real),
             Target::Root => self.root = Some(real),
             Target::Nothing | Target::Session | Target::Option | Target::Harness => {}
         }
@@ -120,6 +124,13 @@ impl Reach {
     #[must_use]
     pub fn with_root(mut self, root: &str) -> Self {
         self.root = Some(root.to_owned());
+        self
+    }
+
+    /// The same, naming `source` as what a terminal opened runs.
+    #[must_use]
+    pub fn with_terminal(mut self, source: TerminalSource) -> Self {
+        self.terminal = Some(source);
         self
     }
 
@@ -228,6 +239,18 @@ pub fn needs_of(
         Target::Root => {
             let root = reach.root.as_deref().unwrap_or_default();
             vec![need(at(Some(folder_of("cwd", root, own)?), None))]
+        }
+        // What the source runs decides the capability; the folder is checked whatever it is (S2).
+        Target::Terminal => {
+            let folder = Some(folder_of(
+                "cwd",
+                reach.cwd.as_deref().unwrap_or_default(),
+                own,
+            )?);
+            match &reach.terminal {
+                Some(source) => vec![crate::terminals::need_of(capability, source, folder)],
+                None => vec![need(at(folder, None))],
+            }
         }
     })
 }

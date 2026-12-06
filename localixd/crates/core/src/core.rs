@@ -4,10 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::AskId;
-use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
@@ -22,10 +20,12 @@ use crate::machine::{Caller, Due, Event, Machine, Reply, Waiting};
 use crate::protocol::Protocol;
 use crate::route::{Call, Note};
 use crate::sessions::Sessions;
+use crate::terminals::Terminals;
 use crate::usage::Usage;
 use crate::world::{Dest, World};
 use crate::{Boot, ConnId, Effect, Level, Log, Peer, harnesses};
 
+mod grants;
 mod harness_events;
 
 /// The daemon's state, and the one place it changes.
@@ -41,6 +41,7 @@ pub struct Core {
     host: Host,
     auth: Auth,
     usage: Usage,
+    terminals: Terminals,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
     retiring: bool,
@@ -68,10 +69,19 @@ impl Core {
             host: Host::new(boot.access.home.clone()),
             auth: Auth,
             usage: Usage::new(boot.limits).remembering(&boot.facts),
+            terminals: Terminals::default(),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
         }
+    }
+
+    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`); none
+    /// (the default), such a terminal is refused.
+    #[must_use]
+    pub fn with_shell(mut self, shell: Option<harnesses::Launch>) -> Self {
+        self.terminals = Terminals::new(shell);
+        self
     }
 
     /// Takes one input at `now` and gives what follows from it, in order. The buffer is the
@@ -150,6 +160,7 @@ impl Core {
                 self.index.watched(&mut self.world, event);
             }
             Input::Grants(grants) => self.regranted(&grants),
+            Input::Terminal(id, event) => self.terminals.heard(&mut self.world, &id, event),
             Input::Due => {
                 while let Some(due) = self.world.deadlines.take_due(self.world.now) {
                     self.due(due);
@@ -174,29 +185,6 @@ impl Core {
         }
     }
 
-    /// Each open connection takes its device's new grant; a device not let in any more is closed
-    /// (`Effect::CloseClient`) and left at once, as when it leaves.
-    fn regranted(&mut self, grants: &[DeviceGrant]) {
-        self.world
-            .log(Log::new(Level::Info, "access.grants").with("devices", grants.len()));
-        let open: Vec<(ConnId, DeviceId)> = self
-            .world
-            .peers
-            .iter()
-            .map(|(conn, peer)| (conn, peer.grant().device.clone()))
-            .collect();
-        for (conn, device) in open {
-            if let Some(grant) = grants.iter().find(|grant| grant.device == device) {
-                self.world.regrant(conn, grant.clone());
-                continue;
-            }
-            let revoked = Log::new(Level::Info, "access.revoked").with("device", device.as_str());
-            self.world.log(revoked);
-            self.world.out.push(Effect::CloseClient(conn));
-            self.client(conn, ClientEvent::Closed);
-        }
-    }
-
     fn client(&mut self, conn: ConnId, event: ClientEvent) {
         match event {
             ClientEvent::Opened(grant) => self.world.peers.open(conn, *grant),
@@ -206,6 +194,11 @@ impl Core {
             },
             ClientEvent::Notified(Ok(note)) => match note {
                 Note::Sessions(note) => self.sessions.note(&mut self.world, conn, note),
+                Note::Cancel(cancel) => {
+                    if let Some(req) = cancel.req() {
+                        self.world.cancel_passed(Caller { conn, req });
+                    }
+                }
             },
             ClientEvent::Notified(Err(error)) => self.unparsed("client", &error),
             ClientEvent::Ignored => {}
@@ -226,6 +219,7 @@ impl Core {
                 for (_, waiting) in self.world.asks_to(Dest::Client(conn)) {
                     self.route_reply(waiting, Reply::Rpc(Err(gone("the client"))));
                 }
+                self.world.withdraw_passed(conn);
                 self.protocol.closed(&mut self.world, conn);
                 self.sessions.closed(&mut self.world, conn);
                 self.index.closed(&mut self.world, conn);
@@ -234,6 +228,7 @@ impl Core {
                 self.git.closed(&mut self.world, conn);
                 self.host.closed(&mut self.world, conn);
                 self.usage.closed(&mut self.world, conn);
+                self.terminals.closed(&mut self.world, conn);
             }
         }
     }
@@ -269,6 +264,7 @@ impl Core {
             Call::Host(call) => self.host.call(&mut self.world, from, call),
             Call::Usage(call) => self.usage.call(&mut self.world, from, call),
             Call::Auth(call) => self.auth.call(&mut self.world, from, call),
+            Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
         }
     }
 
@@ -292,6 +288,9 @@ impl Core {
             Waiting::Host(waiting) => self.host.answered(&mut self.world, waiting, reply),
             Waiting::Auth(waiting) => self.auth.answered(&mut self.world, waiting, reply),
             Waiting::Usage(waiting) => self.usage.answered(&mut self.world, waiting, reply),
+            Waiting::Terminals(waiting) => {
+                self.terminals.answered(&mut self.world, waiting, reply);
+            }
         }
     }
 

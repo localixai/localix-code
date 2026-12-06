@@ -1,0 +1,20 @@
+{"dir":"to-daemon","msg":{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"capabilities":{"_meta":{"ai.localix/protocol":5}},"info":{"name":"localixd-conformance","version":"0"},"protocolVersion":2}}}
+{"dir":"from-daemon","msg":{"id":1,"jsonrpc":"2.0","result":{"_meta":{"ai.localix/daemon":{"access":{"decisions":{"agents.login":"allow","daemon.update":"allow","devices.manage":"allow","files.read":"allow","files.write":"allow","fs.browse":"allow","git.write":"allow","mcp.local":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.configure":"allow","sessions.delete":"allow","sessions.prompt":"allow","sessions.read":"allow","sessions.start":"allow","terminals.shell":"deny","usage.read":"allow"},"device":"local","name":"This machine"},"harnesses":[{"id":"fake","name":"Fake","source":"config","state":"ready"}],"protocol":5,"version":"0.6.1"}},"authMethods":[],"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"info":{"name":"localixd","title":"Localix","version":"0.6.1"},"protocolVersion":2}}}
+{"dir":"to-daemon","msg":{"id":2,"jsonrpc":"2.0","method":"_ai.localix/terminals/open","params":{"cols":80,"cwd":"<noise>","rows":24,"source":{"harnessId":"fake","kind":"harness"}}}}
+{"dir":"from-daemon","msg":{"id":2,"jsonrpc":"2.0","result":{"terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/terminals/output","params":{"data":"aGk=","seq":0,"terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/terminals/exited","params":{"code":3,"terminalId":"<id:1>"}}}
+{"dir":"to-daemon","msg":{"id":3,"jsonrpc":"2.0","method":"_ai.localix/terminals/list","params":{}}}
+{"dir":"from-daemon","msg":{"id":3,"jsonrpc":"2.0","result":{"terminals":[{"cols":80,"cursor":2,"cwd":"<noise>","exited":{"code":3},"rows":24,"source":{"harnessId":"fake","kind":"harness"},"terminalId":"<id:1>"}]}}}
+{"dir":"to-daemon","msg":{"id":4,"jsonrpc":"2.0","method":"_ai.localix/terminals/attach","params":{"cursor":0,"terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"id":4,"jsonrpc":"2.0","result":{"cursor":0,"truncated":false}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/terminals/output","params":{"data":"aGk=","seq":0,"terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/terminals/exited","params":{"code":3,"terminalId":"<id:1>"}}}
+{"dir":"to-daemon","msg":{"id":5,"jsonrpc":"2.0","method":"_ai.localix/terminals/input","params":{"data":"aGk=","terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32602,"data":{"reason":"it has ended","terminalId":"<id:1>"},"message":"Invalid params"},"id":5,"jsonrpc":"2.0"}}
+{"dir":"to-daemon","msg":{"id":6,"jsonrpc":"2.0","method":"_ai.localix/terminals/close","params":{"terminalId":"<id:1>"}}}
+{"dir":"from-daemon","msg":{"id":6,"jsonrpc":"2.0","result":{}}}
+{"dir":"to-daemon","msg":{"id":7,"jsonrpc":"2.0","method":"_ai.localix/terminals/list","params":{}}}
+{"dir":"from-daemon","msg":{"id":7,"jsonrpc":"2.0","result":{"terminals":[]}}}
+{"dir":"to-daemon","msg":{"id":8,"jsonrpc":"2.0","method":"_ai.localix/terminals/open","params":{"cols":80,"cwd":"<noise>","rows":24,"source":{"kind":"shell"}}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32003,"data":{"capability":"terminals.shell","reason":"not-granted"},"message":"this device may not do that (terminals.shell)"},"id":8,"jsonrpc":"2.0"}}

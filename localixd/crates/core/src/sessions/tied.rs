@@ -169,6 +169,21 @@ impl Sessions {
         true
     }
 
+    /// The harness withdrew its tied question `from` (`$/cancel_request`): taken back from its
+    /// client, so the client's answer, if one still comes, reaches nobody; whether it was one.
+    pub(super) fn tied_withdrawn(&mut self, world: &mut World, from: HarnessCaller) -> bool {
+        let tied = &mut self.asks.tied;
+        let Some(number) =
+            (tied.open.iter()).find_map(|(n, open)| (open.from == from).then_some(*n))
+        else {
+            return false;
+        };
+        if let Some(open) = tied.open.remove(&number) {
+            world.withdraw(open.conn, open.ask);
+        }
+        true
+    }
+
     /// `harness`'s process ended: its tied questions are taken back from their clients (there
     /// is nobody to answer).
     pub(super) fn tied_ended(&mut self, world: &mut World, harness: &HarnessId) {

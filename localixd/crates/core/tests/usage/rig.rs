@@ -37,8 +37,8 @@ fn entry(name: &str) -> HarnessEntry {
             name: name.to_owned(),
             description: None,
             icon: None,
-            state: HarnessStateKind::Ready,
-            source: Some(HarnessSource::Config),
+            state: HarnessStateKind::Ready.into(),
+            source: Some(HarnessSource::Config.into()),
         },
         launch: Some(Launch {
             argv: vec!["fake".to_owned()],
@@ -213,6 +213,7 @@ impl Rig {
                 | Effect::Git(..)
                 | Effect::Watch(_)
                 | Effect::Devices(..)
+                | Effect::Terminal(_)
                 | Effect::Exit => {}
             }
         }

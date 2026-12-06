@@ -14,7 +14,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::HarnessFacts;
 pub use localixd_contracts::store::SessionKey;
 
-use crate::io::{GitCall, ReadCall, WatchCall};
+use crate::io::{GitCall, ReadCall, TerminalCall, WatchCall};
 use crate::{ConnId, HarnessConn};
 
 /// One command for the shell.
@@ -47,6 +47,9 @@ pub enum Effect {
     /// A call to the keeper of `access.toml` and `devices.json` (`_ai.localix/devices/*`); its
     /// answer comes back as [`Input::Devices`](crate::Input::Devices).
     Devices(AskId, crate::io::DevicesAsk),
+    /// A terminal's PTY opened, typed into, resized or closed (`terminals`); what it writes and
+    /// its end come back as [`Input::Terminal`](crate::Input::Terminal).
+    Terminal(TerminalCall),
 }
 
 /// A harness process to start: its literal argv and its whole environment (S3).

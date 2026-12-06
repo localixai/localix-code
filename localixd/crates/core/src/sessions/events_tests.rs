@@ -31,8 +31,8 @@ fn world() -> World {
         name: "Fake".into(),
         description: None,
         icon: None,
-        state: HarnessStateKind::Ready,
-        source: Some(HarnessSource::Config),
+        state: HarnessStateKind::Ready.into(),
+        source: Some(HarnessSource::Config.into()),
     };
     let launch = Some(Launch {
         argv: vec!["fake".into()],
@@ -120,6 +120,7 @@ fn settle(
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..) => continue,

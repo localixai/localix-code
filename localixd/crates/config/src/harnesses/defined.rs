@@ -21,6 +21,7 @@ const ORDER: &[&str] = &[
     "description",
     "icon",
     "argv",
+    "terminal",
     "env",
     "passEnv",
     "bind",

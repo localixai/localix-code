@@ -84,6 +84,10 @@ pub struct Checked {
     /// The variables its definition sets itself (`env`, and `bind`'s paths): what a terminal
     /// sign-in adds to its command for a client (`sign_in.rs`, S3).
     pub set_env: BTreeMap<String, String>,
+    /// The argv of its own interactive command (its definition's `terminal`), which a client
+    /// opens in a terminal with its launch's environment (`terminals`); none, it is not opened
+    /// in one.
+    pub terminal: Option<Vec<String>>,
 }
 
 impl HarnessEntry {
@@ -105,6 +109,8 @@ impl HarnessEntry {
             url: checked.url.clone(),
             auth_methods: None,
             removable: checked.removable.then_some(true),
+            terminal: (self.launch.is_some() && checked.terminal.is_some())
+                .then_some(localixd_contracts::wire::True),
         }
     }
 }

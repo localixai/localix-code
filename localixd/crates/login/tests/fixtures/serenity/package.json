@@ -1,0 +1,8 @@
+{
+  "name": "localixd-login-serenity",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@serenity-kit/opaque": "1.1.0"
+  }
+}

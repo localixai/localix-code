@@ -116,7 +116,7 @@ pub fn rank<'a, S: AsRef<str>>(files: &'a [S], query: &str, limit: usize) -> Vec
         .into_iter()
         .map(|found| SearchMatch {
             path: found.path.to_owned(),
-            kind: found.kind,
+            kind: found.kind.into(),
         })
         .collect()
 }

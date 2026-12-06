@@ -5,6 +5,7 @@ use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
+use crate::ext::terminals::{TerminalExited, TerminalOutput};
 use crate::ext::usage::UsageChanged;
 use crate::stream::SessionGap;
 
@@ -55,6 +56,10 @@ notifications! {
     SessionsChangedNote = "_ai.localix/sessions/changed": SessionsChanged;
     /// A harness's sessions were read for the first time.
     SessionsPendingNote = "_ai.localix/sessions/pending": SessionsPending;
+    /// A terminal's program ended.
+    TerminalsExitedNote = "_ai.localix/terminals/exited": TerminalExited;
+    /// Bytes a terminal wrote.
+    TerminalsOutputNote = "_ai.localix/terminals/output": TerminalOutput;
     /// A harness's usage reads differently now.
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
 }

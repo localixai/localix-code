@@ -30,6 +30,15 @@ pub enum ProcessError {
         #[source]
         source: io::Error,
     },
+    /// Its terminal could not be made (no pseudo-terminal left, a call the system refused).
+    #[error("the terminal of {program} could not be opened")]
+    Terminal {
+        /// The program, as named.
+        program: String,
+        /// What the system said.
+        #[source]
+        source: io::Error,
+    },
     /// Waiting for it to end failed.
     #[error("waiting for {program} failed")]
     Wait {

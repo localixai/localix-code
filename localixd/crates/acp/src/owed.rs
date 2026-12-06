@@ -70,6 +70,12 @@ impl Owed {
             .map(|(responder, _)| responder.id().clone())
     }
 
+    /// The adapter's number for the request the client knows by `id`, while it is owed (its
+    /// `$/cancel_request`, `ids`).
+    pub(crate) fn req_of(&self, id: &RawJsonRpcId) -> Option<ReqId> {
+        (self.kept.iter()).find_map(|(req, (responder, _))| (responder.id() == id).then_some(*req))
+    }
+
     /// Whether every request still owed waits on a turn's end (none owed included).
     pub(crate) fn only_turns(&self) -> bool {
         self.kept

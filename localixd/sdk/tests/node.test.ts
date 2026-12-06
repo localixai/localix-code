@@ -10,7 +10,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { connect } from '../src/index.js'
+import { connect, LOCALIX_PROTOCOL } from '../src/index.js'
 import { socketTransport, stdioTransport, TransportError } from '../src/node/index.js'
 import { encodeFrame, FrameReader, OPCODE } from '../src/node/websocket.js'
 import { DAEMON_VERSION, recordedInitializeAnswer } from './fake.js'
@@ -117,7 +117,7 @@ describe('socketTransport', () => {
       rmSync(dir, { recursive: true, force: true })
     })
     const conn = await connect({ transport: await socketTransport({ path }), client, handlers })
-    expect(conn.localix?.protocol).toBe(4)
+    expect(conn.localix?.protocol).toBe(LOCALIX_PROTOCOL)
     conn.close()
     expect(await conn.ended).toMatchObject({ kind: 'closed' })
   })

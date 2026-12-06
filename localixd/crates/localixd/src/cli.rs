@@ -100,10 +100,20 @@ fn write(error: bool, text: &str) {
 
 /// Runs the command line `args` names (the program's name first) and gives its exit code.
 pub fn run(args: impl IntoIterator<Item = impl Into<OsString>>) -> ExitCode {
+    let mut args: Vec<OsString> = args.into_iter().skip(1).map(Into::into).collect();
+    // The hidden command a terminal's program starts as (`localixd_process::pty`): its argv is
+    // passed on as given, never read as text, and it is in no help.
+    if args
+        .first()
+        .is_some_and(|first| first == localixd_process::pty::EXEC_COMMAND)
+    {
+        let failed = localixd_process::pty::exec(args.split_off(1));
+        write(true, &format!("localixd: {failed}\n"));
+        return ExitCode::from(127);
+    }
     let args: Vec<String> = args
         .into_iter()
-        .skip(1)
-        .map(|arg| arg.into().to_string_lossy().into_owned())
+        .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
     match parse::parse(&spec::ROOT, args) {
         Outcome::Run(command) => dispatch(*command),

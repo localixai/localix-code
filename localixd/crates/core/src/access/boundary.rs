@@ -67,7 +67,7 @@ pub fn crossed_error(mut error: Error) -> Error {
 }
 
 /// A frame to a harness, cut: its params, or its answer's result or error data. `initialize` is
-/// the daemon's own request and names no `_meta`.
+/// the daemon's own request and names no `_meta`; a withdrawal carries none.
 #[must_use]
 pub fn to_harness(frame: ToHarness) -> ToHarness {
     match frame {
@@ -88,7 +88,7 @@ pub fn to_harness(frame: ToHarness) -> ToHarness {
             req,
             result: result.map(crossed).map_err(crossed_error),
         },
-        ToHarness::Initialize { .. } => frame,
+        ToHarness::Initialize { .. } | ToHarness::Withdraw(_) => frame,
     }
 }
 

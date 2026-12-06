@@ -18,11 +18,11 @@ fn a_real_repository_its_branch_a_change_a_rename_staged_a_new_file() {
         .unwrap();
     assert!(status.repository && !status.truncated);
     assert_eq!(status.branch.as_deref(), Some("main"));
-    let file = |path: &str, from: Option<&str>, index, worktree| GitFile {
+    let file = |path: &str, from: Option<&str>, index: GitState, worktree: GitState| GitFile {
         path: path.to_owned(),
         from: from.map(str::to_owned),
-        index,
-        worktree,
+        index: index.into(),
+        worktree: worktree.into(),
     };
     assert_eq!(
         status.files,

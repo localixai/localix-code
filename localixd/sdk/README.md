@@ -129,8 +129,17 @@ handshake itself. `initializeParams(client, capabilities)` is what `connect` sen
 - `{ ok: true, extension: false, daemon }`: plain ACP (`daemon` may be `null`);
 - `{ ok: false, failure }`: the `version`, `protocol` or `meta` failure above.
 
-`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 4 today) and `PROTOCOL_KEY` are
+`ACP_VERSION` (2), `LOCALIX_PROTOCOL` (the extension's number, 5 today) and `PROTOCOL_KEY` are
 exported for the same use.
+
+### Values a newer daemon adds
+
+Every string enum the daemon sends is open, as ACP's own are: its type is the values known today
+`| string` (a harness's `state` is `'ready' | 'outdated' | 'missing' | 'unsupported' | string`),
+and a listed terminal's `source` (`TerminalEntrySource`) may be an object of another `kind`. The
+decoders take such a value, so a newer daemon's answer still reads; a client handles it as the
+schema's description of the field says, most often by showing it as it came. What a client sends
+stays closed in its types.
 
 ## The daemon's `_meta` keys
 

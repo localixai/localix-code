@@ -77,17 +77,17 @@ impl Index {
     pub(crate) fn turn_of(&self, id: &SessionId) -> TurnMeta {
         if let Some(turn) = self.turns.get(id) {
             return TurnMeta {
-                state: turn.state,
+                state: turn.state.into(),
                 since: turn.since.clone(),
             };
         }
         match self.outside.get(id) {
             Some(outside) => TurnMeta {
-                state: TurnState::Running,
+                state: TurnState::Running.into(),
                 since: outside.since.clone(),
             },
             None => TurnMeta {
-                state: TurnState::Idle,
+                state: TurnState::Idle.into(),
                 since: None,
             },
         }

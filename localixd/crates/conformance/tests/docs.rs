@@ -233,7 +233,9 @@ fn a_wrong_example_fails() {
         r#"{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":3,"mcpServers":[]}}"#;
     let pick = r#"{"id":"Not An Id"}"#;
     let answer = r#"{"jsonrpc":"2.0","id":1,"result":{}}"#;
-    let refused = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32003,"message":"no","data":{"reason":"maybe"}}}"#;
+    // A reason is open (a newer daemon may add one), so a wrong one is not a string.
+    let refused =
+        r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32003,"message":"no","data":{"reason":1}}}"#;
     let wrong = [
         block("json", "acp-v2", new),
         block("json", "localix ai.localix/harness", pick),

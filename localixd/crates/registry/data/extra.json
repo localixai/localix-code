@@ -11,6 +11,7 @@
         "Localix Lab"
       ],
       "license": "MIT",
+      "icon": "https://raw.githubusercontent.com/localixai/registry/177c27de43d995da4047166838f85e01f6276f54/localix-cli/icon.svg",
       "distribution": {
         "binary": {
           "darwin-aarch64": {

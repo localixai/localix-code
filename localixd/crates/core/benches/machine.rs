@@ -35,7 +35,7 @@ fn listing() -> Option<FilesListResult> {
     let entries = (0..5_000)
         .map(|n| FileEntry {
             name: format!("file-{n:05}.rs"),
-            kind: FileKind::File,
+            kind: FileKind::File.into(),
             size: Count::new(n).ok(),
             modified,
         })
@@ -52,8 +52,8 @@ fn status() -> GitStatusResult {
         .map(|n| GitFile {
             path: format!("src/module-{n:04}/index.rs"),
             from: None,
-            index: GitState::Unmodified,
-            worktree: GitState::Modified,
+            index: GitState::Unmodified.into(),
+            worktree: GitState::Modified.into(),
         })
         .collect();
     GitStatusResult {

@@ -92,7 +92,8 @@ impl FakeWorld {
         }
         match effect {
             Effect::Client(conn, frame) => self.sent_client(conn, frame, open),
-            Effect::CloseClient(_) | Effect::Log(_) => {}
+            // The simulation runs no terminal's PTY: it opens none and hears none.
+            Effect::CloseClient(_) | Effect::Log(_) | Effect::Terminal(_) => {}
             Effect::Spawn(spawn) => {
                 let twice = self.harness_of.iter().any(|(conn, harness)| {
                     self.running.contains(conn) && *harness == spawn.harness
@@ -253,7 +254,7 @@ impl FakeWorld {
             }
             // A session opened again, a turn, a close, an option, a delete: done, nothing more.
             ToHarness::Request { ask, .. } => self.pending.push(answer(*ask, json!({}))),
-            ToHarness::Notify { .. } | ToHarness::Answer { .. } => {}
+            ToHarness::Notify { .. } | ToHarness::Answer { .. } | ToHarness::Withdraw(_) => {}
         }
     }
 

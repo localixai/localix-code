@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{HarnessId, SessionId};
 use crate::stream::{Cursor, HistoryMark, TailBounds};
-use crate::wire::{Meta, SafeInt, True, chars_within, present, text};
+use crate::wire::{Meta, Open, SafeInt, True, Variant, chars_within, present, text};
 
 /// One line, trimmed, 1 to 200 characters.
 fn title(text: &str) -> Option<&str> {
@@ -113,13 +113,15 @@ pub enum SessionOp {
     Deleted,
 }
 
+impl Variant for SessionOp {}
+
 /// `_ai.localix/sessions/changed`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 #[serde(rename_all = "camelCase")]
 pub struct SessionsChanged {
     /// What happened.
-    pub op: SessionOp,
+    pub op: Open<SessionOp>,
     /// To which session.
     pub session_id: SessionId,
     /// The session as `session/list` would give it now; absent for `deleted`.

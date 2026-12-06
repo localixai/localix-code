@@ -34,6 +34,12 @@ impl Core {
                     Ok(HarnessNote::Auth(note)) => {
                         self.auth.harness_note(&mut self.world, conn, note);
                     }
+                    Ok(HarnessNote::Cancel(cancel)) => {
+                        if let Some(req) = cancel.req() {
+                            let from = HarnessCaller { conn, req };
+                            self.sessions.withdrawn(&mut self.world, from);
+                        }
+                    }
                     Err(error) => self.unparsed("harness", &error),
                 }
                 self.said(conn, said.as_deref());

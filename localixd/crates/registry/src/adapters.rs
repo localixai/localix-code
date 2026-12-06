@@ -12,6 +12,9 @@
 //! `subagents`. [`ruled`] gives them to the installed or found definition of that id when the
 //! definition has none of its own; a person's `harnesses.toml` still changes or replaces them.
 //!
+//! And its `terminal`: the agent's own command, which a client opens in a terminal in place of
+//! the chat (`_ai.localix/terminals/open`), with the adapter's environment.
+//!
 //! It also gives an adapter's `bind`: the variable that points the adapter at the agent the person
 //! installed and signed in to, which the adapter runs in place of its own copy. That copy is a
 //! build per platform npm installs beside it, and on Android npm installs none (Node names the
@@ -19,7 +22,7 @@
 
 use std::collections::BTreeMap;
 
-use localixd_harness::definition::{EnvName, Filled, HarnessDefinition};
+use localixd_harness::definition::{Arg, Argv, EnvName, Filled, HarnessDefinition};
 use localixd_harness::rules::{LimitRules, SubagentRules};
 use serde::Deserialize;
 
@@ -51,7 +54,7 @@ pub struct Adapter {
 }
 
 /// `definitions`, each given the `limits`, `subagents` and `bind` of the adapter of its id in
-/// `adapters` where it has none of its own.
+/// `adapters` where it has none of its own, and the agent's command as its `terminal`.
 #[must_use]
 pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<HarnessDefinition> {
     definitions
@@ -69,10 +72,20 @@ pub fn ruled(adapters: &[Adapter], definitions: &[HarnessDefinition]) -> Vec<Har
                 if definition.bind.is_none() {
                     definition.bind.clone_from(&adapter.bind);
                 }
+                if definition.terminal.is_none() {
+                    definition.terminal = terminal(&adapter.command);
+                }
             }
             definition
         })
         .collect()
+}
+
+/// The agent's command alone as an argv; none for a name an argv refuses (`parse` keeps the
+/// list's commands bare names, which it takes).
+fn terminal(command: &str) -> Option<Argv> {
+    let arg = Arg::try_from(command).ok()?;
+    Argv::try_from(vec![arg]).ok()
 }
 
 /// The built-in list; a damaged one is no list (its test keeps it whole).
@@ -247,6 +260,27 @@ mod tests {
             serde_json::json!({ "CLAUDE_CODE_EXECUTABLE": "claude" })
         );
         assert_eq!(ruled[1].bind, given[1].bind, "its own are kept");
+        assert_eq!(ruled[2], given[2]);
+    }
+
+    #[test]
+    fn an_adapters_agent_command_is_its_terminal_unless_its_definition_names_one() {
+        let definition = |id: &str, terminal: Option<&str>| {
+            let mut value = serde_json::json!({ "id": id, "name": id, "argv": [id] });
+            if let Some(terminal) = terminal {
+                value["terminal"] = serde_json::json!([terminal]);
+            }
+            serde_json::from_value::<super::HarnessDefinition>(value).unwrap()
+        };
+        let given = [
+            definition("claude-acp", None),
+            definition("claude-acp", Some("own")),
+            definition("someone-else", None),
+        ];
+        let ruled = super::ruled(&built_in(), &given);
+        let terminal = serde_json::to_value(&ruled[0].terminal).unwrap();
+        assert_eq!(terminal, serde_json::json!(["claude"]));
+        assert_eq!(ruled[1].terminal, given[1].terminal, "its own is kept");
         assert_eq!(ruled[2], given[2]);
     }
 

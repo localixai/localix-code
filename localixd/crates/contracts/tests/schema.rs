@@ -11,15 +11,22 @@
 //! - **Rust refuses what the schema refuses.** Every value one change away ([`sample::mutants`])
 //!   is taken by Rust exactly when the schema takes it, but where zod refines a string in a way
 //!   JSON Schema cannot say ([`REFINED`]): there Rust, like zod, may refuse more.
+//! - **A newer daemon is read.** What a client receives is open where a newer daemon may add a
+//!   value, what it sends is closed, and Rust reads a newer value at every open place
+//!   (`schema/forward.rs`).
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
 #[path = "schema/check.rs"]
 mod check;
+#[path = "schema/forward.rs"]
+mod forward;
 #[path = "schema/mutants.rs"]
 mod mutants;
 #[path = "schema/sample.rs"]
 mod sample;
+#[path = "schema/sites.rs"]
+mod sites;
 #[path = "schema/strings.rs"]
 mod strings;
 
@@ -214,8 +221,11 @@ fn the_contract_examples_read_the_same() {
     assert!(
         serde_json::from_value::<HarnessesListResult>(ok(json!({ "harnesses": [alpha] }))).is_ok()
     );
+    // A state a newer daemon added is read and kept (D3: what a client receives is open).
     let sleepy = json!({ "harnesses": [{ "id": "alpha", "name": "Alpha", "state": "sleepy" }] });
-    assert!(serde_json::from_value::<HarnessesListResult>(sleepy).is_err());
+    let read = serde_json::from_value::<HarnessesListResult>(sleepy.clone()).unwrap();
+    assert_eq!(read.harnesses[0].summary.state.known(), None);
+    assert_eq!(serde_json::to_value(&read).unwrap(), sleepy);
     assert!(serde_json::from_value::<HarnessesRefreshResult>(json!({ "harnesses": [] })).is_err());
     let meta = json!({ "version": "1", "protocol": 1, "harnesses": [alpha] });
     assert!(serde_json::from_value::<DaemonMeta>(meta.clone()).is_ok());
@@ -236,6 +246,7 @@ fn the_contract_examples_read_the_same() {
         "method": "session/prompt",
     });
     assert!(serde_json::from_value::<AccessAskParams>(ask).is_ok());
+    // What a client sends stays closed.
     assert!(serde_json::from_value::<AccessAskResult>(json!({ "answer": "maybe" })).is_err());
     let refusal = json!({ "capability": "mcp.local", "reason": "timeout" });
     assert!(serde_json::from_value::<AccessRefusal>(refusal).is_ok());

@@ -79,7 +79,7 @@ impl Changes {
     ) -> SessionsChanged {
         self.last = self.last.saturating_add(1);
         let told = SessionsChanged {
-            op,
+            op: op.into(),
             session_id,
             session,
             cursor: Some(self.cursor()),

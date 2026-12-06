@@ -90,8 +90,8 @@ fn entry(id: &str, sessions_dir: Option<&str>) -> HarnessEntry {
         name,
         description: None,
         icon: None,
-        state: HarnessStateKind::Ready,
-        source: Some(HarnessSource::Config),
+        state: HarnessStateKind::Ready.into(),
+        source: Some(HarnessSource::Config.into()),
     };
     HarnessEntry {
         summary,
@@ -188,13 +188,8 @@ impl Rig {
                     if !self.harness_caps.is_null() {
                         answer["capabilities"] = self.harness_caps.clone();
                     }
-                    stored.push(Input::from_harness(
-                        conn,
-                        Inbound::Answer {
-                            ask,
-                            result: Ok(answer),
-                        },
-                    ));
+                    let result = Ok(answer);
+                    stored.push(Input::from_harness(conn, Inbound::Answer { ask, result }));
                 }
                 Effect::Harness(
                     conn,
@@ -213,6 +208,11 @@ impl Rig {
                 }
                 Effect::Harness(_, ToHarness::Notify { method, params }) => {
                     self.notified.push((method, params));
+                }
+                // A withdrawal is noted as the edge says it: `$/cancel_request` under the ask.
+                Effect::Harness(_, ToHarness::Withdraw(ask)) => {
+                    let params = json!({ "requestId": ask.get() });
+                    self.notified.push(("$/cancel_request", params));
                 }
                 Effect::Store(ask, call) => match &mut self.store_held {
                     Some(held) => held.push((ask, call)),
@@ -236,6 +236,7 @@ impl Rig {
                 }
                 // The sessions' rig reads no other files, git or machine: nothing answers.
                 Effect::CloseClient(_)
+                | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Devices(..)
                 | Effect::Watch(_)

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::wire::present;
+use crate::wire::{Open, Variant, present};
 
 /// How a sign-in method is carried out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -22,6 +22,8 @@ pub enum AuthMethodKind {
     /// Another kind the harness names, which a client may not know how to carry out.
     Other,
 }
+
+impl Variant for AuthMethodKind {}
 
 /// One way a harness signs in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,7 +41,7 @@ pub struct HarnessAuthMethod {
     )]
     pub description: Option<String>,
     /// How it is carried out.
-    pub kind: AuthMethodKind,
+    pub kind: Open<AuthMethodKind>,
     /// For a `terminal` method, what to run for it on the daemon's machine; absent for any other
     /// kind, for a harness that cannot run here, and for a device that may not sign the harness
     /// in (`agents.login`, S1).

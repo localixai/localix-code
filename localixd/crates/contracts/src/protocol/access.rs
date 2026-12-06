@@ -1,6 +1,9 @@
 //! What each method needs of the connection's device (S1). The core checks it in one place before
 //! any handler runs. Closing only stops this client watching; the turn it would cancel as the last
-//! watcher is cancelled only for a device that may cancel.
+//! watcher is cancelled only for a device that may cancel. A terminal is opened by what its
+//! source needs (`Target::Terminal`); each call on an open one needs what opening it needed, of
+//! the device that calls, which only the terminal knows: the terminals family decides it with
+//! the gate's own `decision_for`, so those rows say why they pass here.
 
 use super::{MethodAccess, Target};
 use crate::access::Capability::{
@@ -13,6 +16,10 @@ const fn needs(capability: crate::access::Capability, target: Target) -> MethodA
 }
 
 const ONLY_STOPS: MethodAccess = MethodAccess::Free("only stops what this connection receives");
+
+const OPEN_TERMINAL: MethodAccess = MethodAccess::Free(
+    "an open terminal's own need, decided per terminal by the terminals family (S1)",
+);
 
 /// What each v2 method needs.
 pub const AGENT_ACCESS_V2: &[(&str, MethodAccess)] = &[
@@ -126,4 +133,18 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/devices/revoke",
         needs(DevicesManage, Target::Nothing),
     ),
+    // A harness source's need; a sign-in's is `agents.login`, a shell's `terminals.shell`.
+    (
+        "_ai.localix/terminals/open",
+        needs(SessionsStart, Target::Terminal),
+    ),
+    (
+        "_ai.localix/terminals/list",
+        MethodAccess::Free("only the terminals the device may reach, by each one's own need"),
+    ),
+    ("_ai.localix/terminals/attach", OPEN_TERMINAL),
+    ("_ai.localix/terminals/detach", ONLY_STOPS),
+    ("_ai.localix/terminals/input", OPEN_TERMINAL),
+    ("_ai.localix/terminals/resize", OPEN_TERMINAL),
+    ("_ai.localix/terminals/close", OPEN_TERMINAL),
 ];

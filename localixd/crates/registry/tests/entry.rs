@@ -261,3 +261,40 @@ fn an_icon_is_kept_while_its_address_stays() {
     let after = RegistryCache::refreshed(Some(&kept), "u", "t".to_owned(), vec![moved]);
     assert!(after.icons.is_empty());
 }
+
+#[test]
+fn an_added_agent_with_no_icon_takes_the_one_kept_and_one_with_its_own_keeps_it() {
+    let definition =
+        |id: &str, icon: Option<&str>| -> localixd_harness::definition::HarnessDefinition {
+            let mut value = json!({ "id": id, "name": id, "argv": ["/bin/agent"] });
+            if let Some(icon) = icon {
+                value["icon"] = json!(icon);
+            }
+            serde_json::from_value(value).unwrap()
+        };
+    let mut cache = RegistryCache::refreshed(None, "u", "t".to_owned(), vec![]);
+    let kept = "<svg viewBox=\"0 0 1 1\"><path d=\"M0 0h1v1z\"/></svg>";
+    for id in ["bare-agent", "own-agent"] {
+        let icon = CachedIcon {
+            from: "https://r.example/i.svg".to_owned(),
+            svg: kept.to_owned(),
+        };
+        cache.icons.insert(id.to_owned(), icon);
+    }
+    let own = "<svg viewBox=\"0 0 2 2\"/>";
+    let filled = cache.fill_icons(vec![
+        definition("bare-agent", None),
+        definition("own-agent", Some(own)),
+        definition("other-agent", None),
+    ]);
+    let icons: Vec<Option<&str>> = filled
+        .iter()
+        .map(|definition| {
+            definition
+                .icon
+                .as_ref()
+                .map(localixd_harness::definition::Icon::as_str)
+        })
+        .collect();
+    assert_eq!(icons, [Some(kept), Some(own), None]);
+}

@@ -144,11 +144,11 @@ fn written(model: &Model) -> Vec<u8> {
 
 /// What the model says the files are.
 fn files(model: &Model) -> Vec<GitFile> {
-    let file = |path: &str, from: Option<&str>, index, worktree| GitFile {
+    let file = |path: &str, from: Option<&str>, index: GitState, worktree: GitState| GitFile {
         path: path.to_owned(),
         from: from.map(str::to_owned),
-        index,
-        worktree,
+        index: index.into(),
+        worktree: worktree.into(),
     };
     model
         .records

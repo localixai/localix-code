@@ -55,6 +55,10 @@ binds its own; without the agent on PATH the harness reads `missing`. Left to it
 would run its own copy of its agent, a build per platform npm installs beside it: npm on Android
 installs none (Node names the system `android`), so there it would have nothing to start.
 
+The agent's own command is also each adapter's `terminal` unless its definition names one, so a
+client can open the agent's own interactive program in a terminal of the daemon's
+([terminals](terminals.md)).
+
 npm is the person's own; with none on PATH, the daemon downloads the newest long-term-support
 Node.js from `https://nodejs.org/dist` (or `LOCALIXD_NODE_DIST`), checks it against the release's
 `SHASUMS256.txt`, and keeps it in `~/.localixd/node`. `~/.localixd/npm/bin` and
@@ -189,6 +193,7 @@ disabled = true
 | `description`    | at most 400 characters                                                                                    | a line about it                                                                                 |
 | `icon`           | a standalone SVG, at most 16 KiB                                                                          | drawn beside the name, in `currentColor` at 16x16                                               |
 | `argv`           | at least one argument; the first an absolute path or a bare name looked up on PATH, never a relative path | the literal command, never run through a shell                                                  |
+| `terminal`       | as `argv`                                                                                                 | its own interactive command, run in a terminal a client opens ([terminals](terminals.md))       |
 | `env`            | a table of `NAME = "value"`, names `[A-Z_][A-Z0-9_]*`                                                     | variables set for it                                                                            |
 | `passEnv`        | names, or prefixes ending in `*` (`MY_AGENT_*`)                                                           | variables of the daemon's environment it may see beyond the base set                            |
 | `bind`           | a table of `NAME = "command"`                                                                             | each variable gets the absolute path of that command as found on PATH                           |

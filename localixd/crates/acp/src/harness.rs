@@ -9,7 +9,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_client_protocol::{
-    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, RawJsonRpcId, Responder, UntypedMessage,
+    Agent, Builder, Client, ConnectionTo, Dispatch, Lines, RawJsonRpcId, RequestCancellationHandle,
+    Responder, UntypedMessage,
 };
 use futures::{Sink, Stream};
 use localixd_contracts::acp::Error;
@@ -65,7 +66,10 @@ where
                                 .await;
                         }
                     }
-                    Dispatch::Notification(UntypedMessage { method, params }) => {
+                    Dispatch::Notification(UntypedMessage { method, mut params }) => {
+                        if let Some(named) = ids::cancelled_by_peer(&method, &params) {
+                            ids::cancel_for_core(&mut params, owed_req(&keeper, named).await);
+                        }
                         handed
                             .deliver(Inbound::Notification { method, params })
                             .await;
@@ -92,8 +96,9 @@ async fn run<D: Deliver>(
     deliver: &D,
 ) {
     let mut kept: BTreeMap<ReqId, Box<Responder<Value>>> = BTreeMap::new();
-    // The wire id of each request of the core's in flight, for a question tied to one (`ids`).
-    let mut sent: BTreeMap<AskId, RawJsonRpcId> = BTreeMap::new();
+    // Each request of the core's in flight: its wire id, for a question tied to one (`ids`), and
+    // its cancellation, for the core withdrawing it.
+    let mut sent: Sent = BTreeMap::new();
     loop {
         let msg = tokio::select! {
             biased;
@@ -110,8 +115,16 @@ async fn run<D: Deliver>(
                 sent.remove(&ask);
                 true
             }
+            // A harness withdrawing a question of its own: the adapter's number for it, while
+            // it is owed. The asker may be gone: nothing is to be told then.
+            Some(Msg::Owed(named, answer)) => {
+                let req =
+                    (kept.iter()).find_map(|(req, kept)| (*kept.id() == named).then_some(*req));
+                let _gone = answer.send(req);
+                true
+            }
             Some(Msg::Lookup(named, answer)) => {
-                let ask = (sent.iter()).find_map(|(ask, id)| (*id == named).then_some(*ask));
+                let ask = (sent.iter()).find_map(|(ask, (id, _))| (*id == named).then_some(*ask));
                 // The asker may be gone: nothing is to be told then.
                 let _gone = answer.send(ask);
                 true
@@ -149,12 +162,27 @@ async fn run<D: Deliver>(
                         .respond_with_result(result.map_err(Into::into))
                         .is_ok()
                 }),
+                // `$/cancel_request` under the harness's own wire id; none once it settled. Its
+                // answer, if it still comes, is delivered and the core drops it.
+                ToHarness::Withdraw(ask) => sent
+                    .remove(&ask)
+                    .is_none_or(|(_, handle)| handle.cancel().is_ok()),
             },
         };
         if !alive {
             return;
         }
     }
+}
+
+/// The adapter's number for the harness's own request it knows by `named`, asked of the
+/// connection's task, which alone keeps the responders; none when nothing is owed under it.
+async fn owed_req(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<ReqId> {
+    let (answer, answered) = oneshot::channel();
+    if !keeper.keep(Msg::Owed(named, answer)).await {
+        return None;
+    }
+    answered.await.ok().flatten()
 }
 
 /// The core's number for the request of its that the harness knows by `named`, asked of the
@@ -168,20 +196,23 @@ async fn lookup(keeper: &Outbox<ToHarness>, named: RawJsonRpcId) -> Option<AskId
     answered.await.ok().flatten()
 }
 
+/// The core's requests in flight to the harness, each with its wire id and its cancellation.
+type Sent = BTreeMap<AskId, (RawJsonRpcId, RequestCancellationHandle)>;
+
 /// Sends the harness a request of the core's, keeping its wire id in `sent` until it settles;
 /// its answer is delivered as [`Inbound::Answer`], as it came (an `initialize` answer too: the
 /// shell reads the version in it). `false` when the connection or the shell is gone.
 async fn send<D: Deliver>(
     connection: &ConnectionTo<Agent>,
     (outbox, deliver): (&Outbox<ToHarness>, &D),
-    sent: &mut BTreeMap<AskId, RawJsonRpcId>,
+    sent: &mut Sent,
     (ask, method, params): (AskId, &str, Value),
 ) -> bool {
     match UntypedMessage::new(method, params) {
         Ok(message) => {
             let answer = answered(outbox, deliver, ask);
             let request = connection.send_request(message);
-            sent.insert(ask, request.id().clone());
+            sent.insert(ask, (request.id().clone(), request.cancellation_handle()));
             request
                 .on_receiving_result(move |result| answer(result.map(Ok)))
                 .is_ok()

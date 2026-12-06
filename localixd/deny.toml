@@ -10,8 +10,16 @@ yanked = "deny"
 # rust-toolchain.toml's stable one, everywhere, so the serial and AVX2 backends are the only ones
 # built. No 4.x release fixes it and snow 0.10.0, the latest, requires ^4.1.3; this entry goes
 # when snow takes curve25519-dalek 5.
+# RUSTSEC-2026-0387 (crypto-bigint 0.5.5, branches in arithmetic meant to be constant-time): it
+# comes only through elliptic-curve 0.13, which opaque-ke 4.0.1 and voprf 0.5.0 (crates/login)
+# require whatever the suite. Our suite is ristretto255 (crates/login/src/suite.rs), whose scalars
+# and points are curve25519-dalek's: of elliptic-curve it runs only `hash2curve`'s ExpandMsgXmd, a
+# hash expansion with no big integer, and crypto-bigint's arithmetic serves the Weierstrass curves
+# alone. No 0.5.x is fixed (0.7.9 is) and opaque-ke's line that leaves elliptic-curve 0.13 is a
+# pre-release (5.0.0-pre.0); this entry goes when opaque-ke 5 is released.
 ignore = [
   { id = "RUSTSEC-2026-0620", reason = "AVX-512 needs nightly in 4.1.3; built on stable only, snow pins ^4.1.3" },
+  { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 only via elliptic-curve 0.13; the ristretto255 suite runs none of its arithmetic" },
 ]
 
 [licenses]

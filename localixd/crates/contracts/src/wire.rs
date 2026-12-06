@@ -108,10 +108,12 @@ pub(crate) use opaque;
 pub mod base64;
 mod number;
 pub(crate) mod object;
+mod open;
 
 pub use base64::Base64;
 pub use number::{Count, False, NonNegative, Percent, SafeInt, True, Whole};
 pub(crate) use object::objects;
+pub use open::{Open, OpenKind, Tagged, Unknown, UnknownKind, Variant};
 
 /// How many characters a text has, as JSON Schema's `maxLength` counts them (code points).
 pub(crate) fn chars_within(text: &str, min: usize, max: usize) -> bool {

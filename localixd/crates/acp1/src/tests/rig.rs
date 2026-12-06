@@ -93,6 +93,10 @@ pub(super) fn v1_to_harness(frame: &ToHarness, answering: Option<&str>) {
         ToHarness::Initialize { ask, request } => {
             message(Some(ask.get()), "initialize", &json!(request))
         }
+        // The edge says it under the harness's wire id, which the frame does not carry.
+        ToHarness::Withdraw(ask) => {
+            message(None, "$/cancel_request", &json!({ "requestId": ask.get() }))
+        }
     };
     clean(
         &acp_v1_mismatches(Direction::ToDaemon, &message, answering),

@@ -22,6 +22,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("core", Some(&["contracts"])),
     ("link", Some(&["contracts"])),
     ("e2e", Some(&[])),
+    // A password login keys e2e's sealed frames (R2).
+    ("login", Some(&["e2e"])),
     ("files", Some(&["contracts"])),
     ("git", Some(&["contracts"])),
     // A registry entry becomes a harness definition, held to its checks (R2).
@@ -51,6 +53,7 @@ const PURE: &[&str] = &[
     "core",
     "link",
     "e2e",
+    "login",
     "files",
     "git",
     "registry",
@@ -77,6 +80,10 @@ const PURE_VENDORS: &[&str] = &[
     "pbkdf2",
     "sha2",
     "zeroize",
+    // login's password login, computation only (AGENTS.md R2, 2026-12-05).
+    "argon2",
+    "opaque-ke",
+    "voprf",
     // config's edits that keep the person's comments and layout (AGENTS.md R2, 2026-11-28).
     "toml_edit",
 ];

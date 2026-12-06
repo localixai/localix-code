@@ -264,7 +264,7 @@ fn ask_params(asking: &DeviceGrant, need: &Need, method: &str) -> AccessAskParam
             id: asking.device.clone(),
             name: asking.name.clone(),
         },
-        capability: need.capability,
+        capability: need.capability.into(),
         target: need.target.clone(),
         method: method.to_owned(),
         meta: None,

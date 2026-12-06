@@ -61,8 +61,8 @@ pub(crate) fn harnesses(ask: AskId) -> Input {
                 name: "Found".to_owned(),
                 description: None,
                 icon: None,
-                state: HarnessStateKind::Ready,
-                source: Some(HarnessSource::Detected),
+                state: HarnessStateKind::Ready.into(),
+                source: Some(HarnessSource::Detected.into()),
             },
             launch: Some(Launch {
                 argv: vec!["fake-agent".to_owned()],

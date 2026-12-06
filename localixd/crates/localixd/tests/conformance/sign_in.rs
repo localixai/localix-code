@@ -1,6 +1,6 @@
 //! A harness signed in by ACP's own means through the daemon: a terminal method listed with what
-//! a client runs for it, and an `auth/login` during which the harness asks its client a link and
-//! a form tied to that request. The fake agent needs a sign-in here (`FAKE_AGENT_AUTH`, set by its
+//! a client runs for it, an `auth/login` during which the harness asks its client a link and
+//! a form tied to that request, and one the client cancels while its link is open. The fake agent needs a sign-in here (`FAKE_AGENT_AUTH`, set by its
 //! definition, so a terminal sign-in carries it too).
 
 use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure};
@@ -8,10 +8,11 @@ use serde_json::{Value, json};
 
 const TERMINAL: &str = "sign_in_terminal_method_listed";
 const LINK: &str = "sign_in_link_and_form_answered";
+const CANCELLED: &str = "sign_in_cancelled";
 
 /// The fake's definition sets `FAKE_AGENT_AUTH`.
 pub(crate) fn prepare(case: &str, home: &Home) -> Result<(), Failure> {
-    if case != TERMINAL && case != LINK {
+    if ![TERMINAL, LINK, CANCELLED].contains(&case) {
         return Ok(());
     }
     let config = home.path().join("harnesses.toml");
@@ -26,6 +27,11 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Result<(), Failure> {
 pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
     match case {
         TERMINAL => Some((PROGRAM, &[])),
+        // The daemon's withdrawal names its random id of the question it put.
+        CANCELLED => Some((
+            &["/params/harnesses/0/authMethods/2/terminal/command"],
+            &["/params/cwd", "/id", "/params/requestId"],
+        )),
         LINK => Some((
             &[
                 "/params/harnesses/0/authMethods/2/terminal/command",
@@ -112,6 +118,32 @@ pub(crate) fn sign_in_link_and_form_answered(daemon: &mut Daemon) -> Outcome {
     let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
     ensure(made["result"]["sessionId"].is_string(), || {
         format!("no session after the sign-in: {made}")
+    })
+}
+
+/// The client cancels its `auth/login` while the harness's link is open (`$/cancel_request`
+/// under its own id): it is answered `-32800` at once; the harness, told, withdraws its link, and
+/// the daemon withdraws it from the client under the client's id of the question. Nothing is
+/// signed in.
+pub(crate) fn sign_in_cancelled(daemon: &mut Daemon) -> Outcome {
+    initialize(daemon)?;
+    let login = json!({ "methodId": "link", "_meta": { "ai.localix/harness": { "id": "fake" } } });
+    let id = daemon.call("auth/login", &login)?;
+    let link = daemon.asked("elicitation/create")?;
+    tied_to(&link, id, "url")?;
+    daemon.notify("$/cancel_request", &json!({ "requestId": id }))?;
+    let cancelled = daemon.answered(id, "auth/login")?;
+    ensure(cancelled["error"]["code"] == -32800, || {
+        format!("cancelled: {cancelled}")
+    })?;
+    let withdrawn = daemon.notified("$/cancel_request")?;
+    ensure(withdrawn["requestId"] == link["id"], || {
+        format!("withdrawn: {withdrawn}, asked: {link}")
+    })?;
+    let cwd = daemon.home().work().display().to_string();
+    let made = daemon.request("session/new", &json!({ "cwd": cwd, "mcpServers": [] }))?;
+    ensure(made["error"].is_object(), || {
+        format!("a session without a sign-in: {made}")
     })
 }
 

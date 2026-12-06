@@ -142,6 +142,10 @@ pub enum ToHarness {
         /// The result, or the error.
         result: Result<serde_json::Value, Error>,
     },
+    /// A request sent before that the core no longer waits on (`$/cancel_request`, named by the
+    /// harness's own wire id at the edge): the client it was passed through for cancelled it or
+    /// left. Its answer, if one still comes, goes nowhere.
+    Withdraw(AskId),
 }
 
 /// The code an [`Inbound::Answer`] to [`ToHarness::Initialize`] carries when the harness picked

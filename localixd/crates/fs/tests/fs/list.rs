@@ -22,7 +22,7 @@ fn folders_first_then_names_as_people_sort_them_links_listed_not_followed() {
         .map(|entry| {
             (
                 entry.name.as_str(),
-                entry.kind,
+                entry.kind.get().unwrap(),
                 entry.size.map(localixd_contracts::wire::Whole::get),
             )
         })

@@ -102,7 +102,12 @@ pub const CLIENT_METHODS_V2: &[(&str, Support)] = &[
 /// The methods both sides handle.
 pub const PROTOCOL_METHODS_V2: &[(&str, Support)] = &[(
     "$/cancel_request",
-    done("withdraws a question from the watchers who did not answer"),
+    done(
+        "from a client: its own call passed to a harness (`auth/*`, `providers/*`) is cancelled \
+         there and answered `-32800` at once, as is one of a client that left; from a harness: \
+         its question withdrawn from every client it was put to, answered `-32800`; from the \
+         daemon: a question withdrawn from clients who did not answer or that a harness withdrew",
+    ),
 )];
 
 /// The daemon's own methods, one row per method of [`crate::ext::methods::Method`].
@@ -230,5 +235,30 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     (
         "_ai.localix/devices/revoke",
         done("as `localixd devices revoke`; never `local` or the last owner"),
+    ),
+    (
+        "_ai.localix/terminals/open",
+        done("a PTY of its own, literal argv; at most `TERMINALS` open"),
+    ),
+    (
+        "_ai.localix/terminals/list",
+        done("the terminals the device may reach"),
+    ),
+    (
+        "_ai.localix/terminals/attach",
+        done("the kept output from a cursor (`TERMINAL_KEPT`), then live"),
+    ),
+    ("_ai.localix/terminals/detach", DONE),
+    (
+        "_ai.localix/terminals/input",
+        done("at most `TERMINAL_INPUT` bytes a call"),
+    ),
+    (
+        "_ai.localix/terminals/resize",
+        done("SIGWINCH to its program"),
+    ),
+    (
+        "_ai.localix/terminals/close",
+        done("its process group stopped; attached clients told `exited`"),
     ),
 ];

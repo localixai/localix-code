@@ -27,6 +27,9 @@ pub(crate) enum Msg<F> {
     /// The core's number for the request the peer knows by this wire id, if one of the core's
     /// is still in flight under it (a harness's `elicitation/create` tied to a request, `ids`).
     Lookup(RawJsonRpcId, oneshot::Sender<Option<AskId>>),
+    /// The adapter's number for the peer's own request it knows by this wire id, while the
+    /// connection still owes its answer (the peer's `$/cancel_request`, `ids`).
+    Owed(RawJsonRpcId, oneshot::Sender<Option<ReqId>>),
     /// The shell closes the connection.
     Close,
 }

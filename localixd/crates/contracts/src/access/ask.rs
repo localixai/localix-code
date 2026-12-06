@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Capability, DeviceGrant};
 use crate::ids::{DeviceId, HarnessId};
-use crate::wire::{Meta, present};
+use crate::wire::{Meta, Open, present};
 
 /// How long an asked call waits for a manager's answer unless `access.toml` says otherwise.
 pub const ASK_TIMEOUT_SECONDS: u16 = 60;
@@ -62,7 +62,7 @@ pub struct AccessAskParams {
     /// The device that asks.
     pub device: AskedFor,
     /// What it needs.
-    pub capability: Capability,
+    pub capability: Open<Capability>,
     /// What the call touches.
     pub target: AskTarget,
     /// The method it called.

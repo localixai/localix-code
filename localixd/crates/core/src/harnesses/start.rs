@@ -47,6 +47,24 @@ impl World {
         Ok(ask)
     }
 
+    /// Takes back the request `ask` sent to the process `conn` (its client cancelled it or left;
+    /// the wait is already forgotten): one still queued while the harness starts is dropped and
+    /// never sent, one sent is withdrawn (`$/cancel_request` at the edge). A process let go or
+    /// stopping is told nothing: its end answers what it had.
+    pub(crate) fn withdraw_harness(&mut self, conn: HarnessConn, ask: AskId) {
+        // A process waiting for its predecessor's end is not in `by_conn` yet: found by its conn.
+        let Some(running) = (self.pool.running.values_mut()).find(|run| run.conn == conn) else {
+            return;
+        };
+        match &mut running.phase {
+            Phase::Waiting(queue) | Phase::Starting(queue) => queue.retain(
+                |queued| !matches!(queued, Queued::Request { ask: queued, .. } if *queued == ask),
+            ),
+            Phase::Ready => self.send_harness(conn, ToHarness::Withdraw(ask)),
+            Phase::Stopping => {}
+        }
+    }
+
     /// Sends a running (or starting) harness a notification; one not running is not started for
     /// it, and nothing is sent.
     pub fn notify_harness(&mut self, harness: &HarnessId, method: &'static str, params: Value) {
@@ -231,7 +249,7 @@ impl World {
     /// and the refusal every use of it gets.
     fn unsupported(&mut self, harness: &HarnessId) -> Option<Error> {
         let entry = self.pool.entry_mut(harness)?;
-        entry.summary.state = HarnessStateKind::Unsupported;
+        entry.summary.state = HarnessStateKind::Unsupported.into();
         let argv = entry.launch.as_ref().map(|launch| launch.argv.clone());
         let refusal = states::of_state(entry);
         self.pool

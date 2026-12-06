@@ -66,6 +66,7 @@ impl Capability {
             Self::UsageRead => "usage.read",
             Self::AgentsLogin => "agents.login",
             Self::McpLocal => "mcp.local",
+            Self::TerminalsShell => "terminals.shell",
             Self::DaemonUpdate => "daemon.update",
             Self::DevicesManage => "devices.manage",
         }

@@ -138,6 +138,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
         checked: checked_command(definition, &state, &found),
         state,
         argv: definition.argv.clone(),
+        terminal: definition.terminal.clone(),
         env,
         set_env,
         source: None,

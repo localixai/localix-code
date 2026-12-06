@@ -7753,7 +7753,8 @@ export type AccessAskParams = {
     name: string;
     [key: string]: unknown;
   };
-  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "daemon.update" | "devices.manage";
+  /** A capability a client does not know is shown as it came; a manager still answers. */
+  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
   target: {
     folder?: string;
     harness?: string;
@@ -7780,8 +7781,10 @@ export type AccessChangedNotification = {
 };
 
 export type AccessRefusal = {
-  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "daemon.update" | "devices.manage";
-  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked";
+  /** A capability a client does not know is shown as it came. */
+  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
+  /** A reason a client does not know is shown as it came. */
+  reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | string;
   [key: string]: unknown;
 };
 
@@ -7810,26 +7813,33 @@ export type DaemonMeta = {
   [key: string]: unknown;
 };
 
+/**
+ * What a device was granted for one capability. A decision a client does not know is read as `deny`: the client hides what it cannot tell it may do.
+ */
+export type Decision = "allow" | "ask" | "deny" | string;
+
 export type DeviceGrant = {
   device: string;
   name: string;
   decisions: {
-    "sessions.read": "allow" | "ask" | "deny";
-    "sessions.prompt": "allow" | "ask" | "deny";
-    "sessions.approve": "allow" | "ask" | "deny";
-    "sessions.cancel": "allow" | "ask" | "deny";
-    "sessions.start": "allow" | "ask" | "deny";
-    "sessions.configure": "allow" | "ask" | "deny";
-    "sessions.delete": "allow" | "ask" | "deny";
-    "fs.browse": "allow" | "ask" | "deny";
-    "files.read": "allow" | "ask" | "deny";
-    "files.write": "allow" | "ask" | "deny";
-    "git.write": "allow" | "ask" | "deny";
-    "usage.read": "allow" | "ask" | "deny";
-    "agents.login": "allow" | "ask" | "deny";
-    "mcp.local": "allow" | "ask" | "deny";
-    "daemon.update": "allow" | "ask" | "deny";
-    "devices.manage": "allow" | "ask" | "deny";
+    "sessions.read": Decision;
+    "sessions.prompt": Decision;
+    "sessions.approve": Decision;
+    "sessions.cancel": Decision;
+    "sessions.start": Decision;
+    "sessions.configure": Decision;
+    "sessions.delete": Decision;
+    "fs.browse": Decision;
+    "files.read": Decision;
+    "files.write": Decision;
+    "git.write": Decision;
+    "usage.read": Decision;
+    "agents.login": Decision;
+    "mcp.local": Decision;
+    "terminals.shell": Decision;
+    "daemon.update": Decision;
+    "devices.manage": Decision;
+    [key: string]: Decision;
   };
   folders?: string[];
   harnesses?: string[];
@@ -7932,7 +7942,8 @@ export type FilesListParams = {
 export type FilesListResult = {
   entries: {
     name: string;
-    kind: "file" | "dir" | "link" | "other";
+    /** A kind a client does not know is read as `other`: listed, never opened as a folder. */
+    kind: "file" | "dir" | "link" | "other" | string;
     size?: number;
     modified: number;
     [key: string]: unknown;
@@ -8012,7 +8023,8 @@ export type FilesSearchParams = {
 export type FilesSearchResult = {
   matches: {
     path: string;
-    kind: "file" | "dir";
+    /** A kind a client does not know is listed, never opened as a folder. */
+    kind: "file" | "dir" | string;
     [key: string]: unknown;
   }[];
   truncated: boolean;
@@ -8207,7 +8219,8 @@ export type GitLogResult = {
 };
 
 export type GitRefusal = {
-  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "failed";
+  /** A kind a client does not know is read as `failed`. */
+  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "failed" | string;
   message: string;
   paths?: string[];
   [key: string]: unknown;
@@ -8247,8 +8260,10 @@ export type GitStatusResult = {
   files: {
     path: string;
     from?: string;
-    index: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted";
-    worktree: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted";
+    /** A state a client does not know is shown as a change. */
+    index: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
+    /** A state a client does not know is shown as a change. */
+    worktree: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
     [key: string]: unknown;
   }[];
   truncated: boolean;
@@ -8279,8 +8294,10 @@ export type HarnessDetail = {
   name: string;
   description?: string;
   icon?: string;
-  state: "ready" | "outdated" | "missing" | "unsupported";
-  source?: "installed" | "config" | "detected";
+  /** A state a client does not know: the harness is shown with it and not started. */
+  state: "ready" | "outdated" | "missing" | "unsupported" | string;
+  /** A source a client does not know is shown as it came. */
+  source?: "installed" | "config" | "detected" | string;
   command?: string;
   found?: string;
   tested?: string;
@@ -8290,16 +8307,20 @@ export type HarnessDetail = {
   authMethods?: HarnessAuthMethod[];
   /** `true` when `_ai.localix/harnesses/remove` takes it away: one added from the registry, or a whole entry of `harnesses.toml`; absent otherwise. */
   removable?: boolean;
+  /** `true` when it can be opened in a terminal (_ai.localix/terminals/open with a harness source): its definition names an interactive command and it can run here; absent otherwise. */
+  terminal?: true;
   [key: string]: unknown;
 };
 
 export type HarnessesPreparingNotification = {
   steps: {
-    kind: "registry" | "runtime" | "adapter" | "install";
+    /** A kind a client does not know is shown as it came. */
+    kind: "registry" | "runtime" | "adapter" | "install" | string;
     harness?: string;
     name?: string;
     version?: string;
-    state: "waiting" | "running" | "done" | "failed";
+    /** A state a client does not know is shown as it came. */
+    state: "waiting" | "running" | "done" | "failed" | string;
     error?: string;
     [key: string]: unknown;
   }[];
@@ -8447,7 +8468,8 @@ export type HarnessAuthMethod = {
   id: string;
   name: string;
   description?: string;
-  kind: "agent" | "terminal" | "other";
+  /** A kind a client does not know is read as `other`. */
+  kind: "agent" | "terminal" | "other" | string;
   terminal?: TerminalSignIn;
   [key: string]: unknown;
 };
@@ -8476,15 +8498,19 @@ export type HarnessSummary = {
   name: string;
   description?: string;
   icon?: string;
-  state: "ready" | "outdated" | "missing" | "unsupported";
-  source?: "installed" | "config" | "detected";
+  /** A state a client does not know: the harness is shown with it and not started. */
+  state: "ready" | "outdated" | "missing" | "unsupported" | string;
+  /** A source a client does not know is shown as it came. */
+  source?: "installed" | "config" | "detected" | string;
   [key: string]: unknown;
 };
 
 export type HarnessUsage = {
   harness: string;
-  state: "ok" | "unavailable";
-  reason?: "not-supported";
+  /** A state a client does not know is read as `unavailable`. */
+  state: "ok" | "unavailable" | string;
+  /** A reason a client does not know is shown as it came. */
+  reason?: "not-supported" | string;
   windows: {
     id: string;
     label: string;
@@ -8553,7 +8579,8 @@ export type PromptMeta = {
 
 export type SessionGapNotification = {
   sessionId: string;
-  reason: "restart" | "expired" | "behind";
+  /** Whatever the reason, a gap means the client reads the session anew; one it does not know is shown as it came. */
+  reason: "restart" | "expired" | "behind" | string;
   cursor?: Cursor;
   [key: string]: unknown;
 };
@@ -8634,7 +8661,8 @@ export type SessionEntry = {
 };
 
 export type SessionsChangedNotification = {
-  op: "created" | "updated" | "deleted";
+  /** An op a client does not know: it reads the session anew. */
+  op: "created" | "updated" | "deleted" | string;
   sessionId: string;
   session?: SessionEntry;
   cursor?: Cursor;
@@ -8692,13 +8720,203 @@ export type TerminalsMeta = {
 };
 
 export type TurnMeta = {
-  state: "idle" | "running" | "waiting";
+  /** A state a client does not know is shown as it came. */
+  state: "idle" | "running" | "waiting" | string;
   since?: string;
   [key: string]: unknown;
 };
 
 export type UsageChangedNotification = {
   usage: HarnessUsage[];
+  [key: string]: unknown;
+};
+
+/**
+ * How a terminal's program ended: its exit code when it exited, the signal that ended it when one did.
+ */
+export type TerminalEnd = {
+  code?: number;
+  signal?: number;
+  [key: string]: unknown;
+};
+
+/**
+ * One open terminal: what it runs, its folder by its real path, its size, the seq its next output byte will have, and how its program ended once it has. An ended terminal stays until it is closed, so its last output can still be read.
+ */
+export type TerminalEntry = {
+  terminalId: string;
+  source: TerminalEntrySource;
+  cwd: string;
+  cols: number;
+  rows: number;
+  cursor: number;
+  exited?: TerminalEnd;
+  [key: string]: unknown;
+};
+
+/**
+ * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows).
+ */
+export type TerminalSource = {
+  kind: "harness";
+  harnessId: string;
+  [key: string]: unknown;
+} | {
+  kind: "signIn";
+  harnessId: string;
+  methodId: string;
+  [key: string]: unknown;
+} | {
+  kind: "shell";
+  [key: string]: unknown;
+};
+
+/**
+ * What a listed terminal runs: `TerminalSource`, open. An entry of a kind a client does not know is shown generically; it can still be attached to, typed into, resized and closed.
+ */
+export type TerminalEntrySource = {
+  kind: "harness";
+  harnessId: string;
+  [key: string]: unknown;
+} | {
+  kind: "signIn";
+  harnessId: string;
+  methodId: string;
+  [key: string]: unknown;
+} | {
+  kind: "shell";
+  [key: string]: unknown;
+} | {
+  kind: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsAttachParams = {
+  terminalId: string;
+  cursor?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsAttachResult = {
+  cursor: number;
+  truncated: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsCloseParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsCloseResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsDetachParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsDetachResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsExitedNotification = {
+  terminalId: string;
+  code?: number;
+  signal?: number;
+  [key: string]: unknown;
+};
+
+export type TerminalsInputParams = {
+  terminalId: string;
+  data: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsInputResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsListResult = {
+  terminals: TerminalEntry[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOpenParams = {
+  source: TerminalSource;
+  cwd: string;
+  cols: number;
+  rows: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOpenResult = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOutputNotification = {
+  terminalId: string;
+  seq: number;
+  data: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsResizeParams = {
+  terminalId: string;
+  cols: number;
+  rows: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsResizeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 

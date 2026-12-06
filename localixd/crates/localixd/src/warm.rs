@@ -95,8 +95,9 @@ async fn entries(given: Warm<'_>, network: bool, report: &mut Report<'_>) -> (Ve
     }
 }
 
-/// The icons of the agents found here that the kept registry holds none for, fetched and kept
-/// with it, so detection gives each found agent its icon. Only after the registry was fetched:
+/// The icons of the agents found here, and of those added with none, that the kept registry
+/// holds none for, fetched and kept with it, so detection gives each found agent its icon and an
+/// added one takes it where it has none (`RegistryCache::fill_icons`). Only after the registry was fetched:
 /// a machine without the network never waits on an icon. One that fails costs that icon, said
 /// in the log, never the harness; it is asked again at the next fetch.
 async fn icons(given: Warm<'_>) {
@@ -105,7 +106,21 @@ async fn icons(given: Warm<'_>) {
         return;
     };
     let found = registry::detect(&cache.entries, &registry::machine(home, env)).await;
-    let missing: Vec<Entry> = cache.icons_missing(&found).into_iter().cloned().collect();
+    let added = crate::added::read_installed(home).map_or_else(
+        |_unreadable| Vec::new(),
+        |installed| installed.definitions().to_vec(),
+    );
+    let ids: Vec<&str> = found
+        .iter()
+        .map(|harness| harness.definition.id.as_str())
+        .chain(
+            added
+                .iter()
+                .filter(|definition| definition.icon.is_none())
+                .map(|definition| definition.id.as_str()),
+        )
+        .collect();
+    let missing: Vec<Entry> = cache.icons_missing(&ids).into_iter().cloned().collect();
     if missing.is_empty() {
         return;
     }
@@ -142,14 +157,26 @@ async fn icon_of(source: &Source, entry: &Entry) -> Result<CachedIcon, String> {
     }
 }
 
-/// Whether the kept registry is older than [`REGISTRY_MAX_AGE`].
+/// Whether the kept registry is to be fetched again: older than [`REGISTRY_MAX_AGE`], or kept by
+/// an older daemon than this one (its built-in agents, `localixd_registry::extra`, are merged in
+/// as it is fetched, so a daemon updated in place would show the old ones until the hour ends).
 fn stale(home: &Path) -> bool {
     let written = std::fs::metadata(home.join(localixd_registry::cache::REGISTRY_CACHE_FILE))
-        .and_then(|file| file.modified());
-    written.map_or(true, |written| {
-        SystemTime::now()
-            .duration_since(written)
+        .and_then(|file| file.modified())
+        .ok();
+    let built = std::env::current_exe()
+        .and_then(|exe| exe.metadata())
+        .and_then(|file| file.modified())
+        .ok();
+    stale_at(written, built, SystemTime::now())
+}
+
+/// [`stale`] as of `now`, for a registry kept at `written` by a daemon built at `built`.
+fn stale_at(written: Option<SystemTime>, built: Option<SystemTime>, now: SystemTime) -> bool {
+    written.is_none_or(|written| {
+        now.duration_since(written)
             .is_ok_and(|age| age > REGISTRY_MAX_AGE)
+            || built.is_some_and(|built| built > written)
     })
 }
 
@@ -260,4 +287,37 @@ async fn here(
         here.insert(id, Here { package });
     }
     Some(here)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, SystemTime};
+
+    use super::{REGISTRY_MAX_AGE, stale_at};
+
+    const MINUTE: Duration = Duration::from_secs(60);
+
+    #[test]
+    fn a_registry_never_kept_is_fetched() {
+        assert!(stale_at(None, None, SystemTime::now()));
+    }
+
+    #[test]
+    fn a_registry_kept_by_this_daemon_within_the_hour_is_kept() {
+        let now = SystemTime::now();
+        let built = now - 30 * MINUTE;
+        assert!(!stale_at(Some(now - 10 * MINUTE), Some(built), now));
+    }
+
+    #[test]
+    fn a_registry_older_than_the_hour_is_fetched() {
+        let now = SystemTime::now();
+        assert!(stale_at(Some(now - REGISTRY_MAX_AGE - MINUTE), None, now));
+    }
+
+    #[test]
+    fn a_registry_kept_by_an_older_daemon_is_fetched() {
+        let now = SystemTime::now();
+        assert!(stale_at(Some(now - 10 * MINUTE), Some(now - MINUTE), now));
+    }
 }

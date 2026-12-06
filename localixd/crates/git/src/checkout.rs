@@ -90,7 +90,7 @@ impl Op for Checkout {
                 let words = answer.said();
                 Step::Done(Err(if words.contains("would be overwritten") {
                     GitError::Refused(GitRefusal {
-                        kind: GitErrorKind::WouldOverwrite,
+                        kind: GitErrorKind::WouldOverwrite.into(),
                         message: "changes in the work tree would be lost: commit, stash or discard them first".to_owned(),
                         paths: Some(in_the_way(&words)),
                     })

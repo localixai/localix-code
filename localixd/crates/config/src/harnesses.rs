@@ -61,6 +61,12 @@ pub struct Change {
         deserialize_with = "present",
         skip_serializing_if = "Option::is_none"
     )]
+    pub terminal: Option<Argv>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub env: Option<BTreeMap<EnvName, String>>,
     #[serde(
         default,
@@ -124,6 +130,7 @@ impl Change {
             description,
             icon,
             argv,
+            terminal,
             env,
             pass_env,
             bind,
@@ -142,6 +149,7 @@ impl Change {
             description: description.or_else(|| base.description.clone()),
             icon: icon.or_else(|| base.icon.clone()),
             argv: argv.unwrap_or_else(|| base.argv.clone()),
+            terminal: terminal.or_else(|| base.terminal.clone()),
             env: Some(merged_env),
             pass_env: pass_env.or_else(|| base.pass_env.clone()),
             bind: bind.or_else(|| base.bind.clone()),

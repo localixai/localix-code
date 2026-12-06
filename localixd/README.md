@@ -69,7 +69,8 @@ A client can do the same, and sign a harness in, without a terminal: see the
 [protocol](site/content/docs/protocol.md#signing-a-harness-in). Sign-in is ACP's own, the same for
 every agent and every client: an agent that signs in in a terminal lists the command to run on
 this machine, and one with no browser of its own (on a server, in a container) asks the client
-for a link to open and a code to type. It can also add any ACP agent by
+for a link to open and a code to type; a client that gives up cancels the sign-in, and the
+daemon cancels it at the agent. It can also add any ACP agent by
 its command, one the registry does not list, which the daemon writes into your
 `~/.localixd/harnesses.toml` with your comments kept, and take it away again.
 
@@ -106,6 +107,9 @@ tmux new -d -s localixd localixd serve
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
   loses its connections at once.
+- **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
+  (where a grant allows it) your shell runs in a terminal the daemon keeps: open it on the laptop,
+  attach from the phone, and the last output is still there.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet
   at rest.
 
@@ -163,6 +167,7 @@ run.
 | [Harnesses](https://localixd.localix.ai/docs/harnesses)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](https://localixd.localix.ai/docs/devices) | which device a connection is, `access.toml`, pairing and revoking devices                          |
 | [Client protocol](https://localixd.localix.ai/docs/protocol)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
+| [Terminals](https://localixd.localix.ai/docs/terminals)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, the kept output |
 | [TypeScript SDK](https://localixd.localix.ai/docs/sdk)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](https://localixd.localix.ai/docs/versions)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
 | [Link protocol](https://localixd.localix.ai/docs/link)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |

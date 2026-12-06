@@ -31,7 +31,7 @@ impl GitError {
     /// A refusal of `kind`.
     pub(crate) fn refused(kind: GitErrorKind, message: impl Into<String>) -> Self {
         Self::Refused(GitRefusal {
-            kind,
+            kind: kind.into(),
             message: message.into(),
             paths: None,
         })

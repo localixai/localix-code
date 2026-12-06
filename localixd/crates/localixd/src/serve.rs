@@ -211,7 +211,8 @@ async fn serve(
         None
     };
     let signals = tokio::spawn(shut_down_on_signal(send));
-    shell::run(Core::new(started), mailbox, &mut adapters).await;
+    let core = Core::new(started).with_shell(Some(boot::shell(env)));
+    shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
         // are closed, so an `acp` started again at their close finds no daemon that has ended

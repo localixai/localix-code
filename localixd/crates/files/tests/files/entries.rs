@@ -12,7 +12,7 @@ use proptest::prelude::*;
 fn entry(name: &str, kind: FileKind) -> FileEntry {
     FileEntry {
         name: name.to_owned(),
-        kind,
+        kind: kind.into(),
         size: None,
         modified: NonNegative::try_from(0.0).unwrap(),
     }

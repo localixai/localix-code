@@ -82,7 +82,13 @@ impl Repo {
             Ok(GitDone::Status(status)) => status
                 .files
                 .into_iter()
-                .map(|file| (file.path, file.index, file.worktree))
+                .map(|file| {
+                    (
+                        file.path,
+                        file.index.get().unwrap(),
+                        file.worktree.get().unwrap(),
+                    )
+                })
                 .collect(),
             other => panic!("not a status: {other:?}"),
         }

@@ -174,6 +174,15 @@ impl Daemon {
         Ok(id)
     }
 
+    /// Sends a notification (a cancel of a call of the client's own, `$/cancel_request`).
+    ///
+    /// # Errors
+    /// A [`Failure`] when stdin is closed.
+    pub fn notify(&mut self, method: &str, params: &Value) -> Result<(), Failure> {
+        let message = json!({ "jsonrpc": "2.0", "method": method, "params": params });
+        self.send(message, None)
+    }
+
     /// Waits for the answer to the request `id` of `method` sent by [`Daemon::call`].
     ///
     /// # Errors

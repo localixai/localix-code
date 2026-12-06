@@ -26,6 +26,7 @@ mod paths;
 mod search;
 pub mod sessions;
 pub mod sign_in;
+pub mod terminals;
 pub mod usage;
 
 /// Params that carry nothing but ACP's `_meta`, and results that answer nothing else.
