@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@localix-ai/flowdown": "0.10.0",
-    "@localix-ai/localixd-sdk": "0.6.1",
+    "@localix-ai/localixd-sdk": "workspace:*",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/patch": "workspace:*",

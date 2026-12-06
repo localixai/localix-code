@@ -42,9 +42,10 @@ LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only
   `apps/desktop/tests/architecture.rs` in the normal `cargo test` run.
 - Display tests also check split proportions, sidebar row identity and IME input in the real
   WebView. Resize tests use a deterministic frame clock and do not need a display.
-- The chat speaks to localixd through `@localix-ai/localixd-sdk`, taken from npm at the exact
-  version of the localixd release it speaks to (`apps/desktop/ui/package.json`). A contract change
-  reaches it as a localixd release, then the pin here.
+- The chat speaks to localixd through `@localix-ai/localixd-sdk`, the SDK in `localixd/sdk`,
+  taken from the workspace (`workspace:*`). A contract change is made there (`bun run gen` in
+  `localixd/sdk`) and the chat sees it at once; the daemon the app installs is a release, so a
+  daemon release comes before the app's that needs it.
 - The web code is strict TypeScript and its interface React: a source is `.ts` or `.tsx`, never
   `.js` or `.jsx` (`apps/desktop/ui/sources.test.ts` fails on a new one, and on more `any`), checked by
   `bun run typecheck` with `noUncheckedIndexedAccess` (an element a loop knows is there is read
@@ -93,8 +94,9 @@ bun run check          # every gate, the types and every test: what CI (vscode.y
 `bun run check:static` runs the gates and the types in seconds; the pre-push hook runs it when a
 push touches the workspace. `bun test <file>` runs one test file. `bun run build` builds the page
 and the extension into `apps/vscode/extension/dist/`, and `bun run package` makes the `.vsix` in
-`apps/vscode/extension/`. The protocol is `@localix-ai/localixd-sdk`, taken from npm at an exact
-version; a change to the wire is the SDK's, in the localixd repository. To see the ui without
+`apps/vscode/extension/`. The protocol is `@localix-ai/localixd-sdk`, from `localixd/sdk` in
+this repository (`workspace:*`); a change to the wire is the daemon's, made in `localixd/` by its
+guide. To see the ui without
 VS Code, `bun run --cwd apps/vscode/page dev`.
 
 A change a person of the extension would notice gets its line under `[Unreleased]` in

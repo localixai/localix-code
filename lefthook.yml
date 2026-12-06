@@ -1,4 +1,5 @@
-# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/mobile/`; LS-GATE-3), installed by
+# Git hooks of the TypeScript workspace (`packages/`, `apps/vscode/`, `apps/mobile/`; LS-GATE-3) and of
+# the daemon (`localixd/`), installed by
 # `bun install` at the root through the `prepare` script. Pre-commit runs the fast gates on what is
 # staged in the workspace; pre-push the whole static gate when the push touches the workspace. The
 # tests run before a change is called done (`bun run check`) and in CI; never in a hook. The Rust
@@ -27,9 +28,17 @@ pre-commit:
     - name: test-layout
       glob: '{packages/**,apps/vscode/**,apps/mobile/**}'
       run: bun scripts/check-test-layout.ts
+    # The daemon (localixd/, its own Cargo workspace): its fast gate, as it ran in its own
+    # repository (localixd/scripts/check --fast: format, lints, layers, the fast tests).
+    - name: localixd
+      glob: 'localixd/**'
+      run: localixd/scripts/check --fast
 
 pre-push:
   jobs:
     - name: check-static
       glob: '{packages/**,apps/vscode/**,apps/mobile/**,scripts/*.ts,config/**,package.json,bun.lock,tsconfig.json,knip.json,.oxfmtrc.json,.oxlintrc.json,.dependency-cruiser.cjs}'
       run: bun run check:static
+    - name: localixd
+      glob: 'localixd/**'
+      run: localixd/scripts/check --fast

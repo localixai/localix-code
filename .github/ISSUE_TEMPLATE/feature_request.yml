@@ -1,7 +1,7 @@
 # A feature request as a form: the problem and the outcome first, so a proposal is judged by what
 # it solves before how it is built.
 name: Feature request
-description: "Propose an improvement to Localix Code."
+description: "Propose an improvement to Localix Code or its daemon, localixd."
 labels: [enhancement]
 body:
   - type: textarea

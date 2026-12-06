@@ -23,7 +23,7 @@
       "name": "localix-code-ui",
       "dependencies": {
         "@localix-ai/flowdown": "0.10.0",
-        "@localix-ai/localixd-sdk": "0.6.1",
+        "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/patch": "workspace:*",
@@ -50,7 +50,7 @@
       "dependencies": {
         "@iconify-icons/vscode-icons": "2.0.19",
         "@iconify/types": "2.0.0",
-        "@localix-ai/localixd-sdk": "0.6.1",
+        "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
@@ -86,7 +86,7 @@
       "name": "code",
       "version": "0.5.0",
       "devDependencies": {
-        "@localix-ai/localixd-sdk": "0.6.1",
+        "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
         "@localix-code/runtime": "workspace:*",
@@ -113,6 +113,19 @@
         "vite": "8.4.1",
       },
     },
+    "localixd/sdk": {
+      "name": "@localix-ai/localixd-sdk",
+      "version": "0.6.1",
+      "devDependencies": {
+        "@localix-ai/flowapi": "0.4.0",
+        "@types/bun": "1.4.5",
+        "@types/node": "26.6.11",
+        "oxfmt": "0.81.0",
+        "oxlint": "1.96.0",
+        "oxlint-tsgolint": "7.0.2009",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/contracts": {
       "name": "@localix-code/contracts",
       "version": "0.0.0",
@@ -121,7 +134,7 @@
       "name": "@localix-code/core",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.6.1",
+        "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/patch": "workspace:*",
         "@localix-code/view": "workspace:*",
@@ -135,7 +148,7 @@
       "name": "@localix-code/runtime",
       "version": "0.0.0",
       "dependencies": {
-        "@localix-ai/localixd-sdk": "0.6.1",
+        "@localix-ai/localixd-sdk": "workspace:*",
         "@localix-code/contracts": "workspace:*",
         "@localix-code/core": "workspace:*",
       },
@@ -278,9 +291,11 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
+    "@localix-ai/flowapi": ["@localix-ai/flowapi@0.4.0", "", { "bin": { "flowapi": "dist/cli.js" } }, "sha512-sPlf1GlyYTmAT2CHDTckikRiIuwU+lQ7xb2R7bVoZQAU3FW7f1SzD1lGEmUwlwAzdurvdkPOltIcgRRKi3A4Ug=="],
+
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
-    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@0.6.1", "", {}, "sha512-WX58x+ehuB1thbG5rcfEMrCrZTh/8GpF2VqIXfdW3t+y3it5AvqZ0ffzCxaBaNsS+ZHDiq2+VBRBU5XNC1V6Lw=="],
+    "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@workspace:localixd/sdk"],
 
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 

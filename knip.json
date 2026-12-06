@@ -26,5 +26,6 @@
       "ignoreDependencies": ["@localix-ai/flowdown", "@tailwindcss/cli", "tailwindcss"]
     }
   },
+  "ignoreWorkspaces": ["localixd/sdk"],
   "ignoreDependencies": ["@swc/core", "@types/react", "@types/react-dom"]
 }

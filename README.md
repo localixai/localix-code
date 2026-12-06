@@ -138,7 +138,8 @@ Localix Code is free and made by a small lab without investors. If it saves you 
 
 Start with [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). More:
 [ARCHITECTURE.md](ARCHITECTURE.md) · demo sites in `apps/desktop/demo/` · the landing page and
-docs site in `site/`.
+docs site in `site/` · the daemon every client speaks to, [localixd](localixd/README.md), in
+`localixd/` with its own guide, checks and licence.
 
 ## License
 

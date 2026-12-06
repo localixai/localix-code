@@ -5,7 +5,8 @@
     "packages/*",
     "apps/vscode/*",
     "apps/mobile",
-    "apps/desktop/ui"
+    "apps/desktop/ui",
+    "localixd/sdk"
   ],
   "type": "module",
   "scripts": {
@@ -24,7 +25,7 @@
     "package": "bun run --cwd apps/vscode/extension package",
     "test": "bun test ./packages ./apps/vscode ./apps/mobile/tests",
     "check": "bun run check:static && bun run test",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install && bun run --cwd localixd/sdk build"
   },
   "devDependencies": {
     "@swc/core": "1.16.22",

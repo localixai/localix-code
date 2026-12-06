@@ -24,6 +24,19 @@ S1–S23 and its commands (`bun install`, then `bun run check` at the root), not
 this file. The app's own TypeScript (`apps/desktop/ui`, `apps/desktop/editor`, `site/`) keeps
 its checks here and in CONTRIBUTING.md.
 
+## The daemon, localixd
+
+`localixd/` is the daemon every client of this repository speaks to, and a product of its own: a
+Cargo workspace apart from the app's (its own `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`
+and `target/`), its own guide ([localixd/AGENTS.md](localixd/AGENTS.md), rules R, P, E5, D, S, V,
+C), checks (`localixd/scripts/check`), site, CHANGELOG, licence (MIT), npm packages and releases
+(a `localixd-v<version>` tag, `.github/workflows/localixd-*.yml`). It moved here with its history
+on 2026-12-06 from `localixai/localixd`, now archived. Work inside it by its guide, never this
+file's; nothing in the app's code imports its crates, and nothing in it knows the app. Its SDK,
+`localixd/sdk`, is a member of the root Bun workspace: the app's packages take it as
+`workspace:*`, so a change to the contract and the clients that use it is one commit. A commit
+touches one product: the daemon's and the app's parts of a change are two commits.
+
 ## Always
 
 - **One mechanism, never copies.** Extend what exists: the one change feed, the one `window`
@@ -186,11 +199,18 @@ One pass, and the person has nothing to send back for a detail that could have b
 
 ## Running a build on this machine
 
+`lab-fresh code` (the workspace's `plugins/ops/bin`) does all of this, with localixd, its SDK and
+llx built from their working trees first; `lab-fresh status` says what is stale. The steps:
+
 The app is the server, in `~/Applications/Localix Code.app`. Its API is asked with
 `node apps/desktop/scripts/api.mjs METHOD [PARAMS]` (`app/status`, `app/quit`, `window/call`…;
 `api/describe` lists them).
 
-1. Build and bundle: `cargo build --release && apps/desktop/scripts/bundle-macos.sh`.
+1. Build and bundle: `cargo build --release && apps/desktop/scripts/bundle-macos.sh`, with
+   `LOCALIX_CODE_SIGN="Developer ID Application: Rustam Saryev (64V3JT9A64)"` on this machine
+   (the identity is in the login keychain). macOS keeps what the person allowed the app (their
+   Documents, Photos, Music, for the programs and agents it runs) by its signature: an ad hoc one
+   is new each build, so every build would ask again; a Developer ID one keeps the answer.
 2. Replace the bundle whole. `ditto` it to `Localix Code.app.new`, then move that over the old one.
    Never copy over the binary.
 3. Restart: run `node apps/desktop/scripts/api.mjs app/quit`, wait until the old process is gone

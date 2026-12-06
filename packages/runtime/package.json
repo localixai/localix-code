@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@localix-ai/localixd-sdk": "0.6.1",
+    "@localix-ai/localixd-sdk": "workspace:*",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*"
   }

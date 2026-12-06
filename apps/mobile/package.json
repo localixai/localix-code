@@ -10,7 +10,7 @@
   "dependencies": {
     "@iconify-icons/vscode-icons": "2.0.19",
     "@iconify/types": "2.0.0",
-    "@localix-ai/localixd-sdk": "0.6.1",
+    "@localix-ai/localixd-sdk": "workspace:*",
     "@localix-code/contracts": "workspace:*",
     "@localix-code/core": "workspace:*",
     "@localix-code/runtime": "workspace:*",

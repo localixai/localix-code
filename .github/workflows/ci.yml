@@ -8,8 +8,18 @@ on:
   push:
     branches: [main]
     # The extension has its own (vscode.yml); the shared packages are the app's chat too. The site
-    # is deployed by site.yml and nothing here reads it.
-    paths-ignore: ['apps/vscode/**', '.github/workflows/vscode*.yml', 'site/**', '.github/workflows/site.yml']
+    # is deployed by site.yml and nothing here reads it. The daemon, localixd/, has its own
+    # (localixd-*.yml), but for its client SDK, which the WebViews take through the workspace. A
+    # later pattern overrides an earlier one for the same path.
+    paths:
+      - '**'
+      - '!apps/vscode/**'
+      - '!.github/workflows/vscode*.yml'
+      - '!site/**'
+      - '!.github/workflows/site.yml'
+      - '!localixd/**'
+      - 'localixd/sdk/**'
+      - '!.github/workflows/localixd-*.yml'
   workflow_dispatch:
 
 permissions:

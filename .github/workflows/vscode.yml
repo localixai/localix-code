@@ -11,6 +11,8 @@ on:
       - 'apps/vscode/**'
       # The app's own TypeScript is in the workspace's dead-code check (knip.json).
       - 'apps/desktop/ui/**'
+      # localixd's client SDK, a member of the workspace that the packages take as `workspace:*`.
+      - 'localixd/sdk/**'
       - 'scripts/*.ts'
       - 'config/**'
       - 'package.json'
