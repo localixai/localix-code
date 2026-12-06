@@ -1,0 +1,26 @@
+[package]
+name = "localixd-login"
+description = "A password login: OPAQUE's server side, the password file, the channel it keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The channel a login keys is e2e's sealed frames (AGENTS.md R2).
+localixd-e2e = { path = "../e2e" }
+argon2.workspace = true
+hkdf.workspace = true
+opaque-ke.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+voprf.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

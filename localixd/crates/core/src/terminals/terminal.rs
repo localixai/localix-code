@@ -1,0 +1,151 @@
+//! One open terminal as the core keeps it: what it runs and where, its size, the need a device
+//! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
+//! program writes; its one drawer; what was last drawn, `screen.rs`), the connections that view
+//! it, and where its program stands. A connection going away only stops viewing (as a client
+//! leaving a session never cancels its turn, D6).
+
+use std::collections::BTreeMap;
+
+use localixd_contracts::access::Decision;
+use localixd_contracts::ext::terminals::{
+    Cells, TerminalEnd, TerminalEntry, TerminalExited, TerminalSource,
+};
+use localixd_contracts::ids::{DeviceId, TerminalId};
+use localixd_contracts::time::Now;
+use localixd_contracts::wire::SafeInt;
+use localixd_vt::{Engine, Frame, Ghostty};
+
+use super::screen::{Screen, Told};
+use crate::access::{Need, decision_for};
+use crate::input::Ended;
+use crate::{ConnId, World};
+
+/// `_ai.localix/terminals/exited`.
+const EXITED: &str = "_ai.localix/terminals/exited";
+
+/// Where a terminal's program stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Life {
+    /// It runs.
+    Running,
+    /// It ended; the terminal stays until it is closed, so its last screen can be seen.
+    Ended(Ended),
+    /// It was closed while it ran: its end is awaited, then the terminal is forgotten.
+    Closing,
+}
+
+/// A connection viewing a terminal: whether it is to be sent the whole screen next (it just
+/// started viewing, or missed a frame), and what it was last told.
+#[derive(Debug, Default)]
+pub(super) struct Viewer {
+    pub(super) full: bool,
+    pub(super) told: Told,
+}
+
+/// One open terminal.
+pub(super) struct Terminal {
+    pub(super) id: TerminalId,
+    pub(super) source: TerminalSource,
+    pub(super) cwd: String,
+    pub(super) cols: Cells,
+    pub(super) rows: Cells,
+    /// What a device other than the opener needs to reach it.
+    pub(super) need: Need,
+    pub(super) opener: DeviceId,
+    pub(super) screen: Ghostty,
+    /// The screen's one drawer: the engine keeps one set of changed rows.
+    pub(super) view: <Ghostty as Engine>::View,
+    /// What it draws into, kept so its rows' memory is reused.
+    pub(super) frame: Frame,
+    /// What was last drawn, which every viewer is sent from.
+    pub(super) drawn: Screen,
+    pub(super) viewers: BTreeMap<ConnId, Viewer>,
+    /// The screen changed since its viewers were last sent a frame.
+    pub(super) changed: bool,
+    pub(super) life: Life,
+}
+
+impl std::fmt::Debug for Terminal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Terminal")
+            .field("id", &self.id)
+            .field("viewers", &self.viewers.len())
+            .field("life", &self.life)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Terminal {
+    /// Whether the device of `conn` may reach it: the device that opened it, or one whose grant
+    /// allows what opening it needed, now (a grant is read anew each time, S1).
+    pub(super) fn reachable(&self, world: &World, conn: ConnId) -> bool {
+        world.peers().get(conn).is_some_and(|peer| {
+            let grant = peer.grant();
+            grant.device == self.opener || decision_for(grant, &self.need, false) == Decision::Allow
+        })
+    }
+
+    /// `conn` views it from now on, and is sent the whole screen at once. A connection already
+    /// viewing is sent the whole screen again.
+    pub(super) fn view(&mut self, world: &mut World, conn: ConnId) {
+        let viewer = Viewer {
+            full: true,
+            told: Told::default(),
+        };
+        self.viewers.insert(conn, viewer);
+        self.send_frames(world);
+    }
+
+    /// How its program ended, as the wire says it; none while it runs.
+    fn end(&self) -> Option<TerminalEnd> {
+        match &self.life {
+            Life::Ended(ended) => Some(TerminalEnd {
+                code: ended.code.map(SafeInt::from),
+                signal: ended.signal.map(SafeInt::from),
+            }),
+            Life::Running | Life::Closing => None,
+        }
+    }
+
+    /// It as `_ai.localix/terminals/list` gives it.
+    pub(super) fn entry(&self) -> TerminalEntry {
+        TerminalEntry {
+            terminal_id: self.id.clone(),
+            source: self.source.clone().into(),
+            cwd: self.cwd.clone(),
+            cols: self.cols,
+            rows: self.rows,
+            exited: self.end(),
+        }
+    }
+
+    /// Its program ended: every viewer is sent the last frame (one it held back included), then
+    /// told.
+    pub(super) fn ended(&mut self, world: &mut World, ended: Ended) {
+        self.life = Life::Ended(ended);
+        Engine::let_go_if_due(&mut self.screen, Now::from_millis(u64::MAX));
+        self.send_frames(world);
+        let viewers: Vec<ConnId> = self.viewers.keys().copied().collect();
+        for conn in viewers {
+            self.tell_exited(world, conn);
+        }
+    }
+
+    /// Tells `conn` how its program ended, once it has and while `conn` may reach it.
+    pub(super) fn tell_exited(&self, world: &mut World, conn: ConnId) {
+        let Some(end) = self.end() else {
+            return;
+        };
+        if !self.reachable(world, conn) {
+            return;
+        }
+        let exited = TerminalExited {
+            terminal_id: self.id.clone(),
+            code: end.code,
+            signal: end.signal,
+        };
+        if let Ok(params) = world.serialized(&exited) {
+            world.notify(conn, EXITED, params);
+        }
+    }
+}

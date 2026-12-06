@@ -1,0 +1,224 @@
+//! What a connection may do: the same vocabulary for every client on every transport. A device is
+//! granted a decision per capability; the scoped ones count only inside its folders and harnesses.
+
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{DeviceId, HarnessId};
+use crate::wire::{Open, Variant, present};
+
+mod ask;
+mod decisions;
+mod scope;
+
+pub use ask::{
+    ASK_TIMEOUT_SECONDS, AccessAnswer, AccessAskParams, AccessAskResult, AccessChanged, AskTarget,
+    AskedFor,
+};
+pub use decisions::Decisions;
+pub use scope::{normal, within};
+
+/// Everything a device may be granted, in the contract's order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Capability {
+    /// See sessions: the list, their history, a turn as it streams. Scoped.
+    #[serde(rename = "sessions.read")]
+    SessionsRead,
+    /// Write to an agent: prompts and their attachments. Scoped.
+    #[serde(rename = "sessions.prompt")]
+    SessionsPrompt,
+    /// Answer an agent's permission requests and forms. Scoped.
+    #[serde(rename = "sessions.approve")]
+    SessionsApprove,
+    /// Cancel a turn.
+    #[serde(rename = "sessions.cancel")]
+    SessionsCancel,
+    /// Start or resume a session. Scoped.
+    #[serde(rename = "sessions.start")]
+    SessionsStart,
+    /// Change a session's options: its model and its mode. Scoped.
+    #[serde(rename = "sessions.configure")]
+    SessionsConfigure,
+    /// Close and delete sessions.
+    #[serde(rename = "sessions.delete")]
+    SessionsDelete,
+    /// Look at folders on this machine (a folder picker). Scoped.
+    #[serde(rename = "fs.browse")]
+    FsBrowse,
+    /// List and read files in a folder, and follow its changes. Scoped.
+    #[serde(rename = "files.read")]
+    FilesRead,
+    /// Write files in a folder: make, rename, move and delete them. Scoped.
+    #[serde(rename = "files.write")]
+    FilesWrite,
+    /// Change a folder's git repository. Scoped.
+    #[serde(rename = "git.write")]
+    GitWrite,
+    /// See how much of each harness's subscription is used. Bounded by the device's harnesses.
+    #[serde(rename = "usage.read")]
+    UsageRead,
+    /// Sign a harness in or out of its account.
+    #[serde(rename = "agents.login")]
+    AgentsLogin,
+    /// Name MCP servers that run as programs on this machine, or reach its private network.
+    #[serde(rename = "mcp.local")]
+    McpLocal,
+    /// Open the person's own shell in a terminal on this machine (`_ai.localix/terminals/open`
+    /// with a `shell` source). No built-in grant allows it, the owner's included: a person
+    /// grants it in `access.toml`. Scoped.
+    #[serde(rename = "terminals.shell")]
+    TerminalsShell,
+    /// Update the daemon and the harnesses.
+    #[serde(rename = "daemon.update")]
+    DaemonUpdate,
+    /// Pair, revoke and change devices, answer their asks, read the access log.
+    #[serde(rename = "devices.manage")]
+    DevicesManage,
+}
+
+impl Variant for Capability {}
+
+impl Capability {
+    /// Every capability, in the contract's order.
+    pub const ALL: [Self; 17] = [
+        Self::SessionsRead,
+        Self::SessionsPrompt,
+        Self::SessionsApprove,
+        Self::SessionsCancel,
+        Self::SessionsStart,
+        Self::SessionsConfigure,
+        Self::SessionsDelete,
+        Self::FsBrowse,
+        Self::FilesRead,
+        Self::FilesWrite,
+        Self::GitWrite,
+        Self::UsageRead,
+        Self::AgentsLogin,
+        Self::McpLocal,
+        Self::TerminalsShell,
+        Self::DaemonUpdate,
+        Self::DevicesManage,
+    ];
+
+    /// Whether it counts only inside the device's folders and harnesses (`SCOPED`).
+    #[must_use]
+    pub const fn scoped(self) -> bool {
+        match self {
+            Self::SessionsRead
+            | Self::SessionsPrompt
+            | Self::SessionsApprove
+            | Self::SessionsStart
+            | Self::SessionsConfigure
+            | Self::FsBrowse
+            | Self::FilesRead
+            | Self::FilesWrite
+            | Self::GitWrite
+            | Self::TerminalsShell => true,
+            Self::SessionsCancel
+            | Self::SessionsDelete
+            | Self::UsageRead
+            | Self::AgentsLogin
+            | Self::McpLocal
+            | Self::DaemonUpdate
+            | Self::DevicesManage => false,
+        }
+    }
+
+    pub(crate) const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// What a device was granted for one capability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Decision {
+    /// It may.
+    Allow,
+    /// A device that manages devices is asked each time (`_ai.localix/access/ask`).
+    Ask,
+    /// It may not.
+    Deny,
+}
+
+impl Variant for Decision {}
+
+/// What a connection's device was granted, as `initialize` says it in `ai.localix/daemon`: a
+/// client hides what it may not do. Absent `folders` or `harnesses` means every one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct DeviceGrant {
+    /// The device.
+    pub device: DeviceId,
+    /// What the person calls it.
+    pub name: String,
+    /// One per capability.
+    pub decisions: Decisions,
+    /// The folders the scoped capabilities count in.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub folders: Option<Vec<String>>,
+    /// The harnesses the scoped capabilities count in.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub harnesses: Option<Vec<HarnessId>>,
+}
+
+impl DeviceGrant {
+    /// The grant of the person at this machine when `access.toml` says nothing of them:
+    /// everything but a shell in a terminal, which a person grants themselves (S1).
+    #[must_use]
+    pub fn owner() -> Self {
+        Self {
+            device: DeviceId::local(),
+            name: "This machine".to_owned(),
+            decisions: Decisions::all(Decision::Allow)
+                .with(Capability::TerminalsShell, Decision::Deny),
+            folders: None,
+            harnesses: None,
+        }
+    }
+}
+
+/// The code a call is refused with for want of a capability; its `data` is an [`AccessRefusal`].
+pub const ACCESS_REFUSED: i32 = -32003;
+
+/// Why a call was refused for want of access.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RefusalReason {
+    /// The device's grant does not allow it.
+    NotGranted,
+    /// The device was asked about and a manager said no.
+    Denied,
+    /// Nobody answered the ask in time.
+    Timeout,
+    /// The grant says ask, and no device that manages devices is connected.
+    NobodyToAsk,
+    /// The device was revoked while the call waited.
+    Revoked,
+}
+
+impl Variant for RefusalReason {}
+
+/// The `data` of an [`ACCESS_REFUSED`] error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct AccessRefusal {
+    /// The capability the call needed.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub capability: Option<Open<Capability>>,
+    /// Why it was refused.
+    pub reason: Open<RefusalReason>,
+}
+
+crate::wire::objects!(DeviceGrant, AccessRefusal,);

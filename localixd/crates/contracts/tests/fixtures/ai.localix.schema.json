@@ -1,0 +1,4557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "localixd extensions to ACP",
+  "description": "Methods named `_ai.localix/*` and `_meta` keys `ai.localix/*` that localixd adds to the Agent Client Protocol. The daemon advertises the extension under `ai.localix/protocol` in its initialize capabilities `_meta`; it sends a client the notifications and requests here only when that client advertised the same key. What a client receives is open: a string enum or a tagged union whose values a newer daemon may add to has an `other` fallback, as ACP's own, and a client handles a value it does not know as the field says. What a client sends stays closed: the daemon refuses a value it does not know with -32602.",
+  "x-methods": {
+    "agent": {
+      "_ai.localix/harnesses/list": {
+        "request": "#/$defs/HarnessesListParams",
+        "result": "#/$defs/HarnessesListResult",
+        "description": "Every harness the daemon knows, as it last checked them on this machine."
+      },
+      "_ai.localix/harnesses/refresh": {
+        "request": "#/$defs/HarnessesRefreshParams",
+        "result": "#/$defs/HarnessesRefreshResult",
+        "description": "Checks every harness on this machine again now (commands on PATH, their versions) and answers the new list, with the ids whose state changed. Asked by a client, never on a timer."
+      },
+      "_ai.localix/harnesses/available": {
+        "request": "#/$defs/HarnessesAvailableParams",
+        "result": "#/$defs/HarnessesAvailableResult",
+        "description": "Every agent the ACP registry lists, fetched now, and how each would be installed on this machine: what a client offers to add."
+      },
+      "_ai.localix/harnesses/add": {
+        "request": "#/$defs/HarnessesAddParams",
+        "result": "#/$defs/HarnessesAddResult",
+        "description": "Adds one of the registry's agents, as `localixd harness add` does, or, with `command`, any ACP agent by its command, written into the person's `harnesses.toml` as a whole entry; then checks every harness again. It waits its turn among the checks; a registry agent's step is told as `_ai.localix/harnesses/preparing` (`install`)."
+      },
+      "_ai.localix/harnesses/remove": {
+        "request": "#/$defs/HarnessesRemoveParams",
+        "result": "#/$defs/HarnessesRemoveResult",
+        "description": "Takes away a harness whose `removable` is true: a whole entry of `harnesses.toml` is taken out of the file, an agent added from the registry with its builds; then checks every harness again."
+      },
+      "_ai.localix/files/list": {
+        "request": "#/$defs/FilesListParams",
+        "result": "#/$defs/FilesListResult",
+        "description": "The entries of one folder inside a root, folders first, each by name."
+      },
+      "_ai.localix/files/read": {
+        "request": "#/$defs/FilesReadParams",
+        "result": "#/$defs/FilesReadResult",
+        "description": "One file: its text when it is text and small enough, and always its size and hash."
+      },
+      "_ai.localix/files/write": {
+        "request": "#/$defs/FilesWriteParams",
+        "result": "#/$defs/FilesWriteResult",
+        "description": "Writes a file whole, atomically, from exactly one of `text` (its UTF-8 bytes) and `data` (any bytes, base64 with the standard alphabet and padding, at most 32 MiB of it: 24 MiB of file). `base` is the hash it replaces (null: the file must not exist); a file changed since is refused with `FILE_CONFLICT` and left as it is."
+      },
+      "_ai.localix/files/mkdir": {
+        "request": "#/$defs/FilesMkdirParams",
+        "result": "#/$defs/FilesMkdirResult",
+        "description": "Makes a folder, and the folders above it that are missing; one that exists is `exists`."
+      },
+      "_ai.localix/files/rename": {
+        "request": "#/$defs/FilesRenameParams",
+        "result": "#/$defs/FilesRenameResult",
+        "description": "Renames or moves a file, folder or link inside the root; never over something that exists (`exists`). A link is moved as a link."
+      },
+      "_ai.localix/files/delete": {
+        "request": "#/$defs/FilesDeleteParams",
+        "result": "#/$defs/FilesDeleteResult",
+        "description": "Deletes a file, a link (never what it points to) or a folder, for good: there is no trash. A folder with anything in it needs `recursive`, else `not-empty`. The client confirms first."
+      },
+      "_ai.localix/files/search": {
+        "request": "#/$defs/FilesSearchParams",
+        "result": "#/$defs/FilesSearchResult",
+        "description": "Files and folders whose names match `query`, best first: in a repository the files git lists (tracked, and untracked ones not ignored), elsewhere a bounded walk that skips `.git` and `node_modules`. An empty query answers the shortest paths."
+      },
+      "_ai.localix/files/watch": {
+        "request": "#/$defs/FilesWatchParams",
+        "result": "#/$defs/FilesWatchResult",
+        "description": "Sends this connection `_ai.localix/files/changed` for the root until it unwatches or goes away; watching a root already watched does nothing more."
+      },
+      "_ai.localix/files/unwatch": {
+        "request": "#/$defs/FilesUnwatchParams",
+        "result": "#/$defs/FilesUnwatchResult",
+        "description": "Stops the changes of a root reaching this connection."
+      },
+      "_ai.localix/git/status": {
+        "request": "#/$defs/GitStatusParams",
+        "result": "#/$defs/GitStatusResult",
+        "description": "The folder's repository: branch, upstream distance and every changed file."
+      },
+      "_ai.localix/git/diff": {
+        "request": "#/$defs/GitDiffParams",
+        "result": "#/$defs/GitDiffResult",
+        "description": "One file's unified diff: the work tree against the index, or with `staged` the index against the head. An untracked file is its whole text as added."
+      },
+      "_ai.localix/git/branches": {
+        "request": "#/$defs/GitBranchesParams",
+        "result": "#/$defs/GitBranchesResult",
+        "description": "The local branches, the one checked out, and how far each is from its upstream."
+      },
+      "_ai.localix/git/log": {
+        "request": "#/$defs/GitLogParams",
+        "result": "#/$defs/GitLogResult",
+        "description": "A page of the commits reachable from the head, newest first: `skip` of them left out, at most `limit`; `more` when there are others after. An empty repository has none."
+      },
+      "_ai.localix/git/stage": {
+        "request": "#/$defs/GitStageParams",
+        "result": "#/$defs/GitStageResult",
+        "description": "Puts the paths as they are in the work tree into the index, deletions included."
+      },
+      "_ai.localix/git/unstage": {
+        "request": "#/$defs/GitUnstageParams",
+        "result": "#/$defs/GitUnstageResult",
+        "description": "Takes the paths out of the index back to the head; the work tree is left as it is."
+      },
+      "_ai.localix/git/commit": {
+        "request": "#/$defs/GitCommitParams",
+        "result": "#/$defs/GitCommitResult",
+        "description": "Commits what is staged with the person's own git identity and hooks; refused (`GIT_REFUSED`) when nothing is staged or git has no identity."
+      },
+      "_ai.localix/git/checkout": {
+        "request": "#/$defs/GitCheckoutParams",
+        "result": "#/$defs/GitCheckoutResult",
+        "description": "Switches to an existing local branch; refused (`would-overwrite`, naming the files) when changes in the work tree would be lost."
+      },
+      "_ai.localix/git/discard": {
+        "request": "#/$defs/GitDiscardParams",
+        "result": "#/$defs/GitDiscardResult",
+        "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms."
+      },
+      "_ai.localix/usage/list": {
+        "request": "#/$defs/UsageListParams",
+        "result": "#/$defs/UsageListResult",
+        "description": "Each harness's usage as it last said it in the `_meta` of its updates and answers, read by its definition's `limits`; a harness without `limits` is `unavailable`, `not-supported`. Only the harnesses the device may see."
+      },
+      "_ai.localix/usage/refresh": {
+        "request": "#/$defs/UsageRefreshParams",
+        "result": "#/$defs/UsageRefreshResult",
+        "description": "A person looks: the list as the daemon holds it now, with each figure's `ageMs` and `stale`. Nothing is read: a harness tells its own usage while it works."
+      },
+      "_ai.localix/usage/watch": {
+        "request": "#/$defs/UsageWatchParams",
+        "result": "#/$defs/UsageWatchResult",
+        "description": "Sends this connection `_ai.localix/usage/changed` whenever a figure changes or goes stale, until it unwatches or goes away. Readings on activity run only while a connection watches; the first watcher of a stale or unread harness has it read at once."
+      },
+      "_ai.localix/usage/unwatch": {
+        "request": "#/$defs/UsageUnwatchParams",
+        "result": "#/$defs/UsageUnwatchResult",
+        "description": "Stops `_ai.localix/usage/changed` reaching this connection."
+      },
+      "_ai.localix/machine/info": {
+        "request": "#/$defs/MachineInfoParams",
+        "result": "#/$defs/MachineInfoResult",
+        "description": "The machine's system, processor, name and memory, and the daemon's version and uptime."
+      },
+      "_ai.localix/session/rename": {
+        "request": "#/$defs/SessionRenameParams",
+        "result": "#/$defs/SessionRenameResult",
+        "description": "Gives a session the person's title, kept by the daemon over any title its harness gives, shown in session/list and told to every client following the session as ACP `session_info_update`."
+      },
+      "_ai.localix/session/history": {
+        "request": "#/$defs/SessionHistoryParams",
+        "result": "#/$defs/SessionHistoryResult",
+        "description": "A page of the history the daemon keeps of a session, older than `before` (a mark a tail or an earlier page gave), oldest first: ACP `session/update` updates as the harness's replay had them, within the bounds of a tail. `older` marks the page before it; `expired` says the history the mark was in is no longer kept (open the session again)."
+      },
+      "_ai.localix/sessions/since": {
+        "request": "#/$defs/SessionsSinceParams",
+        "result": "#/$defs/SessionsSinceResult",
+        "description": "The changes to the session list after `cursor` (a `session/list` or `_ai.localix/sessions/changed` cursor), the last per session, that this client may list; `reset` when they are no longer kept or the cursor is of another daemon run: read `session/list` again. `pending`: the harnesses still being read for the first time, as `session/list` would name them now; absent when none is. Answered from memory."
+      },
+      "_ai.localix/devices/invite": {
+        "request": "#/$defs/DevicesInviteParams",
+        "result": "#/$defs/DevicesInviteResult",
+        "description": "Holds a one-time invite for one more browser, by the nameplate and pre-shared key of a pairing code the caller made: the browser that pairs with it within ten minutes becomes a device of the profile named. Answers when the invite runs out."
+      },
+      "_ai.localix/devices/list": {
+        "request": "#/$defs/DevicesListParams",
+        "result": "#/$defs/DevicesListResult",
+        "description": "This machine's devices (id, name, profile, a browser's fingerprint, when paired and last seen) and the profiles an invite may name. A device that manages devices sees every one; any other sees itself alone."
+      },
+      "_ai.localix/devices/revoke": {
+        "request": "#/$defs/DevicesRevokeParams",
+        "result": "#/$defs/DevicesRevokeResult",
+        "description": "Revokes a device: its tokens or key and its grant go, and its live connections close (a link stream with 4403 `revoked`), as `localixd devices revoke` does. `local` cannot go, nor the last device of the `owner` profile."
+      },
+      "_ai.localix/terminals/open": {
+        "request": "#/$defs/TerminalsOpenParams",
+        "result": "#/$defs/TerminalsOpenResult",
+        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
+      },
+      "_ai.localix/terminals/list": {
+        "request": "#/$defs/TerminalsListParams",
+        "result": "#/$defs/TerminalsListResult",
+        "description": "Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one."
+      },
+      "_ai.localix/terminals/attach": {
+        "request": "#/$defs/TerminalsAttachParams",
+        "result": "#/$defs/TerminalsAttachResult",
+        "description": "Attaches this connection: the daemon answers, then sends it a full _ai.localix/terminals/frame of the screen it keeps for the terminal, then a frame of the rows that changed as the screen changes, until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its last frame. Attaching again sends a full frame again. A connection going away only detaches: the terminal runs on."
+      },
+      "_ai.localix/terminals/detach": {
+        "request": "#/$defs/TerminalsDetachParams",
+        "result": "#/$defs/TerminalsDetachResult",
+        "description": "Stops the terminal's frames reaching this connection; the terminal runs on."
+      },
+      "_ai.localix/terminals/input": {
+        "request": "#/$defs/TerminalsInputParams",
+        "result": "#/$defs/TerminalsInputResult",
+        "description": "Types into the terminal: key events, text and pastes, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol), in the order of the events and of the calls. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602)."
+      },
+      "_ai.localix/terminals/resize": {
+        "request": "#/$defs/TerminalsResizeParams",
+        "result": "#/$defs/TerminalsResizeResult",
+        "description": "Gives the terminal a new size in cells; its program is told (SIGWINCH)."
+      },
+      "_ai.localix/terminals/scroll": {
+        "request": "#/$defs/TerminalsScrollParams",
+        "result": "#/$defs/TerminalsScrollResult",
+        "description": "Moves the rows the terminal shows through its kept history by `by` rows (negative: toward older rows), stopping at either end; the frames that follow show those rows and where they are (scroll)."
+      },
+      "_ai.localix/terminals/close": {
+        "request": "#/$defs/TerminalsCloseParams",
+        "result": "#/$defs/TerminalsCloseResult",
+        "description": "Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited."
+      }
+    },
+    "client": {
+      "_ai.localix/access/ask": {
+        "request": "#/$defs/AccessAskParams",
+        "result": "#/$defs/AccessAskResult",
+        "description": "Asks a device that manages devices whether another device may do what its grant says to ask about. The first answer wins; the daemon withdraws the others with $/cancel_request. Never put to the device that asks."
+      },
+      "_ai.localix/access/changed": {
+        "notification": "#/$defs/AccessChangedNotification",
+        "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections."
+      },
+      "_ai.localix/files/changed": {
+        "notification": "#/$defs/FilesChangedNotification",
+        "description": "Folders under a watched root changed (`_ai.localix/files/watch`)."
+      },
+      "_ai.localix/harnesses/changed": {
+        "notification": "#/$defs/HarnessesChangedNotification",
+        "description": "A harness was installed, upgraded, removed or found missing: every harness the device may use, as harnesses/list gives them, and the ids that changed."
+      },
+      "_ai.localix/harnesses/preparing": {
+        "notification": "#/$defs/HarnessesPreparingNotification",
+        "description": "The daemon makes harnesses ready on its own (the registry fetched, a Node.js of its own, an adapter of an agent on PATH installed or upgraded): every step and where it stands, whole each time one moves, `done` once none waits or runs. Steps naming a harness the device may not use are left out."
+      },
+      "_ai.localix/session/gap": {
+        "notification": "#/$defs/SessionGapNotification",
+        "description": "A watcher did not get every update of a session after its cursor; `reason` says whether the whole history follows (`restart`, `expired`) or it resumes after `cursor` (`behind`)."
+      },
+      "_ai.localix/session/state": {
+        "notification": "#/$defs/SessionStateNotification",
+        "description": "What runs in a session for a v1 client, whose schema has no state_update: an ACP v2 state_update of the session, or of a subagent's own session passed to the client, its state, stopReason and background as the harness sent them, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/state; a v2 client has them in session/update."
+      },
+      "_ai.localix/session/terminal": {
+        "notification": "#/$defs/SessionTerminalNotification",
+        "description": "A command's output for a v1 client, whose schema has no update kind for it: the ACP v2 terminal_update or terminal_output_chunk of a session, unchanged, with the session/update's _meta (its cursor). Only to a v1 client that advertised ai.localix/terminals; a v2 client has them in session/update."
+      },
+      "_ai.localix/sessions/changed": {
+        "notification": "#/$defs/SessionsChangedNotification",
+        "description": "A session this client could list was created, updated (its turn started, waits on the person or ended, its title changed) or deleted, here or by the harness outside the daemon."
+      },
+      "_ai.localix/sessions/pending": {
+        "notification": "#/$defs/SessionsPendingNotification",
+        "description": "A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list)."
+      },
+      "_ai.localix/terminals/exited": {
+        "notification": "#/$defs/TerminalsExitedNotification",
+        "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen."
+      },
+      "_ai.localix/terminals/frame": {
+        "notification": "#/$defs/TerminalsFrameNotification",
+        "description": "What a terminal shows, to each connection attached: its size, rows of styled text, the cursor, where the rows shown are in its history and its colours. The daemon keeps the screen, so every client sees the same one. full says lines holds every row of the screen (the first frame after open or attach); otherwise lines holds only the rows that changed since this connection's previous frame, drawn over what the client has. A span names its look by its place in this frame's styles."
+      },
+      "_ai.localix/usage/changed": {
+        "notification": "#/$defs/UsageChangedNotification",
+        "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`)."
+      }
+    }
+  },
+  "x-meta": {
+    "ai.localix/daemon": [
+      {
+        "on": "the initialize result",
+        "schema": {
+          "$ref": "#/$defs/DaemonMeta"
+        },
+        "in": ["InitializeResponse"]
+      }
+    ],
+    "ai.localix/protocol": [
+      {
+        "on": "capabilities._meta of the initialize result, and of the initialize params of a client that takes the _ai.localix/* notifications and requests (v1: agentCapabilities._meta, clientCapabilities._meta): the protocol number that side speaks",
+        "schema": {
+          "$ref": "#/$defs/ProtocolMeta"
+        },
+        "in": ["AgentCapabilities", "ClientCapabilities"]
+      }
+    ],
+    "ai.localix/harness": [
+      {
+        "on": "a session (session/new, session/resume results), each session/list entry, the session of _ai.localix/sessions/changed and each config option group of a session's options",
+        "schema": {
+          "$ref": "#/$defs/HarnessMeta"
+        },
+        "in": [
+          "NewSessionResponse",
+          "ResumeSessionResponse",
+          "SessionInfo",
+          "SessionEntry",
+          "SessionConfigSelectGroup"
+        ]
+      },
+      {
+        "on": "session/new and session/options params",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        },
+        "in": ["NewSessionRequest", "SessionOptionsRequest"]
+      },
+      {
+        "on": "the params of a sign-in call passed through to a harness (auth/login, auth/logout, auth/status, providers/list, providers/set, providers/disable): the harness it is for, else the default",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        },
+        "in": [
+          "LoginAuthRequest",
+          "LogoutAuthRequest",
+          "AuthStatusRequest",
+          "ListProvidersRequest",
+          "SetProviderRequest",
+          "DisableProviderRequest"
+        ]
+      },
+      {
+        "on": "an auth/status_update the daemon tells a client: the harness that said it",
+        "schema": {
+          "$ref": "#/$defs/HarnessPick"
+        },
+        "in": ["AuthStatusUpdateNotification"]
+      }
+    ],
+    "ai.localix/subagent": [
+      {
+        "on": "a session/update made by or launching a subagent the harness runs in the session",
+        "schema": {
+          "$ref": "#/$defs/SubagentMeta"
+        },
+        "in": [
+          "ContentChunk",
+          "UserMessage",
+          "AgentMessage",
+          "AgentThought",
+          "RunningStateUpdate",
+          "IdleStateUpdate",
+          "RequiresActionStateUpdate",
+          "UnknownStateUpdate",
+          "ToolCallContentChunk",
+          "ToolCallUpdate",
+          "TerminalUpdate",
+          "TerminalOutputChunk",
+          "PlanUpdate",
+          "PlanRemoved",
+          "AvailableCommandsUpdate",
+          "SessionInfoUpdate",
+          "UsageUpdate",
+          "Notice",
+          "CompactionUpdate",
+          "CompactionSummaryChunk",
+          "PromptSuggestionsUpdate",
+          "CursorUpdate",
+          "SubagentUpdate",
+          "SessionMessage",
+          "SessionMessageChunk"
+        ]
+      }
+    ],
+    "ai.localix/cursor": [
+      {
+        "on": "every session/update the daemon sends a watcher, and replay_complete",
+        "schema": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "in": ["UpdateSessionNotification"]
+      }
+    ],
+    "ai.localix/at": [
+      {
+        "on": "every numbered session/update: when the daemon first saw it (ms since the epoch)",
+        "schema": {
+          "$ref": "#/$defs/At"
+        },
+        "in": ["UpdateSessionNotification"]
+      }
+    ],
+    "ai.localix/turn": [
+      {
+        "on": "each session/list entry and the session of _ai.localix/sessions/changed",
+        "schema": {
+          "$ref": "#/$defs/TurnMeta"
+        },
+        "in": ["SessionInfo", "SessionEntry"]
+      }
+    ],
+    "ai.localix/list": [
+      {
+        "on": "a session/list result",
+        "schema": {
+          "$ref": "#/$defs/ListMeta"
+        },
+        "in": ["ListSessionsResponse"]
+      }
+    ],
+    "ai.localix/prompt": [
+      {
+        "on": "a live user_message or user_message_chunk reporting a prompt sent with an idempotencyKey",
+        "schema": {
+          "$ref": "#/$defs/PromptMeta"
+        },
+        "in": ["UserMessage", "ContentChunk"]
+      }
+    ],
+    "ai.localix/place": [
+      {
+        "on": "the update of every session/update the daemon numbers (the update's _meta), live or as history, and of a history page; not the replay_complete it makes itself",
+        "schema": {
+          "$ref": "#/$defs/PlaceMeta"
+        },
+        "in": [
+          "ContentChunk",
+          "UserMessage",
+          "AgentMessage",
+          "AgentThought",
+          "RunningStateUpdate",
+          "IdleStateUpdate",
+          "RequiresActionStateUpdate",
+          "UnknownStateUpdate",
+          "ToolCallContentChunk",
+          "ToolCallUpdate",
+          "TerminalUpdate",
+          "TerminalOutputChunk",
+          "PlanUpdate",
+          "PlanRemoved",
+          "AvailableCommandsUpdate",
+          "ConfigOptionUpdate",
+          "SessionInfoUpdate",
+          "UsageUpdate",
+          "Notice",
+          "CompactionUpdate",
+          "CompactionSummaryChunk",
+          "PromptSuggestionsUpdate",
+          "CursorUpdate",
+          "SubagentUpdate",
+          "SessionMessage",
+          "SessionMessageChunk"
+        ]
+      }
+    ],
+    "ai.localix/history": [
+      {
+        "on": "the session/update's own _meta of the replay_complete that ends a tail (_ai.localix/tail): where the older history is read with _ai.localix/session/history, and whether the daemon keeps all of it",
+        "schema": {
+          "$ref": "#/$defs/HistoryMeta"
+        },
+        "in": ["UpdateSessionNotification"]
+      }
+    ],
+    "ai.localix/approvals": [
+      {
+        "on": "a value of a config option of category mode under which the agent acts without asking",
+        "schema": {
+          "$ref": "#/$defs/ApprovalsMeta"
+        },
+        "in": ["SessionConfigSelectOption"]
+      }
+    ],
+    "ai.localix/provider": [
+      {
+        "on": "a model of the daemon's model select whose harness groups its own models by provider: the group it came in, and the model's own name",
+        "schema": {
+          "$ref": "#/$defs/ProviderMeta"
+        },
+        "in": ["SessionConfigSelectOption"]
+      }
+    ],
+    "ai.localix/terminals": [
+      {
+        "on": "clientCapabilities._meta of a v1 client's initialize params: it takes a command's output as _ai.localix/session/terminal and keeps a tool call's terminal content",
+        "schema": {
+          "$ref": "#/$defs/TerminalsMeta"
+        },
+        "in": ["ClientCapabilities"]
+      }
+    ],
+    "ai.localix/state": [
+      {
+        "on": "clientCapabilities._meta of a v1 client's initialize params: it takes each ACP v2 state_update as _ai.localix/session/state",
+        "schema": {
+          "$ref": "#/$defs/StateMeta"
+        },
+        "in": ["ClientCapabilities"]
+      }
+    ]
+  },
+  "x-errors": {
+    "-32003": {
+      "message": "refused for want of a capability",
+      "data": {
+        "$ref": "#/$defs/AccessRefusal"
+      }
+    },
+    "-32011": {
+      "message": "git refused the change",
+      "data": {
+        "$ref": "#/$defs/GitRefusal"
+      }
+    }
+  },
+  "$defs": {
+    "AccessAskParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "name"]
+        },
+        "capability": {
+          "description": "A capability a client does not know is shown as it came; a manager still answers.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "sessions.read"
+            },
+            {
+              "type": "string",
+              "const": "sessions.prompt"
+            },
+            {
+              "type": "string",
+              "const": "sessions.approve"
+            },
+            {
+              "type": "string",
+              "const": "sessions.cancel"
+            },
+            {
+              "type": "string",
+              "const": "sessions.start"
+            },
+            {
+              "type": "string",
+              "const": "sessions.configure"
+            },
+            {
+              "type": "string",
+              "const": "sessions.delete"
+            },
+            {
+              "type": "string",
+              "const": "fs.browse"
+            },
+            {
+              "type": "string",
+              "const": "files.read"
+            },
+            {
+              "type": "string",
+              "const": "files.write"
+            },
+            {
+              "type": "string",
+              "const": "git.write"
+            },
+            {
+              "type": "string",
+              "const": "usage.read"
+            },
+            {
+              "type": "string",
+              "const": "agents.login"
+            },
+            {
+              "type": "string",
+              "const": "mcp.local"
+            },
+            {
+              "type": "string",
+              "const": "terminals.shell"
+            },
+            {
+              "type": "string",
+              "const": "daemon.update"
+            },
+            {
+              "type": "string",
+              "const": "devices.manage"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string"
+            },
+            "harness": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          }
+        },
+        "method": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "capability", "target", "method"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/ask"
+    },
+    "AccessAskResult": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "enum": ["once", "session", "always", "deny"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["answer"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/ask"
+    },
+    "AccessChangedNotification": {
+      "type": "object",
+      "properties": {
+        "access": {
+          "$ref": "#/$defs/DeviceGrant"
+        }
+      },
+      "required": ["access"],
+      "x-side": "client",
+      "x-method": "_ai.localix/access/changed"
+    },
+    "AccessRefusal": {
+      "type": "object",
+      "properties": {
+        "capability": {
+          "description": "A capability a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "sessions.read"
+            },
+            {
+              "type": "string",
+              "const": "sessions.prompt"
+            },
+            {
+              "type": "string",
+              "const": "sessions.approve"
+            },
+            {
+              "type": "string",
+              "const": "sessions.cancel"
+            },
+            {
+              "type": "string",
+              "const": "sessions.start"
+            },
+            {
+              "type": "string",
+              "const": "sessions.configure"
+            },
+            {
+              "type": "string",
+              "const": "sessions.delete"
+            },
+            {
+              "type": "string",
+              "const": "fs.browse"
+            },
+            {
+              "type": "string",
+              "const": "files.read"
+            },
+            {
+              "type": "string",
+              "const": "files.write"
+            },
+            {
+              "type": "string",
+              "const": "git.write"
+            },
+            {
+              "type": "string",
+              "const": "usage.read"
+            },
+            {
+              "type": "string",
+              "const": "agents.login"
+            },
+            {
+              "type": "string",
+              "const": "mcp.local"
+            },
+            {
+              "type": "string",
+              "const": "terminals.shell"
+            },
+            {
+              "type": "string",
+              "const": "daemon.update"
+            },
+            {
+              "type": "string",
+              "const": "devices.manage"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "not-granted"
+            },
+            {
+              "type": "string",
+              "const": "denied"
+            },
+            {
+              "type": "string",
+              "const": "timeout"
+            },
+            {
+              "type": "string",
+              "const": "nobody-to-ask"
+            },
+            {
+              "type": "string",
+              "const": "revoked"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["reason"]
+    },
+    "ApprovalsMeta": {
+      "type": "boolean",
+      "const": false
+    },
+    "At": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ProtocolMeta": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "Cursor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,32}:(0|[1-9][0-9]{0,14})$"
+    },
+    "DaemonMeta": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessSummary"
+          }
+        },
+        "access": {
+          "$ref": "#/$defs/DeviceGrant"
+        }
+      },
+      "required": ["version", "protocol", "harnesses"]
+    },
+    "Decision": {
+      "description": "What a device was granted for one capability. A decision a client does not know is read as `deny`: the client hides what it cannot tell it may do.",
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "allow"
+        },
+        {
+          "type": "string",
+          "const": "ask"
+        },
+        {
+          "type": "string",
+          "const": "deny"
+        },
+        {
+          "title": "other",
+          "type": "string",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+        }
+      ]
+    },
+    "DeviceGrant": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "decisions": {
+          "type": "object",
+          "propertyNames": {
+            "description": "A capability a client does not know is shown as it came, or left out.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "sessions.read"
+              },
+              {
+                "type": "string",
+                "const": "sessions.prompt"
+              },
+              {
+                "type": "string",
+                "const": "sessions.approve"
+              },
+              {
+                "type": "string",
+                "const": "sessions.cancel"
+              },
+              {
+                "type": "string",
+                "const": "sessions.start"
+              },
+              {
+                "type": "string",
+                "const": "sessions.configure"
+              },
+              {
+                "type": "string",
+                "const": "sessions.delete"
+              },
+              {
+                "type": "string",
+                "const": "fs.browse"
+              },
+              {
+                "type": "string",
+                "const": "files.read"
+              },
+              {
+                "type": "string",
+                "const": "files.write"
+              },
+              {
+                "type": "string",
+                "const": "git.write"
+              },
+              {
+                "type": "string",
+                "const": "usage.read"
+              },
+              {
+                "type": "string",
+                "const": "agents.login"
+              },
+              {
+                "type": "string",
+                "const": "mcp.local"
+              },
+              {
+                "type": "string",
+                "const": "terminals.shell"
+              },
+              {
+                "type": "string",
+                "const": "daemon.update"
+              },
+              {
+                "type": "string",
+                "const": "devices.manage"
+              },
+              {
+                "title": "other",
+                "type": "string",
+                "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Decision"
+          },
+          "required": [
+            "sessions.read",
+            "sessions.prompt",
+            "sessions.approve",
+            "sessions.cancel",
+            "sessions.start",
+            "sessions.configure",
+            "sessions.delete",
+            "fs.browse",
+            "files.read",
+            "files.write",
+            "git.write",
+            "usage.read",
+            "agents.login",
+            "mcp.local",
+            "terminals.shell",
+            "daemon.update",
+            "devices.manage"
+          ]
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["device", "name", "decisions"]
+    },
+    "DevicesInviteParams": {
+      "type": "object",
+      "properties": {
+        "nameplate": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "psk": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["nameplate", "psk"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/invite"
+    },
+    "DevicesInviteResult": {
+      "type": "object",
+      "properties": {
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["until"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/invite"
+    },
+    "DevicesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/list"
+    },
+    "DevicesListResult": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "created": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "lastSeen": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "expires": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              }
+            },
+            "required": ["id", "name", "profile"]
+          }
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["devices", "profiles"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/list"
+    },
+    "DevicesRevokeParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/revoke"
+    },
+    "DevicesRevokeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/devices/revoke"
+    },
+    "FilesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string"
+        },
+        "dirs": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "git": {
+          "type": "boolean"
+        },
+        "dropped": {
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "dirs", "git"],
+      "x-side": "client",
+      "x-method": "_ai.localix/files/changed"
+    },
+    "FilesDeleteParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "recursive": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/delete"
+    },
+    "FilesDeleteResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/delete"
+    },
+    "FilesListParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "default": "",
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/list"
+    },
+    "FilesListResult": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "A kind a client does not know is read as `other`: listed, never opened as a folder.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "dir"
+                  },
+                  {
+                    "type": "string",
+                    "const": "link"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "modified": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": ["name", "kind", "modified"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["entries", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/list"
+    },
+    "FilesMkdirParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/mkdir"
+    },
+    "FilesMkdirResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/mkdir"
+    },
+    "FilesReadParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/read"
+    },
+    "FilesReadResult": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "modified": {
+          "type": "number",
+          "minimum": 0
+        },
+        "hash": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "binary": {
+          "type": "boolean"
+        },
+        "tooLarge": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["size", "modified", "hash", "binary", "tooLarge"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/read"
+    },
+    "FilesRenameParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 4096
+        }
+      },
+      "required": ["root", "from", "to"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/rename"
+    },
+    "FilesRenameResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/rename"
+    },
+    "FilesSearchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["root", "query"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/search"
+    },
+    "FilesSearchResult": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "kind": {
+                "description": "A kind a client does not know is listed, never opened as a folder.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "dir"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              }
+            },
+            "required": ["path", "kind"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["matches", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/search"
+    },
+    "FilesUnwatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/unwatch"
+    },
+    "FilesUnwatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/unwatch"
+    },
+    "FilesWatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/watch"
+    },
+    "FilesWatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/watch"
+    },
+    "FilesWriteParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "text": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 33554432,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        },
+        "base": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["root", "path", "base"],
+      "oneOf": [{ "required": ["text"] }, { "required": ["data"] }],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/write"
+    },
+    "FilesWriteResult": {
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["hash", "size"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/files/write"
+    },
+    "GitBranchesParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branches"
+    },
+    "GitBranchesResult": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "boolean"
+        },
+        "current": {
+          "type": "string"
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "head": {
+                "type": "string"
+              },
+              "upstream": {
+                "type": "string"
+              },
+              "ahead": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "behind": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "gone": {
+                "type": "boolean"
+              }
+            },
+            "required": ["name", "head", "ahead", "behind", "gone"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repository", "branches", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branches"
+    },
+    "GitCheckoutParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root", "branch"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/checkout"
+    },
+    "GitCheckoutResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/checkout"
+    },
+    "GitCommitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": ["root", "message"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/commit"
+    },
+    "GitCommitResult": {
+      "type": "object",
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["commit"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/commit"
+    },
+    "GitDiffParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "staged": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["root", "path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/diff"
+    },
+    "GitDiffResult": {
+      "type": "object",
+      "properties": {
+        "diff": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["diff", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/diff"
+    },
+    "GitDiscardParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/discard"
+    },
+    "GitDiscardResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/discard"
+    },
+    "GitLogParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "skip": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/log"
+    },
+    "GitLogResult": {
+      "type": "object",
+      "properties": {
+        "commits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hash": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              }
+            },
+            "required": ["hash", "subject", "author", "date"]
+          }
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["commits", "more"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/log"
+    },
+    "GitRefusal": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "A kind a client does not know is read as `failed`.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "not-a-repository"
+            },
+            {
+              "type": "string",
+              "const": "nothing-staged"
+            },
+            {
+              "type": "string",
+              "const": "no-identity"
+            },
+            {
+              "type": "string",
+              "const": "unknown-branch"
+            },
+            {
+              "type": "string",
+              "const": "would-overwrite"
+            },
+            {
+              "type": "string",
+              "const": "failed"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": ["kind", "message"]
+    },
+    "GitStageParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/stage"
+    },
+    "GitStageResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/stage"
+    },
+    "GitStatusParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/status"
+    },
+    "GitStatusResult": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "head": {
+          "type": "string"
+        },
+        "upstream": {
+          "type": "string"
+        },
+        "ahead": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "behind": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "index": {
+                "description": "A state a client does not know is shown as a change.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "unmodified"
+                  },
+                  {
+                    "type": "string",
+                    "const": "modified"
+                  },
+                  {
+                    "type": "string",
+                    "const": "added"
+                  },
+                  {
+                    "type": "string",
+                    "const": "deleted"
+                  },
+                  {
+                    "type": "string",
+                    "const": "renamed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "copied"
+                  },
+                  {
+                    "type": "string",
+                    "const": "type-changed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "untracked"
+                  },
+                  {
+                    "type": "string",
+                    "const": "ignored"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conflicted"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              },
+              "worktree": {
+                "description": "A state a client does not know is shown as a change.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "unmodified"
+                  },
+                  {
+                    "type": "string",
+                    "const": "modified"
+                  },
+                  {
+                    "type": "string",
+                    "const": "added"
+                  },
+                  {
+                    "type": "string",
+                    "const": "deleted"
+                  },
+                  {
+                    "type": "string",
+                    "const": "renamed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "copied"
+                  },
+                  {
+                    "type": "string",
+                    "const": "type-changed"
+                  },
+                  {
+                    "type": "string",
+                    "const": "untracked"
+                  },
+                  {
+                    "type": "string",
+                    "const": "ignored"
+                  },
+                  {
+                    "type": "string",
+                    "const": "conflicted"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              }
+            },
+            "required": ["path", "index", "worktree"]
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repository", "ahead", "behind", "files", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/status"
+    },
+    "GitUnstageParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "paths": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 4096
+          }
+        }
+      },
+      "required": ["root", "paths"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/unstage"
+    },
+    "GitUnstageResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/unstage"
+    },
+    "HarnessDetail": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "state": {
+          "description": "A state a client does not know: the harness is shown with it and not started.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "outdated"
+            },
+            {
+              "type": "string",
+              "const": "missing"
+            },
+            {
+              "type": "string",
+              "const": "unsupported"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "source": {
+          "description": "A source a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "installed"
+            },
+            {
+              "type": "string",
+              "const": "config"
+            },
+            {
+              "type": "string",
+              "const": "detected"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "command": {
+          "type": "string"
+        },
+        "found": {
+          "type": "string"
+        },
+        "tested": {
+          "type": "string"
+        },
+        "install": {
+          "type": "string"
+        },
+        "upgrade": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "authMethods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessAuthMethod"
+          }
+        },
+        "removable": {
+          "type": "boolean",
+          "description": "`true` when `_ai.localix/harnesses/remove` takes it away: one added from the registry, or a whole entry of `harnesses.toml`; absent otherwise."
+        },
+        "terminal": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it can be opened in a terminal (_ai.localix/terminals/open with a harness source): its definition names an interactive command and it can run here; absent otherwise."
+        }
+      },
+      "required": ["id", "name", "state"]
+    },
+    "HarnessesPreparingNotification": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "description": "A kind a client does not know is shown as it came.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "registry"
+                  },
+                  {
+                    "type": "string",
+                    "const": "runtime"
+                  },
+                  {
+                    "type": "string",
+                    "const": "adapter"
+                  },
+                  {
+                    "type": "string",
+                    "const": "install"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              },
+              "harness": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "state": {
+                "description": "A state a client does not know is shown as it came.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "waiting"
+                  },
+                  {
+                    "type": "string",
+                    "const": "running"
+                  },
+                  {
+                    "type": "string",
+                    "const": "done"
+                  },
+                  {
+                    "type": "string",
+                    "const": "failed"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "state"]
+          }
+        },
+        "done": {
+          "type": "boolean"
+        }
+      },
+      "required": ["steps", "done"],
+      "x-side": "client",
+      "x-method": "_ai.localix/harnesses/preparing"
+    },
+    "HarnessesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["harnesses", "changed"],
+      "x-side": "client",
+      "x-method": "_ai.localix/harnesses/changed"
+    },
+    "HarnessesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/list"
+    },
+    "HarnessesListResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "preparing": {
+          "$ref": "#/$defs/HarnessesPreparingNotification"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/list"
+    },
+    "HarnessesRefreshParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/refresh"
+    },
+    "HarnessesRefreshResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["harnesses", "changed"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/refresh"
+    },
+    "HarnessesAvailableParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/available"
+    },
+    "HarnessesAvailableResult": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RegistryAgent"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["agents"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/available"
+    },
+    "RegistryAgent": {
+      "type": "object",
+      "description": "One agent the ACP registry lists, as this machine would take it.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "A standalone SVG, drawn as an image; only when the daemon keeps one."
+        },
+        "install": {
+          "type": "string",
+          "description": "How it would be installed here, in words; absent when it cannot be."
+        },
+        "unavailable": {
+          "type": "string",
+          "description": "Why it cannot be installed here; absent when it can."
+        },
+        "added": {
+          "type": "boolean",
+          "description": "Whether it was added from the registry."
+        }
+      },
+      "required": ["id", "name", "version", "added"]
+    },
+    "HarnessesAddParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "The agent's id in the registry; with `command`, the new harness's id."
+        },
+        "force": {
+          "default": false,
+          "type": "boolean",
+          "description": "Installs it again when it is added already; with `command`, replaces the whole entry of `harnesses.toml` with this id."
+        },
+        "command": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "What to call it."
+            },
+            "argv": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Its literal argv, never a shell: the command first, an absolute path or a bare name looked up on `PATH`, never a relative path."
+            },
+            "env": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[A-Z_][A-Z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Variables set for it, beside the base set every harness gets."
+            }
+          },
+          "required": ["name", "argv"],
+          "description": "A harness of the client's own, run by its command: written into `harnesses.toml` as a whole entry; the registry is not read."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/add"
+    },
+    "HarnessesAddResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses", "changed", "notes"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/add"
+    },
+    "HarnessesRemoveParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["id"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/remove"
+    },
+    "HarnessesRemoveResult": {
+      "type": "object",
+      "properties": {
+        "harnesses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessDetail"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["harnesses", "changed"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/harnesses/remove"
+    },
+    "HarnessMeta": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name"]
+    },
+    "HarnessPick": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        }
+      },
+      "required": ["id"]
+    },
+    "HarnessAuthMethod": {
+      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "A kind a client does not know is read as `other`.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "agent"
+            },
+            {
+              "type": "string",
+              "const": "terminal",
+              "description": "The person signs in in a terminal running the harness's program: a client opens _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }, methodId this method's id."
+            },
+            {
+              "type": "string",
+              "const": "other"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["id", "name", "kind"]
+    },
+    "HarnessSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "state": {
+          "description": "A state a client does not know: the harness is shown with it and not started.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "ready"
+            },
+            {
+              "type": "string",
+              "const": "outdated"
+            },
+            {
+              "type": "string",
+              "const": "missing"
+            },
+            {
+              "type": "string",
+              "const": "unsupported"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "source": {
+          "description": "A source a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "installed"
+            },
+            {
+              "type": "string",
+              "const": "config"
+            },
+            {
+              "type": "string",
+              "const": "detected"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["id", "name", "state"]
+    },
+    "HarnessUsage": {
+      "type": "object",
+      "properties": {
+        "harness": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "state": {
+          "description": "A state a client does not know is read as `unavailable`.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "ok"
+            },
+            {
+              "type": "string",
+              "const": "unavailable"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "not-supported"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "usedPercent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "resetsAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "seenAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": ["id", "label", "usedPercent"]
+          }
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "ageMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "stale": {
+          "type": "boolean"
+        }
+      },
+      "required": ["harness", "state", "windows", "checkedAt", "ageMs", "stale"]
+    },
+    "HistoryMeta": {
+      "type": "object",
+      "properties": {
+        "older": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      },
+      "required": ["complete"]
+    },
+    "ListMeta": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "partial": {
+          "type": "boolean",
+          "const": true
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        }
+      },
+      "required": ["cursor"]
+    },
+    "MachineInfoParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/machine/info"
+    },
+    "MachineInfoResult": {
+      "type": "object",
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "osName": {
+          "type": "string"
+        },
+        "kernel": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "cpus": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "memory": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "daemon": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "startedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "uptimeSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["version", "startedAt", "uptimeSeconds"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["os", "kernel", "arch", "name", "hostname", "cpus", "memory", "daemon"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machine/info"
+    },
+    "PlaceMeta": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        }
+      },
+      "required": ["turn"]
+    },
+    "PromptMeta": {
+      "type": "object",
+      "properties": {
+        "idempotencyKey": {
+          "type": "string"
+        }
+      },
+      "required": ["idempotencyKey"]
+    },
+    "SessionGapNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "Whatever the reason, a gap means the client reads the session anew; one it does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "restart"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "behind"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["sessionId", "reason"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/gap"
+    },
+    "SessionHistoryParams": {
+      "type": "object",
+      "properties": {
+        "turns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 16777216
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "before"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/history"
+    },
+    "SessionHistoryResult": {
+      "type": "object",
+      "properties": {
+        "older": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{8,32}\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})$"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "expired": {
+          "type": "boolean",
+          "const": true
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["complete", "updates"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/history"
+    },
+    "SessionRenameParams": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\n\\r]*$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "title"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/rename"
+    },
+    "SessionRenameResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/session/rename"
+    },
+    "SessionStateNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "stopReason": {
+          "type": "string"
+        },
+        "background": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "state"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/state"
+    },
+    "SessionTerminalNotification": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "update": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["sessionId", "update"],
+      "x-side": "client",
+      "x-method": "_ai.localix/session/terminal"
+    },
+    "SessionEntry": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "title": {
+          "type": ["string", "null"]
+        },
+        "updatedAt": {
+          "type": ["string", "null"]
+        },
+        "_meta": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": ["sessionId", "cwd"]
+    },
+    "SessionsChangedNotification": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "description": "An op a client does not know: it reads the session anew.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "created"
+            },
+            {
+              "type": "string",
+              "const": "updated"
+            },
+            {
+              "type": "string",
+              "const": "deleted"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "session": {
+          "$ref": "#/$defs/SessionEntry"
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        }
+      },
+      "required": ["op", "sessionId"],
+      "x-side": "client",
+      "x-method": "_ai.localix/sessions/changed"
+    },
+    "SessionsPendingNotification": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "harness": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "code": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": ["harness", "code", "message"]
+          }
+        }
+      },
+      "required": ["cursor", "pending"],
+      "x-side": "client",
+      "x-method": "_ai.localix/sessions/pending"
+    },
+    "SessionsSinceParams": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/sessions/since"
+    },
+    "SessionsSinceResult": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionsChangedNotification"
+          }
+        },
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "reset": {
+          "type": "boolean",
+          "const": true
+        },
+        "pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["changes", "cursor"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/sessions/since"
+    },
+    "StateMeta": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "SubagentMeta": {
+      "type": "object",
+      "properties": {
+        "parent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "launch": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "report": {
+          "type": "string"
+        },
+        "background": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "TerminalsMeta": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    },
+    "ProviderMeta": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name", "model"]
+    },
+    "TurnMeta": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "A state a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "idle"
+            },
+            {
+              "type": "string",
+              "const": "running"
+            },
+            {
+              "type": "string",
+              "const": "waiting"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["state"]
+    },
+    "UsageChangedNotification": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        }
+      },
+      "required": ["usage"],
+      "x-side": "client",
+      "x-method": "_ai.localix/usage/changed"
+    },
+    "TerminalEnd": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "signal": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "description": "How a terminal's program ended: its exit code when it exited, the signal that ended it when one did."
+    },
+    "TerminalEntry": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/TerminalEntrySource"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "exited": {
+          "$ref": "#/$defs/TerminalEnd"
+        }
+      },
+      "required": ["terminalId", "source", "cwd", "cols", "rows"],
+      "description": "One open terminal: what it runs, its folder by its real path, its size, and how its program ended once it has. An ended terminal stays until it is closed, so its last screen can still be seen."
+    },
+    "TerminalSource": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "harness"
+            },
+            "harnessId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "required": ["kind", "harnessId"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "signIn"
+            },
+            "harnessId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "methodId": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "harnessId", "methodId"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "shell"
+            }
+          },
+          "required": ["kind"]
+        }
+      ],
+      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows)."
+    },
+    "TerminalEntrySource": {
+      "description": "What a listed terminal runs: `TerminalSource`, open. An entry of a kind a client does not know is shown generically; it can still be attached to, typed into, resized and closed.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "harness"
+            },
+            "harnessId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "required": ["kind", "harnessId"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "signIn"
+            },
+            "harnessId": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "methodId": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "harnessId", "methodId"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "shell"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "title": "other",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "harness"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "signIn"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "shell"
+                  }
+                },
+                "required": ["kind"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "TerminalInput": {
+      "description": "One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; or a key, by its place.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The text typed."
+            }
+          },
+          "required": ["type", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "paste"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The text pasted."
+            }
+          },
+          "required": ["type", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "key"
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "description": "The key by its place on the keyboard, as the W3C KeyboardEvent.code names it (KeyA, Enter, ArrowUp)."
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "What the key types with the person's layout and the modifiers held; absent for a key that types nothing."
+            },
+            "mods": {
+              "$ref": "#/$defs/TerminalMods"
+            }
+          },
+          "required": ["type", "code"]
+        }
+      ]
+    },
+    "TerminalMods": {
+      "description": "The modifiers held with a key; one absent is not held.",
+      "type": "object",
+      "properties": {
+        "shift": {
+          "type": "boolean"
+        },
+        "ctrl": {
+          "type": "boolean"
+        },
+        "alt": {
+          "type": "boolean"
+        },
+        "meta": {
+          "type": "boolean"
+        }
+      }
+    },
+    "TerminalColor": {
+      "description": "A colour, #rrggbb in lowercase hex.",
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "TerminalStyle": {
+      "description": "How a span looks; a field absent is the terminal's default for it.",
+      "type": "object",
+      "properties": {
+        "fg": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The text's colour; absent: the terminal's foreground."
+        },
+        "bg": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The cells' colour; absent: the terminal's background."
+        },
+        "underlineColor": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The underline's colour; absent: the text's."
+        },
+        "bold": {
+          "type": "boolean",
+          "const": true,
+          "description": "Bold."
+        },
+        "italic": {
+          "type": "boolean",
+          "const": true,
+          "description": "Italic."
+        },
+        "faint": {
+          "type": "boolean",
+          "const": true,
+          "description": "Faint."
+        },
+        "blink": {
+          "type": "boolean",
+          "const": true,
+          "description": "Blinking."
+        },
+        "inverse": {
+          "type": "boolean",
+          "const": true,
+          "description": "The foreground and background swapped."
+        },
+        "invisible": {
+          "type": "boolean",
+          "const": true,
+          "description": "Not drawn; the cells keep their place."
+        },
+        "strike": {
+          "type": "boolean",
+          "const": true,
+          "description": "Struck through."
+        },
+        "overline": {
+          "type": "boolean",
+          "const": true,
+          "description": "A line over the text."
+        },
+        "underline": {
+          "description": "How it is underlined; absent: not. A kind a client does not know is drawn as single.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "single"
+            },
+            {
+              "type": "string",
+              "const": "double"
+            },
+            {
+              "type": "string",
+              "const": "curly"
+            },
+            {
+              "type": "string",
+              "const": "dotted"
+            },
+            {
+              "type": "string",
+              "const": "dashed"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      }
+    },
+    "TerminalSpan": {
+      "description": "A run of cells of one row in one style.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its first column, from 0."
+        },
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Its look, by its place in the frame's styles; absent: the default look."
+        },
+        "wide": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it is one character two columns wide."
+        }
+      },
+      "required": ["x", "text"]
+    },
+    "TerminalLine": {
+      "description": "One row of the screen: its text left to right; a cell no span covers is blank.",
+      "type": "object",
+      "properties": {
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "The row, from 0 at the top of what is shown."
+        },
+        "spans": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalSpan"
+          }
+        }
+      },
+      "required": ["y", "spans"]
+    },
+    "TerminalCursor": {
+      "description": "The cursor where it is shown.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its column."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its row."
+        },
+        "shape": {
+          "description": "How it is drawn; a shape a client does not know is drawn as block.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "block"
+            },
+            {
+              "type": "string",
+              "const": "bar"
+            },
+            {
+              "type": "string",
+              "const": "underline"
+            },
+            {
+              "type": "string",
+              "const": "hollow"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "blinking": {
+          "type": "boolean"
+        }
+      },
+      "required": ["x", "y", "shape", "blinking"]
+    },
+    "TerminalScroll": {
+      "description": "Where the rows shown are in the terminal's history.",
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The rows there are in all, history and screen."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The first row shown, counted from the oldest."
+        },
+        "len": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The rows shown."
+        }
+      },
+      "required": ["total", "offset", "len"]
+    },
+    "TerminalColors": {
+      "description": "The terminal's own colours.",
+      "type": "object",
+      "properties": {
+        "foreground": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "Text with no colour of its own."
+        },
+        "background": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "Cells with no colour of their own."
+        },
+        "cursor": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The cursor's; absent: the client's choice."
+        }
+      },
+      "required": ["foreground", "background"]
+    },
+    "TerminalsAttachParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/attach"
+    },
+    "TerminalsAttachResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/attach"
+    },
+    "TerminalsCloseParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/close"
+    },
+    "TerminalsCloseResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/close"
+    },
+    "TerminalsDetachParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/detach"
+    },
+    "TerminalsDetachResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/detach"
+    },
+    "TerminalsExitedNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "code": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "signal": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/exited"
+    },
+    "TerminalsFrameNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "full": {
+          "type": "boolean",
+          "description": "`true` when lines holds every row of the screen; otherwise only the rows that changed since this connection's previous frame."
+        },
+        "lines": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalLine"
+          }
+        },
+        "styles": {
+          "description": "The looks the spans name, by place.",
+          "maxItems": 65536,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalStyle"
+          }
+        },
+        "cursor": {
+          "$ref": "#/$defs/TerminalCursor",
+          "description": "Absent when the cursor is hidden or out of view."
+        },
+        "alternate": {
+          "type": "boolean",
+          "description": "`true` while a full-screen program's own screen is shown."
+        },
+        "scroll": {
+          "$ref": "#/$defs/TerminalScroll"
+        },
+        "colors": {
+          "$ref": "#/$defs/TerminalColors",
+          "description": "On a full frame, and when they change."
+        }
+      },
+      "required": ["terminalId", "cols", "rows", "full", "lines", "styles", "alternate", "scroll"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/frame"
+    },
+    "TerminalsInputParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "events": {
+          "description": "What was typed, in order.",
+          "minItems": 1,
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalInput"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "events"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/input"
+    },
+    "TerminalsInputResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/input"
+    },
+    "TerminalsListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/list"
+    },
+    "TerminalsListResult": {
+      "type": "object",
+      "properties": {
+        "terminals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalEntry"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminals"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/list"
+    },
+    "TerminalsOpenParams": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/TerminalSource"
+        },
+        "cwd": {
+          "type": "string",
+          "description": "The folder it runs in: absolute, a folder that exists. Absent only for a sign-in method's program, which runs in the home of the environment its harness starts with; any other source without it is -32602."
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["source", "cols", "rows"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/open"
+    },
+    "TerminalsOpenResult": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/open"
+    },
+    "TerminalsResizeParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "cols", "rows"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/resize"
+    },
+    "TerminalsResizeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/resize"
+    },
+    "TerminalsScrollParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "by": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "description": "Rows to move by; negative is toward older history."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "by"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scroll"
+    },
+    "TerminalsScrollResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scroll"
+    },
+    "UsageListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/list"
+    },
+    "UsageListResult": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["usage"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/list"
+    },
+    "UsageRefreshParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/refresh"
+    },
+    "UsageRefreshResult": {
+      "type": "object",
+      "properties": {
+        "usage": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HarnessUsage"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["usage"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/refresh"
+    },
+    "UsageUnwatchParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/unwatch"
+    },
+    "UsageUnwatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/unwatch"
+    },
+    "UsageWatchParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/watch"
+    },
+    "UsageWatchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/usage/watch"
+    }
+  }
+}

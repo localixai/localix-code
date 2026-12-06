@@ -1,0 +1,94 @@
+//! The terminals family's calls, parsed from their params by the contract's own types, and what
+//! each touches for the gate: only `open` names anything the gate reads (its source and folder);
+//! a call on an open terminal is decided by the terminal's own need, in the family (S1).
+
+use localixd_contracts::ext::Bare;
+use localixd_contracts::ext::terminal_input::TerminalsInputParams;
+use localixd_contracts::ext::terminals::{
+    TerminalRef, TerminalsOpenParams, TerminalsResizeParams, TerminalsScrollParams,
+};
+use localixd_contracts::ids::TerminalId;
+use serde_json::Value;
+
+use crate::access::touches::{Touched, Touches};
+use crate::files::given;
+use crate::route::{Family, Parsed, params};
+
+/// A client's request of the daemon's terminals.
+#[derive(Debug, PartialEq)]
+pub enum Call {
+    /// `_ai.localix/terminals/open`.
+    Open(Box<TerminalsOpenParams>),
+    /// `_ai.localix/terminals/list`.
+    List(Bare),
+    /// `_ai.localix/terminals/attach`.
+    Attach(Box<TerminalRef>),
+    /// `_ai.localix/terminals/detach`.
+    Detach(Box<TerminalRef>),
+    /// `_ai.localix/terminals/input`.
+    Input(Box<TerminalsInputParams>),
+    /// `_ai.localix/terminals/resize`.
+    Resize(Box<TerminalsResizeParams>),
+    /// `_ai.localix/terminals/scroll`.
+    Scroll(Box<TerminalsScrollParams>),
+    /// `_ai.localix/terminals/close`.
+    Close(Box<TerminalRef>),
+}
+
+impl Family for Call {
+    fn parse(method: &str, given: Value) -> Parsed<Self> {
+        let given = self::given(given);
+        Parsed::Mine(match method {
+            "_ai.localix/terminals/open" => params(given).map(|p| Self::Open(Box::new(p))),
+            "_ai.localix/terminals/list" => params(given).map(Self::List),
+            "_ai.localix/terminals/attach" => params(given).map(|p| Self::Attach(Box::new(p))),
+            "_ai.localix/terminals/detach" => params(given).map(|p| Self::Detach(Box::new(p))),
+            "_ai.localix/terminals/input" => params(given).map(|p| Self::Input(Box::new(p))),
+            "_ai.localix/terminals/resize" => params(given).map(|p| Self::Resize(Box::new(p))),
+            "_ai.localix/terminals/scroll" => params(given).map(|p| Self::Scroll(Box::new(p))),
+            "_ai.localix/terminals/close" => params(given).map(|p| Self::Close(Box::new(p))),
+            _ => return Parsed::Other(given),
+        })
+    }
+
+    fn method(&self) -> &'static str {
+        match self {
+            Self::Open(_) => "_ai.localix/terminals/open",
+            Self::List(_) => "_ai.localix/terminals/list",
+            Self::Attach(_) => "_ai.localix/terminals/attach",
+            Self::Detach(_) => "_ai.localix/terminals/detach",
+            Self::Input(_) => "_ai.localix/terminals/input",
+            Self::Resize(_) => "_ai.localix/terminals/resize",
+            Self::Scroll(_) => "_ai.localix/terminals/scroll",
+            Self::Close(_) => "_ai.localix/terminals/close",
+        }
+    }
+}
+
+impl Call {
+    /// The terminal a call on an open one names; none for `open` and `list`.
+    pub(super) fn terminal(&self) -> Option<&TerminalId> {
+        match self {
+            Self::Open(_) | Self::List(_) => None,
+            Self::Attach(p) | Self::Detach(p) | Self::Close(p) => Some(&p.terminal_id),
+            Self::Scroll(p) => Some(&p.terminal_id),
+            Self::Input(p) => Some(&p.terminal_id),
+            Self::Resize(p) => Some(&p.terminal_id),
+        }
+    }
+}
+
+impl Touches for Call {
+    fn touches(&self) -> Touched<'_> {
+        match self {
+            Self::Open(p) => Touched::terminal(&p.source, p.cwd.as_deref()),
+            Self::List(_)
+            | Self::Attach(_)
+            | Self::Detach(_)
+            | Self::Input(_)
+            | Self::Resize(_)
+            | Self::Scroll(_)
+            | Self::Close(_) => Touched::NOTHING,
+        }
+    }
+}

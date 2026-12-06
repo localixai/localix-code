@@ -1,0 +1,210 @@
+//! The run's rig: the terminals family with three connections and a shell, each effect it made
+//! taken (a folder read answered with its real path, each frame applied to the screen its viewer
+//! keeps), the due moments fired, and the model of who views what.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
+use localixd_contracts::ext::terminal_frame::{TerminalCursor, TerminalFrame, TerminalStyle};
+use localixd_contracts::frame::{ReqId, ToClient};
+use localixd_contracts::ids::{DeviceId, TerminalId};
+use serde_json::Value;
+
+use super::super::{Call, Terminals};
+use crate::effect::Effect;
+use crate::harnesses::{Launch, Pool};
+use crate::io::{FolderRead, ReadAnswer, TerminalCall};
+use crate::machine::{self, Caller, Machine, Reply};
+use crate::route::{Family, Parsed};
+use crate::{ConnId, World};
+
+/// Connections 1 and 2 are the owner's device; 3 is a device allowed nothing.
+pub(super) const STRANGER: u64 = 3;
+
+/// A terminal as the model has it.
+#[derive(Debug, Default)]
+pub(super) struct Kept {
+    pub(super) id: Option<TerminalId>,
+    pub(super) viewers: BTreeSet<u64>,
+    pub(super) ended: bool,
+    pub(super) closing: bool,
+    pub(super) gone: bool,
+}
+
+/// One span as a viewer draws it: its column, its text, its look, whether it is wide.
+pub(super) type Drawn = (u64, String, Option<TerminalStyle>, bool);
+
+/// The screen a viewer keeps from the frames it was sent.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub(super) struct Seen {
+    pub(super) rows: BTreeMap<u64, Vec<Drawn>>,
+    pub(super) cursor: Option<TerminalCursor>,
+    pub(super) size: (u64, u64),
+    /// The last notification it heard: `exited` once the program ended.
+    pub(super) last: Option<String>,
+}
+
+impl Seen {
+    /// `frame` applied: a full one starts over, every line it holds replaces that row.
+    pub(super) fn apply(&mut self, frame: &TerminalFrame) {
+        if frame.full {
+            self.rows.clear();
+        }
+        for line in &frame.lines {
+            let drawn = (line.spans.iter())
+                .map(|span| {
+                    let style = span.style.map(|at| {
+                        let at = usize::try_from(at.get()).unwrap();
+                        frame.styles[at].clone()
+                    });
+                    (span.x.get(), span.text.clone(), style, span.wide.is_some())
+                })
+                .collect();
+            self.rows.insert(line.y.get(), drawn);
+        }
+        self.cursor = frame.cursor.clone();
+        self.size = (frame.cols.get(), frame.rows.get());
+        // A screen made smaller has no rows past its height.
+        self.rows.retain(|y, _| *y < frame.rows.get());
+    }
+}
+
+pub(super) struct Rig {
+    pub(super) terminals: Terminals,
+    pub(super) world: World,
+    pub(super) model: Vec<Kept>,
+    /// What each connection has seen of each terminal.
+    pub(super) seen: BTreeMap<(u64, TerminalId), Seen>,
+    pub(super) req: u64,
+}
+
+impl Rig {
+    pub(super) fn new() -> Self {
+        let mut world = World::new("0".to_owned(), Pool::new(Vec::new(), None), 7, 0);
+        let stranger = DeviceGrant {
+            device: DeviceId::try_from("stranger".to_owned()).unwrap(),
+            name: "stranger".to_owned(),
+            decisions: Decisions::all(Decision::Deny),
+            folders: None,
+            harnesses: None,
+        };
+        for (conn, grant) in [
+            (1, DeviceGrant::owner()),
+            (2, DeviceGrant::owner()),
+            (3, stranger),
+        ] {
+            world.peers.open(ConnId::new(conn), grant);
+            world
+                .peers
+                .initialized(ConnId::new(conn), crate::Speaks::Extension);
+        }
+        let shell = Launch {
+            argv: vec!["/bin/sh".to_owned()],
+            env: BTreeMap::new(),
+        };
+        Self {
+            terminals: Terminals::new(Some(shell)),
+            world,
+            model: Vec::new(),
+            seen: BTreeMap::new(),
+            req: 0,
+        }
+    }
+
+    /// Makes `method` from `conn`; answers its folder read; checks what was sent; gives its answer.
+    pub(super) fn call(&mut self, conn: u64, method: &str, params: Value) -> Result<Value, i32> {
+        self.req += 1;
+        let Parsed::Mine(Ok(call)) = Call::parse(method, params) else {
+            panic!("{method} does not parse");
+        };
+        let from = Caller {
+            conn: ConnId::new(conn),
+            req: ReqId::new(self.req),
+        };
+        self.terminals.call(&mut self.world, from, call);
+        let answers = self.settle();
+        assert_eq!(answers.len(), 1, "{method} answered once");
+        answers.into_iter().next().unwrap()
+    }
+
+    /// Fires every due moment, in order, at its moment, until none is armed.
+    pub(super) fn flush(&mut self) {
+        while let Some(at) = self.world.deadlines.next() {
+            self.world.now = self.world.now.max(at);
+            let Some(due) = self.world.deadlines.take_due(self.world.now) else {
+                break;
+            };
+            let machine::Due::Terminals(due) = due else {
+                panic!("only the terminals arm here")
+            };
+            self.terminals.due(&mut self.world, due);
+            assert_eq!(self.settle(), Vec::new());
+        }
+    }
+
+    /// Takes every effect: a folder read is answered with its real path, each notification is
+    /// held to the model, the answers are given back.
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "the run reads only the effects the model checks"
+    )]
+    pub(super) fn settle(&mut self) -> Vec<Result<Value, i32>> {
+        let mut answers = Vec::new();
+        while !self.world.out.is_empty() {
+            for effect in std::mem::take(&mut self.world.out) {
+                match effect {
+                    Effect::Read(ask, _) => {
+                        let waiting = self.world.asks.remove(&ask).unwrap().waiting;
+                        let machine::Waiting::Terminals(waiting) = waiting else {
+                            panic!()
+                        };
+                        let read = ReadAnswer::Folder(FolderRead::Real("/real/w".to_owned()));
+                        self.terminals
+                            .answered(&mut self.world, waiting, Reply::Read(read));
+                    }
+                    Effect::Client(_, ToClient::Answer { result, .. }) => {
+                        answers.push(result.map_err(|error| i32::from(error.code)));
+                    }
+                    Effect::Client(conn, ToClient::Notify { method, params }) => {
+                        self.heard(conn, method, &params);
+                    }
+                    Effect::Terminal(TerminalCall::Open(open)) => assert_eq!(open.cwd, "/real/w"),
+                    _ => {}
+                }
+            }
+        }
+        answers
+    }
+
+    /// A notification a connection heard, held to the model.
+    pub(super) fn heard(&mut self, conn: ConnId, method: &str, params: &Value) {
+        let conn = (1..=3).find(|n| ConnId::new(*n) == conn).unwrap();
+        assert_ne!(
+            conn, STRANGER,
+            "a device that may not reach a terminal hears nothing of it"
+        );
+        let id: TerminalId = serde_json::from_value(params["terminalId"].clone()).unwrap();
+        // A terminal the model does not hold yet is the one this call opens: its opener is
+        // sent its screen before the model learns its id from the answer.
+        if let Some(kept) = self.model.iter().find(|k| k.id.as_ref() == Some(&id)) {
+            assert!(kept.viewers.contains(&conn), "only a viewer hears");
+        }
+        let seen = self.seen.entry((conn, id)).or_default();
+        match method {
+            "_ai.localix/terminals/frame" => {
+                let frame: TerminalFrame = serde_json::from_value(params.clone()).unwrap();
+                seen.apply(&frame);
+            }
+            "_ai.localix/terminals/exited" => {}
+            other => panic!("{other} is not the terminals'"),
+        }
+        seen.last = Some(method.to_owned());
+    }
+
+    pub(super) fn live(&self, at: usize) -> Option<usize> {
+        let live: Vec<usize> = (0..self.model.len())
+            .filter(|i| !self.model[*i].gone)
+            .collect();
+        (!live.is_empty()).then(|| live[at % live.len()])
+    }
+}
