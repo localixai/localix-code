@@ -84,8 +84,8 @@ function ServerRow(props: {
       >
         <Icon className="size-5 shrink-0 stroke-[1.5] text-muted-foreground" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px]">{name}</span>
-          <span className="truncate text-xs text-muted-foreground">{detail}</span>
+          <span className="text-[15px] [overflow-wrap:anywhere]">{name}</span>
+          <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">{detail}</span>
         </span>
         {current ? <Check className="size-4 shrink-0 text-foreground" /> : null}
       </button>
