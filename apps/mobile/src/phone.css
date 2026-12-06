@@ -1171,6 +1171,13 @@ body,
 
 /* A chat whose server on this phone is stopped: the words and Start in the middle, over the
    chat's own "starting" line, under the top bar. */
+/* While a server of this phone stands stopped, its cover says so and offers Start: the core's
+   own screen for a localixd it cannot reach (which would say it is starting it) steps aside, so
+   the cover and the top bar over it are what the person reaches. */
+.lx-app:has(.phone-stopped) .lx-down {
+  display: none;
+}
+
 .phone-stopped {
   position: fixed;
   inset: calc(56px + env(safe-area-inset-top, 0px)) 0 0;
@@ -1196,6 +1203,7 @@ body,
   margin: 0;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
+  overflow-wrap: anywhere;
 }
 
 .phone-stopped-start {

@@ -6,7 +6,7 @@
  */
 import type { Intent } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { PhoneDrawer } from './drawer.tsx'
 import { FileSheet } from './file-sheet.tsx'
@@ -58,6 +58,8 @@ export function PhoneCorner(props: CornerProps) {
     signIns.open = sheets.setSignIn
   })
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
+  const { act } = props
+  const reconnect = useCallback(() => act({ type: 'daemon', action: 'retry' }), [act])
   const serverName = useConnectionName(daemons.current, daemons.local)
   return (
     <>
@@ -92,7 +94,12 @@ export function PhoneCorner(props: CornerProps) {
         openFolder={openFolder}
       />
       <FileSheet root={folder} request={request} file={file} close={() => setFile(null)} />
-      <StoppedCover local={daemons.local} id={daemons.current.local} />
+      <StoppedCover
+        local={daemons.local}
+        id={daemons.current.local}
+        connection={view.connection.phase}
+        reconnect={reconnect}
+      />
       <ServerSheets store={store} daemons={daemons} sheets={sheets} act={props.act} />
       <ChatSheets store={store} question={question} close={() => setQuestion(null)} />
       <SettingsSheet

@@ -50,16 +50,22 @@ export interface Facts {
   readonly failed: string | null
   /** What it asks the person now (`AgentsView.asking`). */
   readonly asking: Ask | null
-  /** Its sign-in program run on this phone (a terminal way), when one was started. */
+  /** The way taken is its sign-in program on this phone (a terminal way). */
+  readonly ran: boolean
+  /** What that program's run has said; undefined until it says anything. */
   readonly run: Run | undefined
 }
 
 export function stageOf(facts: Facts): Stage {
-  const { started, signed, failed, asking, run } = facts
+  const { started, signed, failed, asking, ran, run } = facts
   if (asking) return { at: 'asking', ask: asking }
   if (SIGNED[signed]) return DONE
   if (!started) return START
-  if (run) return run.ended === null ? WAITING : ENDED_WELL[run.ended ? 'true' : 'false'](run)
+  // A program taken: its own run says how it goes; a failure through localixd is an earlier try's.
+  if (ran) {
+    if (!run || run.ended === null) return WAITING
+    return ENDED_WELL[run.ended ? 'true' : 'false'](run)
+  }
   if (failed !== null) return { at: 'failed', why: failed }
   return WAITING
 }

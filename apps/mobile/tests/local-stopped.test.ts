@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test'
 
 import type { LocalServer } from '../src/local-wire.ts'
-import { coverOf } from '../src/local-stopped.tsx'
+import { coverOf, reconnects } from '../src/local-stopped.tsx'
 
 function server(phase: LocalServer['phase'], why: string | null = null): LocalServer {
   return {
@@ -45,4 +45,18 @@ test('a server on its way or running has no cover', () => {
   for (const phase of ['installing', 'starting', 'running', 'stopping'] as const) {
     expect(coverOf(server(phase))).toBeNull()
   }
+})
+
+test('a server that runs again brings back a chat that gave up on it, and only that one', () => {
+  // Started from the cover, the server's sheet or by itself: the chat must not stay on a screen
+  // saying localixd keeps stopping while it runs.
+  expect(reconnects('running', 'failed')).toBe(true)
+  expect(reconnects('running', 'stopped')).toBe(true)
+  expect(reconnects('running', 'missing')).toBe(true)
+  // A chat connected or still connecting is left to itself.
+  expect(reconnects('running', 'ready')).toBe(false)
+  expect(reconnects('running', 'starting')).toBe(false)
+  // Nothing to reach while the server is not running.
+  expect(reconnects('starting', 'failed')).toBe(false)
+  expect(reconnects('failed', 'failed')).toBe(false)
 })

@@ -64,7 +64,7 @@ function useSignIn(props: AgentSignInProps & { readonly harness: string }) {
   const run = server ? localState?.signIns[server] : undefined
   // Whether the way taken is a program run on this phone: only then is its run this sheet's.
   const [ran, setRan] = useState(false)
-  const stage = stageOf({ ...factsOf(view, harness), started, run: ran ? run : undefined })
+  const stage = stageOf({ ...factsOf(view, harness), started, ran, run: ran ? run : undefined })
   const done = started && stage.at === 'done'
   useEffect(() => {
     if (!done) return

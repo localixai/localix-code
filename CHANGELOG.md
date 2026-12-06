@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Localix Code for Android: a server of the phone that stops shows its own screen with Start
+  over the chat, no longer under the chat's "localixd keeps stopping"; once it runs again, from
+  there, its sheet or by itself, the chat connects again with no Retry.
 - Localix Code for Android and VS Code: one dialog asks before what cannot be taken back and for
   a new name (a title, a sentence, a field, Cancel and the act, red when it removes): removing or
   renaming a server or a chat, removing an agent, signing out of one. On the phone it sits over

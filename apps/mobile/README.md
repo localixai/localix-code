@@ -120,6 +120,13 @@ grows), of another format, or with a download that is not whole.
   server; a newer localixd alone is carried into the one there once a server kept it after its
   trial, so a localixd that does not start never reaches the system new servers are copied from.
 
+To try a change to localixd on a phone without a release, `scripts/dev-localixd.sh [localixd
+checkout]` builds the checkout as localixd's release does (static aarch64 musl, with zig and
+cargo-zigbuild), puts it into every server of the phone adb reaches (a debug build of the app, over
+USB or Wireless debugging) and ends their serves; Start on the server runs the new one. A build
+older than the app's pin is replaced by the servers' update unless "Update servers automatically"
+is off.
+
 To publish a release (the owner wires this into CI; nothing publishes yet):
 
 1. Build and sign the APK with the release's signing key, and upload it to a new address, e.g.

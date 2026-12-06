@@ -16,12 +16,14 @@ const at = (over: Partial<Facts>) =>
     signed: 'unauthenticated',
     failed: null,
     asking: null,
+    ran: false,
     run: undefined,
     ...over,
   })
 
 /** A sign-in program run on this phone, as it stands. */
-const run = (lines: string[], ended: boolean | null) => at({ started: true, run: { lines, ended } })
+const run = (lines: string[], ended: boolean | null) =>
+  at({ started: true, ran: true, run: { lines, ended } })
 
 const LINK = { kind: 'link', id: 'e-1', message: 'Sign in', url: 'https://x.test' } as Ask
 
@@ -52,5 +54,12 @@ test('a sign-in through localixd that failed says why', () => {
   expect(at({ started: true, failed: 'The sign-in was declined' })).toEqual({
     at: 'failed',
     why: 'The sign-in was declined',
+  })
+})
+
+test('a sign-in program just taken waits for its run, not for what failed before', () => {
+  // The failure of an earlier try through localixd is not this program's.
+  expect(at({ started: true, ran: true, failed: 'Authentication required' })).toEqual({
+    at: 'waiting',
   })
 })
