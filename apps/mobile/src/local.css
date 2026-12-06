@@ -22,12 +22,12 @@
   margin-top: 2px;
 }
 
+/* What a step says (a file it downloads, why it stopped) is read whole on a narrow screen: a long
+   name breaks where it must, never cut by an ellipsis. */
 .phone-step-said {
-  overflow: hidden;
   color: var(--lx-fg-soft);
   font-size: 13px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .phone-step[data-state='failed'] .phone-step-said {
@@ -280,12 +280,11 @@
   min-width: 0;
 }
 
+/* As a step's own line: read whole, a long file name broken where it must. */
 .phone-status-said {
-  overflow: hidden;
   color: var(--lx-fg-faint);
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .phone-status-chevron {

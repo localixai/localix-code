@@ -54,7 +54,7 @@ function StepLine({ step }: { readonly step: Step }) {
     <li className="phone-step" data-state={step.state}>
       <Mark className={`size-[18px] shrink-0 stroke-[1.75] ${MARK_LOOK[step.state]}`} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px]">{step.label}</span>
+        <span className="text-[15px] [overflow-wrap:anywhere]">{step.label}</span>
         {said === null ? null : <span className="phone-step-said">{said}</span>}
       </span>
     </li>
@@ -82,7 +82,7 @@ export function InstallSteps({ job, failed }: { readonly job: Job; readonly fail
         <span className="phone-status-line">
           <Mark className={`size-[18px] shrink-0 stroke-[1.75] ${MARK_LOOK[line.state]}`} />
           <span className="flex min-w-0 flex-1 flex-col text-left">
-            <span className="truncate text-[15px]">{line.title}</span>
+            <span className="text-[15px] [overflow-wrap:anywhere]">{line.title}</span>
             {line.said === null ? null : <span className="phone-status-said">{line.said}</span>}
           </span>
           <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">

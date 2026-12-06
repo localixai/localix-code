@@ -234,7 +234,7 @@ function contentClass(left: boolean, glass: boolean): string {
     glass ? 'phone-glass' : 'bg-background',
     'pb-[env(safe-area-inset-bottom,0px)]',
     left && glass
-      ? 'data-[vaul-drawer-direction=left]:w-full data-[vaul-drawer-direction=left]:sm:max-w-none'
+      ? 'pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] data-[vaul-drawer-direction=left]:w-full data-[vaul-drawer-direction=left]:sm:max-w-none'
       : null,
     left && !glass
       ? 'pt-[env(safe-area-inset-top,0px)] pl-[env(safe-area-inset-left,0px)] data-[vaul-drawer-direction=left]:w-[min(85vw,360px)] data-[vaul-drawer-direction=left]:sm:max-w-none'

@@ -47,9 +47,11 @@ function Row(props: {
         {props.icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px]">{props.label}</span>
+        <span className="text-[15px] [overflow-wrap:anywhere]">{props.label}</span>
         {props.detail ? (
-          <span className="truncate text-xs text-muted-foreground">{props.detail}</span>
+          <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
+            {props.detail}
+          </span>
         ) : null}
       </span>
       {props.end}
@@ -125,7 +127,7 @@ function Walk(props: {
   const listed = useSubfolders(props.request, at)
   return (
     <div className="phone-arrive relative flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-1 px-2">
+      <div className="relative z-10 flex shrink-0 items-center gap-1 px-2">
         <button
           type="button"
           aria-label="Back to projects"

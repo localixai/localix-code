@@ -14,7 +14,9 @@
   --lx-text-xl: 18px;
   --lx-editor-text: 14px;
   --lx-control-sm: 32px;
-  --lx-control-md: 36px;
+  /* A control a finger taps is 44px tall at least (WCAG 2.5.5); the small size is for marks
+     inside a row that is itself the target. */
+  --lx-control-md: 44px;
   --lx-control-lg: 44px;
   /* The field one step above the black ground, so its edge still reads. */
   --lx-field-bg: #0c0c0b;
@@ -32,13 +34,23 @@
 :root,
 :root[data-place] {
   --lx-bg: #000;
+  /* The dark theme's error is a light red: words on it are dark to keep their contrast. */
+  --lx-on-error: #000;
 }
 
 /* The page fills the WebView and never scrolls as a whole. The app's window pads the WebView by
    the status and navigation bars, the camera's cutout and the on-screen keyboard (MainActivity),
-   so the page keeps no safe-area padding and no keyboard handling of its own. */
+   which leaves every `env(safe-area-inset-*)` at zero there; where a host draws the page under
+   its bars instead (`viewport-fit=cover` in a browser, a WebView that passes the insets on), the
+   page keeps itself out from under them. */
 html {
   overscroll-behavior: none;
+}
+
+#root {
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
 .phone-setup {
@@ -50,6 +62,12 @@ html {
   margin: 0 auto;
   padding: var(--lx-space-8) var(--lx-space-5);
   overflow-y: auto;
+}
+
+/* The column scrolls when it is taller than the screen: its parts keep their own height and never
+   shrink to fit it (a squeezed Connect button cannot be tapped). */
+.phone-setup > * {
+  flex-shrink: 0;
 }
 
 .phone-mark {
@@ -372,6 +390,7 @@ html {
 }
 
 .phone-tab {
+  min-width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
@@ -388,6 +407,7 @@ html {
 
 .phone-tab-line {
   position: absolute;
+  pointer-events: none;
   bottom: 0;
   left: 0;
   height: 2px;
@@ -509,15 +529,16 @@ html {
   display: grid;
   place-items: center;
   width: 44px;
-  height: 40px;
+  height: 44px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 22px;
   background: transparent;
   color: inherit;
   transition: background-color var(--lx-duration-item) var(--lx-ease-soft);
 }
 
 .phone-capsule-icon {
+  flex-shrink: 0;
   width: 48px;
   height: 48px;
   padding: 0;
@@ -537,6 +558,7 @@ html {
 
 .phone-search > input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   border: 0;
   outline: none;
@@ -703,7 +725,7 @@ html {
 }
 
 .phone-segmented > button {
-  height: 38px;
+  height: 44px;
   padding: 0 8px;
   border: 0;
   border-radius: 9px;
@@ -809,6 +831,7 @@ html {
 
 .phone-walk-crumbs > button {
   flex: none;
+  min-width: 44px;
   height: 44px;
   padding: 0 4px;
   border: 0;
@@ -1099,6 +1122,10 @@ html:not([data-keys]) :focus-visible {
   --lx-bg: #fff;
   --lx-fg: #1d1d1f;
   --lx-fg-soft: color-mix(in srgb, #1d1d1f 72%, transparent);
+  /* Hints and quiet lines keep WCAG AA's 4.5:1 on white: the faint of the dark theme, a mix of a
+     mix, falls to 3.5:1 on a light ground. */
+  --lx-fg-faint: color-mix(in srgb, #1d1d1f 64%, transparent);
+  --lx-on-error: #fff;
   --lx-field-bg: #fff;
   --lx-on-ink: #fff;
   --lx-shadow-color: rgb(0 0 0 / 0.14);
@@ -1251,6 +1278,16 @@ body,
   flex-direction: column;
   gap: var(--lx-space-4);
   animation: setup-on 260ms var(--lx-ease-soft) both;
+}
+
+/* A step's actions stay in sight on a short screen (landscape, large text): the step scrolls
+   under them, and the main action is never cut by the screen's edge. */
+.setup-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-top: var(--lx-space-3);
+  background: var(--lx-bg);
 }
 
 .setup-step[data-way='back'] {
@@ -1448,4 +1485,37 @@ body,
   .phone-settling[data-measured] {
     transition: none;
   }
+}
+
+/* A dialog's answers take a finger's whole tap, 44px, as every control on the phone does. */
+.lx-dialog-acts > .lx-button {
+  min-height: 44px;
+}
+
+/* "Remove this server" sits right under Save: it takes its own 44px row, so its tap area never
+   reaches over Save's. */
+.phone-remove {
+  min-height: var(--lx-control-md);
+}
+
+/* A link standing alone answers a finger's 44px around its words, without growing the line it
+   sits on. */
+.lx-link-button {
+  position: relative;
+}
+
+.lx-link-button::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+/* "Add by command" is a row a finger taps: a control's full height, its gap above kept. */
+.lx-agents-more {
+  min-height: var(--lx-control-md);
+  margin: var(--lx-space-3) 0 0;
 }

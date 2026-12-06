@@ -35,7 +35,7 @@ function RowBody(props: {
     <>
       <Icon className="size-[22px] shrink-0 stroke-[1.5] text-muted-foreground" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[16px]">{label}</span>
+        <span className="text-[16px] [overflow-wrap:anywhere]">{label}</span>
         {detail ? (
           <span className="text-[13px] [overflow-wrap:anywhere] text-muted-foreground">
             {detail}
