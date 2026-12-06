@@ -114,7 +114,7 @@ impl Host {
             // Each caller is told the harnesses as its device may see them (S1).
             let answer = changed.clone().and_then(|changed| {
                 world.serialized(&HarnessesRefreshResult {
-                    harnesses: details(world, from.conn),
+                    harnesses: details(world),
                     changed,
                     meta: None,
                 })

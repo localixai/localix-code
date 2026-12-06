@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
+localixd-vt = { path = "../vt" }
 serde.workspace = true
 serde_json.workspace = true
 
@@ -35,6 +36,10 @@ harness = false
 
 [[bench]]
 name = "machine"
+harness = false
+
+[[bench]]
+name = "terminals"
 harness = false
 
 [lints]

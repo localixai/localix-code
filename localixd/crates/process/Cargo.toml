@@ -20,7 +20,7 @@ thiserror.workspace = true
 # was started ignoring, so its children get the default action back: `signals.rs`), `net`
 # (`AsyncFd`: a terminal's end read and written as the runtime says it is ready, no thread of its
 # own, `pty.rs`), `sync` (a terminal's control, a bounded channel its owner sends on).
-tokio = { workspace = true, features = ["process", "io-util", "time", "macros", "signal", "net", "sync"] }
+tokio = { workspace = true, features = ["process", "io-util", "time", "macros", "signal", "net", "sync", "rt"] }
 
 [dev-dependencies]
 proptest.workspace = true

@@ -301,6 +301,7 @@ impl Core {
             Due::Index(due) => self.index.due(&mut self.world, due),
             Due::Access(due) => self.access.due(&mut self.world, due),
             Due::Usage(due) => self.usage.due(&mut self.world, due),
+            Due::Terminals(due) => self.terminals.due(&mut self.world, due),
         }
     }
 

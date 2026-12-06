@@ -102,8 +102,8 @@ The first request is `initialize`. A v2 client asks for 2 and names the extensio
 capabilities:
 
 ```jsonl acp-v2
-{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"deny","daemon.update":"allow","devices.manage":"allow"}}}}}}
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":6}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":6},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":6,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"deny","daemon.update":"allow","devices.manage":"allow"}}}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -129,7 +129,7 @@ extension under `clientCapabilities._meta`:
     "clientCapabilities": {
       "fs": { "readTextFile": false, "writeTextFile": false },
       "terminal": false,
-      "_meta": { "ai.localix/protocol": 5 }
+      "_meta": { "ai.localix/protocol": 6 }
     }
   }
 }
@@ -161,7 +161,7 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 6 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
 `harnesses/preparing`, `usage/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
@@ -182,7 +182,7 @@ it as it came. What a client sends stays strict: a value the daemon does not kno
 params is refused with `-32602`, and the reason names the field.
 
 ```json localix ai.localix/protocol
-5
+6
 ```
 
 `ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
@@ -193,7 +193,7 @@ client hides what the grant denies.
 ```json localix ai.localix/daemon
 {
   "version": "0.1.0",
-  "protocol": 5,
+  "protocol": 6,
   "harnesses": [
     { "id": "claude-acp", "name": "Claude Code", "source": "installed", "state": "ready" }
   ],
@@ -663,16 +663,13 @@ those. `authMethods`, once the daemon has started the harness, are the ways it
 signs in, as its own `initialize` said: each an `id` for `auth/login`, a `name`, and a `kind`
 (`agent`: the harness signs the person in itself when asked, perhaps asking the client a link or a
 form on the way, [Forms and links](#forms-and-links); `terminal`: the person runs its command in a
-terminal; `other`). A `terminal` method is never passed to `auth/login`: its `terminal` says what
-to run in an interactive terminal on the daemon's machine, in the shape of ACP's own program to run
-(`command`, `args`, `env`): the harness's program as the daemon starts it, then the rest of its
-argv and the method's `args`, with `env` the variables its definition sets (`env`, `bind`) and the
-method's own (a later one of a name wins). A zero exit status is a sign-in made; then
-`auth/status` says so. The daemon's own environment is not repeated (a `passEnv` variable is the
-machine's), and `terminal` is told only to a device that may sign the harness in
-(`agents.login`): it names the person's folders. Only a client on the daemon's machine can run it;
-a client over the link (a phone) cannot, and signs in with an `agent` method, or asks the person
-to run the command there.
+terminal; `other`). A `terminal` method is never passed to `auth/login`: a client runs it by
+opening a terminal the daemon keeps, `_ai.localix/terminals/open` with source
+`{"kind":"signIn","harnessId":…,"methodId":…}` ([terminals.md](terminals.md)), which needs
+`agents.login`. The daemon starts the harness's own program with the method's arguments and
+variables; the client sees its screen and types into it, from this machine or over the link, and
+never learns its argv or environment. A zero exit status is a sign-in made; then `auth/status`
+says so.
 `preparing`, when the daemon is making harnesses ready, is where that stands, as
 `harnesses/preparing` (below) last told it.
 
@@ -764,12 +761,18 @@ nothing of what crosses.
 {"jsonrpc":"2.0","id":17,"result":{}}
 ```
 
-A harness that signs in in a terminal lists the method with what to run (its detail's
-`authMethods`, [`_ai.localix/harnesses/list`](#ai-localix-harnesses-list)); the client runs it in a
-terminal on the daemon's machine, then asks `auth/status`:
+A harness that signs in in a terminal lists the method as `terminal` (its detail's
+`authMethods`, [`_ai.localix/harnesses/list`](#ai-localix-harnesses-list)); the client opens it as
+a terminal, shows the person its screen, and asks `auth/status` once its program has ended with
+status 0:
 
 ```json localix HarnessAuthMethod
-{"id":"subscription","name":"Subscription","kind":"terminal","terminal":{"command":"/home/ana/.localixd/agents/example-agent/bin/example-agent-acp","args":["--cli","auth","login"],"env":[{"name":"EXAMPLE_HOME","value":"/home/ana/.example"}]}}
+{"id":"subscription","name":"Subscription","kind":"terminal"}
+```
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":18,"method":"_ai.localix/terminals/open","params":{"source":{"kind":"signIn","harnessId":"example-agent","methodId":"subscription"},"cwd":"/home/ana","cols":100,"rows":30}}
+{"jsonrpc":"2.0","id":18,"result":{"terminalId":"5f1c2a9e0b7d4c31-2"}}
 ```
 
 A harness with no browser of its own asks the client a link and a code during `auth/login`
@@ -1045,10 +1048,12 @@ last device of the `owner` profile. Needs `devices.manage`.
 
 ### `_ai.localix/terminals/*`
 
-`open`, `list`, `attach`, `detach`, `input`, `resize` and `close`: programs the daemon runs in a
-pseudo-terminal of their own, which any device that may reach one attaches to; their output comes
-as `_ai.localix/terminals/output` and their end as `_ai.localix/terminals/exited`, to the
-connections attached. `open` needs its source's capability (`sessions.start`, `agents.login` or
+`open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll` and `close`: programs the daemon
+runs in a pseudo-terminal of their own, which any device that may reach one attaches to. The daemon
+keeps each one's screen: what it shows comes as `_ai.localix/terminals/frame` (the whole screen,
+then the rows that change) and its end as `_ai.localix/terminals/exited`, to the connections
+attached; `input` takes key events, text and pastes, which the daemon encodes as the program
+asked. `open` needs its source's capability (`sessions.start`, `agents.login` or
 `terminals.shell`); a call on an open terminal is decided against that same need, for every
 device but the one that opened it; `list` and `detach` are free. All of it is in
 [terminals.md](terminals.md).

@@ -1,44 +1,48 @@
 //! One open terminal as the core keeps it: what it runs and where, its size, the need a device
-//! other than its opener must meet to reach it (S1), the connections attached, its kept output
-//! (`ring.rs`) and where its program stands. What it wrote reaches every attached connection that
-//! hears the extension, in order, each chunk with the `seq` of its first byte; a connection
-//! attaching reads the kept bytes from its cursor first. A connection going away only detaches
-//! (as a client leaving a session never cancels its turn, D6).
+//! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
+//! program writes; its one drawer; what was last drawn, `screen.rs`), the connections that view
+//! it, and where its program stands. A connection going away only stops viewing (as a client
+//! leaving a session never cancels its turn, D6).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use localixd_contracts::access::Decision;
 use localixd_contracts::ext::terminals::{
-    Cells, TerminalEnd, TerminalEntry, TerminalExited, TerminalOutput, TerminalSource,
+    Cells, TerminalEnd, TerminalEntry, TerminalExited, TerminalSource,
 };
 use localixd_contracts::ids::{DeviceId, TerminalId};
-use localixd_contracts::wire::{Base64, Count, SafeInt};
+use localixd_contracts::time::Now;
+use localixd_contracts::wire::SafeInt;
+use localixd_vt::{Engine, Frame, Ghostty};
 
-use super::ring::{Ring, Since};
+use super::screen::{Screen, Told};
 use crate::access::{Need, decision_for};
 use crate::input::Ended;
 use crate::{ConnId, World};
 
-/// `_ai.localix/terminals/output`.
-const OUTPUT: &str = "_ai.localix/terminals/output";
 /// `_ai.localix/terminals/exited`.
 const EXITED: &str = "_ai.localix/terminals/exited";
-/// The most bytes one output notification carries.
-pub(super) const OUTPUT_CHUNK: usize = 64 * 1024;
 
 /// Where a terminal's program stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Life {
     /// It runs.
     Running,
-    /// It ended; the terminal stays until it is closed, so its last output can be read.
+    /// It ended; the terminal stays until it is closed, so its last screen can be seen.
     Ended(Ended),
     /// It was closed while it ran: its end is awaited, then the terminal is forgotten.
     Closing,
 }
 
+/// A connection viewing a terminal: whether it is to be sent the whole screen next (it just
+/// started viewing, or missed a frame), and what it was last told.
+#[derive(Debug, Default)]
+pub(super) struct Viewer {
+    pub(super) full: bool,
+    pub(super) told: Told,
+}
+
 /// One open terminal.
-#[derive(Debug, Clone)]
 pub(super) struct Terminal {
     pub(super) id: TerminalId,
     pub(super) source: TerminalSource,
@@ -48,9 +52,27 @@ pub(super) struct Terminal {
     /// What a device other than the opener needs to reach it.
     pub(super) need: Need,
     pub(super) opener: DeviceId,
-    pub(super) attached: BTreeSet<ConnId>,
-    pub(super) ring: Ring,
+    pub(super) screen: Ghostty,
+    /// The screen's one drawer: the engine keeps one set of changed rows.
+    pub(super) view: <Ghostty as Engine>::View,
+    /// What it draws into, kept so its rows' memory is reused.
+    pub(super) frame: Frame,
+    /// What was last drawn, which every viewer is sent from.
+    pub(super) drawn: Screen,
+    pub(super) viewers: BTreeMap<ConnId, Viewer>,
+    /// The screen changed since its viewers were last sent a frame.
+    pub(super) changed: bool,
     pub(super) life: Life,
+}
+
+impl std::fmt::Debug for Terminal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Terminal")
+            .field("id", &self.id)
+            .field("viewers", &self.viewers.len())
+            .field("life", &self.life)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Terminal {
@@ -61,6 +83,17 @@ impl Terminal {
             let grant = peer.grant();
             grant.device == self.opener || decision_for(grant, &self.need, false) == Decision::Allow
         })
+    }
+
+    /// `conn` views it from now on, and is sent the whole screen at once. A connection already
+    /// viewing is sent the whole screen again.
+    pub(super) fn view(&mut self, world: &mut World, conn: ConnId) {
+        let viewer = Viewer {
+            full: true,
+            told: Told::default(),
+        };
+        self.viewers.insert(conn, viewer);
+        self.send_frames(world);
     }
 
     /// How its program ended, as the wire says it; none while it runs.
@@ -75,103 +108,44 @@ impl Terminal {
     }
 
     /// It as `_ai.localix/terminals/list` gives it.
-    pub(super) fn entry(&self) -> Option<TerminalEntry> {
-        Some(TerminalEntry {
+    pub(super) fn entry(&self) -> TerminalEntry {
+        TerminalEntry {
             terminal_id: self.id.clone(),
             source: self.source.clone().into(),
             cwd: self.cwd.clone(),
             cols: self.cols,
             rows: self.rows,
-            cursor: Count::new(self.ring.end()).ok()?,
             exited: self.end(),
-        })
-    }
-
-    /// The connections attached whose device may still reach it: a grant narrowed since they
-    /// attached stops what they hear at once.
-    fn hearers(&self, world: &World) -> Vec<ConnId> {
-        (self.attached.iter().copied())
-            .filter(|conn| self.reachable(world, *conn))
-            .collect()
-    }
-
-    /// Keeps what it wrote and sends it to every connection attached.
-    pub(super) fn wrote(&mut self, world: &mut World, bytes: &[u8]) {
-        let seq = self.ring.push(bytes);
-        let hearers = self.hearers(world);
-        if hearers.is_empty() {
-            return;
-        }
-        for (at, chunk) in chunks(seq, bytes, &[]) {
-            if let Some(params) = output(world, &self.id, at, &chunk) {
-                for conn in &hearers {
-                    world.notify(*conn, OUTPUT, params.clone());
-                }
-            }
         }
     }
 
-    /// Sends `conn` the kept bytes `since` names, then its program's end when it has ended.
-    pub(super) fn replay(&self, world: &mut World, conn: ConnId, since: Since<'_>) {
-        for (at, chunk) in chunks(since.from, since.head, since.tail) {
-            if let Some(params) = output(world, &self.id, at, &chunk) {
-                world.notify(conn, OUTPUT, params);
-            }
-        }
-        if let Some(params) = self.exited(world) {
-            world.notify(conn, EXITED, params);
-        }
-    }
-
-    /// Its program ended: every connection attached is told.
+    /// Its program ended: every viewer is sent the last frame (one it held back included), then
+    /// told.
     pub(super) fn ended(&mut self, world: &mut World, ended: Ended) {
         self.life = Life::Ended(ended);
-        if let Some(params) = self.exited(world) {
-            for conn in &self.hearers(world) {
-                world.notify(*conn, EXITED, params.clone());
-            }
+        Engine::let_go_if_due(&mut self.screen, Now::from_millis(u64::MAX));
+        self.send_frames(world);
+        let viewers: Vec<ConnId> = self.viewers.keys().copied().collect();
+        for conn in viewers {
+            self.tell_exited(world, conn);
         }
     }
 
-    /// `_ai.localix/terminals/exited`'s params, once its program ended.
-    fn exited(&self, world: &mut World) -> Option<serde_json::Value> {
-        let end = self.end()?;
+    /// Tells `conn` how its program ended, once it has and while `conn` may reach it.
+    pub(super) fn tell_exited(&self, world: &mut World, conn: ConnId) {
+        let Some(end) = self.end() else {
+            return;
+        };
+        if !self.reachable(world, conn) {
+            return;
+        }
         let exited = TerminalExited {
             terminal_id: self.id.clone(),
             code: end.code,
             signal: end.signal,
         };
-        world.serialized(&exited).ok()
-    }
-}
-
-/// `_ai.localix/terminals/output`'s params for `bytes` starting at `seq`.
-fn output(world: &mut World, id: &TerminalId, seq: u64, bytes: &[u8]) -> Option<serde_json::Value> {
-    let output = TerminalOutput {
-        terminal_id: id.clone(),
-        seq: Count::new(seq).ok()?,
-        data: Base64::new(bytes.to_vec()),
-    };
-    world.serialized(&output).ok()
-}
-
-/// The bytes of `head` then `tail`, in chunks of at most [`OUTPUT_CHUNK`], each with the `seq` of
-/// its first byte, counted from `seq`.
-fn chunks(seq: u64, head: &[u8], tail: &[u8]) -> Vec<(u64, Vec<u8>)> {
-    let mut out = Vec::new();
-    let mut at = seq;
-    let mut chunk = Vec::with_capacity(head.len().saturating_add(tail.len()).min(OUTPUT_CHUNK));
-    for byte in head.iter().chain(tail) {
-        chunk.push(*byte);
-        if chunk.len() == OUTPUT_CHUNK {
-            let full = std::mem::take(&mut chunk);
-            let next = at.saturating_add(u64::try_from(full.len()).unwrap_or(u64::MAX));
-            out.push((at, full));
-            at = next;
+        if let Ok(params) = world.serialized(&exited) {
+            world.notify(conn, EXITED, params);
         }
     }
-    if !chunk.is_empty() {
-        out.push((at, chunk));
-    }
-    out
 }

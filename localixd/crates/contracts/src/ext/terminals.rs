@@ -1,14 +1,16 @@
 //! Terminals the daemon keeps open (`_ai.localix/terminals/*`): a program in a pseudo-terminal of
-//! its own on this machine, which clients open, attach to from any device, type into, resize and
-//! close. The daemon does not know what runs in one; what to run is the [`TerminalSource`]: a
-//! harness's own interactive command, a harness's terminal sign-in, or the person's shell; a
-//! closed kind (P3) in what a client sends, open in what it reads (`OpenKind`, D3). Output is bytes, numbered by their place in the terminal's whole output (a
-//! byte's `seq`), kept in a bounded buffer a client attaching later reads from its cursor (S6).
+//! its own on this machine, which clients open, attach to from any device, type into, scroll,
+//! resize and close. The daemon does not know what runs in one; what to run is the
+//! [`TerminalSource`]: a harness's own interactive command, a harness's terminal sign-in, or the
+//! person's shell; a closed kind (P3) in what a client sends, open in what it reads (`OpenKind`,
+//! D3). The daemon keeps each terminal's screen and history, so every client sees the same one:
+//! it sends frames of cells (`terminal_frame`), and takes key events, text and pastes
+//! (`terminal_input`), which it encodes as the program asked.
 
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{HarnessId, TerminalId};
-use crate::wire::{Base64, Count, Meta, OpenKind, SafeInt, Tagged, Whole, present};
+use crate::wire::{Meta, OpenKind, SafeInt, Signed, Tagged, Whole, present};
 
 /// A terminal's width or height, in cells.
 pub type Cells = Whole<1, 1000>;
@@ -26,7 +28,8 @@ pub enum TerminalSource {
         /// The harness.
         harness_id: HarnessId,
     },
-    /// The program of one of the harness's terminal sign-in methods (`authMethods`).
+    /// The program of one of the harness's terminal sign-in methods (`authMethods`): how a client
+    /// runs a `terminal` method. A zero exit status is a sign-in made.
     SignIn {
         /// The harness.
         harness_id: HarnessId,
@@ -130,10 +133,8 @@ pub struct TerminalEntry {
     pub cols: Cells,
     /// Its height.
     pub rows: Cells,
-    /// The `seq` its next output byte will have: how much it has written.
-    pub cursor: Count,
     /// How its program ended; absent while it runs. An ended terminal stays until it is closed,
-    /// so its last output can still be read.
+    /// so its last screen can still be seen.
     #[serde(
         default,
         deserialize_with = "present",
@@ -154,63 +155,13 @@ pub struct TerminalsListResult {
     pub meta: Option<Meta>,
 }
 
-/// Params that name one terminal (`detach`, `close`).
+/// Params that name one terminal (`attach`, `detach`, `close`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct TerminalRef {
     /// The terminal.
     #[serde(rename = "terminalId")]
     pub terminal_id: TerminalId,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/terminals/attach`'s params.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct TerminalsAttachParams {
-    /// The terminal.
-    #[serde(rename = "terminalId")]
-    pub terminal_id: TerminalId,
-    /// The `seq` of the first byte the client has not seen; absent: everything kept.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub cursor: Option<Count>,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/terminals/attach`'s result.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct TerminalsAttachResult {
-    /// The `seq` the output sent to this connection starts at: the kept bytes from there follow
-    /// as `_ai.localix/terminals/output`, then the live output.
-    pub cursor: Count,
-    /// Whether bytes from the cursor asked for (or from the first, when none) are no longer kept.
-    pub truncated: bool,
-    /// ACP's extension space.
-    #[serde(rename = "_meta", default, deserialize_with = "present")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meta: Option<Meta>,
-}
-
-/// `_ai.localix/terminals/input`'s params.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct TerminalsInputParams {
-    /// The terminal.
-    #[serde(rename = "terminalId")]
-    pub terminal_id: TerminalId,
-    /// The bytes typed, base64.
-    pub data: Base64,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -234,17 +185,22 @@ pub struct TerminalsResizeParams {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/terminals/output`: bytes a terminal wrote, to each connection attached.
+/// How far one `_ai.localix/terminals/scroll` moves: rows, negative toward older history.
+pub type ScrollRows = Signed<-1_000_000, 1_000_000>;
+
+/// `_ai.localix/terminals/scroll`'s params.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
-pub struct TerminalOutput {
+pub struct TerminalsScrollParams {
     /// The terminal.
     #[serde(rename = "terminalId")]
     pub terminal_id: TerminalId,
-    /// The `seq` of the first byte.
-    pub seq: Count,
-    /// The bytes, base64.
-    pub data: Base64,
+    /// The rows to move the view by; negative is toward older history.
+    pub by: ScrollRows,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
 }
 
 /// `_ai.localix/terminals/exited`: a terminal's program ended, to each connection attached.
@@ -277,10 +233,7 @@ crate::wire::objects!(
     TerminalEntry,
     TerminalsListResult,
     TerminalRef,
-    TerminalsAttachParams,
-    TerminalsAttachResult,
-    TerminalsInputParams,
     TerminalsResizeParams,
-    TerminalOutput,
+    TerminalsScrollParams,
     TerminalExited,
 );

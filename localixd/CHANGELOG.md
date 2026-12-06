@@ -9,13 +9,15 @@ Every change a person who runs localixd would notice. The format is
 ### Added
 
 - Terminals (`_ai.localix/terminals/open`, `list`, `attach`, `detach`, `input`, `resize`,
-  `close`; notifications `output` and `exited`): a program the daemon runs in a pseudo-terminal of
-  its own, which a client opens and any device that may reach it attaches to, types into, resizes
-  and closes. It keeps running when every client leaves; the last 256 KiB of its output are kept,
-  numbered by byte, so a client attaching later reads from its cursor. Three sources: a harness's
+  `scroll`, `close`; notifications `frame` and `exited`): a program the daemon runs in a
+  pseudo-terminal of its own, which a client opens and any device that may reach it attaches to,
+  types into, scrolls, resizes and closes. It keeps running when every client leaves; the daemon
+  keeps its screen and history, so a client attaching later is sent the screen as it is. Three sources: a harness's
   own interactive command (a new `terminal` key of its definition, and an ACP adapter's agent
   command from the registry list; `harnesses/list` says `"terminal": true`), the program of a
-  terminal sign-in method (`agents.login`), and the person's shell. At most 16 at once.
+  terminal sign-in method (`agents.login`), and the person's shell. At most 16 at once. A
+  terminal's program gets `Ctrl-C` and `Ctrl-\` even when the daemon was started with them ignored
+  (by `nohup` or a service manager).
 - The capability `terminals.shell`, which a shell terminal needs. No profile allows it, the
   owner's neither: `access.toml` allows it by name. Grants now name it (`"terminals.shell":
   "deny"` in every built-in profile), and `localixd devices show` lists it.
@@ -34,6 +36,17 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- Terminals show a screen the daemon keeps (protocol 5, as below). A client is sent
+  `_ai.localix/terminals/frame` instead of `terminals/output`: rows of styled text (spans, a
+  table of styles, colours as `#rrggbb`), the cursor, where the rows are in the history and
+  whether a full-screen program's screen is up; the whole screen after `open` or `attach`, then
+  only the rows that changed. `terminals/input` takes `events` (`text`, `paste`, and `key` by its
+  W3C `code` with its `text` and `mods`), which the daemon encodes as the program asked, instead of
+  base64 bytes. `attach` takes no `cursor` and answers `{}`; a listed terminal has no `cursor`.
+  The new `terminals/scroll` moves the rows shown through the kept history. A `terminal` sign-in
+  method no longer carries the program's `command`, `args` and `env`: a client runs it by opening
+  `terminals/open` with source `signIn`, from this machine or over the link. In the SDK and in
+  Rust, `TerminalSignIn`, `TerminalVariable` and `TerminalsOutputNotification` are gone.
 - The extension's protocol is 5. Every string enum and tagged union a client receives is open,
   in ACP's own form: a harness state, a capability, a decision, a file, match or git state, a
   usage state, a refusal's reason, a sessions change's op, a gap's reason, a turn's state, a

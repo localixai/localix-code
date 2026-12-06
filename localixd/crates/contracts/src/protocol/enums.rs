@@ -51,7 +51,7 @@ pub const ENUMS_V2: &[(&str, EnumDecision)] = &[
     ("SessionStatus", UNSTABLE),
     (
         "AuthMethod",
-        move_on("agent methods through auth/login; terminal ones for local clients"),
+        move_on("agent methods through auth/login; terminal ones as `terminals/open`"),
     ),
     ("AvailableCommand", PASSED_ON),
     ("AvailableCommandInput", PASSED_ON),

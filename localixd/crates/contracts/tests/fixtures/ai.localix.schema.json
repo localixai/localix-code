@@ -177,7 +177,7 @@
       "_ai.localix/terminals/open": {
         "request": "#/$defs/TerminalsOpenParams",
         "result": "#/$defs/TerminalsOpenResult",
-        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. The opener is attached at cursor 0. At most 16 terminals are open at once."
+        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
       },
       "_ai.localix/terminals/list": {
         "request": "#/$defs/TerminalsListParams",
@@ -187,22 +187,27 @@
       "_ai.localix/terminals/attach": {
         "request": "#/$defs/TerminalsAttachParams",
         "result": "#/$defs/TerminalsAttachResult",
-        "description": "Sends this connection the terminal's kept output (its last 256 KiB) from cursor (absent: the first byte kept) as _ai.localix/terminals/output after the answer, then its live output until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its output. truncated says bytes asked for are no longer kept. A connection going away only detaches: the terminal runs on."
+        "description": "Attaches this connection: the daemon answers, then sends it a full _ai.localix/terminals/frame of the screen it keeps for the terminal, then a frame of the rows that changed as the screen changes, until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its last frame. Attaching again sends a full frame again. A connection going away only detaches: the terminal runs on."
       },
       "_ai.localix/terminals/detach": {
         "request": "#/$defs/TerminalsDetachParams",
         "result": "#/$defs/TerminalsDetachResult",
-        "description": "Stops the terminal's output reaching this connection; the terminal runs on."
+        "description": "Stops the terminal's frames reaching this connection; the terminal runs on."
       },
       "_ai.localix/terminals/input": {
         "request": "#/$defs/TerminalsInputParams",
         "result": "#/$defs/TerminalsInputResult",
-        "description": "Types bytes into the terminal, at most 64 KiB a call, in the order calls arrive. A terminal whose program ended refuses input (-32602)."
+        "description": "Types into the terminal: key events, text and pastes, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol), in the order of the events and of the calls. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602)."
       },
       "_ai.localix/terminals/resize": {
         "request": "#/$defs/TerminalsResizeParams",
         "result": "#/$defs/TerminalsResizeResult",
         "description": "Gives the terminal a new size in cells; its program is told (SIGWINCH)."
+      },
+      "_ai.localix/terminals/scroll": {
+        "request": "#/$defs/TerminalsScrollParams",
+        "result": "#/$defs/TerminalsScrollResult",
+        "description": "Moves the rows the terminal shows through its kept history by `by` rows (negative: toward older rows), stopping at either end; the frames that follow show those rows and where they are (scroll)."
       },
       "_ai.localix/terminals/close": {
         "request": "#/$defs/TerminalsCloseParams",
@@ -254,11 +259,11 @@
       },
       "_ai.localix/terminals/exited": {
         "notification": "#/$defs/TerminalsExitedNotification",
-        "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after the program's last output. The terminal stays until closed."
+        "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen."
       },
-      "_ai.localix/terminals/output": {
-        "notification": "#/$defs/TerminalsOutputNotification",
-        "description": "Bytes a terminal wrote, base64, to each connection attached; seq is the place of the first byte in everything the terminal wrote, so a client resumes from the seq after the last byte it has (_ai.localix/terminals/attach's cursor)."
+      "_ai.localix/terminals/frame": {
+        "notification": "#/$defs/TerminalsFrameNotification",
+        "description": "What a terminal shows, to each connection attached: its size, rows of styled text, the cursor, where the rows shown are in its history and its colours. The daemon keeps the screen, so every client sees the same one. full says lines holds every row of the screen (the first frame after open or attach); otherwise lines holds only the rows that changed since this connection's previous frame, drawn over what the client has. A span names its look by its place in this frame's styles."
       },
       "_ai.localix/usage/changed": {
         "notification": "#/$defs/UsageChangedNotification",
@@ -2769,7 +2774,7 @@
       "required": ["id"]
     },
     "HarnessAuthMethod": {
-      "description": "One way a harness signs in, as its initialize advertised it: a client signs it in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"].",
+      "description": "One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta[\"ai.localix/harness\"]; a terminal method is run by opening _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" } (agents.login), and a zero exit status is a sign-in made.",
       "type": "object",
       "properties": {
         "id": {
@@ -2790,7 +2795,8 @@
             },
             {
               "type": "string",
-              "const": "terminal"
+              "const": "terminal",
+              "description": "The person signs in in a terminal running the harness's program: a client opens _ai.localix/terminals/open with source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }, methodId this method's id."
             },
             {
               "type": "string",
@@ -2802,47 +2808,9 @@
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
             }
           ]
-        },
-        "terminal": {
-          "$ref": "#/$defs/TerminalSignIn"
         }
       },
       "required": ["id", "name", "kind"]
-    },
-    "TerminalSignIn": {
-      "description": "What to run for a terminal sign-in on the daemon's machine, in the shape of ACP's McpServerStdio: the harness's program as the daemon starts it (command, then the rest of its argv and the method's args), with env the variables the harness's definition sets and the method's own. Given only for a terminal method, and only to a device that may sign the harness in (agents.login). A zero exit status is a sign-in made.",
-      "type": "object",
-      "properties": {
-        "command": {
-          "type": "string"
-        },
-        "args": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "env": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/TerminalVariable"
-          }
-        }
-      },
-      "required": ["command", "args", "env"]
-    },
-    "TerminalVariable": {
-      "description": "One variable of a terminal sign-in, as ACP's EnvVariable.",
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": ["name", "value"]
     },
     "HarnessSummary": {
       "type": "object",
@@ -3616,17 +3584,12 @@
           "minimum": 1,
           "maximum": 1000
         },
-        "cursor": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
         "exited": {
           "$ref": "#/$defs/TerminalEnd"
         }
       },
-      "required": ["terminalId", "source", "cwd", "cols", "rows", "cursor"],
-      "description": "One open terminal: what it runs, its folder by its real path, its size, the seq its next output byte will have, and how its program ended once it has. An ended terminal stays until it is closed, so its last output can still be read."
+      "required": ["terminalId", "source", "cwd", "cols", "rows"],
+      "description": "One open terminal: what it runs, its folder by its real path, its size, and how its program ended once it has. An ended terminal stays until it is closed, so its last screen can still be seen."
     },
     "TerminalSource": {
       "anyOf": [
@@ -3669,7 +3632,7 @@
           "required": ["kind"]
         }
       ],
-      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows)."
+      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows)."
     },
     "TerminalEntrySource": {
       "description": "What a listed terminal runs: `TerminalSource`, open. An entry of a kind a client does not know is shown generically; it can still be attached to, typed into, resized and closed.",
@@ -3756,16 +3719,317 @@
         }
       ]
     },
+    "TerminalInput": {
+      "description": "One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; or a key, by its place.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The text typed."
+            }
+          },
+          "required": ["type", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "paste"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The text pasted."
+            }
+          },
+          "required": ["type", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "key"
+            },
+            "code": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "description": "The key by its place on the keyboard, as the W3C KeyboardEvent.code names it (KeyA, Enter, ArrowUp)."
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 32,
+              "description": "What the key types with the person's layout and the modifiers held; absent for a key that types nothing."
+            },
+            "mods": {
+              "$ref": "#/$defs/TerminalMods"
+            }
+          },
+          "required": ["type", "code"]
+        }
+      ]
+    },
+    "TerminalMods": {
+      "description": "The modifiers held with a key; one absent is not held.",
+      "type": "object",
+      "properties": {
+        "shift": {
+          "type": "boolean"
+        },
+        "ctrl": {
+          "type": "boolean"
+        },
+        "alt": {
+          "type": "boolean"
+        },
+        "meta": {
+          "type": "boolean"
+        }
+      }
+    },
+    "TerminalColor": {
+      "description": "A colour, #rrggbb in lowercase hex.",
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "TerminalStyle": {
+      "description": "How a span looks; a field absent is the terminal's default for it.",
+      "type": "object",
+      "properties": {
+        "fg": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The text's colour; absent: the terminal's foreground."
+        },
+        "bg": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The cells' colour; absent: the terminal's background."
+        },
+        "underlineColor": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The underline's colour; absent: the text's."
+        },
+        "bold": {
+          "type": "boolean",
+          "const": true,
+          "description": "Bold."
+        },
+        "italic": {
+          "type": "boolean",
+          "const": true,
+          "description": "Italic."
+        },
+        "faint": {
+          "type": "boolean",
+          "const": true,
+          "description": "Faint."
+        },
+        "blink": {
+          "type": "boolean",
+          "const": true,
+          "description": "Blinking."
+        },
+        "inverse": {
+          "type": "boolean",
+          "const": true,
+          "description": "The foreground and background swapped."
+        },
+        "invisible": {
+          "type": "boolean",
+          "const": true,
+          "description": "Not drawn; the cells keep their place."
+        },
+        "strike": {
+          "type": "boolean",
+          "const": true,
+          "description": "Struck through."
+        },
+        "overline": {
+          "type": "boolean",
+          "const": true,
+          "description": "A line over the text."
+        },
+        "underline": {
+          "description": "How it is underlined; absent: not. A kind a client does not know is drawn as single.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "single"
+            },
+            {
+              "type": "string",
+              "const": "double"
+            },
+            {
+              "type": "string",
+              "const": "curly"
+            },
+            {
+              "type": "string",
+              "const": "dotted"
+            },
+            {
+              "type": "string",
+              "const": "dashed"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      }
+    },
+    "TerminalSpan": {
+      "description": "A run of cells of one row in one style.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its first column, from 0."
+        },
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Its look, by its place in the frame's styles; absent: the default look."
+        },
+        "wide": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it is one character two columns wide."
+        }
+      },
+      "required": ["x", "text"]
+    },
+    "TerminalLine": {
+      "description": "One row of the screen: its text left to right; a cell no span covers is blank.",
+      "type": "object",
+      "properties": {
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "The row, from 0 at the top of what is shown."
+        },
+        "spans": {
+          "maxItems": 2000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalSpan"
+          }
+        }
+      },
+      "required": ["y", "spans"]
+    },
+    "TerminalCursor": {
+      "description": "The cursor where it is shown.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its column."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "Its row."
+        },
+        "shape": {
+          "description": "How it is drawn; a shape a client does not know is drawn as block.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "block"
+            },
+            {
+              "type": "string",
+              "const": "bar"
+            },
+            {
+              "type": "string",
+              "const": "underline"
+            },
+            {
+              "type": "string",
+              "const": "hollow"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "blinking": {
+          "type": "boolean"
+        }
+      },
+      "required": ["x", "y", "shape", "blinking"]
+    },
+    "TerminalScroll": {
+      "description": "Where the rows shown are in the terminal's history.",
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The rows there are in all, history and screen."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The first row shown, counted from the oldest."
+        },
+        "len": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The rows shown."
+        }
+      },
+      "required": ["total", "offset", "len"]
+    },
+    "TerminalColors": {
+      "description": "The terminal's own colours.",
+      "type": "object",
+      "properties": {
+        "foreground": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "Text with no colour of its own."
+        },
+        "background": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "Cells with no colour of their own."
+        },
+        "cursor": {
+          "$ref": "#/$defs/TerminalColor",
+          "description": "The cursor's; absent: the client's choice."
+        }
+      },
+      "required": ["foreground", "background"]
+    },
     "TerminalsAttachParams": {
       "type": "object",
       "properties": {
         "terminalId": {
           "type": "string"
-        },
-        "cursor": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         },
         "_meta": {
           "type": "object",
@@ -3782,14 +4046,6 @@
     "TerminalsAttachResult": {
       "type": "object",
       "properties": {
-        "cursor": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "truncated": {
-          "type": "boolean"
-        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -3798,7 +4054,6 @@
           "additionalProperties": {}
         }
       },
-      "required": ["cursor", "truncated"],
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/attach"
     },
@@ -3887,16 +4142,75 @@
       "x-side": "client",
       "x-method": "_ai.localix/terminals/exited"
     },
+    "TerminalsFrameNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "full": {
+          "type": "boolean",
+          "description": "`true` when lines holds every row of the screen; otherwise only the rows that changed since this connection's previous frame."
+        },
+        "lines": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalLine"
+          }
+        },
+        "styles": {
+          "description": "The looks the spans name, by place.",
+          "maxItems": 65536,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalStyle"
+          }
+        },
+        "cursor": {
+          "$ref": "#/$defs/TerminalCursor",
+          "description": "Absent when the cursor is hidden or out of view."
+        },
+        "alternate": {
+          "type": "boolean",
+          "description": "`true` while a full-screen program's own screen is shown."
+        },
+        "scroll": {
+          "$ref": "#/$defs/TerminalScroll"
+        },
+        "colors": {
+          "$ref": "#/$defs/TerminalColors",
+          "description": "On a full frame, and when they change."
+        }
+      },
+      "required": ["terminalId", "cols", "rows", "full", "lines", "styles", "alternate", "scroll"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/frame"
+    },
     "TerminalsInputParams": {
       "type": "object",
       "properties": {
         "terminalId": {
           "type": "string"
         },
-        "data": {
-          "type": "string",
-          "maxLength": 33554432,
-          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+        "events": {
+          "description": "What was typed, in order.",
+          "minItems": 1,
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalInput"
+          }
         },
         "_meta": {
           "type": "object",
@@ -3906,7 +4220,7 @@
           "additionalProperties": {}
         }
       },
-      "required": ["terminalId", "data"],
+      "required": ["terminalId", "events"],
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/input"
     },
@@ -4008,27 +4322,6 @@
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/open"
     },
-    "TerminalsOutputNotification": {
-      "type": "object",
-      "properties": {
-        "terminalId": {
-          "type": "string"
-        },
-        "seq": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "data": {
-          "type": "string",
-          "maxLength": 33554432,
-          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
-        }
-      },
-      "required": ["terminalId", "seq", "data"],
-      "x-side": "client",
-      "x-method": "_ai.localix/terminals/output"
-    },
     "TerminalsResizeParams": {
       "type": "object",
       "properties": {
@@ -4070,6 +4363,44 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/resize"
+    },
+    "TerminalsScrollParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "by": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "description": "Rows to move by; negative is toward older history."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "by"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scroll"
+    },
+    "TerminalsScrollResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scroll"
     },
     "UsageListParams": {
       "type": "object",

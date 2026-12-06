@@ -62,13 +62,18 @@ impl Running {
 
 /// `script` run by `/bin/sh -c` in a terminal of 80 by 24.
 async fn open(script: &str) -> Running {
+    open_by(env!("CARGO_BIN_EXE_localixd").into(), script).await
+}
+
+/// `script` in a terminal whose program is started by `helper`, as the daemon's binary would.
+async fn open_by(helper: std::path::PathBuf, script: &str) -> Running {
     let folder = std::env::temp_dir();
     let env = BTreeMap::from([
         ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
         ("TERM".to_owned(), "xterm-256color".to_owned()),
     ]);
     let opening = Opening {
-        helper: env!("CARGO_BIN_EXE_localixd").into(),
+        helper,
         argv: vec!["/bin/sh".to_owned(), "-c".to_owned(), script.to_owned()],
         cwd: folder,
         env,
@@ -171,6 +176,28 @@ async fn the_program_has_the_terminal_as_its_own() {
         let seen = terminal.until("term:xterm-256color.").await;
         assert!(seen.starts_with("/dev/"), "{seen:?}");
         assert_eq!(terminal.ended().await, Exit::Code(0));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_daemon_started_ignoring_interrupt_hands_its_programs_the_default() {
+    // The daemon run as `localixd &` by a script, which starts it ignoring SIGINT and SIGQUIT: a
+    // program of its terminal still ends on Ctrl-C.
+    let folder = tempfile::tempdir().unwrap();
+    let helper = folder.path().join("ignoring");
+    let daemon = env!("CARGO_BIN_EXE_localixd");
+    std::fs::write(
+        &helper,
+        format!("#!/bin/sh\ntrap '' INT QUIT\nexec '{daemon}' \"$@\"\n"),
+    )
+    .unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o700);
+    std::fs::set_permissions(&helper, mode).unwrap();
+    within(async {
+        let running = open_by(helper, "kill -INT $$; echo survived").await;
+        let exit = running.ended().await;
+        assert_eq!(exit, Exit::Signal(2), "SIGINT ends the program");
     })
     .await;
 }

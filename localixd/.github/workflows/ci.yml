@@ -48,6 +48,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Zig for libghostty-vt (crates/vt, AGENTS.md P5): Linux has no prebuilt library, so
+      # ghostty-vt-sys builds the pinned release's source with it; the version it requires.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        if: runner.os == 'Linux'
+        with:
+          version: 0.17.0
       # cargo-deny for `deny`, cargo-about for `notices`, shellcheck for `shell`, as prebuilt
       # binaries at the versions scripts/check and scripts/notices name.
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11

@@ -423,7 +423,7 @@ export interface AgentRequests {
    */
   "_ai.localix/devices/revoke": { params: T.DevicesRevokeParams; result: T.DevicesRevokeResult };
   /**
-   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. The opener is attached at cursor 0. At most 16 terminals are open at once.
+   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise). What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
    */
   "_ai.localix/terminals/open": { params: T.TerminalsOpenParams; result: T.TerminalsOpenResult };
   /**
@@ -431,21 +431,25 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/list": { params?: T.TerminalsListParams; result: T.TerminalsListResult };
   /**
-   * Sends this connection the terminal's kept output (its last 256 KiB) from cursor (absent: the first byte kept) as _ai.localix/terminals/output after the answer, then its live output until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its output. truncated says bytes asked for are no longer kept. A connection going away only detaches: the terminal runs on.
+   * Attaches this connection: the daemon answers, then sends it a full _ai.localix/terminals/frame of the screen it keeps for the terminal, then a frame of the rows that changed as the screen changes, until it detaches, the terminal is closed or the connection goes; an ended terminal's _ai.localix/terminals/exited follows its last frame. Attaching again sends a full frame again. A connection going away only detaches: the terminal runs on.
    */
   "_ai.localix/terminals/attach": { params: T.TerminalsAttachParams; result: T.TerminalsAttachResult };
   /**
-   * Stops the terminal's output reaching this connection; the terminal runs on.
+   * Stops the terminal's frames reaching this connection; the terminal runs on.
    */
   "_ai.localix/terminals/detach": { params: T.TerminalsDetachParams; result: T.TerminalsDetachResult };
   /**
-   * Types bytes into the terminal, at most 64 KiB a call, in the order calls arrive. A terminal whose program ended refuses input (-32602).
+   * Types into the terminal: key events, text and pastes, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol), in the order of the events and of the calls. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602).
    */
   "_ai.localix/terminals/input": { params: T.TerminalsInputParams; result: T.TerminalsInputResult };
   /**
    * Gives the terminal a new size in cells; its program is told (SIGWINCH).
    */
   "_ai.localix/terminals/resize": { params: T.TerminalsResizeParams; result: T.TerminalsResizeResult };
+  /**
+   * Moves the rows the terminal shows through its kept history by `by` rows (negative: toward older rows), stopping at either end; the frames that follow show those rows and where they are (scroll).
+   */
+  "_ai.localix/terminals/scroll": { params: T.TerminalsScrollParams; result: T.TerminalsScrollResult };
   /**
    * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
    */
@@ -584,13 +588,13 @@ export interface ClientNotifications {
    */
   "_ai.localix/sessions/pending": T.SessionsPendingNotification;
   /**
-   * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after the program's last output. The terminal stays until closed.
+   * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen.
    */
   "_ai.localix/terminals/exited": T.TerminalsExitedNotification;
   /**
-   * Bytes a terminal wrote, base64, to each connection attached; seq is the place of the first byte in everything the terminal wrote, so a client resumes from the seq after the last byte it has (_ai.localix/terminals/attach's cursor).
+   * What a terminal shows, to each connection attached: its size, rows of styled text, the cursor, where the rows shown are in its history and its colours. The daemon keeps the screen, so every client sees the same one. full says lines holds every row of the screen (the first frame after open or attach); otherwise lines holds only the rows that changed since this connection's previous frame, drawn over what the client has. A span names its look by its place in this frame's styles.
    */
-  "_ai.localix/terminals/output": T.TerminalsOutputNotification;
+  "_ai.localix/terminals/frame": T.TerminalsFrameNotification;
   /**
    * A harness's usage reads differently now (`_ai.localix/usage/watch`).
    */

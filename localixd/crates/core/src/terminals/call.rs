@@ -3,9 +3,9 @@
 //! a call on an open terminal is decided by the terminal's own need, in the family (S1).
 
 use localixd_contracts::ext::Bare;
+use localixd_contracts::ext::terminal_input::TerminalsInputParams;
 use localixd_contracts::ext::terminals::{
-    TerminalRef, TerminalsAttachParams, TerminalsInputParams, TerminalsOpenParams,
-    TerminalsResizeParams,
+    TerminalRef, TerminalsOpenParams, TerminalsResizeParams, TerminalsScrollParams,
 };
 use localixd_contracts::ids::TerminalId;
 use serde_json::Value;
@@ -22,13 +22,15 @@ pub enum Call {
     /// `_ai.localix/terminals/list`.
     List(Bare),
     /// `_ai.localix/terminals/attach`.
-    Attach(Box<TerminalsAttachParams>),
+    Attach(Box<TerminalRef>),
     /// `_ai.localix/terminals/detach`.
     Detach(Box<TerminalRef>),
     /// `_ai.localix/terminals/input`.
     Input(Box<TerminalsInputParams>),
     /// `_ai.localix/terminals/resize`.
     Resize(Box<TerminalsResizeParams>),
+    /// `_ai.localix/terminals/scroll`.
+    Scroll(Box<TerminalsScrollParams>),
     /// `_ai.localix/terminals/close`.
     Close(Box<TerminalRef>),
 }
@@ -43,6 +45,7 @@ impl Family for Call {
             "_ai.localix/terminals/detach" => params(given).map(|p| Self::Detach(Box::new(p))),
             "_ai.localix/terminals/input" => params(given).map(|p| Self::Input(Box::new(p))),
             "_ai.localix/terminals/resize" => params(given).map(|p| Self::Resize(Box::new(p))),
+            "_ai.localix/terminals/scroll" => params(given).map(|p| Self::Scroll(Box::new(p))),
             "_ai.localix/terminals/close" => params(given).map(|p| Self::Close(Box::new(p))),
             _ => return Parsed::Other(given),
         })
@@ -56,6 +59,7 @@ impl Family for Call {
             Self::Detach(_) => "_ai.localix/terminals/detach",
             Self::Input(_) => "_ai.localix/terminals/input",
             Self::Resize(_) => "_ai.localix/terminals/resize",
+            Self::Scroll(_) => "_ai.localix/terminals/scroll",
             Self::Close(_) => "_ai.localix/terminals/close",
         }
     }
@@ -66,8 +70,8 @@ impl Call {
     pub(super) fn terminal(&self) -> Option<&TerminalId> {
         match self {
             Self::Open(_) | Self::List(_) => None,
-            Self::Attach(p) => Some(&p.terminal_id),
-            Self::Detach(p) | Self::Close(p) => Some(&p.terminal_id),
+            Self::Attach(p) | Self::Detach(p) | Self::Close(p) => Some(&p.terminal_id),
+            Self::Scroll(p) => Some(&p.terminal_id),
             Self::Input(p) => Some(&p.terminal_id),
             Self::Resize(p) => Some(&p.terminal_id),
         }
@@ -83,6 +87,7 @@ impl Touches for Call {
             | Self::Detach(_)
             | Self::Input(_)
             | Self::Resize(_)
+            | Self::Scroll(_)
             | Self::Close(_) => Touched::NOTHING,
         }
     }

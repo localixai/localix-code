@@ -19,7 +19,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // 0: contracts
     ("contracts", Some(&[])),
     // 1: pure
-    ("core", Some(&["contracts"])),
+    // A terminal's screen is kept by the core and drawn for each viewer (P5: `vt`'s port alone).
+    ("core", Some(&["contracts", "vt"])),
     ("link", Some(&["contracts"])),
     ("e2e", Some(&[])),
     // A password login keys e2e's sealed frames (R2).

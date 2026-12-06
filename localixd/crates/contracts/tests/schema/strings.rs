@@ -53,6 +53,7 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
     match pattern {
         "^[0-9a-f]{32}$" => text(rng, HEX, 32),
         "^[0-9a-f]{64}$" => text(rng, HEX, 64),
+        "^#[0-9a-f]{6}$" => format!("#{}", text(rng, HEX, 6)),
         "^[A-Za-z0-9_-]{8,32}:(0|[1-9][0-9]{0,14})$" => {
             format!("{}:{}", epoch(rng), digits(rng, 15))
         }

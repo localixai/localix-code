@@ -1561,6 +1561,7 @@ dependencies = [
  "localixd-bench",
  "localixd-contracts",
  "localixd-testkit",
+ "localixd-vt",
  "proptest",
  "serde",
  "serde_json",

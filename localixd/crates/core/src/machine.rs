@@ -181,6 +181,8 @@ pub enum Due {
     Access(access::Due),
     /// Usage's (its windows' nearest reset).
     Usage(usage::Due),
+    /// The terminals' (their viewers' next frames).
+    Terminals(terminals::Due),
 }
 
 /// What one machine raised for the others, by the family that raised it.

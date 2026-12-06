@@ -1,8 +1,10 @@
 //! A terminal of the daemon's, as a client drives one: a harness's own command opened in the work
-//! folder, its output and its end heard by the opener, the list saying how it ended, an attach
-//! from the start replaying what it kept, typing into an ended one refused, the close, and a shell
+//! folder, its screen (a whole frame at once, then the row its output changed) and its end heard
+//! by the opener, the list saying how it ended, an attach sent the whole screen the daemon kept,
+//! a scroll of a screen with no history, typing into an ended one refused, the close, and a shell
 //! refused to a device not granted `terminals.shell` (S1). The fake's terminal command is a shell
-//! line that writes two bytes and exits 3, so every byte of the trace repeats.
+//! line that writes two characters at once and exits 3: its one frame is sent when it ends, or
+//! earlier on the frame timer, and the messages are the same either way.
 
 use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure};
 use serde_json::json;
@@ -46,22 +48,39 @@ pub(crate) fn terminals_opened_attached_closed(daemon: &mut Daemon) -> Outcome {
     let opened = daemon.request("_ai.localix/terminals/open", &open)?;
     let id = opened["result"]["terminalId"].clone();
     ensure(id.is_string(), || format!("opened: {opened}"))?;
+    let first = daemon.notified("_ai.localix/terminals/frame")?;
+    ensure(first["full"] == true && first["rows"] == 24, || {
+        format!("the first frame: {first}")
+    })?;
+    let drawn = daemon.notified("_ai.localix/terminals/frame")?;
+    ensure(
+        drawn["full"] == false
+            && drawn["lines"] == json!([{ "y": 0, "spans": [{ "x": 0, "text": "hi" }] }]),
+        || format!("the frame of its output: {drawn}"),
+    )?;
     let exited = daemon.notified("_ai.localix/terminals/exited")?;
     ensure(exited["code"] == 3, || format!("exited: {exited}"))?;
     let listed = daemon.request("_ai.localix/terminals/list", &json!({}))?;
     let entry = &listed["result"]["terminals"][0];
+    ensure(entry["exited"] == json!({ "code": 3 }), || {
+        format!("listed: {listed}")
+    })?;
+    let attached = daemon.request("_ai.localix/terminals/attach", &json!({ "terminalId": id }))?;
+    ensure(attached["result"] == json!({}), || {
+        format!("attached: {attached}")
+    })?;
+    let whole = daemon.notified("_ai.localix/terminals/frame")?;
     ensure(
-        entry["cursor"] == 2 && entry["exited"] == json!({ "code": 3 }),
-        || format!("listed: {listed}"),
-    )?;
-    let attach = json!({ "terminalId": id, "cursor": 0 });
-    let attached = daemon.request("_ai.localix/terminals/attach", &attach)?;
-    ensure(
-        attached["result"] == json!({ "cursor": 0, "truncated": false }),
-        || format!("attached: {attached}"),
+        whole["full"] == true && whole["lines"][0]["spans"][0]["text"] == "hi",
+        || format!("the whole screen on attach: {whole}"),
     )?;
     daemon.notified("_ai.localix/terminals/exited")?;
-    let input = json!({ "terminalId": id, "data": "aGk=" });
+    let scroll = json!({ "terminalId": id, "by": -5 });
+    let scrolled = daemon.request("_ai.localix/terminals/scroll", &scroll)?;
+    ensure(scrolled["result"] == json!({}), || {
+        format!("scrolled: {scrolled}")
+    })?;
+    let input = json!({ "terminalId": id, "events": [{ "type": "text", "text": "hi" }] });
     let typed = daemon.request("_ai.localix/terminals/input", &input)?;
     ensure(typed["error"]["code"] == -32602, || {
         format!("typed: {typed}")

@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::HarnessConn;
 
-pub use sign_in::for_device;
+pub use sign_in::{SignInMethod, SignInRun};
 
 mod end;
 mod idle;
@@ -220,7 +220,7 @@ pub struct Pool {
     /// changed, each time the machine is checked.
     said: BTreeMap<HarnessId, (Vec<String>, String)>,
     /// How each harness signs in, as its last `initialize` of this run said (`sign_in`).
-    auth: BTreeMap<HarnessId, Vec<localixd_contracts::ext::sign_in::HarnessAuthMethod>>,
+    auth: BTreeMap<HarnessId, Vec<SignInMethod>>,
 }
 
 impl Pool {

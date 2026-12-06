@@ -30,9 +30,10 @@ use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
 };
+use crate::ext::terminal_input::TerminalsInputParams;
 use crate::ext::terminals::{
-    TerminalRef, TerminalsAttachParams, TerminalsAttachResult, TerminalsInputParams,
-    TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams,
+    TerminalRef, TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult,
+    TerminalsResizeParams, TerminalsScrollParams,
 };
 use crate::ext::usage::UsageListResult;
 
@@ -235,14 +236,16 @@ methods! {
     TerminalsOpen = "_ai.localix/terminals/open": TerminalsOpenParams => TerminalsOpenResult;
     /// Every open terminal this device may reach.
     TerminalsList = "_ai.localix/terminals/list": Bare => TerminalsListResult;
-    /// Sends this connection a terminal's kept output from a cursor, then its live output.
-    TerminalsAttach = "_ai.localix/terminals/attach": TerminalsAttachParams => TerminalsAttachResult;
-    /// Stops a terminal's output reaching this connection; the terminal runs on.
+    /// Sends this connection a full frame of a terminal's screen, then a frame as it changes.
+    TerminalsAttach = "_ai.localix/terminals/attach": TerminalRef => Bare;
+    /// Stops a terminal's frames reaching this connection; the terminal runs on.
     TerminalsDetach = "_ai.localix/terminals/detach": TerminalRef => Bare;
-    /// Types bytes into a terminal.
+    /// Types key events, text and pastes into a terminal, encoded as its program asked.
     TerminalsInput = "_ai.localix/terminals/input": TerminalsInputParams => Bare;
     /// Gives a terminal a new size; its program is told (SIGWINCH).
     TerminalsResize = "_ai.localix/terminals/resize": TerminalsResizeParams => Bare;
+    /// Moves the rows a terminal shows through its history.
+    TerminalsScroll = "_ai.localix/terminals/scroll": TerminalsScrollParams => Bare;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
 }

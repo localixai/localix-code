@@ -39,6 +39,7 @@ const STRINGS = [
   '0'.repeat(64),
   '2026-12-06',
   '2026-12-06T00:00:00Z',
+  '#0a1b2c',
 ]
 
 const schema = readSchema()

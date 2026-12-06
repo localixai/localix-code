@@ -16,8 +16,8 @@ use serde_json::json;
 use crate::access::Need;
 use crate::harnesses::{HarnessEntry, Launch, Pool};
 
-/// The terminal type every terminal's program is told.
-pub const TERM: &str = "xterm-256color";
+/// The terminal type every terminal's program is told: the one its screen is.
+pub use localixd_vt::TERM;
 
 /// What a source runs: its literal argv and its whole environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,21 +68,17 @@ pub(crate) fn run_of(
             method_id,
         } => {
             let (_, launch) = runnable(pool, harness_id, source)?;
-            let methods = (pool.auth_methods(harness_id)).ok_or_else(|| {
+            let methods = (pool.sign_in_methods(harness_id)).ok_or_else(|| {
                 refused("it has not said how it signs in yet: start it once", source)
             })?;
             let method = (methods.iter())
-                .find(|method| &method.id == method_id)
+                .find(|method| &method.told.id == method_id)
                 .ok_or_else(|| refused("no such sign-in method", source))?;
-            let program = (method.terminal.as_ref())
+            let program = (method.run.as_ref())
                 .ok_or_else(|| refused("not a terminal sign-in method", source))?;
             let mut env = launch.env.clone();
-            for variable in &program.env {
-                env.insert(variable.name.clone(), variable.value.clone());
-            }
-            let argv = std::iter::once(program.command.clone())
-                .chain(program.args.iter().cloned())
-                .collect();
+            env.extend(program.env.iter().map(|(k, v)| (k.clone(), v.clone())));
+            let argv = program.argv.clone();
             (argv, env)
         }
         TerminalSource::Shell => {

@@ -1,31 +1,48 @@
 //! How a harness signs in, from its `initialize` answer's `authMethods`: each read as ACP's
 //! `AuthMethod` and kept by its id, name and kind for clients (`HarnessDetail.authMethods`), for
 //! as long as the daemon runs. A method that does not read as ACP's is left out. A `terminal`
-//! method (listed because the daemon says `auth.terminal` at `initialize`, `start.rs`) keeps what
-//! a client runs for it: the harness's own argv as the daemon starts it, the method's `args`
-//! after it, and the variables its definition sets with the method's `env` (S3); a device that
-//! may not sign the harness in is told the method without it ([`for_device`]). A method with no
-//! `type` is read as the agent kind, as ACP's first version wrote one. An agent method whose
-//! `_meta["terminal-auth"]` names a program of the harness's own to run (as some v1 harnesses
-//! list their login, which `acp1` reads as the agent kind) is a terminal method that runs it.
+//! method (listed because the daemon says `auth.terminal` at `initialize`, `start.rs`) also keeps
+//! what the daemon runs for it ([`SignInRun`]): the harness's own argv as the daemon starts it,
+//! the method's `args` after it, and the variables its definition sets with the method's `env`
+//! (S3). No client is told that: one runs the method by opening `_ai.localix/terminals/open` with
+//! source `signIn`, which the daemon runs in a terminal of its own (`terminals/source.rs`). A
+//! method with no `type` is read as the agent kind, as ACP's first version wrote one. An agent
+//! method whose `_meta["terminal-auth"]` names a program of the harness's own to run (as some v1
+//! harnesses list their login, which `acp1` reads as the agent kind) is a terminal method that
+//! runs it.
 
 use std::collections::BTreeMap;
 
-use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
 use localixd_contracts::acp::{AuthMethod, AuthMethodTerminal};
-use localixd_contracts::ext::harnesses::HarnessDetail;
-use localixd_contracts::ext::sign_in::{
-    AuthMethodKind, HarnessAuthMethod, TerminalSignIn, TerminalVariable,
-};
+use localixd_contracts::ext::sign_in::{AuthMethodKind, HarnessAuthMethod};
 use localixd_contracts::ids::HarnessId;
 use serde_json::Value;
 
 use super::{HarnessEntry, Pool};
-use crate::access::{Need, decision_for};
+
+/// What the daemon runs for a terminal sign-in method, in a terminal of its own: the program and
+/// its arguments, and the variables set over the harness's environment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignInRun {
+    /// The program first, then its arguments.
+    pub argv: Vec<String>,
+    /// The variables the definition and the method set, the method's winning.
+    pub env: BTreeMap<String, String>,
+}
+
+/// A sign-in method as the daemon keeps it: what clients are told, and for a terminal method the
+/// program it runs (none for another kind, or a harness that cannot run here).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignInMethod {
+    /// The method as `HarnessDetail.authMethods` lists it.
+    pub told: HarnessAuthMethod,
+    /// What runs for it.
+    pub run: Option<SignInRun>,
+}
 
 /// The methods `answer` (an `initialize` result) advertises, in its order; a terminal one with
 /// what `entry`'s harness runs for it.
-pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<HarnessAuthMethod> {
+pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<SignInMethod> {
     let Some(listed) = answer.get("authMethods").and_then(Value::as_array) else {
         return Vec::new();
     };
@@ -42,7 +59,7 @@ pub(super) fn methods(answer: &Value, entry: Option<&HarnessEntry>) -> Vec<Harne
 /// An agent method (no `type`, or `agent`) whose `_meta["terminal-auth"]` names the program to
 /// run (`command`, its `args`, the variables `env` sets over the definition's): a terminal
 /// method that runs it. None for any other method.
-fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<HarnessAuthMethod> {
+fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<SignInMethod> {
     let map = method.as_object()?;
     if map
         .get("type")
@@ -52,7 +69,7 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<Harness
     }
     let program = map.get("_meta")?.get("terminal-auth")?;
     let command = program.get("command")?.as_str()?.to_owned();
-    let args = (program
+    let args: Vec<String> = (program
         .get("args")
         .and_then(Value::as_array)
         .into_iter()
@@ -79,7 +96,7 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<Harness
         .or_else(|| map.get("methodId"))?
         .as_str()?
         .to_owned();
-    Some(HarnessAuthMethod {
+    let told = HarnessAuthMethod {
         id,
         name: map.get("name")?.as_str()?.to_owned(),
         description: map
@@ -87,12 +104,12 @@ fn meta_terminal(method: &Value, entry: Option<&HarnessEntry>) -> Option<Harness
             .and_then(Value::as_str)
             .map(str::to_owned),
         kind: AuthMethodKind::Terminal.into(),
-        terminal: Some(TerminalSignIn {
-            command,
-            args,
-            env: (env.into_iter())
-                .map(|(name, value)| TerminalVariable { name, value })
-                .collect(),
+    };
+    Some(SignInMethod {
+        told,
+        run: Some(SignInRun {
+            argv: std::iter::once(command).chain(args).collect(),
+            env,
         }),
     })
 }
@@ -115,96 +132,86 @@ fn typed(method: &Value) -> Option<Value> {
 
 /// One method as clients read it; a kind ACP adds later (its enum is `#[non_exhaustive]`) is
 /// left out.
-fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<HarnessAuthMethod> {
+fn method(method: AuthMethod, entry: Option<&HarnessEntry>) -> Option<SignInMethod> {
+    let told = |id: String, name, description, kind: AuthMethodKind| HarnessAuthMethod {
+        id,
+        name,
+        description,
+        kind: kind.into(),
+    };
     Some(match method {
-        AuthMethod::Agent(agent) => HarnessAuthMethod {
-            id: agent.method_id.0.to_string(),
-            name: agent.name,
-            description: agent.description,
-            kind: AuthMethodKind::Agent.into(),
-            terminal: None,
+        AuthMethod::Agent(agent) => SignInMethod {
+            told: told(
+                agent.method_id.0.to_string(),
+                agent.name,
+                agent.description,
+                AuthMethodKind::Agent,
+            ),
+            run: None,
         },
-        AuthMethod::Terminal(terminal) => HarnessAuthMethod {
-            terminal: entry.and_then(|entry| run(entry, &terminal)),
-            id: terminal.method_id.0.to_string(),
-            name: terminal.name,
-            description: terminal.description,
-            kind: AuthMethodKind::Terminal.into(),
+        AuthMethod::Terminal(terminal) => SignInMethod {
+            run: entry.and_then(|entry| run(entry, &terminal)),
+            told: told(
+                terminal.method_id.0.to_string(),
+                terminal.name,
+                terminal.description,
+                AuthMethodKind::Terminal,
+            ),
         },
-        AuthMethod::Other(other) => HarnessAuthMethod {
-            id: other.method_id.0.to_string(),
-            name: other.name,
-            description: None,
-            kind: AuthMethodKind::Other.into(),
-            terminal: None,
+        AuthMethod::Other(other) => SignInMethod {
+            told: told(
+                other.method_id.0.to_string(),
+                other.name,
+                None,
+                AuthMethodKind::Other,
+            ),
+            run: None,
         },
         _ => return None,
     })
 }
 
-/// What a client runs for `terminal`: the harness's argv and the method's args, the variables
+/// What the daemon runs for `terminal`: the harness's argv and the method's args, the variables
 /// its definition sets and the method's, a later one of a name winning (ACP: "These values
 /// override same-named variables in the base launch configuration"). None for a harness that
 /// cannot run here.
-fn run(entry: &HarnessEntry, terminal: &AuthMethodTerminal) -> Option<TerminalSignIn> {
+fn run(entry: &HarnessEntry, terminal: &AuthMethodTerminal) -> Option<SignInRun> {
     let launch = entry.launch.as_ref()?;
-    let (command, rest) = launch.argv.split_first()?;
-    let mut env: BTreeMap<&str, &str> = (entry.checked.set_env.iter())
-        .map(|(name, value)| (name.as_str(), value.as_str()))
-        .collect();
+    if launch.argv.is_empty() {
+        return None;
+    }
+    let mut env = entry.checked.set_env.clone();
     for variable in &terminal.env {
-        env.insert(&variable.name, &variable.value);
+        env.insert(variable.name.clone(), variable.value.clone());
     }
-    Some(TerminalSignIn {
-        command: command.clone(),
-        args: rest.iter().chain(&terminal.args).cloned().collect(),
-        env: (env.into_iter())
-            .map(|(name, value)| TerminalVariable {
-                name: name.to_owned(),
-                value: value.to_owned(),
-            })
-            .collect(),
-    })
-}
-
-/// `detail` as a device with `grant` is told it: a terminal method's command only to one that may
-/// sign the harness in (`agents.login`, S1), since it names the person's folders and the
-/// variables the definition sets; to none when there is no grant (a connection gone).
-#[must_use]
-pub fn for_device(mut detail: HarnessDetail, grant: Option<&DeviceGrant>) -> HarnessDetail {
-    let need = Need {
-        capability: Capability::AgentsLogin,
-        target: AskTarget {
-            folder: None,
-            harness: Some(detail.summary.id.clone()),
-        },
-    };
-    if grant.is_none_or(|grant| decision_for(grant, &need, false) == Decision::Deny) {
-        for method in detail.auth_methods.iter_mut().flatten() {
-            method.terminal = None;
-        }
-    }
-    detail
+    let argv = launch.argv.iter().chain(&terminal.args).cloned().collect();
+    Some(SignInRun { argv, env })
 }
 
 impl Pool {
-    /// How `harness` signs in, as its last `initialize` of this run said; none before it was
+    /// How `harness` signs in, as its last `initialize` of this run said and clients are told
+    /// it; none before it was started, or when it named none.
+    #[must_use]
+    pub fn auth_methods(&self, harness: &HarnessId) -> Option<Vec<HarnessAuthMethod>> {
+        (self.sign_in_methods(harness))
+            .map(|methods| methods.iter().map(|method| method.told.clone()).collect())
+    }
+
+    /// The methods `harness` signs in by, with what a terminal one runs; none before it was
     /// started, or when it named none.
     #[must_use]
-    pub fn auth_methods(&self, harness: &HarnessId) -> Option<&[HarnessAuthMethod]> {
+    pub fn sign_in_methods(&self, harness: &HarnessId) -> Option<&[SignInMethod]> {
         (self.auth.get(harness))
             .map(Vec::as_slice)
             .filter(|methods| !methods.is_empty())
     }
 
     /// Keeps `methods` as `harness`'s; whether they differ from what was known.
-    pub(super) fn signs_in(
-        &mut self,
-        harness: &HarnessId,
-        methods: Vec<HarnessAuthMethod>,
-    ) -> bool {
-        let before = self.auth.insert(harness.clone(), methods);
-        before.unwrap_or_default() != *self.auth.get(harness).map_or(&Vec::new(), |now| now)
+    /// Clients are told of a change only when what they read of the methods changed.
+    pub(super) fn signs_in(&mut self, harness: &HarnessId, methods: Vec<SignInMethod>) -> bool {
+        let before = self.auth_methods(harness);
+        self.auth.insert(harness.clone(), methods);
+        before != self.auth_methods(harness)
     }
 }
 
@@ -224,13 +231,13 @@ mod tests {
             { "type": "agent", "methodId": "plain", "name": "Plain" },
         ]});
         let read = methods(&answer, None);
-        let ids: Vec<&str> = read.iter().map(|method| method.id.as_str()).collect();
+        let ids: Vec<&str> = read.iter().map(|method| method.told.id.as_str()).collect();
         assert_eq!(ids, ["oauth-personal", "api-key", "plain"]);
         assert!(
             read.iter()
-                .all(|method| method.kind == AuthMethodKind::Agent)
+                .all(|method| method.told.kind == AuthMethodKind::Agent && method.run.is_none())
         );
-        assert_eq!(read[1].description.as_deref(), Some("A key"));
+        assert_eq!(read[1].told.description.as_deref(), Some("A key"));
     }
 
     #[test]
@@ -252,17 +259,13 @@ mod tests {
         }]});
         let read = methods(&answer, None);
         assert_eq!(read.len(), 1);
-        assert_eq!(read[0].id, "copilot-login");
-        assert_eq!(read[0].kind, AuthMethodKind::Terminal);
+        assert_eq!(read[0].told.id, "copilot-login");
+        assert_eq!(read[0].told.kind, AuthMethodKind::Terminal);
         assert_eq!(
-            read[0].terminal,
-            Some(TerminalSignIn {
-                command: "/opt/copilot/copilot".to_owned(),
-                args: vec!["login".to_owned()],
-                env: vec![TerminalVariable {
-                    name: "COPILOT_HOME".to_owned(),
-                    value: "/root/.copilot".to_owned(),
-                }],
+            read[0].run,
+            Some(SignInRun {
+                argv: vec!["/opt/copilot/copilot".to_owned(), "login".to_owned()],
+                env: BTreeMap::from([("COPILOT_HOME".to_owned(), "/root/.copilot".to_owned())]),
             })
         );
     }
@@ -271,6 +274,6 @@ mod tests {
     fn a_method_that_reads_as_nothing_is_still_left_out() {
         let answer =
             json!({ "authMethods": [{ "name": "No id" }, "text", { "type": "terminal" }] });
-        assert_eq!(methods(&answer, None), Vec::<HarnessAuthMethod>::new());
+        assert_eq!(methods(&answer, None), Vec::<SignInMethod>::new());
     }
 }

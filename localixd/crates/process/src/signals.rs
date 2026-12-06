@@ -39,6 +39,25 @@ pub(crate) fn children_get_default_signals() {
     });
 }
 
+/// In a terminal's child, just before it becomes its program (`pty::exec`): a handler for each
+/// watched signal, whatever it was, so `exec` gives the program each one's default action and
+/// Ctrl-C and Ctrl-\\ end it again, on every system: nothing is read first, since a handler set
+/// where none was needed changes nothing past `exec`. The runtime is the handlers' only way in
+/// without `unsafe` (P5); it goes with the process image.
+///
+/// # Errors
+/// The runtime not built, or a handler refused.
+pub(crate) fn default_after_exec() -> std::io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .build()?;
+    let _entered = runtime.enter();
+    for (_, kind) in WATCHED {
+        drop(signal(kind())?);
+    }
+    Ok(())
+}
+
 /// The `SigIgn` mask of this process, when the system says it.
 fn ignored_mask() -> Option<u64> {
     if !cfg!(target_os = "linux") {

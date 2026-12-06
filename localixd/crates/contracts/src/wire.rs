@@ -111,7 +111,7 @@ pub(crate) mod object;
 mod open;
 
 pub use base64::Base64;
-pub use number::{Count, False, NonNegative, Percent, SafeInt, True, Whole};
+pub use number::{Count, False, NonNegative, Percent, SafeInt, Signed, True, Whole};
 pub(crate) use object::objects;
 pub use open::{Open, OpenKind, Tagged, Unknown, UnknownKind, Variant};
 

@@ -1,17 +1,21 @@
 //! Terminals the daemon keeps open (`_ai.localix/terminals/*`): a program in a pseudo-terminal of
-//! its own, which clients open, attach to from any device, type into, resize and close. The core
-//! keeps each one's state (`terminal.rs`) and its last output (`ring.rs`), and asks the shell to
-//! drive its PTY ([`Effect::Terminal`](crate::Effect::Terminal)), hearing back its output and end
-//! ([`Input::Terminal`](crate::Input::Terminal)). What a source runs is data (`source.rs`, D1).
+//! its own, which clients open, view from any device, type into, resize, scroll and close. The
+//! core keeps each one's state and its screen (`terminal.rs`: `vt`'s engine, fed every byte the
+//! program writes, answering the program's own queries), and sends each viewer the rows that
+//! changed (`frames.rs`, `screen.rs`). It asks the shell to drive the PTY
+//! ([`Effect::Terminal`](crate::Effect::Terminal)), hearing back its output and end
+//! ([`Input::Terminal`](crate::Input::Terminal)). What a person types is encoded as the program
+//! asked (`typed.rs`). What a source runs is data (`source.rs`, D1).
 //!
 //! Access (S1): `open` passes the gate by its source's need; a call on an open terminal is
 //! decided here, against the terminal's own need, for every device but the one that opened it.
-//! A connection going away only detaches (D6). Everything is bounded (S6): [`TERMINALS`] open at
-//! once, [`KEPT`] bytes kept of each, [`INPUT`] bytes typed in one call.
+//! A connection going away only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
+//! open at once, each screen's history by the engine, what one `input` carries by the contract.
 
 mod call;
 mod calls;
-mod ring;
+mod frames;
+mod screen;
 mod source;
 mod terminal;
 #[cfg(test)]
@@ -23,6 +27,7 @@ mod terminal;
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod tests;
+mod typed;
 
 use localixd_contracts::access::{Capability, RefusalReason};
 use localixd_contracts::acp::Error;
@@ -31,7 +36,7 @@ use localixd_contracts::ids::TerminalId;
 use serde_json::{Value, json};
 
 pub use call::Call;
-pub use ring::{Ring, Since};
+pub use frames::FRAME_MS;
 pub use source::{TERM, need_of};
 
 use self::source::Run;
@@ -39,9 +44,10 @@ use self::terminal::{Life, Terminal};
 use crate::access::refusal;
 use crate::harnesses::Launch;
 use crate::input::Ended;
-use crate::io::{ReadAnswer, TerminalEvent};
+use crate::io::{Bytes, ReadAnswer, TerminalCall, TerminalEvent};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, Level, Log, World};
+use localixd_vt::Engine;
 
 /// The most terminals open at once, those still opening counted.
 pub const TERMINALS: usize = 16;
@@ -64,6 +70,13 @@ pub enum Waiting {
     },
 }
 
+/// What the terminals family has due.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Due {
+    /// The viewers of the terminals whose screen changed are sent their frames.
+    Frames,
+}
+
 /// A terminal asked for while its folder is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opening {
@@ -84,6 +97,8 @@ pub struct Terminals {
     epoch: Option<u64>,
     /// Terminals opened so far.
     opened: u64,
+    /// When [`Due::Frames`] is armed; none, not armed.
+    due: Option<localixd_contracts::time::Now>,
 }
 
 impl Terminals {
@@ -111,11 +126,22 @@ impl Terminals {
             return;
         };
         match event {
-            TerminalEvent::Output(bytes) => terminal.wrote(world, bytes.as_slice()),
+            TerminalEvent::Output(bytes) => {
+                Engine::feed(&mut terminal.screen, bytes.as_slice(), world.now());
+                // What the program asked of its terminal (where the cursor is, what terminal it
+                // is) is answered by the screen, whoever views it.
+                let replies = Engine::replies(&mut terminal.screen);
+                if !replies.is_empty() {
+                    let reply = TerminalCall::Input(id.clone(), Bytes::new(replies));
+                    world.terminal(reply);
+                }
+                self.changed(world, at);
+            }
             TerminalEvent::Failed(why) => {
                 world.log(Log::new(Level::Warn, "terminal.failed").with("terminal", id.as_str()));
                 let line = format!("[localixd] the terminal could not start: {why}\r\n");
-                terminal.wrote(world, line.as_bytes());
+                Engine::feed(&mut terminal.screen, line.as_bytes(), world.now());
+                terminal.changed = true;
                 let ended = Ended {
                     code: None,
                     signal: None,
@@ -177,7 +203,7 @@ impl Machine for Terminals {
     type Call = Call;
     type Note = machine::Unfilled;
     type Waiting = Waiting;
-    type Due = machine::Unfilled;
+    type Due = Due;
     type HarnessCall = machine::Unfilled;
     type HarnessNote = machine::Unfilled;
 
@@ -188,11 +214,15 @@ impl Machine for Terminals {
             // Leaving is always allowed, and leaving one already gone is done (D6).
             Call::Detach(p) => {
                 for terminal in self.open.iter_mut().filter(|t| t.id == p.terminal_id) {
-                    terminal.attached.remove(&from.conn);
+                    terminal.viewers.remove(&from.conn);
                 }
                 world.answer(from.conn, from.req, Ok(empty()));
             }
-            call @ (Call::Attach(_) | Call::Input(_) | Call::Resize(_) | Call::Close(_)) => {
+            call @ (Call::Attach(_)
+            | Call::Input(_)
+            | Call::Resize(_)
+            | Call::Scroll(_)
+            | Call::Close(_)) => {
                 let Some(id) = call.terminal().cloned() else {
                     return;
                 };
@@ -228,13 +258,17 @@ impl Machine for Terminals {
         }
     }
 
-    fn due(&mut self, _world: &mut World, _due: machine::Unfilled) {}
+    fn due(&mut self, world: &mut World, due: Due) {
+        match due {
+            Due::Frames => self.frames_due(world),
+        }
+    }
 
     fn event(&mut self, _world: &mut World, _event: &machine::Event) {}
 
     fn closed(&mut self, _world: &mut World, conn: ConnId) {
         for terminal in &mut self.open {
-            terminal.attached.remove(&conn);
+            terminal.viewers.remove(&conn);
         }
     }
 }

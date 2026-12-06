@@ -218,6 +218,15 @@ merge into one file.
   (budget 2 ms); a whole read of 10,000 with 1,000 changed and told 16.7 ms (budget 25 ms).
   `benches/machine.rs`: a `files/list` of 5,000 entries through the core 0.96 ms, a
   `git/status` of 1,000 files 0.24 ms (budgets 2 ms each).
+  `benches/terminals.rs`, a terminal's screen from the program's output to its viewer's frame
+  (2026-12-06, the same laptop): a 64 KiB read of a build's output 0.22 ms (budget 4 ms), the
+  whole 200 x 60 screen on an attach 43 µs (budget 2 ms), one changed row's frame 4.7 µs
+  (budget 0.5 ms).
+- The terminals family: `src/terminals/tests.rs` with `tests/steps.rs` and `tests/rig.rs` (256
+  seeded runs against a model of who views what: every viewer's screen, built from the frames
+  it was sent, is the screen drawn whole anew, whatever bytes the program wrote; a program's end
+  is the last its viewers hear; a device that may not reach a terminal hears nothing (S1); a
+  connection leaving only stops viewing (D6); every call answered once).
 - The pool and the files family: `src/harnesses/tests.rs` (one start
   however many ask, missing named, the cooldown, a start that ended counted once, another version
   marked and refused, nothing after the end, the idle stop at its moment and the start after it)

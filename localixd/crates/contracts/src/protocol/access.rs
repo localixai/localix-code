@@ -146,5 +146,6 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     ("_ai.localix/terminals/detach", ONLY_STOPS),
     ("_ai.localix/terminals/input", OPEN_TERMINAL),
     ("_ai.localix/terminals/resize", OPEN_TERMINAL),
+    ("_ai.localix/terminals/scroll", OPEN_TERMINAL),
     ("_ai.localix/terminals/close", OPEN_TERMINAL),
 ];

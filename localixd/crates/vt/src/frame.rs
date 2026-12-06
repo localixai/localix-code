@@ -3,6 +3,7 @@
 //! sends back (`frame/input.rs`). A client draws a terminal from this alone: the library's own
 //! types never leave the adapter (`ghostty.rs`, AGENTS.md P5).
 
+mod code;
 mod input;
 
 pub use input::{

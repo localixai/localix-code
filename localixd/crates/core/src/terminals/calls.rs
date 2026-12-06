@@ -1,24 +1,27 @@
 //! The terminals family's calls carried out: `open` (bounded, its source read, then its folder's
-//! real path, then the PTY asked for), `list`, and a call on an open terminal once it is reached
-//! (S1): attach with its replay, input, resize, close.
+//! real path, then its screen made and its PTY asked for), `list`, and a call on an open terminal
+//! once it is reached (S1): attach with the whole screen, input, resize, scroll, close.
+
+use std::collections::BTreeMap;
 
 use localixd_contracts::acp::Error;
-use localixd_contracts::ext::terminals::{TerminalsAttachResult, TerminalsListResult};
-use localixd_contracts::ext::terminals::{TerminalsOpenParams, TerminalsOpenResult};
+use localixd_contracts::ext::terminals::TerminalsOpenResult;
+use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenParams};
 use localixd_contracts::ids::TerminalId;
-use localixd_contracts::wire::Count;
+use localixd_vt::{CellPixels, Engine, Frame, Ghostty, ScrollTo};
 use serde_json::json;
 
+use super::screen::Screen;
 use super::source::run_of;
 use super::terminal::{Life, Terminal};
-use super::{Call, HARNESS_NEEDS, INPUT, KEPT, Opening, Ring, TERMINALS, Terminals, Waiting};
-use super::{empty, invalid, need_of};
+use super::{Call, HARNESS_NEEDS, Opening, TERMINALS, Terminals, Waiting};
+use super::{empty, invalid, need_of, typed};
 use crate::io::{Bytes, ReadCall, TerminalCall, TerminalOpen, TerminalSize};
 use crate::machine::{self, Caller};
 use crate::{Level, Log, World};
 
 impl Terminals {
-    /// `open`, its folder read: the terminal is made, its PTY asked for and the opener attached.
+    /// `open`, its folder read: its screen is made, its PTY asked for and the opener views it.
     pub(super) fn opened(
         &mut self,
         world: &mut World,
@@ -33,12 +36,20 @@ impl Terminals {
         else {
             return;
         };
+        let Opening { params, run } = opening;
+        let size = size(params.cols.get(), params.rows.get());
+        let made = Ghostty::new(size.rows, size.cols)
+            .and_then(|screen| Ok((Engine::view(&screen)?, screen)));
+        let Ok((view, screen)) = made else {
+            let error = Error::internal_error().data(json!({
+                "reason": "the terminal's screen could not be made",
+            }));
+            return world.answer(from.conn, from.req, Err(error));
+        };
         let epoch = *self.epoch.get_or_insert_with(|| world.random());
         self.opened = self.opened.saturating_add(1);
         let id = TerminalId::new(format!("{epoch:016x}-{}", self.opened));
-        let Opening { params, run } = opening;
         let need = need_of(HARNESS_NEEDS, &params.source, Some(real.clone()));
-        let size = size(params.cols.get(), params.rows.get());
         world.terminal(TerminalCall::Open(Box::new(TerminalOpen {
             id: id.clone(),
             argv: run.argv,
@@ -47,7 +58,7 @@ impl Terminals {
             size,
         })));
         world.log(Log::new(Level::Info, "terminal.opened").with("terminal", id.as_str()));
-        self.open.push(Terminal {
+        let mut terminal = Terminal {
             id: id.clone(),
             source: params.source,
             cwd: real,
@@ -55,15 +66,21 @@ impl Terminals {
             rows: params.rows,
             need,
             opener: device,
-            attached: std::iter::once(from.conn).collect(),
-            ring: Ring::new(KEPT),
+            screen,
+            view,
+            frame: Frame::default(),
+            drawn: Screen::default(),
+            viewers: BTreeMap::new(),
+            changed: false,
             life: Life::Running,
-        });
+        };
         let result = TerminalsOpenResult {
             terminal_id: id,
             meta: None,
         };
         world.answer_with(from.conn, from.req, &result);
+        terminal.view(world, from.conn);
+        self.open.push(terminal);
     }
 
     /// A call on an open terminal, once it is reached.
@@ -72,38 +89,49 @@ impl Terminals {
             return;
         };
         let answer = match call {
-            Call::Attach(p) => {
-                terminal.attached.insert(from.conn);
-                let since = terminal.ring.since(p.cursor.map(Count::get));
-                let result = Count::new(since.from).map(|cursor| TerminalsAttachResult {
-                    cursor,
-                    truncated: since.truncated,
-                    meta: None,
-                });
-                match result {
-                    Ok(result) => world.answer_with(from.conn, from.req, &result),
-                    Err(_) => world.answer(from.conn, from.req, Err(Error::internal_error())),
-                }
-                return terminal.replay(world, from.conn, since);
-            }
-            Call::Input(p) if p.data.as_bytes().len() > INPUT => {
-                Err(invalid(&p.terminal_id, "at most 64 KiB are typed at once"))
+            Call::Attach(_) => {
+                world.answer(from.conn, from.req, Ok(empty()));
+                terminal.view(world, from.conn);
+                return terminal.tell_exited(world, from.conn);
             }
             Call::Input(p) => match terminal.life {
                 Life::Running => {
-                    let bytes = Bytes::new(p.data.into_bytes());
-                    world.terminal(TerminalCall::Input(terminal.id.clone(), bytes));
-                    Ok(empty())
+                    let bytes = typed::bytes(&mut terminal.screen, &p.events);
+                    // Typing brings the history back to the screen, as at a terminal.
+                    terminal.screen.scroll_to(ScrollTo::Bottom);
+                    if !bytes.is_empty() {
+                        world.terminal(TerminalCall::Input(terminal.id.clone(), Bytes::new(bytes)));
+                    }
+                    world.answer(from.conn, from.req, Ok(empty()));
+                    return self.changed(world, at);
                 }
                 Life::Ended(_) | Life::Closing => Err(invalid(&p.terminal_id, "it has ended")),
             },
             Call::Resize(p) => {
+                let size = size(p.cols.get(), p.rows.get());
+                if terminal
+                    .screen
+                    .resize(size.rows, size.cols, CellPixels::default())
+                    .is_err()
+                {
+                    return world.answer(
+                        from.conn,
+                        from.req,
+                        Err(invalid(&p.terminal_id, "the screen refused that size")),
+                    );
+                }
                 (terminal.cols, terminal.rows) = (p.cols, p.rows);
                 if terminal.life == Life::Running {
-                    let size = size(p.cols.get(), p.rows.get());
                     world.terminal(TerminalCall::Resize(terminal.id.clone(), size));
                 }
-                Ok(empty())
+                world.answer(from.conn, from.req, Ok(empty()));
+                return self.changed(world, at);
+            }
+            Call::Scroll(p) => {
+                let by = isize::try_from(i64::from(p.by)).unwrap_or(0);
+                terminal.screen.scroll(by);
+                world.answer(from.conn, from.req, Ok(empty()));
+                return self.changed(world, at);
             }
             Call::Close(_) => {
                 if terminal.life == Life::Running {
@@ -143,7 +171,7 @@ impl Terminals {
         let terminals = (self.open.iter())
             .filter(|terminal| terminal.life != Life::Closing)
             .filter(|terminal| terminal.reachable(world, from.conn))
-            .filter_map(Terminal::entry)
+            .map(Terminal::entry)
             .collect();
         let result = TerminalsListResult {
             terminals,
@@ -153,7 +181,7 @@ impl Terminals {
     }
 }
 
-/// A size in cells as the PTY takes it; a cell count is at most 1000 on the wire.
+/// A size in cells as the PTY and the screen take it; a cell count is at most 1000 on the wire.
 fn size(cols: u64, rows: u64) -> TerminalSize {
     TerminalSize {
         cols: u16::try_from(cols).unwrap_or(u16::MAX),

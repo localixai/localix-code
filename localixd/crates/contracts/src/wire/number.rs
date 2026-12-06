@@ -96,6 +96,45 @@ impl<const MIN: u64, const MAX: u64> From<Whole<MIN, MAX>> for u64 {
     }
 }
 
+/// A whole number of either sign from `MIN` to `MAX`, both included: a distance that may go either
+/// way (a terminal's rows scrolled, negative toward older history).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[serde(into = "i64")]
+pub struct Signed<const MIN: i64, const MAX: i64>(i64);
+
+impl<const MIN: i64, const MAX: i64> Signed<MIN, MAX> {
+    /// `value` if it is in the range.
+    ///
+    /// # Errors
+    /// [`WireError`] when it is outside `MIN..=MAX`.
+    pub fn new(value: i64) -> Result<Self, WireError> {
+        if (MIN..=MAX).contains(&value) {
+            Ok(Self(value))
+        } else {
+            Err(WireError::new("a whole number in range", &value))
+        }
+    }
+
+    /// The number.
+    #[must_use]
+    pub const fn get(self) -> i64 {
+        self.0
+    }
+}
+
+impl<'de, const MIN: i64, const MAX: i64> Deserialize<'de> for Signed<MIN, MAX> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = deserializer.deserialize_any(WholeVisitor)?;
+        Self::new(value).map_err(serde::de::Error::custom)
+    }
+}
+
+impl<const MIN: i64, const MAX: i64> From<Signed<MIN, MAX>> for i64 {
+    fn from(value: Signed<MIN, MAX>) -> Self {
+        value.0
+    }
+}
+
 /// A whole number of either sign a JavaScript number holds: zod's bare `int()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[serde(into = "i64")]

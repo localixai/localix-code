@@ -168,7 +168,9 @@ fn ready_end(master: OwnedFd) -> io::Result<AsyncFd<OwnedFd>> {
 }
 
 /// The body of `localixd __pty-exec -- <argv>`, in the child a terminal starts: it leads a new
-/// session, takes the terminal on its standard input as its controlling terminal, and becomes
+/// session, takes the terminal on its standard input as its controlling terminal, gives every
+/// stop signal its default action again (a daemon started ignoring SIGINT would hand that on), and
+/// becomes
 /// the program by its literal argv, in the folder and with the environment it was started with.
 /// It returns only when one of those fails, with the error to print.
 #[must_use]
@@ -180,6 +182,9 @@ pub fn exec(args: Vec<OsString>) -> io::Error {
     let Some(program) = args.next() else {
         return io::Error::new(io::ErrorKind::InvalidInput, "no program to run");
     };
+    if let Err(error) = crate::signals::default_after_exec() {
+        return error;
+    }
     if let Err(error) = rustix::process::setsid() {
         return error.into();
     }

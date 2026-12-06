@@ -13,7 +13,7 @@ use localixd_testkit::agent::{self, Ended, Options};
 use std::io::Write as _;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: fake-agent [bench <cwd> <sessions> <held> <historyBytes>]";
+const USAGE: &str = "usage: fake-agent [--login | bench <cwd> <sessions> <held> <historyBytes>]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,6 +21,18 @@ fn main() -> ExitCode {
     let ran = agent::run_process(async move {
         match args.as_slice() {
             [] => agent::serve_from_env(&env).await,
+            // Its terminal sign-in method's program: says it signed in when run as its
+            // definition says (the method's variable and the definition's own), else fails.
+            [flag] if flag == "--login" => {
+                let given = |key: &str| env(key).as_deref() == Some("1");
+                if !(given("FAKE_LOGIN") && given("FAKE_AGENT_AUTH")) {
+                    return Err("--login: not run as the definition says".into());
+                }
+                let mut out = std::io::stdout();
+                (out.write_all(b"signed in\r\n").and_then(|()| out.flush()))
+                    .map_err(|error| format!("stdout: {error}"))?;
+                Ok(Ended::Closed)
+            }
             [mode, cwd, sessions, held, bytes] if mode == "bench" => {
                 let number = |text: &str| {
                     text.parse::<u64>()

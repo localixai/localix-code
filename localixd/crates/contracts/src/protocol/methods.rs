@@ -246,16 +246,20 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/terminals/attach",
-        done("the kept output from a cursor (`TERMINAL_KEPT`), then live"),
+        done("a full frame of the screen the daemon keeps, then the rows that change"),
     ),
     ("_ai.localix/terminals/detach", DONE),
     (
         "_ai.localix/terminals/input",
-        done("at most `TERMINAL_INPUT` bytes a call"),
+        done("key, text and paste events encoded as the program asked; at most 256 a call"),
     ),
     (
         "_ai.localix/terminals/resize",
         done("SIGWINCH to its program"),
+    ),
+    (
+        "_ai.localix/terminals/scroll",
+        done("the rows shown moved through the kept history"),
     ),
     (
         "_ai.localix/terminals/close",

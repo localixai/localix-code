@@ -8462,7 +8462,7 @@ export type HarnessPick = {
 };
 
 /**
- * One way a harness signs in, as its initialize advertised it: a client signs it in with auth/login and this id, naming the harness in _meta["ai.localix/harness"].
+ * One way a harness signs in, as its initialize advertised it. An agent method is signed in with auth/login and this id, naming the harness in _meta["ai.localix/harness"]; a terminal method is run by opening _ai.localix/terminals/open with source { "kind": "signIn", "harnessId", "methodId" } (agents.login), and a zero exit status is a sign-in made.
  */
 export type HarnessAuthMethod = {
   id: string;
@@ -8470,26 +8470,6 @@ export type HarnessAuthMethod = {
   description?: string;
   /** A kind a client does not know is read as `other`. */
   kind: "agent" | "terminal" | "other" | string;
-  terminal?: TerminalSignIn;
-  [key: string]: unknown;
-};
-
-/**
- * What to run for a terminal sign-in on the daemon's machine, in the shape of ACP's McpServerStdio: the harness's program as the daemon starts it (command, then the rest of its argv and the method's args), with env the variables the harness's definition sets and the method's own. Given only for a terminal method, and only to a device that may sign the harness in (agents.login). A zero exit status is a sign-in made.
- */
-export type TerminalSignIn = {
-  command: string;
-  args: string[];
-  env: TerminalVariable[];
-  [key: string]: unknown;
-};
-
-/**
- * One variable of a terminal sign-in, as ACP's EnvVariable.
- */
-export type TerminalVariable = {
-  name: string;
-  value: string;
   [key: string]: unknown;
 };
 
@@ -8741,7 +8721,7 @@ export type TerminalEnd = {
 };
 
 /**
- * One open terminal: what it runs, its folder by its real path, its size, the seq its next output byte will have, and how its program ended once it has. An ended terminal stays until it is closed, so its last output can still be read.
+ * One open terminal: what it runs, its folder by its real path, its size, and how its program ended once it has. An ended terminal stays until it is closed, so its last screen can still be seen.
  */
 export type TerminalEntry = {
   terminalId: string;
@@ -8749,13 +8729,12 @@ export type TerminalEntry = {
   cwd: string;
   cols: number;
   rows: number;
-  cursor: number;
   exited?: TerminalEnd;
   [key: string]: unknown;
 };
 
 /**
- * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows).
+ * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows).
  */
 export type TerminalSource = {
   kind: "harness";
@@ -8791,9 +8770,143 @@ export type TerminalEntrySource = {
   [key: string]: unknown;
 };
 
+/**
+ * One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; or a key, by its place.
+ */
+export type TerminalInput = {
+  type: "text";
+  /** The text typed. */
+  text: string;
+  [key: string]: unknown;
+} | {
+  type: "paste";
+  /** The text pasted. */
+  text: string;
+  [key: string]: unknown;
+} | {
+  type: "key";
+  /** The key by its place on the keyboard, as the W3C KeyboardEvent.code names it (KeyA, Enter, ArrowUp). */
+  code: string;
+  /** What the key types with the person's layout and the modifiers held; absent for a key that types nothing. */
+  text?: string;
+  mods?: TerminalMods;
+  [key: string]: unknown;
+};
+
+/**
+ * The modifiers held with a key; one absent is not held.
+ */
+export type TerminalMods = {
+  shift?: boolean;
+  ctrl?: boolean;
+  alt?: boolean;
+  meta?: boolean;
+  [key: string]: unknown;
+};
+
+/**
+ * A colour, #rrggbb in lowercase hex.
+ * Not checked by this type: pattern.
+ */
+export type TerminalColor = string;
+
+/**
+ * How a span looks; a field absent is the terminal's default for it.
+ */
+export type TerminalStyle = {
+  /** The text's colour; absent: the terminal's foreground. */
+  fg?: TerminalColor;
+  /** The cells' colour; absent: the terminal's background. */
+  bg?: TerminalColor;
+  /** The underline's colour; absent: the text's. */
+  underlineColor?: TerminalColor;
+  /** Bold. */
+  bold?: true;
+  /** Italic. */
+  italic?: true;
+  /** Faint. */
+  faint?: true;
+  /** Blinking. */
+  blink?: true;
+  /** The foreground and background swapped. */
+  inverse?: true;
+  /** Not drawn; the cells keep their place. */
+  invisible?: true;
+  /** Struck through. */
+  strike?: true;
+  /** A line over the text. */
+  overline?: true;
+  /** How it is underlined; absent: not. A kind a client does not know is drawn as single. */
+  underline?: "single" | "double" | "curly" | "dotted" | "dashed" | string;
+  [key: string]: unknown;
+};
+
+/**
+ * A run of cells of one row in one style.
+ */
+export type TerminalSpan = {
+  /** Its first column, from 0. */
+  x: number;
+  text: string;
+  /** Its look, by its place in the frame's styles; absent: the default look. */
+  style?: number;
+  /** `true` when it is one character two columns wide. */
+  wide?: true;
+  [key: string]: unknown;
+};
+
+/**
+ * One row of the screen: its text left to right; a cell no span covers is blank.
+ */
+export type TerminalLine = {
+  /** The row, from 0 at the top of what is shown. */
+  y: number;
+  spans: TerminalSpan[];
+  [key: string]: unknown;
+};
+
+/**
+ * The cursor where it is shown.
+ */
+export type TerminalCursor = {
+  /** Its column. */
+  x: number;
+  /** Its row. */
+  y: number;
+  /** How it is drawn; a shape a client does not know is drawn as block. */
+  shape: "block" | "bar" | "underline" | "hollow" | string;
+  blinking: boolean;
+  [key: string]: unknown;
+};
+
+/**
+ * Where the rows shown are in the terminal's history.
+ */
+export type TerminalScroll = {
+  /** The rows there are in all, history and screen. */
+  total: number;
+  /** The first row shown, counted from the oldest. */
+  offset: number;
+  /** The rows shown. */
+  len: number;
+  [key: string]: unknown;
+};
+
+/**
+ * The terminal's own colours.
+ */
+export type TerminalColors = {
+  /** Text with no colour of its own. */
+  foreground: TerminalColor;
+  /** Cells with no colour of their own. */
+  background: TerminalColor;
+  /** The cursor's; absent: the client's choice. */
+  cursor?: TerminalColor;
+  [key: string]: unknown;
+};
+
 export type TerminalsAttachParams = {
   terminalId: string;
-  cursor?: number;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8801,8 +8914,6 @@ export type TerminalsAttachParams = {
 };
 
 export type TerminalsAttachResult = {
-  cursor: number;
-  truncated: boolean;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8846,9 +8957,29 @@ export type TerminalsExitedNotification = {
   [key: string]: unknown;
 };
 
+export type TerminalsFrameNotification = {
+  terminalId: string;
+  cols: number;
+  rows: number;
+  /** `true` when lines holds every row of the screen; otherwise only the rows that changed since this connection's previous frame. */
+  full: boolean;
+  lines: TerminalLine[];
+  /** The looks the spans name, by place. */
+  styles: TerminalStyle[];
+  /** Absent when the cursor is hidden or out of view. */
+  cursor?: TerminalCursor;
+  /** `true` while a full-screen program's own screen is shown. */
+  alternate: boolean;
+  scroll: TerminalScroll;
+  /** On a full frame, and when they change. */
+  colors?: TerminalColors;
+  [key: string]: unknown;
+};
+
 export type TerminalsInputParams = {
   terminalId: string;
-  data: string;
+  /** What was typed, in order. */
+  events: [TerminalInput, ...TerminalInput[]];
   _meta?: {
     [key: string]: unknown;
   };
@@ -8896,13 +9027,6 @@ export type TerminalsOpenResult = {
   [key: string]: unknown;
 };
 
-export type TerminalsOutputNotification = {
-  terminalId: string;
-  seq: number;
-  data: string;
-  [key: string]: unknown;
-};
-
 export type TerminalsResizeParams = {
   terminalId: string;
   cols: number;
@@ -8914,6 +9038,23 @@ export type TerminalsResizeParams = {
 };
 
 export type TerminalsResizeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsScrollParams = {
+  terminalId: string;
+  /** Rows to move by; negative is toward older history. */
+  by: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsScrollResult = {
   _meta?: {
     [key: string]: unknown;
   };

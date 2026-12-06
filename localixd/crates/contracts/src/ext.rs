@@ -26,6 +26,8 @@ mod paths;
 mod search;
 pub mod sessions;
 pub mod sign_in;
+pub mod terminal_frame;
+pub mod terminal_input;
 pub mod terminals;
 pub mod usage;
 

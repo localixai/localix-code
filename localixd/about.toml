@@ -32,3 +32,18 @@ ignore-build-dependencies = true
 ignore-dev-dependencies = true
 # Our own crates (`publish = false`) are the daemon, not a third party.
 private = { ignore = true }
+
+# ghostty-vt-sys (Apache-2.0) links libghostty-vt into the binary statically, and that library is
+# MIT under its own copyright (`LICENSE-GHOSTTY` in the crate): both texts ship.
+[ghostty-vt-sys.clarify]
+license = "Apache-2.0 AND MIT"
+
+[[ghostty-vt-sys.clarify.files]]
+path = "LICENSE"
+license = "Apache-2.0"
+checksum = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+
+[[ghostty-vt-sys.clarify.files]]
+path = "LICENSE-GHOSTTY"
+license = "MIT"
+checksum = "386211873e5b7a02f663ae4d7adf96285999f91608f8f9f31fecfd0f4095e6f1"

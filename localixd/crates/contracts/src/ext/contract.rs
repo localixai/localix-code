@@ -10,7 +10,12 @@ use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::sessions::SessionEntry;
-use crate::ext::sign_in::{HarnessAuthMethod, TerminalSignIn, TerminalVariable};
+use crate::ext::sign_in::HarnessAuthMethod;
+use crate::ext::terminal_frame::{
+    TerminalColor, TerminalColors, TerminalCursor, TerminalLine, TerminalScroll, TerminalSpan,
+    TerminalStyle,
+};
+use crate::ext::terminal_input::{TerminalInput, TerminalMods};
 use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
@@ -41,8 +46,6 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<HarnessSummary>("HarnessSummary");
     visit.shape::<HarnessDetail>("HarnessDetail");
     visit.shape::<HarnessAuthMethod>("HarnessAuthMethod");
-    visit.shape::<TerminalSignIn>("TerminalSignIn");
-    visit.shape::<TerminalVariable>("TerminalVariable");
     visit.shape::<RegistryAgent>("RegistryAgent");
     visit.shape::<Open<Decision>>("Decision");
     visit.shape::<DeviceGrant>("DeviceGrant");
@@ -54,6 +57,15 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");
     visit.shape::<TerminalEnd>("TerminalEnd");
     visit.shape::<TerminalEntry>("TerminalEntry");
+    visit.shape::<TerminalInput>("TerminalInput");
+    visit.shape::<TerminalMods>("TerminalMods");
+    visit.shape::<TerminalColor>("TerminalColor");
+    visit.shape::<TerminalStyle>("TerminalStyle");
+    visit.shape::<TerminalSpan>("TerminalSpan");
+    visit.shape::<TerminalLine>("TerminalLine");
+    visit.shape::<TerminalCursor>("TerminalCursor");
+    visit.shape::<TerminalScroll>("TerminalScroll");
+    visit.shape::<TerminalColors>("TerminalColors");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

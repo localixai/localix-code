@@ -1,7 +1,9 @@
-//! A harness signed in by ACP's own means through the daemon: a terminal method listed with what
-//! a client runs for it, an `auth/login` during which the harness asks its client a link and
-//! a form tied to that request, and one the client cancels while its link is open. The fake agent needs a sign-in here (`FAKE_AGENT_AUTH`, set by its
-//! definition, so a terminal sign-in carries it too).
+//! A harness signed in by ACP's own means through the daemon: a terminal method listed (what it
+//! runs stays the daemon's) and run in a terminal the daemon opens for it, an `auth/login` during
+//! which the harness asks its client a link and a form tied to that request, and one the client
+//! cancels while its link is open. The fake agent needs a sign-in here (`FAKE_AGENT_AUTH`, set by
+//! its definition, so a terminal sign-in carries it too: the fake's `--login` says it signed in
+//! only when run with it and its method's own variable).
 
 use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure};
 use serde_json::{Value, json};
@@ -22,22 +24,22 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Result<(), Failure> {
     std::fs::write(&config, format!("{harnesses}{set}")).map_err(failed)
 }
 
-/// The fake's program is a path of this machine's build; the daemon's requests to the client
-/// are numbered at random.
+/// The terminal's id is the daemon's own, its folder this machine's; the daemon's requests to the
+/// client are numbered at random.
 pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'static str])> {
     match case {
-        TERMINAL => Some((PROGRAM, &[])),
-        // The daemon's withdrawal names its random id of the question it put.
-        CANCELLED => Some((
-            &["/params/harnesses/0/authMethods/2/terminal/command"],
-            &["/params/cwd", "/id", "/params/requestId"],
-        )),
-        LINK => Some((
+        TERMINAL => Some((
+            &["/params/cwd", "/result/terminals/0/cwd"],
             &[
-                "/params/harnesses/0/authMethods/2/terminal/command",
-                "/params/session/updatedAt",
-                "/params/cursor",
+                "/result/terminalId",
+                "/params/terminalId",
+                "/result/terminals/0/terminalId",
             ],
+        )),
+        // The daemon's withdrawal names its random id of the question it put.
+        CANCELLED => Some((&[], &["/params/cwd", "/id", "/params/requestId"])),
+        LINK => Some((
+            &["/params/session/updatedAt", "/params/cursor"],
             &[
                 "/params/cwd",
                 "/params/sessionId",
@@ -50,12 +52,6 @@ pub(crate) fn shape(case: &str) -> Option<(&'static [&'static str], &'static [&'
     }
 }
 
-/// Where the fake's program is told.
-const PROGRAM: &[&str] = &[
-    "/params/harnesses/0/authMethods/2/terminal/command",
-    "/result/harnesses/0/authMethods/2/terminal/command",
-];
-
 fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
     let info = json!({ "name": "localixd-conformance", "version": "0" });
     let capabilities = json!({
@@ -67,8 +63,9 @@ fn initialize(daemon: &mut Daemon) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The harness started by a sign-in call lists its methods; its terminal one says what to run:
-/// the fake's program, the method's args, the variable its definition sets and the method's own.
+/// The harness started by a sign-in call lists its methods; its terminal one says only that it is
+/// one. Opened as a terminal's source, the daemon runs its program as the definition says: the
+/// fake says it signed in and ends with 0.
 pub(crate) fn sign_in_terminal_method_listed(daemon: &mut Daemon) -> Outcome {
     initialize(daemon)?;
     let meta = json!({ "ai.localix/harness": { "id": "fake" } });
@@ -77,17 +74,27 @@ pub(crate) fn sign_in_terminal_method_listed(daemon: &mut Daemon) -> Outcome {
     let listed = daemon.request("_ai.localix/harnesses/list", &json!({}))?;
     let terminal = &listed["result"]["harnesses"][0]["authMethods"][2];
     ensure(
-        terminal["kind"] == "terminal"
-            && terminal["terminal"]["args"] == json!(["--login"])
-            && terminal["terminal"]["env"]
-                == json!([
-                    { "name": "FAKE_AGENT_AUTH", "value": "1" },
-                    { "name": "FAKE_LOGIN", "value": "1" },
-                ])
-            && terminal["terminal"]["command"]
-                .as_str()
-                .is_some_and(|command| command.ends_with("fake-agent")),
+        terminal["kind"] == "terminal" && terminal.get("terminal").is_none(),
         || format!("listed: {listed}"),
+    )?;
+    let source = json!({ "kind": "signIn", "harnessId": "fake", "methodId": "terminal" });
+    let cwd = daemon.home().work().display().to_string();
+    let open = json!({ "source": source, "cwd": cwd, "cols": 80, "rows": 24 });
+    let opened = daemon.request("_ai.localix/terminals/open", &open)?;
+    ensure(opened["result"]["terminalId"].is_string(), || {
+        format!("opened: {opened}")
+    })?;
+    daemon.notified("_ai.localix/terminals/frame")?;
+    let drawn = daemon.notified("_ai.localix/terminals/frame")?;
+    ensure(drawn["lines"][0]["spans"][0]["text"] == "signed in", || {
+        format!("the sign-in's screen: {drawn}")
+    })?;
+    let exited = daemon.notified("_ai.localix/terminals/exited")?;
+    ensure(exited["code"] == 0, || format!("exited: {exited}"))?;
+    let listed = daemon.request("_ai.localix/terminals/list", &json!({}))?;
+    ensure(
+        listed["result"]["terminals"][0]["exited"] == json!({ "code": 0 }),
+        || format!("terminals: {listed}"),
     )
 }
 

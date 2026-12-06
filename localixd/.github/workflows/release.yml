@@ -132,6 +132,11 @@ jobs:
           persist-credentials: false
       - name: Rust toolchain
         run: rustup toolchain install --no-self-update
+      # Zig for libghostty-vt (crates/vt, AGENTS.md P5): Linux has no prebuilt library, so
+      # ghostty-vt-sys builds the pinned release's source with it; the version it requires.
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.0
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-deny@0.22.2,cargo-about@0.9.3,shellcheck@0.11.0
@@ -321,7 +326,8 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
-      # The zig version cargo-zigbuild's own CI builds with.
+      # The zig version cargo-zigbuild's own CI builds with, and the one ghostty-vt-sys builds
+      # libghostty-vt's source with for these targets (crates/vt).
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.17.0
