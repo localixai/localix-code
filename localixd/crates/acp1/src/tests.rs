@@ -7,6 +7,7 @@ mod methods;
 mod methods_harness;
 mod prompt;
 mod props;
+mod reopen;
 mod rig;
 mod state;
 mod terminals;

@@ -143,7 +143,28 @@ impl HarnessV1 {
         let sent = self.sent.remove(&ask).unwrap_or(Sent::Pass);
         let mut lost = Vec::new();
         let mut on = Vec::new();
+        let mut back = Vec::new();
         match (sent, result) {
+            // Closed (or not: the load says why then), the replay goes on as the load it is.
+            (Sent::Reopen(id, params), _) => {
+                self.open.remove(&id);
+                let sent = Sent::Setup {
+                    session: Some(id),
+                    resume: Some(true),
+                };
+                self.sent.insert(ask, sent);
+                back.push(ToHarness::Request {
+                    ask,
+                    method: "session/load",
+                    params,
+                });
+            }
+            (Sent::Close(id), result) => {
+                if result.is_ok() {
+                    self.open.remove(&id);
+                }
+                on.push(Inbound::Answer { ask, result });
+            }
             // The turn's end: v1's answer as the `idle` update ("Foreground signal" table), and
             // no second answer to the prompt.
             (Sent::Prompt(id), result) => on.push(self.turn_ended(&id, result, &mut lost)),
@@ -192,11 +213,7 @@ impl HarnessV1 {
                 on.push(Inbound::Answer { ask, result });
             }
         }
-        Step {
-            on,
-            back: Vec::new(),
-            lost,
-        }
+        Step { on, back, lost }
     }
 
     /// v1's answer at the end of a turn as v2's `idle` update.
@@ -247,6 +264,7 @@ impl HarnessV1 {
             .map(|session| session.commands.clone());
         let (said, options, made) = session::answer_up(answer, commands.as_ref(), lost);
         if let Some(id) = &id {
+            self.open.insert(id.clone(), ());
             let state = self.session(id, lost);
             state.set_options(options, made.is_some());
             state.turn();
