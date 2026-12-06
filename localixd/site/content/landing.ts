@@ -4,7 +4,7 @@ import type { Block, Card, LandingContent, Media, Tone } from '@/shared/config';
 // ../benches/results/ (AGENTS.md D8), and each card that quotes one links to that file. The
 // hero's film is a real session recorded with asciinema (public/demo.cast; how it is made and
 // re-made: ../recording/README.md).
-const GITHUB = 'https://github.com/localixai/localixd';
+const GITHUB = 'https://github.com/localixai/localix-code/tree/main/localixd';
 const DOCS = '/docs';
 
 const shell = (text: string): Block => ({ lang: 'shell', text });
@@ -75,7 +75,7 @@ const landing: LandingContent = {
     logo: { src: '/logo.svg', width: 48, height: 48 },
     title: { before: 'The', chip: 'unified', rest: 'interface for coding agents' },
     lede: 'localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone or a browser anywhere, over a link encrypted end to end.',
-    under: 'Recorded live in a terminal. One executable for macOS and Linux, MIT licensed, [source on GitHub](https://github.com/localixai/localixd).',
+    under: 'Recorded live in a terminal. One executable for macOS and Linux, MIT licensed, [source on GitHub](https://github.com/localixai/localix-code/tree/main/localixd).',
     film: {
       src: '/demo.cast',
       label:

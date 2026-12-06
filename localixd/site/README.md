@@ -46,6 +46,6 @@ npm run sync         # the template's changes since sitekit.synced, as a patch
 
 ## Publishing
 
-A push to `main` that changes `site/` deploys it: `../.github/workflows/site.yml` runs `npm ci && npm
+A push to `main` that changes `localixd/site/` deploys it: `localixd-site.yml` in the repository's `.github/workflows/` runs `npm ci && npm
 run check` here and puts `dist/` on the Cloudflare Pages project `localixd`, which
 serves `localixd.localix.ai`.

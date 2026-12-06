@@ -62,7 +62,8 @@ release() {
     printf '#!/bin/sh\nif [ "$1" = --version ]; then echo %s; else echo %s; fi\n' \
       "$version" "$name" | gzip -n -c >"$folder/$name"
   done
-  # `<sha256>  <name>` for every build, in byte order of the names, as release.yml writes it.
+  # `<sha256>  <name>` for every build, in byte order of the names, as localixd-release.yml
+  # writes it.
   (cd "$folder" && find . -name '*.gz' | sed 's|^\./||' | LC_ALL=C sort | while read -r name; do
     printf '%s  %s\n' "$(sha256 "$name")" "$name"
   done) >"$folder/SHA256SUMS.new"

@@ -77,7 +77,7 @@ leave it running (`detach()`).
 
 `npm install @localix-ai/localixd-sdk`, at the version of the daemon the client speaks to: the
 package is published with each release, at the daemon's version. The SDK's
-[README](https://github.com/localixai/localixd/blob/main/sdk/README.md) has every option, the
+[README](https://github.com/localixai/localix-code/blob/main/localixd/sdk/README.md) has every option, the
 transports' details and how it is built and tested.
 
 ## How it is made

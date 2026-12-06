@@ -2,7 +2,7 @@ import type { SiteConfig } from '@/shared/config';
 
 // What the site knows about itself: the daemon's name, where the site is published, the
 // repository, how the daemon is installed.
-const GITHUB = 'https://github.com/localixai/localixd';
+const GITHUB = 'https://github.com/localixai/localix-code/tree/main/localixd';
 const URL = 'https://localixd.localix.ai';
 const DOCS = '/docs';
 const DESCRIPTION =

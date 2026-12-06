@@ -1,8 +1,10 @@
-# A release of localixd (docs/development.md, "Release"). A tag `v<version>` releases; the tag
-# must be Cargo.toml's `[workspace.package]` version. Run by hand (workflow_dispatch) with
-# `publish` false, it is a dry run: every build, the signing, the notarization and the install
-# test run, and the release stays in this run's artifacts; nothing goes to the bucket. The whole
-# gate runs first.
+# A release of localixd (localixd/docs/development.md, "Release"). A tag `localixd-v<version>`
+# releases; the version must be localixd/Cargo.toml's `[workspace.package]` version. The daemon
+# is the folder localixd/ of this repository: steps that read it run there, and its tags are
+# apart from the app's (`v[0-9]*`, release.yml) and the extension's (`vscode-v*`). Run by hand
+# (workflow_dispatch) with `publish` false, it is a dry run: every build, the signing, the
+# notarization and the install test run, and the release stays in this run's artifacts; nothing
+# goes to the bucket. The whole gate runs first.
 # Each build job builds from a clean checkout before any secret is on the machine and runs the
 # executable it can.
 #
@@ -21,16 +23,16 @@
 # goes to the R2 bucket behind https://dl.localix.ai: `localixd/<version>/` first, `install.sh`
 # at the root, `localixd/latest` last, so a half-done upload never moves `latest`. A version is
 # never replaced. After the upload, the same files get a build attestation each and are attached
-# to the GitHub release `v<version>`, whose notes are the version's CHANGELOG.md section. Last,
-# npm.yml packs the same executables as the npm packages `localixd` and
+# to the GitHub release `localixd-v<version>`, whose notes are the version's CHANGELOG.md
+# section. Last, localixd-npm.yml packs the same executables as the npm packages `localixd` and
 # `@localix-ai/localixd-<os>-<arch>`, installs them on macOS and Linux, and publishes them after
 # the GitHub release (a dry run packs and installs them only).
 # Everything runs on GitHub's runners.
-name: release
+name: localixd-release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['localixd-v*']
   workflow_dispatch:
     inputs:
       version:
@@ -38,12 +40,12 @@ on:
         type: string
         required: true
       publish:
-        description: 'Upload to dl.localix.ai; only from the tag v<version> (--ref v<version>)'
+        description: 'Upload to dl.localix.ai; only from the tag localixd-v<version> (its --ref)'
         type: boolean
         default: false
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: localixd-release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -67,9 +69,12 @@ jobs:
   # The version the run releases, read first so the builds start at once; the whole gate runs
   # beside them (`gate`) and nothing is published until it has passed.
   check:
-    name: Version
+    name: localixd version
     runs-on: [self-hosted, docker]
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: localixd
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -89,11 +94,11 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           case "$EVENT" in
-            push) version="${TAG#v}" ;;
+            push) version="${TAG#localixd-v}" ;;
             workflow_dispatch)
               version="$INPUT_VERSION"
-              if [ "$PUBLISH" = true ] && [ "$REF" != "refs/tags/v$version" ]; then
-                echo "publish runs only from the tag v$version, not $REF" >&2
+              if [ "$PUBLISH" = true ] && [ "$REF" != "refs/tags/localixd-v$version" ]; then
+                echo "publish runs only from the tag localixd-v$version, not $REF" >&2
                 exit 1
               fi
               ;;
@@ -116,14 +121,19 @@ jobs:
 
   # The whole gate, run beside the builds: publishing waits for it.
   gate:
-    name: Check
+    name: localixd check
     runs-on: [self-hosted, docker]
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       # On GitHub's runners the preinstalled SDKs the check never uses take most of the disk the
-      # whole gate's test binaries need; the lab's own runners have none.
+      # whole gate's test binaries need; the lab's own runners have none. It runs before the
+      # checkout, so from the workspace itself, not localixd/.
       - name: Room on the disk
         if: runner.environment == 'github-hosted'
+        working-directory: .
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h / | tail -1
@@ -159,10 +169,16 @@ jobs:
       - run: scripts/check
 
   darwin:
-    name: Build, sign and notarize (macOS)
+    name: localixd build, sign and notarize (macOS)
     needs: check
     runs-on: macos-15
+    # The Apple secrets are this repository's `release` environment's, shared with the app's
+    # release; its tag rules must let `localixd-v*` in as well as the app's `v*`.
+    environment: release
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,15 +325,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: localixd-darwin
-          path: dist/
+          path: localixd/dist/
           if-no-files-found: error
           retention-days: 7
 
   linux:
-    name: Build (Linux, static)
+    name: localixd build (Linux, static)
     needs: check
     runs-on: [self-hosted, docker]
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -382,15 +401,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: localixd-linux
-          path: dist/
+          path: localixd/dist/
           if-no-files-found: error
           retention-days: 7
 
   sign:
-    name: Sign
+    name: localixd sign
     needs: [check, darwin, linux]
     runs-on: [self-hosted, docker]
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -399,7 +421,7 @@ jobs:
         with:
           pattern: localixd-*
           merge-multiple: true
-          path: dist
+          path: localixd/dist
       # SHA256SUMS is `<sha256>  <name>` for every file a person may download, in byte order of
       # the names. The key's private half reaches only this step's environment and a scratch file
       # removed on exit; a key whose public half is not install.sh's RELEASE_KEY is refused, and
@@ -447,12 +469,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
-          path: dist/
+          path: localixd/dist/
           if-no-files-found: error
           retention-days: 7
 
   install:
-    name: Install on ${{ matrix.runner }}
+    name: localixd install on ${{ matrix.runner }}
     needs: [check, sign]
     strategy:
       matrix:
@@ -463,14 +485,16 @@ jobs:
     timeout-minutes: 15
     steps:
       # install.sh checks the release's signature with ssh-keygen, which the lab's runner image
-      # lacks: scripts/lab-packages brings it.
+      # lacks: scripts/lab-packages brings it. The release itself is in the workspace (dist/),
+      # read without a checkout, so only this step runs in localixd/.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: runner.environment == 'self-hosted'
         with:
           persist-credentials: false
-          sparse-checkout: scripts
+          sparse-checkout: localixd/scripts
       - name: ssh-keygen on the lab's runners
         if: runner.environment == 'self-hosted'
+        working-directory: localixd
         run: scripts/lab-packages ssh-keygen:openssh-client
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -521,14 +545,14 @@ jobs:
               '
 
   # Reached only by a tag run, or by a dispatch with `publish` true, which the check job lets
-  # through only from the tag v<version>. A dispatch with `publish` false (the default) never
+  # through only from the tag localixd-v<version>. A dispatch with `publish` false (the default) never
   # reaches it: `inputs.publish` is a boolean, false there, and the event is not `push`. Only this
   # job is given the Cloudflare secrets.
   publish:
-    name: Publish
+    name: localixd publish
     needs: [check, gate, sign, install]
     if: >-
-      startsWith(github.ref, 'refs/tags/v') &&
+      startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
     runs-on: [self-hosted, docker]
@@ -577,16 +601,17 @@ jobs:
           put localixd/latest dist/latest "$text" no-cache
 
   # Every file a person downloads gets a signed statement of the workflow and commit that built it:
-  # `gh attestation verify <file> --repo localixai/localixd`. `latest` is left out: it names the
+  # `gh attestation verify <file> --repo localixai/localix-code` (a release up to 0.6.1 was
+  # attested in localixai/localixd and verifies against it). `latest` is left out: it names the
   # bucket's newest version and is no file of this release. Reached only when `publish` ran and
   # passed, under the same condition, so a dry run never starts it; only this job may mint the
   # OIDC token and write attestations. GitHub attests in a private repository only on Enterprise
   # Cloud, so while the repository is private the job is skipped and the release goes out without.
   attest:
-    name: Attest
+    name: localixd attest
     needs: [check, publish]
     if: >-
-      startsWith(github.ref, 'refs/tags/v') &&
+      startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true)) &&
       !github.event.repository.private
@@ -610,23 +635,26 @@ jobs:
             dist/SHA256SUMS.sig
             dist/install.sh
 
-  # The GitHub release `v<version>` of the tag: the files the bucket holds for this version, and
+  # The GitHub release `localixd-v<version>` of the tag: the files the bucket holds for this version, and
   # install.sh, with the version's CHANGELOG.md section as its notes. Reached only after `publish`
   # passed and `attest` passed or was skipped (a private repository), under the same condition; only this job may write the repository's releases.
   github:
-    name: GitHub release
+    name: localixd GitHub release
     needs: [check, publish, attest]
     if: >-
       always() &&
       needs.publish.result == 'success' &&
       (needs.attest.result == 'success' || needs.attest.result == 'skipped') &&
-      startsWith(github.ref, 'refs/tags/v') &&
+      startsWith(github.ref, 'refs/tags/localixd-v') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.publish == true))
     runs-on: [self-hosted, docker]
     timeout-minutes: 10
     permissions:
       contents: write
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -634,13 +662,15 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
-          path: dist
+          path: localixd/dist
       - name: Release notes
         env:
           VERSION: ${{ needs.check.outputs.version }}
         run: scripts/release-notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-      # The check job made the tag v<version> the run's ref on every path that reaches here, and
-      # --verify-tag refuses to create a tag that is not there.
+      # The check job made the tag localixd-v<version> the run's ref on every path that reaches
+      # here, and --verify-tag refuses to create a tag that is not there. The release is never
+      # marked Latest: install.sh and the app's updater read the app's files from
+      # releases/latest, which must stay the app's own `v*` release.
       # gh for the release; the lab's runner image may lack it.
       - name: gh on the lab's runners
         if: runner.environment == 'self-hosted'
@@ -651,16 +681,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          gh release create "v$VERSION" dist/localixd-"$VERSION"-*.gz dist/THIRD_PARTY_NOTICES.txt \
-            dist/SHA256SUMS dist/SHA256SUMS.sig dist/install.sh \
-            --verify-tag --title "localixd $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "localixd-v$VERSION" dist/localixd-"$VERSION"-*.gz \
+            dist/THIRD_PARTY_NOTICES.txt dist/SHA256SUMS dist/SHA256SUMS.sig dist/install.sh \
+            --verify-tag --latest=false --title "localixd $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
 
-  # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (npm.yml), from this run's
+  # The npm packages `localixd` and `@localix-ai/localixd-<os>-<arch>` (localixd-npm.yml), from this run's
   # release: packed and installed on macOS and Linux on every run that built and installed it,
   # published only once the GitHub release was made, so a dry run publishes nothing. A run that
   # should publish and did not reach the GitHub release does not start it.
   npm:
-    name: npm
+    name: localixd npm
     needs: [check, sign, install, github]
     if: >-
       always() &&
@@ -668,13 +699,13 @@ jobs:
       needs.install.result == 'success' &&
       (needs.github.result == 'success' ||
        (needs.github.result == 'skipped' &&
-        !(startsWith(github.ref, 'refs/tags/v') &&
+        !(startsWith(github.ref, 'refs/tags/localixd-v') &&
           (github.event_name == 'push' ||
            (github.event_name == 'workflow_dispatch' && inputs.publish == true)))))
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/npm.yml
+    uses: ./.github/workflows/localixd-npm.yml
     with:
       version: ${{ needs.check.outputs.version }}
       publish: ${{ needs.github.result == 'success' }}

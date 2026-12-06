@@ -6,6 +6,14 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Changed
+
+- The source moved into the Localix Code repository, in its folder `localixd/`
+  (github.com/localixai/localix-code/tree/main/localixd); `localixai/localixd` is archived. Releases
+  are tagged `localixd-v<version>` there and still go to dl.localix.ai, so `install.sh`, npm and
+  updates are unchanged. A release up to 0.6.1 is verified against `localixai/localixd`, a later
+  one against `localixai/localix-code`.
+
 ### Added
 
 - `ai.localix/provider` on each model of a harness that groups its own models by provider

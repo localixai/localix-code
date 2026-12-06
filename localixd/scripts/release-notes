@@ -6,11 +6,13 @@
 #
 #   scripts/release-notes 0.1.0
 #
+# A tag's name is taken too: `localixd-v0.1.0` (the daemon's tags in this repository) or `v0.1.0`.
 # Exit 0: the notes on stdout; 1: no notes for that version; 2: a usage error.
 set -eu
 
 [ $# -eq 1 ] || { echo "usage: scripts/release-notes <version>" >&2; exit 2; }
-version=${1#v}
+version=${1#localixd-}
+version=${version#v}
 changelog="$(cd "$(dirname "$0")/.." && pwd)/CHANGELOG.md"
 
 notes=$(awk -v want="$version" '

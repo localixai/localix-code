@@ -1,16 +1,16 @@
-# Checks site/ (the landing and the docs at localixd.localix.ai) on every change to it on main,
-# and publishes what it built to Cloudflare Pages, project localixd. Publishing needs two
+# Checks localixd/site/ (the landing and the docs at localixd.localix.ai) on every change to it
+# on main, and publishes what it built to Cloudflare Pages, project localixd. Publishing needs two
 # repository secrets, CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and
 # CLOUDFLARE_ACCOUNT_ID; until both are set the run only checks. Like CI, nothing here runs for a
-# pull request.
-name: site
+# pull request. The app's own site (site/, code.localix.ai) is site.yml's.
+name: localixd-site
 
 on:
   push:
     branches: [main]
     paths:
-      - "site/**"
-      - ".github/workflows/site.yml"
+      - "localixd/site/**"
+      - ".github/workflows/localixd-site.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,16 +18,17 @@ permissions:
 
 # The newest build wins: an older one still running has nothing to add.
 concurrency:
-  group: site
+  group: localixd-site
   cancel-in-progress: true
 
 jobs:
   site:
+    name: localixd site
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: site
+        working-directory: localixd/site
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -37,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: site/.nvmrc
+          node-version-file: localixd/site/.nvmrc
           # No dependency cache: this job publishes what it builds, so it starts from npm alone.
           package-manager-cache: false
       - run: npm ci
@@ -50,5 +51,5 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.161.0"
-          workingDirectory: site
+          workingDirectory: localixd/site
           command: pages deploy dist --project-name=localixd --branch=main

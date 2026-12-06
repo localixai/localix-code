@@ -14,7 +14,7 @@ repository works.
 
 ```sh
 cargo build --release -p localixd    # target/release/localixd; rustup installs the pinned toolchain
-scripts/setup                        # once per clone: the git hooks run scripts/check --fast
+bun install                          # at the repository root, once: its git hooks run scripts/check --fast
 scripts/check                        # every gate and the tests: what CI runs
 ```
 

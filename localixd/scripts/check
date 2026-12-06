@@ -16,7 +16,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 all="shell fmt clippy layers test benches deny notices install sdk"
-# The cargo-deny CI installs (.github/workflows/ci.yml).
+# The cargo-deny CI installs (.github/workflows/localixd-ci.yml at the repository's root).
 deny_version=0.22.2
 fast="shell fmt clippy layers"
 checks=$all
@@ -46,7 +46,7 @@ run() {
 
 for check in $checks; do
   case $check in
-    # install.sh and every script here (ci.yml installs shellcheck; here it is PATH's).
+    # install.sh and every script here (localixd-ci.yml installs shellcheck; here it is PATH's).
     shell)
       command -v shellcheck >/dev/null 2>&1 ||
         { echo "check: shell needs shellcheck on PATH" >&2; exit 1; }
@@ -62,7 +62,7 @@ for check in $checks; do
     # Every bench run once, timing nothing (V7): a fixture that no longer holds fails here, not
     # first under `cargo bench`, which alone holds the budgets.
     benches) run benches cargo test --workspace --benches --locked ;;
-    # cargo-deny is PATH's; CI pins it (ci.yml), and another version may judge otherwise.
+    # cargo-deny is PATH's; CI pins it (localixd-ci.yml), and another version may judge otherwise.
     deny)
       have=$(cargo deny --version 2>/dev/null || true)
       [ "$have" = "cargo-deny $deny_version" ] ||
@@ -75,9 +75,11 @@ for check in $checks; do
     install) run install scripts/install-test ;;
     # The client SDK (D3): its format and lint, its generated files against the two schemas, its
     # types, and its tests (the conformance traces read through its decoders). bun is PATH's.
+    # The SDK is a member of the repository's Bun workspace, whose one lock file is the root's:
+    # its packages are installed there.
     sdk)
       command -v bun >/dev/null 2>&1 || { echo "check: sdk needs bun on PATH" >&2; exit 1; }
-      [ -d sdk/node_modules ] || run sdk-deps sh -c 'cd sdk && bun install --frozen-lockfile'
+      [ -d sdk/node_modules ] || run sdk-deps sh -c 'cd .. && bun install --frozen-lockfile'
       run sdk sh -c 'cd sdk && bun run check'
       ;;
     *) echo "check: no check named $check ($all)" >&2; exit 2 ;;

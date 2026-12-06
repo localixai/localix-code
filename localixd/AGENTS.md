@@ -101,7 +101,7 @@ A claim about behaviour or speed is shown by a check, never assumed.
 | C3  | LS-DOC-3, LS-RS-3 | Every source file opens with `//!` saying what it is and why; every public item is documented; comments say what a thing is and why. | rustc `missing_docs`, `unreachable_pub`; **review** for headers |
 | C4  | LS-REPO-2 | A function at most 80 lines; small enough to read whole. | clippy `too_many_lines` (`clippy.toml`); **review** for complexity |
 | C5  | LS-DOC-5, LS-GATE-9 | Conventional Commits; a behaviour change updates `README.md` and adds an entry under `[Unreleased]` in `CHANGELOG.md` (Keep a Changelog). | **review** |
-| C6  | LS-GATE-1, LS-GATE-3, LS-GATE-4, LS-GATE-8 | One entry point, `scripts/check`, for hand, hooks and CI; the hooks (`scripts/setup`) and CI call it and nothing of their own. Never `--no-verify`. | `.github/workflows/ci.yml`, `scripts/hooks/` |
+| C6  | LS-GATE-1, LS-GATE-3, LS-GATE-4, LS-GATE-8 | One entry point, `scripts/check`, for hand, hooks and CI; the hooks (the repository's `lefthook.yml`, on what is staged or pushed under `localixd/`) and CI call it and nothing of their own. Never `--no-verify`. | `../.github/workflows/localixd-ci.yml`, `../lefthook.yml` |
 | C7  | LS-SEC-2, LS-SEC-6 | No secret in a commit; workflows pin actions by commit and read only unless a job needs more; a secret's value is never printed. | CI `secrets` (gitleaks); actionlint, **review** |
 
 Tests sit as Rust has them: unit tests in a `#[cfg(test)] mod tests` at the end of their module,
@@ -132,7 +132,6 @@ every session ended), against `perf-release-profile`'s `abort`.
 
 | Command | What |
 | ------- | ---- |
-| `scripts/setup` | once per clone: git runs `scripts/hooks/` (pre-commit and pre-push: `scripts/check --fast`) |
 | `scripts/check --fast` | shellcheck, fmt, clippy (pedantic, `-D warnings`), the layer rules; seconds on a warm build |
 | `scripts/check` | everything, CI's set: the fast checks, every test, every bench once in criterion's test mode (`cargo test --benches`: a broken fixture fails, the budgets are `cargo bench`'s), `cargo deny check`, `scripts/notices --check`, `scripts/install-test`, the SDK's `bun run check` (bun on PATH) |
 | `scripts/check --only a,b` | named checks: `shell`, `fmt`, `clippy`, `layers`, `test`, `benches`, `deny`, `notices`, `install`, `sdk` |
@@ -141,18 +140,18 @@ every session ended), against `perf-release-profile`'s `abort`.
 | `cargo test -p localixd --test layers` | one target; also `--test conformance`, `-p localixd-e2e --test vectors` |
 | `scripts/install-test` | `install.sh` against signed releases in a local folder, no network |
 | `scripts/notices` | rewrites `THIRD_PARTY_NOTICES.txt` from `Cargo.lock`: a dependency change commits it (P6) |
-| `scripts/npm-pack <version> <dir> [<out>]` | the npm packages of a release: its signature and sums checked, then five tarballs (`npm.yml`) |
+| `scripts/npm-pack <version> <dir> [<out>]` | the npm packages of a release: its signature and sums checked, then five tarballs (`localixd-npm.yml`) |
 | `scripts/npm-smoke <version> <out>` | those tarballs installed with no registry and run: `npx localixd --version`, `acp --embedded` |
 | `scripts/lab-packages CMD:PKG ...` | in a workflow on the lab's runners: the programs their image lacks, from Ubuntu's archive over HTTPS, only those missing |
 | `scripts/release-notes <version>` | prints the version's `CHANGELOG.md` section: the release's check and its GitHub release notes (C5) |
 | `scripts/fuzz [SECONDS]` | every fuzz target in turn (nightly) |
 
-The toolchain is `rust-toolchain.toml`'s. CI (`.github/workflows/ci.yml`) runs `scripts/check` on
+The toolchain is `rust-toolchain.toml`'s. CI (`localixd-ci.yml` in the repository's `.github/workflows/`) runs `scripts/check` on
 Linux and macOS with cargo-deny 0.22.2, cargo-about 0.9.3 and shellcheck 0.11.0. A release is a
-tag `v<version>` matching `Cargo.toml`'s version (`.github/workflows/release.yml`,
+tag `localixd-v<version>` matching `Cargo.toml`'s version (`localixd-release.yml`,
 `docs/development.md`, "Release"); `install.sh`'s `RELEASE_KEY` is the public half of the
 `LOCALIXD_RELEASE_KEY` secret, and the release refuses to sign with any other.
 
 CI and the release's gate install bun pinned by commit (C7), so `scripts/check` runs `sdk` there
-too. A release publishes the SDK at its version from `sdk/` (`npm.yml`, after the daemon's npm
+too. A release publishes the SDK at its version from `sdk/` (`localixd-npm.yml`, after the daemon's npm
 packages, with provenance); a ref whose `sdk/package.json` has another version publishes none.

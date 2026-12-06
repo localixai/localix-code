@@ -22,4 +22,4 @@ The same release installs without Node:
 curl -fsSL https://dl.localix.ai/install.sh | sh
 ```
 
-Documentation: https://github.com/localixai/localixd
+Documentation: https://github.com/localixai/localix-code/tree/main/localixd

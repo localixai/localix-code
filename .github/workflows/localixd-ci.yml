@@ -4,15 +4,20 @@
 # token reads only (LS-SEC-6). Linux runs the whole gate; GitHub's Mac, the slowest runner here,
 # runs only what differs by system (`--only clippy,test,install`): what reads source, the
 # dependency tree or the SDK gives the same answer on both.
-name: ci
+# The daemon is the folder localixd/ of this repository, a Cargo workspace of its own: every
+# step runs there, and only a change to it or to its workflows starts this one. The app's own CI
+# is ci.yml.
+name: localixd-ci
 
 on:
   push:
     branches: [main]
+    paths: ['localixd/**', '.github/workflows/localixd-*.yml']
   pull_request:
+    paths: ['localixd/**', '.github/workflows/localixd-*.yml']
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: localixd-ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,13 +33,16 @@ env:
 
 jobs:
   check:
-    name: check (${{ matrix.os }})
+    name: localixd check (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ (matrix.os == 'ubuntu-latest' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted", "docker"]') || matrix.os }}
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: localixd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,9 +52,12 @@ jobs:
         run: |
           rustup toolchain install --no-self-update
           rustc --version
-      # Only main saves the cache: a pull request reads main's and leaves the cache to main.
+      # Only main saves the cache: a pull request reads main's and leaves the cache to main. The
+      # daemon's workspace and target are localixd/'s, and its key is its own, apart from the app's.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          workspaces: localixd
+          key: localixd
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # Zig for libghostty-vt (crates/vt, AGENTS.md P5): Linux has no prebuilt library, so
       # ghostty-vt-sys builds the pinned release's source with it; the version it requires.
@@ -67,7 +78,7 @@ jobs:
           node-version: 22
           package-manager-cache: false
       # bun for the SDK's check (`sdk`: sdk/, AGENTS.md "Checks"), at sdk/package.json's
-      # packageManager version; the lab's runners have none.
+      # packageManager version (localixd/sdk/package.json); the lab's runners have none.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: runner.os == 'Linux'
         with:
@@ -82,8 +93,10 @@ jobs:
       - run: scripts/check ${{ runner.os == 'macOS' && '--only clippy,test,install' || '' }}
 
   secrets:
-    # LS-SEC-2: no secret in any commit, the whole history (a shallow clone would hide one).
-    name: secrets
+    # LS-SEC-2: no secret in any commit, the whole history (a shallow clone would hide one), of
+    # the daemon's folder: its history was moved under localixd/ whole, and the app's is the
+    # app's to scan. The allowlist is the daemon's own (localixd/.gitleaks.toml).
+    name: localixd secrets
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || fromJSON('["self-hosted", "docker"]') }}
     timeout-minutes: 10
     steps:
@@ -96,4 +109,5 @@ jobs:
           curl -fsSL -o gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
-          ./gitleaks git --redact --no-banner .
+          ./gitleaks git --redact --no-banner --config localixd/.gitleaks.toml \
+            --log-opts="--full-history --all -- localixd" .

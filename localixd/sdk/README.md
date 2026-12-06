@@ -290,7 +290,7 @@ The generator is `@localix-ai/flowapi`'s `rpc`, at the exact version in `devDepe
 flowapi is taken in a change of its own: the version raised, `bun run gen`, and the regenerated
 output read and committed with it.
 
-Each release publishes the package from `sdk/` at the release's version (`.github/workflows/npm.yml`,
+Each release publishes the package from `sdk/` at the release's version (`localixd-npm.yml` in the repository's `.github/workflows/`,
 after the daemon's own npm packages); a ref whose SDK has another version publishes none.
 
 ## Tests

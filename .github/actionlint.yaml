@@ -1,0 +1,7 @@
+# The labels of the lab's own runners, which actionlint cannot know of: `localix-code` and
+# `localix` (the app's and the extension's workflows), `docker` (the daemon's, localixd-*.yml).
+self-hosted-runner:
+  labels:
+    - localix-code
+    - localix
+    - docker

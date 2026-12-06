@@ -51,14 +51,19 @@ scripts/check --fast   # shellcheck, fmt, clippy, the layer rules
 scripts/check --only install,deny
 ```
 
-CI (`.github/workflows/ci.yml`) runs `scripts/check` on Linux and macOS with the pinned
-toolchain, cargo-deny 0.22.2, cargo-about 0.9.3 and shellcheck 0.11.0, and scans the history for
-secrets. Here, `scripts/notices` takes cargo-about 0.9.3 from PATH, else installs it once into
-`target/tools`; `scripts/check` takes cargo-deny, shellcheck and bun from PATH. CI has no bun
-yet, so its `scripts/check` fails at `sdk` until `ci.yml` installs it (`AGENTS.md`, "Checks").
+The daemon is the folder `localixd/` of the localix-code repository, and its workflows are in
+that repository's root `.github/workflows/` (GitHub reads them nowhere else), named
+`localixd-*.yml`; each runs its steps in `localixd/` and starts only for a change under it.
+CI (`localixd-ci.yml`) runs `scripts/check` on Linux and macOS with the pinned toolchain,
+cargo-deny 0.22.2, cargo-about 0.9.3, shellcheck 0.11.0 and bun, and scans the history of
+`localixd/` for secrets. Here, `scripts/notices` takes cargo-about 0.9.3 from PATH, else
+installs it once into `target/tools`; `scripts/check` takes cargo-deny, shellcheck and bun from
+PATH. The SDK is a member of the repository's Bun workspace: `scripts/check` installs its
+packages at the repository's root when `sdk/node_modules` is missing.
 
-`scripts/setup` installs the git hooks once per clone; they run `scripts/check --fast`. Every
-check by name, and the single test targets worth running alone, are in `AGENTS.md`, "Checks".
+`bun install` at the repository root installs its git hooks (`lefthook.yml`); for changes under
+`localixd/` they run `scripts/check --fast`. Every check by name, and the single test targets
+worth running alone, are in `AGENTS.md`, "Checks".
 
 ## The contract and conformance
 
@@ -123,8 +128,8 @@ test kit's fake agent and finds nothing.
 
 ## Release
 
-`.github/workflows/release.yml` runs on a tag `v<version>`, which must be `Cargo.toml`'s
-`[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
+`localixd-release.yml` (in the repository's root `.github/workflows/`) runs on a tag
+`localixd-v<version>`, whose version must be `Cargo.toml`'s `[workspace.package]` version, and `CHANGELOG.md` must have a `## [<version>]` section with notes
 (`scripts/release-notes <version>` prints it). It runs the gate, builds, signs and installs, then
 publishes in four places:
 
@@ -133,10 +138,12 @@ publishes in four places:
   already released is never replaced.
 - A build attestation for every file of the release (`actions/attest-build-provenance`): a signed
   statement, kept by GitHub, of the workflow run and the commit that built it.
-- The GitHub release `v<version>`, with the version's `CHANGELOG.md` section as its notes and the
-  files of the table below and `install.sh` attached.
+- The GitHub release `localixd-v<version>` of localix-code, with the version's `CHANGELOG.md`
+  section as its notes and the files of the table below and `install.sh` attached. It is never
+  marked Latest: the app's `install.sh` and its updater read the app's files from the
+  repository's latest release, which stays the app's own `v*` one.
 
-- npm, after the GitHub release (`.github/workflows/npm.yml`): the platform packages
+- npm, after the GitHub release (`localixd-npm.yml`): the platform packages
   `@localix-ai/localixd-<os>-<arch>`, each holding one executable as it was signed, then
   `localixd`, the launcher that takes them as optional dependencies at the same version, then the
   client SDK `@localix-ai/localixd-sdk`, built from `sdk/` of the ref the run publishes from when
@@ -157,18 +164,18 @@ job runs on a dry run too, but only packs the npm packages and installs them on 
 publishing job is the only one that sees `NPM_TOKEN`.
 
 ```sh
-gh workflow run release.yml --ref main -f publish=false -f version=0.1.0
+gh workflow run localixd-release.yml --ref main -f publish=false -f version=0.1.0
 ```
 
 `version` must be `Cargo.toml`'s. A dispatch with `publish` true uploads only from the tag of that
-version (`--ref v<version>`); from anywhere else the check refuses it.
+version (`--ref localixd-v<version>`); from anywhere else the check refuses it.
 
-A version already at dl.localix.ai reaches npm without a new release: `npm.yml` run by hand
-downloads it, checks its signature and sums, packs, installs and, with `publish` true from main or
-the version's tag, publishes. On a machine, the same with the release's files in a folder:
+A version already at dl.localix.ai reaches npm without a new release: `localixd-npm.yml` run by
+hand downloads it, checks its signature and sums, packs, installs and, with `publish` true from
+main or the version's tag, publishes. On a machine, the same with the release's files in a folder:
 
 ```sh
-gh workflow run npm.yml --ref main -f version=0.1.0 -f publish=true
+gh workflow run localixd-npm.yml --ref main -f version=0.1.0 -f publish=true
 scripts/npm-pack 0.1.0 <release-folder> <out> && scripts/npm-smoke 0.1.0 <out>
 ```
 
@@ -190,7 +197,8 @@ an x64 runner).
 
 A downloaded release is checked the way `install.sh` checks it: the signature of `SHA256SUMS`
 against the release key, then each file against `SHA256SUMS`. Its build attestation is checked
-with the GitHub CLI.
+with the GitHub CLI, against the repository that built it: localix-code for a release after
+0.6.1, `localixai/localixd` for 0.6.1 and before, when the daemon was a repository of its own.
 
 ```sh
 key="$(sed -n 's/^RELEASE_KEY="\(.*\)"$/\1/p' install.sh)"
@@ -198,7 +206,8 @@ printf 'localixd-release namespaces="localixd-release" %s\n' "$key" > signers
 ssh-keygen -Y verify -f signers -I localixd-release -n localixd-release \
   -s SHA256SUMS.sig < SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS   # macOS: shasum -a 256 --check --ignore-missing
-gh attestation verify localixd-0.1.0-linux-x64.gz --repo localixai/localixd
+gh attestation verify localixd-0.7.0-linux-x64.gz --repo localixai/localix-code
+gh attestation verify localixd-0.6.1-linux-x64.gz --repo localixai/localixd   # 0.6.1 and before
 ```
 
 `THIRD_PARTY_NOTICES.txt` is written from the cargo graph by cargo-about 0.9.3 (`about.toml`, the

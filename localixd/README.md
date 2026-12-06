@@ -16,9 +16,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/localixai/localixd/actions/workflows/ci.yml"><img src="https://github.com/localixai/localixd/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml"><img src="https://github.com/localixai/localix-code/actions/workflows/localixd-ci.yml/badge.svg?branch=main" alt="CI status"></a>
   <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=npm" alt="npm version"></a>
-  <a href="https://github.com/localixai/localixd/releases/latest"><img src="https://img.shields.io/github/v/release/localixai/localixd?color=black&label=release" alt="Latest release"></a>
+  <a href="https://www.npmjs.com/package/localixd"><img src="https://img.shields.io/npm/v/localixd?color=black&label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/macOS%20%C2%B7%20Linux-black" alt="macOS and Linux">
   <a href="https://buymeacoffee.com/localix"><img src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white" alt="Buy us a coffee"></a>
@@ -185,7 +185,7 @@ The toolchain is the one `rust-toolchain.toml` pins; rustup installs it on the f
 ```sh
 cargo build --release -p localixd    # target/release/localixd
 cargo run -- <command>               # from the checkout
-scripts/setup                        # once per clone: the git hooks run scripts/check --fast
+bun install                          # at the repository root, once: its git hooks run scripts/check --fast
 ```
 
 ## Support

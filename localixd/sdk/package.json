@@ -9,16 +9,16 @@
     "localixd",
     "sdk"
   ],
-  "homepage": "https://github.com/localixai/localixd/tree/main/sdk#readme",
+  "homepage": "https://github.com/localixai/localix-code/tree/main/localixd/sdk#readme",
   "bugs": {
-    "url": "https://github.com/localixai/localixd/issues"
+    "url": "https://github.com/localixai/localix-code/issues"
   },
   "license": "MIT",
   "author": "Localix Lab (https://localix.ai)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/localixai/localixd.git",
-    "directory": "sdk"
+    "url": "git+https://github.com/localixai/localix-code.git",
+    "directory": "localixd/sdk"
   },
   "files": [
     "dist",
