@@ -1,7 +1,8 @@
 //! localixd's socket as the daemon-terminal tests meet it: a WebSocket on a Unix socket
 //! (RFC 6455), its frames read and written by hand. `Replay` stands in for `serve` before the
 //! app's client and plays a recorded terminal's frames; `record` asks a real `serve` for a shell
-//! and keeps every frame it sends, to be played.
+//! and keeps every frame it sends, to be played, with what its viewer asked once the output was
+//! in (a selection, a find) drawn in them.
 
 use std::io::{BufRead as _, BufReader, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -237,17 +238,24 @@ impl Drop for Daemon {
     }
 }
 
+/// How long a shell's frames must have stopped before its output counts as in and `asks` are
+/// asked: its script waits longer than this before it ends.
+pub(crate) const SETTLED: Duration = Duration::from_millis(800);
+/// How long the serve may say nothing otherwise.
+const QUIET_MOST: Duration = Duration::from_secs(30);
+
 /// A shell of the `serve` on `socket`, opened in `cwd` at `(columns, rows)`: every frame it
-/// sent, in order, until it exited, and how it exited.
+/// sent, in order, until it exited, and how it exited. `asks` (a method and its params, the
+/// terminal's id put in) are asked of it once no frame came for [`SETTLED`], each answered with
+/// no error.
 pub(crate) fn record(
     socket: &Path,
     cwd: &Path,
     (columns, rows): (u16, u16),
+    asks: &[(&str, Value)],
 ) -> (Vec<Value>, Value) {
     let stream = UnixStream::connect(socket).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(30)))
-        .unwrap();
+    stream.set_read_timeout(Some(QUIET_MOST)).unwrap();
     let mut to = stream.try_clone().unwrap();
     let mut from = BufReader::new(stream);
     let upgrade = "GET /acp HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n\
@@ -268,15 +276,48 @@ pub(crate) fn record(
     ask(&mut to, 1, "initialize", greeting);
     let open = json!({ "source": { "kind": "shell" }, "cwd": cwd, "cols": columns, "rows": rows });
     ask(&mut to, 2, "_ai.localix/terminals/open", open);
+    // The messages come over a channel, so a pause in them is waited for by its deadline.
+    let (heard_one, messages) = std::sync::mpsc::sync_channel(64);
+    std::thread::Builder::new()
+        .name("record".into())
+        .spawn(move || {
+            while let Some(text) = heard(&mut from) {
+                if heard_one.send(text).is_err() {
+                    return;
+                }
+            }
+        })
+        .unwrap();
     let mut frames = vec![];
+    // The terminal's id, once it is open, while its asks wait.
+    let mut waiting = None;
     loop {
-        let text =
-            heard(&mut from).unwrap_or_else(|| panic!("the serve ended before the terminal did"));
+        let quiet = if waiting.is_some() {
+            SETTLED
+        } else {
+            QUIET_MOST
+        };
+        let text = match messages.recv_timeout(quiet) {
+            Ok(text) => text,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if waiting.is_some() => {
+                let id: Value = waiting.take().unwrap_or_default();
+                for (at, (method, params)) in (3..).zip(asks) {
+                    let mut params = params.clone();
+                    params["terminalId"] = id.clone();
+                    ask(&mut to, at, method, params);
+                }
+                continue;
+            }
+            Err(why) => panic!("the serve ended or went quiet before the terminal did: {why}"),
+        };
         let mut message: Value = serde_json::from_str(&text).unwrap();
         assert!(message.get("error").is_none(), "{message}");
         match message["method"].as_str() {
             Some("_ai.localix/terminals/frame") => frames.push(message["params"].take()),
             Some("_ai.localix/terminals/exited") => return (frames, message["params"].take()),
+            None if message["id"] == 2 && !asks.is_empty() => {
+                waiting = Some(message["result"]["terminalId"].clone());
+            }
             _ => {}
         }
     }

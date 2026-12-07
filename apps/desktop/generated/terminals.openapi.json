@@ -64,6 +64,36 @@
       },
       "TerminalsExitedNotification": {
         "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsExitedNotification"
+      },
+      "TerminalSelect": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalSelect"
+      },
+      "TerminalFind": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalFind"
+      },
+      "TerminalsScrollToParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsScrollToParams"
+      },
+      "TerminalsSelectParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsSelectParams"
+      },
+      "TerminalsCopyParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsCopyParams"
+      },
+      "TerminalsCopyResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsCopyResult"
+      },
+      "TerminalsFindParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsFindParams"
+      },
+      "TerminalsFindResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsFindResult"
+      },
+      "TerminalsLinkAtParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsLinkAtParams"
+      },
+      "TerminalsLinkAtResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsLinkAtResult"
       }
     }
   }

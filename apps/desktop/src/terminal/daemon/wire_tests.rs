@@ -8,16 +8,24 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
-use super::{ATTACH, CLOSE, EXITED, FRAME, INPUT, Incoming, OPEN, RESIZE, SCROLL, greeted, read};
+use super::{
+    ATTACH, CLOSE, COPY, EXITED, FIND, FRAME, INPUT, Incoming, LINK_AT, OPEN, RESIZE, SCROLL,
+    SCROLL_TO, SELECT, greeted, read,
+};
 
 /// Each method by the schema's type that carries it (its `x-method`).
-const METHODS: [(&str, &str); 8] = [
+const METHODS: [(&str, &str); 13] = [
     ("TerminalsOpenParams", OPEN),
     ("TerminalsAttachParams", ATTACH),
     ("TerminalsInputParams", INPUT),
     ("TerminalsResizeParams", RESIZE),
     ("TerminalsScrollParams", SCROLL),
     ("TerminalsCloseParams", CLOSE),
+    ("TerminalsScrollToParams", SCROLL_TO),
+    ("TerminalsSelectParams", SELECT),
+    ("TerminalsCopyParams", COPY),
+    ("TerminalsFindParams", FIND),
+    ("TerminalsLinkAtParams", LINK_AT),
     ("TerminalsFrameNotification", FRAME),
     ("TerminalsExitedNotification", EXITED),
 ];

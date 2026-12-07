@@ -25,14 +25,19 @@ pub(super) mod types {
     ));
 }
 
+/// What the pointer did, as a `mouse` event says it: a press, a release, a move.
+pub(super) use types::Merged2ObjectAction as Pointed;
 pub(crate) use types::{
     Integer, TerminalColors, TerminalInput, TerminalLine, TerminalMark, TerminalMods,
-    TerminalStyle, TerminalsExitedNotification, TerminalsFrameNotification, TerminalsOpenResult,
+    TerminalStyle, TerminalsCopyResult, TerminalsExitedNotification, TerminalsFindResult,
+    TerminalsFrameNotification, TerminalsLinkAtResult, TerminalsOpenResult,
 };
 use types::{
+    Merged2Object as Mouse, Merged2Object2 as Wheel, Merged2Object2Type as WheelKind,
     Merged2Object3 as Typed, Merged2Object3Type as TypedKind, Merged2Object4 as Pasted,
     Merged2Object4Type as PastedKind, Merged2Object5 as Pressed, Merged2Object5Type as PressedKind,
     Merged2Object6 as Focused, Merged2Object6Type as FocusedKind,
+    Merged2ObjectButton as WireButton, Merged2ObjectType as MouseKind,
 };
 
 pub(super) const INITIALIZE: &str = "initialize";
@@ -42,6 +47,11 @@ pub(super) const INPUT: &str = "_ai.localix/terminals/input";
 pub(super) const RESIZE: &str = "_ai.localix/terminals/resize";
 pub(super) const SCROLL: &str = "_ai.localix/terminals/scroll";
 pub(super) const CLOSE: &str = "_ai.localix/terminals/close";
+pub(super) const SCROLL_TO: &str = "_ai.localix/terminals/scrollTo";
+pub(super) const SELECT: &str = "_ai.localix/terminals/select";
+pub(super) const COPY: &str = "_ai.localix/terminals/copy";
+pub(super) const FIND: &str = "_ai.localix/terminals/find";
+pub(super) const LINK_AT: &str = "_ai.localix/terminals/linkAt";
 pub(super) const FRAME: &str = "_ai.localix/terminals/frame";
 pub(super) const EXITED: &str = "_ai.localix/terminals/exited";
 
@@ -167,6 +177,46 @@ pub(super) fn focused(on: bool) -> TerminalInput {
     TerminalInput::Object6(Focused {
         r#type: FocusedKind::Focus,
         on,
+        extra: std::collections::BTreeMap::new(),
+    })
+}
+
+/// The pointer at cell `(x, y)` doing `action`, `button` down (or let go of), `mods` held: to a
+/// program that reads the mouse. A wheel's buttons have no place here: the wheel is `wheeled`.
+pub(super) fn pointed(
+    action: Pointed,
+    button: Option<crate::surface::Button>,
+    (x, y): (u16, u16),
+    mods: Option<TerminalMods>,
+) -> TerminalInput {
+    let button = button.and_then(|button| match button {
+        crate::surface::Button::Left => Some(WireButton::Left),
+        crate::surface::Button::Middle => Some(WireButton::Middle),
+        crate::surface::Button::Right => Some(WireButton::Right),
+        crate::surface::Button::WheelUp
+        | crate::surface::Button::WheelDown
+        | crate::surface::Button::WheelLeft
+        | crate::surface::Button::WheelRight => None,
+    });
+    TerminalInput::Object(Mouse {
+        r#type: MouseKind::Mouse,
+        action,
+        button,
+        x: Integer::from(u32::from(x)),
+        y: Integer::from(u32::from(y)),
+        mods,
+        extra: std::collections::BTreeMap::new(),
+    })
+}
+
+/// The wheel turned `by` rows (negative toward older ones) over cell `(x, y)`, `mods` held.
+pub(super) fn wheeled(by: i64, (x, y): (u16, u16), mods: Option<TerminalMods>) -> TerminalInput {
+    TerminalInput::Object2(Wheel {
+        r#type: WheelKind::Wheel,
+        by: Integer::from(by),
+        x: Integer::from(u32::from(x)),
+        y: Integer::from(u32::from(y)),
+        mods,
         extra: std::collections::BTreeMap::new(),
     })
 }

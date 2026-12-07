@@ -5,8 +5,12 @@
 - A terminal tab can show a terminal localixd runs instead of one of the app's own, behind a
   switch for development (`LOCALIX_CODE_DAEMON_TERMINALS=1`, off by default): one connection to
   the daemon's socket for every terminal shown, made again when the daemon restarts, its types
-  generated from the daemon's schema. Its pixels are held to the app's own terminal's, and a
-  benchmark measures a key to its frame on both.
+  generated from the daemon's schema. The pointer works in it as in the app's own: a program
+  that reads the mouse gets it, else a drag, two clicks or three select (Option selects over
+  such a program), and the wheel, focus, Select All, Copy, Find with its count and ⌘ on a link
+  are this view's own, so another device watching the same terminal sees none of them. Its
+  pixels are held to the app's own terminal's, a selection and a find's matches among them, and
+  a benchmark measures a key to its frame on both.
 
 - A narrow side or window no longer cuts a row of names: the Git view's repository and branch,
   the Files view's folder, the status bar's items, the offer bar's sentence, the search's

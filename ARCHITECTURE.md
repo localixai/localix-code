@@ -263,9 +263,14 @@ normal tests in CI.
   daemon's schema by flowapi (`apps/desktop/generated/terminals.rs`, from the components
   `generated/terminals.openapi.json` names; `apps/desktop/scripts/gen-terminals.sh`), and a test
   holds the file to the schema's digest (`generated/terminals.digest`). `screen.rs` keeps the
-  frames and makes the view's, `keys.rs` names the person's keys as the contract does. A tab
-  shows one only while `LOCALIX_CODE_DAEMON_TERMINALS` is set where the app is opened; what the
-  contract does not carry yet does nothing there, marked `GAP` in `surface.rs`.
+  frames and makes the view's, `keys.rs` names the person's keys as the contract does,
+  `pointer.rs` the pointer (in cells: the program's while the frame says it reads the mouse,
+  else this viewer's own selection by the app's gestures), and `links.rs` finds where a link the
+  daemon names is written in its row. The selection, a copy, a find and a link are each viewer's
+  own in the daemon; the window's thread waits only for what it must show at once (a copy's
+  text, a find's count, a link), half a second at most. A tab shows one only while
+  `LOCALIX_CODE_DAEMON_TERMINALS` is set where the app is opened; what the contract does not
+  carry yet does nothing there, marked `GAP` in `surface.rs`.
   `apps/desktop/tests/view_daemon.rs` holds its pixels to the app's own terminal's.
 - **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
   heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,

@@ -176,12 +176,24 @@ impl Screen {
         self.alternate
     }
 
-    pub(super) fn offset(&self) -> u64 {
-        self.scroll.offset
+    /// Its columns and rows.
+    pub(super) fn grid(&self) -> (u16, u16) {
+        let lines = u16::try_from(self.rows.len()).unwrap_or(u16::MAX);
+        (self.columns, lines)
     }
 
-    pub(super) fn rows_in_all(&self) -> u64 {
-        self.scroll.total
+    /// Whether the program reads the mouse.
+    pub(super) fn mouse_taken(&self) -> bool {
+        self.mouse_taken
+    }
+
+    pub(super) fn ended(&self) -> bool {
+        self.ended.is_some()
+    }
+
+    /// The row shown at `y`.
+    pub(super) fn row(&self, y: u16) -> Option<&Row> {
+        self.rows.get(usize::from(y))
     }
 }
 

@@ -39,7 +39,8 @@ fn typed(key: &Key) -> Option<String> {
     fits.then_some(text)
 }
 
-fn mods(mods: Mods) -> Option<TerminalMods> {
+/// The modifiers held, as the contract names them; none when none is.
+pub(super) fn mods(mods: Mods) -> Option<TerminalMods> {
     let held = |mod_: u16| mods.has(mod_).then_some(true);
     let wire = TerminalMods {
         shift: held(Mods::SHIFT),

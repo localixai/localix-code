@@ -1,23 +1,35 @@
 //! A terminal of localixd's as a view draws and acts on it (`surface::Surface`): the daemon runs
 //! the program and keeps its screen, this keeps the frames it is sent (`screen.rs`) and tells it
-//! what the person does. Nothing waits on the daemon from the window's thread: what is told is
-//! queued and sent by the connection's writer, and what comes back wakes the view.
+//! what the person does: keys, the pointer (`pointer.rs`), the wheel, focus, and this viewer's own
+//! scrolling, selection and find. What is told is queued and sent by the connection's writer, and
+//! what comes back wakes the view; the window's thread waits only for what it must show at once
+//! (a copy's text, a find's count, the link under the pointer), each for at most [`ASK_MOST`].
 //!
 //! What the contract does not carry yet falls back to doing nothing, marked `GAP` where it is:
-//! the selection, a copy, a find, a link under the pointer, the pointer in a program that takes
-//! it, the program's copy and bell, whether it reads a password, and the cell's size in pixels.
+//! the program's copy and bell, whether it reads a password, clearing the history, a recount of
+//! a find as output comes, and the cell's size in pixels.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::de::DeserializeOwned;
 
 use super::client::{Client, Listener};
 use super::params;
+use super::pointer::{Pointer, Select, Told};
 use super::screen::Screen;
 use super::wire::{self, TerminalsExitedNotification, TerminalsFrameNotification};
 use crate::lock;
 use crate::surface::{
-    CellPixels, Count, FindStep, Frame, Geometry, Key, KeyCode, Link, Mouse, OptionMeta, Palette,
-    Routed, ScrollTo, Surface,
+    CellPixels, Count, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta, Palette, Routed,
+    ScrollTo, Surface,
 };
+
+/// The longest the window's thread waits for an answer it must show.
+const ASK_MOST: Duration = Duration::from_millis(500);
+
+/// A link asked for: the cell asked about, and what it links to.
+type Asked = ((u16, u16), Option<Link>);
 
 /// What the client hears of one terminal and the view reads: its screen, and who to wake.
 #[derive(Default)]
@@ -27,6 +39,12 @@ struct Shown {
     /// The size last told, so a resize to the same is not sent again.
     size: Mutex<(u16, u16)>,
     changed: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
+    pointer: Mutex<Pointer>,
+    /// Where this viewer's find is, as the daemon last answered.
+    found: Mutex<Count>,
+    /// The link last asked for and its cell, until a frame changes what the cells hold: the view
+    /// asks at every move of the pointer while ⌘ is held.
+    link: Mutex<Option<Asked>>,
 }
 
 impl Shown {
@@ -41,6 +59,7 @@ impl Shown {
 impl Listener for Shown {
     fn frame(&self, frame: &TerminalsFrameNotification) {
         lock(&self.screen).take(frame);
+        *lock(&self.link) = None;
         self.wake();
     }
 
@@ -112,6 +131,23 @@ impl DaemonSurface {
                 .tell(wire::SCROLL, &params::scroll(&self.id, by));
         }
     }
+
+    fn select(&self, select: Select) {
+        self.client
+            .tell(wire::SELECT, &params::select(&self.id, select));
+    }
+
+    /// `method`'s answer read as `T`, within [`ASK_MOST`]; none, with a line in the log, when the
+    /// daemon refused, did not answer in time, or answered what is not one.
+    fn ask<T: DeserializeOwned>(&self, method: &str, params: &impl serde::Serialize) -> Option<T> {
+        let answer = self.client.ask(method, params, ASK_MOST);
+        let read = answer.and_then(|answer| {
+            serde_json::from_value(answer)
+                .map_err(|why| format!("an answer of another shape: {why}"))
+        });
+        read.map_err(|why| log::warn!("{method} of a terminal of localixd's: {why}"))
+            .ok()
+    }
 }
 
 impl Drop for DaemonSurface {
@@ -164,47 +200,44 @@ impl Surface for DaemonSurface {
         }
     }
 
-    fn mouse(&self, _mouse: &Mouse, _geometry: &Geometry) -> Routed {
-        // GAP: the pointer (a program's mouse reports, the selection) waits for the contract's
-        // `mouse` input and per-viewer selection.
-        Routed::Nothing
+    fn mouse(&self, mouse: &Mouse, geometry: &Geometry) -> Routed {
+        let (grid, taken) = {
+            let screen = lock(&self.shown.screen);
+            (screen.grid(), screen.mouse_taken())
+        };
+        let (routed, told) = lock(&self.shown.pointer).mouse(mouse, geometry, grid, taken);
+        for told in told {
+            match told {
+                Told::Input(event) => self.input(vec![event]),
+                Told::Select(select) => self.select(select),
+            }
+        }
+        routed
     }
 
-    fn wheel(&self, lines: i32, _mouse: &Mouse, _geometry: &Geometry) {
-        let alternate = lock(&self.shown.screen).alternate();
-        if alternate {
-            // A full-screen program scrolls by its arrows, as a terminal's alternate scroll does.
-            let code = if lines > 0 {
-                KeyCode::ArrowUp
-            } else {
-                KeyCode::ArrowDown
-            };
-            let arrow = Key {
-                code,
-                ..Key::default()
-            };
-            let meta = *lock(&self.shown.meta);
-            let events: Vec<_> = (0..lines.unsigned_abs().min(64))
-                .filter_map(|_| super::keys::input(&arrow, meta))
-                .collect();
-            self.input(events);
-            return;
+    fn wheel(&self, lines: i32, mouse: &Mouse, geometry: &Geometry) {
+        let (grid, ended) = {
+            let screen = lock(&self.shown.screen);
+            (screen.grid(), screen.ended())
+        };
+        // A program that ended takes no input: its history is scrolled as it stands.
+        match ended {
+            true => self.scroll(-i64::from(lines)),
+            false if lines != 0 => {
+                self.input(vec![super::pointer::wheel(lines, mouse, geometry, grid)]);
+            }
+            false => {}
         }
-        self.scroll(-i64::from(lines));
     }
 
     fn scroll_to(&self, to: ScrollTo) {
-        let (offset, total) = {
-            let screen = lock(&self.shown.screen);
-            (screen.offset(), screen.rows_in_all())
+        let row = match to {
+            ScrollTo::Top => Some(0),
+            ScrollTo::Row(row) => Some(row),
+            ScrollTo::Bottom => None,
         };
-        let target = match to {
-            ScrollTo::Top => 0,
-            ScrollTo::Bottom => total,
-            ScrollTo::Row(row) => row,
-        };
-        let by = i64::try_from(target).unwrap_or(i64::MAX) - i64::try_from(offset).unwrap_or(0);
-        self.scroll(by);
+        self.client
+            .tell(wire::SCROLL_TO, &params::scroll_to(&self.id, row));
     }
 
     fn focus(&self, on: bool) {
@@ -218,11 +251,15 @@ impl Surface for DaemonSurface {
     }
 
     fn copy(&self) -> Option<String> {
-        None // GAP: per-viewer selection and copy.
+        let copied: wire::TerminalsCopyResult = self.ask(wire::COPY, &params::copy(&self.id))?;
+        copied.text.filter(|text| !text.is_empty())
     }
 
     fn select_all(&self) {
-        // GAP: per-viewer selection.
+        let all = lock(&self.shown.pointer).select_all();
+        if let Told::Select(select) = all {
+            self.select(select);
+        }
     }
 
     fn clear(&self) {
@@ -233,12 +270,46 @@ impl Surface for DaemonSurface {
         }
     }
 
-    fn find(&self, _step: &FindStep) -> Count {
-        Count::default() // GAP: per-viewer find.
+    fn find(&self, step: &FindStep) -> Count {
+        // GAP: the contract has no recount that keeps the current match (the daemon looks in
+        // new output itself, but says its count only when asked a step): a recount is the count
+        // last answered.
+        let Some(asked) = params::find(&self.id, step) else {
+            return *lock(&self.shown.found);
+        };
+        let answer: Option<wire::TerminalsFindResult> = self.ask(wire::FIND, &asked);
+        let count = answer.map_or_else(Count::default, |found| Count {
+            at: (found.at.as_u64())
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+            total: (found.total.as_u64())
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+        });
+        *lock(&self.shown.found) = count;
+        count
     }
 
-    fn link_at(&self, _column: u16, _y: u16) -> Option<Link> {
-        None // GAP: linkAt.
+    fn link_at(&self, column: u16, y: u16) -> Option<Link> {
+        if let Some((at, link)) = lock(&self.shown.link).as_ref()
+            && *at == (column, y)
+        {
+            return link.clone();
+        }
+        let asked = params::link_at(&self.id, (column, y));
+        let answer: Option<wire::TerminalsLinkAtResult> = self.ask(wire::LINK_AT, &asked);
+        let uri = answer
+            .and_then(|answer| answer.uri)
+            .filter(|uri| !uri.is_empty());
+        let link = uri.map(|uri| {
+            let screen = lock(&self.shown.screen);
+            let spans = (screen.row(y).into_iter())
+                .map(|row| super::links::stretch(row, &uri, column))
+                .collect();
+            Link { uri, spans }
+        });
+        *lock(&self.shown.link) = Some(((column, y), link.clone()));
+        link
     }
 
     fn copied(&self) -> Option<String> {

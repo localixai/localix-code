@@ -93,13 +93,24 @@ impl Client {
 
     /// Request `method` and wait for its answer.
     pub(super) fn call(&self, method: &str, params: &impl Serialize) -> Result<Value, String> {
+        self.ask(method, params, ANSWER_MOST)
+    }
+
+    /// Request `method` and wait for its answer `within` at most: what a view must show at once
+    /// (a copy's text, a find's count, a link) is asked so, never held longer than that.
+    pub(super) fn ask(
+        &self,
+        method: &str,
+        params: &impl Serialize,
+        within: Duration,
+    ) -> Result<Value, String> {
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed);
         let line = wire::request(id, method, params).ok_or("a request that is no JSON")?;
         let (answer, answered) = sync_channel(1);
         lock(&self.inner.waiting).insert(id, answer);
         let sent = self.send(line);
         let said = sent.and_then(|()| {
-            (answered.recv_timeout(ANSWER_MOST))
+            (answered.recv_timeout(within))
                 .map_err(|why| format!("localixd did not answer {method}: {why}"))?
         });
         lock(&self.inner.waiting).remove(&id);

@@ -29,10 +29,14 @@ LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only
   made. The daemon must grant `local` a shell (`localixd devices allow local terminals.shell`;
   no built-in profile does), else the tab falls back to the app's own terminal. Its types come
   from the daemon's schema: after a change there, `apps/desktop/scripts/gen-terminals.sh` writes
-  them again with flowapi 0.4.0's command line (`FLOWAPI=`), and `cargo test` fails until it has.
+  them again with flowapi 0.4.0's command line (`FLOWAPI=`: the Rust one; the npm package's
+  `flowapi` prints TypeScript only), and `cargo test` fails until it has. A new type or method
+  the client uses is first named in `generated/terminals.openapi.json`.
   `apps/desktop/tests/view_daemon.rs` replays frames recorded from a real `serve`
-  (`tests/fixtures/terminal/daemon/`); `LOCALIX_CODE_RECORD_DAEMON=<localixd>` records them anew
-  in a folder of the test's own, to be read before they are kept.
+  (`tests/fixtures/terminal/daemon/`), some with a viewer's selection or find drawn in them;
+  `LOCALIX_CODE_RECORD_DAEMON=<localixd>` (built from this tree's `localixd/`) records them anew
+  in a folder of the test's own, asking each case's selection and find once its output is in,
+  to be read before they are kept.
 - `apps/desktop/bench/` measures the terminal core against the cores other terminals are built on: how fast
   each takes in a program's output, what it holds, and whether each ends on the same screen
   (`apps/desktop/bench/run.sh`; `apps/desktop/bench/README.md` says what and how, `apps/desktop/bench/results/latest.md` the last

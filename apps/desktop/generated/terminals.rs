@@ -256,6 +256,183 @@ pub struct TerminalsExitedNotificationType {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+pub type TerminalSelect = Merged3;
+
+pub type TerminalFind = Merged4;
+
+pub type TerminalsScrollToParams = TerminalsScrollToParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsScrollToParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// The row of the history to show first, as scroll.offset counts it (0 is the oldest kept); absent, the view goes back to the screen and follows the output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<Integer>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsScrollToParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsScrollToParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsSelectParams = TerminalsSelectParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSelectParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub select: Merged3,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsSelectParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSelectParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsCopyParams = TerminalsCopyParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsCopyParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsCopyParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsCopyParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsCopyResult = TerminalsCopyResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsCopyResultType {
+    /// The selected text as it is copied, wrapped lines joined and trailing blanks left out; absent when nothing is selected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsCopyResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsCopyResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsFindParams = TerminalsFindParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFindParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub find: Merged4,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsFindParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFindParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsFindResult = TerminalsFindResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFindResultType {
+    /// The current match, counted from the top from 1; 0 for none.
+    pub at: Integer,
+    /// How many matches there are.
+    pub total: Integer,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsFindResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFindResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsLinkAtParams = TerminalsLinkAtParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsLinkAtParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsLinkAtParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsLinkAtParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsLinkAtResult = TerminalsLinkAtResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsLinkAtResultType {
+    /// What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uri: Option<String>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsLinkAtResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsLinkAtResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum Merged {
@@ -635,6 +812,187 @@ pub struct TerminalMark {
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum Merged3 {
+    Object(Merged3Object),
+    Object2(Merged3Object2),
+    Object3(Merged3Object3),
+    Object4(Merged3Object4),
+    Object5(Merged3Object5),
+    Object6(Merged3Object6),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object {
+    pub action: Merged3ObjectAction,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3ObjectAction {
+    #[serde(rename = "start")]
+    Start,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object2 {
+    pub action: Merged3Object2Action,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object2Action {
+    #[serde(rename = "extend")]
+    Extend,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object3 {
+    pub action: Merged3Object3Action,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object3Action {
+    #[serde(rename = "word")]
+    Word,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object4 {
+    pub action: Merged3Object4Action,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object4Action {
+    #[serde(rename = "line")]
+    Line,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object5 {
+    pub action: Merged3Object5Action,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object5Action {
+    #[serde(rename = "all")]
+    All,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object6 {
+    pub action: Merged3Object6Action,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object6Action {
+    #[serde(rename = "clear")]
+    Clear,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum Merged4 {
+    Object(Merged4Object),
+    Object2(Merged4Object2),
+    Object3(Merged4Object3),
+    Object4(Merged4Object4),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged4Object {
+    pub r#type: Merged4ObjectType,
+    /// What to look for.
+    pub text: String,
+    /// Whether case counts; absent, it does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub case: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged4ObjectType {
+    #[serde(rename = "query")]
+    Query,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged4Object2 {
+    pub r#type: Merged4Object2Type,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged4Object2Type {
+    #[serde(rename = "next")]
+    Next,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged4Object3 {
+    pub r#type: Merged4Object3Type,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged4Object3Type {
+    #[serde(rename = "previous")]
+    Previous,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged4Object4 {
+    pub r#type: Merged4Object4Type,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged4Object4Type {
+    #[serde(rename = "close")]
+    Close,
 }
 
 /// A JSON integer: any number with no fraction, `1.0` and `1e20` among them. Exact from
