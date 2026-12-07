@@ -144,6 +144,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(unix)]
     fn access_of(path: &Path) -> Access {
         Native::access(&fs::metadata(path).unwrap())
     }
@@ -157,6 +158,9 @@ mod tests {
         names
     }
 
+    // A file's access on Windows is its access list, which a file made in a private folder
+    // takes from it: there an ordinary file and a private one have the same flags to compare.
+    #[cfg(unix)]
     #[test]
     fn a_new_file_is_ordinary_its_folders_made_a_replaced_one_keeps_its_access() {
         let dir = tempfile::TempDir::new().unwrap();
@@ -207,11 +211,14 @@ mod tests {
         assert_eq!(names(dir.path()), Vec::<String>::new());
         // And a temporary that cannot be made (a folder only readable, set Unix's way: a test of
         // another system names its own) leaves nothing either.
-        let mode = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode;
-        fs::set_permissions(dir.path(), mode(0o500)).unwrap();
-        let refused = replace(&dir.path().join("b.txt"), b"x", None).unwrap_err();
-        fs::set_permissions(dir.path(), mode(0o700)).unwrap();
-        assert!(matches!(refused, Error::Io { .. }), "{refused}");
-        assert_eq!(names(dir.path()), Vec::<String>::new());
+        #[cfg(unix)]
+        {
+            let mode = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode;
+            fs::set_permissions(dir.path(), mode(0o500)).unwrap();
+            let refused = replace(&dir.path().join("b.txt"), b"x", None).unwrap_err();
+            fs::set_permissions(dir.path(), mode(0o700)).unwrap();
+            assert!(matches!(refused, Error::Io { .. }), "{refused}");
+            assert_eq!(names(dir.path()), Vec::<String>::new());
+        }
     }
 }

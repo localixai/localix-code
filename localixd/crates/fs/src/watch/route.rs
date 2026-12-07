@@ -145,12 +145,13 @@ fn near<'a>(table: &'a [Entry], paths: &'a [PathBuf]) -> impl Iterator<Item = &'
 
 /// The folders `event` says the watch cannot have seen filled, with whether to look into their
 /// folders too: one made, under inotify (only its own entries: notify reports its folders one by
-/// one), and one moved to (all it holds: a move is one event on both systems). A rename's new
+/// one) and on Windows (all it holds: one moved in from outside is reported as made), and one
+/// moved to (all it holds: a move is one event on both systems). A rename's new
 /// name is the last path (`Both`) or every path (`To`; `Any` on `FSEvents`, which does not say
 /// which name is the new one); only one that is a folder now is looked into, so a file renamed
 /// over is not.
 fn asks(event: &Event) -> Vec<(PathBuf, bool)> {
-    let made = |path: &PathBuf| (path.clone(), false);
+    let made = |path: &PathBuf| (path.clone(), scan::LOOKS_DEEP_INTO_NEW_FOLDERS);
     let moved = |path: &PathBuf| is_folder(path).then(|| (path.clone(), true));
     let renamed = |mode| matches!(event.kind, EventKind::Modify(ModifyKind::Name(m)) if m == mode);
     if scan::LOOKS_INTO_NEW_FOLDERS && matches!(event.kind, EventKind::Create(CreateKind::Folder)) {

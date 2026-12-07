@@ -59,7 +59,7 @@ pub enum Mode {
 
 /// Runs the daemon in `mode`, `serve` listening as `flags` and `daemon.toml` say; its exit code.
 pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let env: BTreeMap<String, String> = <localixd_os::Native as localixd_os::Places>::environment();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -240,10 +240,11 @@ async fn serve_harnesses(
 ) {
     let catalog = crate::catalog::Catalog::new(home.to_owned(), env.clone(), log, probes);
     adapters.serve_harnesses(catalog);
+    // The folders of `PATH` as std splits it on this system, the absolute ones.
     let path = env.get("PATH").map_or_else(Vec::new, |path| {
-        (path.split(':'))
-            .filter(|folder| folder.starts_with('/'))
-            .map(str::to_owned)
+        std::env::split_paths(path)
+            .filter(|folder| folder.is_absolute())
+            .map(|folder| folder.to_string_lossy().into_owned())
             .collect()
     });
     drop(mailbox.send(Mail::Input(Input::Started { path })).await);

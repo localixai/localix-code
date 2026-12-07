@@ -35,7 +35,7 @@ localixd-core = { path = "../core" }
 serde.workspace = true
 serde_json.workspace = true
 # The fake agent's one thread: its requests answered concurrently on a `LocalSet`, its turns'
-# pauses as one sleep each, a stalled replay released by SIGUSR1.
+# pauses as one sleep each.
 tokio = { workspace = true, features = [
   "rt",
   "io-std",
@@ -44,7 +44,6 @@ tokio = { workspace = true, features = [
   "sync",
   "macros",
   "fs",
-  "signal",
 ] }
 
 [dev-dependencies]

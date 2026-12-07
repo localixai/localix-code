@@ -109,7 +109,7 @@ fn say(text: &str) {
 
 /// Runs one `devices` command; its exit code.
 pub fn run(command: DevicesCommand) -> ExitCode {
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let env: BTreeMap<String, String> = <localixd_os::Native as localixd_os::Places>::environment();
     let done = crate::boot::home(&env)
         .map_err(|error| error.to_string())
         .and_then(|home| match command {

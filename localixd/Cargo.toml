@@ -86,6 +86,14 @@ tokio-tungstenite = { version = "=0.30.0", default-features = false, features = 
 # (`killpg` is `unsafe`), `nix` (the same safe call over a second binding of the C library, and
 # more of it than one call needs).
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "process"] }
+# Windows' raw bindings, for the Windows side of the system's ports (`localixd-os`'s
+# `src/windows/`, AGENTS.md R6, P5): access lists, job objects, pseudo consoles, named pipes'
+# owners. The copy tokio and mio already link, so Cargo.lock gains no crate; each crate names the
+# features it calls. Lost: windows-sys 0.101.0, the newest (a second copy of the same bindings
+# beside tokio's, for the same calls); `windows` (the same calls with COM wrappers, a larger
+# build); `portable-pty` and `conpty` for the pseudo console (a thread per terminal, a reader and
+# writer of their own, and `winapi`, unmaintained); `win32job` (a job alone, over `windows`).
+windows-sys = { version = "=0.61.2", default-features = false }
 # The process in front of a terminal, its arguments and its folder (`localixd-process`,
 # `pty/front.rs`), read from the system by its id: macOS keeps them behind `proc_pidinfo` and the
 # `KERN_PROCARGS2` sysctl, both `unsafe` C calls (P5), which this crate makes behind a safe API;

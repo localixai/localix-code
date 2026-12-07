@@ -8,7 +8,7 @@ use std::process::Output;
 
 use crate::support::{WITHIN, daemon, free_port, open, stop, tcp};
 use localixd_conformance::Home;
-use tokio::net::UnixStream;
+use localixd_transport::Socket;
 use tokio::process::Child;
 
 /// `serve` with `args` on `home`, its log at `info`, once its socket answers.
@@ -17,7 +17,7 @@ async fn serve_with(home: &Home, args: &[&str]) -> Child {
     let child = command.env("LOCALIXD_LOG", "info").spawn().unwrap();
     let socket = home.path().join("daemon.sock");
     tokio::time::timeout(WITHIN, async {
-        while UnixStream::connect(&socket).await.is_err() {
+        while Socket::dial(&socket).await.is_err() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
     })

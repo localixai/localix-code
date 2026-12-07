@@ -42,7 +42,7 @@ async fn a_client_adds_an_agent_by_its_command_and_removes_it() {
     let folder = tempfile::tempdir().unwrap();
     let home = folder.path().join("home");
     std::fs::create_dir(&home).unwrap();
-    std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    localixd_conformance::owner_only(&home, 0o700).unwrap();
     let file = home.join("harnesses.toml");
     std::fs::write(&file, PERSON).unwrap();
     let env = registry(folder.path(), "http://i.example/a.svg").await;
@@ -108,7 +108,7 @@ async fn the_command_line_removes_an_agent_added_by_its_command() {
     let folder = tempfile::tempdir().unwrap();
     let home = folder.path().join("home");
     std::fs::create_dir(&home).unwrap();
-    std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    localixd_conformance::owner_only(&home, 0o700).unwrap();
     let file = home.join("harnesses.toml");
     std::fs::write(&file, PERSON).unwrap();
     let env = registry(folder.path(), "http://i.example/a.svg").await;

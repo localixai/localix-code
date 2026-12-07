@@ -38,9 +38,11 @@ async fn a_cold_acp_starts_a_serve_that_outlives_it_and_stop_ends_its_bridges_wi
     );
     let pid = serve_pid(&home).expect("serve wrote its pid");
     assert_ne!(Some(pid), first.child.id(), "a process of its own");
-    let mode = std::fs::metadata(home.path().join("daemon.log"))
-        .map(|found| std::os::unix::fs::PermissionsExt::mode(&found.permissions()) & 0o777);
-    assert_eq!(mode.unwrap(), 0o600, "its log is the owner's alone (S4)");
+    let log = home.path().join("daemon.log");
+    assert!(
+        <localixd_os::Native as localixd_os::PrivateFiles>::is_private(&log),
+        "its log is the owner's alone (S4)"
+    );
     assert!(first.leave().await.success());
     assert!(
         home.path().join("daemon.sock").exists(),
@@ -185,12 +187,7 @@ async fn a_serve_killed_ends_its_bridges_with_a_failure() {
     let _serve = Stopper(&home);
     let mut client = Client::start(localixd(&home, &["acp"]), &home, "acp");
     client.initialize().await;
-    let pid = serve_pid(&home).unwrap().to_string();
-    let killed = tokio::process::Command::new("kill")
-        .args(["-9", &pid])
-        .status()
-        .await
-        .unwrap();
+    let killed = localixd_conformance::ending::kill_now(serve_pid(&home).unwrap()).unwrap();
     assert!(killed.success());
     let ended = client.wait().await;
     assert!(!ended.success(), "a crash is not a hand-over: {ended:?}");

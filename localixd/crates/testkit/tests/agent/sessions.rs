@@ -158,10 +158,7 @@ fn a_stalled_replay_goes_on_only_when_released() {
             .kinds(&session)
             .contains(&"replay_complete".to_owned())
     );
-    let status = std::process::Command::new("kill")
-        .args(["-USR1", &client.pid().to_string()])
-        .status();
-    assert!(status.unwrap().success());
+    client.notify("_fake/release", &json!({}));
     client.answer(id);
     assert!(
         client

@@ -46,7 +46,7 @@ pub fn make_folder(path: &Path) -> Result<(), Error> {
         });
     }
     fs::create_dir_all(path).map_err(|source| {
-        if source.kind() == std::io::ErrorKind::NotADirectory {
+        if source.kind() == std::io::ErrorKind::NotADirectory || file_in_the_way(path) {
             Error::NotAFolder { path: parent(path) }
         } else {
             Error::Io {
@@ -58,6 +58,15 @@ pub fn make_folder(path: &Path) -> Result<(), Error> {
     })
 }
 
+/// Whether the nearest folder above `path` that is there is not a folder: what Unix says as
+/// `ENOTDIR` and Windows as a path not found, or as the file being there already.
+fn file_in_the_way(path: &Path) -> bool {
+    path.ancestors()
+        .skip(1)
+        .find_map(|above| fs::metadata(above).ok())
+        .is_some_and(|meta| !meta.is_dir())
+}
+
 /// Moves the entry at `source` to `target`, where nothing is yet; its new folder must exist and
 /// be a folder. On a file system that ignores case, `a` moved to `A` finds itself there: no clash.
 ///
@@ -66,15 +75,16 @@ pub fn make_folder(path: &Path) -> Result<(), Error> {
 /// is under `source`; [`Error::Exists`] of `target`; [`Error::NotAFolder`] of `target`'s folder
 /// when it is not one; [`Error::Io`].
 pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
-    let moved = entry(source)?;
+    // The source is there (its absence is refused by name).
+    entry(source)?;
     // A folder moved into itself would leave the tree it names.
     if target != source && target.starts_with(source) {
         return Err(Error::IntoItself {
             path: target.to_path_buf(),
         });
     }
-    if let Ok(there) = fs::symlink_metadata(target) {
-        let itself = Native::file_id(&there) == Native::file_id(&moved);
+    if let Ok(there) = Native::entry_id(target) {
+        let itself = Native::entry_id(source).is_ok_and(|moving| moving == there);
         if !itself {
             return Err(Error::Exists {
                 path: target.to_path_buf(),
@@ -107,7 +117,7 @@ pub fn remove_entry(path: &Path, recursive: bool) -> Result<(), Error> {
         source,
     };
     if !found.is_dir() {
-        return fs::remove_file(path).map_err(failed);
+        return Native::unlink(path).map_err(failed);
     }
     if recursive {
         // `remove_dir_all` removes a link as a link and never follows one.

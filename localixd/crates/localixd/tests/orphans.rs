@@ -4,6 +4,9 @@
 //! id now belongs to an unrelated process (its leader started at another moment than the one
 //! recorded) is left alone.
 
+// Process groups, SIGKILL and a group's id reused: Unix's process model (on Windows a job holds
+// a tree and ends it with the daemon that held it, so nothing is left to find).
+#![cfg(unix)]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

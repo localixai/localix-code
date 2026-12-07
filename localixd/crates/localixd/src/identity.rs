@@ -166,10 +166,12 @@ mod tests {
         let text = std::fs::read_to_string(path(home.path())).unwrap();
         assert!(text.starts_with(BEGIN) && text.ends_with("-----END PRIVATE KEY-----\n"));
         assert_eq!(text.lines().count(), 3, "48 bytes are one line of 64");
-        let bits = std::os::unix::fs::PermissionsExt::mode(
-            &std::fs::metadata(path(home.path())).unwrap().permissions(),
+        let key = path(home.path());
+        assert!(
+            <localixd_os::Native as localixd_os::PrivateFiles>::is_private(&key),
+            "the key is its owner's alone (S4): {}",
+            <localixd_os::Native as localixd_os::PrivateFiles>::describe(&key)
         );
-        assert_eq!(bits & 0o777, 0o600);
         assert_eq!(fingerprint(&made).len(), 19);
     }
 

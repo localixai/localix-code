@@ -4,17 +4,20 @@
 //! grace. Each is shown by the end of a pipe every member holds (`support`).
 
 use std::future::pending;
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
-use localixd_process::{Exit, Launch, Launched, launch};
+#[cfg(unix)]
+use localixd_process::Exit;
+use localixd_process::{Launch, Launched, launch};
 
-use super::support::{GONE, closes_within, first_line, sh};
+#[cfg(unix)]
+use super::support::sh;
+use super::support::{GONE, closes_within, family_program, first_line};
 
-/// A child with two grandchildren that would sleep 300 s, all holding its output, said `up`.
+/// A child with two grandchildren that would wait 300 s, all holding its output, said `up`.
 async fn family() -> Launched {
-    let mut launched = launch(&Launch::new(sh("sleep 300 & sleep 300 & echo up; wait")))
-        .await
-        .unwrap();
+    let mut launched = launch(&Launch::new(family_program())).await.unwrap();
     assert_eq!(first_line(&mut launched.stdout).await, "up");
     launched
 }
@@ -64,6 +67,8 @@ async fn a_task_holding_a_life_that_panics_leaves_no_child() {
 
 /// The daemon's runtime shut down (its `main` returned, a signal handled) with a harness still
 /// running: the task that owned it is dropped, and with it the group.
+// The child's output carried from one runtime to the next as a Unix descriptor.
+#[cfg(unix)]
 #[test]
 fn a_runtime_shut_down_with_a_child_running_leaves_none() {
     use std::os::fd::OwnedFd;
@@ -98,6 +103,8 @@ fn a_runtime_shut_down_with_a_child_running_leaves_none() {
     });
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_harness_that_ends_on_its_own_says_its_code_and_what_it_left_is_stopped() {
     let mut launched = launch(&Launch::new(sh(
@@ -129,10 +136,14 @@ async fn a_stopped_harness_ends_with_its_group() {
     } = family().await;
     let finished = life.run(async {}).await.unwrap();
     assert!(finished.stopped);
+    // Asked by SIGTERM on Unix, by its number; on Windows by a Ctrl-Break, which has none.
+    #[cfg(unix)]
     assert_eq!(signal_of(finished.exit), Some(15), "SIGTERM was enough");
     assert!(closes_within(stdout, GONE).await);
 }
 
+// A `/bin/sh` script that ignores SIGTERM.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_group_that_ignores_sigterm_is_killed_after_the_grace() {
     let grace = Duration::from_millis(300);
@@ -152,6 +163,8 @@ async fn a_group_that_ignores_sigterm_is_killed_after_the_grace() {
     assert!(closes_within(stdout, GONE).await);
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_harness_speaks_over_its_stdin_and_stdout_and_ends_when_closed() {
     use tokio::io::AsyncWriteExt;
@@ -168,6 +181,8 @@ async fn a_harness_speaks_over_its_stdin_and_stdout_and_ends_when_closed() {
     assert_eq!((finished.exit, finished.stopped), (Exit::Code(0), false));
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_harness_stderr_tail_keeps_its_last_lines() {
     let script = "i=0; while [ $i -lt 50 ]; do i=$((i+1)); echo \"line $i\" >&2; echo >&2; done; printf 'no acp here' >&2; exit 2";
@@ -180,6 +195,7 @@ async fn a_harness_stderr_tail_keeps_its_last_lines() {
 }
 
 /// The Unix signal that ended a process (these cases are Unix's: a group, SIGTERM, SIGKILL).
+#[cfg(unix)]
 fn signal_of(exit: Exit) -> Option<i32> {
     match exit {
         Exit::Killed(signal) => signal.map(localixd_process::Signal::number),

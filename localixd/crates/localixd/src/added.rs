@@ -77,7 +77,7 @@ pub enum Added {
 
 /// Runs `command` on a runtime of its own; its exit code.
 pub fn run(command: &Added) -> ExitCode {
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let env: BTreeMap<String, String> = <localixd_os::Native as localixd_os::Places>::environment();
     let outcome = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

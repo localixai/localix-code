@@ -39,16 +39,16 @@ fn system_path(path: &str) -> bool {
     (path.split(':').filter(|dir| !dir.is_empty())).all(|dir| Native::system_path().contains(&dir))
 }
 
-/// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own.
+/// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own; where the
+/// system has no login shell, its `PATH` is the daemon's own already and nothing changes.
 pub async fn widen(env: &mut BTreeMap<String, String>, log: Logger) {
+    let Some(print_path) = Native::print_path() else {
+        return;
+    };
     let shell = Native::program(env);
-    let run = Run::new(
-        Program::new(&shell)
-            .args(Native::print_path())
-            .env(env.iter()),
-    )
-    .limit(SHELL_OUTPUT_BYTES)
-    .deadline(SHELL_WITHIN);
+    let run = Run::new(Program::new(&shell).args(print_path).env(env.iter()))
+        .limit(SHELL_OUTPUT_BYTES)
+        .deadline(SHELL_WITHIN);
     let said = match localixd_process::run(&run).await {
         Ok(output) if output.ended == Ended::Exit(Exit::Code(0)) && !output.cut => {
             parse(&String::from_utf8_lossy(&output.stdout))

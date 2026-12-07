@@ -35,6 +35,10 @@ const BASE: [&str; 20] = [
 ];
 
 impl Places for Unix {
+    fn environment() -> BTreeMap<String, String> {
+        std::env::vars().collect()
+    }
+
     fn home(env: &BTreeMap<String, String>) -> Option<&str> {
         env.get("HOME").map(String::as_str)
     }

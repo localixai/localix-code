@@ -38,8 +38,10 @@ pub trait Shell {
     /// if it says them itself.
     fn marks(program: &str, folder: &Path, env: &BTreeMap<String, String>) -> Option<Marked>;
 
-    /// The arguments after the program that make the login shell print its `PATH` and end.
-    fn print_path() -> &'static [&'static str];
+    /// The arguments after the program that make the login shell print its `PATH` and end; none
+    /// where the system has no login shell (Windows: a program started by the system has the
+    /// person's `PATH` already, so the daemon's own is the login one).
+    fn print_path() -> Option<&'static [&'static str]>;
 
     /// The folders a `PATH` holds when the system gave it and no shell of the person's added to
     /// it.

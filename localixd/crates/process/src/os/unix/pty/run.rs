@@ -16,7 +16,7 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::process::ExitStatus;
 
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::process::{Pid, Signal, kill_process, kill_process_group};
 use sysinfo::System;
 use tokio::io::unix::AsyncFdReadyGuard;
 use tokio::sync::mpsc;
@@ -24,7 +24,7 @@ use tokio::time::Instant;
 
 use super::{Terminal, front_group, master};
 use crate::error::ProcessError;
-use crate::group::{Group, STOP_GRACE};
+use crate::group::STOP_GRACE;
 use crate::program::Exit;
 use crate::pty::front::{self, Foreground};
 use crate::pty::{CHUNK, Control, SETTLE, Sink};
@@ -107,7 +107,7 @@ impl Terminal {
                     };
                     let chunk = scratch.get(..filled).filter(|chunk| !chunk.is_empty());
                     if let Some(chunk) = chunk && !hand_on(&mut sink, chunk).await {
-                        hang_up(&self.group, self.leader, &mut state);
+                        hang_up(self.leader, &mut state);
                     }
                     if filled > 0 && state.settle.is_none() {
                         state.settle = Instant::now().checked_add(SETTLE);
@@ -120,13 +120,13 @@ impl Terminal {
                     self.control(message, &mut state);
                     // Its channel closed with that word: a stop, as `Close`.
                     if control.is_none() {
-                        hang_up(&self.group, self.leader, &mut state);
+                        hang_up(self.leader, &mut state);
                     }
                 }
                 () = sleep_until(settle), if settle.is_some() => {
                     state.settle = None;
                     if !self.look(&mut sink, &mut state, &mut system).await {
-                        hang_up(&self.group, self.leader, &mut state);
+                        hang_up(self.leader, &mut state);
                     }
                 }
                 () = sleep_until(deadline), if deadline.is_some() => {
@@ -181,7 +181,7 @@ impl Terminal {
             }
             // A terminal gone is resized to nothing: its end comes as its own event.
             Some(Control::Resize(size)) => drop(master::resize(self.master.get_ref(), size)),
-            Some(Control::Close) => hang_up(&self.group, self.leader, state),
+            Some(Control::Close) => hang_up(self.leader, state),
             None => {}
         }
     }
@@ -263,14 +263,21 @@ fn write_ready(ready: io::Result<AsyncFdReadyGuard<'_, OwnedFd>>, pending: &mut 
 
 /// Starts a stop once: SIGHUP to the group, as a terminal closing sends it, and to the leader
 /// should it not have taken its session yet; SIGKILL follows at the grace's end.
-fn hang_up(group: &Group, leader: Option<Pid>, state: &mut State) {
+fn hang_up(leader: Option<Pid>, state: &mut State) {
     if state.closing || state.exited.is_some() {
         return;
     }
     state.closing = true;
-    group.tree().signal(Signal::HUP);
+    signal_group(leader, Signal::HUP);
     signal_leader(leader, Signal::HUP);
     state.deadline = Instant::now().checked_add(STOP_GRACE);
+}
+
+/// `signal` to the group the program leads, once it has taken its session (its id is the
+/// leader's); before that there is no such group and only the leader is reached. Whether it
+/// reached any member.
+fn signal_group(leader: Option<Pid>, signal: Signal) -> bool {
+    leader.is_some_and(|leader| kill_process_group(leader, signal).is_ok())
 }
 
 /// `signal` to the program's leader by its id, for the moment before it leads its own group;

@@ -24,6 +24,8 @@ use crate::table::Row;
 
 #[cfg(unix)]
 mod unix;
+#[cfg(windows)]
+mod windows;
 
 /// This system's process tree.
 #[cfg(unix)]
@@ -35,6 +37,16 @@ pub(crate) type Native = unix::Unix;
 #[cfg(unix)]
 pub(crate) type Terminal = unix::Terminal;
 
+/// This system's process tree.
+#[cfg(windows)]
+pub(crate) type Tree = windows::Job;
+/// This system's machine of processes.
+#[cfg(windows)]
+pub(crate) type Native = windows::Windows;
+/// This system's terminal.
+#[cfg(windows)]
+pub(crate) type Terminal = windows::Terminal;
+
 /// A child and everything it started, however deep: what a stop reaches (S3).
 pub(crate) trait ProcessTree: Sized + Debug + Send + Sync {
     /// Readies this process before it starts a child, so a stop reaches the child however the
@@ -43,6 +55,10 @@ pub(crate) trait ProcessTree: Sized + Debug + Send + Sync {
 
     /// `command` starts its program at the root of a tree of its own.
     fn lead(command: &mut tokio::process::Command);
+
+    /// `command`, made by [`Self::lead`], starts the one program meant to outlive this process
+    /// instead: in no tree this process stops, untouched by what stops its starter's.
+    fn detach(command: &mut tokio::process::Command);
 
     /// The tree `child` roots; none once it was reaped.
     fn of(child: &Child) -> Option<Self>;

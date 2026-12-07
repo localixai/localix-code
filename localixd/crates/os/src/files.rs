@@ -1,7 +1,10 @@
 //! The port of the files the daemon keeps and reads: who may use a file (S4: the daemon's are their
 //! owner's alone), which file a path is, a read at an offset that moves no cursor, what may be
 //! run, and a name that leads to a folder. Each system says these its own way (mode bits, access
-//! lists; inodes, file indexes); what the callers need of them is the same.
+//! lists; inodes, file indexes); what the callers need of them is the same. What std's `Metadata`
+//! holds on every system (a read-only mark, a kind, a size) is read from it; what it holds on one
+//! system alone (who may use a file, which file it is, how many names it has) is asked of the
+//! system by the file's path or its open handle.
 
 use std::fmt::Debug;
 use std::fs::{File, Metadata, OpenOptions};
@@ -40,6 +43,13 @@ pub trait PrivateFiles {
     /// What the system said.
     fn open_with(options: &mut OpenOptions, path: &Path, access: Self::Access) -> io::Result<File>;
 
+    /// Opens `path` to read, a folder too (whose content is never read through it): what it is
+    /// is then the open file's metadata to say, of the very file opened.
+    ///
+    /// # Errors
+    /// What the system said.
+    fn open_to_read(path: &Path) -> io::Result<File>;
+
     /// Opens `path` with `options`; a file it makes is its owner's alone (S4).
     ///
     /// # Errors
@@ -58,12 +68,13 @@ pub trait PrivateFiles {
     /// What the system said (not its owner).
     fn make_file_private(file: &File) -> io::Result<()>;
 
-    /// Whether only its owner may use the file or folder `meta` describes.
-    fn is_private(meta: &Metadata) -> bool;
+    /// Whether only its owner may use the file or folder at `path`, links followed; false when
+    /// the system will not say.
+    fn is_private(path: &Path) -> bool;
 
-    /// Who may use it, as the system writes it (a mode, `0644`, on Unix), for a message a person
-    /// reads.
-    fn describe(meta: &Metadata) -> String;
+    /// Who may use the file at `path`, as the system writes it (a mode, `0644`, on Unix; an
+    /// access list on Windows), for a message a person reads.
+    fn describe(path: &Path) -> String;
 
     /// `path` and the folders above it made, and `path` made its owner's alone, narrowed when
     /// wider (the daemon's folders, S4).
@@ -90,26 +101,59 @@ pub trait PrivateFiles {
     /// What the system said.
     fn read_at(file: &File, into: &mut [u8], offset: u64) -> io::Result<usize>;
 
-    /// Which file `meta` describes.
-    fn file_id(meta: &Metadata) -> FileId;
+    /// Which file `path` names, links followed.
+    ///
+    /// # Errors
+    /// What the system said (nothing there).
+    fn file_id(path: &Path) -> io::Result<FileId>;
 
-    /// How many names the file has: more than one is a hard link.
-    fn links(meta: &Metadata) -> u64;
+    /// Which file the name `path` itself is: a link is the link, not what it points to.
+    ///
+    /// # Errors
+    /// What the system said (nothing there).
+    fn entry_id(path: &Path) -> io::Result<FileId>;
 
-    /// Whether the file `meta` describes may be run as a program.
-    fn is_executable(meta: &Metadata) -> bool;
+    /// Which file `file` is.
+    ///
+    /// # Errors
+    /// What the system said.
+    fn open_file_id(file: &File) -> io::Result<FileId>;
+
+    /// How many names the file the name `path` is has (a link is not followed): more than one is
+    /// a hard link.
+    ///
+    /// # Errors
+    /// What the system said (nothing there).
+    fn links(path: &Path) -> io::Result<u64>;
+
+    /// Whether the file at `path`, which `meta` describes (links followed), may be run as a
+    /// program: its mode says so on Unix, its name on Windows.
+    fn is_executable(path: &Path, meta: &Metadata) -> bool;
+
+    /// The names a bare `command` is looked for by in a folder of `PATH`, in order: itself on
+    /// Unix; on Windows, itself with each extension of a program it lacks.
+    fn program_files(command: &str) -> Vec<String>;
 
     /// The file at `path` may be run as a program from now on (and read by others, as an
-    /// installed program is).
+    /// installed program is), where the system marks programs; where it knows them by their
+    /// name (Windows), nothing changes.
     ///
     /// # Errors
     /// What the system said.
     fn mark_executable(path: &Path) -> io::Result<()>;
 
     /// A new name `at` that leads to the folder `to`: a link where the system makes one for any
-    /// user, else what stands in for one. `at` must not be there.
+    /// user (a symbolic link on Unix, a junction on Windows, which needs no privilege), else what
+    /// stands in for one. `at` must not be there.
     ///
     /// # Errors
     /// What the system said.
     fn link_folder(to: &Path, at: &Path) -> io::Result<()>;
+
+    /// Removes the file or link at `path`, a link as a link (never what it leads to), a link to a
+    /// folder too, which Windows removes as a folder.
+    ///
+    /// # Errors
+    /// What the system said.
+    fn unlink(path: &Path) -> io::Result<()>;
 }

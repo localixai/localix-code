@@ -1534,6 +1534,7 @@ dependencies = [
  "localixd-config",
  "localixd-contracts",
  "localixd-link",
+ "localixd-process",
  "serde",
  "serde_json",
  "thiserror",
@@ -1682,12 +1683,15 @@ version = "0.6.1"
 dependencies = [
  "rustix",
  "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "localixd-process"
 version = "0.6.1"
 dependencies = [
+ "localixd-os",
  "proptest",
  "rustix",
  "sysinfo",

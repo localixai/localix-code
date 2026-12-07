@@ -8,6 +8,11 @@ use std::path::{Path, PathBuf};
 
 /// Where the person's things are, on this system.
 pub trait Places {
+    /// The daemon's own environment, read once at start, each variable by the name this
+    /// system's programs read it by (on Windows, where a name's case means nothing, in capitals:
+    /// `Path` is `PATH`).
+    fn environment() -> BTreeMap<String, String>;
+
     /// The person's home as `env` names it, as it is written there (an empty one included);
     /// none when it names none.
     fn home(env: &BTreeMap<String, String>) -> Option<&str>;

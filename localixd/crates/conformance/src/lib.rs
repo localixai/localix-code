@@ -16,6 +16,7 @@
 )]
 pub mod agents;
 mod daemon;
+pub mod ending;
 pub mod golden;
 mod home;
 pub mod live;
@@ -30,7 +31,7 @@ mod trace;
 pub use agent_client_protocol_schema::v1 as acp_v1;
 pub use agents::{fake_agent, fault_agent, test_program};
 pub use daemon::{Daemon, Version};
-pub use home::Home;
+pub use home::{Home, owner_only};
 pub use relay::{Closed, Received, Relay, StreamEnd, Tamper, Way};
 pub use serve::{Ran, Serve};
 pub use trace::{Direction, Trace};

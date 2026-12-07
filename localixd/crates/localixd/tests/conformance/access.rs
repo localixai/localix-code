@@ -118,8 +118,12 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
             format!("[devices.local]\nprofile = \"chat\"\nfolders = [\"{work}\"]\n")
         }
         "access_link_outside_refused" => {
-            std::os::unix::fs::symlink("/", home.work().join("out"))
-                .map_err(|error| Failure(format!("the link: {error}")))?;
+            // A link out of the granted folder, to the root of the disk.
+            #[cfg(unix)]
+            let linked = std::os::unix::fs::symlink("/", home.work().join("out"));
+            #[cfg(windows)]
+            let linked = std::os::windows::fs::symlink_dir("C:\\", home.work().join("out"));
+            linked.map_err(|error| Failure(format!("the link: {error}")))?;
             format!("[devices.local]\nprofile = \"chat\"\nfolders = [\"{work}\"]\n")
         }
         _ => return Ok(()),

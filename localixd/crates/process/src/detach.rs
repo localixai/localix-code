@@ -1,9 +1,10 @@
 //! A program started on purpose to outlive its starter: the daemon's own `serve`, which
 //! `localixd acp` starts when none runs. It is the one exception to "nothing started outlives its
 //! owner", and it is narrow: no input, its error output in the file it is given, its output a
-//! pipe its starter reads one line of, its handle never killing it. It heads a process group of
-//! its own (std's `process_group`, P5), so a signal to the editor's group, or to a terminal's
-//! foreground group, does not reach it. A child that ends while its starter still runs is reaped
+//! pipe its starter reads one line of, its handle never killing it. It is started out of any tree
+//! the daemon stops (`os::ProcessTree::detach`: on Unix a process group of its own, std's
+//! `process_group`, P5), so a signal to the editor's group, or to a terminal's foreground group,
+//! does not reach it. A child that ends while its starter still runs is reaped
 //! by the runtime once its handle is dropped.
 
 use std::fs::File;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{Child, ChildStdout};
 
+use crate::os::{ProcessTree as _, Tree};
 use crate::{ProcessError, Program};
 
 /// The most of its first line a detached program is read: a line is a few words.
@@ -46,6 +48,7 @@ pub enum FirstLine {
 pub async fn detach(program: &Program, errors: File) -> Result<Detached, ProcessError> {
     let name = program.name();
     let mut command = program.command();
+    Tree::detach(&mut command);
     command
         .kill_on_drop(false)
         .stdin(Stdio::null())

@@ -6,6 +6,15 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- localixd builds on Windows (from source; no release yet), and its daemon starts, answers ACP and
+  stops there: its folder is `%LOCALAPPDATA%\localixd`, owned by an access list that names only
+  its owner, the socket is a named pipe no other user or machine may open, a harness's processes
+  are a job object that ends with the daemon, a terminal is a pseudo console, and the shell is
+  PowerShell. It opens no session there yet: a session's folder is read as a Unix path
+  (`docs/running.md`).
+
 ### Changed
 
 - The person at this machine (`local`, the daemon's 0600 socket) may open a shell in a terminal

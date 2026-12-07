@@ -45,14 +45,15 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("transport", Some(&["contracts", "os"])),
     ("store", Some(&["contracts", "os"])),
     ("fs", Some(&["contracts", "os"])),
-    ("process", Some(&["contracts"])),
+    // The Windows side of its ports is made of `os`'s safe Windows pieces (R6, P5).
+    ("process", Some(&["contracts", "os"])),
     ("http", Some(&["contracts", "os"])),
     // 3: the app
     ("localixd", None),
     // tests
     ("testkit", Some(&["contracts", "core"])),
     // The live check speaks the contract's typed values, never a hand-written shape.
-    ("conformance", Some(&["contracts"])),
+    ("conformance", Some(&["contracts", "process"])),
 ];
 
 /// Layers 0 and 1: sans-IO (P1).

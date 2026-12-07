@@ -54,7 +54,7 @@ struct Report {
 /// Runs `localixd harness check <id>`: 0 when it ran, 1 when it did not or cannot run here, 2
 /// when no harness has that id.
 pub fn run(id: &str) -> ExitCode {
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let env: BTreeMap<String, String> = Native::environment();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

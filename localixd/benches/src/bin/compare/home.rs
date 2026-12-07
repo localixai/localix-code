@@ -4,11 +4,26 @@
 //! a run.
 
 use crate::Failure;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static MADE: AtomicU64 = AtomicU64::new(0);
+
+/// Narrows the daemon's folder to its owner (S4): 0700 on Unix; on Windows a folder in the
+/// user's own temporary folder is the user's already, and the daemon puts its access list on it.
+#[cfg(unix)]
+fn owner_only(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+}
+
+/// Narrows the daemon's folder to its owner (S4): 0700 on Unix; on Windows a folder in the
+/// user's own temporary folder is the user's already, and the daemon puts its access list on it.
+#[cfg(not(unix))]
+fn owner_only(path: &Path) -> std::io::Result<()> {
+    // Read only to say a folder that is not there, as setting its mode would.
+    std::fs::metadata(path).map(drop)
+}
 
 /// What the fake harness holds when the daemon starts it.
 #[derive(Debug, Clone, Copy)]
@@ -46,8 +61,7 @@ impl Home {
         let home = Self { root };
         let io = |e: std::io::Error| Failure::io("the run's folder", &e);
         std::fs::create_dir_all(home.daemon()).map_err(io)?;
-        std::fs::set_permissions(home.daemon(), std::fs::Permissions::from_mode(0o700))
-            .map_err(io)?;
+        owner_only(&home.daemon()).map_err(io)?;
         std::fs::create_dir_all(home.work()).map_err(io)?;
         let argv = [
             harness.display().to_string(),

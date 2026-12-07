@@ -14,6 +14,29 @@ publish.workspace = true
 # (P5). The copy the process adapter already links.
 rustix = { workspace = true, features = ["termios"] }
 
+# Windows' own calls, in `src/windows/` alone (AGENTS.md R6, P5): access lists, file facts and
+# junctions, job objects, the thread list a suspended child is let run from, pseudo consoles,
+# named pipes and the console's size, each feature for those calls alone. tokio for what the
+# adapters' Windows sides wait on: a pipe made with its access list (`net`), a process's end told
+# by the thread pool (`sync`), a pseudo console closed off the runtime's threads (`rt`), the
+# pauses of a busy pipe (`time`). The copy tokio already links (windows-sys 0.61.2): no second
+# copy of the bindings for the same calls.
+[target.'cfg(windows)'.dependencies]
+tokio = { workspace = true, features = ["net", "sync", "rt", "time"] }
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+  "Win32_System_JobObjects",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }
+
 [dev-dependencies]
 tempfile.workspace = true
 
@@ -21,5 +44,55 @@ tempfile.workspace = true
 name = "contract"
 path = "tests/contract/main.rs"
 
-[lints]
-workspace = true
+[lints.cargo]
+# A dependency no target uses is an error (P6): cargo's own check, so no separate tool is needed.
+unused_dependencies = "deny"
+
+[lints.rust]
+# The workspace's, but `unsafe` denied rather than forbidden: allowed on the Windows module alone
+# (`src/windows.rs` and its folder, AGENTS.md P5), where Windows' raw bindings are called.
+# `tests/layers.rs` holds this table to the workspace's in every other line.
+unsafe_code = "deny"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+
+[lints.clippy]
+# Pedantic as a whole (lint-pedantic-selective is taken stricter: all of it, set aside only in
+# place with `#[expect(..., reason = "...")]`, never here).
+pedantic = { level = "deny", priority = -1 }
+# A panic is a bug (err-no-unwrap-prod, anti-unwrap-abuse): none in working code.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+string_slice = "deny"
+# What reaches stdout is the protocol; people read stderr through the log (S7).
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+mem_forget = "deny"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+clone_on_ref_ptr = "deny"
+redundant_clone = "deny"
+# Our own enums are matched exhaustively (pat-exhaustive-enum).
+wildcard_enum_match_arm = "deny"
+map_err_ignore = "deny"
+unwrap_in_result = "deny"
+unused_result_ok = "deny"
+significant_drop_in_scrutinee = "deny"
+unchecked_time_subtraction = "deny"
+# One module layout: `x.rs` beside `x/`, never `x/mod.rs`.
+mod_module_files = "deny"
+partial_pub_fields = "deny"
+iter_over_hash_type = "deny"
+rc_mutex = "deny"
+mutex_atomic = "deny"
+infinite_loop = "deny"
+panic_in_result_fn = "deny"
+large_futures = "deny"
+await_holding_lock = "deny"

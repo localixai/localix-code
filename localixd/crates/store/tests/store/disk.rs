@@ -2,8 +2,7 @@
 //! and the tables made all at once or not at all. A file of another format, migrated or refused,
 //! is `migrations.rs`'s.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use localixd_contracts::store::Store;
@@ -19,8 +18,8 @@ fn store_path() -> (TempDir, PathBuf) {
     (dir, path)
 }
 
-fn mode(path: &Path) -> u32 {
-    fs::metadata(path).unwrap().permissions().mode() & 0o777
+fn private(path: &Path) -> bool {
+    <localixd_os::Native as localixd_os::PrivateFiles>::is_private(path)
 }
 
 fn version(path: &Path) -> i32 {
@@ -43,24 +42,30 @@ fn tables(path: &Path) -> Vec<String> {
 
 #[test]
 fn is_readable_by_the_person_alone_with_its_wal_files() {
-    let (_dir, path) = store_path();
+    let (dir, path) = store_path();
+    // In a folder of the person's own, as the daemon's home is (S4): on Windows a file SQLite
+    // makes later takes its folder's access list, where on Unix it takes the database's mode.
+    <localixd_os::Native as localixd_os::PrivateFiles>::own_folder(dir.path()).unwrap();
     let mut store = SqliteStore::open(&path).unwrap();
     store.id_for(&harness("codex"), "thr_1", "/tmp/p").unwrap();
     for suffix in ["", "-wal", "-shm"] {
         let file = PathBuf::from(format!("{}{suffix}", path.display()));
         assert!(file.exists(), "{}", file.display());
-        assert_eq!(mode(&file), 0o600, "{}", file.display());
+        assert!(private(&file), "{}", file.display());
     }
     store.close().unwrap();
 }
 
+// A file opened to others by its mode, 0644: Unix's way of being open.
+#[cfg(unix)]
 #[test]
 fn narrows_a_file_that_was_open_to_others() {
+    use std::os::unix::fs::PermissionsExt as _;
     let (_dir, path) = store_path();
     fs::write(&path, b"").unwrap();
-    fs::set_permissions(&path, Permissions::from_mode(0o644)).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
     SqliteStore::open(&path).unwrap().close().unwrap();
-    assert_eq!(mode(&path), 0o600);
+    assert!(private(&path));
 }
 
 #[test]

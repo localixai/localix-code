@@ -137,6 +137,9 @@ fn a_device_expires_after_its_day_not_on_it() {
     assert!(grant(text, "old").is_some());
 }
 
+// A symbolic link on Windows needs Developer Mode or an administrator: the folder through a
+// link is a Unix case.
+#[cfg(unix)]
 #[test]
 fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
     let root = std::env::temp_dir().join(format!("grants-{}", std::process::id()));

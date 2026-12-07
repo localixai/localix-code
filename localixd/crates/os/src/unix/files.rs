@@ -42,6 +42,10 @@ impl PrivateFiles for Unix {
         options.mode(access).open(path)
     }
 
+    fn open_to_read(path: &Path) -> io::Result<File> {
+        File::open(path)
+    }
+
     fn open_private(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
         options.mode(PRIVATE_FILE).open(path)
     }
@@ -54,12 +58,15 @@ impl PrivateFiles for Unix {
         file.set_permissions(Permissions::from_mode(PRIVATE_FILE))
     }
 
-    fn is_private(meta: &Metadata) -> bool {
-        meta.permissions().mode() & OTHERS == 0
+    fn is_private(path: &Path) -> bool {
+        fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & OTHERS == 0)
     }
 
-    fn describe(meta: &Metadata) -> String {
-        format!("{:04o}", meta.permissions().mode() & 0o777)
+    fn describe(path: &Path) -> String {
+        fs::metadata(path).map_or_else(
+            |error| error.to_string(),
+            |meta| format!("{:04o}", meta.permissions().mode() & 0o777),
+        )
     }
 
     fn own_folder(path: &Path) -> io::Result<()> {
@@ -82,19 +89,28 @@ impl PrivateFiles for Unix {
         file.read_at(into, offset)
     }
 
-    fn file_id(meta: &Metadata) -> FileId {
-        FileId {
-            device: meta.dev(),
-            index: meta.ino(),
-        }
+    fn file_id(path: &Path) -> io::Result<FileId> {
+        fs::metadata(path).map(|meta| id(&meta))
     }
 
-    fn links(meta: &Metadata) -> u64 {
-        meta.nlink()
+    fn entry_id(path: &Path) -> io::Result<FileId> {
+        fs::symlink_metadata(path).map(|meta| id(&meta))
     }
 
-    fn is_executable(meta: &Metadata) -> bool {
+    fn open_file_id(file: &File) -> io::Result<FileId> {
+        file.metadata().map(|meta| id(&meta))
+    }
+
+    fn links(path: &Path) -> io::Result<u64> {
+        fs::symlink_metadata(path).map(|meta| meta.nlink())
+    }
+
+    fn is_executable(_path: &Path, meta: &Metadata) -> bool {
         meta.permissions().mode() & RUN != 0
+    }
+
+    fn program_files(command: &str) -> Vec<String> {
+        vec![command.to_owned()]
     }
 
     fn mark_executable(path: &Path) -> io::Result<()> {
@@ -103,5 +119,17 @@ impl PrivateFiles for Unix {
 
     fn link_folder(to: &Path, at: &Path) -> io::Result<()> {
         std::os::unix::fs::symlink(to, at)
+    }
+
+    fn unlink(path: &Path) -> io::Result<()> {
+        fs::remove_file(path)
+    }
+}
+
+/// Which file `meta` describes: its device and inode.
+fn id(meta: &Metadata) -> FileId {
+    FileId {
+        device: meta.dev(),
+        index: meta.ino(),
     }
 }

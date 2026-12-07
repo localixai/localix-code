@@ -9,7 +9,7 @@
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{FileId, Native, PrivateFiles as _};
 
 use sha2::{Digest, Sha256};
 
@@ -26,8 +26,7 @@ pub struct Identity {
     pub size: u64,
 }
 
-fn identity(meta: &fs::Metadata) -> Identity {
-    let id = Native::file_id(meta);
+fn identity(id: FileId, meta: &fs::Metadata) -> Identity {
     Identity {
         dev: id.device,
         ino: id.index,
@@ -49,7 +48,12 @@ fn absent(error: &std::io::Error) -> bool {
 /// [`Error::Io`] when the machine refuses to say.
 pub fn stat(path: &Path) -> Result<Option<Identity>, Error> {
     match fs::metadata(path) {
-        Ok(meta) => Ok(meta.is_file().then(|| identity(&meta))),
+        Ok(meta) if meta.is_file() => match Native::file_id(path) {
+            Ok(id) => Ok(Some(identity(id, &meta))),
+            Err(error) if absent(&error) => Ok(None),
+            Err(error) => Err(Error::io("stat", path)(error)),
+        },
+        Ok(_) => Ok(None),
         Err(error) if absent(&error) => Ok(None),
         Err(error) => Err(Error::io("stat", path)(error)),
     }
@@ -104,16 +108,20 @@ impl Opened {
     /// # Errors
     /// [`Error::Io`] when the machine refuses to open or describe it.
     pub fn open(path: &Path) -> Result<Option<Self>, Error> {
-        let file = match File::open(path) {
+        let file = match Native::open_to_read(path) {
             Ok(file) => file,
             Err(error) if absent(&error) => return Ok(None),
             Err(error) => return Err(Error::io("open", path)(error)),
         };
         let meta = file.metadata().map_err(Error::io("stat", path))?;
-        Ok(meta.is_file().then(|| Self {
+        if !meta.is_file() {
+            return Ok(None);
+        }
+        let id = Native::open_file_id(&file).map_err(Error::io("stat", path))?;
+        Ok(Some(Self {
             file,
             path: path.to_path_buf(),
-            identity: identity(&meta),
+            identity: identity(id, &meta),
         }))
     }
 

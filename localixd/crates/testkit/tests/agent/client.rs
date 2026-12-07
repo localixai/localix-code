@@ -110,11 +110,6 @@ impl Client {
         client
     }
 
-    /// The agent's pid.
-    pub(crate) fn pid(&self) -> u32 {
-        self.child.id()
-    }
-
     /// Writes `message`; to the v1 fake, checked against v1's schema first (`answering`: the
     /// method of the agent's request it answers).
     fn write_checked(&mut self, message: &Value, answering: Option<&str>) {

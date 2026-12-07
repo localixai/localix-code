@@ -132,7 +132,7 @@ pub fn contained_in(root: &Path, max_bytes: u64) -> Result<(), Unpacked> {
                 }
             } else if meta.is_dir() {
                 folders.push(path);
-            } else if Native::links(&meta) > 1 {
+            } else if Native::links(&path).map_err(io(&path))? > 1 {
                 return Err(Unpacked::HardLink(shown()));
             } else {
                 total = total.saturating_add(meta.len());

@@ -80,6 +80,12 @@ pub(super) async fn request(agent: Rc<Agent>, call: Request) -> Result<Reply, Rp
 
 /// Hears one notification: `session/cancel` alone means something to the fake.
 pub(super) fn notified(agent: &Agent, method: &str, params: &Value) {
+    // The test's own word that a stalled replay goes on (`Quirk::StallReplay`): a message, so it
+    // is sent the same way on every system.
+    if method == RELEASE {
+        agent.released.abort();
+        return;
+    }
     if method != "session/cancel" {
         return;
     }
@@ -89,6 +95,9 @@ pub(super) fn notified(agent: &Agent, method: &str, params: &Value) {
         lane.borrow_mut().cancel();
     }
 }
+
+/// The notification that lets a stalled replay go on.
+const RELEASE: &str = "_fake/release";
 
 fn initialize(agent: &Agent, params: &Value) -> Value {
     let methods = super::sign_in::methods(agent, params);

@@ -51,7 +51,7 @@ fn say(text: &str) {
 
 /// Runs the command; its exit code (a refusal said on stderr, exit 1; a missing code, exit 2).
 pub fn run(command: LinkCommand) -> ExitCode {
-    let env: std::collections::BTreeMap<String, String> = std::env::vars().collect();
+    let env: std::collections::BTreeMap<String, String> = Native::environment();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build();

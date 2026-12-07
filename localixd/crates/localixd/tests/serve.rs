@@ -11,12 +11,12 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::process::Stdio;
 use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_conformance::Home;
+use localixd_os::{Native, PrivateFiles as _};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::process::Command;
@@ -177,15 +177,7 @@ async fn serve_answers_on_its_socket_and_carries_a_session_to_the_harness() {
     let listed = String::from_utf8(listed.stdout).unwrap();
     assert!(!listed.trim_end().ends_with(" -"), "{listed}");
 
-    let pid = serve.id().unwrap().to_string();
-    assert!(
-        Command::new("kill")
-            .args(["-TERM", &pid])
-            .status()
-            .await
-            .unwrap()
-            .success()
-    );
+    localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
     let ended = tokio::time::timeout(WITHIN, serve.wait())
         .await
         .unwrap()
@@ -214,12 +206,7 @@ async fn serve_logs_to_the_file_it_is_given() {
     })
     .await
     .unwrap();
-    let pid = serve.id().unwrap().to_string();
-    Command::new("kill")
-        .args(["-TERM", &pid])
-        .status()
-        .await
-        .unwrap();
+    localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
     tokio::time::timeout(WITHIN, serve.wait())
         .await
         .unwrap()
@@ -235,6 +222,5 @@ async fn serve_logs_to_the_file_it_is_given() {
         listening["at"].as_str().unwrap().ends_with('Z'),
         "{listening}"
     );
-    let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o600);
+    assert!(Native::is_private(&file), "{}", Native::describe(&file));
 }

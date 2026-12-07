@@ -76,7 +76,7 @@ impl Socket {
                 source,
             })?;
         match tokio::fs::symlink_metadata(path).await {
-            Ok(found) if !Native::is_endpoint(found.file_type()) => {
+            Ok(found) if !Native::is_endpoint(path, found.file_type()) => {
                 return Err(TransportError::NotASocket(path.to_owned()));
             }
             Ok(_) => {
@@ -137,6 +137,15 @@ impl Socket {
     /// What the system said of the accept.
     pub async fn accept(&self) -> io::Result<LocalStream> {
         Native::accept(&self.listener).await
+    }
+
+    /// A connection to whoever listens on `path`, nothing said on it yet: what a client speaks
+    /// HTTP or a WebSocket over itself, the same on every system.
+    ///
+    /// # Errors
+    /// What the system said (nothing listens there).
+    pub async fn dial(path: &Path) -> io::Result<LocalStream> {
+        Native::dial(path).await
     }
 
     /// Connects to the daemon listening on `path` as a client (`localixd acp` through a running

@@ -110,7 +110,9 @@ fn read_version(command: &Path, package: &str) -> Option<String> {
         })
 }
 
+// npm on Windows puts a `.cmd` file on PATH, not a link: the link is a Unix case.
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::read_version;
 

@@ -66,9 +66,7 @@ impl Drop for Stopper<'_> {
         }
         if let Some(pid) = serve_pid(self.0) {
             eprintln!("autostart: localixd stop failed; killing serve {pid}");
-            let _gone = std::process::Command::new("kill")
-                .args(["-9", &pid.to_string()])
-                .status();
+            let _gone = localixd_conformance::ending::kill_now(pid);
         }
     }
 }

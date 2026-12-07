@@ -9,7 +9,10 @@
 //! - [`Shell`]: the person's shell, how a terminal's shell says its marks, the login `PATH`, a
 //!   script line, the console's width.
 //!
-//! Blocking calls of std's file system only: an async caller runs them where it may block.
+//! Blocking calls of std's file system only: an async caller runs them where it may block. On
+//! Windows the module `windows` also holds the safe pieces the adapters' own Windows sides are
+//! made of (a job, a pseudo console, an owner-only pipe), so the system's raw calls are written
+//! in one place (P5).
 
 mod files;
 mod places;
@@ -17,6 +20,12 @@ mod shell;
 
 #[cfg(unix)]
 mod unix;
+#[cfg(windows)]
+#[expect(
+    unsafe_code,
+    reason = "Windows is reached through its raw bindings, in this module alone (AGENTS.md P5)"
+)]
+pub mod windows;
 
 pub use files::{FileId, PrivateFiles};
 pub use places::Places;
@@ -25,3 +34,6 @@ pub use shell::{Marked, Shell};
 /// Every port as this system implements it, chosen once, here.
 #[cfg(unix)]
 pub use unix::Unix as Native;
+/// Every port as this system implements it, chosen once, here.
+#[cfg(windows)]
+pub use windows::Windows as Native;

@@ -11,6 +11,9 @@ pub(super) const MOST_SCANNED: usize = 1024;
 /// Whether a folder made under the watch is looked into: the system's to say (`crate::os`, R6).
 pub(super) const LOOKS_INTO_NEW_FOLDERS: bool = crate::os::LOOKS_INTO_NEW_FOLDERS;
 
+/// Whether that look takes in the new folder's folders too, the system's to say as well.
+pub(super) const LOOKS_DEEP_INTO_NEW_FOLDERS: bool = crate::os::LOOKS_DEEP_INTO_NEW_FOLDERS;
+
 /// Names each entry of `folder` that is not a folder (a link is named, never followed: S2), and
 /// with `deep` each of its folders' too, under the folder's name as the watch reported it,
 /// through `report`, until it returns false. Past [`MOST_SCANNED`] entries, or when a folder
@@ -80,7 +83,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("sub")).unwrap();
         std::fs::write(dir.path().join("a.jsonl"), "one\n").unwrap();
+        // On Windows a symbolic link needs Developer Mode or an administrator.
+        #[cfg(unix)]
         std::os::unix::fs::symlink(dir.path().join("sub"), dir.path().join("link")).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(dir.path().join("sub"), dir.path().join("link")).unwrap();
         let expected = vec![
             Some(dir.path().join("a.jsonl")),
             Some(dir.path().join("link")),

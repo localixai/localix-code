@@ -8,8 +8,9 @@ use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_conformance::{Failure, Home, golden};
+use localixd_transport::Socket as Endpoint;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
-use tokio::net::{TcpStream, UnixStream};
+use tokio::net::TcpStream;
 use tokio::process::{Child, Command};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
@@ -77,7 +78,7 @@ pub(crate) async fn serve(home: &Home) -> Child {
     let child = daemon(home, &["serve"]).spawn().unwrap();
     let socket = home.path().join("daemon.sock");
     tokio::time::timeout(WITHIN, async {
-        while UnixStream::connect(&socket).await.is_err() {
+        while Endpoint::dial(&socket).await.is_err() {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
     })
@@ -179,12 +180,7 @@ pub(crate) async fn access_log(home: &Path, want: usize) -> Vec<String> {
 }
 
 pub(crate) async fn stop(mut serve: Child) {
-    let pid = serve.id().unwrap().to_string();
-    Command::new("kill")
-        .args(["-TERM", &pid])
-        .status()
-        .await
-        .unwrap();
+    localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
     tokio::time::timeout(WITHIN, serve.wait())
         .await
         .unwrap()

@@ -5,7 +5,7 @@
 
 use crate::Failure;
 use std::io::{BufRead, BufReader};
-use std::process::{Child, ChildStdin, ChildStdout, Command};
+use std::process::{Child, ChildStdin, ChildStdout};
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::Duration;
 
@@ -47,7 +47,7 @@ pub(crate) fn stop(mut child: Child, stdin: Option<ChildStdin>, within: Duration
     if spawned.is_ok() && exited.recv_timeout(within).is_ok() {
         return true;
     }
-    if let Err(error) = Command::new("kill").args(["-9", &pid.to_string()]).status() {
+    if let Err(error) = crate::ending::kill_now(pid) {
         eprintln!("conformance: kill {pid}: {error}");
     }
     false

@@ -20,9 +20,9 @@ crates/
   config       1  harnesses.toml, access.toml, daemon.toml and the rest, parsed and merged
   acp1         1  ACP v1 spoken for the core's v2, per connection: a v1 client's, a v1 harness's
   acp          2  the ACP SDK's seam: a client's connection served, a harness's driven, raw
-  transport    2  the Unix socket, the TCP port, stdio and the link out, as lines
+  transport    2  the local socket (Unix socket, named pipe), the TCP port, stdio, the link out
   store        2  SQLite
-  fs           2  bounded reads, private atomic writes, FSEvents and inotify watches on one hub
+  fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
   http         2  pairing, the registry and npm packages over HTTPS
   os           2  the system under the adapters: private files, the person's places, their shell
@@ -41,9 +41,22 @@ Which system the daemon runs on is decided at the bottom alone (R6). A port name
 needs of the system and has one implementation per system, chosen once where the port is
 composed: `os` holds those every adapter shares (`PrivateFiles`, `Places`, `Shell`), and an
 adapter keeps its own in an `os` module beside its code (`process`: `ProcessTree`, `Processes`,
-`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does). Unix (macOS and Linux) is the
-one implementation today. Each port has a contract suite that names no system, so it runs
-unchanged against the next one: `crates/os/tests/contract/`, `crates/localixd/tests/process_ports.rs`
+`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does). There are two: Unix (macOS and
+Linux) and Windows. On Windows the daemon's files and folders are its owner's alone by an access
+list that names only them; a process tree is a job object (a child starts suspended, is put in its
+job, then runs; it is asked to end by a Ctrl-Break to its process group and ended with the job,
+and a job ends with the daemon however the daemon ends); a terminal is a pseudo console, whose
+process in front is read best effort as the newest process of the program's tree; the local
+socket is a named pipe only its owner may open and no other machine may reach, which a file at
+the socket's path names; `stop` knocks on a pipe the daemon listens on; and the person's shell is
+PowerShell made to say its marks. A pipe instance takes one client, so the Windows endpoint keeps
+one listening at all times and queues the connected ones until they are accepted, as a socket's
+backlog does. Not ported yet, both above the ports: a session's folder, which the access rules read
+as a Unix path, and the machine's facts (`crates/localixd/src/machine.rs`, `/proc` or `sysctl`),
+so on Windows the daemon starts, answers and stops but opens no session and links no machine.
+All of Windows' raw calls are in `crates/os/src/windows/`
+(P5); the adapters' Windows sides are made of its safe pieces. Each port has a contract suite
+that names no system, so it runs unchanged against each: `crates/os/tests/contract/`, `crates/localixd/tests/process_ports.rs`
 (with the test kit's plain program, `test-program`, in place of a shell) and the socket cases of
 `crates/transport/tests/transport/main.rs`. The core
 is one state machine, `Core::on(now, input)`: given what happened and when, it returns what to do

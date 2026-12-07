@@ -23,11 +23,8 @@ fn read(path: &Path, log: Logger) -> Result<Option<String>, String> {
         return Ok(None);
     }
     // The open file itself is narrowed, so a file swapped in after the read is never touched.
-    let meta = file
-        .metadata()
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    if !Native::is_private(&meta) {
-        let mode = Native::describe(&meta);
+    if !Native::is_private(path) {
+        let mode = Native::describe(path);
         Native::make_file_private(&file).map_err(|error| {
             format!(
                 "{} may be read by other users (mode {mode}) and cannot be narrowed to \

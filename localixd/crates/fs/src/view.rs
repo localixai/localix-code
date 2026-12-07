@@ -65,7 +65,7 @@ pub fn stat(path: &Path) -> Option<ViewStat> {
     Some(ViewStat {
         file: meta.is_file(),
         size: meta.len(),
-        executable: Native::is_executable(&meta),
+        executable: Native::is_executable(path, &meta),
     })
 }
 

@@ -104,6 +104,9 @@ fn discarding_everything_deletes_the_persons_new_files_never_the_daemons() {
 /// git prints its work tree by its physical path (it takes it from the folder it changed into),
 /// which this holds: through a link to the repository, the hidden folders, named by real path,
 /// are still left out.
+// A symbolic link on Windows needs Developer Mode or an administrator: the root through a link
+// is a Unix case.
+#[cfg(unix)]
 #[test]
 fn hidden_folders_are_left_out_through_a_linked_root() {
     let (repo, hide) = holding_home();

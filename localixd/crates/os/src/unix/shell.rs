@@ -87,8 +87,8 @@ impl Shell for Unix {
         }
     }
 
-    fn print_path() -> &'static [&'static str] {
-        &["-lc", "printf %s \"$PATH\""]
+    fn print_path() -> Option<&'static [&'static str]> {
+        Some(&["-lc", "printf %s \"$PATH\""])
     }
 
     fn system_path() -> &'static [&'static str] {

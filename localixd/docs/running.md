@@ -178,6 +178,13 @@ insecure = true
 Everything lives in the daemon's folder, `LOCALIXD_HOME`, else `~/.localixd` (0700, narrowed when
 wider, refused when another user's). No files or git call, and no session, may use that folder.
 
+On Windows, built from source (there is no release for it yet), the folder is
+`%LOCALAPPDATA%\localixd` unless `LOCALIXD_HOME` says; where this page says 0600 or 0700, its
+files and folders are its owner's alone by an access list that names only them, and `daemon.sock`
+is a small file naming the named pipe the one `serve` listens on, which only its owner may open and
+no other machine may reach. There the daemon starts, answers ACP on its pipe and stops, but opens no
+session yet: a session's folder is read as a Unix path (`/…`), which a Windows folder is not.
+
 | File                                                            | What                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `daemon.toml`                                                   | `[listen]` (socket, TCP port, allow list, allowed origins, insecure), `[link]` and `[harnesses]` (how long an unused harness process runs)                                 |

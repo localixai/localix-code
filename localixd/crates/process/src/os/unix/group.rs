@@ -35,6 +35,10 @@ impl ProcessTree for Group {
         command.process_group(0);
     }
 
+    fn detach(_command: &mut tokio::process::Command) {
+        // A group of its own already (`lead`): no signal to its starter's group reaches it.
+    }
+
     fn of(child: &Child) -> Option<Self> {
         Self::left(child.id()?)
     }
@@ -59,12 +63,12 @@ impl ProcessTree for Group {
 
     fn exit(status: ExitStatus) -> Exit {
         status.code().map_or_else(
-            || Exit::Killed(status.signal().map(program::Signal::new)),
+            || Exit::Killed(status.signal().map(program::Signal)),
             Exit::Code,
         )
     }
 
     fn killed() -> Exit {
-        Exit::Killed(Some(program::Signal::new(Signal::KILL.as_raw())))
+        Exit::Killed(Some(program::Signal(Signal::KILL.as_raw())))
     }
 }

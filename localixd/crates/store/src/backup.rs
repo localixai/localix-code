@@ -7,7 +7,7 @@
 //! file; the person removes them.
 
 use std::ffi::OsString;
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -61,7 +61,9 @@ fn copy(conn: &Connection, path: &Path, to: PathBuf, from: u32) -> Result<PathBu
     if let Err(error) = conn.execute("vacuum into ?1", [target]) {
         return Err(abandoned(path, to, from, Box::new(error)));
     }
-    if let Err(error) = File::open(&to).and_then(|file| file.sync_all()) {
+    // Opened to write, as a sync needs on Windows (a read-only handle is refused there).
+    let written = OpenOptions::new().write(true).open(&to);
+    if let Err(error) = written.and_then(|file| file.sync_all()) {
         return Err(abandoned(path, to, from, Box::new(error)));
     }
     Ok(to)

@@ -1,10 +1,9 @@
-//! The daemon as a person runs it for the link: `localixd serve` in a [`Home`], stopped with
-//! SIGTERM when dropped, and its one-shot commands (`link <code> --service <relay>`, `devices
+//! The daemon as a person runs it for the link: `localixd serve` in a [`Home`], asked to end when
+//! dropped (`ending.rs`), and its one-shot commands (`link <code> --service <relay>`, `devices
 //! revoke <id>`, `identity`, `link --status`) run to their end with what they printed.
 
 use crate::{Failure, Home};
 use serde_json::Value;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::sync_channel;
@@ -63,9 +62,9 @@ impl Drop for Serve {
         let Some(mut child) = self.child.take() else {
             return;
         };
-        let pid = child.id().to_string();
-        if let Err(error) = Command::new("kill").args(["-TERM", &pid]).status() {
-            eprintln!("conformance: kill -TERM {pid}: {error}");
+        let pid = child.id();
+        if let Err(error) = crate::ending::ask_to_end(pid) {
+            eprintln!("conformance: asking {pid} to end: {error}");
         }
         let (done, exited) = sync_channel(1);
         let spawned = std::thread::Builder::new()
@@ -76,9 +75,9 @@ impl Drop for Serve {
         if spawned.is_ok() && exited.recv_timeout(Duration::from_secs(10)).is_ok() {
             return;
         }
-        eprintln!("conformance: serve {pid} ignored SIGTERM; killed");
-        if let Err(error) = Command::new("kill").args(["-9", &pid]).status() {
-            eprintln!("conformance: kill -9 {pid}: {error}");
+        eprintln!("conformance: serve {pid} did not end when asked; killed");
+        if let Err(error) = crate::ending::kill_now(pid) {
+            eprintln!("conformance: killing {pid}: {error}");
         }
     }
 }
@@ -107,7 +106,7 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| Failure(format!("{args:?} did not start: {error}")))?;
-    let pid = child.id().to_string();
+    let pid = child.id();
     let (done, ended) = sync_channel(1);
     std::thread::Builder::new()
         .name("command-wait".into())
@@ -116,7 +115,7 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
         })
         .map_err(|error| Failure(format!("waiter: {error}")))?;
     let Ok(output) = ended.recv_timeout(WITHIN) else {
-        let _gone = Command::new("kill").args(["-9", &pid]).status();
+        let _gone = crate::ending::kill_now(pid);
         return Err(Failure(format!("{args:?} did not end in {WITHIN:?}")));
     };
     let output = output.map_err(|error| Failure(format!("{args:?}: {error}")))?;
@@ -138,7 +137,7 @@ pub fn write_link(home: &Home, url: &str, token: &str) -> Result<(), Failure> {
         .map_err(|error| Failure(format!("daemon.toml: {error}")))?;
     let file = home.path().join("link.token");
     std::fs::write(&file, format!("{token}\n"))
-        .and_then(|()| std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)))
+        .and_then(|()| crate::home::owner_only(&file, 0o600))
         .map_err(|error| Failure(format!("{}: {error}", file.display())))
 }
 

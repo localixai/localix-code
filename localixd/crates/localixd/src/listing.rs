@@ -57,7 +57,7 @@ pub fn run(json: bool) -> ExitCode {
 
 /// The harnesses `boot` resolves for this daemon's folder, on a runtime of their own.
 fn resolved() -> Result<Harnesses, ListError> {
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let env: BTreeMap<String, String> = <localixd_os::Native as localixd_os::Places>::environment();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

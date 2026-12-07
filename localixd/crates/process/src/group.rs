@@ -41,11 +41,6 @@ impl Group {
         })
     }
 
-    /// The system's tree, for what only one system's terminal does with it.
-    pub(crate) const fn tree(&self) -> &Tree {
-        &self.tree
-    }
-
     /// Ends every member now; whether any was there.
     pub(crate) fn kill(&self) -> bool {
         self.tree.kill()

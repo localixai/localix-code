@@ -47,8 +47,8 @@ pub enum Quirk {
     /// `session/new` never answers, as a harness that hung; it ends only when cancelled
     /// (`FAKE_AGENT_HANG_NEW=1`).
     HangOnNew,
-    /// A resume with a replay ignores `$/cancel_request` and goes on only once the process is
-    /// sent SIGUSR1 (`FAKE_AGENT_STALL_REPLAY=1`).
+    /// A resume with a replay ignores `$/cancel_request` and goes on only once the client
+    /// sends the notification `_fake/release` (`FAKE_AGENT_STALL_REPLAY=1`).
     StallReplay,
     /// The last history entry of a replay comes a moment after its end
     /// (`FAKE_AGENT_TRAIL_REPLAY=1`).
@@ -229,7 +229,7 @@ struct Agent {
     signed_in: Cell<bool>,
     /// Raised by a `crash` prompt.
     crashed: Abort,
-    /// Raised by SIGUSR1: a stalled replay goes on.
+    /// Raised by `_fake/release`: a stalled replay goes on.
     released: Abort,
     /// What the v1 lane keeps of the connection; unused by a v2 agent.
     v1: v1::V1,
@@ -256,9 +256,6 @@ pub async fn serve(mut options: Options) -> Ended {
         outbox,
         tokio::io::stdout(),
     ));
-    if agent.options.has(Quirk::StallReplay) {
-        tokio::task::spawn_local(release_on_signal(agent.released.clone()));
-    }
     let requests: Requests = {
         let agent = Rc::clone(&agent);
         Rc::new(move |method, params, cancel, id| {
@@ -280,15 +277,5 @@ pub async fn serve(mut options: Options) -> Ended {
         () = rpc::serve(Rc::clone(&peer), input, requests, notifications) => Ended::Closed,
         () = peer.closed().wait() => Ended::Closed,
         () = agent.crashed.wait() => Ended::Crashed,
-    }
-}
-
-/// Raises `released` at the first SIGUSR1; a signal that cannot be listened for never comes.
-async fn release_on_signal(released: Abort) {
-    use tokio::signal::unix::{SignalKind, signal};
-    if let Ok(mut signals) = signal(SignalKind::user_defined1())
-        && signals.recv().await.is_some()
-    {
-        released.abort();
     }
 }

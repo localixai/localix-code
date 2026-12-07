@@ -13,6 +13,8 @@ use localixd_files::bounded::{READ_DEADLINE, Reads};
 use localixd_fs::view::{ViewEntry, ViewStat, head, list, real, stat};
 use localixd_fs::{Error, bounded};
 
+use localixd_os::{Native, PrivateFiles as _};
+
 use super::Folder;
 
 #[tokio::test]
@@ -61,12 +63,14 @@ async fn a_read_that_fails_answers_its_failure_not_a_value() {
 
 #[test]
 fn lists_follows_links_stats_and_reads_the_first_bytes() {
+    // A program and a link to it, named as this system runs one (`tool.exe` on Windows).
+    let (tool_name, link_name) = (program("tool"), program("link"));
     let root = Folder::new();
     std::fs::create_dir(root.at("folder")).unwrap();
-    let tool = root.write("tool", "#!/bin/sh\necho hi\n");
-    std::fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let tool = root.write(&tool_name, "#!/bin/sh\necho hi\n");
+    Native::mark_executable(&tool).unwrap();
     root.write("notes.json", "{}");
-    root.link("link", std::path::Path::new("tool"));
+    root.link(&link_name, std::path::Path::new(&tool_name));
     let mut listed = list(&root.path);
     listed.sort_by(|a, b| a.name.cmp(&b.name));
     let entry = |name: &str, link, file| ViewEntry {
@@ -78,14 +82,14 @@ fn lists_follows_links_stats_and_reads_the_first_bytes() {
         listed,
         [
             entry("folder", false, false),
-            entry("link", true, false),
+            entry(&link_name, true, false),
             entry("notes.json", false, true),
-            entry("tool", false, true),
+            entry(&tool_name, false, true),
         ]
     );
-    assert_eq!(real(&root.at("link")), Some(root.at("tool")));
+    assert_eq!(real(&root.at(&link_name)), Some(root.at(&tool_name)));
     assert_eq!(
-        stat(&root.at("link")),
+        stat(&root.at(&link_name)),
         Some(ViewStat {
             file: true,
             size: 18,
@@ -96,7 +100,12 @@ fn lists_follows_links_stats_and_reads_the_first_bytes() {
         stat(&root.at("notes.json")).map(|s| s.executable),
         Some(false)
     );
-    assert_eq!(head(&root.at("tool"), 9).as_deref(), Some("#!/bin/sh"));
+    assert_eq!(head(&root.at(&tool_name), 9).as_deref(), Some("#!/bin/sh"));
+}
+
+/// The first name this system runs `command` by.
+fn program(command: &str) -> String {
+    Native::program_files(command).remove(0)
 }
 
 #[test]

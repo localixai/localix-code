@@ -6,11 +6,33 @@
 //! a harness started at the daemon's start, beside a case's own calls, would make a run's
 //! messages depend on which came first.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static MADE: AtomicU64 = AtomicU64::new(0);
+
+/// Narrows `path` to its owner, as the daemon keeps its folder and files (S4): on Unix to `mode`;
+/// on Windows a folder made in the user's own temporary folder is the user's already, and the
+/// daemon puts its access list on what it holds itself.
+///
+/// # Errors
+/// What the system said.
+#[cfg(unix)]
+pub fn owner_only(path: &Path, mode: u32) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+}
+
+/// Narrows `path` to its owner, as the daemon keeps its folder and files (S4): on Unix to `mode`;
+/// on Windows a folder made in the user's own temporary folder is the user's already, and the
+/// daemon puts its access list on what it holds itself.
+///
+/// # Errors
+/// What the system said (nothing is at `path`).
+#[cfg(not(unix))]
+pub fn owner_only(path: &Path, _mode: u32) -> std::io::Result<()> {
+    std::fs::metadata(path).map(drop)
+}
 
 /// What every run's `daemon.toml` says besides a case's own tables.
 const SETTLED: &str = "[harnesses]\nlearn = false\n";
@@ -42,7 +64,7 @@ impl Home {
             std::process::id()
         ));
         std::fs::create_dir_all(&path).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        owner_only(&path, 0o700).unwrap();
         let fake = serde_json::Value::from(crate::fake_agent().display().to_string());
         let harnesses = format!(
             "default = \"fake\"\n\n\

@@ -6,7 +6,6 @@
 //! first id), one the person's `harnesses.toml` hides (`disabled = true`), and an entry that no
 //! longer reads.
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure};
@@ -18,8 +17,14 @@ fn failed(what: &str) -> impl Fn(std::io::Error) -> Failure + '_ {
 
 fn executable(path: &Path, text: &str) -> Outcome {
     std::fs::write(path, text).map_err(failed("a command"))?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-        .map_err(failed("its mode"))
+    // On Windows a program is one by its name, not a mode.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+            .map_err(failed("its mode"))?;
+    }
+    Ok(())
 }
 
 /// An entry whose build for every platform runs `cmd acp`.
@@ -68,11 +73,17 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
         json!({ "name": "@example/agent", "version": "1.2.3", "bin": { "example": "bin/run.js" } });
     std::fs::write(package.join("package.json"), manifest.to_string())
         .map_err(failed("a manifest"))?;
-    std::os::unix::fs::symlink(
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(
         "lib/node_modules/@example/agent/bin/run.js",
         bin.join("example"),
-    )
-    .map_err(failed("a link"))?;
+    );
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(
+        r"lib\node_modules\@example\agent\bin\run.js",
+        bin.join("example"),
+    );
+    linked.map_err(failed("a link"))?;
     let entries = json!([
         build("fake-build", "Fake build", "./dist/fake-acp-agent"),
         npx("example-agent", "Example Agent"),

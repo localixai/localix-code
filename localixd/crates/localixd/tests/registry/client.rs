@@ -107,7 +107,7 @@ async fn a_client_lists_adds_and_removes_an_agent_of_the_registry() {
     let folder = tempfile::tempdir().unwrap();
     let home = folder.path().join("home");
     std::fs::create_dir(&home).unwrap();
-    std::fs::set_permissions(&home, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+    localixd_conformance::owner_only(&home, 0o700).unwrap();
     let env = registry(folder.path(), "http://i.example/a.svg").await;
     let mut client = Client::start(&home, &env).await;
 

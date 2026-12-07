@@ -12,22 +12,40 @@ fn a_file_made_private_is_its_owners_alone_and_an_ordinary_one_is_not() {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     Native::open_private(&mut options, &private).unwrap();
-    assert!(Native::is_private(&fs::metadata(&private).unwrap()));
+    assert!(
+        Native::is_private(&private),
+        "{}",
+        Native::describe(&private)
+    );
 
     let ordinary = dir.path().join("ordinary");
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     let file = Native::open_with(&mut options, &ordinary, Native::ORDINARY).unwrap();
     Native::set_access(&file, Native::ORDINARY).unwrap();
-    let meta = fs::metadata(&ordinary).unwrap();
-    assert!(!Native::is_private(&meta), "{}", Native::describe(&meta));
-    assert_eq!(Native::access(&meta), Native::ORDINARY);
+    assert!(
+        !Native::is_private(&ordinary),
+        "{}",
+        Native::describe(&ordinary)
+    );
+    assert_eq!(
+        Native::access(&fs::metadata(&ordinary).unwrap()),
+        Native::ORDINARY
+    );
 
     Native::make_private(&ordinary).unwrap();
-    assert!(Native::is_private(&fs::metadata(&ordinary).unwrap()));
+    assert!(
+        Native::is_private(&ordinary),
+        "{}",
+        Native::describe(&ordinary)
+    );
     Native::set_access(&file, Native::ORDINARY).unwrap();
     Native::make_file_private(&file).unwrap();
-    assert!(Native::is_private(&file.metadata().unwrap()));
+    assert!(
+        Native::is_private(&ordinary),
+        "{}",
+        Native::describe(&ordinary)
+    );
 }
 
 #[test]
@@ -36,16 +54,16 @@ fn folders_are_made_private_once_and_a_second_new_one_is_refused() {
     let own = dir.path().join("a").join("own");
     Native::own_folder(&own).unwrap();
     Native::own_folder(&own).unwrap();
-    assert!(Native::is_private(&fs::metadata(&own).unwrap()));
+    assert!(Native::is_private(&own), "{}", Native::describe(&own));
 
     let deep = dir.path().join("b").join("deep");
     Native::private_folders(&deep).unwrap();
     Native::private_folders(&deep).unwrap();
-    assert!(Native::is_private(&fs::metadata(&deep).unwrap()));
+    assert!(Native::is_private(&deep), "{}", Native::describe(&deep));
 
     let new = dir.path().join("new");
     Native::new_private_folder(&new).unwrap();
-    assert!(Native::is_private(&fs::metadata(&new).unwrap()));
+    assert!(Native::is_private(&new), "{}", Native::describe(&new));
     let again = Native::new_private_folder(&new).unwrap_err();
     assert_eq!(again.kind(), std::io::ErrorKind::AlreadyExists);
 }
@@ -71,14 +89,19 @@ fn a_file_is_the_same_by_any_name_and_another_file_is_not() {
     let (one, other) = (dir.path().join("one"), dir.path().join("other"));
     fs::write(&one, b"1").unwrap();
     fs::write(&other, b"2").unwrap();
-    let id = |path: &std::path::Path| Native::file_id(&fs::metadata(path).unwrap());
+    let id = |path: &std::path::Path| Native::file_id(path).unwrap();
     assert_ne!(id(&one), id(&other));
-    assert_eq!(Native::links(&fs::metadata(&one).unwrap()), 1);
+    assert_eq!(Native::links(&one).unwrap(), 1);
+    assert_eq!(id(&one), Native::entry_id(&one).unwrap());
+    assert_eq!(
+        id(&one),
+        Native::open_file_id(&fs::File::open(&one).unwrap()).unwrap()
+    );
 
     let second = dir.path().join("second");
     fs::hard_link(&one, &second).unwrap();
     assert_eq!(id(&one), id(&second));
-    assert_eq!(Native::links(&fs::metadata(&one).unwrap()), 2);
+    assert_eq!(Native::links(&one).unwrap(), 2);
 
     let before = id(&one);
     let moved = dir.path().join("moved");
@@ -87,16 +110,33 @@ fn a_file_is_the_same_by_any_name_and_another_file_is_not() {
 }
 
 #[test]
-fn a_file_marked_executable_says_so() {
+fn a_file_marked_executable_says_so_and_a_text_file_is_not_one() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("program");
+    let executable =
+        |path: &std::path::Path| Native::is_executable(path, &fs::metadata(path).unwrap());
+    let notes = dir.path().join("notes.txt");
+    fs::write(&notes, b"words").unwrap();
+    assert!(!executable(&notes));
+
+    // A program by the name this system runs one by.
+    let name = Native::program_files("program").remove(0);
+    let path = dir.path().join(name);
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     let mut file = Native::open_private(&mut options, &path).unwrap();
     file.write_all(b"x").unwrap();
-    assert!(!Native::is_executable(&fs::metadata(&path).unwrap()));
     Native::mark_executable(&path).unwrap();
-    assert!(Native::is_executable(&fs::metadata(&path).unwrap()));
+    assert!(executable(&path));
+}
+
+#[test]
+fn a_command_is_looked_for_by_the_names_this_system_runs() {
+    let names = Native::program_files("tool");
+    assert!(
+        names.first().is_some_and(|first| first.starts_with("tool")),
+        "at least one name: {names:?}"
+    );
+    assert!(names.iter().all(|name| name.starts_with("tool")));
 }
 
 #[test]
@@ -108,4 +148,31 @@ fn a_linked_folder_is_reached_by_its_new_name() {
     let link = dir.path().join("link");
     Native::link_folder(&folder, &link).unwrap();
     assert_eq!(fs::read(link.join("inside")).unwrap(), b"here");
+}
+
+#[test]
+fn a_file_and_a_folder_open_to_read_and_say_which_they_are() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("file");
+    fs::write(&file, b"read").unwrap();
+    let mut read = String::new();
+    let mut opened = Native::open_to_read(&file).unwrap();
+    opened.read_to_string(&mut read).unwrap();
+    assert_eq!(read, "read");
+    assert!(opened.metadata().unwrap().is_file());
+    let folder = Native::open_to_read(dir.path()).unwrap();
+    assert!(folder.metadata().unwrap().is_dir());
+}
+
+#[test]
+fn a_link_to_a_folder_is_removed_as_a_link_and_the_folder_stays() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("folder");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("inside"), b"kept").unwrap();
+    let link = dir.path().join("link");
+    Native::link_folder(&folder, &link).unwrap();
+    Native::unlink(&link).unwrap();
+    assert!(fs::symlink_metadata(&link).is_err());
+    assert_eq!(fs::read(folder.join("inside")).unwrap(), b"kept");
 }

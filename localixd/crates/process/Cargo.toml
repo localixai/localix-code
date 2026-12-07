@@ -27,6 +27,11 @@ tokio = { workspace = true, features = ["process", "io-util", "time", "macros", 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["pty", "termios"] }
 
+# Windows' side of the ports (`src/os/windows/`) is made of the system crate's safe Windows
+# pieces: a job, a pseudo console, an owner-only pipe (AGENTS.md R6, P5: no raw call here).
+[target.'cfg(windows)'.dependencies]
+localixd-os = { path = "../os" }
+
 [dev-dependencies]
 proptest.workspace = true
 tempfile.workspace = true

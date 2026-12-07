@@ -70,8 +70,8 @@ impl Appender {
         if held.len() > 0 && held.len().saturating_add(len) > self.max {
             // Moved aside only while the path is still the file opened here: another writer may
             // have moved it and begun a new one since.
-            let same = std::fs::metadata(&self.path)
-                .is_ok_and(|now| Native::file_id(&now) == Native::file_id(&held));
+            let same = Native::file_id(&self.path)
+                .is_ok_and(|now| Native::open_file_id(&file).is_ok_and(|held| now == held));
             if same {
                 std::fs::rename(&self.path, &self.aside)?;
             }
@@ -106,7 +106,7 @@ mod tests {
         log.append(b"eeee\n").unwrap();
         assert_eq!(read(log.path()), "eeee\n");
         assert_eq!(read(log.aside()), "cccc\ndddd\n");
-        assert!(Native::is_private(&std::fs::metadata(log.path()).unwrap()));
+        assert!(Native::is_private(log.path()));
     }
 
     #[test]

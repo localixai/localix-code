@@ -30,7 +30,15 @@ pub fn real_or_nearest(path: &Path) -> Result<PathBuf, Error> {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
                 return Ok(path.to_path_buf());
             };
-            Ok(real_or_nearest(parent)?.join(name))
+            let real = real_or_nearest(parent)?;
+            // A file in the way says so on Unix (`ENOTDIR`, above); Windows says the path is not
+            // found, so the nearest that exists is asked whether it is a folder.
+            if fs::metadata(&real).is_ok_and(|meta| !meta.is_dir()) {
+                return Err(Error::NotAFolder {
+                    path: path.to_path_buf(),
+                });
+            }
+            Ok(real.join(name))
         }
         Err(error) => Err(Error::io("resolve", path)(error)),
     }

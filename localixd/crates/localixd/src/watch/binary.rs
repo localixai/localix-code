@@ -27,7 +27,7 @@ fn identity(path: &Path) -> Option<Identity> {
     let target = std::fs::canonicalize(path).ok()?;
     let found = std::fs::metadata(&target).ok()?;
     Some(Identity {
-        file: Native::file_id(&found),
+        file: Native::file_id(&target).ok()?,
         bytes: found.len(),
         modified: found.modified().ok(),
         target,

@@ -17,9 +17,13 @@ fn an_environment_that_names_no_shell_is_given_one_that_runs() {
 
 #[test]
 fn the_login_shell_prints_a_path() {
+    // A system with no login shell has the person's `PATH` in the daemon's own.
+    let Some(print_path) = Native::print_path() else {
+        return;
+    };
     let program = Native::program(&BTreeMap::new());
     let printed = std::process::Command::new(&program)
-        .args(Native::print_path())
+        .args(print_path)
         .env_clear()
         .env("PATH", std::env::join_paths(Native::system_path()).unwrap())
         .output()

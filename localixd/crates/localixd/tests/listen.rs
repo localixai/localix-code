@@ -15,16 +15,18 @@
 
 #[path = "listen/network.rs"]
 mod network;
+// The token file widened to 0644 and narrowed back, its old mode in the warning: Unix's modes.
+#[cfg(unix)]
 #[path = "listen/owner.rs"]
 mod owner;
 #[path = "listen/support.rs"]
 mod support;
 
 use localixd_conformance::Home;
+use localixd_transport::Socket;
 use support::{
     access_log, cli, closed, free_port, get, open, plain, recorded, serve, stop, upgrade_headers,
 };
-use tokio::net::UnixStream;
 
 /// What one daemon did over its TCP port, in order.
 async fn tcp_run() -> Vec<String> {
@@ -121,7 +123,7 @@ async fn socket_run() -> Vec<String> {
         .collect();
     let path = home.path().join("daemon.sock");
     let connected = open(
-        UnixStream::connect(&path).await.unwrap(),
+        Socket::dial(&path).await.unwrap(),
         "ws://localhost/acp",
         &[],
     )
@@ -134,7 +136,7 @@ async fn socket_run() -> Vec<String> {
     seen.push(closed(connected).await);
     seen.push(
         plain(
-            UnixStream::connect(&path).await.unwrap(),
+            Socket::dial(&path).await.unwrap(),
             &get("/acp", upgrade_headers()),
         )
         .await,

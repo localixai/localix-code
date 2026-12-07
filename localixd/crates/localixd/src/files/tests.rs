@@ -54,8 +54,20 @@ impl Folder {
         std::fs::write(path, text).unwrap();
     }
 
+    /// A symbolic link at `relative` to `to` (on Windows one needs Developer Mode or an
+    /// administrator, and says whether it is to a folder).
     pub(super) fn link(&self, relative: &str, to: &Path) {
-        std::os::unix::fs::symlink(to, self.at(relative)).unwrap();
+        let at = self.at(relative);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(to, &at).unwrap();
+        #[cfg(windows)]
+        {
+            if at.parent().unwrap().join(to).is_dir() {
+                std::os::windows::fs::symlink_dir(to, &at).unwrap();
+            } else {
+                std::os::windows::fs::symlink_file(to, &at).unwrap();
+            }
+        }
     }
 
     pub(super) fn text(&self, relative: &str) -> String {

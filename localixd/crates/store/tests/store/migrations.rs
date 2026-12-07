@@ -6,8 +6,7 @@
 //! at its version with its rows; a copy that cannot be made stops the migration before it
 //! starts; two daemons opening one old file at once migrate it once.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Barrier;
 
@@ -103,10 +102,7 @@ fn every_past_version_migrates_to_the_current_schema_with_its_rows() {
             name.starts_with(&format!("daemon.db.bak-v{from}-")),
             "{name}"
         );
-        assert_eq!(
-            fs::metadata(&backup).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
+        assert!(<localixd_os::Native as localixd_os::PrivateFiles>::is_private(&backup));
         assert_eq!(version(&backup), i32::try_from(from).unwrap());
         let fixture = fixtures().join(format!("past/v{from}.db"));
         assert_eq!(session_count(&backup), session_count_of_fixture(&fixture));
@@ -215,6 +211,8 @@ fn a_step_that_fails_leaves_the_file_at_its_version_with_its_rows() {
 }
 
 /// The folder takes no new file, so the copy cannot be made: nothing is migrated.
+// A folder closed to new files by its mode, 0500: Unix's way.
+#[cfg(unix)]
 #[test]
 fn a_copy_that_cannot_be_made_stops_the_migration_before_it_starts() {
     let (dir, path) = copy_of(OLDEST_VERSION);
@@ -224,9 +222,10 @@ fn a_copy_that_cannot_be_made_stops_the_migration_before_it_starts() {
         .query_row("select count(*) from sessions", [], |row| row.get(0))
         .unwrap();
     let before = fs::read(&path).unwrap();
-    fs::set_permissions(dir.path(), Permissions::from_mode(0o500)).unwrap();
+    let mode = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode;
+    fs::set_permissions(dir.path(), mode(0o500)).unwrap();
     let opened = SqliteStore::open(&path);
-    fs::set_permissions(dir.path(), Permissions::from_mode(0o700)).unwrap();
+    fs::set_permissions(dir.path(), mode(0o700)).unwrap();
     let error = opened.unwrap_err();
     assert!(matches!(error, Error::Backup { from: 5, .. }), "{error}");
     assert!(

@@ -3,5 +3,11 @@
 
 /// Whether a folder made under the watch must be looked into: inotify, on Linux, adds a new
 /// folder's watch only after reading that it was made, so what was put in it first is missed.
-/// `FSEvents` (macOS) watches the whole tree by path and needs no look.
-pub(crate) const LOOKS_INTO_NEW_FOLDERS: bool = cfg!(target_os = "linux");
+/// Windows (`ReadDirectoryChangesW`, recursive) reports a folder moved in from outside the watch
+/// as made, and nothing of what it holds. `FSEvents` (macOS) watches the whole tree by path and
+/// needs no look.
+pub(crate) const LOOKS_INTO_NEW_FOLDERS: bool = cfg!(any(target_os = "linux", windows));
+
+/// Whether that look goes into the new folder's folders too: on Windows, where the folder may
+/// have come in whole, filled; inotify reports each folder made under it as made, one by one.
+pub(crate) const LOOKS_DEEP_INTO_NEW_FOLDERS: bool = cfg!(windows);

@@ -60,7 +60,7 @@ pub fn run() -> ExitCode {
 
 /// Stops the `serve` that holds the folder's socket; the pid it had, none when none ran.
 async fn stop() -> Result<Option<u32>, StopError> {
-    let env = std::env::vars().collect();
+    let env = <localixd_os::Native as localixd_os::Places>::environment();
     let home = boot::home(&env)?;
     let socket = home.join("daemon.sock");
     let Some(Holder { pid }) = Socket::holder(&socket).await? else {

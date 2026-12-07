@@ -2,14 +2,19 @@
 //! environment and folder exactly as given; its deadline and its output's limit, each stopping
 //! its group; and a program that is not there.
 
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
-use localixd_process::{Ended, Exit, Output, ProcessError, Program, Run, run};
+#[cfg(unix)]
+use localixd_process::{Ended, Exit, Output};
+use localixd_process::{ProcessError, Program, Run, run};
 
+#[cfg(unix)]
 use super::support::sh;
 
 /// This process's blocked and ignored signals, as Linux says them: a stop that waited for the
 /// SIGKILL after the grace usually means its children inherited SIGTERM blocked or ignored.
+#[cfg(unix)]
 fn signal_masks() -> String {
     std::fs::read_to_string("/proc/self/status").map_or_else(
         |_| String::new(),
@@ -23,10 +28,13 @@ fn signal_masks() -> String {
     )
 }
 
+#[cfg(unix)]
 async fn ran(run_: Run) -> Output {
     run(&run_).await.unwrap()
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_run_answers_its_code_its_output_and_its_error_output() {
     let output = ran(Run::new(sh("printf out; printf err >&2; exit 7")).errors(1024)).await;
@@ -43,6 +51,8 @@ async fn a_run_answers_its_code_its_output_and_its_error_output() {
     );
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_run_is_given_its_input_and_exactly_its_environment_and_folder() {
     let folder = tempfile::tempdir().unwrap();
@@ -62,12 +72,16 @@ async fn a_run_is_given_its_input_and_exactly_its_environment_and_folder() {
     assert_eq!(lines, ["given", "ONLY=this", real.to_str().unwrap()]);
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_child_that_does_not_read_its_input_is_answered_by_its_exit() {
     let output = ran(Run::new(sh("exit 0")).input(vec![b'x'; 4 * 1024 * 1024])).await;
     assert_eq!(output.ended, Ended::Exit(Exit::Code(0)));
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn an_output_past_its_limit_is_cut_and_its_group_stopped() {
     let started = Instant::now();
@@ -86,6 +100,8 @@ async fn an_output_past_its_limit_is_cut_and_its_group_stopped() {
     );
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn the_error_output_keeps_its_last_bytes() {
     let script = "head -c 200000 /dev/zero | tr '\\0' a >&2; printf END >&2";
@@ -94,6 +110,8 @@ async fn the_error_output_keeps_its_last_bytes() {
     assert!(output.stderr.ends_with(b"aaEND"));
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_run_past_its_deadline_is_stopped_with_its_group() {
     let started = Instant::now();
@@ -108,6 +126,8 @@ async fn a_run_past_its_deadline_is_stopped_with_its_group() {
     );
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_member_that_ignores_sigterm_is_killed_after_the_grace() {
     let (deadline, grace) = (Duration::from_millis(100), Duration::from_millis(300));
@@ -125,6 +145,8 @@ async fn a_member_that_ignores_sigterm_is_killed_after_the_grace() {
 
 /// What the leader left may keep its output open however long; the deadline ends that wait,
 /// the leader's own exit is the answer, and what it left is stopped.
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn what_a_finished_leader_left_holding_its_output_is_stopped_at_the_deadline() {
     let deadline = Duration::from_millis(300);
@@ -142,6 +164,8 @@ async fn a_program_that_is_not_there_does_not_start() {
     );
 }
 
+// A `/bin/sh` script.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_counted_run_keeps_nothing_and_says_whether_its_output_passed_the_limit() {
     let within = ran(Run::new(sh("head -c 100000 /dev/zero"))

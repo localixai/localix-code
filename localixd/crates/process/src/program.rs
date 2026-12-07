@@ -92,14 +92,12 @@ pub enum Exit {
 /// The number a system names what ended a process by (a Unix signal): carried to a client as it
 /// is (`_ai.localix/terminals/ended`'s `signal`), never read here or above.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Signal(i32);
+pub struct Signal(
+    /// Made only by the system's own module, from what the system said (`os`).
+    pub(crate) i32,
+);
 
 impl Signal {
-    /// The system's number `number`.
-    pub(crate) const fn new(number: i32) -> Self {
-        Self(number)
-    }
-
     /// The system's number, for the wire.
     #[must_use]
     pub const fn number(self) -> i32 {

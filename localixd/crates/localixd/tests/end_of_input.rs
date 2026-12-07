@@ -216,12 +216,7 @@ async fn bridged_acp_delivers_what_is_on_its_way_before_it_exits() {
     .unwrap();
     let bridged = localixd(&home, &["acp"]).spawn().unwrap();
     answers_what_it_read(&home, bridged).await;
-    let pid = serve.id().unwrap().to_string();
-    Command::new("kill")
-        .args(["-TERM", &pid])
-        .status()
-        .await
-        .unwrap();
+    localixd_conformance::ending::ask_to_end(serve.id().unwrap()).unwrap();
     tokio::time::timeout(WITHIN, serve.wait())
         .await
         .unwrap()

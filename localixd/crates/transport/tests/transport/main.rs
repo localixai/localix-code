@@ -35,10 +35,8 @@ async fn the_socket_is_private_carries_text_frames_and_is_gone_when_dropped() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("home").join("daemon.sock");
     let socket = Socket::claim(&path).await.unwrap();
-    assert!(Native::is_private(&std::fs::metadata(&path).unwrap()));
-    assert!(Native::is_private(
-        &std::fs::metadata(path.parent().unwrap()).unwrap()
-    ));
+    assert!(Native::is_private(&path));
+    assert!(Native::is_private(path.parent().unwrap()));
 
     let client = tokio::spawn({
         let path = path.clone();
@@ -63,7 +61,7 @@ async fn the_socket_is_private_carries_text_frames_and_is_gone_when_dropped() {
         Err(TransportError::Running { pid, .. }) if pid == own
     ));
     assert!(
-        Native::is_private(&std::fs::metadata(path.with_extension("pid")).unwrap()),
+        Native::is_private(&path.with_extension("pid")),
         "the pid file is the owner's alone (S4)"
     );
     assert_eq!(

@@ -9,18 +9,35 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/add.rs"]
 mod add;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/client.rs"]
 mod client;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/defined.rs"]
 mod defined;
+// An install found through npm's link, a build found by its mode: Unix's shapes of both.
+#[cfg(unix)]
 #[path = "registry/detect.rs"]
 mod detect;
 #[path = "registry/install.rs"]
 mod install;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/npm.rs"]
 mod npm;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/npm_refused.rs"]
 mod npm_refused;
 #[path = "registry/refused.rs"]
@@ -29,5 +46,8 @@ mod refused;
 mod server;
 #[path = "registry/tar.rs"]
 mod tar;
+// npm's packages here are `/bin/sh` fakes reached through links, as npm installs them on Unix
+// (on Windows npm writes `.cmd` files): a Unix case.
+#[cfg(unix)]
 #[path = "registry/warm.rs"]
 mod warm;

@@ -79,9 +79,10 @@ impl Probes {
 fn stamp(program: &Path) -> Option<Stamp> {
     let real = std::fs::canonicalize(program).ok()?;
     let meta = std::fs::metadata(&real).ok()?;
+    let file = Native::file_id(&real).ok()?;
     Some(Stamp {
         real,
-        file: Native::file_id(&meta),
+        file,
         size: meta.len(),
         modified: meta.modified().ok(),
     })
@@ -99,10 +100,10 @@ async fn probe((program, args): &Ask, path: &str) -> Option<Version> {
     version_in(&String::from_utf8_lossy(&printed.stdout), code)
 }
 
+// The program asked is a `/bin/sh` script.
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
-
     use super::Probes;
 
     #[tokio::test(flavor = "multi_thread")]
@@ -116,7 +117,8 @@ mod tests {
                 count.display()
             );
             std::fs::write(&program, script).unwrap();
-            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+            let mode = <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode;
+            std::fs::set_permissions(&program, mode(0o755)).unwrap();
         };
         let runs = || {
             std::fs::read_to_string(&count)

@@ -25,7 +25,7 @@ impl Endpoint for Unix {
 
     const MOST_PATH_BYTES: usize = 103;
 
-    fn is_endpoint(kind: FileType) -> bool {
+    fn is_endpoint(_path: &Path, kind: FileType) -> bool {
         kind.is_socket()
     }
 

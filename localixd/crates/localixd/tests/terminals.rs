@@ -180,6 +180,8 @@ async fn the_program_has_the_terminal_as_its_own() {
     .await;
 }
 
+// A `/bin/sh` script that ignores SIGINT and SIGQUIT: Unix's signals.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_daemon_started_ignoring_interrupt_hands_its_programs_the_default() {
     // The daemon run as `localixd &` by a script, which starts it ignoring SIGINT and SIGQUIT: a

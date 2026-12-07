@@ -2,7 +2,7 @@
 //! sends checked against the official ACP v2 schema: the TypeScript test kit's
 //! `fake-agent.test.ts` (`turn`) and `fake-agent-sessions.test.ts` (`sessions`), ported. Where
 //! the TypeScript tests reach into the fake in process, these use its environment: a store file
-//! shared by two runs, `FAKE_AGENT_*` for its quirks, SIGUSR1 for a stalled replay.
+//! shared by two runs, `FAKE_AGENT_*` for its quirks, `_fake/release` for a stalled replay.
 
 #![allow(
     clippy::unwrap_used,
