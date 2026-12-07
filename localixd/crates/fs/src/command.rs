@@ -2,8 +2,9 @@
 //! absolute against the daemon's folder; a bare name is the first executable file of that name in
 //! the folders of `PATH`, in order. Symbolic links are followed, as a shell follows them.
 
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 /// The absolute path `command` runs from, given the daemon's `PATH` and its working folder;
 /// none when it is nowhere to be run.
@@ -25,6 +26,5 @@ pub fn find_command(command: &str, path: Option<&str>, cwd: &Path) -> Option<Pat
 
 /// Whether a path is a file someone may execute.
 fn runnable(path: &Path) -> bool {
-    std::fs::metadata(path)
-        .is_ok_and(|found| found.is_file() && found.permissions().mode() & 0o111 != 0)
+    std::fs::metadata(path).is_ok_and(|found| found.is_file() && Native::is_executable(&found))
 }

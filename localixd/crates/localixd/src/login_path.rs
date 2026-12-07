@@ -2,14 +2,16 @@
 //! environment, boots. Harnesses are found on the daemon's `PATH` and start with it (S3's base
 //! set), and so does a `shell` terminal (`shell_marks.rs`); the `PATH` of a daemon started by the
 //! system or by an app opened from the Dock is the system's short one, without the version
-//! managers' folders a terminal has. So the person's login shell is asked for its own (`$SHELL -lc 'printf %s "$PATH"'`, literal arguments,
-//! one deadline, its output bounded) and its folders the daemon lacks are added after its own. A
-//! shell that fails, is late or prints no path changes nothing, said in the log.
+//! managers' folders a terminal has. So the person's login shell is asked for its own (the
+//! system's way, `localixd_os::Shell::print_path`, R6: literal arguments, one deadline, its
+//! output bounded) and its folders the daemon lacks are added after its own. A shell that fails,
+//! is late or prints no path changes nothing, said in the log.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use localixd_core::{Level, Log};
+use localixd_os::{Native, Shell as _};
 use localixd_process::{Ended, Exit, Program, Run};
 
 use crate::log::Logger;
@@ -20,26 +22,13 @@ const SHELL_WITHIN: Duration = Duration::from_secs(3);
 /// The most of the shell's output read: a `PATH` with a banner before it.
 const SHELL_OUTPUT_BYTES: usize = 64 * 1024;
 
-/// The shell a new account gets on this system, named for a daemon whose environment names none.
-const DEFAULT_SHELL: &str = if cfg!(target_os = "macos") {
-    "/bin/zsh"
-} else {
-    "/bin/sh"
-};
-
-/// The folders a `PATH` holds when the system gave it and nobody's shell added to it.
-const SYSTEM_PATH: [&str; 4] = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
-
 /// Readies the daemon's environment `env` before anything is started with it. One that names no
 /// absolute `SHELL` is given the shell a new account gets. A bare one (a `PATH` of the system's
 /// folders alone, or none: the daemon was started by the system, or by an app opened from the
 /// Dock) is given the login shell's `PATH` after its own, and so is one of a `serve` started
 /// `detached`. One started from a terminal is kept as it is.
 pub async fn prepare(env: &mut BTreeMap<String, String>, detached: bool, log: Logger) {
-    let named = env.get("SHELL").is_some_and(|shell| shell.starts_with('/'));
-    if !named {
-        env.insert("SHELL".to_owned(), DEFAULT_SHELL.to_owned());
-    }
+    Native::name_default(env);
     if detached || system_path(env.get("PATH").map_or("", String::as_str)) {
         widen(env, log).await;
     }
@@ -47,19 +36,15 @@ pub async fn prepare(env: &mut BTreeMap<String, String>, detached: bool, log: Lo
 
 /// Whether `path` holds only the system's folders, or none.
 fn system_path(path: &str) -> bool {
-    (path.split(':').filter(|dir| !dir.is_empty())).all(|dir| SYSTEM_PATH.contains(&dir))
+    (path.split(':').filter(|dir| !dir.is_empty())).all(|dir| Native::system_path().contains(&dir))
 }
 
 /// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own.
 pub async fn widen(env: &mut BTreeMap<String, String>, log: Logger) {
-    let shell = env
-        .get("SHELL")
-        .filter(|shell| shell.starts_with('/'))
-        .map_or("/bin/sh", String::as_str)
-        .to_owned();
+    let shell = Native::program(env);
     let run = Run::new(
         Program::new(&shell)
-            .args(["-lc", "printf %s \"$PATH\""])
+            .args(Native::print_path())
             .env(env.iter()),
     )
     .limit(SHELL_OUTPUT_BYTES)

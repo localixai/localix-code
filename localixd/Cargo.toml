@@ -1,13 +1,15 @@
 # localixd: one ACP endpoint over a person's coding-agent harnesses, on their own machine.
-# AGENTS.md holds the rules (R, P, D, S, V, C and E5, each with its lab id); docs/development.md
+# AGENTS.md holds the rules (R, P, D, M, S, V, C and E5, each with its lab id); docs/development.md
 # says what each crate owns. Layers point inward only, checked by `crates/localixd/tests/layers.rs`:
 #
 #   0  contracts   the wire's and the ports' types: ACP v2 (the official schema crate), the
 #                  `_ai.localix/*` contract, ids, limits, the ports the shell drives adapters by
 #   1  pure        sans-IO state machines and parsers, each knowing only `contracts`:
 #                  core, link, e2e, files, git, registry, harness, config
-#   2  adapters    one vendor each behind a port, each knowing only `contracts`:
+#   2  adapters    one vendor each behind a port, each knowing only `contracts` (and `os`):
 #                  acp (the SDK), transport, store, fs, process, http
+#      system      `os`: private files, the person's places, their shell, one implementation per
+#                  system; with each adapter's own `os` module, the one place a system is named (R6)
 #   3  app         `localixd`: the command line, the shell that drives the core, the assembly
 #   -  tests       testkit (deterministic simulation, fakes), conformance (black-box runs)
 [workspace]

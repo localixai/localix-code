@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 futures.workspace = true
+# The system's private files and folders (R6): the socket's folder and its pid file.
+localixd-os = { path = "../os" }
 # The link's TLS (`wss`): ring and the system's verifier, the copies ureq links (root Cargo.toml).
 rustls.workspace = true
 rustls-platform-verifier.workspace = true

@@ -1,7 +1,8 @@
-//! The layering rules (AGENTS.md R1-R5, P1, D1), checked on every crate's manifest and sources:
+//! The layering rules (AGENTS.md R1-R6, P1, D1), checked on every crate's manifest and sources:
 //! dependencies point inward only, the pure layers do no I/O and take no vendor crate beyond
-//! their allow-list, no crate names a harness, and no dependency is renamed past these checks;
-//! and C2, no source file over 300 lines of working code.
+//! their allow-list, the system is named only in its adapters (`layers/os_edge.rs`), no crate
+//! names a harness, and no dependency is renamed past these checks; and C2, no source file over
+//! 300 lines of working code.
 
 #![allow(
     clippy::unwrap_used,
@@ -35,13 +36,17 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("config", Some(&["contracts", "harness"])),
     // ACP v1 spoken to a v1 client or harness over the core's v2 frames (D3).
     ("acp1", Some(&["contracts"])),
-    // 2: adapters
+    // 2: adapters. Under them the system (R6): `os`, the ports every adapter shares (private
+    // files, the person's places, their shell), one implementation per system; it names no crate
+    // of ours. An adapter's own ports (a process tree, a terminal, an endpoint) stay in its `os`
+    // module.
+    ("os", Some(&[])),
     ("acp", Some(&["contracts"])),
-    ("transport", Some(&["contracts"])),
-    ("store", Some(&["contracts"])),
-    ("fs", Some(&["contracts"])),
+    ("transport", Some(&["contracts", "os"])),
+    ("store", Some(&["contracts", "os"])),
+    ("fs", Some(&["contracts", "os"])),
     ("process", Some(&["contracts"])),
-    ("http", Some(&["contracts"])),
+    ("http", Some(&["contracts", "os"])),
     // 3: the app
     ("localixd", None),
     // tests
@@ -128,17 +133,22 @@ fn manifest(dir: &str) -> toml::Table {
     text.parse().unwrap()
 }
 
-/// A manifest's `[dependencies]`: name → its table (or version string).
+/// A manifest's `[dependencies]` and every `[target.<cfg>.dependencies]`: name → its table (or
+/// version string). A dependency for one system only is a dependency all the same (R6).
 fn dependencies(dir: &str) -> BTreeMap<String, toml::Value> {
-    manifest(dir)
-        .get("dependencies")
-        .and_then(toml::Value::as_table)
-        .map_or_else(BTreeMap::new, |table| {
-            table
-                .iter()
-                .map(|(name, value)| (name.clone(), value.clone()))
-                .collect()
-        })
+    let manifest = manifest(dir);
+    let targets = manifest.get("target").and_then(toml::Value::as_table);
+    let per_system = targets
+        .into_iter()
+        .flat_map(|targets| targets.values())
+        .filter_map(|target| target.get("dependencies"));
+    std::iter::once(manifest.get("dependencies"))
+        .flatten()
+        .chain(per_system)
+        .filter_map(toml::Value::as_table)
+        .flat_map(|table| table.iter())
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect()
 }
 
 fn ours(name: &str) -> Option<&str> {
@@ -346,3 +356,6 @@ fn c2_no_source_file_is_over_300_lines() {
 
 #[path = "layers/unsafe_home.rs"]
 mod unsafe_home;
+
+#[path = "layers/os_edge.rs"]
+mod os_edge;

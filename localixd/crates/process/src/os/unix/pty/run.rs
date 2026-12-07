@@ -22,16 +22,12 @@ use tokio::io::unix::AsyncFdReadyGuard;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use super::{Control, Sink, Terminal, front, master};
+use super::{Terminal, front_group, master};
 use crate::error::ProcessError;
 use crate::group::{Group, STOP_GRACE};
 use crate::program::Exit;
-
-/// The most bytes handed on at once: what a ready end gives is gathered up to this.
-pub const CHUNK: usize = 64 * 1024;
-
-/// How long after a read of output the process in front is read.
-pub const SETTLE: std::time::Duration = std::time::Duration::from_millis(100);
+use crate::pty::front::{self, Foreground};
+use crate::pty::{CHUNK, Control, SETTLE, Sink};
 
 /// The most typed bytes kept for a program that does not read them (S6); what comes past it is
 /// dropped, as a terminal whose program reads nothing loses what is typed.
@@ -51,7 +47,7 @@ struct State {
     /// What is typed and not written yet.
     pending: Vec<u8>,
     /// The process in front as last told.
-    front: Option<front::Foreground>,
+    front: Option<Foreground>,
     /// When the process in front is read: [`SETTLE`] after the first read of output since it
     /// was last read.
     settle: Option<Instant>,
@@ -63,7 +59,7 @@ impl Terminal {
     ///
     /// # Errors
     /// [`ProcessError::Wait`] when waiting for the program fails; its group is killed then.
-    pub async fn run(
+    pub(super) async fn run_until_gone(
         mut self,
         control: mpsc::Receiver<Control>,
         sink: impl Sink + Send,
@@ -99,7 +95,7 @@ impl Terminal {
                     state.exited = Some(status);
                     // What it left in its group goes with it, and what they printed is read
                     // until its end or the grace.
-                    self.group.signal(Signal::KILL);
+                    self.group.kill();
                     state.deadline = Instant::now().checked_add(STOP_GRACE);
                 }
                 ready = self.master.readable(), if !state.ended => {
@@ -136,7 +132,7 @@ impl Terminal {
                 () = sleep_until(deadline), if deadline.is_some() => {
                     state.deadline = None;
                     if state.exited.is_none() {
-                        self.group.signal(Signal::KILL);
+                        self.group.kill();
                         signal_leader(self.leader, Signal::KILL);
                     } else {
                         state.ended = true;
@@ -158,7 +154,7 @@ impl Terminal {
         if state.exited.is_some() || state.closing {
             return true;
         }
-        let Some(group) = front::group(self.master.get_ref()) else {
+        let Some(group) = front_group(self.master.get_ref()) else {
             return true;
         };
         let now = front::read(system, group);
@@ -272,7 +268,7 @@ fn hang_up(group: &Group, leader: Option<Pid>, state: &mut State) {
         return;
     }
     state.closing = true;
-    group.signal(Signal::HUP);
+    group.tree().signal(Signal::HUP);
     signal_leader(leader, Signal::HUP);
     state.deadline = Instant::now().checked_add(STOP_GRACE);
 }

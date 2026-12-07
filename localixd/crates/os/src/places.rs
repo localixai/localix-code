@@ -1,0 +1,29 @@
+//! The port of where things are: the person's home, the daemon's own folder and the cache, read
+//! from the daemon's environment as this system names them, and which of its variables every
+//! program the daemon starts for the person is given (S3's base set). The pure crates are handed
+//! these as data, never the names of the variables.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// Where the person's things are, on this system.
+pub trait Places {
+    /// The person's home as `env` names it, as it is written there (an empty one included);
+    /// none when it names none.
+    fn home(env: &BTreeMap<String, String>) -> Option<&str>;
+
+    /// The variables that say where the person's home and settings are: a program started for
+    /// them needs these to find its own.
+    fn home_variables() -> &'static [&'static str];
+
+    /// The daemon's own folder when nothing names another: `.localixd` in the home.
+    fn state_dir(env: &BTreeMap<String, String>) -> PathBuf;
+
+    /// The person's cache folder, `person` being their home's real path.
+    fn cache_dir(env: &BTreeMap<String, String>, person: &Path) -> PathBuf;
+
+    /// The variables of the daemon's environment every program it starts for the person sees
+    /// (S3): what a program needs to run as them, find their home and reach the network through
+    /// their proxy. A trailing `*` is a prefix.
+    fn base_environment() -> &'static [&'static str];
+}

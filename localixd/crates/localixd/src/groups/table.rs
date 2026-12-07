@@ -1,85 +1,35 @@
-//! The process table: each process's id, its group's, and when it started. A start time is what
-//! tells a process from a later one that was given the same id, so a record of a group is its id
-//! with its leader's start time. On Linux it is read from `/proc` (`super::proc`); elsewhere
-//! (macOS) from `ps`, run through `localixd-process` (no `unsafe`, P5) with the locale and the
-//! zone fixed, so a start time reads the same in every run.
+//! The process table, as the process adapter reads it from the system (`localixd_process::table`,
+//! R6): each process's id, its group's, and when it started. A start time is what tells a process
+//! from a later one that was given the same id, so a record of a group is its id with its
+//! leader's start time.
 
-use localixd_process::{Ended, Exit, Program, Run};
+use localixd_process::table::Row;
 
 /// A process, or a group by its leader: its id, and when that process started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Record {
     /// The process's id (a group's is its leader's).
     pub(crate) id: u32,
-    /// When it started: as `ps` says it on macOS (`Sat Nov 28 10:15:42 2026`, in UTC), the
-    /// boot's id and the ticks since it on Linux (`6f1d…2a3b+912345`), compared whole.
+    /// When it started, as the system's table says it (`ps` on macOS: `Sat Nov 28 10:15:42 2026`,
+    /// in UTC; the boot's id and the ticks since it on Linux: `6f1d…2a3b+912345`), compared whole.
     pub(crate) started: String,
 }
 
-/// One line of the table.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Row {
-    pub(super) pid: u32,
-    pub(super) group: u32,
-    pub(super) started: String,
-}
-
-/// The processes `ps` listed.
+/// The processes the system listed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Table(Vec<Row>);
 
 /// Every process of the machine; none when the table cannot be read.
 pub(crate) async fn everything() -> Option<Table> {
-    if cfg!(target_os = "linux") {
-        return super::proc::everything().await;
-    }
-    listed(&["-A", "-o", "pid=,pgid=,lstart="]).await
+    localixd_process::table::everything().await.map(Table)
 }
 
 /// The processes `pids` name, those still there.
 pub(crate) async fn these(pids: &[u32]) -> Option<Table> {
-    if cfg!(target_os = "linux") {
-        return super::proc::these(pids).await;
-    }
-    let pids: Vec<String> = pids.iter().map(u32::to_string).collect();
-    let pids = pids.join(",");
-    listed(&["-o", "pid=,pgid=,lstart=", "-p", pids.as_str()]).await
-}
-
-async fn listed(args: &[&str]) -> Option<Table> {
-    let program = Program::new("/bin/ps")
-        .args(args)
-        .env([("LC_ALL", "C"), ("TZ", "UTC")]);
-    let printed = localixd_process::run(&Run::new(program)).await.ok()?;
-    match printed.ended {
-        // `ps -p` of ids that are all gone ends 1 with nothing listed: an empty table.
-        Ended::Exit(Exit::Code(0 | 1)) => Some(parse(&String::from_utf8_lossy(&printed.stdout))),
-        Ended::Exit(Exit::Code(_) | Exit::Signal(_)) | Ended::TimedOut => None,
-    }
-}
-
-/// The rows of `ps -o pid=,pgid=,lstart=`: two numbers, then the start time, its spaces made one
-/// (macOS pads a day under 10). A line that is not one is skipped.
-fn parse(text: &str) -> Table {
-    let rows = text.lines().filter_map(|line| {
-        let mut words = line.split_whitespace();
-        let pid = words.next()?.parse().ok()?;
-        let group = words.next()?.parse().ok()?;
-        let started = words.collect::<Vec<_>>().join(" ");
-        (!started.is_empty()).then_some(Row {
-            pid,
-            group,
-            started,
-        })
-    });
-    Table(rows.collect())
+    localixd_process::table::these(pids).await.map(Table)
 }
 
 impl Table {
-    pub(super) fn of(rows: Vec<Row>) -> Self {
-        Self(rows)
-    }
-
     fn row(&self, pid: u32) -> Option<&Row> {
         self.0.iter().find(|row| row.pid == pid)
     }
@@ -115,13 +65,24 @@ impl Table {
 mod tests {
     use super::*;
 
-    const PRINTED: &str = "    1     1 Sat Nov  7 13:02:02 2026\n\
-                           \x20 200   200 Sat Nov 28 10:00:00 2026    \n\
-                           \x20 201   200 Sat Nov 28 10:00:01 2026\n\
-                           \x20 301   300 Sat Nov 28 10:00:02 2026\n\
-                           \x20 400   400 Sat Nov 28 11:00:00 2026\n\
-                           \x20 500   1 Sat Nov 28 11:00:00 2026\n\
-                           not a row\n";
+    /// A table as the system lists it: a process leading its own group, a group with its
+    /// leader and a member, a member whose leader is gone, a group led again by a later process,
+    /// a process in another's group.
+    fn table() -> Table {
+        let row = |pid: u32, group: u32, started: &str| Row {
+            pid,
+            group,
+            started: started.to_owned(),
+        };
+        Table(vec![
+            row(1, 1, "Sat Nov 7 13:02:02 2026"),
+            row(200, 200, "Sat Nov 28 10:00:00 2026"),
+            row(201, 200, "Sat Nov 28 10:00:01 2026"),
+            row(301, 300, "Sat Nov 28 10:00:02 2026"),
+            row(400, 400, "Sat Nov 28 11:00:00 2026"),
+            row(500, 1, "Sat Nov 28 11:00:00 2026"),
+        ])
+    }
 
     fn record(id: u32, started: &str) -> Record {
         Record {
@@ -131,21 +92,23 @@ mod tests {
     }
 
     #[test]
-    fn a_row_is_two_ids_and_a_start_time_with_its_spaces_made_one() {
-        let table = parse(PRINTED);
-        assert_eq!(table.0.len(), 6);
-        assert_eq!(table.record(1), Some(record(1, "Sat Nov 7 13:02:02 2026")));
+    fn a_record_is_a_process_with_its_start() {
+        assert_eq!(
+            table().record(1),
+            Some(record(1, "Sat Nov 7 13:02:02 2026"))
+        );
+        assert_eq!(table().record(2), None);
     }
 
     #[test]
     fn a_group_whose_leader_started_when_recorded_is_still_left() {
-        let table = parse(PRINTED);
+        let table = table();
         assert!(table.still_left(&record(200, "Sat Nov 28 10:00:00 2026")));
     }
 
     #[test]
     fn an_id_given_to_another_process_is_not_the_group_left() {
-        let table = parse(PRINTED);
+        let table = table();
         // The id leads a group again, started later: another process's.
         assert!(!table.still_left(&record(400, "Sat Nov 28 10:00:00 2026")));
         // The id is a process leading no group of its own.
@@ -154,14 +117,14 @@ mod tests {
 
     #[test]
     fn members_left_without_their_leader_are_still_the_group_and_nothing_left_is_none() {
-        let table = parse(PRINTED);
+        let table = table();
         assert!(table.still_left(&record(300, "Sat Nov 28 10:00:00 2026")));
         assert!(!table.still_left(&record(600, "Sat Nov 28 10:00:00 2026")));
     }
 
     #[test]
     fn a_process_runs_while_its_id_is_listed_with_its_start_time() {
-        let table = parse(PRINTED);
+        let table = table();
         assert!(table.running(&record(201, "Sat Nov 28 10:00:01 2026")));
         assert!(!table.running(&record(201, "Sat Nov 28 09:00:00 2026")));
         assert!(!table.running(&record(202, "Sat Nov 28 10:00:01 2026")));

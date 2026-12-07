@@ -3,10 +3,11 @@
 
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+
+use localixd_os::{Native, PrivateFiles as _};
 
 use sha2::{Digest as _, Sha256, Sha512};
 use ureq::Body;
@@ -172,7 +173,7 @@ impl Client {
         .await?
     }
 
-    /// The build at `url` written to the new file `to` (mode 0600), at most `limit` bytes, its
+    /// The build at `url` written to the new file `to` (its owner's alone: 0600 on Unix), at most `limit` bytes, its
     /// digest `pinned`. On any failure, a wrong digest included, `to` is removed.
     ///
     /// # Errors
@@ -231,12 +232,9 @@ fn download(
         path: to.to_owned(),
         source,
     };
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(to)
-        .map_err(failed)?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    let mut file = Native::open_private(&mut options, to).map_err(failed)?;
     let mut hasher = pinned.hasher();
     let total = read_body(response, &address, limit, |chunk| {
         hasher.update(chunk);

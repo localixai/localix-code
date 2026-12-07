@@ -33,8 +33,8 @@ localixd-transport = { path = "../transport" }
 localixd-e2e = { path = "../e2e" }
 # A browser key as `devices.json` keys it: its SHA-256 (`devices/hex.rs`).
 sha2.workspace = true
-# The terminal's width the help wraps to, as commander takes it (`cli/help.rs`).
-rustix = { workspace = true, features = ["termios"] }
+# The system under the adapters (AGENTS.md R6): private files, the person's places, their shell.
+localixd-os = { path = "../os" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -75,6 +75,12 @@ tokio = { workspace = true, features = [
 toml.workspace = true
 # A client of the listeners in `tests/listen.rs`: a WebSocket with headers of its own.
 tokio-tungstenite.workspace = true
+
+
+# Whether a process group still runs, in the tests of harness groups on Unix (`tests/orphans.rs`);
+# never working code (R6).
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
 
 [[bench]]
 name = "git"

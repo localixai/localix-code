@@ -1,0 +1,18 @@
+//! The contract of the system's ports (AGENTS.md R6, LS-CORE-4): what every system's
+//! implementation promises, written against [`localixd_os::Native`] alone, so the same suite runs
+//! unchanged on each system the daemon is built for.
+//!
+//! - `files`: private files and folders, an offset read, a file's identity, programs, links;
+//! - `places`: the home, the daemon's folder, the cache, the base environment;
+//! - `shell`: the person's shell, its marks, the login `PATH`.
+
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test code: a broken fixture is the test's failure (clippy.toml allows this in #[test] fns only)"
+)]
+
+mod files;
+mod places;
+mod shell;

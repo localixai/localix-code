@@ -8,16 +8,16 @@
 //! is waited for; only a file there with another identity retires the daemon.
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+use localixd_os::{FileId, Native, PrivateFiles as _};
 
 /// What the program's file is: where its link points, and the file there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Identity {
     target: PathBuf,
-    device: u64,
-    inode: u64,
+    file: FileId,
     bytes: u64,
     modified: Option<SystemTime>,
 }
@@ -27,8 +27,7 @@ fn identity(path: &Path) -> Option<Identity> {
     let target = std::fs::canonicalize(path).ok()?;
     let found = std::fs::metadata(&target).ok()?;
     Some(Identity {
-        device: found.dev(),
-        inode: found.ino(),
+        file: Native::file_id(&found),
         bytes: found.len(),
         modified: found.modified().ok(),
         target,

@@ -15,6 +15,7 @@ use localixd_core::{Level, Log};
 use localixd_e2e::KeyPair;
 use localixd_link::status::LinkStatus;
 use localixd_link::{Control, DialId, Input, Link, Settings, StreamEvent, StreamKey};
+use localixd_os::{Native, Places as _};
 use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinHandle};
 use tokio::time::Instant;
@@ -103,7 +104,7 @@ pub(super) async fn start_on(
     let at = files::wall().ok_or_else(|| "the clock is past the year 9999".to_owned())?;
     let (own, mail) = mpsc::channel(QUEUE);
     let (desk, asks) = mpsc::channel(QUEUE);
-    let person: Arc<str> = setup.env.get("HOME").cloned().unwrap_or_default().into();
+    let person: Arc<str> = Native::home(&setup.env).unwrap_or_default().into();
     let status_path = setup.home.join(files::LINK_STATUS);
     let invites = Invites::new(setup.home.clone());
     let mut keeper = Keeper {

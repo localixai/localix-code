@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use localixd_config::resolve::{HarnessState, ResolvedHarness};
 use localixd_contracts::acp::Error;
 use localixd_contracts::frame::LOWER_VERSION;
+use localixd_os::{Native, Places as _};
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -76,7 +77,7 @@ pub fn run(id: &str) -> ExitCode {
         ));
         return ExitCode::from(2);
     };
-    let home = env.get("HOME").map(PathBuf::from);
+    let home = Native::home(&env).map(PathBuf::from);
     let report = runtime.block_on(check(harness, home.as_deref()));
     runtime.shutdown_background();
     match serde_json::to_string_pretty(&report) {

@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use futures::StreamExt as _;
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Socket};
-use rustix::process::{Pid, Signal, kill_process};
 
 use crate::boot::{self, BootError};
 
@@ -70,14 +69,7 @@ async fn stop() -> Result<Option<u32>, StopError> {
     let pid = pid.ok_or_else(|| StopError::NoPid(socket.display().to_string()))?;
     // Opened before the signal: its end is the daemon's.
     let (_to_daemon, mut from_daemon) = Socket::connect(&socket, CLIENT_MESSAGE_BYTES).await?;
-    let target = i32::try_from(pid)
-        .ok()
-        .and_then(Pid::from_raw)
-        .ok_or_else(|| StopError::NoPid(socket.display().to_string()))?;
-    kill_process(target, Signal::TERM).map_err(|error| StopError::Signal {
-        pid,
-        source: error.into(),
-    })?;
+    localixd_process::ask_to_end(pid).map_err(|source| StopError::Signal { pid, source })?;
     let ended = tokio::time::timeout(STOP_WITHIN, async {
         while let Some(Ok(_line)) = from_daemon.next().await {}
     });

@@ -215,7 +215,7 @@ impl Terminals {
             Ok(run) => run,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
         };
-        let Some(cwd) = (params.cwd.clone()).or_else(|| run.env.get("HOME").cloned()) else {
+        let Some(cwd) = (params.cwd.clone()).or_else(|| self.home.clone()) else {
             let error = Error::invalid_params().data(json!({
                 "reason": "no home is known to run it in: name a folder (cwd)",
             }));

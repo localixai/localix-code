@@ -10,7 +10,7 @@ use rustix::fs::{Mode, OFlags};
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 use rustix::termios::{Winsize, tcsetwinsize};
 
-use super::Size;
+use crate::pty::Size;
 
 /// A terminal of `size`: its master end (non-blocking) and its other end.
 ///

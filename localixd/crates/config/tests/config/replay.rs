@@ -53,8 +53,11 @@ pub(crate) fn machine(facts: &Value) -> Machine {
             ((path, parts.collect()), Version::try_from(version).unwrap())
         })
         .collect();
+    let env = strings(&facts["env"]);
     Machine {
-        env: strings(&facts["env"]),
+        home: env.get("HOME").cloned(),
+        env,
+        base: crate::support::BASE,
         found: strings(&facts["found"]),
         versions,
     }

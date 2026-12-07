@@ -23,8 +23,9 @@ crates/
   transport    2  the Unix socket, the TCP port, stdio and the link out, as lines
   store        2  SQLite
   fs           2  bounded reads, private atomic writes, FSEvents and inotify watches on one hub
-  process      2  harness process groups, git and version probes with deadlines
+  process      2  process trees, terminals and the process table; git and version probes
   http         2  pairing, the registry and npm packages over HTTPS
+  os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
   testkit      -  deterministic simulation and fakes (tests only)
   conformance  -  black-box runs of the daemon, and the live check `live` (tests and by hand)
@@ -33,8 +34,18 @@ fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scrip
 sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)
 ```
 
-The number is the layer (`AGENTS.md`, R1-R5): dependencies point inward only, the pure layers do
-no I/O, and `crates/localixd/tests/layers.rs` checks both on every manifest and source. The core
+The number is the layer (`AGENTS.md`, R1-R6): dependencies point inward only, the pure layers do
+no I/O, and `crates/localixd/tests/layers.rs` checks both on every manifest and source.
+
+Which system the daemon runs on is decided at the bottom alone (R6). A port names what an adapter
+needs of the system and has one implementation per system, chosen once where the port is
+composed: `os` holds those every adapter shares (`PrivateFiles`, `Places`, `Shell`), and an
+adapter keeps its own in an `os` module beside its code (`process`: `ProcessTree`, `Processes`,
+`Pty`; `transport`: `Endpoint`; `fs`: what its watch backend does). Unix (macOS and Linux) is the
+one implementation today. Each port has a contract suite that names no system, so it runs
+unchanged against the next one: `crates/os/tests/contract/`, `crates/localixd/tests/process_ports.rs`
+(with the test kit's plain program, `test-program`, in place of a shell) and the socket cases of
+`crates/transport/tests/transport/main.rs`. The core
 is one state machine, `Core::on(now, input)`: given what happened and when, it returns what to do
 as effects in order (`crates/core/README.md`). The shell (`crates/localixd/src/shell.rs`) is the
 one task that owns it: it takes inputs from a bounded mailbox, arms one timer for the moment

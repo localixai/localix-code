@@ -28,7 +28,7 @@ mod trace;
 /// The SDK's stable ACP v1 types (`agent-client-protocol-schema` 1.22.0), which a v1 case and
 /// `live --acp 1` build their messages from; the contract re-exports v2 alone.
 pub use agent_client_protocol_schema::v1 as acp_v1;
-pub use agents::{fake_agent, fault_agent};
+pub use agents::{fake_agent, fault_agent, test_program};
 pub use daemon::{Daemon, Version};
 pub use home::Home;
 pub use relay::{Closed, Received, Relay, StreamEnd, Tamper, Way};

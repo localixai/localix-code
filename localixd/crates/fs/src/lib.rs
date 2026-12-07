@@ -31,6 +31,7 @@ pub mod command;
 pub mod entries;
 mod error;
 pub mod git_dir;
+mod os;
 pub mod session;
 pub mod tree;
 pub mod view;

@@ -7,11 +7,10 @@
 
 use std::fs;
 use std::io::Write as _;
-use std::os::unix::fs::{
-    DirBuilderExt as _, MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _,
-};
 use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 /// Why an unpacked build is not taken.
 #[derive(Debug, thiserror::Error)]
@@ -91,7 +90,7 @@ pub fn fresh_folder(parent: &Path, prefix: &str) -> Result<PathBuf, Unpacked> {
     for attempt in 0u32..64 {
         let name = format!("{prefix}{:x}{:x}{attempt:x}", std::process::id(), seed);
         let path = parent.join(name);
-        match fs::DirBuilder::new().mode(0o700).create(&path) {
+        match Native::new_private_folder(&path) {
             Ok(()) => return Ok(path),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(source) => return Err(Unpacked::Io { path, source }),
@@ -133,7 +132,7 @@ pub fn contained_in(root: &Path, max_bytes: u64) -> Result<(), Unpacked> {
                 }
             } else if meta.is_dir() {
                 folders.push(path);
-            } else if meta.nlink() > 1 {
+            } else if Native::links(&meta) > 1 {
                 return Err(Unpacked::HardLink(shown()));
             } else {
                 total = total.saturating_add(meta.len());
@@ -146,7 +145,8 @@ pub fn contained_in(root: &Path, max_bytes: u64) -> Result<(), Unpacked> {
     Ok(())
 }
 
-/// The real path of `cmd` under `root`, which must be a file inside it; made executable (0755).
+/// The real path of `cmd` under `root`, which must be a file inside it; made a program others may
+/// run (`localixd_os::PrivateFiles::mark_executable`: 0755 on Unix).
 ///
 /// # Errors
 /// [`Unpacked::NotInArchive`], [`Unpacked::CommandOutside`] or [`Unpacked::NotAFile`].
@@ -161,7 +161,7 @@ pub fn command_in(root: &Path, cmd: &str) -> Result<PathBuf, Unpacked> {
     if !meta.is_file() {
         return Err(Unpacked::NotAFile(cmd.to_owned()));
     }
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(io(&path))?;
+    Native::mark_executable(&path).map_err(io(&path))?;
     Ok(path)
 }
 
@@ -197,8 +197,8 @@ pub fn remove_if_empty(folder: &Path) {
     }
 }
 
-/// Replaces `path` whole with `bytes`: written beside it with mode 0600 (S4), then renamed over
-/// it, so a reader sees the old file or the new one, never half of one.
+/// Replaces `path` whole with `bytes`: written beside it its owner's alone (0600 on Unix, S4),
+/// then renamed over it, so a reader sees the old file or the new one, never half of one.
 ///
 /// # Errors
 /// [`Unpacked::Io`] when it cannot be written or renamed.
@@ -211,11 +211,9 @@ pub fn replace_private(path: &Path, bytes: &[u8]) -> Result<(), Unpacked> {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
     let temporary = parent.join(format!("{name}.{:x}{seed:x}.tmp", std::process::id()));
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&temporary)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    let written = Native::open_private(&mut options, &temporary)
         .and_then(|mut file| {
             file.write_all(bytes)?;
             file.sync_all()

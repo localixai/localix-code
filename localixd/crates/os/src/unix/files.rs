@@ -1,0 +1,107 @@
+//! [`PrivateFiles`] on Unix: who may use a file is its mode (0600 for the daemon's files, 0700 for
+//! its folders, S4; 0644 for a new file a person's write makes), a file is its device and inode,
+//! `pread` reads at an offset, a program has an execute bit, and a folder is linked to by a
+//! symbolic link.
+
+use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
+use std::io;
+use std::os::unix::fs::{
+    DirBuilderExt as _, FileExt as _, MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _,
+};
+use std::path::Path;
+
+use super::Unix;
+use crate::files::{FileId, PrivateFiles};
+
+/// A file of the daemon's own: read and written by its owner alone.
+const PRIVATE_FILE: u32 = 0o600;
+/// A folder of the daemon's own: entered by its owner alone.
+const PRIVATE_FOLDER: u32 = 0o700;
+/// A program others may run and read.
+const EXECUTABLE: u32 = 0o755;
+/// The bits of a mode that let another user in.
+const OTHERS: u32 = 0o077;
+/// The bits that let anyone run a file.
+const RUN: u32 = 0o111;
+
+impl PrivateFiles for Unix {
+    /// The permission bits of the mode (no set-id or sticky bit is kept).
+    type Access = u32;
+
+    const ORDINARY: u32 = 0o644;
+
+    fn access(meta: &Metadata) -> u32 {
+        meta.permissions().mode() & 0o777
+    }
+
+    fn set_access(file: &File, access: u32) -> io::Result<()> {
+        file.set_permissions(Permissions::from_mode(access))
+    }
+
+    fn open_with(options: &mut OpenOptions, path: &Path, access: u32) -> io::Result<File> {
+        options.mode(access).open(path)
+    }
+
+    fn open_private(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
+        options.mode(PRIVATE_FILE).open(path)
+    }
+
+    fn make_private(path: &Path) -> io::Result<()> {
+        fs::set_permissions(path, Permissions::from_mode(PRIVATE_FILE))
+    }
+
+    fn make_file_private(file: &File) -> io::Result<()> {
+        file.set_permissions(Permissions::from_mode(PRIVATE_FILE))
+    }
+
+    fn is_private(meta: &Metadata) -> bool {
+        meta.permissions().mode() & OTHERS == 0
+    }
+
+    fn describe(meta: &Metadata) -> String {
+        format!("{:04o}", meta.permissions().mode() & 0o777)
+    }
+
+    fn own_folder(path: &Path) -> io::Result<()> {
+        fs::create_dir_all(path)?;
+        fs::set_permissions(path, Permissions::from_mode(PRIVATE_FOLDER))
+    }
+
+    fn private_folders(path: &Path) -> io::Result<()> {
+        DirBuilder::new()
+            .recursive(true)
+            .mode(PRIVATE_FOLDER)
+            .create(path)
+    }
+
+    fn new_private_folder(path: &Path) -> io::Result<()> {
+        DirBuilder::new().mode(PRIVATE_FOLDER).create(path)
+    }
+
+    fn read_at(file: &File, into: &mut [u8], offset: u64) -> io::Result<usize> {
+        file.read_at(into, offset)
+    }
+
+    fn file_id(meta: &Metadata) -> FileId {
+        FileId {
+            device: meta.dev(),
+            index: meta.ino(),
+        }
+    }
+
+    fn links(meta: &Metadata) -> u64 {
+        meta.nlink()
+    }
+
+    fn is_executable(meta: &Metadata) -> bool {
+        meta.permissions().mode() & RUN != 0
+    }
+
+    fn mark_executable(path: &Path) -> io::Result<()> {
+        fs::set_permissions(path, Permissions::from_mode(EXECUTABLE))
+    }
+
+    fn link_folder(to: &Path, at: &Path) -> io::Result<()> {
+        std::os::unix::fs::symlink(to, at)
+    }
+}

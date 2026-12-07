@@ -1,5 +1,6 @@
-//! The test kit's harness binaries, `fake-agent` (the scripted fake ACP v2 agent) and
-//! `fault-agent` (the one that misbehaves), as a daemon under test starts them. A test of
+//! The test kit's binaries, `fake-agent` (the scripted fake ACP v2 agent) and `fault-agent` (the
+//! one that misbehaves), as a daemon under test starts them, and `test-program`, the plain
+//! program the process and terminal contract suites start on every system. A test of
 //! another package cannot name another package's binaries, so they are built once per test
 //! process by the cargo that builds the tests, in the same profile and target folder: a no-op
 //! when they are fresh, and never a stale binary.
@@ -25,6 +26,15 @@ pub fn fake_agent() -> &'static Path {
 #[must_use]
 pub fn fault_agent() -> &'static Path {
     binary("fault-agent")
+}
+
+/// `test-program`, built.
+///
+/// # Panics
+/// When it cannot be built.
+#[must_use]
+pub fn test_program() -> &'static Path {
+    binary("test-program")
 }
 
 fn binary(name: &str) -> &'static Path {

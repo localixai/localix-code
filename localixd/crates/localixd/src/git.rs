@@ -133,7 +133,7 @@ impl GitShell {
             .map_err(|error| GitFailure::Failed(error.to_string()))?;
         let exit = match output.ended {
             Ended::Exit(Exit::Code(code)) => GitExit::Code(code),
-            Ended::Exit(Exit::Signal(_)) | Ended::TimedOut => GitExit::Stopped,
+            Ended::Exit(Exit::Killed(_)) | Ended::TimedOut => GitExit::Stopped,
         };
         Ok(Answer {
             exit,

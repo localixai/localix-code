@@ -4,7 +4,6 @@
 //! calls; what the answers mean is `localixd-config`'s.
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use localixd_config::daemon::DaemonSettings;
@@ -15,6 +14,7 @@ use localixd_config::probe::{commands_to_find, versions_to_ask};
 use localixd_config::resolve::{HarnessState, Machine, ResolvedHarness, resolve_harnesses};
 use localixd_contracts::ext::harnesses::HarnessSummary;
 use localixd_core::{Boot, HarnessEntry, Launch, Learning};
+use localixd_os::{Native, Places as _, PrivateFiles as _};
 
 use crate::probes::Probes;
 
@@ -56,21 +56,19 @@ pub enum BootError {
     Store(#[from] localixd_store::Error),
 }
 
-/// The daemon's own folder (`LOCALIXD_HOME`, else `~/.localixd`), made and kept 0700.
+/// The daemon's own folder (`LOCALIXD_HOME`, else the system's, `localixd_os::Places`: on Unix
+/// `~/.localixd`), made and kept its owner's alone (0700 on Unix, S4).
 ///
 /// # Errors
 /// [`BootError::Home`] when it cannot be made or made private.
 pub fn home(env: &BTreeMap<String, String>) -> Result<PathBuf, BootError> {
-    let path = env.get("LOCALIXD_HOME").map_or_else(
-        || Path::new(env.get("HOME").map_or("/", String::as_str)).join(".localixd"),
-        PathBuf::from,
-    );
-    let failed = |source| BootError::Home {
+    let path = env
+        .get("LOCALIXD_HOME")
+        .map_or_else(|| Native::state_dir(env), PathBuf::from);
+    Native::own_folder(&path).map_err(|source| BootError::Home {
         path: path.clone(),
         source,
-    };
-    std::fs::create_dir_all(&path).map_err(failed)?;
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).map_err(failed)?;
+    })?;
     Ok(path)
 }
 
@@ -107,8 +105,8 @@ pub fn person_home() -> Option<std::sync::Arc<Path>> {
 }
 
 /// Where each harness is asked what a session of it would offer before any session
-/// (`Boot::learn_in`): `localixd/learn` in the person's cache folder (`$XDG_CACHE_HOME`, else
-/// `~/Library/Caches` on macOS and `~/.cache` elsewhere), made empty here. An agent may look
+/// (`Boot::learn_in`): `localixd/learn` in the person's cache folder (the system's,
+/// `localixd_os::Places::cache_dir`), made empty here. An agent may look
 /// through its folder as a session starts; in an empty one it reads nothing of the person's, so
 /// no prompt of the system's asks for their photos or music on the daemon's behalf, and no
 /// project's own settings or hooks take part. None when `daemon.toml` says
@@ -123,13 +121,8 @@ pub fn learn_in(
     if !settings.harnesses.learn.unwrap_or(true) {
         return None;
     }
-    let person = std::fs::canonicalize(env.get("HOME")?).ok()?;
-    let caches = match env.get("XDG_CACHE_HOME") {
-        Some(caches) if Path::new(caches).is_absolute() => PathBuf::from(caches),
-        _ if cfg!(target_os = "macos") => person.join("Library/Caches"),
-        _ => person.join(".cache"),
-    };
-    let folder = caches.join("localixd/learn");
+    let person = std::fs::canonicalize(Native::home(env)?).ok()?;
+    let folder = Native::cache_dir(env, &person).join("localixd/learn");
     std::fs::create_dir_all(&folder).ok()?;
     let folder = std::fs::canonicalize(folder).ok()?;
     let own = std::fs::canonicalize(home).ok()?;
@@ -170,7 +163,11 @@ pub async fn boot(
         limits: resolved
             .iter()
             .filter_map(|harness| {
-                let base = localixd_config::environment::harness_environment(env, &[]);
+                let base = localixd_config::environment::harness_environment(
+                    env,
+                    Native::base_environment(),
+                    &[],
+                );
                 let limits = crate::limits::limits(harness.limits.as_ref()?, &base)?;
                 Some((harness.info.id.clone(), limits))
             })
@@ -276,6 +273,8 @@ async fn machine(
     let versions = probes.versions(asks, path_of(env)).await;
     Machine {
         env: env.clone(),
+        home: Native::home(env).map(str::to_owned),
+        base: Native::base_environment(),
         found,
         versions,
     }

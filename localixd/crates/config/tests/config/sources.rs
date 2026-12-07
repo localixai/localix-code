@@ -155,6 +155,8 @@ fn each_harness_checked_against_the_machine_with_its_source() {
         ("EXAMPLE_KEY", "k"),
     ];
     let machine = Machine {
+        home: Some("/home/me".to_owned()),
+        base: crate::support::BASE,
         env: env
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

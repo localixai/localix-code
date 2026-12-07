@@ -1,18 +1,19 @@
 //! The versions the harnesses' commands printed (`<command> --version` and the like), kept by the
-//! file each command is: its real path, device, inode, size and modification time. A check asks a
+//! file each command is: its real path, which file it is (`localixd_os::FileId`), size and
+//! modification time. A check asks a
 //! command again only when that file changed (an upgrade, a reinstall, another one earlier on
 //! PATH), so checking the harnesses again after a change runs no process for those that stayed.
 //! A probe that printed no version is kept as such until its file changes. What a check did not
 //! ask is let go, so the kept probes are only those of the harnesses there are.
 
 use std::collections::BTreeMap;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use localixd_config::probe::{VERSION_TIMEOUT_MS, version_in};
 use localixd_files::bounded::READ_DEADLINE;
 use localixd_harness::definition::Version;
+use localixd_os::{FileId, Native, PrivateFiles as _};
 use localixd_process::{Ended, Exit, Program, Run};
 
 /// A probe: the command's path and its arguments.
@@ -22,10 +23,9 @@ pub type Ask = (String, Vec<String>);
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Stamp {
     real: PathBuf,
-    dev: u64,
-    ino: u64,
+    file: FileId,
     size: u64,
-    modified: (i64, i64),
+    modified: Option<SystemTime>,
 }
 
 /// The probes made, by what they asked.
@@ -81,10 +81,9 @@ fn stamp(program: &Path) -> Option<Stamp> {
     let meta = std::fs::metadata(&real).ok()?;
     Some(Stamp {
         real,
-        dev: meta.dev(),
-        ino: meta.ino(),
-        size: meta.size(),
-        modified: (meta.mtime(), meta.mtime_nsec()),
+        file: Native::file_id(&meta),
+        size: meta.len(),
+        modified: meta.modified().ok(),
     })
 }
 
@@ -95,7 +94,7 @@ async fn probe((program, args): &Ask, path: &str) -> Option<Version> {
     let printed = localixd_process::run(&run).await.ok()?;
     let code = match printed.ended {
         Ended::Exit(Exit::Code(code)) => code,
-        Ended::Exit(Exit::Signal(_)) | Ended::TimedOut => return None,
+        Ended::Exit(Exit::Killed(_)) | Ended::TimedOut => return None,
     };
     version_in(&String::from_utf8_lossy(&printed.stdout), code)
 }

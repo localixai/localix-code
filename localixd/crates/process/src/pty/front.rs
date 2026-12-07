@@ -1,11 +1,8 @@
-//! The process in front of a terminal: the group its terminal gives the keyboard to
-//! (`tcgetpgrp` on its end, a safe call, P5) and that group leader's arguments and folder, as
-//! the system says them (sysinfo, by its id). What it says is read, never trusted: arguments
+//! The process in front of a terminal: the one its terminal gives the keyboard to (the system's
+//! terminal says which, `os::Pty`) and its arguments and folder, as the system says them
+//! (sysinfo, by its id, on every system). What it says is read, never trusted: arguments
 //! that are not text are made text, and at most [`ARGS`] of them are kept (S6).
 
-use std::os::fd::AsFd;
-
-use rustix::process::Pid;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 /// The most arguments read of the process in front.
@@ -22,16 +19,9 @@ pub struct Foreground {
     pub cwd: Option<String>,
 }
 
-/// The group in front of the terminal whose end is `end`; none when the system does not say
-/// (its program has not taken it yet, or its other end is gone).
-pub(super) fn group(end: impl AsFd) -> Option<Pid> {
-    rustix::termios::tcgetpgrp(end).ok()
-}
-
-/// What the system says of the leader of group `group`, read anew; its id alone when the system
-/// cannot be read.
-pub(super) fn read(system: &mut Option<System>, group: Pid) -> Foreground {
-    let pid = group.as_raw_nonzero().get().unsigned_abs();
+/// What the system says of the process `pid` (a group's leader), read anew; its id alone when
+/// the system cannot be read.
+pub(crate) fn read(system: &mut Option<System>, pid: u32) -> Foreground {
     let Some(system) = system else {
         return Foreground {
             pid,

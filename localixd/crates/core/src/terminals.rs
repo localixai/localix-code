@@ -133,6 +133,9 @@ pub struct Terminals {
     opening: usize,
     /// The shell `shell` sources run, as the composition root found it; none, no shell.
     shell: Option<Launch>,
+    /// The person's home, where a terminal opened with no folder starts: data from the
+    /// composition root, which knows how this system names it (R6); none, such an open is refused.
+    home: Option<String>,
     /// What makes this run's terminal ids its own: drawn once from the seeded source.
     epoch: Option<u64>,
     /// Terminals opened so far.
@@ -161,6 +164,11 @@ impl Terminals {
     /// Runs `shell` for a shell source from now on; none, such a terminal is refused.
     pub fn run_shell(&mut self, shell: Option<Launch>) {
         self.shell = shell;
+    }
+
+    /// Terminals opened with no folder start in `home` from now on; none, such an open is refused.
+    pub fn start_in(&mut self, home: Option<String>) {
+        self.home = home;
     }
 
     /// How many terminals are open, those being closed counted.

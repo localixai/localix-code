@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
+# The system's private files (R6): the database, its WAL and its copies are the owner's alone.
+localixd-os = { path = "../os" }
 rusqlite.workspace = true
 # The facts are kept as a JSON object (the format's); their shape is the caller's type.
 serde.workspace = true

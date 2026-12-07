@@ -12,6 +12,7 @@
 
 mod error;
 mod lines;
+mod os;
 mod served;
 mod socket;
 mod tcp;
@@ -19,6 +20,7 @@ mod wss;
 
 pub use error::{Pid, TransportError};
 pub use lines::{LineSink, LineStream, Lines, over, stdio};
+pub use os::LocalStream;
 pub use served::outgoing::REVOKED_CLOSE;
 pub use served::{Head, Request, Response, read_request};
 pub use socket::{Holder, Socket};

@@ -5,7 +5,6 @@
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use rustix::process::Signal;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Child;
 use tokio::time::{Instant, timeout_at};
@@ -13,6 +12,7 @@ use tokio::time::{Instant, timeout_at};
 use crate::capture::{Tail, count, head, tail};
 use crate::error::ProcessError;
 use crate::group::{Group, STOP_GRACE};
+use crate::os::{ProcessTree as _, Tree};
 use crate::program::{Exit, Program};
 use crate::spawn::{Spawned, spawn};
 
@@ -182,7 +182,7 @@ async fn exchange(
 /// # Errors
 /// [`ProcessError`] when it does not start or its pipes fail.
 pub async fn run(run: &Run) -> Result<Output, ProcessError> {
-    crate::signals::children_get_default_signals();
+    Tree::prepare();
     let (Spawned { mut child, busy }, mut group) = start(run).await?;
     // One deadline at a known moment (E5).
     let deadline = Instant::now()
@@ -201,7 +201,7 @@ pub async fn run(run: &Run) -> Result<Output, ProcessError> {
         Ok(Ok(Exchanged::Cut)) => {
             let stopped = group.stop(child.wait(), run.grace).await;
             let status = stopped.or_else(|| child.try_wait().ok().flatten());
-            Ended::Exit(status.map_or(Exit::Signal(Signal::KILL.as_raw()), Exit::from))
+            Ended::Exit(status.map_or(Tree::killed(), Exit::from))
         }
         Ok(Err(error)) => {
             group.stop(child.wait(), run.grace).await;

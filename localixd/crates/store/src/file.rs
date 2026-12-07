@@ -1,36 +1,33 @@
 //! The store's files are the person's alone (S4): they map sessions to folders and keep what each
-//! harness last said. The database file is made 0600 before SQLite opens it, so SQLite gives its
-//! WAL and shared-memory files the same mode when it makes them; all three are set again after
+//! harness last said. The database file is made its owner's alone (0600 on Unix, by the system's
+//! `localixd_os::PrivateFiles`, R6) before SQLite opens it, so SQLite gives its WAL and
+//! shared-memory files the same mode when it makes them; all three are made private again after
 //! opening all the same, in case one was made earlier under another mode.
 
-use std::fs::{OpenOptions, Permissions};
+use std::fs::OpenOptions;
 use std::io::ErrorKind;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 use crate::Error;
 
-const PRIVATE: u32 = 0o600;
-
-/// Makes the file 0600 if it is missing and narrows it to 0600 if it was open to others.
+/// Makes the file its owner's alone if it is missing, and narrows it if it was open to others.
 pub(crate) fn create_private(path: &Path) -> Result<(), Error> {
-    OpenOptions::new()
-        .append(true)
-        .create(true)
-        .mode(PRIVATE)
-        .open(path)
-        .map_err(private(path))?;
-    std::fs::set_permissions(path, Permissions::from_mode(PRIVATE)).map_err(private(path))
+    let mut options = OpenOptions::new();
+    options.append(true).create(true);
+    Native::open_private(&mut options, path).map_err(private(path))?;
+    Native::make_private(path).map_err(private(path))
 }
 
-/// Sets 0600 on the file and on its `-wal` and `-shm`, those that exist.
+/// Makes the file and its `-wal` and `-shm`, those that exist, their owner's alone.
 pub(crate) fn keep_private(path: &Path) -> Result<(), Error> {
     for file in [
         path.to_path_buf(),
         beside(path, "-wal"),
         beside(path, "-shm"),
     ] {
-        match std::fs::set_permissions(&file, Permissions::from_mode(PRIVATE)) {
+        match Native::make_private(&file) {
             Ok(()) => {}
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => return Err(private(&file)(error)),

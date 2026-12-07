@@ -213,7 +213,7 @@ async fn serve(
         None
     };
     let signals = tokio::spawn(shut_down_on_signal(send));
-    let core = assembly::core(started, kept, shell_marks::launch(env, &home, log));
+    let core = assembly::core(started, kept, shell_marks::launch(env, &home, log), env);
     shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
@@ -326,20 +326,12 @@ async fn follow_program(adapters: &Adapters, env: &BTreeMap<String, String>, log
     }
 }
 
-/// SIGTERM or SIGINT ends the daemon as its input closing would.
+/// A stop from outside (SIGTERM or SIGINT on Unix, `localixd_process::asked_to_end`, R6) ends
+/// the daemon as its input closing would.
 async fn shut_down_on_signal(mailbox: Mailbox) {
-    use tokio::signal::unix::{SignalKind, signal};
-    let (Ok(mut term), Ok(mut int)) = (
-        signal(SignalKind::terminate()),
-        signal(SignalKind::interrupt()),
-    ) else {
-        return;
-    };
-    tokio::select! {
-        _ = term.recv() => {}
-        _ = int.recv() => {}
+    if localixd_process::asked_to_end().await {
+        drop(mailbox.send(Mail::Input(Input::Shutdown)).await);
     }
-    drop(mailbox.send(Mail::Input(Input::Shutdown)).await);
 }
 
 /// Carries this process's stdio to the `serve` reached (`crate::bridge`).

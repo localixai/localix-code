@@ -50,3 +50,29 @@ pub(crate) fn ids(definitions: &[HarnessDefinition]) -> Vec<String> {
 pub(crate) fn json(definition: &HarnessDefinition) -> serde_json::Value {
     serde_json::to_value(definition).unwrap()
 }
+
+/// The base set a Unix daemon gives every harness (R6: the composition root's, from
+/// `localixd-os`), as the recordings and these cases were made with: a pure crate is tested with
+/// values, never with what the system it runs on would give.
+pub(crate) const BASE: &[&str] = &[
+    "PATH",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "LANG",
+    "LC_*",
+    "TMPDIR",
+    "TERM",
+    "BROWSER",
+    "XDG_*",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "NODE_EXTRA_CA_CERTS",
+];

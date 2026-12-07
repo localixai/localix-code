@@ -7,6 +7,7 @@
 //! [`TERMINALS`] are open, or the limits `daemon.toml` gives; `list` says what the model holds;
 //! every call is answered once.
 
+mod home;
 mod input;
 mod lossless;
 mod reads;

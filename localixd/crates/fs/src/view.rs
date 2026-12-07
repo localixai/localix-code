@@ -7,8 +7,9 @@
 
 use std::fs::{self, File};
 use std::io::Read;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 /// One entry of a folder: a symbolic link, a regular file, or neither.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,7 +65,7 @@ pub fn stat(path: &Path) -> Option<ViewStat> {
     Some(ViewStat {
         file: meta.is_file(),
         size: meta.len(),
-        executable: meta.permissions().mode() & 0o111 != 0,
+        executable: Native::is_executable(&meta),
     })
 }
 

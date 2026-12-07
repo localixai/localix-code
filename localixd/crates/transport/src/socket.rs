@@ -1,24 +1,25 @@
-//! The Unix socket: its folder private, a file left by a
-//! daemon that is gone removed, the socket 0600 so holding it is being the device `local`, and
-//! every connection's request read and upgraded by `served` (`/acp`, ACP over WebSocket). A claim
-//! is one step under the lock of the pid file beside it (`holder`), which names who holds it.
+//! The daemon's local socket: its folder private, an endpoint left by a daemon that is gone
+//! removed, the endpoint its owner's alone so holding it is being the device `local`, and every
+//! connection's request read and upgraded by `served` (`/acp`, ACP over WebSocket). A claim is
+//! one step under the lock of the pid file beside it (`holder`), which names who holds it. What
+//! the endpoint is on one system is `crate::os`'s (R6: a Unix socket file on Unix).
 
 use std::io;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use futures::{SinkExt as _, StreamExt as _, future};
-use tokio::net::{UnixListener, UnixStream};
+use localixd_os::PrivateFiles as _;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::tungstenite::{self, Message};
 
 use crate::TransportError;
 use crate::lines::Lines;
+use crate::os::{Endpoint, LocalStream, Native};
 
 mod holder;
 
-/// The longest socket path the kernel takes (macOS's `sun_path`, the shorter of the two).
-const MOST_PATH_BYTES: usize = 103;
+/// The longest socket path the system takes.
+const MOST_PATH_BYTES: usize = Native::MOST_PATH_BYTES;
 
 /// The daemon that holds a socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +31,7 @@ pub struct Holder {
 /// The daemon's socket, removed when dropped.
 #[derive(Debug)]
 pub struct Socket {
-    listener: UnixListener,
+    listener: <Native as Endpoint>::Listener,
     path: PathBuf,
 }
 
@@ -41,7 +42,8 @@ impl Socket {
         path.as_os_str().len() <= MOST_PATH_BYTES
     }
 
-    /// Binds `path`: its folder made private (0700), a stale socket removed, the socket 0600, this
+    /// Binds `path`: its folder made private (0700 on Unix), a stale socket removed, the socket its
+    /// owner's alone (0600), this
     /// process's pid in the file beside it; all under that file's lock, so of two claims at once
     /// one binds and the other finds it running.
     ///
@@ -60,10 +62,11 @@ impl Socket {
             });
         }
         if let Some(folder) = path.parent() {
-            tokio::fs::create_dir_all(folder).await.map_err(failed)?;
-            let private = std::fs::Permissions::from_mode(0o700);
-            tokio::fs::set_permissions(folder, private)
+            let folder = folder.to_owned();
+            tokio::task::spawn_blocking(move || localixd_os::Native::own_folder(&folder))
                 .await
+                .map_err(io::Error::other)
+                .and_then(|made| made)
                 .map_err(failed)?;
         }
         let mut held = holder::Held::take(path)
@@ -73,11 +76,11 @@ impl Socket {
                 source,
             })?;
         match tokio::fs::symlink_metadata(path).await {
-            Ok(found) if !found.file_type().is_socket_like() => {
+            Ok(found) if !Native::is_endpoint(found.file_type()) => {
                 return Err(TransportError::NotASocket(path.to_owned()));
             }
             Ok(_) => {
-                if UnixStream::connect(path).await.is_ok() {
+                if Native::dial(path).await.is_ok() {
                     let pid = held.pid();
                     return Err(TransportError::Running {
                         path: path.to_owned(),
@@ -89,11 +92,7 @@ impl Socket {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(failed(error)),
         }
-        let listener = UnixListener::bind(path).map_err(failed)?;
-        let own = std::fs::Permissions::from_mode(0o600);
-        tokio::fs::set_permissions(path, own)
-            .await
-            .map_err(failed)?;
+        let listener = Native::bind(path).map_err(failed)?;
         held.write_own().map_err(|source| TransportError::Io {
             path: holder::pid_path(path),
             source,
@@ -119,7 +118,7 @@ impl Socket {
         let Some(mut held) = held else {
             return Ok(None);
         };
-        if UnixStream::connect(path).await.is_err() {
+        if Native::dial(path).await.is_err() {
             return Ok(None);
         }
         Ok(Some(Holder { pid: held.pid() }))
@@ -136,8 +135,8 @@ impl Socket {
     ///
     /// # Errors
     /// What the system said of the accept.
-    pub async fn accept(&self) -> io::Result<UnixStream> {
-        self.listener.accept().await.map(|(stream, _)| stream)
+    pub async fn accept(&self) -> io::Result<LocalStream> {
+        Native::accept(&self.listener).await
     }
 
     /// Connects to the daemon listening on `path` as a client (`localixd acp` through a running
@@ -147,7 +146,7 @@ impl Socket {
     /// [`TransportError::Io`] when nothing listens; [`TransportError::Upgrade`] when the
     /// handshake fails.
     pub async fn connect(path: &Path, most: usize) -> Result<Lines, TransportError> {
-        let stream = UnixStream::connect(path)
+        let stream = Native::dial(path)
             .await
             .map_err(|source| TransportError::Io {
                 path: path.to_owned(),
@@ -168,7 +167,7 @@ impl Socket {
 /// a daemon that ends on purpose closes its connections so, and its process may be gone before
 /// the answer to its close could be written. A connection that ends without one (the daemon
 /// killed) is an error.
-fn client_lines(socket: tokio_tungstenite::WebSocketStream<UnixStream>) -> Lines {
+fn client_lines(socket: tokio_tungstenite::WebSocketStream<LocalStream>) -> Lines {
     let (sink, stream) = socket.split();
     let outgoing = sink
         .with(|line: String| future::ready(Ok::<_, tungstenite::Error>(Message::text(line))))
@@ -206,16 +205,5 @@ pub(crate) fn ws_error(error: tungstenite::Error) -> io::Error {
         error
     } else {
         io::Error::other(error)
-    }
-}
-
-/// Whether a file type is a socket, said without naming the platform's extension trait twice.
-trait SocketLike {
-    fn is_socket_like(&self) -> bool;
-}
-
-impl SocketLike for std::fs::FileType {
-    fn is_socket_like(&self) -> bool {
-        std::os::unix::fs::FileTypeExt::is_socket(self)
     }
 }

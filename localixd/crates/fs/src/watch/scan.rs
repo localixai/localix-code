@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 /// big tree moved in is a reason to read the root again, not to name every file.
 pub(super) const MOST_SCANNED: usize = 1024;
 
-/// Whether a folder made under the watch is looked into: inotify, on Linux, adds its watch only
-/// after reading that it was made. `FSEvents` watches the whole tree by path and needs no look.
-pub(super) const LOOKS_INTO_NEW_FOLDERS: bool = cfg!(target_os = "linux");
+/// Whether a folder made under the watch is looked into: the system's to say (`crate::os`, R6).
+pub(super) const LOOKS_INTO_NEW_FOLDERS: bool = crate::os::LOOKS_INTO_NEW_FOLDERS;
 
 /// Names each entry of `folder` that is not a folder (a link is named, never followed: S2), and
 /// with `deep` each of its folders' too, under the folder's name as the watch reported it,

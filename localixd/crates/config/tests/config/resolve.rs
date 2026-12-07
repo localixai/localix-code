@@ -26,7 +26,9 @@ fn machine(installed: &[(&str, &str)], env: &[(&str, &str)]) -> Machine {
         );
     }
     Machine {
+        home: all.get("HOME").cloned(),
         env: all,
+        base: crate::support::BASE,
         found,
         versions,
     }
@@ -102,6 +104,27 @@ fn finds_the_folder_its_sessions_are_kept_in_the_variable_it_names_else_its_home
     );
     let plain = resolve_harness(&claude(), &machine(&[("claude", "2.1.330")], &[]));
     assert_eq!(plain.sessions_dir, None);
+}
+
+#[test]
+fn the_home_is_the_one_the_machine_gives_never_a_variable_of_its_environment() {
+    let mut kept = claude();
+    kept.sessions_at = Some(serde_json::from_value(json!({ "home": "~/.x" })).unwrap());
+    let mut given = machine(
+        &[("claude", "2.1.330")],
+        &[("HOME", "/from/the/environment")],
+    );
+    given.home = Some("/person".to_owned());
+    assert_eq!(
+        resolve_harness(&kept, &given).sessions_dir.as_deref(),
+        Some("/person/.x")
+    );
+    given.home = None;
+    assert_eq!(
+        resolve_harness(&kept, &given).sessions_dir,
+        None,
+        "no home known: `~` names no folder, and the environment's is not read"
+    );
 }
 
 #[test]

@@ -19,6 +19,13 @@ name = "fault-agent"
 path = "src/bin/fault-agent.rs"
 test = false
 
+# A plain program the process and terminal contract suites start in place of a shell script, so
+# the same suite runs on every system (AGENTS.md R6).
+[[bin]]
+name = "test-program"
+path = "src/bin/test-program.rs"
+test = false
+
 [dependencies]
 # The fake agent's v1 lane builds and reads every message as the SDK's `v1` types: the version
 # the contract re-exports is v2 alone.

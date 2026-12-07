@@ -1,7 +1,7 @@
 //! The copy a migration starts from (AGENTS.md M6): before the first step changes a file that
 //! holds rows, the file is copied whole by `VACUUM INTO` to `<file>.bak-v<from>-<unix time>`
 //! beside it, a name no copy had before (claimed with `create_new`, so none is overwritten),
-//! 0600 like the file (S4), and synced to disk. When the copy cannot be made, the migration does
+//! its owner's alone like the file (0600 on Unix, S4), and synced to disk. When the copy cannot be made, the migration does
 //! not start and the file is left as it was. The daemon deletes no copy: it cannot know when the
 //! person no longer needs to go back, a format changes rarely, and each copy is the size of the
 //! file; the person removes them.
@@ -9,10 +9,10 @@
 use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
 use std::io::ErrorKind;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use localixd_os::{Native, PrivateFiles as _};
 use rusqlite::Connection;
 
 use crate::Error;
@@ -30,12 +30,9 @@ pub(crate) fn beside(conn: &Connection, path: &Path, from: u32) -> Result<PathBu
     base.push(format!(".bak-v{from}-{now}"));
     for nth in 1..=MOST_NAMES {
         let to = named(&base, nth);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&to)
-        {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        match Native::open_private(&mut options, &to) {
             Ok(_claimed) => return copy(conn, path, to, from),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
             Err(error) => return Err(failed(path, to, from, Box::new(error))),

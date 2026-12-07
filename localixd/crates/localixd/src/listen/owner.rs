@@ -5,16 +5,13 @@
 //! narrow (not its owner) is refused.
 
 use std::io::Read as _;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use localixd_core::{Level, Log};
+use localixd_os::{Native, PrivateFiles as _};
 
 use super::{gate, random_text};
 use crate::log::Logger;
-
-/// The bits of a mode that let another user in.
-const OTHERS: u32 = 0o077;
 
 /// The token's text when the file holds one, its mode narrowed first.
 fn read(path: &Path, log: Logger) -> Result<Option<String>, String> {
@@ -26,24 +23,21 @@ fn read(path: &Path, log: Logger) -> Result<Option<String>, String> {
         return Ok(None);
     }
     // The open file itself is narrowed, so a file swapped in after the read is never touched.
-    let mode = file
+    let meta = file
         .metadata()
-        .map_err(|error| format!("{}: {error}", path.display()))?
-        .permissions()
-        .mode()
-        & 0o777;
-    if mode & OTHERS != 0 {
-        file.set_permissions(std::fs::Permissions::from_mode(0o600))
-            .map_err(|error| {
-                format!(
-                    "{} may be read by other users (mode {mode:04o}) and cannot be narrowed to \
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    if !Native::is_private(&meta) {
+        let mode = Native::describe(&meta);
+        Native::make_file_private(&file).map_err(|error| {
+            format!(
+                "{} may be read by other users (mode {mode}) and cannot be narrowed to \
                      0600: {error}; make it this user's, or remove it to have a new one made",
-                    path.display()
-                )
-            })?;
+                path.display()
+            )
+        })?;
         let said = Log::new(Level::Warn, "token.narrowed")
             .with("path", path.display())
-            .with("mode", format!("{mode:04o}"));
+            .with("mode", mode);
         log.write(&said);
     }
     Ok(Some(text.trim().to_owned()))

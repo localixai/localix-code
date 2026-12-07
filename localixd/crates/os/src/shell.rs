@@ -1,0 +1,51 @@
+//! The port of the person's shell: which one a terminal of the `shell` source runs, how it is made
+//! to say what the daemon tells clients of a shell (its prompt, a command's start and end, its
+//! folder) with nothing of the person's touched, how the login shell is asked for its `PATH`,
+//! and the width of the console the daemon's own help is printed to. Only data and one read of
+//! the console: the composition root writes the file and runs the shell through the adapters.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// How a shell is made to say its marks: a file of the daemon's own it reads first, and what its
+/// start gains once that file is there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Marked {
+    /// The file the shell reads first, in the daemon's folder.
+    pub file: PathBuf,
+    /// What the file holds.
+    pub contents: &'static str,
+    /// The shell's argv once the file is there; none, it starts as it would.
+    pub argv: Option<Vec<String>>,
+    /// The variables its environment gains once the file is there.
+    pub env: Vec<(String, String)>,
+}
+
+/// The person's shell, on this system.
+pub trait Shell {
+    /// `env` names the shell a new account gets, when it names none this system would run.
+    fn name_default(env: &mut BTreeMap<String, String>);
+
+    /// The person's shell: the one `env` names when this system would run it, else the
+    /// system's own plainest.
+    fn program(env: &BTreeMap<String, String>) -> String;
+
+    /// The argv of `program` started as a login shell, for a person at a terminal.
+    fn login(program: &str) -> Vec<String>;
+
+    /// How `program` is made to say its marks, its file kept under `folder` (`shell` in the
+    /// daemon's folder), `env` being what it starts with; none, it starts as it is and is read
+    /// if it says them itself.
+    fn marks(program: &str, folder: &Path, env: &BTreeMap<String, String>) -> Option<Marked>;
+
+    /// The arguments after the program that make the login shell print its `PATH` and end.
+    fn print_path() -> &'static [&'static str];
+
+    /// The folders a `PATH` holds when the system gave it and no shell of the person's added to
+    /// it.
+    fn system_path() -> &'static [&'static str];
+
+    /// The console's width in columns, of the error stream when `error`, else the output; none
+    /// when it is not a console.
+    fn console_columns(error: bool) -> Option<u16>;
+}

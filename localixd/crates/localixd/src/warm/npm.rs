@@ -10,7 +10,7 @@ use std::time::Duration;
 use localixd_files::bounded::READ_DEADLINE;
 use localixd_process::{Ended, Exit, Program, Run};
 
-use crate::install::npm::PASSED;
+use crate::install::npm::passed;
 
 /// How long one `npm install -g` may take: an adapter and its tree over a slow line.
 const NPM_DEADLINE: Duration = Duration::from_secs(600);
@@ -55,10 +55,9 @@ async fn run(
         args.push(format!("--prefix={}", prefix.display()));
     }
     args.push(spec.to_owned());
-    let passed = env.iter().filter_map(|(name, value)| {
-        (PASSED.contains(&name.as_str()) || name.starts_with("npm_config_"))
-            .then_some((name.as_str(), value.as_str()))
-    });
+    let passed = env
+        .iter()
+        .filter_map(|(name, value)| passed(name).then_some((name.as_str(), value.as_str())));
     let run = Run::new(Program::new(npm).args(&args).env(passed))
         .limit(NPM_OUTPUT_BYTES)
         .errors(4096)

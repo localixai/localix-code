@@ -145,6 +145,9 @@ fn machine() -> Machine {
         );
     }
     Machine {
+        home: Some("/home/me".to_owned()),
+        // The base set as a Unix daemon gives it, the names this machine's environment holds.
+        base: &["PATH", "HOME", "LANG"],
         env: env
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

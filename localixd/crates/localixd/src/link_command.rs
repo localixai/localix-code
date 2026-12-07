@@ -14,6 +14,7 @@ use localixd_contracts::ext::devices::{DevicesInviteParams, INVITE_MS};
 use localixd_contracts::time::Timestamp;
 use localixd_e2e::PairingCode;
 use localixd_link::status::{LinkStatus, State};
+use localixd_os::{Native, Places as _};
 
 use crate::link::files;
 use crate::pair::{self, PairBody, Paired};
@@ -135,7 +136,7 @@ async fn link_machine(
         ),
         hostname: facts.hostname,
         version: env!("CARGO_PKG_VERSION").to_owned(),
-        home: env.get("HOME").cloned().unwrap_or_default(),
+        home: Native::home(env).unwrap_or_default().to_owned(),
     };
     let client = localixd_http::Client::new(pair::PAIR_DEADLINE);
     let paired = pair::pair(&client, &service, &body)

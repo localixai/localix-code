@@ -7,8 +7,9 @@
 //! Blocking calls: each runs under [`crate::bounded`].
 
 use std::fs::{self, Metadata};
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 use crate::Error;
 
@@ -73,7 +74,7 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
         });
     }
     if let Ok(there) = fs::symlink_metadata(target) {
-        let itself = there.ino() == moved.ino() && there.dev() == moved.dev();
+        let itself = Native::file_id(&there) == Native::file_id(&moved);
         if !itself {
             return Err(Error::Exists {
                 path: target.to_path_buf(),

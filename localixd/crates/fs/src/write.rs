@@ -1,25 +1,25 @@
 //! A file written whole and atomically (`files/write`):
 //! checked against the version it replaces, then written beside it under a temporary name
 //! (`.<name>.<12 hex>.tmp`) and renamed over it, so a reader or a watch never sees half of it.
-//! The mode of the file it replaces is kept (0644 for a new one), set on the open file so the
-//! umask does not change it; the temporary is removed on any failure; the folders above are made.
+//! Who may use the file it replaces is kept (`localixd_os::PrivateFiles::Access`, R6: its mode on
+//! Unix, 0644 for a new one), set on the open file so the umask does not change it; the temporary is removed on any failure; the folders above are made.
 //!
 //! Blocking: run it under [`crate::bounded`]. That a check and its rename never interleave with
 //! another write of the same file is the core's (one write of a file at a time).
 
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{self, File, OpenOptions};
 use std::hash::{BuildHasher, RandomState};
 use std::io::Write as _;
-use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
+use localixd_os::{Native, PrivateFiles};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::tree;
 
-/// The mode a new file is given.
-const NEW_MODE: u32 = 0o644;
+/// Who may use a file, as this system keeps it.
+type Access = <Native as PrivateFiles>::Access;
 
 /// How many temporary names are tried before the write gives up (each is 48 random bits, so a
 /// second is already a collision with a file someone made by that name).
@@ -58,8 +58,8 @@ pub fn replace(path: &Path, bytes: &[u8], base: Option<&str>) -> Result<Written,
         });
     };
     fs::create_dir_all(folder).map_err(Error::io("make", folder))?;
-    // `stat`, links followed: the mode kept is that of the file a link points to.
-    let mode = fs::metadata(path).map_or(NEW_MODE, |meta| meta.permissions().mode() & 0o777);
+    // `stat`, links followed: the access kept is that of the file a link points to.
+    let mode = fs::metadata(path).map_or(Native::ORDINARY, |meta| Native::access(&meta));
     let name = name.to_string_lossy();
     beside(folder, &name, bytes, mode, |temporary| {
         fs::rename(temporary, path)
@@ -104,12 +104,12 @@ fn beside(
     folder: &Path,
     name: &str,
     bytes: &[u8],
-    mode: u32,
+    mode: Access,
     place: impl FnOnce(&Path) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     let (mut file, mut temporary) = create(folder, name, mode)?;
     file.write_all(bytes)?;
-    file.set_permissions(Permissions::from_mode(mode))?;
+    Native::set_access(&file, mode)?;
     drop(file);
     place(&temporary.path)?;
     temporary.placed = true;
@@ -117,16 +117,13 @@ fn beside(
 }
 
 /// A new temporary file, open for writing, its guard beside it.
-fn create(folder: &Path, name: &str, mode: u32) -> std::io::Result<(File, Temporary)> {
+fn create(folder: &Path, name: &str, mode: Access) -> std::io::Result<(File, Temporary)> {
     let mut last = None;
     for _ in 0..TRIES {
         let path = temporary_name(folder, name);
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(mode)
-            .open(&path)
-        {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        match Native::open_with(&mut options, &path, mode) {
             Ok(file) => {
                 let temporary = Temporary {
                     path,
@@ -147,8 +144,8 @@ mod tests {
 
     use super::*;
 
-    fn mode_of(path: &Path) -> u32 {
-        fs::metadata(path).unwrap().permissions().mode() & 0o777
+    fn access_of(path: &Path) -> Access {
+        Native::access(&fs::metadata(path).unwrap())
     }
 
     fn names(folder: &Path) -> Vec<String> {
@@ -161,15 +158,17 @@ mod tests {
     }
 
     #[test]
-    fn a_new_file_is_0644_its_folders_made_a_replaced_one_keeps_its_mode() {
+    fn a_new_file_is_ordinary_its_folders_made_a_replaced_one_keeps_its_access() {
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("docs/a.sh");
         let made = replace(&path, b"one", None).unwrap();
-        assert_eq!(mode_of(&path), 0o644);
+        assert_eq!(access_of(&path), Native::ORDINARY);
         assert_eq!(made.size, 3);
-        fs::set_permissions(&path, Permissions::from_mode(0o750)).unwrap();
+        Native::make_private(&path).unwrap();
+        let private = access_of(&path);
+        assert_ne!(private, Native::ORDINARY);
         let next = replace(&path, b"two!", Some(&made.hash)).unwrap();
-        assert_eq!(mode_of(&path), 0o750);
+        assert_eq!(access_of(&path), private);
         assert_eq!(fs::read(&path).unwrap(), b"two!");
         assert_eq!(tree::read(&path, 64, 64).unwrap().hash, next.hash);
         assert_eq!(names(&dir.path().join("docs")), ["a.sh"]);
@@ -194,16 +193,24 @@ mod tests {
     #[test]
     fn no_temporary_is_left_after_a_failure() {
         let dir = tempfile::TempDir::new().unwrap();
-        let failed = beside(dir.path(), "a.txt", b"half", 0o644, |temporary| {
-            assert!(temporary.exists());
-            Err(std::io::Error::other("the rename failed"))
-        });
+        let failed = beside(
+            dir.path(),
+            "a.txt",
+            b"half",
+            Native::ORDINARY,
+            |temporary| {
+                assert!(temporary.exists());
+                Err(std::io::Error::other("the rename failed"))
+            },
+        );
         assert!(failed.is_err());
         assert_eq!(names(dir.path()), Vec::<String>::new());
-        // And a temporary that cannot be made leaves nothing either.
-        fs::set_permissions(dir.path(), Permissions::from_mode(0o500)).unwrap();
+        // And a temporary that cannot be made (a folder only readable, set Unix's way: a test of
+        // another system names its own) leaves nothing either.
+        let mode = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode;
+        fs::set_permissions(dir.path(), mode(0o500)).unwrap();
         let refused = replace(&dir.path().join("b.txt"), b"x", None).unwrap_err();
-        fs::set_permissions(dir.path(), Permissions::from_mode(0o700)).unwrap();
+        fs::set_permissions(dir.path(), mode(0o700)).unwrap();
         assert!(matches!(refused, Error::Io { .. }), "{refused}");
         assert_eq!(names(dir.path()), Vec::<String>::new());
     }

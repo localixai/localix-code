@@ -1,0 +1,25 @@
+[package]
+name = "localixd-os"
+description = "The system under the adapters: private files, the person's places and their shell, one implementation per operating system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# No dependency of ours (AGENTS.md R6): the ports here are std's types and plain data, so every
+# adapter and the composition root take the same one implementation per system.
+[target.'cfg(unix)'.dependencies]
+# `termios`'s `tcgetwinsize`: the console's width the help wraps to (`unix/shell.rs`), a safe call
+# (P5). The copy the process adapter already links.
+rustix = { workspace = true, features = ["termios"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "contract"
+path = "tests/contract/main.rs"
+
+[lints]
+workspace = true

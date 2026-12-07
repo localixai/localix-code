@@ -11,14 +11,13 @@
 //! One task owns the file (P2): the adapters tell it of each harness started and ended through
 //! a bounded channel, and it answers nothing, so a harness never waits for the disk.
 
-mod proc;
 mod table;
 
 use std::io::Write as _;
-use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
 use localixd_core::{Level, Log};
+use localixd_os::{Native, PrivateFiles as _};
 use localixd_process::{STOP_GRACE, stop_left_group};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -192,8 +191,7 @@ async fn noted(kept: &mut Kept, note: Note, log: Logger) {
 /// Every file in `folder` of a daemon that no longer runs, read and removed (this daemon's own
 /// path is overwritten instead); the groups they hold that are still what their leaders left.
 fn take_over(folder: &Path, mine: &Path, table: &Table) -> std::io::Result<Vec<Record>> {
-    std::fs::create_dir_all(folder)?;
-    std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
+    Native::own_folder(folder)?;
     let mut left = Vec::new();
     for entry in std::fs::read_dir(folder)? {
         let path = entry?.path();
@@ -241,12 +239,9 @@ fn read(text: &str) -> Option<(Record, Vec<Record>)> {
 /// new one, never part.
 fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
     let temporary = path.with_extension("json.tmp");
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&temporary)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    let mut file = Native::open_private(&mut options, &temporary)?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
     std::fs::rename(&temporary, path)

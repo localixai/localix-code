@@ -129,7 +129,7 @@ async fn a_stopped_harness_ends_with_its_group() {
     } = family().await;
     let finished = life.run(async {}).await.unwrap();
     assert!(finished.stopped);
-    assert_eq!(finished.exit, Exit::Signal(15), "SIGTERM was enough");
+    assert_eq!(signal_of(finished.exit), Some(15), "SIGTERM was enough");
     assert!(closes_within(stdout, GONE).await);
 }
 
@@ -147,7 +147,7 @@ async fn a_group_that_ignores_sigterm_is_killed_after_the_grace() {
     let started = Instant::now();
     let finished = life.run(async {}).await.unwrap();
     let took = started.elapsed();
-    assert_eq!(finished.exit, Exit::Signal(9));
+    assert_eq!(signal_of(finished.exit), Some(9));
     assert!(took >= grace && took < grace * 10, "{took:?}");
     assert!(closes_within(stdout, GONE).await);
 }
@@ -177,4 +177,12 @@ async fn a_harness_stderr_tail_keeps_its_last_lines() {
     let lines: Vec<&str> = finished.stderr.lines().collect();
     assert_eq!(lines.len(), 40);
     assert_eq!((lines[0], lines[39]), ("line 12", "no acp here"));
+}
+
+/// The Unix signal that ended a process (these cases are Unix's: a group, SIGTERM, SIGKILL).
+fn signal_of(exit: Exit) -> Option<i32> {
+    match exit {
+        Exit::Killed(signal) => signal.map(localixd_process::Signal::number),
+        Exit::Code(_) => None,
+    }
 }

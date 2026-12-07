@@ -2,9 +2,10 @@
 //! it is given and nothing inherited, in a folder.
 
 use std::ffi::{OsStr, OsString};
-use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::ExitStatus;
+
+use crate::os::{ProcessTree as _, Tree};
 
 /// A program and how it is started.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,16 +61,16 @@ impl Program {
         self.file.to_string_lossy().into_owned()
     }
 
-    /// The command that starts it at the head of a process group of its own (`setpgid(0, 0)`
-    /// through std, no `pre_exec`: P5), its leader killed should the handle be dropped.
+    /// The command that starts it at the root of a tree of its own (`os::ProcessTree::lead`),
+    /// its leader killed should the handle be dropped.
     pub(crate) fn command(&self) -> tokio::process::Command {
         let mut command = tokio::process::Command::new(&self.file);
         command
             .args(&self.args)
             .env_clear()
             .envs(self.env.iter().map(|(name, value)| (name, value)))
-            .process_group(0)
             .kill_on_drop(true);
+        Tree::lead(&mut command);
         if let Some(folder) = &self.cwd {
             command.current_dir(folder);
         }
@@ -77,20 +78,37 @@ impl Program {
     }
 }
 
-/// How a process ended.
+/// How a process ended, the same on every system: nothing above this crate branches on how one
+/// system says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {
     /// It exited with this code.
     Code(i32),
-    /// A signal ended it.
-    Signal(i32),
+    /// It was ended from outside before it could exit with a code of its own; with the number
+    /// the system names the cause by, where it has one.
+    Killed(Option<Signal>),
+}
+
+/// The number a system names what ended a process by (a Unix signal): carried to a client as it
+/// is (`_ai.localix/terminals/ended`'s `signal`), never read here or above.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Signal(i32);
+
+impl Signal {
+    /// The system's number `number`.
+    pub(crate) const fn new(number: i32) -> Self {
+        Self(number)
+    }
+
+    /// The system's number, for the wire.
+    #[must_use]
+    pub const fn number(self) -> i32 {
+        self.0
+    }
 }
 
 impl From<ExitStatus> for Exit {
     fn from(status: ExitStatus) -> Self {
-        status.code().map_or_else(
-            || Self::Signal(status.signal().unwrap_or_default()),
-            Self::Code,
-        )
+        Tree::exit(status)
     }
 }

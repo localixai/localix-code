@@ -12,6 +12,7 @@ use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Date, Timestamp};
 use localixd_core::access::Settings;
+use localixd_os::{Native, Places as _};
 
 use crate::boot::BootError;
 
@@ -41,7 +42,7 @@ impl AccessFile {
         };
         let config =
             AccessConfig::parse(&text).map_err(|source| BootError::Config { path, source })?;
-        let person = env.get("HOME").cloned().unwrap_or_else(|| "/".to_owned());
+        let person = Native::home(env).unwrap_or("/").to_owned();
         Ok(Self { config, person })
     }
 

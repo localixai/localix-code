@@ -8,12 +8,6 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-# `pty` (the terminal a program runs in: `openpt`, `grantpt`, `unlockpt`, `ptsname`, and `fs`'s
-# `open` of its other end, all safe calls, P5) and `termios` (`tcsetwinsize`, its size), for
-# `pty.rs`. Lost: `libc`'s `openpty` and `ioctl` (`unsafe`), `portable-pty` (a thread per
-# terminal and `unsafe` of its own).
-# `termios`'s `tcgetpgrp` also says which group is in front of a terminal (`pty/front.rs`).
-rustix = { workspace = true, features = ["pty", "termios"] }
 # The arguments and folder of the process in front of a terminal (`pty/front.rs`).
 sysinfo.workspace = true
 thiserror.workspace = true
@@ -24,6 +18,14 @@ thiserror.workspace = true
 # (`AsyncFd`: a terminal's end read and written as the runtime says it is ready, no thread of its
 # own, `pty.rs`), `sync` (a terminal's control, a bounded channel its owner sends on).
 tokio = { workspace = true, features = ["process", "io-util", "time", "macros", "signal", "net", "sync", "rt"] }
+
+# Unix's own calls, in `src/os/unix/` alone (AGENTS.md R6). `process` (a group signalled as one),
+# `pty` (the terminal a program runs in: `openpt`, `grantpt`, `unlockpt`, `ptsname`, and `fs`'s
+# `open` of its other end, all safe calls, P5) and `termios` (`tcsetwinsize`, its size; `tcgetpgrp`,
+# which group is in front of a terminal), for `os/unix/pty.rs`. Lost: `libc`'s `openpty` and
+# `ioctl` (`unsafe`), `portable-pty` (a thread per terminal and `unsafe` of its own).
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["pty", "termios"] }
 
 [dev-dependencies]
 proptest.workspace = true

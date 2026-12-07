@@ -75,7 +75,7 @@ async fn an_output_past_its_limit_is_cut_and_its_group_stopped() {
     assert!(output.cut && output.stdout.len() == 1000);
     assert!(output.stdout.chunks(2).all(|pair| pair == b"y\n"));
     assert!(
-        matches!(output.ended, Ended::Exit(Exit::Signal(_))),
+        matches!(output.ended, Ended::Exit(Exit::Killed(_))),
         "{:?}",
         output.ended
     );

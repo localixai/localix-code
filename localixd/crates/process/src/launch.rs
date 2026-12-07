@@ -9,7 +9,6 @@ use std::pin::pin;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use rustix::process::Signal;
 use tokio::io::AsyncReadExt;
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 use tokio::time::{Instant, timeout_at};
@@ -17,6 +16,7 @@ use tokio::time::{Instant, timeout_at};
 use crate::capture::Lines;
 use crate::error::ProcessError;
 use crate::group::{Group, STOP_GRACE};
+use crate::os::{ProcessTree as _, Tree};
 use crate::program::{Exit, Program};
 use crate::spawn::{Spawned, spawn};
 
@@ -93,7 +93,7 @@ pub struct Finished {
 /// # Errors
 /// [`ProcessError`] when it does not start.
 pub async fn launch(launch: &Launch) -> Result<Launched, ProcessError> {
-    crate::signals::children_get_default_signals();
+    Tree::prepare();
     let program = || launch.program.name();
     let mut command = launch.program.command();
     command
@@ -193,7 +193,7 @@ impl Life {
         } else {
             let status = self.group.stop(self.child.wait(), self.grace).await;
             let status = status.or_else(|| self.child.try_wait().ok().flatten());
-            let killed = Exit::Signal(Signal::KILL.as_raw());
+            let killed = Tree::killed();
             (status.map_or(killed, Exit::from), true)
         };
         self.drain(&mut chunk).await;

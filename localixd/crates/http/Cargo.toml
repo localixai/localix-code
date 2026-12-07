@@ -8,6 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# The system's private files (R6): a build is written its owner's alone.
+localixd-os = { path = "../os" }
 # HTTP/1.1 with rustls over ring and the system's verifier (`rustls-no-provider`,
 # `platform-verifier`: root Cargo.toml), no gzip, no cookies, no JSON. Blocking, run on tokio's
 # blocking pool (async-spawn-blocking), one deadline a request. Lost: reqwest 0.13.5 (hyper,

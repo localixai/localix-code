@@ -10,11 +10,11 @@
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use localixd_core::{Level, Log};
+use localixd_os::{Native, PrivateFiles as _};
 use localixd_process::{FirstLine, Program};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Lines, Pid, Socket};
 
@@ -120,15 +120,12 @@ async fn start(
         .clone();
     let log = PathBuf::from(log);
     // What is not a log line (a panic's message) goes to the same file.
-    let errors = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(&log)
-        .map_err(|source| NotStarted::Log {
-            path: log.clone(),
-            source,
-        })?;
+    let mut options = OpenOptions::new();
+    options.create(true).append(true);
+    let errors = Native::open_private(&mut options, &log).map_err(|source| NotStarted::Log {
+        path: log.clone(),
+        source,
+    })?;
     let program = Program::new(file)
         .args(["serve"])
         .env(passed.iter())

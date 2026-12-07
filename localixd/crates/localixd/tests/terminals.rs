@@ -145,7 +145,7 @@ async fn a_stop_takes_the_whole_group() {
             .to_owned();
         terminal.send(Control::Close).await;
         let exit = terminal.ended().await;
-        assert!(matches!(exit, Exit::Signal(_)), "{exit:?}");
+        assert!(matches!(exit, Exit::Killed(_)), "{exit:?}");
         // Gone, or a zombie its new parent has not reaped yet: nothing of it runs.
         let state = std::process::Command::new("ps")
             .args(["-o", "stat=", "-p", &pid])
@@ -197,7 +197,10 @@ async fn a_daemon_started_ignoring_interrupt_hands_its_programs_the_default() {
     within(async {
         let running = open_by(helper, "kill -INT $$; echo survived").await;
         let exit = running.ended().await;
-        assert_eq!(exit, Exit::Signal(2), "SIGINT ends the program");
+        assert!(
+            matches!(exit, Exit::Killed(Some(signal)) if signal.number() == 2),
+            "SIGINT ends the program: {exit:?}"
+        );
     })
     .await;
 }

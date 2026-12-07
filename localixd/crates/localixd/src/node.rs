@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use localixd_http::{Client, HttpError};
+use localixd_os::{Native, PrivateFiles as _};
 use localixd_registry::definition::BuildDigest;
 use localixd_registry::entry::Target;
 use localixd_registry::node::{
@@ -124,7 +125,8 @@ async fn install(home: &Path, env: &BTreeMap<String, String>) -> Result<(), Node
     link(&bin(home), &target_bin)
 }
 
-/// `link` pointed at `to`, in place of what it was: a fresh link renamed over it.
+/// `link` pointed at `to`, in place of what it was: a fresh link (the system's,
+/// `localixd_os::PrivateFiles::link_folder`) renamed over it.
 fn link(link: &Path, to: &Path) -> Result<(), NodeError> {
     let failed = |source| NodeError::Link {
         path: link.to_owned(),
@@ -136,7 +138,7 @@ fn link(link: &Path, to: &Path) -> Result<(), NodeError> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(source) => return Err(failed(source)),
     }
-    std::os::unix::fs::symlink(to, &fresh).map_err(failed)?;
+    Native::link_folder(to, &fresh).map_err(failed)?;
     std::fs::rename(&fresh, link).map_err(failed)
 }
 

@@ -17,6 +17,14 @@ impl Core {
         self
     }
 
+    /// The same, a terminal opened with no folder starting in the person's `home`, as the
+    /// composition root read it; none (the default), such an open is refused.
+    #[must_use]
+    pub fn with_home(mut self, home: Option<String>) -> Self {
+        self.terminals.start_in(home);
+        self
+    }
+
     /// The same, with how many terminals may be open at once and the history each keeps, as
     /// `daemon.toml` says; without, the daemon's own.
     #[must_use]

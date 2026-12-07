@@ -3,7 +3,7 @@
 //! options and commands, each term padded to the longest and its description wrapped beside it.
 //! The width is the terminal's when the help goes to one, else 80, as commander takes it.
 
-use std::io::IsTerminal as _;
+use localixd_os::{Native, Shell as _};
 
 use super::parse::has_help_command;
 use super::spec::Spec;
@@ -19,21 +19,8 @@ const INDENT: usize = 2;
 /// 80 when it is not a terminal.
 #[must_use]
 pub(crate) fn width(error: bool) -> usize {
-    let columns = if error {
-        let stderr = std::io::stderr();
-        stderr
-            .is_terminal()
-            .then(|| rustix::termios::tcgetwinsize(&stderr).ok())
-            .flatten()
-    } else {
-        let stdout = std::io::stdout();
-        stdout
-            .is_terminal()
-            .then(|| rustix::termios::tcgetwinsize(&stdout).ok())
-            .flatten()
-    };
-    columns
-        .map(|size| usize::from(size.ws_col))
+    Native::console_columns(error)
+        .map(usize::from)
         .filter(|columns| *columns > 0)
         .unwrap_or(NO_TERMINAL)
 }

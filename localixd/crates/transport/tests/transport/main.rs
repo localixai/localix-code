@@ -1,6 +1,8 @@
 //! The transports as lines: a line out is a line in on the other end, a line past the bound ends
-//! the connection, and the Unix socket claims its path (0600, a stale one replaced, a live one
-//! refused), carries text frames as lines both ways, and is gone when dropped.
+//! the connection, and the local socket claims its path (its owner's alone, a stale one
+//! replaced, a live one refused), carries text frames as lines both ways, and is gone when
+//! dropped. The socket cases are the contract of the endpoint port (`src/os.rs`, R6): they name
+//! no system, so they run unchanged against each system's endpoint.
 
 #![allow(
     clippy::unwrap_used,
@@ -10,9 +12,8 @@
 
 mod wss;
 
-use std::os::unix::fs::PermissionsExt as _;
-
 use futures::{SinkExt as _, StreamExt as _};
+use localixd_os::{Native, PrivateFiles as _};
 use localixd_transport::{Socket, TransportError, over, read_request};
 
 #[tokio::test]
@@ -34,8 +35,10 @@ async fn the_socket_is_private_carries_text_frames_and_is_gone_when_dropped() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("home").join("daemon.sock");
     let socket = Socket::claim(&path).await.unwrap();
-    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode, 0o600);
+    assert!(Native::is_private(&std::fs::metadata(&path).unwrap()));
+    assert!(Native::is_private(
+        &std::fs::metadata(path.parent().unwrap()).unwrap()
+    ));
 
     let client = tokio::spawn({
         let path = path.clone();
@@ -59,13 +62,8 @@ async fn the_socket_is_private_carries_text_frames_and_is_gone_when_dropped() {
         Socket::claim(&path).await,
         Err(TransportError::Running { pid, .. }) if pid == own
     ));
-    let mode = std::fs::metadata(path.with_extension("pid"))
-        .unwrap()
-        .permissions()
-        .mode();
-    assert_eq!(
-        mode & 0o777,
-        0o600,
+    assert!(
+        Native::is_private(&std::fs::metadata(path.with_extension("pid")).unwrap()),
         "the pid file is the owner's alone (S4)"
     );
     assert_eq!(

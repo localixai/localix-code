@@ -3,7 +3,7 @@
 
 use localixd_acp::Lines;
 use localixd_core::{Ended, HarnessConn, HarnessEvent, Input, Level, Log, Spawn};
-use localixd_process::{Exit, Finished, Launch, Launched, Program};
+use localixd_process::{Exit, Finished, Launch, Launched, Program, Signal};
 use localixd_transport::HARNESS_MESSAGE_BYTES;
 use tokio::sync::oneshot;
 
@@ -113,7 +113,7 @@ impl Adapters {
 pub(super) fn ended_of(finished: &Finished) -> Ended {
     let (code, signal) = match finished.exit {
         Exit::Code(code) => (Some(code), None),
-        Exit::Signal(signal) => (None, Some(signal)),
+        Exit::Killed(signal) => (None, signal.map(Signal::number)),
     };
     Ended {
         code,

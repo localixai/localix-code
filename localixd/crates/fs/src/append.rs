@@ -11,8 +11,9 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::Write as _;
-use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 /// Past this a log file is moved aside: 5 MB.
 pub const LOG_FILE_BYTES: u64 = 5 * 1024 * 1024;
@@ -51,11 +52,9 @@ impl Appender {
     }
 
     fn open(&self) -> std::io::Result<File> {
-        OpenOptions::new()
-            .append(true)
-            .create(true)
-            .mode(0o600)
-            .open(&self.path)
+        let mut options = OpenOptions::new();
+        options.append(true).create(true);
+        Native::open_private(&mut options, &self.path)
     }
 
     /// Appends `line` (its newline included). A file that already holds something and would grow
@@ -72,7 +71,7 @@ impl Appender {
             // Moved aside only while the path is still the file opened here: another writer may
             // have moved it and begun a new one since.
             let same = std::fs::metadata(&self.path)
-                .is_ok_and(|now| now.ino() == held.ino() && now.dev() == held.dev());
+                .is_ok_and(|now| Native::file_id(&now) == Native::file_id(&held));
             if same {
                 std::fs::rename(&self.path, &self.aside)?;
             }
@@ -88,8 +87,6 @@ impl Appender {
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
-
     use proptest::prelude::*;
 
     use super::*;
@@ -109,8 +106,7 @@ mod tests {
         log.append(b"eeee\n").unwrap();
         assert_eq!(read(log.path()), "eeee\n");
         assert_eq!(read(log.aside()), "cccc\ndddd\n");
-        let mode = std::fs::metadata(log.path()).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        assert!(Native::is_private(&std::fs::metadata(log.path()).unwrap()));
     }
 
     #[test]

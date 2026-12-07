@@ -2,10 +2,13 @@
 //! long a harness process nothing uses keeps running, how many terminals may be open and the
 //! history each keeps), the models the person starred, and the shell a `shell` terminal runs.
 
+use std::collections::BTreeMap;
+
 use localixd_config::daemon::{DaemonSettings, IdleMinutes};
 use localixd_contracts::ext::models::ModelValue;
 use localixd_core::terminals::TerminalLimits;
 use localixd_core::{Boot, Core, Launch};
+use localixd_os::{Native, Places as _};
 
 /// How long a harness process nothing holds keeps running, as `settings` say.
 #[must_use]
@@ -33,13 +36,21 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
 }
 
 /// The core over what was read at boot: the models the person starred, the terminals' limits
-/// `daemon.toml` gives, and the shell a terminal of the shell source runs.
-pub(crate) fn core(started: Boot, kept: (Vec<ModelValue>, TerminalLimits), shell: Launch) -> Core {
+/// `daemon.toml` gives, the shell a terminal of the shell source runs, and the person's home in
+/// the daemon's environment `env`, where a terminal named no folder starts (the system's,
+/// `localixd_os::Places::home`, R6).
+pub(crate) fn core(
+    started: Boot,
+    kept: (Vec<ModelValue>, TerminalLimits),
+    shell: Launch,
+    env: &BTreeMap<String, String>,
+) -> Core {
     let (favorites, limits) = kept;
     Core::new(started)
         .with_favorites(favorites)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
+        .with_home(Native::home(env).map(str::to_owned))
 }
 
 #[cfg(test)]

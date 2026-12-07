@@ -11,6 +11,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use localixd_fs::builds;
+use localixd_os::{Native, Places as _};
 use localixd_process::{Ended, Exit, Program, Run};
 use localixd_registry::npm::NpmDependencies;
 
@@ -20,11 +21,11 @@ use super::{InstallError, Limits};
 const NPM_DEADLINE: Duration = Duration::from_secs(600);
 /// The most of npm's output kept: it says what it did, and its last lines on a failure.
 const NPM_OUTPUT_BYTES: usize = 1024 * 1024;
-/// What npm is given of the daemon's environment: where commands are, the home its cache and
-/// configuration are under, and the proxies; the person's own `npm_config_*` settings too.
-pub(crate) const PASSED: [&str; 8] = [
+/// What npm is given of the daemon's environment: where commands are and the proxies; with the
+/// variables naming the home its cache and configuration are under (the system's,
+/// `localixd_os::Places::home_variables`, R6) and the person's own `npm_config_*` ([`passed`]).
+const PASSED: [&str; 7] = [
     "PATH",
-    "HOME",
     "http_proxy",
     "https_proxy",
     "no_proxy",
@@ -32,6 +33,13 @@ pub(crate) const PASSED: [&str; 8] = [
     "HTTPS_PROXY",
     "NO_PROXY",
 ];
+
+/// Whether npm is given the daemon's variable `name`.
+pub(crate) fn passed(name: &str) -> bool {
+    PASSED.contains(&name)
+        || Native::home_variables().contains(&name)
+        || name.starts_with("npm_config_")
+}
 
 /// Runs `npm install` for `dependencies` in their folder under `out`, then checks the tree.
 ///
@@ -56,10 +64,9 @@ pub(super) async fn install_dependencies(
         "--package-lock=true",
         registry.as_str(),
     ];
-    let passed = env.iter().filter_map(|(name, value)| {
-        (PASSED.contains(&name.as_str()) || name.starts_with("npm_config_"))
-            .then_some((name.as_str(), value.as_str()))
-    });
+    let passed = env
+        .iter()
+        .filter_map(|(name, value)| passed(name).then_some((name.as_str(), value.as_str())));
     let program = Program::new("npm")
         .args(args)
         .env(passed)

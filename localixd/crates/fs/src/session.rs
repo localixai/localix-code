@@ -1,34 +1,36 @@
 //! The files harnesses keep their sessions in, read as `SessionFilesPort` reads them: which file
-//! a path is now (a new `dev` and `ino` under the same path means
-//! it was replaced), bytes read at an offset of one open file (`pread`, no seek, nothing kept
+//! a path is now (a new device and number under the same path means
+//! it was replaced), bytes read at an offset of one open file (no seek, nothing kept
 //! between calls), a hash of the bytes before an offset (an anchor), and a file's print (which
 //! file it is and the hash of its last bytes). Blocking calls: each
 //! runs under [`crate::bounded`]. Framing the bytes into lines is `localixd-files`'s `TailRead`,
 //! driven over one [`Opened`] file.
 
 use std::fs::{self, File};
-use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 use sha2::{Digest, Sha256};
 
 use crate::Error;
 
-/// Which file a path is, and how long it was when looked at.
+/// Which file a path is (the system's [`localixd_os::FileId`]), and how long it was when looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Identity {
-    /// The device it is on.
+    /// The device or volume it is on.
     pub dev: u64,
-    /// Its inode on that device.
+    /// Its number on that device (an inode on Unix).
     pub ino: u64,
     /// Its size in bytes.
     pub size: u64,
 }
 
 fn identity(meta: &fs::Metadata) -> Identity {
+    let id = Native::file_id(meta);
     Identity {
-        dev: meta.dev(),
-        ino: meta.ino(),
+        dev: id.device,
+        ino: id.index,
         size: meta.len(),
     }
 }
@@ -129,7 +131,7 @@ impl Opened {
         let mut filled = 0_usize;
         while let Some(rest) = into.get_mut(filled..).filter(|rest| !rest.is_empty()) {
             let at = offset.saturating_add(u64::try_from(filled).unwrap_or(u64::MAX));
-            match self.file.read_at(rest, at) {
+            match Native::read_at(&self.file, rest, at) {
                 Ok(0) => break,
                 Ok(read) => filled = filled.saturating_add(read),
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}

@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 localixd-contracts = { path = "../contracts" }
+# The system's files (R6): who may use one, which file a path is, reads at an offset, programs.
+localixd-os = { path = "../os" }
 notify.workspace = true
 # The hash `files/read` and a session file's anchor carry (SHA-256, hex), the copy e2e links.
 sha2.workspace = true

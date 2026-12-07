@@ -12,8 +12,8 @@ use localixd_core::{
     Bytes, Ended, Foreground, Input, Level, Log, TerminalCall, TerminalEvent, TerminalOpen,
     TerminalSize,
 };
-use localixd_process::Exit;
 use localixd_process::pty::{self, Control, Opening, Sink, Size};
+use localixd_process::{Exit, Signal};
 use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
@@ -161,10 +161,10 @@ const fn size_of(size: TerminalSize) -> Size {
     }
 }
 
-const fn ended_of(exit: Exit) -> Ended {
+fn ended_of(exit: Exit) -> Ended {
     let (code, signal) = match exit {
         Exit::Code(code) => (Some(code), None),
-        Exit::Signal(signal) => (None, Some(signal)),
+        Exit::Killed(signal) => (None, signal.map(Signal::number)),
     };
     Ended {
         code,

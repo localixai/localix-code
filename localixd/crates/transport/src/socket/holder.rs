@@ -1,4 +1,4 @@
-//! The file beside the socket (`daemon.sock` → `daemon.pid`, 0600) that names the process bound to
+//! The file beside the socket (`daemon.sock` → `daemon.pid`, its owner's alone, 0600 on Unix) that names the process bound to
 //! it, and the lock that makes a claim one step: a claim holds the file's lock from the look at
 //! the socket to the pid written, so two daemons started at once never both bind (S4: one `serve`
 //! holds a folder), and the one that loses reads the winner's pid whole. The lock is the system's
@@ -6,8 +6,9 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
-use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, PrivateFiles as _};
 
 /// The pid file of the socket at `socket`.
 pub(super) fn pid_path(socket: &Path) -> PathBuf {
@@ -23,14 +24,10 @@ impl Held {
     pub(super) async fn take(socket: &Path) -> io::Result<Self> {
         let path = pid_path(socket);
         let locked = tokio::task::spawn_blocking(move || {
-            let file = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .mode(0o600)
-                .open(&path)?;
-            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+            let mut options = OpenOptions::new();
+            options.read(true).write(true).create(true).truncate(false);
+            let file = Native::open_private(&mut options, &path)?;
+            Native::make_file_private(&file)?;
             file.lock()?;
             Ok::<_, io::Error>(file)
         });

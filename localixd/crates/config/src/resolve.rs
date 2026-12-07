@@ -20,12 +20,18 @@ mod resolved;
 
 pub use resolved::{CheckedCommand, HarnessInfo, HarnessState, ResolvedHarness};
 
-/// The machine as resolving reads it: the daemon's environment, where each command asked for
-/// was found (absent: not found), and what each version call printed.
+/// The machine as resolving reads it: the daemon's environment, the person's home and the base
+/// set of it every harness is given (data from the composition root, which knows how this
+/// system names them: R6), where each command asked for was found (absent: not found), and what
+/// each version call printed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Machine {
     /// The daemon's environment.
     pub env: BTreeMap<String, String>,
+    /// The person's home, as the system names it; none or empty, no home is known.
+    pub home: Option<String>,
+    /// The names of `env` every harness is given (a trailing `*` is a prefix).
+    pub base: &'static [&'static str],
     /// Each command found, by the name a definition gives it, at its absolute path.
     pub found: BTreeMap<String, String>,
     /// The version each `(path, args)` printed, when it printed one.
@@ -53,9 +59,13 @@ pub fn older(found: &Version, tested: &Version) -> bool {
 }
 
 /// The folder a harness keeps its sessions in, as its definition names it, made absolute.
-fn sessions_dir(definition: &HarnessDefinition, env: &BTreeMap<String, String>) -> Option<String> {
+fn sessions_dir(
+    definition: &HarnessDefinition,
+    env: &BTreeMap<String, String>,
+    home: Option<&String>,
+) -> Option<String> {
     let at = definition.sessions_at.as_ref()?;
-    let home = env.get("HOME").filter(|home| !home.is_empty());
+    let home = home.filter(|home| !home.is_empty());
     let named = at
         .env
         .as_ref()
@@ -79,7 +89,7 @@ fn sessions_dir(definition: &HarnessDefinition, env: &BTreeMap<String, String>) 
 #[must_use]
 pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> ResolvedHarness {
     let pass_env = definition.pass_env.as_deref().unwrap_or_default();
-    let mut env = harness_environment(&machine.env, pass_env);
+    let mut env = harness_environment(&machine.env, machine.base, pass_env);
     let mut set_env = BTreeMap::new();
     for (name, value) in definition.env.iter().flatten() {
         set_env.insert(name.to_string(), value.clone());
@@ -149,7 +159,7 @@ pub fn resolve_harness(definition: &HarnessDefinition, machine: &Machine) -> Res
             .unguarded_modes
             .as_ref()
             .map(|modes| modes.items().to_vec()),
-        sessions_dir: sessions_dir(definition, &machine.env),
+        sessions_dir: sessions_dir(definition, &machine.env, machine.home.as_ref()),
     }
 }
 
