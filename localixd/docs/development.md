@@ -81,7 +81,7 @@ so the SDK's `src/generated/` is generated from the two v2 files together (`bun 
 fails otherwise. The SDK's tests read every message the daemon sent in the v2 traces through its
 decoders, so a trace that changes is checked against the client too.
 
-Every fenced `json`, `jsonl` and `toml` example in the docs (`site/content/docs/` and `docs/`) names in its info string what it is
+Every fenced `json`, `jsonl` and `toml` example in the docs (`docs/`) names in its info string what it is
 (`json acp-v2`, `jsonl acp-v1`, `json localix <shape>`, `json link <shape>`,
 `json interop <pointer>`, `toml harnesses`, `toml daemon`, `toml access`) and is checked as that by
 `cargo test -p localixd-conformance --test docs`. An example that does not hold fails the test.

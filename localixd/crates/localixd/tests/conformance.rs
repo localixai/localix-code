@@ -27,6 +27,8 @@ mod extension;
 mod history;
 #[path = "conformance/machine.rs"]
 mod machine;
+#[path = "conformance/models.rs"]
+mod models;
 #[path = "conformance/moves.rs"]
 mod moves;
 #[path = "conformance/reopen.rs"]
@@ -75,6 +77,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| machine::shape(case))
         .or_else(|| bytes::shape(case))
         .or_else(|| usage::shape(case))
+        .or_else(|| models::shape(case))
         .or_else(|| extension::shape(case))
         .or_else(|| moves::shape(case))
         .or_else(|| restart::shape(case))
@@ -153,4 +156,5 @@ cases!(
     sign_in_link_and_form_answered,
     sign_in_cancelled,
     terminals_opened_attached_closed,
+    models_starred_told_and_kept,
 );

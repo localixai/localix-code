@@ -26,6 +26,7 @@ use crate::ext::manage::{
     HarnessesAddParams, HarnessesAddResult, HarnessesAvailableResult, HarnessesRemoveParams,
     HarnessesRemoveResult,
 };
+use crate::ext::models::{ModelsFavoriteParams, ModelsFavoritesResult};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -248,6 +249,10 @@ methods! {
     TerminalsScroll = "_ai.localix/terminals/scroll": TerminalsScrollParams => Bare;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
+    /// The models the person starred, in the order they were starred.
+    ModelsFavorites = "_ai.localix/models/favorites": Bare => ModelsFavoritesResult;
+    /// Stars a model or takes its star away; answers the list after the call.
+    ModelsFavorite = "_ai.localix/models/favorite": ModelsFavoriteParams => ModelsFavoritesResult;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

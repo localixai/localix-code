@@ -1,12 +1,12 @@
-//! The store on disk: readable by the person alone, marked
-//! with its version, kept across opens, a file of another format refused untouched; and the
-//! tables made all at once or not at all.
+//! The store on disk: readable by the person alone, marked with its version, kept across opens;
+//! and the tables made all at once or not at all. A file of another format, migrated or refused,
+//! is `migrations.rs`'s.
 
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use localixd_contracts::store::{Store, StoreError};
+use localixd_contracts::store::Store;
 use localixd_store::{Error, STORE_VERSION, SqliteStore};
 use rusqlite::Connection;
 use tempfile::TempDir;
@@ -91,48 +91,6 @@ fn marks_a_new_file_with_its_version_and_keeps_data_across_opens() {
     );
     second.close().unwrap();
     assert_eq!(u32::try_from(version(&path)).unwrap(), STORE_VERSION);
-}
-
-#[test]
-fn refuses_a_file_of_another_format_saying_how_to_start_again() {
-    let known = i32::try_from(STORE_VERSION).unwrap();
-    for other in [known - 1, known + 1, -1] {
-        let (_dir, path) = store_path();
-        SqliteStore::open(&path).unwrap().close().unwrap();
-        Connection::open(&path)
-            .unwrap()
-            .pragma_update(None, "user_version", other)
-            .unwrap();
-        let error = SqliteStore::open(&path).unwrap_err();
-        let text = error.to_string();
-        assert!(
-            text.contains(&format!(
-                "has store version {other}; this daemon reads version {STORE_VERSION} only"
-            )),
-            "{text}"
-        );
-        assert!(text.contains("Move the file away"), "{text}");
-        assert!(matches!(error, Error::Version { found, .. } if found == other));
-        assert_eq!(version(&path), other, "the refused file was changed");
-    }
-}
-
-#[test]
-fn the_port_reports_a_refused_version_typed() {
-    let (_dir, path) = store_path();
-    SqliteStore::open(&path).unwrap().close().unwrap();
-    Connection::open(&path)
-        .unwrap()
-        .pragma_update(None, "user_version", 6)
-        .unwrap();
-    let error = StoreError::from(SqliteStore::open(&path).unwrap_err());
-    assert!(matches!(
-        error,
-        StoreError::Version {
-            found: 6,
-            expected: STORE_VERSION
-        }
-    ));
 }
 
 /// "Interrupted between statements", made to happen: a file whose second table already exists

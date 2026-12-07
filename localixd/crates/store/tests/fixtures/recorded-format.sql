@@ -15,7 +15,13 @@ begin;
     harness text primary key,
     facts text not null
   );
-  pragma user_version = 5;
+  -- The models the person starred (`_ai.localix/models/favorites`), the first starred at the
+  -- lowest position; a value is a model option's value, kept as it came.
+  create table favorites (
+    position integer primary key,
+    value text not null unique
+  );
+  pragma user_version = 6;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1);
@@ -29,4 +35,10 @@ update harness_facts set facts = '{"options":[{"configId":"model","name":"Model"
 insert into harness_facts (harness, facts) values ('claude-code', '{"authMethods":[{"type":"terminal","methodId":"login","name":"Log in","args":["/login"]}]}');
 insert into harness_facts (harness, facts) values ('broken', '{not json');
 insert into harness_facts (harness, facts) values ('wrong-shape', '{"options":[{"name":"no id"}]}');
+insert into favorites (position, value) values (1, 'claude-opus-4-7');
+insert into favorites (position, value) values (2, 'gpt-5-mini');
+insert into favorites (position, value) values (3, 'openrouter/x-ai/grok:beta');
+insert into favorites (position, value) values (4, 'gpt-5');
+delete from favorites where value = 'gpt-5-mini';
+insert into favorites (position, value) values (5, '');
 pragma wal_checkpoint(truncate);

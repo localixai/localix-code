@@ -1,13 +1,14 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
-//! people gave, and each harness's last facts (its options, slash commands, sign-in methods and
-//! plan windows).
-//! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, so a machine
-//! keeps its ids from one build to the next).
+//! people gave, the models they starred, and each harness's last facts (its options, slash
+//! commands, sign-in methods and plan windows).
+//! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, migrated
+//! forward in place, so a machine keeps its ids from one build to the next).
 
 use serde::{Deserialize, Serialize};
 
 use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
+use crate::ext::models::ModelValue;
 use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
 
@@ -45,13 +46,17 @@ pub struct SessionKey {
 /// What the store can fail with. A damaged entry is not an error: it reads as nothing known (S4).
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    /// The file has another format; there are no migrations before launch.
-    #[error("the store has version {found}; this daemon reads version {expected} only")]
-    Version {
+    /// The file was written by a newer localixd, in a format above every one this daemon knows;
+    /// it is left as it was. An older format is migrated, never refused.
+    #[error(
+        "the store has version {found}, written by a newer localixd; this one reads versions up \
+         to {latest}: update localixd"
+    )]
+    Newer {
         /// The version in the file.
         found: u32,
-        /// The version this daemon writes.
-        expected: u32,
+        /// The version this daemon writes, the newest it knows.
+        latest: u32,
     },
     /// A rebind onto a harness session another of the daemon's ids already stands for.
     #[error("the harness session is another session's")]
@@ -222,4 +227,16 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write.
     fn save_facts(&mut self, harness: &HarnessId, change: &HarnessFacts) -> Result<(), StoreError>;
+
+    /// The models the person starred, the first starred first; none when none were.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn favorites(&self) -> Result<Vec<ModelValue>, StoreError>;
+
+    /// Replaces the starred models with `favorites`, in their order, in one transaction.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write; the old list stays.
+    fn set_favorites(&mut self, favorites: &[ModelValue]) -> Result<(), StoreError>;
 }

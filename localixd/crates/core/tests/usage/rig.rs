@@ -239,7 +239,8 @@ impl Rig {
             | StoreCall::Remove(_)
             | StoreCall::Rename { .. }
             | StoreCall::Keep(_)
-            | StoreCall::SaveFacts { .. } => StoreAnswer::Done,
+            | StoreCall::SaveFacts { .. }
+            | StoreCall::SetFavorites(_) => StoreAnswer::Done,
         }
     }
 

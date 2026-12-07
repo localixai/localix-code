@@ -17,6 +17,7 @@ use crate::index::Index;
 use crate::input::{ClientEvent, Input};
 use crate::io::WatchEvent;
 use crate::machine::{Caller, Due, Event, Machine, Reply, Waiting};
+use crate::models::Models;
 use crate::protocol::Protocol;
 use crate::route::{Call, Note};
 use crate::sessions::Sessions;
@@ -25,6 +26,7 @@ use crate::usage::Usage;
 use crate::world::{Dest, World};
 use crate::{Boot, ConnId, Effect, Level, Log, Peer, harnesses};
 
+mod builders;
 mod grants;
 mod harness_events;
 
@@ -42,6 +44,7 @@ pub struct Core {
     auth: Auth,
     usage: Usage,
     terminals: Terminals,
+    models: Models,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
     retiring: bool,
@@ -70,18 +73,11 @@ impl Core {
             auth: Auth,
             usage: Usage::new(boot.limits).remembering(&boot.facts),
             terminals: Terminals::default(),
+            models: Models::default(),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
         }
-    }
-
-    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`); none
-    /// (the default), such a terminal is refused.
-    #[must_use]
-    pub fn with_shell(mut self, shell: Option<harnesses::Launch>) -> Self {
-        self.terminals = Terminals::new(shell);
-        self
     }
 
     /// Takes one input at `now` and gives what follows from it, in order. The buffer is the
@@ -265,6 +261,7 @@ impl Core {
             Call::Usage(call) => self.usage.call(&mut self.world, from, call),
             Call::Auth(call) => self.auth.call(&mut self.world, from, call),
             Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
+            Call::Models(call) => self.models.call(&mut self.world, from, call),
         }
     }
 
@@ -291,6 +288,7 @@ impl Core {
             Waiting::Terminals(waiting) => {
                 self.terminals.answered(&mut self.world, waiting, reply);
             }
+            Waiting::Models(waiting) => self.models.answered(&mut self.world, waiting, reply),
         }
     }
 

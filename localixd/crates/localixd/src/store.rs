@@ -1,17 +1,40 @@
 //! The store on a thread of its own (async-spawn-blocking): SQLite is synchronous, so its one
 //! connection lives off the async threads, takes the core's calls in order from a bounded
-//! channel, and sends each answer to the shell's mailbox.
+//! channel, and sends each answer to the shell's mailbox. Opening it says in the log when the
+//! file was migrated, and where the copy of it as it was is kept (AGENTS.md M6).
 
+use std::path::Path;
+
+use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::frame::AskId;
-use localixd_core::{Input, StoreAnswer, StoreCall};
-use localixd_store::SqliteStore;
+use localixd_contracts::store::Store;
+use localixd_core::{Input, Level, Log, StoreAnswer, StoreCall};
+use localixd_store::{Error, SqliteStore};
 use tokio::sync::mpsc;
 
 use crate::adapters::Mailbox;
+use crate::log::Logger;
 use crate::shell::Mail;
 
 /// How many calls wait for the store before the shell waits to send another.
 const QUEUE: usize = 256;
+
+/// The store at `path`, made or migrated as it needs. A migration is logged at `warn`, the level
+/// a default log keeps: the person's file changed format, and the copy to go back to is named.
+pub(crate) fn open(path: &Path, log: Logger) -> Result<SqliteStore, Error> {
+    let store = SqliteStore::open(path)?;
+    if let Some(migrated) = store.migrated() {
+        let said = Log::new(Level::Warn, "store.migrated")
+            .with("from", migrated.from)
+            .with("to", migrated.to);
+        let said = match &migrated.backup {
+            Some(backup) => said.with("backup", backup.display()),
+            None => said,
+        };
+        log.write(&said);
+    }
+    Ok(store)
+}
 
 /// The store's end the executor sends to.
 #[derive(Debug)]
@@ -76,6 +99,22 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
             .map(|()| StoreAnswer::Done),
         StoreCall::Records(keys) => store.records(&keys).map(StoreAnswer::Records),
         StoreCall::Keep(id) => store.keep(&id).map(|()| StoreAnswer::Done),
+        StoreCall::SetFavorites(favorites) => {
+            let values: Vec<String> = favorites
+                .iter()
+                .map(|value| value.as_str().to_owned())
+                .collect();
+            store.set_favorites(&values).map(|()| StoreAnswer::Done)
+        }
     };
     answered.unwrap_or_else(|error| StoreAnswer::Failed(error.to_string()))
+}
+
+/// The models the person starred, as the store kept them; none when it cannot be read, said in
+/// the log (the list is then written whole at the next change).
+pub(crate) fn starred(store: &SqliteStore, log: Logger) -> Vec<ModelValue> {
+    Store::favorites(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.favorites_unread").with("error", error));
+        Vec::new()
+    })
 }

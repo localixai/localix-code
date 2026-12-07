@@ -1,6 +1,6 @@
 /**
  * The shared `serve`'s Unix socket (`daemon.sock` in the daemon's folder, LXD-016): a WebSocket at
- * `/acp`, one text frame per message (`site/content/docs/protocol.md`, "The Unix socket"). Whoever
+ * `/acp`, one text frame per message (`docs/protocol.md`, "The Unix socket"). Whoever
  * can open the socket is the device `local`. Unlike `localixd acp`, this starts no `serve`: it
  * reaches one that runs.
  */

@@ -167,6 +167,7 @@ impl Touches for Call {
             Self::Usage(call) => call.touches(),
             Self::Auth(call) => call.touches(),
             Self::Terminals(call) => call.touches(),
+            Self::Models(call) => call.touches(),
         }
     }
 }

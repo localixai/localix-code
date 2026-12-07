@@ -1,0 +1,7 @@
+# The SHA-256 of every released step of the store's format (src/steps.rs), one line each:
+# the version it produces, then the hash of its SQL text. Version 5 is the baseline, the tables
+# localixd 0.1.0 to 0.6.1 made. A line here is never changed or removed: a step once released
+# is immutable, and a mistake in one is put right by a new step (AGENTS.md M2). A new step
+# appends its line; `cargo test -p localixd-store` prints the line to append.
+5 62d200831c712213de13994fe00eabddfdf56db6fe5dd998687ff0ee23104894
+6 cfd69f012eba7c87e3ae2841b369c9998303bf0ff637fa833adce6b134f9ea25

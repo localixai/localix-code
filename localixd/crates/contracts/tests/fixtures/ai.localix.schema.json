@@ -213,6 +213,16 @@
         "request": "#/$defs/TerminalsCloseParams",
         "result": "#/$defs/TerminalsCloseResult",
         "description": "Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited."
+      },
+      "_ai.localix/models/favorites": {
+        "request": "#/$defs/ModelsFavoritesParams",
+        "result": "#/$defs/ModelsFavoritesResult",
+        "description": "The models the person starred, as their option values (a model option's `value`, kept as given and never read by the daemon), in the order they were starred. One list for the machine, kept in `daemon.db`, so every client shows the same favourites. Any device may read it."
+      },
+      "_ai.localix/models/favorite": {
+        "request": "#/$defs/ModelsFavoriteParams",
+        "result": "#/$defs/ModelsFavoriteResult",
+        "description": "Stars the model `value` (`on`: true) or takes its star away (`on`: false) and answers the list after the call. Starring a starred model or unstarring one that is not starred changes nothing. A new star goes last. The list holds at most 200 models: a star past it is refused with -32602. Any device may call it; a change is told to every client as _ai.localix/models/favorites_changed, the caller included."
       }
     },
     "client": {
@@ -268,6 +278,10 @@
       "_ai.localix/usage/changed": {
         "notification": "#/$defs/UsageChangedNotification",
         "description": "A harness's usage reads differently now (`_ai.localix/usage/watch`)."
+      },
+      "_ai.localix/models/favorites_changed": {
+        "notification": "#/$defs/ModelsFavoritesChangedNotification",
+        "description": "The starred models changed (`_ai.localix/models/favorite`, from any client): the whole list now, in the order starred. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the list."
       }
     }
   },
@@ -4552,6 +4566,105 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/usage/watch"
+    },
+    "ModelsFavoritesParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/models/favorites"
+    },
+    "ModelsFavoritesResult": {
+      "type": "object",
+      "properties": {
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["favorites"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/models/favorites"
+    },
+    "ModelsFavoriteParams": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["value", "on"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/models/favorite"
+    },
+    "ModelsFavoriteResult": {
+      "type": "object",
+      "properties": {
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["favorites"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/models/favorite"
+    },
+    "ModelsFavoritesChangedNotification": {
+      "type": "object",
+      "properties": {
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "required": ["favorites"],
+      "x-side": "client",
+      "x-method": "_ai.localix/models/favorites_changed"
     }
   }
 }

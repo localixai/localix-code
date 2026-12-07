@@ -194,7 +194,7 @@ pub enum StoreAnswer {
     Found(Option<SessionId>),
     /// What is known of a harness (`Facts`).
     Facts(Box<HarnessFacts>),
-    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`).
+    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `SetFavorites`).
     Done,
     /// The store refused; what it said, for the log (S7: never what the call carried).
     Failed(String),

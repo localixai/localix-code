@@ -1,6 +1,6 @@
 /**
  * The client's half of a WebSocket's frames (RFC 6455, section 5), as the daemon's socket speaks
- * them: one text message per JSON-RPC message (`site/content/docs/protocol.md`, "The Unix
+ * them: one text message per JSON-RPC message (`docs/protocol.md`, "The Unix
  * socket"). Pure: bytes in, events out; the socket and the handshake are `socket.ts`'s. A client
  * masks every frame it sends (5.3); the daemon masks none. Bounded (S6): a message over the limit
  * ends the connection.

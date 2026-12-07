@@ -1,4 +1,4 @@
-//! A file of any bytes written through `_ai.localix/files/write`'s `data` (site/content/docs/protocol.md,
+//! A file of any bytes written through `_ai.localix/files/write`'s `data` (docs/protocol.md,
 //! "`_ai.localix/files/write`"): the bytes land as they were sent, a read gives the same hash and
 //! calls them binary, and a write with two contents or with text that is not base64 is refused.
 

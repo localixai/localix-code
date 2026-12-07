@@ -128,8 +128,11 @@ impl Sessions {
             .iter()
             .filter_map(|entry| serde_json::to_value(entry).ok())
             .collect();
-        // A spare made ahead in this folder is the session at once; the next is asked for.
-        if let Some(spare) = self.take_spare(&harness, &cwd, &mcp) {
+        // A spare made ahead in this folder with these servers is the session at once; the next
+        // is asked for, made with the servers this chat gives.
+        let spare = self.take_spare(&harness, &cwd, &mcp);
+        self.chat_servers(&harness, &mcp);
+        if let Some(spare) = spare {
             let said = Log::new(Level::Info, "session.spare_taken");
             world.log(said.with("harness", harness.as_str()));
             Self::apply_initial(

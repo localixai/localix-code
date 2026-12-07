@@ -14,7 +14,7 @@
 //!   sealed frames ([`LoggedIn::channel`] is the daemon's end).
 //!
 //! What crosses the network, and how a device then gets its token, is in
-//! `site/content/docs/devices.md`, "Logging in with a password".
+//! `docs/devices.md`, "Logging in with a password".
 
 mod channel;
 mod error;

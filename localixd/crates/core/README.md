@@ -179,6 +179,13 @@ ended, so two never run at once. `session/options` for a new session warms its h
 (`harnesses/warm.rs`, `World::warm`): started after the answer when it has no process, its idle
 stop armed anew from that moment when it has one.
 
+`src/models.rs` serves `_ai.localix/models/favorites` and `favorite` and tells
+`_ai.localix/models/favorites_changed`: the models the person starred, one list for the machine
+(D5). The list is read from the store once, at boot (`Core::with_favorites`), and held; a change
+is written whole (`StoreCall::SetFavorites`) and answered, and told to every client that speaks
+the extension, only once the store has kept it. A call that changes nothing is answered and
+neither written nor told; a star past `FAVORITES_MAX` (200) is `-32602`, never dropped.
+
 `src/usage.rs` (`usage/limits.rs`, `board.rs`, `resets.rs`, `view.rs`) serves `_ai.localix/usage/*`
 (list, refresh, watch, unwatch) and tells `_ai.localix/usage/changed`: the daemon's usage board.
 Nothing is read: a harness says its plan's windows itself, in the `_meta` of its updates and
@@ -234,6 +241,10 @@ merge into one file.
   failed once, nothing left once every process ended); `src/files/tests.rs` (writes of a file one
   at a time in order, the watches, the refusals). The V2 simulation adds crashes at half rate,
   idle stops and the files, git and machine calls (`crates/testkit/tests/sim.rs`).
+- The starred models: `tests/models.rs` (order, the calls that change nothing, the bound, the
+  store refusing, the restart, any device, and 256 seeded scripts of two clients against a plain
+  list); `crates/localixd/tests/conformance/models.rs` runs it through the real daemon and its
+  SQLite store, restart included.
 - The usage family: `tests/usage.rs`: `daemon.rs` (the usage as a client sees it, a word in an
   update's or an answer's `_meta`, the harness's key never crossing, each device its own
   harnesses), `board.rs` (a reset, one due moment while someone watches), `limits.rs` (4,096

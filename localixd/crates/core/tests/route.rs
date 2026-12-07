@@ -13,7 +13,7 @@ use localixd_contracts::protocol::{
     AGENT_ACCESS_V2, AGENT_METHODS_V2, EXTENSION_ACCESS, EXTENSION_METHODS_V2, row,
 };
 use localixd_core::route::{Call, Family, Parsed};
-use localixd_core::{access, files, git, host, index, protocol, sessions};
+use localixd_core::{access, files, git, host, index, models, protocol, sessions};
 use serde_json::{Value, json};
 
 /// Every method name the protocol tables know a client may send.
@@ -39,6 +39,7 @@ fn claimants(method: &str) -> Vec<&'static str> {
         ("files", mine::<files::Call>(method)),
         ("git", mine::<git::Call>(method)),
         ("host", mine::<host::Call>(method)),
+        ("models", mine::<models::Call>(method)),
     ] {
         if claims {
             found.push(family);

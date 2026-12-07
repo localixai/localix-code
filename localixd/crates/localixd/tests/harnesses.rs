@@ -3,7 +3,7 @@
 //! folder's path and the fake agent's are written as `<home>` and `<fake-agent>`, a check's
 //! timings as `0`. The harnesses: the test kit's fake agent, one whose command is missing, and
 //! one that answers `initialize` in ACP v3, a version the daemon does not speak
-//! (site/content/docs/versions.md "How a version is chosen", D3).
+//! (docs/versions.md "How a version is chosen", D3).
 
 #![allow(
     clippy::unwrap_used,

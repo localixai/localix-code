@@ -18,6 +18,8 @@ thiserror.workspace = true
 [dev-dependencies]
 localixd-bench = { path = "../../benches" }
 proptest.workspace = true
+# The SHA-256 of each step's text, held to `migrations.lock` (AGENTS.md M2); the copy e2e links.
+sha2.workspace = true
 tempfile.workspace = true
 
 [[bench]]

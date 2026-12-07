@@ -1,47 +1,57 @@
-//! A `daemon.db` in the store's format (`tests/fixtures/recorded-format.db`: `STORE_VERSION` 5,
-//! the tables `sessions` and `harness_facts`, WAL) opens here with every id, record and fact as
-//! `tests/fixtures/recorded-format.json` says it reads back: a machine's file keeps every session
-//! id a client holds across a new build, and the facts' validity rule agrees with the typed
-//! reading here, damaged rows included (a row that is not JSON, a row of the wrong shape).
+//! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
+//! `STORE_VERSION` 6, the tables `sessions`, `harness_facts` and `favorites`, WAL) opens here with
+//! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
+//! machine's file keeps every session id a client holds across a new build, and the facts'
+//! validity rule agrees with the typed reading here, damaged rows included (a row that is not
+//! JSON, a row of the wrong shape).
 //!
 //! The file holds three sessions (one titled, one rebound to another harness's session and so not
 //! kept by it, two kept), one
 //! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
-//! steps) and two rows damaged by hand. It is the format's contract: a change to the format is a
-//! new [`STORE_VERSION`](localixd_store::STORE_VERSION) and a new recorded file, made by hand
-//! and reviewed (`tests/fixtures/README.md`).
+//! steps), the models starred (one taken away again, one row damaged by hand) and two harness rows
+//! damaged by hand. It is the current format's contract: a change to the format is a new step
+//! and a new recorded file, made by hand and reviewed, the one before kept in `past/` for the
+//! migration tests (`migrations.rs`, `tests/fixtures/README.md`). The checks of a recording are
+//! shared with those tests, which hold a migrated file to its own recording.
 
 use std::fs;
 use std::path::Path;
 
 use localixd_contracts::ids::SessionId;
+use localixd_contracts::store::Store;
 use localixd_store::SqliteStore;
 use serde_json::Value;
 
 use super::port::{FullStore, harness};
 
-fn fixtures() -> &'static Path {
+pub(super) fn fixtures() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"))
+}
+
+/// The answers recorded in `name` (a JSON file under the fixtures).
+pub(super) fn recorded(name: &str) -> Value {
+    serde_json::from_slice(&fs::read(fixtures().join(name)).unwrap()).unwrap()
 }
 
 /// The recorded answers, and the store opened on a copy of the recorded file.
 fn opened() -> (Value, SqliteStore, tempfile::TempDir) {
-    let expected: Value =
-        serde_json::from_slice(&fs::read(fixtures().join("recorded-format.json")).unwrap())
-            .unwrap();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("daemon.db");
     fs::copy(fixtures().join("recorded-format.db"), &path).unwrap();
-    (expected, SqliteStore::open(&path).unwrap(), dir)
+    (
+        recorded("recorded-format.json"),
+        SqliteStore::open(&path).unwrap(),
+        dir,
+    )
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value[key].as_str().unwrap()
 }
 
-#[test]
-fn every_session_reads_as_recorded() {
-    let (expected, mut store, _dir) = opened();
+/// Every recorded session reads back with its harness, folder, title and kept mark, its id stays
+/// its harness session's, and the removed one is gone.
+pub(super) fn sessions_read_as_recorded(store: &mut SqliteStore, expected: &Value) {
     for recorded in expected["sessions"].as_array().unwrap() {
         let id = SessionId::new(text(recorded, "id").to_owned());
         let record = store.get(&id).unwrap().unwrap();
@@ -56,17 +66,63 @@ fn every_session_reads_as_recorded() {
             .unwrap();
         assert_eq!(again, id);
     }
-    let removed = SessionId::new(text(&expected, "removed").to_owned());
+    let removed = SessionId::new(text(expected, "removed").to_owned());
     assert_eq!(store.get(&removed).unwrap(), None);
+}
+
+/// Every harness's facts read as recorded, damaged rows and a harness never seen as nothing known.
+pub(super) fn facts_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    for (name, recorded) in expected["facts"].as_object().unwrap() {
+        let facts = FullStore::facts(store, &harness(name)).unwrap();
+        assert_eq!(&serde_json::to_value(&facts).unwrap(), recorded, "{name}");
+    }
+}
+
+/// The starred models in their order; a recording of a format before `favorites` has none.
+pub(super) fn favorites_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    let read: Vec<String> = Store::favorites(store)
+        .unwrap()
+        .iter()
+        .map(|value| value.as_str().to_owned())
+        .collect();
+    let recorded: Vec<String> = expected["favorites"]
+        .as_array()
+        .map_or_else(Vec::new, |values| {
+            values
+                .iter()
+                .map(|value| value.as_str().unwrap().to_owned())
+                .collect()
+        });
+    assert_eq!(read, recorded, "the row damaged by hand reads as nothing");
+}
+
+#[test]
+fn every_session_reads_as_recorded() {
+    let (expected, mut store, _dir) = opened();
+    sessions_read_as_recorded(&mut store, &expected);
 }
 
 #[test]
 fn every_harness_has_the_recorded_facts() {
     let (expected, store, _dir) = opened();
-    for (name, recorded) in expected["facts"].as_object().unwrap() {
-        let facts = FullStore::facts(&store, &harness(name)).unwrap();
-        assert_eq!(&serde_json::to_value(&facts).unwrap(), recorded, "{name}");
-    }
+    facts_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_favorites_read_as_recorded_in_their_order() {
+    let (expected, store, _dir) = opened();
+    favorites_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_current_recording_is_not_migrated() {
+    let (_expected, store, dir) = opened();
+    assert_eq!(store.migrated(), None);
+    assert_eq!(
+        fs::read_dir(dir.path()).unwrap().count(),
+        3,
+        "the file, its WAL and shm"
+    );
 }
 
 #[test]

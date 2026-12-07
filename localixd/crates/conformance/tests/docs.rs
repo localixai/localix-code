@@ -1,5 +1,5 @@
 //! The documentation's examples held to what they show (map LXD-010): every fenced `json`,
-//! `jsonl` and `toml` block of the docs (`site/content/docs/*.md`, `docs/*.md`) names in its info
+//! `jsonl` and `toml` block of the docs (`docs/*.md`) names in its info
 //! string what it is, and is checked as that, so a page cannot drift from the wire it documents.
 //! An example that does not hold, and a block that names nothing this test knows, fail it.
 //!
@@ -164,9 +164,8 @@ fn interop(pointer: &str, body: &str) -> Vec<String> {
     }
 }
 
-/// Where the pages are: the site's docs (what people read at localixd.localix.ai/docs) and the
-/// repository's own (`docs/development.md`).
-const DOCS: [&str; 2] = ["site/content/docs", "docs"];
+/// Where the pages are: every page of the docs, `docs/`.
+const DOCS: [&str; 1] = ["docs"];
 
 /// Every checked block of every page, and what is wrong with each.
 fn every_block() -> (usize, Vec<String>) {

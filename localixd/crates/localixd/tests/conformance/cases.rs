@@ -1,4 +1,4 @@
-//! The cases, each the behaviour `site/content/docs/protocol.md`, "Sessions", states, written
+//! The cases, each the behaviour `docs/protocol.md`, "Sessions", states, written
 //! as a client would check it; the recorded trace then holds every byte of it.
 
 // The access cases live in `access.rs`; the macro in `conformance.rs` finds every case here.
@@ -27,6 +27,7 @@ pub(crate) use crate::machine::{
     git_approver_refused, git_read_and_changed, machine_info_and_harnesses,
     params_refused_by_the_contract,
 };
+pub(crate) use crate::models::models_starred_told_and_kept;
 pub(crate) use crate::moves::session_moved_by_a_plain_client;
 pub(crate) use crate::reopen::session_reopen_without_replay;
 pub(crate) use crate::restart::session_reopened_by_a_new_daemon;
@@ -148,7 +149,7 @@ const LIST_IDS: &[&str] = &[
 ];
 
 /// `session/new` in the one harness: it reaches the fake agent and its answer comes back under the
-/// daemon's own session id, with `ai.localix/harness` naming the harness (site/content/docs/protocol.md
+/// daemon's own session id, with `ai.localix/harness` naming the harness (docs/protocol.md
 /// "Starting one"); the list does not hear of it (`_ai.localix/sessions/changed`) before its
 /// first turn.
 pub(crate) fn session_new_through_harness(daemon: &mut Daemon) -> Outcome {
@@ -185,7 +186,7 @@ fn work(daemon: &Daemon) -> String {
 
 /// The first `session/list` of a daemon: the harness is read now and the page does not wait for
 /// it (`partial`, `pending: ["fake"]`); once its read ends the client hears
-/// `_ai.localix/sessions/pending` with nothing left, and the next page is whole (site/content/docs/protocol.md
+/// `_ai.localix/sessions/pending` with nothing left, and the next page is whole (docs/protocol.md
 /// "The list").
 pub(crate) fn session_list_partial_then_pending(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;

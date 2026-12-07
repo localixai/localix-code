@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::frame::{AskId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::HarnessFacts;
@@ -119,6 +120,8 @@ pub enum StoreCall {
     Records(Vec<SessionKey>),
     /// Marks an id as kept by its harness: its first turn (D5).
     Keep(SessionId),
+    /// Keeps the models the person starred, the whole list in its order.
+    SetFavorites(Vec<ModelValue>),
 }
 
 /// How much a log line matters.

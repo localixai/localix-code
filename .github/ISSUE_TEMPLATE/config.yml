@@ -9,5 +9,5 @@ contact_links:
     url: https://code.localix.ai/docs
     about: The guides answer most questions about using it.
   - name: Read the daemon's docs
-    url: https://localixd.localix.ai/docs/quickstart
+    url: https://github.com/localixai/localix-code/blob/main/localixd/docs/quickstart.md
     about: How localixd, the daemon the app and the extension talk to, is installed and run.

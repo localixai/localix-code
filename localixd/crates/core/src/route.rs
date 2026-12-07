@@ -11,7 +11,9 @@ use localixd_contracts::acp::Error;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::{access, auth, cancel, files, git, host, index, protocol, sessions, terminals, usage};
+use crate::{
+    access, auth, cancel, files, git, host, index, models, protocol, sessions, terminals, usage,
+};
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
 /// its own, the params handed back for the next family.
@@ -110,6 +112,8 @@ families!(
         Auth(auth::Call),
         /// The daemon's terminals: `_ai.localix/terminals/*`.
         Terminals(terminals::Call),
+        /// The models people starred: `_ai.localix/models/*`.
+        Models(models::Call),
     }
 );
 

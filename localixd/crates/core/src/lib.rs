@@ -9,7 +9,7 @@
 //!
 //! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed
 //! here: [`protocol`] (`initialize`), [`sessions`], [`index`], [`access`] (the gate every request
-//! passes first), [`files`], [`git`], [`terminals`], [`usage`] (each harness's usage, as it says it in its `_meta`
+//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`usage`] (each harness's usage, as it says it in its `_meta`
 //! by its `limits`), and the harness pool ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
@@ -31,6 +31,7 @@ pub mod git;
 pub mod harnesses;
 pub mod host;
 pub mod index;
+pub mod models;
 pub mod protocol;
 pub mod route;
 pub mod sessions;

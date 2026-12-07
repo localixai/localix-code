@@ -1,6 +1,6 @@
 //! The plain HTTP of the fake relay: a request's head read off the socket, the answers it gives
 //! before any upgrade, and the `localix-machine` report checked as the api checks it
-//! (site/content/docs/link.md, "The link socket").
+//! (docs/link.md, "The link socket").
 
 use serde_json::Value;
 use std::io::{Read, Write};

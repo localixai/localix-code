@@ -73,6 +73,7 @@ impl Rig {
                 }
                 StoreAnswer::Done
             }
+            StoreCall::SetFavorites(_) => StoreAnswer::Done,
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;

@@ -265,4 +265,14 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         "_ai.localix/terminals/close",
         done("its process group stopped; attached clients told `exited`"),
     ),
+    (
+        "_ai.localix/models/favorites",
+        done("the starred models' values in the order starred, kept in `daemon.db`"),
+    ),
+    (
+        "_ai.localix/models/favorite",
+        done(
+            "star or unstar one; at most 200 (`-32602` past it); `favorites_changed` to every client",
+        ),
+    ),
 ];

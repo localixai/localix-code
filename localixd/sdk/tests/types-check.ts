@@ -27,6 +27,11 @@ export async function wrongCalls(): Promise<void> {
   await acp.request('_ai.localix/machine/info')
   // @ts-expect-error -- and a plain method is not the extension's.
   await localix.request('session/list')
+  // @ts-expect-error -- starring a model needs `value` and `on`.
+  await localix.request('_ai.localix/models/favorite', { value: 'sonnet' })
+  // `favorites` takes no params and answers the values in the order starred.
+  const starred: string[] = (await localix.request('_ai.localix/models/favorites')).favorites
+  starred.push('a model value')
   // @ts-expect-error -- `session/new` needs its params.
   await acp.request('session/new')
   // @ts-expect-error -- `cwd` is a string.

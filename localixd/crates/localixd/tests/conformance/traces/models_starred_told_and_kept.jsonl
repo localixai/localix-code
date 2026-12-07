@@ -1,0 +1,22 @@
+{"dir":"to-daemon","msg":{"id":1,"jsonrpc":"2.0","method":"initialize","params":{"capabilities":{"_meta":{"ai.localix/protocol":5}},"info":{"name":"localixd-conformance","version":"0"},"protocolVersion":2}}}
+{"dir":"from-daemon","msg":{"id":1,"jsonrpc":"2.0","result":{"_meta":{"ai.localix/daemon":{"access":{"decisions":{"agents.login":"allow","daemon.update":"allow","devices.manage":"allow","files.read":"allow","files.write":"allow","fs.browse":"allow","git.write":"allow","mcp.local":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.configure":"allow","sessions.delete":"allow","sessions.prompt":"allow","sessions.read":"allow","sessions.start":"allow","terminals.shell":"deny","usage.read":"allow"},"device":"local","name":"This machine"},"harnesses":[{"id":"fake","name":"Fake","source":"config","state":"ready"}],"protocol":5,"version":"0.6.1"}},"authMethods":[],"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"info":{"name":"localixd","title":"Localix","version":"0.6.1"},"protocolVersion":2}}}
+{"dir":"to-daemon","msg":{"id":2,"jsonrpc":"2.0","method":"_ai.localix/models/favorites","params":{}}}
+{"dir":"from-daemon","msg":{"id":2,"jsonrpc":"2.0","result":{"favorites":[]}}}
+{"dir":"to-daemon","msg":{"id":3,"jsonrpc":"2.0","method":"_ai.localix/models/favorite","params":{"on":true,"value":"sonnet"}}}
+{"dir":"from-daemon","msg":{"id":3,"jsonrpc":"2.0","result":{"favorites":["sonnet"]}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/models/favorites_changed","params":{"favorites":["sonnet"]}}}
+{"dir":"to-daemon","msg":{"id":4,"jsonrpc":"2.0","method":"_ai.localix/models/favorite","params":{"on":true,"value":"openrouter/x/y:beta"}}}
+{"dir":"from-daemon","msg":{"id":4,"jsonrpc":"2.0","result":{"favorites":["sonnet","openrouter/x/y:beta"]}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/models/favorites_changed","params":{"favorites":["sonnet","openrouter/x/y:beta"]}}}
+{"dir":"to-daemon","msg":{"id":5,"jsonrpc":"2.0","method":"_ai.localix/models/favorite","params":{"on":true,"value":"gpt-5"}}}
+{"dir":"from-daemon","msg":{"id":5,"jsonrpc":"2.0","result":{"favorites":["sonnet","openrouter/x/y:beta","gpt-5"]}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/models/favorites_changed","params":{"favorites":["sonnet","openrouter/x/y:beta","gpt-5"]}}}
+{"dir":"to-daemon","msg":{"id":6,"jsonrpc":"2.0","method":"_ai.localix/models/favorite","params":{"on":false,"value":"sonnet"}}}
+{"dir":"from-daemon","msg":{"id":6,"jsonrpc":"2.0","result":{"favorites":["openrouter/x/y:beta","gpt-5"]}}}
+{"dir":"from-daemon","msg":{"jsonrpc":"2.0","method":"_ai.localix/models/favorites_changed","params":{"favorites":["openrouter/x/y:beta","gpt-5"]}}}
+{"dir":"to-daemon","msg":{"id":7,"jsonrpc":"2.0","method":"_ai.localix/models/favorite","params":{"on":true,"value":""}}}
+{"dir":"from-daemon","msg":{"error":{"code":-32602,"data":"<noise>","message":"Invalid params"},"id":7,"jsonrpc":"2.0"}}
+{"dir":"to-daemon","msg":{"id":8,"jsonrpc":"2.0","method":"initialize","params":{"capabilities":{"_meta":{"ai.localix/protocol":5}},"info":{"name":"localixd-conformance","version":"0"},"protocolVersion":2}}}
+{"dir":"from-daemon","msg":{"id":8,"jsonrpc":"2.0","result":{"_meta":{"ai.localix/daemon":{"access":{"decisions":{"agents.login":"allow","daemon.update":"allow","devices.manage":"allow","files.read":"allow","files.write":"allow","fs.browse":"allow","git.write":"allow","mcp.local":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.configure":"allow","sessions.delete":"allow","sessions.prompt":"allow","sessions.read":"allow","sessions.start":"allow","terminals.shell":"deny","usage.read":"allow"},"device":"local","name":"This machine"},"harnesses":[{"id":"fake","name":"Fake","source":"config","state":"ready"}],"protocol":5,"version":"0.6.1"}},"authMethods":[],"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"info":{"name":"localixd","title":"Localix","version":"0.6.1"},"protocolVersion":2}}}
+{"dir":"to-daemon","msg":{"id":9,"jsonrpc":"2.0","method":"_ai.localix/models/favorites","params":{}}}
+{"dir":"from-daemon","msg":{"id":9,"jsonrpc":"2.0","result":{"favorites":["openrouter/x/y:beta","gpt-5"]}}}

@@ -454,6 +454,14 @@ export interface AgentRequests {
    * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
    */
   "_ai.localix/terminals/close": { params: T.TerminalsCloseParams; result: T.TerminalsCloseResult };
+  /**
+   * The models the person starred, as their option values (a model option's `value`, kept as given and never read by the daemon), in the order they were starred. One list for the machine, kept in `daemon.db`, so every client shows the same favourites. Any device may read it.
+   */
+  "_ai.localix/models/favorites": { params?: T.ModelsFavoritesParams; result: T.ModelsFavoritesResult };
+  /**
+   * Stars the model `value` (`on`: true) or takes its star away (`on`: false) and answers the list after the call. Starring a starred model or unstarring one that is not starred changes nothing. A new star goes last. The list holds at most 200 models: a star past it is refused with -32602. Any device may call it; a change is told to every client as _ai.localix/models/favorites_changed, the caller included.
+   */
+  "_ai.localix/models/favorite": { params: T.ModelsFavoriteParams; result: T.ModelsFavoriteResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -599,6 +607,10 @@ export interface ClientNotifications {
    * A harness's usage reads differently now (`_ai.localix/usage/watch`).
    */
   "_ai.localix/usage/changed": T.UsageChangedNotification;
+  /**
+   * The starred models changed (`_ai.localix/models/favorite`, from any client): the whole list now, in the order starred. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the list.
+   */
+  "_ai.localix/models/favorites_changed": T.ModelsFavoritesChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */

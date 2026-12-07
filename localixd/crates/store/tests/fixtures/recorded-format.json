@@ -73,5 +73,6 @@
     "broken": {},
     "wrong-shape": {},
     "never": {}
-  }
+  },
+  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"]
 }

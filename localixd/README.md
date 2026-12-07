@@ -29,8 +29,7 @@
   <a href="#why-localixd">Why</a> ·
   <a href="#use-it-from">Use it from</a> ·
   <a href="#documentation">Docs</a> ·
-  <a href="#building-from-source">Building from source</a> ·
-  <a href="https://localixd.localix.ai">localixd.localix.ai</a>
+  <a href="#building-from-source">Building from source</a>
 </p>
 
 <p align="center">
@@ -52,7 +51,7 @@ npx localixd --version   # runs it without installing
 npm i -g localixd        # installs the localixd command
 ```
 
-What the script checks and where it puts things: [Running localixd](https://localixd.localix.ai/docs/running#install).
+What the script checks and where it puts things: [Running localixd](docs/running.md#install).
 
 **2. Your agents are ready.** When `claude`, `codex` or `amp` is on your PATH, the daemon
 installs its ACP adapter itself and keeps it at the registry's version (`npm install -g`; with a
@@ -66,7 +65,7 @@ localixd harness add claude-acp   # one of them
 ```
 
 A client can do the same, and sign a harness in, without a terminal: see the
-[protocol](site/content/docs/protocol.md#signing-a-harness-in). Sign-in is ACP's own, the same for
+[protocol](docs/protocol.md#signing-a-harness-in). Sign-in is ACP's own, the same for
 every agent and every client: an agent that signs in in a terminal is opened in a terminal the
 daemon keeps, which any client can show and type into, and one with no browser of its own (on a server, in a container) asks the client
 for a link to open and a code to type; a client that gives up cancels the sign-in, and the
@@ -87,7 +86,9 @@ session list at its first message: one opened and left empty shows up in nobody'
 agent's process
 starts as a client opens a new chat in it and stops after ten minutes nobody uses it
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
-update ends it once no turn is running, and the next client starts the new version. To reach the machine from a phone or a browser, link it to a service with
+update ends it once no turn is running, and the next client starts the new version, which
+carries the daemon's file forward to its format and keeps a copy of the old one beside it
+([running](docs/running.md#the-stores-format)). To reach the machine from a phone or a browser, link it to a service with
 the code the service shows when you add a machine, and keep `serve` running:
 
 ```sh
@@ -118,21 +119,23 @@ tmux new -d -s localixd localixd serve
 
 | From                             | How                                                                                            | Read                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](https://localixd.localix.ai/docs/running#running-it)                                                 |
-| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](https://localixd.localix.ai/docs/link#commands), [Devices](https://localixd.localix.ai/docs/devices)                             |
-| a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](https://localixd.localix.ai/docs/running#where-serve-listens) |
-| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](https://localixd.localix.ai/docs/quickstart), [Protocol](https://localixd.localix.ai/docs/protocol), [Link](https://localixd.localix.ai/docs/link) |
-| a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](https://localixd.localix.ai/docs/sdk), [sdk/README.md](sdk/README.md) |
+| an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
+| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
+| a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
+| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
+| a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
-translates between them ([ACP versions](https://localixd.localix.ai/docs/versions)); a v1 client that
+translates between them ([ACP versions](docs/versions.md)); a v1 client that
 advertises `ai.localix/terminals` also gets a command's output, and one that advertises
 `ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
 which v1 has no update for. Besides sessions, a client can read
 and write the machine's files (a write takes text or any bytes, so a phone can put a file it
 picked where an agent reads it) and git and each agent's plan usage through the daemon's own methods: what
 the agent says in its stream or answers from its own program (Claude Code and Codex out of the
-box), kept across restarts; the daemon never reads a credential to learn it.
+box), kept across restarts; the daemon never reads a credential to learn it. It also keeps the
+models the person starred, one list for every client of the machine (`_ai.localix/models/favorites`,
+`favorite`, and `favorites_changed` to each client at a change).
 
 ### A client in TypeScript
 
@@ -163,15 +166,15 @@ run.
 
 | Page                                  | What it holds                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Quick start](https://localixd.localix.ai/docs/quickstart)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
-| [Running localixd](https://localixd.localix.ai/docs/running)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
-| [Harnesses](https://localixd.localix.ai/docs/harnesses)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
-| [Devices and access](https://localixd.localix.ai/docs/devices) | which device a connection is, `access.toml`, pairing and revoking devices                          |
-| [Client protocol](https://localixd.localix.ai/docs/protocol)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
-| [Terminals](https://localixd.localix.ai/docs/terminals)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing |
-| [TypeScript SDK](https://localixd.localix.ai/docs/sdk)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
-| [ACP versions](https://localixd.localix.ai/docs/versions)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
-| [Link protocol](https://localixd.localix.ai/docs/link)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
+| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
+| [Running localixd](docs/running.md)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
+| [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
+| [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
+| [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
+| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing |
+| [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
+| [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
+| [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
 | [Development](docs/development.md)    | the crates and their layers, the checks, conformance, the live check, a release                    |
 
 [`llms.txt`](llms.txt) is the same in one file for an agent. Every JSON and TOML example in

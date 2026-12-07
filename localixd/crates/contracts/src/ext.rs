@@ -21,6 +21,7 @@ pub mod harnesses;
 pub mod machine;
 pub mod manage;
 pub mod methods;
+pub mod models;
 pub mod notifications;
 mod paths;
 mod search;

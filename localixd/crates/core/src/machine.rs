@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, sessions,
+    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, models, sessions,
     terminals, usage,
 };
 
@@ -120,6 +120,8 @@ pub enum Waiting {
     Usage(usage::Waiting),
     /// The terminals' (a terminal's folder read before it opens).
     Terminals(terminals::Waiting),
+    /// The starred models' (the store keeping a change).
+    Models(models::Waiting),
 }
 
 impl Waiting {
@@ -141,7 +143,8 @@ impl Waiting {
             | Self::Git(_)
             | Self::Host(_)
             | Self::Usage(_)
-            | Self::Terminals(_) => None,
+            | Self::Terminals(_)
+            | Self::Models(_) => None,
         }
     }
 
@@ -162,7 +165,8 @@ impl Waiting {
             | Self::Git(_)
             | Self::Host(_)
             | Self::Usage(_)
-            | Self::Terminals(_) => None,
+            | Self::Terminals(_)
+            | Self::Models(_) => None,
         }
     }
 }

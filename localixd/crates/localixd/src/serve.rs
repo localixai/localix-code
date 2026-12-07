@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use localixd_config::daemon::{DaemonSettings, ListenFlags, ListenPlan, Unprotected};
+use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, Store};
 use localixd_core::{Boot, Core, HarnessEntry, Input, Level, Log};
@@ -24,7 +25,7 @@ use crate::git::GitShell;
 use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
 use crate::shell::{self, MAILBOX, Mail};
-use crate::store::StoreLink;
+use crate::store::{StoreLink, starred};
 use crate::watch::AccessFollow;
 
 /// Why a run of the daemon ended in failure.
@@ -148,7 +149,8 @@ async fn serve(
     let mut probes = crate::probes::Probes::default();
     let started = boot::boot(&home, env, &mut probes).await?;
     let access = AccessFile::read(&home, env)?;
-    let store = SqliteStore::open(&home.join("daemon.db")).map_err(BootError::from)?;
+    let store = crate::store::open(&home.join("daemon.db"), log).map_err(BootError::from)?;
+    let favorites = starred(&store, log);
     let started = Boot {
         harness_idle_ms: boot::harness_idle_ms(&settings),
         access: access.settings(&home),
@@ -211,7 +213,7 @@ async fn serve(
         None
     };
     let signals = tokio::spawn(shut_down_on_signal(send));
-    let core = Core::new(started).with_shell(Some(boot::shell(env)));
+    let core = made(started, env, favorites);
     shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
@@ -282,6 +284,14 @@ fn remembered(
         }
     }
     facts
+}
+
+/// The core over what was read at boot: the shell a terminal of the shell source runs, and the
+/// models the person starred.
+fn made(started: Boot, env: &BTreeMap<String, String>, favorites: Vec<ModelValue>) -> Core {
+    Core::new(started)
+        .with_favorites(favorites)
+        .with_shell(Some(boot::shell(env)))
 }
 
 /// `daemon.toml`, and for `serve` where it listens, its `flags` over the file: decided before

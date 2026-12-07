@@ -1,10 +1,14 @@
 //! Spare sessions: a new chat starts at once. When a client shows a new chat (`session/options`
 //! for a new session in a folder, `options_of.rs`), the harness it would start in is asked a
-//! `session/new` there ahead of time, with no MCP servers, and the session it makes is kept aside:
-//! never indexed, listed or shown, its own updates dropped as any unknown session's (`live.rs`).
-//! The client's `session/new` for that harness in that folder with no MCP servers takes it instead
-//! of waiting on the harness (`made.rs`), and the next spare is asked for at once. One spare per
-//! harness: a chat drafted in another folder lets the old one go (closed in its harness).
+//! `session/new` there ahead of time, and the session it makes is kept aside: never indexed,
+//! listed or shown, its own updates dropped as any unknown session's (`live.rs`). It is made with
+//! the MCP servers the last chat of that harness was made with, or before one the last chat of any
+//! harness (none before the first): a client gives the same ones to each chat it starts, in any
+//! harness (its window's or its editor's tools), so from its second chat on the spare fits, also
+//! in a harness it moves to. The client's `session/new` for that harness in that folder with
+//! those servers takes it instead of waiting on the harness (`made.rs`), and the next spare is
+//! asked for at once. One spare per harness: a chat drafted in another folder, or made with other
+//! servers, lets the old one go (closed in its harness).
 //!
 //! A spare holds its process (the idle stop waits for none, `idle.rs`): the harness stays started
 //! for the chat to come. Its answer also teaches what a session of the harness offers (its models,
@@ -30,29 +34,53 @@ enum State {
 #[derive(Debug, Clone)]
 struct Spare {
     cwd: String,
+    /// The MCP servers it was asked with, as the daemon sends them to the harness.
+    mcp: Value,
     state: State,
 }
 
-/// The spare of each harness.
+/// The spare of each harness, and the MCP servers its last chat was made with.
 #[derive(Debug, Default)]
-pub(super) struct Spares(BTreeMap<HarnessId, Spare>);
+pub(super) struct Spares {
+    kept: BTreeMap<HarnessId, Spare>,
+    servers: BTreeMap<HarnessId, Value>,
+    /// The servers the last chat of any harness was made with.
+    last: Option<Value>,
+}
 
 impl Spares {
     /// Whether `harness` has a spare, made or being made: its process is kept for it.
     pub(super) fn holds(&self, harness: &HarnessId) -> bool {
-        self.0.contains_key(harness)
+        self.kept.contains_key(harness)
+    }
+
+    /// The servers a spare of `harness` is made with: its last chat's, else any harness's last
+    /// chat's, none before one.
+    fn servers(&self, harness: &HarnessId) -> Value {
+        self.servers
+            .get(harness)
+            .or(self.last.as_ref())
+            .cloned()
+            .unwrap_or_else(|| json!([]))
     }
 }
 
 impl Sessions {
+    /// A chat of `harness` was made with `mcp`: its spares are made with those servers from now.
+    pub(super) fn chat_servers(&mut self, harness: &HarnessId, mcp: &Value) {
+        self.spares.servers.insert(harness.clone(), mcp.clone());
+        self.spares.last = Some(mcp.clone());
+    }
+
     /// A new chat is drafted with `harness` in `cwd`: a spare is kept there, asked for when there
-    /// is none in that folder (one elsewhere let go).
+    /// is none in that folder with the servers chats are made with (another let go).
     pub(super) fn keep_spare(&mut self, world: &mut World, harness: &HarnessId, cwd: &str) {
         if !self.learns_ahead() || self.is_home(cwd) {
             return;
         }
-        if let Some(spare) = self.spares.0.get(harness) {
-            if spare.cwd == cwd {
+        let mcp = self.spares.servers(harness);
+        if let Some(spare) = self.spares.kept.get(harness) {
+            if spare.cwd == cwd && spare.mcp == mcp {
                 return;
             }
             // One being made finds itself unwanted when it is answered, and is closed then.
@@ -62,20 +90,22 @@ impl Sessions {
         }
         let spare = Spare {
             cwd: cwd.to_owned(),
+            mcp: mcp.clone(),
             state: State::Making,
         };
-        self.spares.0.insert(harness.clone(), spare);
+        self.spares.kept.insert(harness.clone(), spare);
         let waiting = Wait::Spared {
             harness: harness.clone(),
             cwd: cwd.to_owned(),
+            mcp: mcp.clone(),
         };
         let waiting = machine::Waiting::Sessions(Waiting(waiting));
-        let params = json!({ "cwd": cwd, "mcpServers": [] });
+        let params = json!({ "cwd": cwd, "mcpServers": mcp });
         if world
             .ask_harness(harness, "session/new", params, waiting)
             .is_err()
         {
-            self.spares.0.remove(harness);
+            self.spares.kept.remove(harness);
         }
     }
 
@@ -84,19 +114,17 @@ impl Sessions {
     pub(super) fn spared(
         &mut self,
         world: &mut World,
-        (harness, cwd): (&HarnessId, String),
+        (harness, cwd, mcp): (&HarnessId, String, Value),
         answer: Result<Value, Error>,
     ) {
-        let wanted = self
-            .spares
-            .0
-            .get(harness)
-            .is_some_and(|spare| spare.cwd == cwd && matches!(spare.state, State::Making));
+        let wanted = self.spares.kept.get(harness).is_some_and(|spare| {
+            spare.cwd == cwd && spare.mcp == mcp && matches!(spare.state, State::Making)
+        });
         let made = match answer {
             Ok(made) => made,
             Err(error) => {
                 if wanted {
-                    self.spares.0.remove(harness);
+                    self.spares.kept.remove(harness);
                 }
                 let said = Log::new(Level::Info, "harness.spare_refused")
                     .with("harness", harness.as_str())
@@ -107,36 +135,33 @@ impl Sessions {
         self.learn(world, harness, made.get("configOptions"));
         self.learn_commands(world, (harness, &cwd), made.get("availableCommands"));
         if wanted && made["sessionId"].is_string() {
-            if let Some(spare) = self.spares.0.get_mut(harness) {
+            if let Some(spare) = self.spares.kept.get_mut(harness) {
                 spare.state = State::Made(made);
             }
         } else {
             if wanted {
-                self.spares.0.remove(harness);
+                self.spares.kept.remove(harness);
             }
             close(world, harness, &made["sessionId"]);
         }
     }
 
-    /// The spare a client's `session/new` of `harness` in `cwd` with `mcp` takes: one made there,
-    /// when the client gives no MCP servers (the spare was made with none). The next is asked for
-    /// by the caller once the session is on its way.
+    /// The spare a client's `session/new` of `harness` in `cwd` with `mcp` takes: one made there
+    /// with the same MCP servers. The next is asked for by the caller once the session is on its
+    /// way.
     pub(super) fn take_spare(
         &mut self,
         harness: &HarnessId,
         cwd: &str,
         mcp: &Value,
     ) -> Option<Value> {
-        let none = mcp.as_array().is_some_and(Vec::is_empty);
-        let ready = self
-            .spares
-            .0
-            .get(harness)
-            .is_some_and(|spare| spare.cwd == cwd && matches!(spare.state, State::Made(_)));
-        if !none || !ready {
+        let ready = self.spares.kept.get(harness).is_some_and(|spare| {
+            spare.cwd == cwd && spare.mcp == *mcp && matches!(spare.state, State::Made(_))
+        });
+        if !ready {
             return None;
         }
-        match self.spares.0.remove(harness)?.state {
+        match self.spares.kept.remove(harness)?.state {
             State::Made(made) => Some(made),
             State::Making => None,
         }
@@ -144,7 +169,7 @@ impl Sessions {
 
     /// `harness`'s process ended or never started: its spare with it.
     pub(super) fn spare_gone(&mut self, harness: &HarnessId) {
-        self.spares.0.remove(harness);
+        self.spares.kept.remove(harness);
     }
 }
 

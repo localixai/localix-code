@@ -8,13 +8,36 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- The store's format is 6: `daemon.db` has a table `favorites` for the starred models. A
+  `daemon.db` of format 5, written by localixd 0.1.0 to 0.6.1, is migrated in place on the first
+  start, with every session id, title and harness fact kept; a copy of it as it was is kept
+  beside it first, `daemon.db.bak-v5-<unix time>` (0600, never deleted by the daemon), and the
+  log names it (`store.migrated`, at `warn`). Each step of a migration is all or nothing, and a
+  copy that cannot be made stops it with the file untouched. A file written by a newer localixd
+  is refused untouched with a message to update localixd (`docs/running.md`, "The store's
+  format").
+- A new chat from Localix Code starts at once from its second one: a spare session is made with the
+  MCP servers the harness's last chat was made with (or, before one, the last chat of any harness),
+  not with none, so a client that gives its window's or editor's tools to every chat takes it, also
+  in a harness the person moves to. Claude Agent's `session/new` with one MCP
+  server went from 1.1-2.0 s to a few milliseconds.
 - The source moved into the Localix Code repository, in its folder `localixd/`
   (github.com/localixai/localix-code/tree/main/localixd); `localixai/localixd` is archived. Releases
   are tagged `localixd-v<version>` there and still go to dl.localix.ai, so `install.sh`, npm and
   updates are unchanged. A release up to 0.6.1 is verified against `localixai/localixd`, a later
   one against `localixai/localix-code`.
+- The site localixd.localix.ai is gone: the docs are Markdown in `docs/`, read on GitHub
+  (github.com/localixai/localix-code/tree/main/localixd/docs), and the old addresses redirect
+  there. Every example in them is still checked by the tests.
 
 ### Added
+
+- The models a person starred are kept by the daemon, one list for every client of the machine:
+  `_ai.localix/models/favorites` (the values in the order starred), `_ai.localix/models/favorite`
+  (`{ value, on }`: star or unstar, answers the list after it; at most 200, a star past that is
+  refused with `-32602`) and `_ai.localix/models/favorites_changed` (the whole list, sent to every
+  client that speaks the extension after a change, the one that made it too). Any device may read
+  and change it. The SDK has the two methods and the notification typed.
 
 - `ai.localix/provider` on each model of a harness that groups its own models by provider
   (Localix CLI): the group's id and name and the model's own name, so a client can group the

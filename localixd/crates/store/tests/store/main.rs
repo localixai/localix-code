@@ -6,8 +6,13 @@
 //! - `contract`: the port's contract suite, run on the fake, on SQLite in memory and on disk;
 //! - `model`: proptest: any sequence of calls gives the SQLite store's answers and the model's;
 //! - `batch`: proptest: a page's `records` gives the ids `id_for` gives one key at a time;
+//! - `favorites`: the starred models: their order, whole replacement, persistence, damaged rows;
 //! - `disk`: the file's mode, version, persistence and refusals;
-//! - `recorded_format`: a `daemon.db` in the recorded format opens here with every id and fact;
+//! - `recorded_format`: a `daemon.db` in the recorded current format opens here with every id and
+//!   fact;
+//! - `golden`: a new file and the recorded one have the recorded current schema;
+//! - `migrations`: every released format migrates to it with its rows and a copy kept; newer and
+//!   never released ones refused untouched; failed steps and copies leave the file as it was;
 //! - `crash`: a writer killed at random moments leaves the state after some whole call (a page's
 //!   `records` among them: all of its ids or none).
 
@@ -25,6 +30,9 @@ mod contract;
 mod crash;
 mod disk;
 mod fake;
+mod favorites;
+mod golden;
+mod migrations;
 mod model;
 mod port;
 mod recorded_format;

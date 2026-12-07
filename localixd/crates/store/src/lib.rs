@@ -1,9 +1,11 @@
 //! The store adapter, layer 2 (AGENTS.md R3): `localixd_contracts::store::Store` over SQLite in
-//! the store's format (`STORE_VERSION` 5, the tables `sessions` and `harness_facts`, WAL;
+//! the store's format (`STORE_VERSION` 6, the tables `sessions`, `harness_facts` and `favorites`, WAL;
 //! `tests/fixtures/README.md`), so the daemon opens a machine's `daemon.db` and keeps every
 //! session id clients hold.
-//! Files 0600 with their `-wal` and `-shm` (S4); a file of another version refused, never
-//! migrated; a damaged entry read as nothing known.
+//! Files 0600 with their `-wal` and `-shm` (S4); a damaged entry read as nothing known. A file
+//! of an older released format is migrated in place, step by step, a copy of it kept beside it
+//! first; one of a newer or never released format is refused untouched (AGENTS.md M1-M9:
+//! `steps.rs` the steps, `migrate.rs` the runner, `backup.rs` the copy).
 //!
 //! Synchronous by design: one owner holds the connection (P2) and the shell runs each call off
 //! the async threads (async-spawn-blocking). Every write is one SQLite transaction, so a crash
@@ -13,20 +15,25 @@
 //! `F_FULLFSYNC`), so a write that returned survives the process's crash and, as far as the disk
 //! keeps its word, a power cut.
 
+mod backup;
 mod error;
 mod facts;
+mod favorites;
 mod file;
 mod id;
+mod migrate;
 mod port;
 mod schema;
 mod sessions;
+mod steps;
 
 use std::path::Path;
 
 use rusqlite::Connection;
 
 pub use error::Error;
-pub use schema::STORE_VERSION;
+pub use migrate::Migrated;
+pub use schema::{OLDEST_VERSION, STORE_VERSION};
 
 /// The daemon's state on the machine: one SQLite file under the daemon's home (or memory, in
 /// tests). Our session ids are random (UUID v4) and never
@@ -34,14 +41,21 @@ pub use schema::STORE_VERSION;
 #[derive(Debug)]
 pub struct SqliteStore {
     conn: Connection,
+    /// What opening the file did to its format, for the shell to log.
+    migrated: Option<Migrated>,
 }
 
 impl SqliteStore {
-    /// Opens the store at `path`, making it (mode 0600) and its tables when it is new.
+    /// Opens the store at `path`, making it (mode 0600) and its tables when it is new, and
+    /// migrating it to [`STORE_VERSION`] when it is of an older released format
+    /// ([`SqliteStore::migrated`] says so).
     ///
     /// # Errors
-    /// [`Error::Version`] for a file of another format, untouched; [`Error::Private`] when its
-    /// mode cannot be set; [`Error::Sqlite`] when SQLite cannot open or prepare it.
+    /// [`Error::Newer`] and [`Error::Unknown`] for a file of a format this daemon cannot read,
+    /// untouched; [`Error::Backup`] when the copy a migration starts from cannot be made, the
+    /// file untouched; [`Error::Step`] and [`Error::Check`] when a step fails, the file at the
+    /// version before it; [`Error::Private`] when its mode cannot be set; [`Error::Sqlite`] when
+    /// SQLite cannot open or prepare it.
     pub fn open(path: &Path) -> Result<Self, Error> {
         file::create_private(path)?;
         let conn = Connection::open(path).map_err(Error::sqlite("open"))?;
@@ -60,11 +74,18 @@ impl SqliteStore {
     }
 
     fn prepared(mut conn: Connection, path: &Path) -> Result<Self, Error> {
-        schema::prepare(&mut conn, path)?;
+        let migrated = schema::prepare(&mut conn, path)?;
         // WAL, set after preparing, so a refused file is never changed.
         conn.pragma_update_and_check(None, "journal_mode", "wal", |_row| Ok(()))
             .map_err(Error::sqlite("set the journal mode"))?;
-        Ok(Self { conn })
+        Ok(Self { conn, migrated })
+    }
+
+    /// What opening the file did to its format: the version it was found at, this daemon's, and
+    /// the copy kept beside it; none when the file was new or already current.
+    #[must_use]
+    pub const fn migrated(&self) -> Option<&Migrated> {
+        self.migrated.as_ref()
     }
 
     /// Closes the file, checkpointing its WAL, and says whether SQLite could.

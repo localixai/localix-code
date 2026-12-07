@@ -170,8 +170,8 @@ impl Sessions {
             (Wait::Learned { harness, trial }, Reply::Rpc(result)) => {
                 self.learned(world, (&harness, trial), result);
             }
-            (Wait::Spared { harness, cwd }, Reply::Rpc(result)) => {
-                self.spared(world, (&harness, cwd), result);
+            (Wait::Spared { harness, cwd, mcp }, Reply::Rpc(result)) => {
+                self.spared(world, (&harness, cwd, mcp), result);
             }
             (Wait::OptionsOf { from, id }, Reply::Store(StoreAnswer::Record(record))) => {
                 self.options_of_record(world, from, &id, record);

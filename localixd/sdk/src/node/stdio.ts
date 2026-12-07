@@ -1,6 +1,6 @@
 /**
  * `localixd acp` as a child process, ACP on its stdin and stdout, one message a line
- * (`site/content/docs/protocol.md`, "stdio"). It reaches the folder's shared `serve`, starting one
+ * (`docs/protocol.md`, "stdio"). It reaches the folder's shared `serve`, starting one
  * when none runs, so every client shares the sessions (LXD-016). Ending its input ends it: every
  * request read before is still answered, and a turn goes on in `serve` for whoever watches.
  */

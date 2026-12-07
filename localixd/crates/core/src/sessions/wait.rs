@@ -107,8 +107,13 @@ pub(super) enum Wait {
     /// The harness's answer to what a session of it would offer, asked before any session
     /// (`learning.rs`): `session/options`, or a trial `session/new` when `trial`.
     Learned { harness: HarnessId, trial: bool },
-    /// The harness's answer to a spare's `session/new` in `cwd` (`spare.rs`).
-    Spared { harness: HarnessId, cwd: String },
+    /// The harness's answer to a spare's `session/new` in `cwd` with the MCP servers `mcp`
+    /// (`spare.rs`).
+    Spared {
+        harness: HarnessId,
+        cwd: String,
+        mcp: Value,
+    },
     /// The store's record of a session whose options a client asked (`options_of.rs`).
     OptionsOf { from: Caller, id: SessionId },
     /// The store wrote what the sessions told it; nothing waits.

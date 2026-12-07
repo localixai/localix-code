@@ -66,7 +66,11 @@ pub(crate) trait FullStore {
 fn failure(error: Error) -> Failure {
     match error {
         Error::Taken => Failure::Taken,
-        other @ (Error::Version { .. }
+        other @ (Error::Newer { .. }
+        | Error::Unknown { .. }
+        | Error::Backup { .. }
+        | Error::Step { .. }
+        | Error::Check { .. }
         | Error::Private { .. }
         | Error::Facts(_)
         | Error::FactsShape

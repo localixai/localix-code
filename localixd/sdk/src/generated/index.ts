@@ -419,6 +419,11 @@ export type {
   UsageUnwatchResult,
   UsageWatchParams,
   UsageWatchResult,
+  ModelsFavoritesParams,
+  ModelsFavoritesResult,
+  ModelsFavoriteParams,
+  ModelsFavoriteResult,
+  ModelsFavoritesChangedNotification,
 } from "./types.js";
 export type {
   AgentRequests,

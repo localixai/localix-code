@@ -4,6 +4,7 @@ use crate::access::AccessChanged;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
+use crate::ext::models::ModelsFavoritesChanged;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminals::TerminalExited;
@@ -47,6 +48,8 @@ notifications! {
     HarnessesChangedNote = "_ai.localix/harnesses/changed": HarnessesChanged;
     /// The daemon makes harnesses ready on its own: every step and where it stands.
     HarnessesPreparingNote = "_ai.localix/harnesses/preparing": HarnessesPreparing;
+    /// The starred models changed: the whole list now.
+    ModelsFavoritesChangedNote = "_ai.localix/models/favorites_changed": ModelsFavoritesChanged;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// What runs in a session, for a v1 client that advertised `ai.localix/state`.

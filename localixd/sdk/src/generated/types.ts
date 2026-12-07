@@ -9126,3 +9126,40 @@ export type UsageWatchResult = {
   };
   [key: string]: unknown;
 };
+
+export type ModelsFavoritesParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ModelsFavoritesResult = {
+  favorites: string[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ModelsFavoriteParams = {
+  value: string;
+  on: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ModelsFavoriteResult = {
+  favorites: string[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ModelsFavoritesChangedNotification = {
+  favorites: string[];
+  [key: string]: unknown;
+};

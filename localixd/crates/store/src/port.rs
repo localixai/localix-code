@@ -1,25 +1,23 @@
 //! The port as `contracts` defines it (`localixd_contracts::store::Store`), over the store's own
 //! calls: each call is the inherent one, its error put in the port's terms by the `From` below.
 
+use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{HarnessFacts, SessionKey, SessionRecord, Store, StoreError};
 
 use crate::{Error, SqliteStore};
 
-/// The store's error in the port's terms: `Taken` and the version stay typed (a version that is
-/// no `u32` stays the backend's, with its number in the message), everything else is the
-/// backend's failure with its whole cause as the source.
+/// The store's error in the port's terms: `Taken` and a file written by a newer localixd stay
+/// typed, everything else is the backend's failure with its whole cause as the source.
 impl From<Error> for StoreError {
     fn from(error: Error) -> Self {
         match error {
             Error::Taken => Self::Taken,
-            Error::Version {
-                found, expected, ..
-            } if u32::try_from(found).is_ok() => Self::Version {
-                found: u32::try_from(found).unwrap_or_default(),
-                expected,
-            },
-            other @ (Error::Version { .. }
+            Error::Newer { found, latest, .. } => Self::Newer { found, latest },
+            other @ (Error::Unknown { .. }
+            | Error::Backup { .. }
+            | Error::Step { .. }
+            | Error::Check { .. }
             | Error::Private { .. }
             | Error::Facts(_)
             | Error::FactsShape
@@ -82,6 +80,23 @@ impl Store for SqliteStore {
     fn save_facts(&mut self, harness: &HarnessId, change: &HarnessFacts) -> Result<(), StoreError> {
         Self::save_facts(self, harness, change).map_err(StoreError::from)
     }
+
+    fn favorites(&self) -> Result<Vec<ModelValue>, StoreError> {
+        let kept = Self::favorites(self).map_err(StoreError::from)?;
+        // A row that is no model value (damaged by hand) reads as nothing (S4).
+        Ok(kept
+            .into_iter()
+            .filter_map(|value| ModelValue::try_from(value).ok())
+            .collect())
+    }
+
+    fn set_favorites(&mut self, favorites: &[ModelValue]) -> Result<(), StoreError> {
+        let values: Vec<String> = favorites
+            .iter()
+            .map(|value| value.as_str().to_owned())
+            .collect();
+        Self::set_favorites(self, &values).map_err(StoreError::from)
+    }
 }
 
 #[cfg(test)]
@@ -91,17 +106,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_port_keeps_taken_and_the_version_typed_and_the_cause_as_the_source() {
-        let version = Error::Version {
+    fn the_port_keeps_taken_and_a_newer_file_typed_and_the_cause_as_the_source() {
+        let newer = Error::Newer {
             path: PathBuf::from("/h/daemon.db"),
-            found: 5,
-            expected: 4,
+            found: 7,
+            latest: 6,
         };
         assert!(matches!(
-            StoreError::from(version),
-            StoreError::Version {
-                found: 5,
-                expected: 4
+            StoreError::from(newer),
+            StoreError::Newer {
+                found: 7,
+                latest: 6
             }
         ));
         assert!(matches!(StoreError::from(Error::Taken), StoreError::Taken));
@@ -123,11 +138,11 @@ mod tests {
     }
 
     #[test]
-    fn a_negative_version_is_the_backends_with_its_number() {
-        let error = Error::Version {
+    fn a_version_no_release_wrote_is_the_backends_with_its_number() {
+        let error = Error::Unknown {
             path: PathBuf::from("/h/daemon.db"),
             found: -1,
-            expected: 4,
+            oldest: 5,
         };
         let StoreError::Backend(source) = StoreError::from(error) else {
             panic!("not a backend error");
