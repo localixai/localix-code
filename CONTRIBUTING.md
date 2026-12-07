@@ -116,10 +116,24 @@ A change a person of the extension would notice gets its line under `[Unreleased
 
 The extension releases on its own tag: set its version in `apps/vscode/extension/package.json`,
 name its CHANGELOG section after it, then `git tag vscode-v<version> && git push origin main
-vscode-v<version>`. The `vscode-release` workflow checks that the tag is on main and that
-`vscode.yml` passed on it, builds the `.vsix` and attaches it to a GitHub release with that
-section as its notes. The app's `v<version>` tags are the Release workflow's; neither starts the
-other.
+vscode-v<version>`. Releases take even minor versions (0.6.0, 0.8.0); the first public one is
+0.6.0. The `vscode-release` workflow (its header says why each step is there):
+
+1. `build`: checks that the tag is on main, that `vscode.yml` passed on it, and that the localixd
+   the extension is built for (the version of `localixd/sdk`) is already on dl.localix.ai and npm,
+   so **the daemon's `localixd-v*` release comes first**; then builds the `.vsix` once, attests it
+   and keeps it as the run's `release` artifact.
+2. `marketplace` and `openvsx`, side by side in the `publish` environment: each publishes that
+   same file with a token the run obtains itself (Trusted Publishing, OIDC: `vsce publish --oidc`,
+   `ovsx publish --trusted-publishing`), skips a version already published, and then reads the
+   version back from the marketplace. No token is stored anywhere. `openvsx` runs only where the
+   repository variable `OPENVSX_ENABLED` is `true`.
+3. `release`: the GitHub release with the CHANGELOG section as notes, last, never Latest.
+
+After a failed run, `gh run rerun <id> --failed` finishes the rest without building again. There
+is no staged rollout and the last version cannot be deleted: a bad release is answered by the next
+patch version (`vscode-v0.6.1`), never by `vsce unpublish`. An editor takes an update about 12
+hours after it is published, Cursor and Windsurf after their Open VSX mirror has it.
 
 Done once by the owner (2026-12-07): the Marketplace publisher `localix` (Localix Lab) and its
 Trusted Publishing policy for `localixai/localix-code`, `vscode-release.yml`, environment

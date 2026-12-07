@@ -2,7 +2,7 @@
   "name": "code",
   "displayName": "Localix Code for VS Code",
   "version": "0.5.0",
-  "description": "Your coding agents in the editor, through localixd on your machine: Claude Code, Codex and any ACP agent in one chat, with their sessions, history and permissions.",
+  "description": "Claude Code, Codex and any ACP agent in one chat in your editor, with their sessions, history and permissions. Downloads and runs localixd, our open-source daemon (macOS and Linux).",
   "categories": [
     "AI",
     "Chat"
@@ -10,8 +10,17 @@
   "keywords": [
     "acp",
     "agent",
+    "agent client protocol",
+    "ai",
+    "chat",
+    "claude code",
+    "codex",
     "coding agent",
-    "localixd"
+    "cursor",
+    "gemini cli",
+    "localixd",
+    "mcp",
+    "windsurf"
   ],
   "homepage": "https://github.com/localixai/localix-code/tree/main/apps/vscode/extension#readme",
   "bugs": {
@@ -23,11 +32,17 @@
     "url": "https://github.com/localixai/localix-code",
     "directory": "apps/vscode/extension"
   },
+  "sponsor": {
+    "url": "https://buymeacoffee.com/localix"
+  },
+  "qna": "https://github.com/localixai/localix-code/issues",
   "publisher": "localix",
   "main": "./dist/extension.js",
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --outfile=dist/extension.js",
-    "package": "bun run --cwd ../../.. build && vsce package --no-dependencies"
+    "package": "bun run --cwd ../../.. build && vsce package --no-dependencies",
+    "publish:marketplace": "vsce publish --oidc --skip-duplicate --packagePath",
+    "publish:openvsx": "ovsx publish --trusted-publishing --skip-duplicate --packagePath"
   },
   "devDependencies": {
     "@localix-ai/localixd-sdk": "workspace:*",
@@ -38,7 +53,8 @@
     "@types/node": "26.6.11",
     "@types/vscode": "1.96.0",
     "@vscode/vsce": "4.1.1",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "ovsx": "1.4.0"
   },
   "contributes": {
     "viewsContainers": {
@@ -723,8 +739,26 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "extensionKind": [
+    "workspace"
+  ],
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0b0b0b",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.96.0"
-  }
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Agents read, edit and run commands in the workspace, so Localix Code works only in a folder you trust."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Localix Code works on files of this machine; a virtual workspace has none the agents can open."
+    }
+  },
+  "pricing": "Free"
 }

@@ -5,7 +5,15 @@ machine, which puts every agent you added (Claude Code, Codex, any ACP agent) be
 endpoint. The extension gives them one chat in the sidebar or an editor tab, with the session
 list, history, permissions and plan usage the daemon keeps.
 
-It works in VS Code 1.96 and later and in editors built on it.
+**It downloads and runs a program.** On first run, when no `localixd` is found, the extension
+downloads it from `dl.localix.ai` and installs it: `localixd` is Localix's open-source daemon, a
+native binary that runs on your machine and starts your agents. Each release's `SHA256SUMS`
+carries a signature that is checked against the release key (with `ssh-keygen`), and the build
+must match its SHA-256 and print its version before anything is placed; details under "What you
+need". `localix.autoInstall` turns the download off. macOS and Linux (arm64 and x64); Windows is
+not supported yet.
+
+It works in VS Code 1.96 and later and in editors built on it (Cursor, Windsurf, VSCodium).
 
 ![VS Code with cart.ts open and the Localix Code chat on the right, after the agent edited two files and ran the tests](https://raw.githubusercontent.com/localixai/localix-code/main/assets/vscode-dark.png)
 
@@ -13,10 +21,18 @@ It works in VS Code 1.96 and later and in editors built on it.
 
 ## Install
 
-Until it is in the marketplaces, take `code-<version>.vsix` from the newest `vscode-v` release
-on [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true) and
-install it: **Extensions: Install from VSIX…** in the command palette, or
-`code --install-extension code-0.3.0.vsix` (`cursor` or `windsurf` for those editors).
+- **VS Code:** [Localix Code on the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.code),
+  or `ext install localix.code` in Quick Open (Ctrl+P, Cmd+P on macOS).
+- **Cursor, Windsurf, VSCodium:** [Localix Code on Open VSX](https://open-vsx.org/extension/localix/code),
+  or search for Localix Code in the Extensions view.
+- **A `.vsix`:** take `code-<version>.vsix` from the newest `vscode-v` release on
+  [GitHub](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true), then
+  **Extensions: Install from VSIX…** in the command palette, or `code --install-extension` with
+  the file (`cursor` or `windsurf` for those editors). An extension installed from a `.vsix` never
+  updates itself: install it from a marketplace once, and it updates there.
+
+In a Remote-SSH, WSL, Dev Containers or Codespaces window the extension and the daemon run on
+the remote machine, where the folder is; `localixd` is installed there.
 
 ## What you need
 

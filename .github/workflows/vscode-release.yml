@@ -1,13 +1,29 @@
-# A `vscode-v*` tag releases Localix Code for VS Code: the gate is the tag on main and the
-# workspace's CI passing on the last commit up to it that changed the workspace (`bun run check` ran
-# there; it is not run twice), then the `.vsix` built from it, with a build provenance attestation
-# (`gh attestation verify FILE -R localixai/localix-code`), attached to a GitHub release with the
-# extension's CHANGELOG section as its notes. The `.vsix` is one for every platform: the extension
-# has no native code, and it installs localixd for the platform itself. The app's own `v*` tags are
-# release.yml's. Publishing to the editors' marketplaces is a later step. The release is never
-# marked Latest: install.sh and the app's updater read the app's files from releases/latest, which
-# must stay the app's own `v*` release. Actions are pinned by commit; only this job may write, and
-# only releases (LS-SEC-6).
+# A `vscode-v*` tag releases Localix Code for VS Code. The `build` job is the gate: the tag on main
+# and the workspace's CI passing on the last commit up to it that changed the workspace (`bun run
+# check` ran there; it is not run twice), the localixd the extension is built for already released
+# (scripts/daemon-released.sh: the daemon comes first), then the `.vsix` built once, with a build
+# provenance attestation (`gh attestation verify FILE -R localixai/localix-code`), uploaded with the
+# CHANGELOG section as the release's notes. That one file is what the rest take, never a rebuild:
+# `marketplace` publishes it to the VS Code Marketplace and `openvsx` to Open VSX (Cursor, Windsurf,
+# VSCodium), side by side, each in the `publish` environment with a token the run obtains itself
+# (Trusted Publishing: OIDC, no stored secret) and each skipping a version it already holds; then
+# each reads the version back from outside (scripts/is-listed.sh). `release` is last: the GitHub
+# release, made or edited, never marked Latest.
+#
+# A re-run (`gh run rerun --failed`) finishes what is left and builds nothing again: a published
+# version is skipped, a release that exists is edited, and its asset is not replaced, so the file
+# on the marketplaces and on the release stay the same bytes.
+#
+# Once, by the owner: the publisher `localix` and a Trusted Publishing policy on it for this
+# repository, `vscode-release.yml` and the environment `publish` (Marketplace); the namespace
+# `localix` and the same policy (Open VSX). `openvsx` runs only where the repository variable
+# OPENVSX_ENABLED is `true`: set it once the namespace is claimed and its Trusted Publisher is
+# registered. The `publish` environment is restricted to the tags `vscode-v*` (CONTRIBUTING.md,
+# "Releasing"). The `.vsix` is one for every platform: the extension has no native code, and it
+# installs localixd for the platform itself. The app's own `v*` tags are release.yml's. The release
+# is never marked Latest: install.sh and the app's updater read the app's files from
+# releases/latest, which must stay the app's own `v*` release. Actions are pinned by commit; only
+# `release` may write, only `build` and the two publishing jobs get an id-token (LS-SEC-6).
 name: vscode-release
 on:
   push:
@@ -15,11 +31,13 @@ on:
 permissions:
   contents: read
 jobs:
-  release:
+  build:
     runs-on: localix
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     permissions:
-      contents: write
+      contents: read
       actions: read
       # The build provenance attestation: a token to sign it with, and where it is kept.
       id-token: write
@@ -48,30 +66,138 @@ jobs:
         run: |
           paths=$(awk '/^    paths:/ { on = 1; next } on && /^      - / { sub(/^      - /, ""); print ":(glob)" $0; next } on && !/^      #/ { on = 0 }' .github/workflows/vscode.yml | tr -d "'")
           [ -n "$paths" ] || { echo "no paths read from vscode.yml"; exit 1; }
+          # shellcheck disable=SC2086 # the glob pathspecs are meant to split
           checked=$(git log -1 --format=%H "$SHA" -- $paths)
           echo "the workspace as tagged is $checked"
           run_id=$(gh run list --workflow vscode.yml --commit "$checked" --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
           [ -n "$run_id" ] || { echo "vscode.yml never ran on $checked: push it to main first"; exit 1; }
           gh run watch "$run_id" --exit-status >/dev/null || { echo "vscode.yml failed on $checked"; exit 1; }
       - name: the tag names the extension's version
+        id: version
         run: |
           version="$(jq -r .version apps/vscode/extension/package.json)"
           test "vscode-v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, extension $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The extension installs and speaks to localixd; a tag before the daemon's release leaves a
+      # person with an extension that cannot install what it needs.
+      - name: the localixd it is built for is released
+        run: apps/vscode/extension/scripts/daemon-released.sh localixd/sdk/package.json
       - run: bun run package
+      - name: stage the file and the notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir release
+          cp "apps/vscode/extension/code-$VERSION.vsix" release/
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' \
+            apps/vscode/extension/CHANGELOG.md > release/notes.md
+          test -s release/notes.md || { echo "no CHANGELOG section for $VERSION"; exit 1; }
       # Which workflow run, commit and tag made the .vsix, signed for the repository.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: apps/vscode/extension/*.vsix
-      - name: notes from the CHANGELOG
-        run: |
-          version="${GITHUB_REF_NAME#vscode-v}"
-          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' \
-            apps/vscode/extension/CHANGELOG.md > notes.md
-          test -s notes.md || { echo "no CHANGELOG section for $version"; exit 1; }
+          subject-path: release/*.vsix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  # The VS Code Marketplace. The first version of an extension may need uploading by hand from the
+  # run's `release` artifact; then a re-run of this job finds it published and only checks it.
+  marketplace:
+    needs: build
+    runs-on: localix
+    timeout-minutes: 30
+    environment: publish
+    permissions:
+      contents: read
+      # The token the Marketplace trades for its own (`vsce publish --oidc`).
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
+      # The pinned vsce from the lockfile; no install script runs beside a publishing token.
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: publish the file that was built
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bun run --cwd apps/vscode/extension publish:marketplace "$GITHUB_WORKSPACE/release/code-$VERSION.vsix"
+      - name: the Marketplace lists it
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: apps/vscode/extension/scripts/is-listed.sh marketplace "$VERSION"
+
+  # Open VSX, which Cursor, Windsurf and VSCodium read. Off until OPENVSX_ENABLED is `true`.
+  openvsx:
+    needs: build
+    if: ${{ vars.OPENVSX_ENABLED == 'true' }}
+    runs-on: localix
+    timeout-minutes: 30
+    environment: publish
+    permissions:
+      contents: read
+      # The token Open VSX trades for its own (`ovsx publish --trusted-publishing`).
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: echo "BUN_INSTALL_CACHE_DIR=/cache/bun" >> "$GITHUB_ENV"
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: publish the file that was built
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: bun run --cwd apps/vscode/extension publish:openvsx "$GITHUB_WORKSPACE/release/code-$VERSION.vsix"
+      - name: Open VSX lists it
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: apps/vscode/extension/scripts/is-listed.sh openvsx "$VERSION"
+
+  # The GitHub release comes last, so a link to download the file never runs ahead of the
+  # marketplaces. It runs when Open VSX is switched off, and not when anything else failed.
+  release:
+    needs: [build, marketplace, openvsx]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.marketplace.result == 'success' && (needs.openvsx.result == 'success' || needs.openvsx.result == 'skipped') }}
+    runs-on: localix
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
       - name: release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" apps/vscode/extension/*.vsix \
-            --title "Localix Code for VS Code ${GITHUB_REF_NAME#vscode-v}" --notes-file notes.md \
-            --latest=false
+          file="code-$VERSION.vsix"
+          title="Localix Code for VS Code $VERSION"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file release/notes.md --latest=false
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file release/notes.md --latest=false
+          fi
+          # The file stays the one the marketplaces took: an asset already there is not replaced.
+          if ! gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -qx "$file"; then
+            gh release upload "$GITHUB_REF_NAME" "release/$file"
+          fi

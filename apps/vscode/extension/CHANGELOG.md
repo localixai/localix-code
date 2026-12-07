@@ -5,6 +5,17 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- First public release (0.6.0): the extension is published to the Visual Studio Marketplace and,
+  once its namespace is claimed, to Open VSX (Cursor, Windsurf, VSCodium), by the `vscode-release`
+  workflow with Trusted Publishing and no stored token; the GitHub release follows. **If you
+  installed a `.vsix`, install Localix Code from a marketplace once: a `.vsix` never updates
+  itself.**
+- The listing says what it is and does: the README's first screen states that the extension
+  downloads and runs `localixd`, from where and how it is verified, and that macOS and Linux are
+  supported; a new icon size (256 px), a dark gallery banner, more keywords, the Q&A and the
+  tip link, free pricing. The extension runs where the workspace is in remote windows, and is off
+  in an untrusted or virtual workspace, since agents run commands in the folder.
+
 - Starred models live in localixd, the same in every client of it (the app, the phone): the
   ones in `localix.favoriteModels` are carried there once on the first connection, and the
   setting is cleared.
