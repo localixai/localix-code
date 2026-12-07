@@ -136,6 +136,7 @@ export type Command =
         | 'due'
         | 'retry'
         | 'missing'
+        | 'unsupported'
         | 'opened'
         | 'closed'
     }
@@ -154,6 +155,7 @@ export const command: fc.Arbitrary<Command> = fc.oneof(
         'due',
         'retry',
         'missing',
+        'unsupported',
         'opened',
         'closed',
       ),
@@ -221,6 +223,7 @@ const HOST = {
   due: { kind: 'due' },
   retry: { kind: 'retry' },
   missing: { kind: 'missing', searched: [] },
+  unsupported: { kind: 'unsupported', system: 'win32-x64', systems: ['linux-x64'] },
   opened: { kind: 'view.opened', view: VIEW, route: null },
   closed: { kind: 'view.closed', view: VIEW, returns: true },
 } as const

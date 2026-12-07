@@ -1,8 +1,8 @@
 /**
- * What a localixd release is, pure, exactly as the daemon's `install.sh` reads one (that script
- * is the source of truth; a test holds this copy to it): where releases are, the release key
- * whose signature `SHA256SUMS` must carry, the system name of a build, what a version is, a file's
- * hash in the sums, and which of two versions is newer.
+ * What a localixd release is, pure, as the daemon's `install.sh` reads one (that script is the
+ * source of truth; a test holds the key to it): where releases are, the release key whose
+ * signature `SHA256SUMS` must carry, the system name of a build, what a version is, a file's hash
+ * in the sums, which systems the sums list a build for, and which of two versions is newer.
  */
 
 /** The release key's public half: `RELEASE_KEY` in localixd's `install.sh`. */
@@ -16,28 +16,15 @@ export function signersLine(): string {
   return `${NAMESPACE} namespaces="${NAMESPACE}" ${RELEASE_KEY}\n`
 }
 
-const OS: Readonly<Record<string, string>> = { darwin: 'darwin', linux: 'linux' }
-const ARCH: Readonly<Record<string, string>> = { arm64: 'arm64', x64: 'x64' }
-
-export type SystemName =
-  | { readonly ok: true; readonly name: string }
-  | { readonly ok: false; readonly reason: string }
-
 /**
- * This system as a release names it, `<os>-<arch>`. `translated`: the editor runs under Rosetta
- * on Apple silicon (it says x64), where the native build is taken.
+ * This system as a release names its build, `<os>-<arch>` in Node's names (`darwin-arm64`,
+ * `linux-x64`, `win32-arm64`), as npm's platform packages are named too. `translated`: the editor
+ * runs under Rosetta on Apple silicon (it says x64), where the native build is taken. Whether a
+ * release has a build for it is the release's sums to say (`builtSystems`), never a table here.
  */
-export function systemName(platform: string, arch: string, translated: boolean): SystemName {
-  const os = OS[platform]
-  if (os === undefined) {
-    return {
-      ok: false,
-      reason: `${platform} is not supported yet: localixd runs on macOS and Linux`,
-    }
-  }
-  const cpu = os === 'darwin' && translated ? 'arm64' : ARCH[arch]
-  if (cpu === undefined) return { ok: false, reason: `${arch} is not supported: arm64 and x64 are` }
-  return { ok: true, name: `${os}-${cpu}` }
+export function systemName(platform: string, arch: string, translated: boolean): string {
+  const cpu = platform === 'darwin' && translated ? 'arm64' : arch
+  return `${platform}-${cpu}`
 }
 
 /** The first line of `latest`, if it is a version: three numbers, so nothing else enters a path. */
@@ -58,6 +45,23 @@ export function listed(sums: string, name: string): string | null {
 /** The build's file name in a release. */
 export function buildFile(version: string, system: string): string {
   return `localixd-${version}-${system}.gz`
+}
+
+/** A build's system name, `<os>-<arch>`: nothing else is taken from the sums into a message. */
+const SYSTEM = /^[a-z0-9]+-[a-z0-9]+$/
+
+/** The systems the sums of release `version` list a build for, in their order. */
+export function builtSystems(sums: string, version: string): readonly string[] {
+  const prefix = `localixd-${version}-`
+  const systems: string[] = []
+  for (const line of sums.split('\n')) {
+    const fields = line.trim().split(/\s+/)
+    const name = fields.length === 2 ? (fields[1] ?? '') : ''
+    if (!name.startsWith(prefix) || !name.endsWith('.gz')) continue
+    const system = name.slice(prefix.length, -'.gz'.length)
+    if (SYSTEM.test(system)) systems.push(system)
+  }
+  return systems
 }
 
 /** Whether `candidate` is a newer version than `current`; anything not a version is not newer. */

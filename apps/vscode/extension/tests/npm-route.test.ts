@@ -31,8 +31,22 @@ describe('npm and npx', () => {
       [false, false, false, 'missing'],
     ] as const
     for (const [found, downloaded, npx, runner] of table) {
-      expect(chooseRunner({ found, downloaded, npx })).toBe(runner)
+      expect(chooseRunner({ found, downloaded, npx, published: true })).toBe(runner)
     }
+  })
+
+  // npm's platform packages are built from the same release: where the release has no build for
+  // this system, npx would only fetch a package that cannot start, so nothing is run.
+  test('a system the release has no build for is unsupported, npx or not', () => {
+    expect(chooseRunner({ found: false, downloaded: false, npx: true, published: false })).toBe(
+      'unsupported',
+    )
+    expect(chooseRunner({ found: false, downloaded: false, npx: false, published: false })).toBe(
+      'unsupported',
+    )
+    expect(chooseRunner({ found: true, downloaded: false, npx: true, published: false })).toBe(
+      'installed',
+    )
   })
 
   test("reads the login shell's PATH and adds what the editor lacks", () => {

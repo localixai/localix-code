@@ -1,6 +1,6 @@
 /**
  * What a localixd release is, read as the daemon's `install.sh` reads it: the system's build name
- * (Rosetta takes the native build, Windows has none), what counts as a version, a build's hash in
+ * (Rosetta takes the native build; which systems have one, the sums say), what counts as a version, a build's hash in
  * the sums, which version is newer, the signers line, the release key held to the script's own,
  * where a build is placed, and the restart that waits for no turn to run.
  */
@@ -11,6 +11,7 @@ import { describe, expect, test } from 'bun:test'
 
 import { isOurs, placementPlan } from '../src/daemon/install/placement.ts'
 import {
+  builtSystems,
   isNewer,
   listed,
   parseVersion,
@@ -24,13 +25,25 @@ const INSTALL_SH = join(import.meta.dir, '..', '..', '..', '..', '..', 'localixd
 
 describe('a release', () => {
   test('names the system as a build does', () => {
-    expect(systemName('darwin', 'arm64', false)).toEqual({ ok: true, name: 'darwin-arm64' })
-    expect(systemName('darwin', 'x64', false)).toEqual({ ok: true, name: 'darwin-x64' })
-    expect(systemName('darwin', 'x64', true)).toEqual({ ok: true, name: 'darwin-arm64' })
-    expect(systemName('linux', 'x64', false)).toEqual({ ok: true, name: 'linux-x64' })
-    expect(systemName('linux', 'arm64', false)).toEqual({ ok: true, name: 'linux-arm64' })
-    expect(systemName('win32', 'x64', false).ok).toBe(false)
-    expect(systemName('linux', 'ia32', false).ok).toBe(false)
+    expect(systemName('darwin', 'arm64', false)).toBe('darwin-arm64')
+    expect(systemName('darwin', 'x64', false)).toBe('darwin-x64')
+    expect(systemName('darwin', 'x64', true)).toBe('darwin-arm64')
+    expect(systemName('linux', 'x64', false)).toBe('linux-x64')
+    expect(systemName('linux', 'arm64', false)).toBe('linux-arm64')
+    // Whether a system has a build is the release's to say, not this table's.
+    expect(systemName('win32', 'arm64', false)).toBe('win32-arm64')
+    expect(systemName('linux', 'ia32', false)).toBe('linux-ia32')
+  })
+
+  test('lists the systems a release has builds for, from its sums', () => {
+    const sums = [
+      'n  THIRD_PARTY_NOTICES.txt',
+      'a  localixd-0.6.1-darwin-arm64.gz',
+      'b  localixd-0.6.1-linux-x64.gz',
+      'c  localixd-0.6.0-win32-x64.gz',
+      'd  localixd-0.6.1-../x.gz',
+    ].join('\n')
+    expect(builtSystems(sums, '0.6.1')).toEqual(['darwin-arm64', 'linux-x64'])
   })
 
   test('takes only three numbers as a version', () => {

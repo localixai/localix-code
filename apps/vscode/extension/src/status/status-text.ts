@@ -34,6 +34,13 @@ const PHASE_TEXT: Readonly<Record<StatusView['phase'], { text: string; tip: stri
     stopped: { text: '$(debug-disconnect) Localix Code', tip: 'localixd stopped', tone: 'warning' },
   }
 
+/** A settled problem (localixd has no build for this system) is told plainly, not as a warning. */
+const SETTLED = {
+  text: '$(info) Localix Code',
+  tip: 'localixd does not run on this system yet',
+  tone: 'normal',
+} as const
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
@@ -46,7 +53,7 @@ export function statusText(
   plans: readonly PlanUsage[] = status.plans,
   names: Names = String,
 ): StatusText {
-  const phase = PHASE_TEXT[status.phase]
+  const phase = status.settled ? SETTLED : PHASE_TEXT[status.phase]
   const parts = [phase.text]
   const tips = [`**${phase.tip}**`]
   const tones: Tone[] = [phase.tone]

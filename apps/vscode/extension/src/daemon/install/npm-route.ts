@@ -25,8 +25,9 @@ export async function updateThroughNpm(
 ): Promise<NpmResult> {
   const npm = await locateTool('npm', dirname(linkPath))
   if (npm === null) return { ok: false, reason: 'npm was not found' }
-  log.info(`running ${npm} install -g localixd@${version}`)
-  const ran = await runLiteral(npm, ['install', '-g', `localixd@${version}`], {
+  const args = [...npm.args, 'install', '-g', `localixd@${version}`]
+  log.info(`running ${npm.command} ${args.join(' ')}`)
+  const ran = await runLiteral(npm.command, args, {
     env: await childEnv(),
     timeoutMs: NPM_TIMEOUT_MS,
   })
@@ -47,5 +48,8 @@ export async function npxRunner(
   const npx = await locateTool('npx')
   return npx === null
     ? null
-    : { command: npx, args: ['--yes', `localixd@${version ?? NPX_FALLBACK_VERSION}`] }
+    : {
+        command: npx.command,
+        args: [...npx.args, '--yes', `localixd@${version ?? NPX_FALLBACK_VERSION}`],
+      }
 }

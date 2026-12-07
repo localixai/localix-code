@@ -20,7 +20,14 @@ import {
   readWorkspace,
 } from '../src/workspace-info.ts'
 
-const quiet = { running: 0, waiting: 0, background: 0, limit: null, plans: [] } as const
+const quiet = {
+  running: 0,
+  waiting: 0,
+  background: 0,
+  limit: null,
+  plans: [],
+  settled: false,
+} as const
 
 describe('statusText', () => {
   test('waiting questions come first and turn the item to a warning', () => {
@@ -37,12 +44,23 @@ describe('statusText', () => {
         resetsAt: null,
       },
       plans: [],
+      settled: false,
     })
     expect(view.text).toBe(
       '$(comment-discussion) Localix Code $(bell-dot) 1 $(sync~spin) 2 $(dashboard) 42%',
     )
     expect(view.tone).toBe('warning')
     expect(view.summary).toContain('1 question waits for you')
+  })
+
+  // localixd not published for this system is a fact, not a fault: the item stays plain.
+  test('a system localixd does not run on yet is plain, not a warning', () => {
+    expect(statusText({ phase: 'missing', ...quiet, settled: true })).toMatchObject({
+      text: '$(info) Localix Code',
+      summary: '**localixd does not run on this system yet**',
+      tone: 'normal',
+    })
+    expect(statusText({ phase: 'missing', ...quiet }).tone).toBe('warning')
   })
 
   test('a failed daemon is an error; a quiet one is plain', () => {

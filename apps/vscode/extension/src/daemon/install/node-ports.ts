@@ -67,11 +67,7 @@ export async function nodePorts(
   const work = await mkdtemp(join(tmpdir(), 'localixd-install-'))
   const home = homedir()
   const ports: InstallPorts = {
-    system: async () => {
-      const name = systemName(process.platform, process.arch, await translated())
-      if (!name.ok) throw new InstallError(name.reason)
-      return name.name
-    },
+    system: async () => systemName(process.platform, process.arch, await translated()),
     fetch: (url, maxBytes) => download(url, maxBytes, cancel),
     verify: async (sums, signature) => {
       await writeFile(join(work, 'signers'), signersLine())

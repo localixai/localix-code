@@ -2,17 +2,29 @@
  * The install, step by step, pure over its ports so every refusal is tested: the version (given,
  * or `latest`), the signed sums checked against the release key, the build's hash, the unpacked
  * executable run once (it must print its version), and only then the placement. Any failure is an
- * `InstallError` saying why, and nothing is placed.
+ * `InstallError` saying why, and nothing is placed; a release with no build for this system is a
+ * `NoBuild`, which names the systems it has (read from the signed sums).
  */
-import { buildFile, listed, parseVersion, RELEASES } from './release.ts'
+import { buildFile, builtSystems, listed, parseVersion, RELEASES } from './release.ts'
 
 export class InstallError extends Error {}
+
+/** The release has no build for this system: which it is, and the systems the release has. */
+export class NoBuild extends InstallError {
+  constructor(
+    readonly version: string,
+    readonly system: string,
+    readonly systems: readonly string[],
+  ) {
+    super(`localixd ${version} has no build for ${system}: nothing was installed`)
+  }
+}
 
 const MAX_BUILD_BYTES = 200 * 1024 * 1024
 const MAX_TEXT_BYTES = 1024 * 1024
 
 export interface InstallPorts {
-  /** `<os>-<arch>`; throws `InstallError` on a system without builds. */
+  /** `<os>-<arch>`, as a release names a build; the sums say whether it has one. */
   system(): Promise<string>
   fetch(url: string, maxBytes: number): Promise<Uint8Array>
   /** Whether the sums carry the release key's signature. */
@@ -60,8 +72,7 @@ export async function runInstall(
   }
   const file = buildFile(version, system)
   const expected = listed(text(sums), file)
-  if (expected === null)
-    throw new InstallError(`localixd ${version} has no build for ${system}: nothing was installed`)
+  if (expected === null) throw new NoBuild(version, system, builtSystems(text(sums), version))
   ports.progress(`Downloading localixd ${version}`)
   const packed = await ports.fetch(`${base}/${file}`, MAX_BUILD_BYTES)
   if (ports.sha256(packed) !== expected) {

@@ -52,6 +52,7 @@ export function daemonParts(
     setup: (current) => hub.postFromCore(null, { type: 'setup', step: current }),
     retry: () => feed({ kind: 'retry' }),
     missing: (searched) => feed({ kind: 'missing', searched }),
+    unsupported: (system, systems) => feed({ kind: 'unsupported', system, systems }),
     useFallback: (fallback) => daemon.useFallback(fallback),
   })
   const daemon = new DaemonProcess({

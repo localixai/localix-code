@@ -1,12 +1,13 @@
 /**
  * The install over fake ports: the happy path places the build, and every refusal (a version that
  * is not one, a bad signature, no build for this system, a hash that differs, an executable that
- * does not print its version) raises an `InstallError` with nothing placed.
+ * does not print its version) raises an `InstallError` with nothing placed; no build for this
+ * system is a `NoBuild` that names the systems the release has.
  */
 import { describe, expect, test } from 'bun:test'
 
 import type { InstallPorts } from '../src/daemon/install/run-install.ts'
-import { InstallError, runInstall } from '../src/daemon/install/run-install.ts'
+import { InstallError, NoBuild, runInstall } from '../src/daemon/install/run-install.ts'
 
 const BASE = 'https://dl.localix.ai/localixd'
 const BUILD = 'localixd-0.3.0-linux-x64.gz'
@@ -67,6 +68,17 @@ describe('an install', () => {
 
   test('refuses a system without a build', () =>
     refused({ system: () => Promise.resolve('linux-arm64') }))
+
+  test('says which systems the release has builds for when this one has none', async () => {
+    const { ports, placed } = fake({ system: () => Promise.resolve('win32-arm64') })
+    const error: unknown = await runInstall(ports).then(
+      () => null,
+      (thrown: unknown) => thrown,
+    )
+    expect(error).toBeInstanceOf(NoBuild)
+    expect(error).toMatchObject({ system: 'win32-arm64', systems: ['linux-x64'] })
+    expect(placed).toEqual([])
+  })
 
   test('refuses a build whose hash differs', () => refused({ sha256: () => 'tampered' }))
 

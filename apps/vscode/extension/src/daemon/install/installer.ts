@@ -4,6 +4,8 @@
  * With the setting off, a missing daemon shows the Install button and a notification asking once.
  * A failed install is shown with Retry and the terminal install; when nothing is installed and
  * `npx` is there, the daemon runs through npx meanwhile (never in place of an installed one).
+ * A release with no build for this system is neither: the pages say where localixd runs, once,
+ * and nothing is run or retried (the next window's start reads the release again).
  * Updates are `daemon-updates.ts`'s.
  */
 import { homedir } from 'node:os'
@@ -19,7 +21,7 @@ import { chooseRunner } from './install-kind.ts'
 import { npxRunner } from './npm-route.ts'
 import { linkOf } from './placement.ts'
 import type { Installed } from './run-install.ts'
-import { runInstall } from './run-install.ts'
+import { NoBuild, runInstall } from './run-install.ts'
 import { installInTerminal } from './terminal.ts'
 
 export interface InstallerDeps {
@@ -29,6 +31,8 @@ export interface InstallerDeps {
   readonly retry: () => void
   /** Shows the missing screen (the core's `missing`). */
   readonly missing: (searched: readonly string[]) => void
+  /** Shows that the release has no build for `system`, only for `systems` (the core's `unsupported`). */
+  readonly unsupported: (system: string, systems: readonly string[]) => void
   readonly locate: () => Promise<Found>
   /** Each install step for the pages ("Setting up localixd…"); null when done or failed. */
   readonly setup: (step: string | null) => void
@@ -38,13 +42,10 @@ export interface InstallerDeps {
   ) => void
 }
 
-/** Which runner choices start the npx fallback. */
-const RUNS_NPX: Readonly<Record<Runner, boolean>> = {
-  installed: false,
-  download: false,
-  npx: true,
-  missing: false,
-}
+type Fallback = { readonly command: string; readonly args: readonly string[] }
+
+/** A runner after which the failure itself is shown. */
+const SHOWN = (): boolean => false
 
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -53,11 +54,15 @@ export class DaemonInstaller {
   private tried = false
   private asked = false
   private npxShown = false
+  /** The release this run read has no build for this system: said again on every start. */
+  private noBuild: NoBuild | null = null
 
   constructor(private readonly deps: InstallerDeps) {}
 
   /** No daemon was found: install it (once a run, automatically), or show why and ask. */
   onMissing(searched: readonly string[]): void {
+    if (this.noBuild !== null)
+      return this.deps.unsupported(this.noBuild.system, this.noBuild.systems)
     if (this.deps.autoInstall() && !this.tried) {
       this.tried = true
       void this.install('Installing localixd…', searched)
@@ -88,10 +93,11 @@ export class DaemonInstaller {
     try {
       const installed = await this.download(null, vscode.ProgressLocation.Notification, title)
       this.deps.log.info(`localixd ${installed.version} installed: ${installed.path}`)
+      this.noBuild = null
       this.deps.useFallback(null)
       this.deps.retry()
     } catch (error) {
-      await this.failed(describe(error), searched)
+      await this.failed(error, searched)
     }
   }
 
@@ -147,17 +153,30 @@ export class DaemonInstaller {
     this.installNow()
   }
 
-  /** Nothing is installed and the download failed: run through npx if it is there. */
-  private async tryNpx(): Promise<boolean> {
+  /**
+   * Nothing is installed and the download failed: npx if it is there and the release has a build
+   * for this system (`published`), the runner chosen and the npx command line.
+   */
+  private async fallBack(
+    published: boolean,
+  ): Promise<{ readonly runner: Runner; readonly npx: Fallback | null }> {
     const found = await this.deps.locate()
-    const latest = await latestRelease().catch(() => null)
-    const runner = found.found ? null : await npxRunner(latest)
-    const choice = chooseRunner({ found: found.found, downloaded: false, npx: runner !== null })
-    if (runner === null || !RUNS_NPX[choice]) return false
+    const latest = published ? await latestRelease().catch(() => null) : null
+    const npx = found.found || !published ? null : await npxRunner(latest)
+    const runner = chooseRunner({
+      found: found.found,
+      downloaded: false,
+      npx: npx !== null,
+      published,
+    })
+    return { runner, npx }
+  }
+
+  private runNpx(runner: Fallback): void {
     this.deps.log.info(`running localixd through ${runner.command} ${runner.args.join(' ')}`)
     this.deps.useFallback(runner)
     this.deps.retry()
-    if (this.npxShown) return true
+    if (this.npxShown) return
     this.npxShown = true
     void Promise.resolve(
       vscode.window.showInformationMessage(
@@ -167,12 +186,44 @@ export class DaemonInstaller {
     ).then((pick) => {
       if (pick === 'Install') this.installNow()
     })
-    return true
   }
 
-  private async failed(reason: string, searched: readonly string[]): Promise<void> {
-    this.deps.log.error(`installing localixd: ${reason}`)
-    if (await this.tryNpx().catch(() => false)) return
+  /** The release has no build here: the pages say so, and nothing runs or retries. */
+  private notPublished(noBuild: NoBuild): void {
+    this.noBuild = noBuild
+    this.deps.useFallback(null)
+    this.deps.unsupported(noBuild.system, noBuild.systems)
+  }
+
+  /** What a failed install leads to, by the runner chosen after it; false: the failure is shown. */
+  private afterFailure(
+    noBuild: NoBuild | null,
+    npx: Fallback | null,
+  ): Readonly<Record<Runner, () => boolean>> {
+    return {
+      installed: SHOWN,
+      download: SHOWN,
+      missing: SHOWN,
+      npx: () => {
+        if (npx === null) return false
+        this.runNpx(npx)
+        return true
+      },
+      unsupported: () => {
+        if (noBuild === null) return false
+        this.notPublished(noBuild)
+        return true
+      },
+    }
+  }
+
+  private async failed(error: unknown, searched: readonly string[]): Promise<void> {
+    const reason = describe(error)
+    const noBuild = error instanceof NoBuild ? error : null
+    if (noBuild === null) this.deps.log.error(`installing localixd: ${reason}`)
+    else this.deps.log.info(`installing localixd: ${reason}`)
+    const next = await this.fallBack(noBuild === null).catch(() => null)
+    if (next !== null && this.afterFailure(noBuild, next.npx)[next.runner]()) return
     this.deps.missing(searched)
     const message = `localixd could not be installed: ${reason}`
     void Promise.resolve(

@@ -27,10 +27,22 @@ export const ACTIONS = [
 /** What the person can do about a problem. */
 export type Action = (typeof ACTIONS)[number]
 
+/** A page to read about a problem, opened in the browser. */
+export interface ProblemLink {
+  readonly label: string
+  readonly url: string
+}
+
 export interface Problem {
   readonly title: string
   readonly detail: string
   readonly actions: readonly Action[]
+  readonly link?: ProblemLink
+  /**
+   * A fact about this machine rather than a failure (localixd is not published for its system):
+   * told as a status, not an alert, with no install command and no Retry, since neither changes it.
+   */
+  readonly settled?: boolean
 }
 
 export const HARNESS_SOURCES = ['installed', 'config', 'detected'] as const

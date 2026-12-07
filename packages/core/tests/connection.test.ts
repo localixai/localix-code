@@ -1,7 +1,7 @@
 /**
  * The connection, scripted from the protocol page: the greeting (the host's `connect`, checked as
  * the SDK checks it) and what follows it, a daemon of another protocol or of plain ACP, a refusal,
- * a missing daemon, restarts with their backoff, a retry, and every open
+ * a missing daemon, a system it has no build for, restarts with their backoff, a retry, and every open
  * session resumed after its last cursor on a new process.
  */
 import { LOCALIX_PROTOCOL, PeerError, RpcError } from '@localix-ai/localixd-sdk'
@@ -139,6 +139,40 @@ describe('a greeting that does not go through', () => {
       'install-terminal',
       'retry',
     ])
+  })
+
+  // A system localixd has no build for yet is a state of its own, not a failure: one calm page
+  // that says where it runs and where to read more, with no retry, no restart and no timer.
+  test('a system without a build says where localixd runs, calmly and once', () => {
+    const driver = new Driver()
+    const effects = driver.event({
+      kind: 'unsupported',
+      system: 'win32-arm64',
+      systems: ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64'],
+    })
+    const connection = driver.view.connection
+    expect(connection.phase).toBe('missing')
+    expect(connection.problem).toEqual({
+      title: 'localixd does not run on Windows yet',
+      detail:
+        'The chat runs your coding agent through localixd, the Localix daemon. It is published for macOS (arm64, x64) and Linux (arm64, x64), not yet for Windows (arm64).',
+      actions: [],
+      link: { label: 'About localixd', url: 'https://localixd.localix.ai/' },
+      settled: true,
+    })
+    expect(effects).toContainEqual({ kind: 'timer', at: null })
+    expect(effects.map((effect) => effect.kind)).not.toContain('spawn')
+    const status = effects.find((effect) => effect.kind === 'status')
+    expect(status).toMatchObject({ status: { phase: 'missing', settled: true } })
+  })
+
+  test('a system name it does not know is shown as the release names it', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'unsupported', system: 'freebsd-x64', systems: ['linux-x64'] })
+    expect(driver.view.connection.problem).toMatchObject({
+      title: 'localixd does not run on freebsd yet',
+      detail: expect.stringContaining('published for Linux (x64), not yet for freebsd (x64)'),
+    })
   })
 
   // The chat is embedded under other products' names, and the folders searched

@@ -1,10 +1,12 @@
 /**
  * What the chat shows when the daemon is not there to talk to: `missing` (no `localixd` on this
  * machine: the one command that installs it, to copy, and Retry), and `failed` or `stopped` (the
- * daemon's own words and the actions the problem offers). Calm, centred, one primary action.
+ * daemon's own words and the actions the problem offers). A settled problem (localixd is not
+ * published for this system yet) is a fact, not a failure: a status with its link to read more
+ * and nothing to press, since nothing here would change it. Calm, centred, one primary action.
  * While the host sets the daemon up, its progress instead (`setup-progress.tsx`).
  */
-import type { Action, ConnectionView, Intent, Problem } from '@localix-code/contracts'
+import type { Action, ConnectionView, Intent, Problem, ProblemLink } from '@localix-code/contracts'
 import { useState } from 'react'
 
 import { useDaemonActions } from '../abilities.tsx'
@@ -99,6 +101,18 @@ function Actions({
   )
 }
 
+/** A problem's page to read, drawn as a quiet button that opens it in the browser. */
+function ReadMore({ link }: { readonly link: ProblemLink }) {
+  return (
+    <div className="lx-connection-actions">
+      <a className="lx-button lx-button-quiet" href={link.url} target="_blank" rel="noreferrer">
+        <Icon name="open" />
+        <span className="lx-button-label">{link.label}</span>
+      </a>
+    </div>
+  )
+}
+
 const MISSING: Problem = {
   title: 'Install the Localix daemon',
   detail:
@@ -114,19 +128,26 @@ export function ConnectionScreen({
   readonly post: (intent: Intent) => void
 }) {
   const step = useSetupStep()
-  const missing = connection.phase === 'missing'
   if (step !== null) return <SetupProgress step={step} />
+  const missing = connection.phase === 'missing'
   const problem = connection.problem ?? MISSING
-  const actions = problem.actions.length > 0 ? problem.actions : (['retry'] as const)
+  const settled = problem.settled === true
+  const actions = problem.actions.length > 0 || settled ? problem.actions : (['retry'] as const)
+  const mark: IconName = settled ? 'info' : missing ? 'terminal' : 'warn'
   return (
-    <section className="lx-connection" aria-labelledby="lx-connection-title" role="alert">
-      <Icon name={missing ? 'terminal' : 'warn'} size={20} className="lx-connection-mark" />
+    <section
+      className="lx-connection"
+      aria-labelledby="lx-connection-title"
+      role={settled ? 'status' : 'alert'}
+    >
+      <Icon name={mark} size={20} className="lx-connection-mark" />
       <h1 id="lx-connection-title" className="lx-connection-title">
-        {missing && !connection.problem ? MISSING.title : problem.title}
+        {problem.title}
       </h1>
       <p className="lx-connection-detail">{problem.detail}</p>
-      {missing ? <CopyCommand command={INSTALL_COMMAND} post={post} /> : null}
-      <Actions actions={actions} post={post} />
+      {missing && !settled ? <CopyCommand command={INSTALL_COMMAND} post={post} /> : null}
+      {actions.length > 0 ? <Actions actions={actions} post={post} /> : null}
+      {problem.link ? <ReadMore link={problem.link} /> : null}
     </section>
   )
 }

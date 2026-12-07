@@ -21,6 +21,7 @@ function statusOf(state: CoreState): StatusView {
     [...turns.values()].reduce((sum, turn) => sum + table[turn], 0)
   return {
     phase: state.view.connection.phase,
+    settled: state.view.connection.problem?.settled === true,
     running: count(RUNNING),
     waiting: count(WAITING),
     background: Object.values(state.live).reduce((sum, live) => sum + live.background.length, 0),

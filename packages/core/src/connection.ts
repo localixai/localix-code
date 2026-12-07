@@ -18,6 +18,7 @@ import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
 import { askEverySignIn } from './sign-in.ts'
 import { askFavourites } from './favourites.ts'
+import { osName, systemsWords, systemWords } from './systems.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, emit, forgetCalls, log, setConn } from './tx.ts'
@@ -165,6 +166,34 @@ export function onMissing(tx: Tx, event: Extract<HostEvent, { kind: 'missing' }>
       detail:
         'The chat runs your coding agent through localixd, the Localix daemon. Install it to start.',
       actions: ['install', 'install-terminal', 'retry'],
+    },
+  })
+}
+
+/** Where to read about localixd and the systems it runs on. */
+const DAEMON_DOCS = { label: 'About localixd', url: 'https://localixd.localix.ai/' } as const
+
+/**
+ * The release has no build of localixd for this system: one calm page that says where it runs,
+ * with nothing to retry and no restart, since nothing here would change the answer.
+ */
+export function onUnsupported(tx: Tx, event: Extract<HostEvent, { kind: 'unsupported' }>): void {
+  setConn(tx, { restarting: false, alive: false, replacing: false })
+  effect(tx, { kind: 'timer', at: null })
+  log(tx, 'info', `localixd has no build for ${event.system}: ${event.systems.join(', ')}`)
+  const here = systemWords(event.system)
+  const where =
+    event.systems.length > 0
+      ? `It is published for ${systemsWords(event.systems)}, not yet for ${here}.`
+      : `It is not published for ${here} yet.`
+  setConnection(tx, {
+    phase: 'missing',
+    problem: {
+      title: `localixd does not run on ${osName(event.system)} yet`,
+      detail: `The chat runs your coding agent through localixd, the Localix daemon. ${where}`,
+      actions: [],
+      link: DAEMON_DOCS,
+      settled: true,
     },
   })
 }

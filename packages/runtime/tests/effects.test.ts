@@ -33,7 +33,15 @@ const SAMPLES: { readonly [K in EffectKind]: Extract<Effect, { readonly kind: K 
   notify: { kind: 'notify', level: 'warning', text: 'A question waits', session: sessionId('s1') },
   status: {
     kind: 'status',
-    status: { phase: 'ready', running: 1, waiting: 0, background: 0, limit: null, plans: [] },
+    status: {
+      phase: 'ready',
+      settled: false,
+      running: 1,
+      waiting: 0,
+      background: 0,
+      limit: null,
+      plans: [],
+    },
   },
   persist: { kind: 'persist', persisted: { routes: {}, open: [] } },
   log: { kind: 'log', level: 'info', text: 'hello' },

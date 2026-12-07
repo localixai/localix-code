@@ -49,8 +49,12 @@ Every window shares one daemon (localixd 0.1.1 and later): the first start runs 
 background and every window joins it, so agents start once for all windows and a chat keeps
 running when its window closes. An update takes over once no chat is running.
 
+On a system the release has no build for (Windows, for now), the panel says where localixd
+runs and links to its page instead of installing or retrying.
+
 A daemon installed with `npm install -g localixd` is updated through npm; `npx localixd` runs
-it without installing when the download is not possible. To find `node`, `npm` and `npx` from
+it without installing when the download is not possible (on Windows through the `node` beside
+`npx.cmd`, running npm's own script, since Node starts a `.cmd` only through a shell). To find `node`, `npm` and `npx` from
 an editor opened from the Dock, the extension reads your login shell's `PATH` once a run (the one
 command it runs through a shell, `$SHELL -lc 'printf %s "$PATH"'`).
 

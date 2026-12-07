@@ -46,6 +46,7 @@ export const EVENT_KINDS = [
   'notified',
   'exited',
   'missing',
+  'unsupported',
   'due',
   'retry',
   'intent',
@@ -91,6 +92,15 @@ export type HostEvent =
     }
   /** No `localixd` could be found to start. */
   | { readonly kind: 'missing'; readonly searched: readonly string[] }
+  /**
+   * localixd's release has no build for this `system` (`<os>-<arch>`, as a release names one),
+   * only for `systems`: nothing is started.
+   */
+  | {
+      readonly kind: 'unsupported'
+      readonly system: string
+      readonly systems: readonly string[]
+    }
   /** The moment the last `timer` effect named has come. */
   | { readonly kind: 'due' }
   /** The person asked to try the daemon again. */
@@ -150,6 +160,8 @@ export type LogLevel = (typeof LOG_LEVELS)[number]
 /** What the status bar shows. */
 export interface StatusView {
   readonly phase: Phase
+  /** The connection's problem is a settled fact, not a fault (localixd has no build here). */
+  readonly settled: boolean
   readonly running: number
   /** Sessions with a question open to the person. */
   readonly waiting: number

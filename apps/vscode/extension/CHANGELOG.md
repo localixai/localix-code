@@ -5,6 +5,14 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- On a system localixd has no build for yet (Windows today), the panel says so once and calmly:
+  where localixd runs, read from the release itself, and a link to read about it; nothing is
+  retried and npx is not tried, where it used to start localixd again every few seconds. The
+  day a release has a build for the system, it installs as anywhere else.
+- npm and npx run on Windows: their `.cmd` shims, which Node starts only through a shell, are
+  replaced by the `node` beside them running npm's own script, with literal arguments; a tool
+  is looked for only under the names `PATHEXT` allows, so the extensionless `npx` script is no
+  longer taken for a program (`spawn ... npx ENOENT`).
 - First public release (0.6.0): the extension is published to the Visual Studio Marketplace and,
   once its namespace is claimed, to Open VSX (Cursor, Windsurf, VSCodium), by the `vscode-release`
   workflow with Trusted Publishing and no stored token; the GitHub release follows. **If you
