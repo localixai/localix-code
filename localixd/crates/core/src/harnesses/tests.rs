@@ -12,7 +12,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
 use serde_json::{Value, json};
 
-use super::{CRASH_COOLDOWN_MS, Checked, HarnessEntry, IDLE_MS, Launch, Pool};
+use super::{CRASH_COOLDOWN_MS, Checked, HarnessEntry, IDLE_MS, Launch, Pool, command_name};
 use crate::effect::Effect;
 use crate::{HarnessConn, World, machine};
 
@@ -282,4 +282,14 @@ fn an_idle_harness_is_stopped_once_its_moment_comes_and_starts_again_when_asked(
     );
     world.harness_ended(conn);
     assert_eq!(started(&world.out).len(), 1, "and starts once it has ended");
+}
+
+#[test]
+fn a_command_is_told_by_its_name_never_the_folders_of_its_path() {
+    assert_eq!(command_name("/home/me/.local/bin/agent"), "agent");
+    assert_eq!(
+        command_name(r"C:\Users\me\AppData\Roaming\npm\agent.cmd"),
+        "agent.cmd"
+    );
+    assert_eq!(command_name("agent"), "agent");
 }

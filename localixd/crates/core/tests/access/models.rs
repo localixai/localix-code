@@ -51,6 +51,7 @@ pub(crate) fn grant() -> impl Strategy<Value = DeviceGrant> {
         decisions,
         folders: folders.map(|list| list.into_iter().map(str::to_owned).collect()),
         harnesses: harnesses.map(|list| list.into_iter().map(id).collect()),
+        paths: localixd_contracts::access::PathFlavor::Posix,
     })
 }
 

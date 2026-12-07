@@ -115,7 +115,7 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
             "[devices.local]\nprofile = \"owner\"\nask = [\"sessions.start\"]\n".to_owned()
         }
         "access_folder_outside_refused" => {
-            format!("[devices.local]\nprofile = \"chat\"\nfolders = [\"{work}\"]\n")
+            format!("[devices.local]\nprofile = \"chat\"\nfolders = ['{work}']\n")
         }
         "access_link_outside_refused" => {
             // A link out of the granted folder, to the root of the disk.
@@ -124,7 +124,7 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
             #[cfg(windows)]
             let linked = std::os::windows::fs::symlink_dir("C:\\", home.work().join("out"));
             linked.map_err(|error| Failure(format!("the link: {error}")))?;
-            format!("[devices.local]\nprofile = \"chat\"\nfolders = [\"{work}\"]\n")
+            format!("[devices.local]\nprofile = \"chat\"\nfolders = ['{work}']\n")
         }
         _ => return Ok(()),
     };

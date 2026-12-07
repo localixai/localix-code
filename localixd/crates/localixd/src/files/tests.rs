@@ -35,7 +35,7 @@ pub(super) struct Folder {
 impl Folder {
     pub(super) fn new() -> Self {
         let dir = TempDir::new().unwrap();
-        let path = std::fs::canonicalize(dir.path()).unwrap();
+        let path = <localixd_os::Native as localixd_os::Places>::real(dir.path()).unwrap();
         Self { _dir: dir, path }
     }
 

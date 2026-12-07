@@ -134,6 +134,12 @@ pub trait PrivateFiles {
     /// Unix; on Windows, itself with each extension of a program it lacks.
     fn program_files(command: &str) -> Vec<String>;
 
+    /// The extensions a file runs by as a program, lower-case and without the dot, in the order
+    /// a bare name is tried: none on Unix, where its mode says; on Windows those of `PATHEXT` the
+    /// system starts (`exe`, `com`, and `cmd`, `bat` through its command interpreter), in its
+    /// order, else those four.
+    fn program_extensions() -> Vec<String>;
+
     /// The file at `path` may be run as a program from now on (and read by others, as an
     /// installed program is), where the system marks programs; where it knows them by their
     /// name (Windows), nothing changes.

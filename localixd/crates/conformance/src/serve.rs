@@ -167,11 +167,7 @@ pub fn eventually(within: Duration, mut holds: impl FnMut() -> bool) -> bool {
 /// The daemon at `binary`, in `home`, with the conformance suite's environment.
 fn command(binary: &Path, home: &Home) -> Command {
     let mut command = Command::new(binary);
-    let mut path = home.bin().as_os_str().to_owned();
-    if let Some(rest) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(rest);
-    }
+    let path = crate::daemon::path_with(home.bin());
     command
         .env("LOCALIXD_HOME", home.path())
         .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")

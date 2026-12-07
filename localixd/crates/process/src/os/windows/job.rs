@@ -7,9 +7,11 @@
 //! the job; a Ctrl-Break that cannot be sent (this process has no console) ends it at once. A
 //! child its job ended reads as killed.
 
+use std::collections::BTreeMap;
 use std::os::windows::io::AsHandle as _;
 use std::process::ExitStatus;
 
+use localixd_os::windows::command;
 use localixd_os::windows::job::{self, DETACHED_FLAGS, KILLED, LEAD_FLAGS};
 use localixd_os::windows::process::Process;
 use tokio::process::Child;
@@ -35,6 +37,36 @@ pub(crate) struct Job {
 
 impl ProcessTree for Job {
     fn prepare() {}
+
+    fn command(
+        file: &std::ffi::OsStr,
+        args: &[std::ffi::OsString],
+        env: &[(std::ffi::OsString, std::ffi::OsString)],
+    ) -> tokio::process::Command {
+        // Names that are not Unicode are started by std as they are, found as std finds one.
+        let words: Option<Vec<String>> = std::iter::once(file)
+            .chain(args.iter().map(std::ffi::OsString::as_os_str))
+            .map(|word| word.to_str().map(str::to_owned))
+            .collect();
+        let env: Option<BTreeMap<String, String>> = env
+            .iter()
+            .map(|(name, value)| Some((name.to_str()?.to_owned(), value.to_str()?.to_owned())))
+            .collect();
+        let launch = words
+            .zip(env)
+            .and_then(|(words, env)| command::resolve(&words, &env));
+        let Some(launch) = launch else {
+            let mut command = tokio::process::Command::new(file);
+            command.args(args);
+            return command;
+        };
+        let mut command = tokio::process::Command::new(&launch.program);
+        command.args(&launch.args);
+        if let Some(raw) = &launch.raw {
+            command.raw_arg(raw);
+        }
+        command
+    }
 
     fn lead(command: &mut tokio::process::Command) {
         command.creation_flags(LEAD_FLAGS);

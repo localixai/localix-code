@@ -65,5 +65,5 @@ pub(super) async fn npm_build(
             entry.id, release.unbundled, entry.id
         )));
     }
-    node_plan(entry, package, &release, root).map_err(refused)
+    node_plan(entry, package, &release, crate::access::paths(), root).map_err(refused)
 }

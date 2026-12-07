@@ -37,3 +37,21 @@ fn the_base_environment_passes_the_path_and_the_home() {
         assert!(base.contains(name), "{name}");
     }
 }
+
+#[test]
+fn a_real_path_is_absolute_plain_and_its_own_real_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let inner = dir.path().join("Inner");
+    std::fs::create_dir(&inner).unwrap();
+    let real = Native::real(&inner.join("..").join("Inner")).unwrap();
+    assert!(real.is_absolute(), "{}", real.display());
+    // The verbatim form is the system's own; a client is told the path a person writes.
+    assert!(
+        !real.to_string_lossy().starts_with(r"\\?\"),
+        "{}",
+        real.display()
+    );
+    assert!(real.ends_with("Inner"));
+    assert_eq!(Native::real(&real).unwrap(), real);
+    assert!(Native::real(&dir.path().join("missing")).is_err());
+}

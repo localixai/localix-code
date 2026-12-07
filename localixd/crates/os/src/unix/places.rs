@@ -3,10 +3,11 @@
 //! environment the variables a Unix program reads to run as the person.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Unix;
-use crate::places::Places;
+use crate::places::{PathStyle, Places};
 
 /// The variables every program the daemon starts for the person sees (S3). `BROWSER` is the
 /// browser the person chose, which a program that signs in through one opens where no desktop
@@ -61,5 +62,13 @@ impl Places for Unix {
 
     fn base_environment() -> &'static [&'static str] {
         &BASE
+    }
+
+    fn path_style() -> PathStyle {
+        PathStyle::Posix
+    }
+
+    fn real(path: &Path) -> io::Result<PathBuf> {
+        std::fs::canonicalize(path)
     }
 }

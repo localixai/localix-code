@@ -65,7 +65,7 @@ fn a_link_out_of_the_root_is_refused_for_a_file_and_for_a_new_file_under_it() {
 fn leads_out(root: &Path, path: &Path) -> bool {
     path.ancestors()
         .filter(|prefix| prefix.starts_with(root))
-        .filter_map(|prefix| std::fs::canonicalize(prefix).ok())
+        .filter_map(|prefix| <localixd_os::Native as localixd_os::Places>::real(prefix).ok())
         .any(|real| !inside(&real, root))
 }
 

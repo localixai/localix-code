@@ -119,6 +119,7 @@ impl Rig {
             decisions: Decisions::all(Decision::Deny),
             folders: None,
             harnesses: None,
+            paths: localixd_contracts::access::PathFlavor::Posix,
         };
         for (conn, grant) in [
             (1, DeviceGrant::owner()),

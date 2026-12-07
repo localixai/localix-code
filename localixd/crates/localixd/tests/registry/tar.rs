@@ -1,10 +1,9 @@
 //! Archives for the install tests, written byte by byte (the Bun daemon's `test-tar.ts`): a ustar
-//! tar of any members, names that climb out and links of every kind included, gzipped by the
-//! system's `gzip`; and the SHA-256 a registry would pin for it.
+//! tar of any members, names that climb out and links of every kind included, gzipped here with
+//! stored deflate blocks (every system's `tar` reads them; Windows has no `gzip`); and the
+//! SHA-256 a registry would pin for it.
 
 use std::fmt::Write as _;
-use std::io::Write as _;
-use std::process::{Command, Stdio};
 
 use sha2::{Digest as _, Sha256};
 
@@ -61,14 +60,39 @@ pub(crate) fn tar_gz(members: &[Member]) -> Vec<u8> {
         }
     }
     tar.resize(tar.len() + 1024, 0);
-    let mut gzip = Command::new("gzip")
-        .args(["-n", "-c"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    gzip.stdin.take().unwrap().write_all(&tar).unwrap();
-    gzip.wait_with_output().unwrap().stdout
+    gzip(&tar)
+}
+
+/// `bytes` as a gzip file (RFC 1952) of stored deflate blocks (RFC 1951, 3.2.4): no mtime, no
+/// name, so the same bytes give the same file.
+fn gzip(bytes: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
+    let mut blocks = bytes.chunks(0xffff).peekable();
+    if blocks.peek().is_none() {
+        out.extend_from_slice(&[1, 0, 0, 0xff, 0xff]);
+    }
+    while let Some(block) = blocks.next() {
+        let len = u16::try_from(block.len()).unwrap();
+        out.push(u8::from(blocks.peek().is_none()));
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(!len).to_le_bytes());
+        out.extend_from_slice(block);
+    }
+    out.extend_from_slice(&crc32(bytes).to_le_bytes());
+    out.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_le_bytes());
+    out
+}
+
+/// The CRC-32 gzip ends with (the reflected polynomial `0xEDB88320`), bit by bit.
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in bytes {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+        }
+    }
+    !crc
 }
 
 /// The SHA-256 of `bytes` in hexadecimal.

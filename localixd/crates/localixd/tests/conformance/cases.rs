@@ -181,7 +181,7 @@ fn initialized(daemon: &mut Daemon) -> Outcome {
 /// The work folder as the system names it (the daemon keeps a session's folder so).
 fn work(daemon: &Daemon) -> String {
     let work = daemon.home().work();
-    std::fs::canonicalize(work)
+    <localixd_os::Native as localixd_os::Places>::real(work)
         .unwrap_or_else(|_| work.to_path_buf())
         .display()
         .to_string()
@@ -239,11 +239,16 @@ pub(crate) fn session_list_from_memory(daemon: &mut Daemon) -> Outcome {
 pub(crate) fn session_list_cwd_filter(daemon: &mut Daemon) -> Outcome {
     initialized(daemon)?;
     let work = work(daemon);
-    let (project, inside, sibling) = (
-        format!("{work}/app"),
-        format!("{work}/app/web"),
-        format!("{work}/app-old"),
-    );
+    // Joined as the system joins a folder, as the daemon answers it.
+    let under = |rest: &[&str]| {
+        let path = rest
+            .iter()
+            .fold(std::path::PathBuf::from(&work), |path, name| {
+                path.join(name)
+            });
+        path.display().to_string()
+    };
+    let (project, inside, sibling) = (under(&["app"]), under(&["app", "web"]), under(&["app-old"]));
     for folder in [&project, &inside, &sibling] {
         std::fs::create_dir_all(folder).map_err(|error| Failure(error.to_string()))?;
         let made = daemon.request("session/new", &json!({ "cwd": folder, "mcpServers": [] }))?;

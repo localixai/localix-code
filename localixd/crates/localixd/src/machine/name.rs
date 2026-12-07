@@ -8,38 +8,6 @@ use unicode_segmentation::UnicodeSegmentation;
 /// The longest machine name the daemon gives a service; a longer one is cut.
 pub const MACHINE_NAME_MAX: usize = 60;
 
-/// Where a system keeps the name its person gave it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Own {
-    /// What a command prints (macOS: `scutil --get ComputerName`).
-    Run(&'static [&'static str]),
-    /// A file's `PRETTY_HOSTNAME` (Linux: `/etc/machine-info`, as `hostnamectl --pretty`).
-    Read(&'static str),
-    /// A variable of the environment (Windows: `COMPUTERNAME`).
-    Env(&'static str),
-}
-
-/// Where `platform` (as Node names it) keeps its own name; `None` where it keeps none.
-#[must_use]
-pub fn own_source(platform: &str) -> Option<Own> {
-    match platform {
-        "darwin" => Some(Own::Run(&["scutil", "--get", "ComputerName"])),
-        "linux" => Some(Own::Read("/etc/machine-info")),
-        "win32" => Some(Own::Env("COMPUTERNAME")),
-        _ => None,
-    }
-}
-
-/// The name in what `source` answered: a command's output and a variable as they are, a file's
-/// `PRETTY_HOSTNAME`.
-#[must_use]
-pub fn own_name(source: Own, answered: &str) -> Option<&str> {
-    match source {
-        Own::Run(_) | Own::Env(_) => Some(answered),
-        Own::Read(_) => super::system::pretty_hostname(answered),
-    }
-}
-
 /// What a system is called plainly, for a machine that gives no name of its own.
 fn plain(platform: &str) -> &'static str {
     match platform {
@@ -86,7 +54,7 @@ pub fn tidy_name(text: &str) -> Option<MachineName> {
 
 /// Whether `c` is white space as JavaScript's `\s` reads it: Unicode's `White_Space` but U+0085,
 /// and U+FEFF.
-pub(super) fn is_space(c: char) -> bool {
+fn is_space(c: char) -> bool {
     (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
@@ -97,41 +65,20 @@ mod tests {
 
     use super::*;
 
-    /// The ladder on a machine whose own source answered `own` (as [`own_name`] reads it).
+    /// The ladder on a machine whose system said its own name was `own`.
     fn named(platform: &str, own: Option<&str>, hostname: &str) -> String {
-        let own = own.and_then(|text| own_name(own_source(platform)?, text));
         machine_name(platform, own, hostname).map_or_default(String::from)
     }
 
     const HOST: &str = "Mac.fritz.box";
 
     #[test]
-    fn macos_the_computer_name_asked_of_scutil() {
+    fn the_name_the_system_gave_is_tidied() {
         assert_eq!(
             named("darwin", Some("Ana’s MacBook Pro\n"), HOST),
             "Ana’s MacBook Pro"
         );
-        assert_eq!(
-            own_source("darwin"),
-            Some(Own::Run(&["scutil", "--get", "ComputerName"]))
-        );
-    }
-
-    #[test]
-    fn linux_the_pretty_hostname_quoted_or_not() {
-        assert_eq!(own_source("linux"), Some(Own::Read("/etc/machine-info")));
-        let file = |text| named("linux", Some(text), HOST);
-        assert_eq!(
-            file("PRETTY_HOSTNAME=\"Build box\"\nCHASSIS=server\n"),
-            "Build box"
-        );
-        assert_eq!(file("PRETTY_HOSTNAME='Lab  one'"), "Lab one");
-        assert_eq!(file("PRETTY_HOSTNAME=plain"), "plain");
-    }
-
-    #[test]
-    fn windows_the_computer_name() {
-        assert_eq!(own_source("win32"), Some(Own::Env("COMPUTERNAME")));
+        assert_eq!(named("linux", Some("Lab  one"), HOST), "Lab one");
         assert_eq!(named("win32", Some("DESKTOP-42"), HOST), "DESKTOP-42");
     }
 
@@ -139,11 +86,7 @@ mod tests {
     fn the_ladder_a_failed_or_empty_source_gives_the_first_label_then_the_plain_name() {
         assert_eq!(named("darwin", None, HOST), "Mac");
         assert_eq!(
-            named(
-                "linux",
-                Some("CHASSIS=server\n"),
-                "build-01.corp.example.com"
-            ),
+            named("linux", None, "build-01.corp.example.com"),
             "build-01"
         );
         assert_eq!(named("darwin", Some("  \n"), "studio.local"), "studio");

@@ -52,6 +52,7 @@ pub(crate) fn device(
                 .map(|id| HarnessId::try_from((*id).to_owned()).unwrap())
                 .collect()
         }),
+        paths: localixd_contracts::access::PathFlavor::Posix,
     }
 }
 

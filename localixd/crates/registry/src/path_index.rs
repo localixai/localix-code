@@ -8,7 +8,8 @@ use crate::path::{is_absolute, normalize};
 /// One name on PATH: where it was found, and whether it is a link or a plain file there.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PathCommand {
-    /// Its name.
+    /// Its name, as a shell runs it: the file's, less a program's extension where a program is
+    /// one by its extension (`agent` for `agent.cmd`).
     pub(crate) name: String,
     /// The PATH folder it is in, as PATH writes it (trailing slashes dropped).
     pub(crate) dir: String,
@@ -29,19 +30,38 @@ pub(crate) fn path_folders(path: Option<&str>, separator: char) -> Vec<String> {
             continue;
         }
         let trimmed = dir.trim_end_matches('/');
-        let folder = if trimmed.is_empty() { "/" } else { trimmed };
-        if !folders.iter().any(|known| known == folder) {
-            folders.push(folder.to_owned());
+        // A root keeps its slash: `/`, a drive's `C:/`.
+        let folder = if trimmed.is_empty() || trimmed.ends_with(':') {
+            format!("{trimmed}/")
+        } else {
+            trimmed.to_owned()
+        };
+        if !folders.contains(&folder) {
+            folders.push(folder);
         }
     }
     folders
 }
 
-/// Every name on PATH, first folder first. Dot files are not commands. Every folder is asked at
-/// once: one not answered yet holds back the index, never the reads of the others.
+/// `file` as a command's name: itself where `programs` is empty; else its stem when its extension
+/// is one of them (in any case), and none when it has another or none, as Windows runs a file.
+pub(crate) fn command_name<'f>(file: &'f str, programs: &[String]) -> Option<&'f str> {
+    if programs.is_empty() {
+        return Some(file);
+    }
+    let (stem, extension) = file.rsplit_once('.')?;
+    let runs = programs
+        .iter()
+        .any(|program| program.eq_ignore_ascii_case(extension));
+    (runs && !stem.is_empty()).then_some(stem)
+}
+
+/// Every name on PATH, first folder first. Dot files are not commands, nor a file of no
+/// program's extension where `programs` names them. Every folder is asked at once: one not
+/// answered yet holds back the index, never the reads of the others.
 pub(crate) fn path_commands(
     path: Option<&str>,
-    separator: char,
+    (separator, programs): (char, &[String]),
     look: &mut Look<'_>,
 ) -> Result<Vec<PathCommand>, Pending> {
     let mut commands = Vec::new();
@@ -55,9 +75,12 @@ pub(crate) fn path_commands(
             if entry.name.starts_with('.') || !(entry.link || entry.file) {
                 continue;
             }
+            let Some(name) = command_name(&entry.name, programs) else {
+                continue;
+            };
             commands.push(PathCommand {
                 path: normalize(&format!("{dir}/{}", entry.name)),
-                name: entry.name.clone(),
+                name: name.to_owned(),
                 dir: dir.clone(),
                 link: entry.link,
                 file: entry.file,

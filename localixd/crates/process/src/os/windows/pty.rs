@@ -75,7 +75,7 @@ async fn open(opening: &Opening) -> Result<Terminal, ProcessError> {
             "an empty argv",
         )));
     }
-    let argv = command::resolve(&opening.argv, &opening.env)
+    let launch = command::resolve(&opening.argv, &opening.env)
         .ok_or_else(|| start(io::Error::new(io::ErrorKind::NotFound, "no such program")))?;
     let made = |source: io::Error| ProcessError::Terminal {
         program: program.clone(),
@@ -86,7 +86,7 @@ async fn open(opening: &Opening) -> Result<Terminal, ProcessError> {
         .map_err(made)?;
     let job = Job::new().map_err(made)?;
     let process = console
-        .start(&argv, &opening.env, &opening.cwd, &job)
+        .start(&launch, &opening.env, &opening.cwd, &job)
         .map_err(start)?;
     Ok(Terminal {
         console,

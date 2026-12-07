@@ -25,7 +25,7 @@ use windows_sys::Win32::System::Threading::{
     STARTUPINFOEXW, UpdateProcThreadAttribute,
 };
 
-use super::command::{command_line, environment_block};
+use super::command::{Launch, environment_block};
 use super::handle::{check, wide, wide_path};
 use super::job::Job;
 use super::pipe::{self, Way};
@@ -135,14 +135,14 @@ impl Console {
         }
     }
 
-    /// Starts `argv` (already resolved: `command::resolve`) in the console, in `cwd`, with
-    /// exactly `env`, in `job` before it runs.
+    /// Starts `launch` (`command::resolve`'s) in the console, in `cwd`, with exactly `env`, in
+    /// `job` before it runs.
     ///
     /// # Errors
     /// What the system said (no such program, a folder that is not there).
     pub fn start(
         &self,
-        argv: &[String],
+        launch: &Launch,
         env: &BTreeMap<String, String>,
         cwd: &Path,
         job: &Job,
@@ -150,7 +150,7 @@ impl Console {
         let console = self
             .handle
             .ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))?;
-        let mut line = wide(&command_line(argv));
+        let mut line = wide(&launch.line());
         let block = environment_block(env);
         let folder = wide_path(cwd);
         let mut list = Attributes::new(console)?;

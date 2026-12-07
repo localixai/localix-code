@@ -8,12 +8,18 @@
 mod entries;
 
 use entries::{DIGEST, entry, entry_with, npx_json, npx_with, target};
+use localixd_contracts::access::PathFlavor;
 use localixd_registry::cache::{CachedIcon, RegistryCache};
 use localixd_registry::definition::{InstallPlan, PlanError, definition_for};
-use localixd_registry::{Platform, parse_entry, parse_registry};
+use localixd_registry::{Entry, Platform, parse_entry, parse_registry};
 use serde_json::{Value, json};
 
 const ROOT: &str = "/opt/agents";
+
+/// What `harness add` plans for `entry` on `platform`, a Unix machine with builds under [`ROOT`].
+fn plan_on(entry: &Entry, platform: Option<Platform>) -> Result<InstallPlan, PlanError> {
+    definition_for(entry, platform, PathFlavor::Posix, ROOT)
+}
 /// How `harness add` says an npm package is installed.
 const NPM: &str = "npm package, SHA-512 checked, run with node";
 
@@ -116,7 +122,7 @@ fn sets_a_bad_entry_aside_with_its_reason_and_keeps_the_rest() {
 
 #[test]
 fn an_npm_package_is_its_package_pinned_to_the_entrys_version_never_npx() {
-    let plan = definition_for(&entry(&npx_json()), Some(Platform::DarwinAarch64), ROOT).unwrap();
+    let plan = plan_on(&entry(&npx_json()), Some(Platform::DarwinAarch64)).unwrap();
     assert_eq!(plan.kind(), NPM);
     let InstallPlan::Npm { package, .. } = plan else {
         panic!("not an npm package");
@@ -127,10 +133,9 @@ fn an_npm_package_is_its_package_pinned_to_the_entrys_version_never_npx() {
 
 #[test]
 fn a_package_only_on_the_python_index_is_refused_saying_why() {
-    let refused = definition_for(
+    let refused = plan_on(
         &entry_with(&json!({}), None, Some("example-agent")),
         Some(Platform::LinuxX86_64),
-        ROOT,
     )
     .unwrap_err();
     assert!(matches!(refused, PlanError::PythonOnly { .. }), "{refused}");
@@ -147,9 +152,7 @@ fn the_build_for_this_platform_first_its_command_an_absolute_path_in_its_folder(
         Some("example-agent@1.2.3"),
         None,
     );
-    let InstallPlan::Binary(plan) =
-        definition_for(&entry, Some(Platform::LinuxX86_64), ROOT).unwrap()
-    else {
+    let InstallPlan::Binary(plan) = plan_on(&entry, Some(Platform::LinuxX86_64)).unwrap() else {
         panic!("not a build");
     };
     assert_eq!(plan.target.archive, "https://example.com/linux.tar.gz");
@@ -161,7 +164,7 @@ fn the_build_for_this_platform_first_its_command_an_absolute_path_in_its_folder(
     );
     assert!(written.get("requires").is_none());
     assert_eq!(
-        definition_for(&entry, Some(Platform::DarwinX86_64), ROOT)
+        plan_on(&entry, Some(Platform::DarwinX86_64))
             .unwrap()
             .kind(),
         NPM
@@ -175,7 +178,7 @@ fn a_build_without_a_checksum_is_passed_over_for_a_package_or_refused() {
         Some("example-agent"),
         None,
     );
-    let plan = definition_for(&with_npx, Some(Platform::DarwinAarch64), ROOT).unwrap();
+    let plan = plan_on(&with_npx, Some(Platform::DarwinAarch64)).unwrap();
     assert_eq!(plan.kind(), NPM);
     assert!(plan.notes().join(",").contains("no checksum"));
     let alone = entry_with(
@@ -183,7 +186,7 @@ fn a_build_without_a_checksum_is_passed_over_for_a_package_or_refused() {
         None,
         None,
     );
-    let refused = definition_for(&alone, Some(Platform::DarwinAarch64), ROOT).unwrap_err();
+    let refused = plan_on(&alone, Some(Platform::DarwinAarch64)).unwrap_err();
     assert!(refused.to_string().contains("no checksum"));
 }
 
@@ -191,16 +194,14 @@ fn a_build_without_a_checksum_is_passed_over_for_a_package_or_refused() {
 fn on_musl_never_the_glibc_build_a_package_instead_or_nothing() {
     let glibc = json!({ "linux-x86_64": target("https://example.com/linux.tar.gz", Some(DIGEST)) });
     let musl = Some(Platform::LinuxX86_64Musl);
-    let with_npx = definition_for(&entry_with(&glibc, Some("x@1.0.0"), None), musl, ROOT).unwrap();
+    let with_npx = plan_on(&entry_with(&glibc, Some("x@1.0.0"), None), musl).unwrap();
     assert_eq!(with_npx.kind(), NPM);
     assert!(with_npx.notes().join(",").contains("no musl build"));
-    let refused = definition_for(&entry_with(&glibc, None, None), musl, ROOT).unwrap_err();
+    let refused = plan_on(&entry_with(&glibc, None, None), musl).unwrap_err();
     assert!(refused.to_string().contains("no musl build"));
     let mut both = glibc;
     both["linux-x86_64-musl"] = target("https://example.com/musl.tar.gz", Some(DIGEST));
-    let InstallPlan::Binary(plan) =
-        definition_for(&entry_with(&both, None, None), musl, ROOT).unwrap()
-    else {
+    let InstallPlan::Binary(plan) = plan_on(&entry_with(&both, None, None), musl).unwrap() else {
         panic!("not a build");
     };
     assert_eq!(plan.target.archive, "https://example.com/musl.tar.gz");
@@ -209,14 +210,15 @@ fn on_musl_never_the_glibc_build_a_package_instead_or_nothing() {
 #[test]
 fn refuses_an_id_that_is_not_a_harness_id_a_command_outside_its_folder_a_relative_root() {
     let odd = entry(&npx_with(&json!({ "id": "Example_Agent" })));
-    let refused = definition_for(&odd, Some(Platform::LinuxX86_64), ROOT).unwrap_err();
+    let refused = plan_on(&odd, Some(Platform::LinuxX86_64)).unwrap_err();
     assert!(refused.to_string().contains("not a harness id"));
     let mut climbing = target("https://example.com/a.tar.gz", Some(DIGEST));
     climbing["cmd"] = json!("../../bin/sh");
     let out = entry_with(&json!({ "linux-x86_64": climbing }), None, None);
-    let refused = definition_for(&out, Some(Platform::LinuxX86_64), ROOT).unwrap_err();
+    let refused = plan_on(&out, Some(Platform::LinuxX86_64)).unwrap_err();
     assert!(refused.to_string().contains("outside its own folder"));
-    let relative = definition_for(&entry(&npx_json()), None, "agents").unwrap_err();
+    let relative =
+        definition_for(&entry(&npx_json()), None, PathFlavor::Posix, "agents").unwrap_err();
     assert!(relative.to_string().contains("absolute"));
 }
 

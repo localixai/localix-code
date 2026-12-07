@@ -19,7 +19,7 @@ use crate::error::ConfigError;
 mod grant;
 mod texts;
 
-pub use grant::{BuiltIn, absolute_folder};
+pub use grant::{BuiltIn, Reals, absolute_folder};
 pub use texts::{AccessProfile, AskTimeout, DeviceName, Folder};
 
 /// The file's `[defaults]`.

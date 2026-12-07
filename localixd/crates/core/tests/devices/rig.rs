@@ -81,6 +81,7 @@ pub(crate) fn chat(device: &str) -> DeviceGrant {
         decisions: Decisions::all(Decision::Deny).with(Capability::SessionsRead, Decision::Allow),
         folders: None,
         harnesses: None,
+        paths: localixd_contracts::access::PathFlavor::Posix,
     }
 }
 

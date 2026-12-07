@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use localixd_contracts::access::{
-    ASK_TIMEOUT_SECONDS, AskTarget, Capability, RefusalReason, normal,
+    ASK_TIMEOUT_SECONDS, AskTarget, Capability, PathFlavor, RefusalReason,
 };
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
@@ -106,6 +106,9 @@ pub enum Event {
 pub struct Settings {
     /// The daemon's own folder by its real path: no session starts or works in it.
     pub home: Option<String>,
+    /// How this machine writes a path (the edge's word, R6): what a folder a call names is
+    /// read as.
+    pub paths: PathFlavor,
     /// How long an asked call waits for a manager (`access.toml`'s `ask_timeout_seconds`).
     pub ask_timeout: Duration,
 }
@@ -114,6 +117,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             home: None,
+            paths: PathFlavor::Posix,
             ask_timeout: Duration::from_secs(u64::from(ASK_TIMEOUT_SECONDS)),
         }
     }
@@ -142,9 +146,13 @@ impl Access {
     /// Access as `settings` say.
     #[must_use]
     pub fn new(settings: Settings) -> Self {
-        let Settings { home, ask_timeout } = settings;
+        let Settings {
+            home,
+            paths,
+            ask_timeout,
+        } = settings;
         Self {
-            home: home.as_deref().and_then(normal),
+            home: home.as_deref().and_then(|home| paths.normal(home)),
             ask_timeout,
             places: BTreeMap::new(),
             allowed: BTreeMap::new(),
@@ -186,7 +194,8 @@ impl Access {
                 .find(|entry| entry.summary.id.as_str() == asked)
                 .map(|entry| entry.summary.id.clone()),
             None => pool.default_harness().cloned(),
-        });
+        })
+        .reading(world.paths);
         if self.full(from.conn) {
             return Gate::Refuse(
                 Error::internal_error()

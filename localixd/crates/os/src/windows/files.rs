@@ -24,8 +24,37 @@ use crate::files::{FileId, PrivateFiles};
 /// Every sharing a handle opened here allows: it never stands in another's way.
 const SHARE_ALL: u32 = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
 
-/// The extensions of a file the system runs as a program, the order a bare name is tried in.
+/// The extensions of a file the system starts as a program, the order a bare name is tried in
+/// when `PATHEXT` names none of them. (`PATHEXT` may name more, `js` or `vbs`, which only a script
+/// host runs: those are no program here.)
 const PROGRAMS: [&str; 4] = ["exe", "cmd", "bat", "com"];
+
+/// `pathext` (`.COM;.EXE;.BAT;…`) as the extensions it names that the system starts, in its
+/// order, each once; [`PROGRAMS`] when it names none.
+fn programs_of(pathext: Option<&str>) -> Vec<String> {
+    let mut found: Vec<String> = Vec::with_capacity(PROGRAMS.len());
+    for named in pathext.unwrap_or_default().split(';') {
+        let extension = named.trim().trim_start_matches('.').to_ascii_lowercase();
+        if PROGRAMS.contains(&extension.as_str()) && !found.contains(&extension) {
+            found.push(extension);
+        }
+    }
+    if found.is_empty() {
+        found = PROGRAMS.map(str::to_owned).to_vec();
+    }
+    found
+}
+
+/// Whether `path` has one of the `programs` extensions, in any case.
+fn runs(path: &Path, programs: &[String]) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            programs
+                .iter()
+                .any(|program| program.eq_ignore_ascii_case(extension))
+        })
+}
 
 /// The facts of the file `path` names, by a handle that asks for no access to its content (a
 /// folder too); the name itself when `itself`, else what a link leads to.
@@ -182,33 +211,22 @@ impl PrivateFiles for Windows {
     }
 
     fn is_executable(path: &Path, meta: &Metadata) -> bool {
-        meta.is_file()
-            && path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .is_some_and(|extension| {
-                    PROGRAMS
-                        .iter()
-                        .any(|program| program.eq_ignore_ascii_case(extension))
-                })
+        meta.is_file() && runs(path, &Self::program_extensions())
     }
 
     fn program_files(command: &str) -> Vec<String> {
-        let runs = Path::new(command)
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .is_some_and(|extension| {
-                PROGRAMS
-                    .iter()
-                    .any(|program| program.eq_ignore_ascii_case(extension))
-            });
-        if runs {
+        let programs = Self::program_extensions();
+        if runs(Path::new(command), &programs) {
             return vec![command.to_owned()];
         }
-        PROGRAMS
+        programs
             .iter()
             .map(|extension| format!("{command}.{extension}"))
             .collect()
+    }
+
+    fn program_extensions() -> Vec<String> {
+        programs_of(std::env::var("PATHEXT").ok().as_deref())
     }
 
     fn mark_executable(path: &Path) -> io::Result<()> {
@@ -228,5 +246,19 @@ impl PrivateFiles for Windows {
         } else {
             fs::remove_file(path)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::programs_of;
+
+    #[test]
+    fn pathext_names_the_programs_the_system_starts_in_its_order() {
+        let pathext = ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC";
+        assert_eq!(programs_of(Some(pathext)), ["com", "exe", "bat", "cmd"]);
+        assert_eq!(programs_of(Some(".Cmd; .exe;.cmd")), ["cmd", "exe"]);
+        assert_eq!(programs_of(Some(".JS")), ["exe", "cmd", "bat", "com"]);
+        assert_eq!(programs_of(None), ["exe", "cmd", "bat", "com"]);
     }
 }

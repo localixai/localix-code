@@ -7,17 +7,27 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use localixd_config::access::{AccessConfig, absolute_folder};
-use localixd_contracts::access::{Decision, Decisions, DeviceGrant};
+use localixd_config::access::{AccessConfig, Reals, absolute_folder};
+use localixd_contracts::access::{Decision, Decisions, DeviceGrant, PathFlavor};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::{Date, Timestamp};
 use localixd_core::access::Settings;
-use localixd_os::{Native, Places as _};
+use localixd_os::{Native, PathStyle, Places as _};
 
 use crate::boot::BootError;
 
 /// The file's name in the daemon's folder.
 pub const ACCESS_FILE: &str = "access.toml";
+
+/// How this machine writes a path, as the core and the grants are told it (R6: the system's
+/// style is the edge's word, data above it).
+#[must_use]
+pub fn paths() -> PathFlavor {
+    match Native::path_style() {
+        PathStyle::Posix => PathFlavor::Posix,
+        PathStyle::Windows => PathFlavor::Windows,
+    }
+}
 
 /// What `access.toml` says now.
 #[derive(Debug, Clone)]
@@ -40,8 +50,10 @@ impl AccessFile {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(source) => return Err(BootError::Read { path, source }),
         };
-        let config =
-            AccessConfig::parse(&text).map_err(|source| BootError::Config { path, source })?;
+        let config = AccessConfig::parse(&text).map_err(|source| BootError::Config {
+            path,
+            source: Box::new(source),
+        })?;
         let person = Native::home(env).unwrap_or("/").to_owned();
         Ok(Self { config, person })
     }
@@ -49,8 +61,8 @@ impl AccessFile {
     /// A folder of the file by its real path: absolute, `~` as the person's home, links
     /// followed; one that does not exist stays as written.
     fn real(&self, folder: &str) -> String {
-        let at = absolute_folder(folder, &self.person);
-        std::fs::canonicalize(&at).map_or(at, |real| real.to_string_lossy().into_owned())
+        let at = absolute_folder(folder, &self.person, paths());
+        Native::real(Path::new(&at)).map_or(at, |real| real.to_string_lossy().into_owned())
     }
 
     /// What the device `local` may do today. A `local` the file lists with a profile nobody
@@ -58,14 +70,19 @@ impl AccessFile {
     #[must_use]
     pub fn local(&self) -> DeviceGrant {
         let real = |folder: &str| self.real(folder);
+        let reals = Reals {
+            paths: paths(),
+            real: &real,
+        };
         today()
-            .and_then(|day| self.config.local_grant(&day, &real))
+            .and_then(|day| self.config.local_grant(&day, reals))
             .unwrap_or_else(|| DeviceGrant {
                 device: DeviceId::local(),
                 name: "This machine".to_owned(),
                 decisions: Decisions::all(Decision::Deny),
                 folders: None,
                 harnesses: None,
+                paths: paths(),
             })
     }
 
@@ -73,9 +90,10 @@ impl AccessFile {
     /// an ask waits.
     #[must_use]
     pub fn settings(&self, home: &Path) -> Settings {
-        let home = std::fs::canonicalize(home).unwrap_or_else(|_missing| home.to_path_buf());
+        let home = Native::real(home).unwrap_or_else(|_missing| home.to_path_buf());
         Settings {
             home: Some(home.to_string_lossy().into_owned()),
+            paths: paths(),
             ask_timeout: Duration::from_secs(u64::from(self.config.ask_timeout_seconds())),
         }
     }
@@ -101,10 +119,14 @@ impl AccessFile {
     pub fn grant(&self, device: &DeviceId) -> Option<DeviceGrant> {
         let day = today()?;
         let real = |folder: &str| self.real(folder);
+        let reals = Reals {
+            paths: paths(),
+            real: &real,
+        };
         if *device == DeviceId::local() {
-            self.config.local_grant(&day, &real)
+            self.config.local_grant(&day, reals)
         } else {
-            self.config.grant_for(device, &day, &real)
+            self.config.grant_for(device, &day, reals)
         }
     }
 
@@ -120,8 +142,12 @@ impl AccessFile {
             return grants;
         };
         let real = |folder: &str| self.real(folder);
+        let reals = Reals {
+            paths: paths(),
+            real: &real,
+        };
         for id in self.config.devices.keys().filter(|id| **id != local) {
-            if let Some(grant) = self.config.grant_for(id, &day, &real) {
+            if let Some(grant) = self.config.grant_for(id, &day, reals) {
                 grants.push(grant);
             }
         }
@@ -139,10 +165,19 @@ mod tests {
         std::fs::create_dir_all(&home).unwrap();
         let toml = "[devices.local]\nprofile = \"chat\"\nfolders = [\"~/code\", \"~\"]\n";
         std::fs::write(home.join("access.toml"), toml).unwrap();
-        let env = BTreeMap::from([("HOME".to_owned(), "/nonexistent/person".to_owned())]);
+        // A home that does not exist, as this system writes one, named by each of its variables.
+        let person = if cfg!(windows) {
+            r"C:\nonexistent\person"
+        } else {
+            "/nonexistent/person"
+        };
+        let env: BTreeMap<String, String> = (Native::home_variables().iter())
+            .map(|name| ((*name).to_owned(), person.to_owned()))
+            .collect();
         let grant = AccessFile::read(&home, &env).unwrap().local();
         std::fs::remove_dir_all(&home).unwrap();
         let folders = grant.folders.unwrap();
-        assert_eq!(folders, ["/nonexistent/person/code", "/nonexistent/person"]);
+        let code = paths().normal(&format!("{person}/code")).unwrap();
+        assert_eq!(folders, [code.as_str(), person]);
     }
 }

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 const BYTES: &[u8] = &[0x25, 0x50, 0x44, 0x46, 0x00, 0xff, 0xfe, 0x80, 0x0a];
 
 fn root(daemon: &Daemon) -> Result<String, Failure> {
-    let real = std::fs::canonicalize(daemon.home().work())
+    let real = <localixd_os::Native as localixd_os::Places>::real(daemon.home().work())
         .map_err(|error| Failure(format!("the work folder: {error}")))?;
     Ok(real.display().to_string())
 }

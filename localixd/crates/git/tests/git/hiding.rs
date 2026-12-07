@@ -22,6 +22,7 @@ fn holding_home() -> (Repo, Hide) {
         std::fs::read_dir(&home)
             .unwrap()
             .map(|entry| entry.unwrap().path().to_str().unwrap().to_owned()),
+        crate::support::flavor(),
     );
     (repo, hide)
 }

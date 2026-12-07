@@ -9,11 +9,18 @@ Every change a person who runs localixd would notice. The format is
 ### Added
 
 - localixd builds on Windows (from source; no release yet), and its daemon starts, answers ACP and
-  stops there: its folder is `%LOCALAPPDATA%\localixd`, owned by an access list that names only
-  its owner, the socket is a named pipe no other user or machine may open, a harness's processes
-  are a job object that ends with the daemon, a terminal is a pseudo console, and the shell is
-  PowerShell. It opens no session there yet: a session's folder is read as a Unix path
-  (`docs/running.md`).
+  opens sessions there: its folder is `%LOCALAPPDATA%\localixd`, owned by an access list that
+  names only its owner, the socket is a named pipe no other user or machine may open, a harness's
+  processes are a job object that ends with the daemon, a terminal is a pseudo console, and the
+  shell is PowerShell. A folder crosses the wire as the system writes it: `C:\…` with an
+  upper-case drive and backslashes, or `\\server\share\…`, never the verbatim `\\?\` form, and
+  is compared without regard to case (`docs/running.md`). The machine's facts (its name, Windows'
+  version, processors and memory) are read from Windows itself, so the link starts with the
+  machine's own name; an agent from the registry installs under the daemon's folder there too.
+  Agents installed with npm are found on Windows' `PATH` by the names a program has there
+  (`PATHEXT`: `claude.cmd`, `codex.cmd`): npm's own `.cmd` shim is run as the Node.js script it
+  names, with no command interpreter between, and any other batch file through `cmd.exe` with
+  every argument quoted and escaped for it, so an argument is never a command.
 
 ### Changed
 
@@ -206,6 +213,11 @@ Every change a person who runs localixd would notice. The format is
 - A client's `$/cancel_request` was ignored, so a browser sign-in it gave up on held its Sign In
   until the harness's own deadline (ten minutes in Localix CLI). A client that disconnects in the
   middle of a sign-in now cancels it at the harness too, instead of leaving the harness waiting.
+- A program whose output went past its limit (an archive's listing, a harness's usage answer) is
+  stopped while its output is still open, so it reads as stopped; it used to find its output
+  closed first, end by itself, and read as having ended well.
+- The harness list names a missing harness's command by its name alone on Windows too, never the
+  folders of its path (which name the person's home).
 
 ## [0.6.1] - 2026-12-05
 

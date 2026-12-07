@@ -83,9 +83,53 @@ pub fn shim_paths(text: &str, dir: &str) -> Vec<String> {
     paths
 }
 
+/// Where a batch shim's folder is named: npm's (`%dp0%`, set from `%~dp0`) and the older form.
+const BATCH_FOLDERS: [&str; 2] = ["%dp0%\\", "%~dp0\\"];
+
+/// Every path a Windows batch shim (npm's `cmd-shim`) names through `node_modules`, in order: a
+/// quoted word that starts at the shim's folder, written with `/` from `dir` on (as detection
+/// writes a Windows path).
+#[must_use]
+pub(crate) fn batch_shim_paths(text: &str, dir: &str) -> Vec<String> {
+    let dir = dir.trim_end_matches('/');
+    text.split('"')
+        .skip(1)
+        .step_by(2)
+        .filter_map(|word| {
+            let rest = BATCH_FOLDERS
+                .iter()
+                .find_map(|folder| word.strip_prefix(folder))?;
+            let rest = rest.replace('\\', "/");
+            let through = rest.match_indices("node_modules/").any(|(at, _)| {
+                (at == 0 || rest.get(at - 1..at) == Some("/")) && at + 13 < rest.len()
+            });
+            through.then(|| format!("{dir}/{rest}"))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::shim_paths;
+    use super::{batch_shim_paths, shim_paths};
+
+    #[test]
+    fn finds_the_package_file_npms_batch_shim_names() {
+        let shim = "@ECHO off\r\nSET dp0=%~dp0\r\nIF EXIST \"%dp0%\\node.exe\" (\r\n) \
+                    endLocal & \"%_prog%\"  \"%dp0%\\node_modules\\@a\\b\\cli.js\" %*\r\n";
+        assert_eq!(
+            batch_shim_paths(shim, "C:/npm"),
+            vec!["C:/npm/node_modules/@a/b/cli.js"]
+        );
+        let old = "@\"%~dp0\\node_modules\\x\\bin\\x.exe\"   %*";
+        assert_eq!(
+            batch_shim_paths(old, "C:/npm/"),
+            vec!["C:/npm/node_modules/x/bin/x.exe"]
+        );
+        assert_eq!(
+            batch_shim_paths("\"%dp0%\\node.exe\" \"C:\\x\\node_modules\\y\"", "C:/n"),
+            Vec::<String>::new()
+        );
+    }
 
     #[test]
     fn finds_the_package_files_a_pnpm_shim_names() {

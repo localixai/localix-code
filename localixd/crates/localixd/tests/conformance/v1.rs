@@ -200,7 +200,7 @@ fn values(option: &Value) -> Vec<&str> {
 /// The work folder as the system names it (the daemon keeps a session's folder so).
 pub(crate) fn work(daemon: &Daemon) -> String {
     let work = daemon.home().work();
-    std::fs::canonicalize(work)
+    <localixd_os::Native as localixd_os::Places>::real(work)
         .unwrap_or_else(|_| work.to_path_buf())
         .display()
         .to_string()

@@ -1,4 +1,5 @@
-//! A made-up file tree for detection tests. Keys are absolute paths; a [`Node::Text`] is a file's
+//! A made-up file tree for detection tests. Keys are absolute paths (`/…`, or `C:/…` for a
+//! Windows machine, as the daemon names its reads there); a [`Node::Text`] is a file's
 //! text (executable unless it is a `.json`), a [`Node::Link`] a symbolic link (relative to its
 //! folder, as on disk), [`Node::File`] a file said exactly. Folders are implied by the paths. A
 //! read of a path in `stuck`, or inside one, is answered as unreadable, as a read past its deadline
@@ -75,10 +76,15 @@ impl Tree {
         if depth > 20 {
             return None;
         }
-        let mut at = "/".to_owned();
-        for part in path.split('/').filter(|part| !part.is_empty()) {
-            let next = if at == "/" {
-                format!("/{part}")
+        // From the root: `/`, or a drive's (`C:/`) on a Windows machine's tree.
+        let drive = path.get(1..3) == Some(":/");
+        let (mut at, rest) = match (drive, path.get(..3), path.get(3..)) {
+            (true, Some(root), Some(rest)) => (root.to_owned(), rest),
+            _ => ("/".to_owned(), path),
+        };
+        for part in rest.split('/').filter(|part| !part.is_empty()) {
+            let next = if at.ends_with('/') {
+                format!("{at}{part}")
             } else {
                 format!("{at}/{part}")
             };

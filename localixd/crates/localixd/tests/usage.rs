@@ -145,18 +145,37 @@ async fn a_harness_with_limits_tells_its_window_in_meta_and_a_watcher_hears_it()
     assert_eq!(listed["usage"][1]["windows"][0]["usedPercent"], json!(42.0));
 }
 
-/// A harness `asked` whose `limits` ask its own program, here a shell that answers like one: the
-/// 5-hour window at 33 %.
+/// A harness `asked` whose `limits` ask its own program, here a shell that answers like one
+/// (`/bin/sh`, Windows PowerShell on Windows): the 5-hour window at 33 %.
 fn asked_home() -> Home {
     let home = Home::new();
     let fake = serde_json::to_string(&fake_agent().display().to_string()).unwrap();
-    let script = r#"read a; echo "{\"method\":\"hello\"}"; echo "{\"id\":1,\"result\":{}}"; read b; read c; echo "{\"id\":3,\"result\":{\"limits\":{\"primary\":{\"usedPercent\":33,\"resetsAt\":4102444800},\"credits\":{}}}}""#;
+    let unix = r#"read a; echo "{\"method\":\"hello\"}"; echo "{\"id\":1,\"result\":{}}"; read b; read c; echo "{\"id\":3,\"result\":{\"limits\":{\"primary\":{\"usedPercent\":33,\"resetsAt\":4102444800},\"credits\":{}}}}""#;
+    let read = "$null = [Console]::In.ReadLine()";
+    let limits = r#"'{"id":3,"result":{"limits":{"primary":{"usedPercent":33,"resetsAt":4102444800},"credits":{}}}}'"#;
+    let windows = format!(
+        r#"{read}; '{{"method":"hello"}}'; '{{"id":1,"result":{{}}}}'; {read}; {read}; {limits}"#
+    );
+    let command = if cfg!(windows) {
+        let root = std::env::var("SYSTEMROOT").unwrap_or_else(|_| r"C:\Windows".to_owned());
+        let shell = format!(r"{root}\System32\WindowsPowerShell\v1.0\powershell.exe");
+        json!([
+            shell,
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            windows
+        ])
+    } else {
+        json!(["/bin/sh", "-c", unix])
+    };
     let asked = format!(
         "\n[[harness]]\nid = \"asked\"\nname = \"Asked\"\nargv = [{fake}]\n\n\
          [harness.limits]\nat = [\"result\"]\neach = [\"limits\"]\nused = [\"usedPercent\"]\n\
          usedOf = 100\nresets = [\"resetsAt\"]\n\
          windows = {{ primary = {{ id = \"five_hour\", label = \"5-hour\" }} }}\n\n\
-         [harness.limits.ask]\ncommand = [\"/bin/sh\", \"-c\", '{script}']\ncalls = [\n  \
+         [harness.limits.ask]\ncommand = {command}\ncalls = [\n  \
          {{ method = \"initialize\", params = {{ clientInfo = {{ name = \"localixd\" }} }} }},\n  \
          {{ method = \"initialized\", notification = true }},\n  {{ method = \"limits/read\" }},\n]\n"
     );

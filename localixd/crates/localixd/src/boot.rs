@@ -44,9 +44,9 @@ pub enum BootError {
     Config {
         /// The file.
         path: PathBuf,
-        /// What is wrong.
+        /// What is wrong (boxed: it is large, and an error is passed up by value).
         #[source]
-        source: localixd_config::ConfigError,
+        source: Box<localixd_config::ConfigError>,
     },
     /// The harnesses' sources do not merge.
     #[error("harnesses: {0}")]
@@ -92,7 +92,10 @@ fn optional(path: &Path) -> Result<Option<String>, BootError> {
 pub fn daemon_settings(home: &Path) -> Result<DaemonSettings, BootError> {
     let path = home.join("daemon.toml");
     let text = optional(&path)?.unwrap_or_default();
-    DaemonSettings::parse(&text).map_err(|source| BootError::Config { path, source })
+    DaemonSettings::parse(&text).map_err(|source| BootError::Config {
+        path,
+        source: Box::new(source),
+    })
 }
 
 /// The person's home by its real path, as the system names it on any platform
@@ -101,7 +104,7 @@ pub fn daemon_settings(home: &Path) -> Result<DaemonSettings, BootError> {
 #[must_use]
 pub fn person_home() -> Option<std::sync::Arc<Path>> {
     let home = std::env::home_dir().filter(|home| home.is_absolute())?;
-    Some(std::fs::canonicalize(&home).unwrap_or(home).into())
+    Some(Native::real(&home).unwrap_or(home).into())
 }
 
 /// Where each harness is asked what a session of it would offer before any session
@@ -121,11 +124,11 @@ pub fn learn_in(
     if !settings.harnesses.learn.unwrap_or(true) {
         return None;
     }
-    let person = std::fs::canonicalize(Native::home(env)?).ok()?;
+    let person = Native::real(Path::new(Native::home(env)?)).ok()?;
     let folder = Native::cache_dir(env, &person).join("localixd/learn");
     std::fs::create_dir_all(&folder).ok()?;
-    let folder = std::fs::canonicalize(folder).ok()?;
-    let own = std::fs::canonicalize(home).ok()?;
+    let folder = Native::real(&folder).ok()?;
+    let own = Native::real(home).ok()?;
     (!folder.starts_with(&own) && !own.starts_with(&folder)).then(|| Learning {
         folder: folder.to_string_lossy().into_owned(),
         home: person.to_string_lossy().into_owned(),
@@ -155,7 +158,10 @@ pub async fn boot(
         seed: seed(),
         wall_ms: wall_ms(),
         // The shell's own reads, filled in by `serve` once the store and `access.toml` are open.
-        access: localixd_core::access::Settings::default(),
+        access: localixd_core::access::Settings {
+            paths: crate::access::paths(),
+            ..localixd_core::access::Settings::default()
+        },
         facts: BTreeMap::new(),
         learn_in: None,
         // How each harness says its usage, from its definition's `limits`: in its `_meta`, or in
@@ -215,7 +221,7 @@ pub async fn harnesses_with(
     let config = match optional(&config_path)? {
         Some(text) => UserConfig::parse(&text).map_err(|source| BootError::Config {
             path: config_path,
-            source,
+            source: Box::new(source),
         })?,
         None => UserConfig::default(),
     };
@@ -223,7 +229,7 @@ pub async fn harnesses_with(
     let installed = match optional(&installed_path)? {
         Some(text) => Installed::parse(&text).map_err(|source| BootError::Config {
             path: installed_path,
-            source,
+            source: Box::new(source),
         })?,
         None => Installed::default(),
     };

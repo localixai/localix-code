@@ -1,8 +1,9 @@
-//! A program started by the system's own call rather than std's (a program in a pseudo console
-//! needs what std cannot pass): its literal argv made the one command line Windows takes, each
-//! argument quoted as the C runtime reads them back; a bare name found on the `PATH` of the
-//! environment it is given, by the names a program has; a batch file run by the command
-//! interpreter, as only it runs one; and its environment as the block the system takes.
+//! How a program is started on Windows: its literal argv made the one command line Windows
+//! takes, each argument quoted as the C runtime reads them back; a bare name found on the `PATH`
+//! of the environment it is given, by the names a program has (`PATHEXT`); a batch file run as
+//! `batch` says (npm's shim by the program it names, any other by the command interpreter); and
+//! its environment as the block the system takes. The pseudo console starts the line itself; std
+//! and tokio take the program, its arguments and the interpreter's line ([`Launch`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,10 +12,39 @@ use crate::files::PrivateFiles as _;
 
 use super::Windows;
 
-/// The argv the system starts for `argv` with the environment `env`: the program found, and a
-/// batch file given to the command interpreter. None when the program is nowhere.
+/// What the system starts for an argv: the program, its arguments, and the command
+/// interpreter's line where a batch file is run through it, taken as it is (never quoted again).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Launch {
+    /// The program's absolute path.
+    pub program: String,
+    /// Its arguments, each quoted as the C runtime reads it back.
+    pub args: Vec<String>,
+    /// The interpreter's line after its `/d /s /c`, already quoted for it.
+    pub raw: Option<String>,
+}
+
+impl Launch {
+    /// The one command line the system takes.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let mut words = Vec::with_capacity(self.args.len() + 1);
+        words.push(self.program.clone());
+        words.extend(self.args.iter().cloned());
+        let mut line = command_line(&words);
+        if let Some(raw) = &self.raw {
+            line.push(' ');
+            line.push_str(raw);
+        }
+        line
+    }
+}
+
+/// What the system starts for `argv` with the environment `env`: the program found; npm's batch
+/// shim as the program it names; any other batch file through the command interpreter. None when
+/// the program is nowhere.
 #[must_use]
-pub fn resolve(argv: &[String], env: &BTreeMap<String, String>) -> Option<Vec<String>> {
+pub fn resolve(argv: &[String], env: &BTreeMap<String, String>) -> Option<Launch> {
     let (program, rest) = argv.split_first()?;
     let found = find(program, env)?;
     let batch = found
@@ -23,26 +53,34 @@ pub fn resolve(argv: &[String], env: &BTreeMap<String, String>) -> Option<Vec<St
         .is_some_and(|extension| {
             extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
         });
-    let found = found.to_string_lossy().into_owned();
     if !batch {
-        return Some(std::iter::once(found).chain(rest.iter().cloned()).collect());
+        let program = found.to_string_lossy().into_owned();
+        return Some(Launch {
+            program,
+            args: rest.to_vec(),
+            raw: None,
+        });
+    }
+    if let Some((named, before)) = super::batch::npm_shim(&found) {
+        let named = named.to_string_lossy().into_owned();
+        let program = find(&named, env)?.to_string_lossy().into_owned();
+        let words = before.into_iter().chain(rest.iter().cloned()).collect();
+        return Some(Launch {
+            program,
+            args: words,
+            raw: None,
+        });
     }
     let interpreter = env.get("COMSPEC").cloned().unwrap_or_else(|| {
         let root = env.get("SYSTEMROOT").map_or(r"C:\Windows", String::as_str);
         format!(r"{root}\System32\cmd.exe")
     });
-    let line = command_line(
-        &std::iter::once(found)
-            .chain(rest.iter().cloned())
-            .collect::<Vec<_>>(),
-    );
-    Some(vec![
-        interpreter,
-        "/d".to_owned(),
-        "/s".to_owned(),
-        "/c".to_owned(),
-        format!("\"{line}\""),
-    ])
+    let file = found.to_string_lossy();
+    Some(Launch {
+        program: interpreter,
+        args: ["/d", "/s", "/c"].map(str::to_owned).to_vec(),
+        raw: Some(super::batch::interpreter_line(&file, rest)),
+    })
 }
 
 /// Where `program` is: a path as it is (with a program's extension added when it has none and

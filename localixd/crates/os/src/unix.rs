@@ -4,6 +4,7 @@
 //! marks.
 
 mod files;
+mod machine;
 mod places;
 mod shell;
 

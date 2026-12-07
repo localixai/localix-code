@@ -37,7 +37,13 @@ use updates::{person, said, state, text};
 
 const DIR: &str = "/sessions";
 const NAME: &str = "work/h-1.jsonl";
-const FILE: &str = "/sessions/work/h-1.jsonl";
+/// The session's file, `DIR` and `NAME` joined as this system joins a path.
+fn file() -> String {
+    std::path::Path::new(DIR)
+        .join(NAME)
+        .to_string_lossy()
+        .into_owned()
+}
 
 fn print(size: u64) -> Print {
     Print {
@@ -66,7 +72,7 @@ fn held() -> (Rig, String) {
     rig.update("h-1", &person("u1", "hello"));
     rig.update("h-1", &state("running"));
     rig.update("h-1", &said("a1", "hi there"));
-    rig.prints.insert(FILE.to_owned(), print(100));
+    rig.prints.insert(file(), print(100));
     heard(&mut rig, Some(&[NAME]));
     rig.update("h-1", &state("idle"));
     let close = rig.request(one, "session/close", json!({ "sessionId": id }));
@@ -76,7 +82,7 @@ fn held() -> (Rig, String) {
         "a followed session is held open"
     );
     rig.tick(OWN_WRITES_MS + 1_000);
-    assert_eq!(rig.printed, [FILE], "the daemon's own change is noted");
+    assert_eq!(rig.printed, [file()], "the daemon's own change is noted");
     (rig, id)
 }
 
@@ -100,7 +106,7 @@ fn an_idle_reopen_of_an_unchanged_file_is_served_from_the_book_with_nothing_aske
     );
     assert_eq!(
         rig.printed,
-        [FILE, FILE],
+        [file(), file()],
         "the file is printed again at use"
     );
     assert!(texts.iter().any(|text| text == "hi there"), "{texts:?}");
@@ -123,7 +129,7 @@ fn a_change_the_watch_cannot_name_keeps_the_book_while_the_file_prints_the_same(
 #[test]
 fn a_file_changed_outside_closes_the_held_session_and_its_next_opening_replays() {
     let (mut rig, id) = held();
-    rig.prints.insert(FILE.to_owned(), print(180));
+    rig.prints.insert(file(), print(180));
     heard(&mut rig, Some(&[NAME]));
     let closed = rig.take("session/close");
     assert_eq!(closed.params, json!({ "sessionId": "h-1" }));
@@ -136,7 +142,7 @@ fn a_file_changed_outside_closes_the_held_session_and_its_next_opening_replays()
 fn a_file_found_changed_at_use_drops_the_book_closes_the_session_and_replays_it() {
     let (mut rig, id) = held();
     // Written outside with no word from the watch (a dropped event).
-    rig.prints.insert(FILE.to_owned(), print(240));
+    rig.prints.insert(file(), print(240));
     let (two, texts) = reopen(&mut rig, &id);
     assert!(
         texts.is_empty(),

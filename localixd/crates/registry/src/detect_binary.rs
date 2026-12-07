@@ -12,7 +12,7 @@ use localixd_harness::text::js_length;
 
 use crate::look::{Look, Pending};
 use crate::path::{basename, dirname, inside};
-use crate::path_index::PathCommand;
+use crate::path_index::{PathCommand, command_name};
 
 const SHORTEST_NAME: usize = 4;
 
@@ -42,13 +42,15 @@ pub(crate) fn makers_folder(word: &str, folders: &[&str]) -> bool {
 /// short or plain name in any folder is theirs. The commands of the name are asked in order: an
 /// earlier one not answered yet holds back the answer, as the first match must win.
 pub(crate) fn binary_command<'c>(
-    cmd: &str,
+    (cmd, programs): (&str, &[String]),
     vouched: bool,
     names: &BTreeMap<&str, Vec<&'c PathCommand>>,
     excluded: &[String],
     look: &mut Look<'_>,
 ) -> Result<Option<&'c PathCommand>, Pending> {
-    let name = basename(cmd);
+    let Some(name) = command_name(basename(cmd), programs) else {
+        return Ok(None);
+    };
     if !vouched && js_length(name) < SHORTEST_NAME {
         return Ok(None);
     }

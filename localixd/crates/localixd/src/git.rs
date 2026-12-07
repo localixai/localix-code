@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+
+use localixd_os::Places as _;
 use std::sync::Arc;
 
 use localixd_contracts::ext::files::{EntryPath, Root};
@@ -45,7 +47,7 @@ impl GitShell {
     pub fn new(home: &Path, env: &BTreeMap<String, String>) -> Self {
         let home = real_path(home).to_string_lossy().into_owned();
         Self {
-            hide: Hide::new([home]),
+            hide: Hide::new([home], crate::access::paths()),
             base: env
                 .iter()
                 .map(|(name, value)| (OsString::from(name), OsString::from(value)))
@@ -173,7 +175,7 @@ fn failure(error: GitError) -> GitFailure {
 /// A path's real form: its own when it exists, else its nearest existing parent's with the rest, so
 /// a home not made yet is hidden where it will be.
 fn real_path(path: &Path) -> PathBuf {
-    if let Ok(real) = std::fs::canonicalize(path) {
+    if let Ok(real) = localixd_os::Native::real(path) {
         return real;
     }
     match (path.parent(), path.file_name()) {

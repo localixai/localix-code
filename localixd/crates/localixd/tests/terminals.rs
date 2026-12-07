@@ -1,7 +1,9 @@
 //! The PTY adapter (`localixd_process::pty`) with real programs, through the daemon's own binary
 //! re-run as `localixd __pty-exec`: what a program prints arrives, what is typed is echoed by the
 //! terminal and read by the program, a new size is seen, a stop takes the program's whole group,
-//! and its exit code comes back (LXD-032, S3). Each run is bounded by one deadline.
+//! and its exit code comes back (LXD-032, S3). Each run is bounded by one deadline. A case's
+//! program is the system's own shell: `/bin/sh` on Unix, Windows PowerShell in a pseudo console
+//! on Windows, each given the same script in its own words.
 
 #![allow(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
@@ -38,9 +40,14 @@ struct Running {
 impl Running {
     /// Reads until what was printed holds `needle`; everything printed so far.
     async fn until(&mut self, needle: &str) -> String {
-        while !self.seen.contains(needle) {
+        self.until_seen(needle, |seen| seen.contains(needle)).await
+    }
+
+    /// The output read until `done` holds of all of it; `what` names what is waited for.
+    async fn until_seen(&mut self, what: &str, done: impl Fn(&str) -> bool) -> String {
+        while !done(&self.seen) {
             let Some(bytes) = self.output.recv().await else {
-                panic!("the output ended before {needle:?}: {:?}", self.seen);
+                panic!("the output ended before {what:?}: {:?}", self.seen);
             };
             self.seen.push_str(&String::from_utf8_lossy(&bytes));
         }
@@ -60,21 +67,61 @@ impl Running {
     }
 }
 
-/// `script` run by `/bin/sh -c` in a terminal of 80 by 24.
-async fn open(script: &str) -> Running {
+/// What a person's Return sends: a terminal reads it as the end of a line on either system.
+const ENTER: &[u8] = b"\r";
+
+/// The script `unix` run by `/bin/sh -c`, or on Windows `windows` by PowerShell, in a terminal
+/// of 80 by 24.
+async fn open(unix: &str, windows: &str) -> Running {
+    let script = if cfg!(windows) { windows } else { unix };
     open_by(env!("CARGO_BIN_EXE_localixd").into(), script).await
+}
+
+/// The system's shell running `script`, and the environment it needs to start.
+fn shell(script: &str) -> (Vec<String>, BTreeMap<String, String>) {
+    let mut env = BTreeMap::from([("TERM".to_owned(), "xterm-256color".to_owned())]);
+    if cfg!(windows) {
+        let root = std::env::var("SYSTEMROOT").unwrap_or_else(|_| r"C:\Windows".to_owned());
+        let path = format!(r"{root}\System32;{root}\System32\WindowsPowerShell\v1.0");
+        env.extend([("PATH".to_owned(), path), ("SYSTEMROOT".to_owned(), root)]);
+        let argv = [
+            "powershell.exe",
+            "-NoLogo",
+            "-NoProfile",
+            "-Command",
+            script,
+        ];
+        return (argv.map(str::to_owned).to_vec(), env);
+    }
+    env.insert("PATH".to_owned(), "/usr/bin:/bin".to_owned());
+    (["/bin/sh", "-c", script].map(str::to_owned).to_vec(), env)
+}
+
+/// Whether the process `pid` still runs (a zombie its new parent has not reaped is not running).
+fn runs(pid: &str) -> bool {
+    if cfg!(windows) {
+        let filter = format!("PID eq {pid}");
+        let listed = std::process::Command::new("tasklist")
+            .args(["/FI", &filter, "/NH", "/FO", "CSV"])
+            .output()
+            .unwrap();
+        return String::from_utf8_lossy(&listed.stdout).contains(&format!("\"{pid}\""));
+    }
+    let state = std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .unwrap();
+    let state = String::from_utf8_lossy(&state.stdout);
+    !(state.trim().is_empty() || state.trim().starts_with('Z'))
 }
 
 /// `script` in a terminal whose program is started by `helper`, as the daemon's binary would.
 async fn open_by(helper: std::path::PathBuf, script: &str) -> Running {
     let folder = std::env::temp_dir();
-    let env = BTreeMap::from([
-        ("PATH".to_owned(), "/usr/bin:/bin".to_owned()),
-        ("TERM".to_owned(), "xterm-256color".to_owned()),
-    ]);
+    let (argv, env) = shell(script);
     let opening = Opening {
         helper,
-        argv: vec!["/bin/sh".to_owned(), "-c".to_owned(), script.to_owned()],
+        argv,
         cwd: folder,
         env,
         size: Size { cols: 80, rows: 24 },
@@ -100,9 +147,15 @@ async fn within<T>(case: impl Future<Output = T>) -> T {
 #[tokio::test]
 async fn what_is_typed_is_echoed_and_read_by_the_program() {
     within(async {
-        let mut terminal = open("printf ready; read line; printf 'got:%s.' \"$line\"").await;
+        let mut terminal = open(
+            "printf ready; read line; printf 'got:%s.' \"$line\"",
+            "Write-Host -NoNewline ready; $line = Read-Host; Write-Host -NoNewline \"got:$line.\"",
+        )
+        .await;
         terminal.until("ready").await;
-        terminal.send(Control::Input(b"hello\n".to_vec())).await;
+        terminal
+            .send(Control::Input([b"hello", ENTER].concat()))
+            .await;
         let seen = terminal.until("got:hello.").await;
         // The terminal echoes what is typed before the program answers it.
         let echoed = seen.find("hello").unwrap();
@@ -115,7 +168,12 @@ async fn what_is_typed_is_echoed_and_read_by_the_program() {
 #[tokio::test]
 async fn a_new_size_is_seen_by_the_program() {
     within(async {
-        let mut terminal = open("stty size; read x; stty size; printf done").await;
+        let size = "Write-Host \"$([Console]::WindowHeight) $([Console]::WindowWidth)\"";
+        let mut terminal = open(
+            "stty size; read x; stty size; printf done",
+            &format!("{size}; $null = Read-Host; {size}; Write-Host -NoNewline done"),
+        )
+        .await;
         terminal.until("24 80").await;
         terminal
             .send(Control::Resize(Size {
@@ -123,7 +181,7 @@ async fn a_new_size_is_seen_by_the_program() {
                 rows: 40,
             }))
             .await;
-        terminal.send(Control::Input(b"\n".to_vec())).await;
+        terminal.send(Control::Input(ENTER.to_vec())).await;
         terminal.until("40 120").await;
         terminal.until("done").await;
         assert_eq!(terminal.ended().await, Exit::Code(0));
@@ -134,8 +192,19 @@ async fn a_new_size_is_seen_by_the_program() {
 #[tokio::test]
 async fn a_stop_takes_the_whole_group() {
     within(async {
-        let mut terminal = open("sleep 1000 & printf 'pid:%s.' $!; wait").await;
-        let seen = terminal.until(".").await;
+        let mut terminal = open(
+            "sleep 1000 & printf 'pid:%s.' $!; wait",
+            "$p = Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep 1000' \
+             -NoNewWindow -PassThru; Write-Host -NoNewline \"pid:$($p.Id).\"; $p.WaitForExit()",
+        )
+        .await;
+        // The pid after its mark; a `.` before the mark (a console's title names `….exe`) is
+        // not its end.
+        let seen = terminal
+            .until_seen("pid:….", |seen| {
+                seen.split("pid:").nth(1).is_some_and(|rest| rest.contains('.'))
+            })
+            .await;
         let pid = seen
             .split("pid:")
             .nth(1)
@@ -147,15 +216,7 @@ async fn a_stop_takes_the_whole_group() {
         let exit = terminal.ended().await;
         assert!(matches!(exit, Exit::Killed(_)), "{exit:?}");
         // Gone, or a zombie its new parent has not reaped yet: nothing of it runs.
-        let state = std::process::Command::new("ps")
-            .args(["-o", "stat=", "-p", &pid])
-            .output()
-            .unwrap();
-        let state = String::from_utf8_lossy(&state.stdout);
-        assert!(
-            state.trim().is_empty() || state.trim().starts_with('Z'),
-            "the background child {pid} still runs: {state:?}"
-        );
+        assert!(!runs(&pid), "the background child {pid} still runs");
     })
     .await;
 }
@@ -163,7 +224,7 @@ async fn a_stop_takes_the_whole_group() {
 #[tokio::test]
 async fn the_exit_code_comes_back() {
     within(async {
-        let terminal = open("printf bye; exit 3").await;
+        let terminal = open("printf bye; exit 3", "Write-Host -NoNewline bye; exit 3").await;
         assert_eq!(terminal.ended().await, Exit::Code(3));
     })
     .await;
@@ -172,9 +233,19 @@ async fn the_exit_code_comes_back() {
 #[tokio::test]
 async fn the_program_has_the_terminal_as_its_own() {
     within(async {
-        let mut terminal = open("tty; printf 'term:%s.' \"$TERM\"").await;
+        let mut terminal = open(
+            "tty; printf 'term:%s.' \"$TERM\"",
+            "Write-Host -NoNewline \"out:$([Console]::IsOutputRedirected) term:$env:TERM.\"",
+        )
+        .await;
         let seen = terminal.until("term:xterm-256color.").await;
-        assert!(seen.starts_with("/dev/"), "{seen:?}");
+        // A terminal of its own: Unix names its device, Windows writes to the console itself.
+        let own = if cfg!(windows) {
+            seen.contains("out:False")
+        } else {
+            seen.starts_with("/dev/")
+        };
+        assert!(own, "{seen:?}");
         assert_eq!(terminal.ended().await, Exit::Code(0));
     })
     .await;

@@ -6,10 +6,11 @@
 //! `SYSTEMROOT` many do not start at all.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Windows;
-use crate::places::{BrowserFolder, Places};
+use crate::places::{PathStyle, Places};
 
 /// The variables every program the daemon starts for the person sees (S3).
 const BASE: [&str; 33] = [
@@ -95,8 +96,51 @@ impl Places for Windows {
         &BASE
     }
 
-    // A browser on Windows finds a native messaging host through the registry, not a folder.
-    fn browser_folders(_person: &Path) -> Vec<BrowserFolder> {
-        Vec::new()
+    fn path_style() -> PathStyle {
+        PathStyle::Windows
+    }
+
+    fn real(path: &Path) -> io::Result<PathBuf> {
+        std::fs::canonicalize(path).map(|real| plain(&real))
+    }
+}
+
+/// The verbatim path the system's canonical form gives (`\\?\C:\…`, `\\?\UNC\server\…`)
+/// as a person writes it, with an upper-case drive; a path not in Unicode stays as it is.
+fn plain(verbatim: &Path) -> PathBuf {
+    let Some(text) = verbatim.to_str() else {
+        return verbatim.to_path_buf();
+    };
+    let mut plain = match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!(r"\\{share}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(text).to_owned(),
+    };
+    if plain.get(1..2) == Some(":")
+        && let Some(drive) = plain.get_mut(..1)
+    {
+        drive.make_ascii_uppercase();
+    }
+    PathBuf::from(plain)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn a_verbatim_path_is_written_as_a_person_writes_it() {
+        let cases = [
+            (r"\\?\c:\Users\dev", r"C:\Users\dev"),
+            (r"\\?\UNC\srv\share\a", r"\\srv\share\a"),
+            (r"d:\x", r"D:\x"),
+            (r"\\srv\share", r"\\srv\share"),
+        ];
+        for (given, written) in cases {
+            assert_eq!(
+                super::plain(Path::new(given)),
+                Path::new(written),
+                "{given}"
+            );
+        }
     }
 }

@@ -15,6 +15,8 @@ localixd-contracts = { path = "../contracts" }
 agent-client-protocol-schema.workspace = true
 # A daemon a run started is asked to end as `localixd stop` asks, on every system.
 localixd-process = { path = "../process" }
+# A folder is named as the system writes it (`Places::real`: no verbatim `\\?\` on Windows).
+localixd-os = { path = "../os" }
 serde.workspace = true
 serde_json.workspace = true
 flowschema.workspace = true

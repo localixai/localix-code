@@ -64,9 +64,8 @@ impl Program {
     /// The command that starts it at the root of a tree of its own (`os::ProcessTree::lead`),
     /// its leader killed should the handle be dropped.
     pub(crate) fn command(&self) -> tokio::process::Command {
-        let mut command = tokio::process::Command::new(&self.file);
+        let mut command = Tree::command(&self.file, &self.args, &self.env);
         command
-            .args(&self.args)
             .env_clear()
             .envs(self.env.iter().map(|(name, value)| (name, value)))
             .kill_on_drop(true);

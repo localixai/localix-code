@@ -52,8 +52,9 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("localixd", None),
     // tests
     ("testkit", Some(&["contracts", "core"])),
-    // The live check speaks the contract's typed values, never a hand-written shape.
-    ("conformance", Some(&["contracts", "process"])),
+    // The live check speaks the contract's typed values, never a hand-written shape; a folder is
+    // named as the system writes it (`os`'s `Places::real`), as a client names one.
+    ("conformance", Some(&["contracts", "process", "os"])),
 ];
 
 /// Layers 0 and 1: sans-IO (P1).

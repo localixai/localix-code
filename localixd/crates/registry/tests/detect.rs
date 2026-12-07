@@ -12,6 +12,8 @@ mod packages;
 #[path = "support/tree.rs"]
 #[allow(dead_code, reason = "each test file uses part of the support")]
 mod tree;
+#[path = "detect/windows.rs"]
+mod windows;
 
 use localixd_registry::{DetectMachine, Detected, Entry, How, Platform, detect_with};
 use tree::{Node, Tree};
@@ -23,6 +25,7 @@ pub(crate) fn machine(path: &str, excluded: &[&str]) -> DetectMachine {
         path: Some(path.to_owned()),
         platform: Some(Platform::DarwinAarch64),
         excluded: excluded.iter().map(|folder| (*folder).to_owned()).collect(),
+        programs: Vec::new(),
     }
 }
 

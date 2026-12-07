@@ -2,7 +2,7 @@
 //! store's record of a session), an ask's timeout, what the other machines raised (a session
 //! made, a client that said `initialize`), and a client that left.
 
-use localixd_contracts::access::{AccessAskResult, AskTarget, RefusalReason, normal};
+use localixd_contracts::access::{AccessAskResult, AskTarget, RefusalReason};
 use localixd_contracts::acp::Error;
 
 use super::desk::Stage;
@@ -82,7 +82,7 @@ impl Machine for Access {
                     Reply::Store(_) | Reply::Rpc(_) | Reply::Read(_) | Reply::Git(_) => None,
                 };
                 let place = record.map_or_else(AskTarget::default, |record| AskTarget {
-                    folder: Some(normal(&record.cwd).unwrap_or(record.cwd)),
+                    folder: Some(world.paths.normal(&record.cwd).unwrap_or(record.cwd)),
                     harness: Some(record.harness),
                 });
                 if let Stage::Looking {
@@ -129,7 +129,7 @@ impl Machine for Access {
         }) = event
         {
             let place = AskTarget {
-                folder: Some(normal(cwd).unwrap_or_else(|| cwd.clone())),
+                folder: Some(world.paths.normal(cwd).unwrap_or_else(|| cwd.clone())),
                 harness: Some(harness.clone()),
             };
             self.places.insert(session.clone(), place);

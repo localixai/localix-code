@@ -204,6 +204,7 @@ proptest! {
             path: Some("/opt/bin:/home/me/.agent/bin:relative".to_owned()),
             platform: Some(Platform::DarwinAarch64),
             excluded: vec!["/home/me/.localixd".to_owned()],
+            programs: Vec::new(),
         };
         let mut forward = Tree::new(spec.clone(), &[]);
         let found = detect_with(&entries, &machine, |read| forward.answer(read));

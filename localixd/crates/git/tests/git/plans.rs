@@ -129,7 +129,7 @@ proptest! {
     #[test]
     fn every_operation_asks_only_what_it_may_and_ends(answers in prop::collection::vec(answer(), 1..12), hidden in any::<bool>()) {
         let root = Root::try_from(ROOT.to_owned()).unwrap();
-        let hide = if hidden { Hide::new(["/work/repo/.localixd/daemon.db".to_owned()]) } else { Hide::nothing() };
+        let hide = if hidden { Hide::new(["/work/repo/.localixd/daemon.db".to_owned()], localixd_contracts::access::PathFlavor::Posix) } else { Hide::nothing() };
         let paths = person_paths();
         let named: Vec<&str> = paths.iter().map(GitPath::as_str).collect();
         let message = CommitMessage::try_from("-m --amend".to_owned()).unwrap();
@@ -182,7 +182,10 @@ fn nothing_hidden_asks_for_no_top_and_reads_paths_literally() {
         ]
     );
     assert_eq!(plan_reading(&plan), "1");
-    let hide = Hide::new(["/work/repo/.localixd/daemon.db".to_owned()]);
+    let hide = Hide::new(
+        ["/work/repo/.localixd/daemon.db".to_owned()],
+        localixd_contracts::access::PathFlavor::Posix,
+    );
     let Step::Run(locate, stage) = Stage::start(&root, &person_paths(), &hide) else {
         panic!("stage asks for the top");
     };

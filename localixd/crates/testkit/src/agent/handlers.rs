@@ -102,7 +102,7 @@ const RELEASE: &str = "_fake/release";
 fn initialize(agent: &Agent, params: &Value) -> Value {
     let methods = super::sign_in::methods(agent, params);
     json!({
-        "protocolVersion": 2,
+        "protocolVersion": if agent.options.has(Quirk::Later) { 3 } else { 2 },
         "info": { "name": agent.options.name, "version": "1.0.0" },
         "capabilities": fake_capabilities(agent.options.has(Quirk::SessionOptions)),
         "authMethods": methods,

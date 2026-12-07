@@ -16,6 +16,8 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 
+use localixd_os::{Native, Places as _};
+
 use localixd_contracts::ext::files::FilesChanged;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::time::Now;
@@ -310,7 +312,7 @@ impl Task {
 /// when it does not exist yet, and the watch is opened again until it does.
 async fn real(root: String) -> String {
     let given = PathBuf::from(&root);
-    tokio::task::spawn_blocking(move || std::fs::canonicalize(given).ok())
+    tokio::task::spawn_blocking(move || Native::real(&given).ok())
         .await
         .ok()
         .flatten()

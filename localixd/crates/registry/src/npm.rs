@@ -8,13 +8,14 @@
 
 use std::collections::BTreeSet;
 
+use localixd_contracts::access::PathFlavor;
 use serde_json::{Map, Value, json};
 
 use crate::archive::{ArchiveKind, archive_kind, unsafe_name};
 use crate::definition::{BinaryPlan, BuildDigest, PlanError, base, definition};
 use crate::entry::{Entry, EntryVersion, Target};
 use crate::names::{PackageKind, SpecError, pinned_package};
-use crate::path::{is_absolute, normalize, resolve};
+use crate::path::{normalize, resolve_as, strictly_inside};
 
 /// The published npm registry; `LOCALIXD_NPM_REGISTRY` points the daemon elsewhere.
 pub const NPM_REGISTRY_URL: &str = "https://registry.npmjs.org";
@@ -264,7 +265,7 @@ fn bin_of(bin: Option<&Value>, name: &str) -> Option<String> {
     (!path.is_empty()).then(|| path.to_owned())
 }
 
-/// The build `release` becomes under `install_root`: its tarball, pinned to its SHA-512,
+/// The build `release` becomes under `install_root`, a path as `paths` writes one: its tarball, pinned to its SHA-512,
 /// unpacked into `<installRoot>/<id>/<version>`, run as `node <script>`; it needs `node`, and
 /// `npm` too when it has dependencies to install.
 ///
@@ -275,21 +276,17 @@ pub fn node_plan(
     entry: &Entry,
     package: &NpmPackage,
     release: &NpmRelease,
+    paths: PathFlavor,
     install_root: &str,
 ) -> Result<BinaryPlan, PlanError> {
-    if !is_absolute(install_root) {
-        return Err(PlanError::RelativeRoot);
-    }
-    let dir = normalize(&format!(
-        "{install_root}/{}/{}",
-        entry.id,
-        package.version.as_str()
-    ));
+    let version = format!("{}/{}", entry.id, package.version.as_str());
+    let dir = resolve_as(paths, install_root, &version)
+        .filter(|_| paths.is_absolute(install_root))
+        .ok_or(PlanError::RelativeRoot)?;
     let cmd = format!("{TARBALL_FOLDER}/{}", release.bin);
-    let script = resolve(&dir, &cmd);
-    if !script.starts_with(&format!("{dir}/")) {
-        return Err(PlanError::CommandOutside(release.bin.clone()));
-    }
+    let script = resolve_as(paths, &dir, &cmd)
+        .filter(|script| strictly_inside(paths, script, &dir))
+        .ok_or_else(|| PlanError::CommandOutside(release.bin.clone()))?;
     let npx = entry.distribution.npx.as_ref();
     let mut argv = vec!["node".to_owned(), script];
     argv.extend(npx.and_then(|npx| npx.args.clone()).into_iter().flatten());

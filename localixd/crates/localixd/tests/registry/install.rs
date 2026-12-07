@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use localixd::install::{Limits, install_binary};
+use localixd_contracts::access::PathFlavor;
 use localixd_http::Client;
 use localixd_registry::definition::{BinaryPlan, InstallPlan, definition_for};
 use localixd_registry::{Platform, parse_entry};
@@ -13,7 +14,15 @@ use serde_json::json;
 use super::server::serve;
 use super::tar::{Member, sha256, tar_gz};
 
+/// The build's command: a script that says its first argument, in the form this system runs.
+#[cfg(unix)]
 pub(crate) const SCRIPT: &str = "#!/bin/sh\necho installed-agent \"$@\"\n";
+/// The build's command: a script that says its first argument, in the form this system runs.
+#[cfg(windows)]
+pub(crate) const SCRIPT: &str = "@echo installed-agent %~1\r\n";
+
+/// The command's file name: a batch file on Windows, where a program is one by its name.
+pub(crate) const AGENT: &str = if cfg!(windows) { "agent.cmd" } else { "agent" };
 
 pub(crate) struct Scratch {
     pub(crate) folder: tempfile::TempDir,
@@ -55,7 +64,7 @@ pub(crate) fn plan_for(
     change: &serde_json::Value,
     base: &str,
 ) -> BinaryPlan {
-    let mut target = json!({ "archive": "https://example.com/agent.tar.gz", "cmd": "./bin/agent", "args": ["acp"], "sha256": sha256(bytes) });
+    let mut target = json!({ "archive": "https://example.com/agent.tar.gz", "cmd": format!("./bin/{AGENT}"), "args": ["acp"], "sha256": sha256(bytes) });
     for (key, value) in change.as_object().unwrap() {
         target[key] = value.clone();
     }
@@ -64,6 +73,11 @@ pub(crate) fn plan_for(
     let InstallPlan::Binary(mut plan) = definition_for(
         &entry,
         Some(Platform::LinuxX86_64),
+        if cfg!(windows) {
+            PathFlavor::Windows
+        } else {
+            PathFlavor::Posix
+        },
         &scratch.root().to_string_lossy(),
     )
     .unwrap() else {
@@ -81,7 +95,7 @@ pub(crate) fn plan_for(
 pub(crate) fn good() -> Vec<Member> {
     vec![
         Member::Dir("bin/"),
-        Member::File("bin/agent".to_owned(), SCRIPT, 0o644),
+        Member::File(format!("bin/{AGENT}"), SCRIPT, 0o644),
     ]
 }
 
@@ -111,11 +125,20 @@ pub(crate) async fn install(plan: &BinaryPlan, limits: Limits) -> Result<Vec<Str
 /// on Linux a build written a moment ago can be busy while other tests start processes, and the
 /// adapter tries such a start again.
 pub(crate) async fn ran(argv: &[String]) -> String {
-    let program = localixd_process::Program::new(&argv[0]).args(&argv[1..]);
+    // Windows' own folder, which its command interpreter needs to run a batch file; the daemon's
+    // base environment carries it too.
+    let system: Vec<(String, String)> =
+        std::env::var("SYSTEMROOT").map_or_default(|root| vec![("SYSTEMROOT".to_owned(), root)]);
+    let program = localixd_process::Program::new(&argv[0])
+        .args(&argv[1..])
+        .env(system);
     let output = localixd_process::run(&localixd_process::Run::new(program))
         .await
         .unwrap();
-    String::from_utf8(output.stdout).unwrap()
+    // A batch file ends its lines as Windows does.
+    String::from_utf8(output.stdout)
+        .unwrap()
+        .replace("\r\n", "\n")
 }
 
 pub(crate) fn routes(path: &str, bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
@@ -133,7 +156,12 @@ async fn unpacks_a_verified_tar_gz_and_makes_its_command_executable_at_an_absolu
     )
     .await
     .unwrap();
-    let command = scratch.root().join("example-agent/1.2.3/bin/agent");
+    let command = scratch
+        .root()
+        .join("example-agent")
+        .join("1.2.3")
+        .join("bin")
+        .join(AGENT);
     assert_eq!(
         argv,
         vec![command.to_string_lossy().into_owned(), "acp".to_owned()]
@@ -165,7 +193,7 @@ async fn replaces_the_same_version_when_installed_again() {
 async fn installs_a_raw_binary_as_its_command() {
     let scratch = Scratch::new();
     let server = serve(routes("/download/agent-linux", SCRIPT.as_bytes())).await;
-    let change = json!({ "archive": "https://example.com/download/agent-linux", "cmd": "./agent" });
+    let change = json!({ "archive": "https://example.com/download/agent-linux", "cmd": format!("./{AGENT}") });
     let argv = install(
         &plan_for(&scratch, SCRIPT.as_bytes(), &change, &server.base),
         Limits::default(),
@@ -188,7 +216,7 @@ async fn unpacks_a_zip() {
     let scratch = Scratch::new();
     let made = scratch.folder.path().join("made");
     std::fs::create_dir_all(made.join("bin")).unwrap();
-    std::fs::write(made.join("bin/agent"), SCRIPT).unwrap();
+    std::fs::write(made.join("bin").join(AGENT), SCRIPT).unwrap();
     std::process::Command::new("zip")
         .args(["-q", "-r", "../agent.zip", "bin"])
         .current_dir(&made)

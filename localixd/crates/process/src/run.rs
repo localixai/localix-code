@@ -125,9 +125,11 @@ async fn start(run: &Run) -> Result<(Spawned, Group), ProcessError> {
     Ok((spawned, group))
 }
 
-/// What the pipes came to: the output cut at its limit, or read whole and the leader ended.
+/// What the pipes came to: the output cut at its limit (its pipe, held open until the run's stop
+/// has reached the program, so that it cannot end by itself first on finding it closed), or read
+/// whole and the leader ended.
 enum Exchanged {
-    Cut,
+    Cut(Option<tokio::process::ChildStdout>),
     Ended(ExitStatus),
 }
 
@@ -139,7 +141,8 @@ async fn exchange(
     out: &mut Vec<u8>,
     err: &mut Tail,
 ) -> Result<Exchanged, ProcessError> {
-    let (stdin, stdout, stderr) = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+    let (stdin, mut stdout, stderr) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take());
     let write = async {
         if let (Some(mut pipe), Some(bytes)) = (stdin, &run.input) {
             // A child that ends without reading its input answers by its exit, not by this
@@ -148,7 +151,7 @@ async fn exchange(
         }
     };
     let read_out = async {
-        match stdout {
+        match stdout.as_mut() {
             Some(pipe) if run.keep => head(pipe, run.limit, out).await,
             Some(pipe) => count(pipe, run.limit).await,
             None => Ok(false),
@@ -160,15 +163,32 @@ async fn exchange(
             None => Ok(()),
         }
     };
-    let ((), cut, read) = tokio::join!(write, read_out, read_err);
     let failed = |source| ProcessError::Read {
         program: run.program.name(),
         source,
     };
+    // The input and the error output go on beside the output; a cut is answered the moment it
+    // happens, not once the error output ends: that ends only when the program does, and a
+    // program whose output was cut may end by itself first, its stop then too late.
+    let cut = {
+        let rest = async { tokio::join!(write, read_err).1 };
+        tokio::pin!(read_out, rest);
+        let mut read = None;
+        let cut = loop {
+            tokio::select! {
+                cut = &mut read_out => break cut,
+                done = &mut rest, if read.is_none() => read = Some(done),
+            }
+        };
+        match (cut, read) {
+            (Ok(false), Some(read)) => read.map(|()| false),
+            (Ok(false), None) => rest.await.map(|()| false),
+            (cut, _) => cut,
+        }
+    };
     if cut.map_err(failed)? {
-        return Ok(Exchanged::Cut);
+        return Ok(Exchanged::Cut(stdout));
     }
-    read.map_err(failed)?;
     let status = child.wait().await.map_err(|source| ProcessError::Wait {
         program: run.program.name(),
         source,
@@ -191,15 +211,16 @@ pub async fn run(run: &Run) -> Result<Output, ProcessError> {
     let mut out = Vec::with_capacity(run.limit.min(64 * 1024));
     let mut err = Tail::new(run.errors);
     let outcome = timeout_at(deadline, exchange(run, &mut child, &mut out, &mut err)).await;
-    let cut = matches!(outcome, Ok(Ok(Exchanged::Cut)));
+    let cut = matches!(outcome, Ok(Ok(Exchanged::Cut(_))));
     let ended = match outcome {
         Ok(Ok(Exchanged::Ended(status))) => {
             // It ended whole: what it left behind on purpose (a hook's background job) stays.
             group.disarm();
             Ended::Exit(Exit::from(status))
         }
-        Ok(Ok(Exchanged::Cut)) => {
+        Ok(Ok(Exchanged::Cut(held))) => {
             let stopped = group.stop(child.wait(), run.grace).await;
+            drop(held);
             let status = stopped.or_else(|| child.try_wait().ok().flatten());
             Ended::Exit(status.map_or(Tree::killed(), Exit::from))
         }

@@ -137,6 +137,21 @@ fn a_command_is_looked_for_by_the_names_this_system_runs() {
         "at least one name: {names:?}"
     );
     assert!(names.iter().all(|name| name.starts_with("tool")));
+    // A name tried is the bare one, or the bare one with each extension a program runs by.
+    let extensions = Native::program_extensions();
+    let tried: Vec<String> = if extensions.is_empty() {
+        vec!["tool".to_owned()]
+    } else {
+        extensions
+            .iter()
+            .map(|extension| format!("tool.{extension}"))
+            .collect()
+    };
+    assert_eq!(names, tried);
+    // A name that has a program's extension already is looked for as it is.
+    if extensions.is_empty() || extensions.iter().any(|extension| extension == "cmd") {
+        assert_eq!(Native::program_files("tool.cmd"), ["tool.cmd"]);
+    }
 }
 
 #[test]

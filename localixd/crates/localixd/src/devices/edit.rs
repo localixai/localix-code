@@ -103,12 +103,14 @@ fn id_for(name: &str, config: &AccessConfig) -> Result<DeviceId, DevicesError> {
 /// A folder as `access.toml` keeps it: `~` and `~/…` as written, anything else absolute (a
 /// relative one from where the command runs).
 fn folder_of(folder: &str) -> Result<Folder, DevicesError> {
-    let kept = if folder == "~" || folder.starts_with("~/") || folder.starts_with('/') {
+    let paths = crate::access::paths();
+    let home = folder == "~" || folder.starts_with("~/") || folder.starts_with("~\\");
+    let kept = if home || paths.is_absolute(folder) {
         folder.to_owned()
     } else {
         let here = std::env::current_dir().map_err(|error| refused(&error))?;
-        let joined = format!("{}/{folder}", here.display());
-        localixd_contracts::access::normal(&joined).unwrap_or(joined)
+        let joined = here.join(folder).to_string_lossy().into_owned();
+        paths.normal(&joined).unwrap_or(joined)
     };
     Folder::try_from(kept).map_err(|error| refused(&error))
 }
@@ -157,7 +159,7 @@ fn change_access(
     let edited = AccessConfig::edit(&text, |meant| *meant = config).map_err(|source| {
         DevicesError::Config {
             path: home.join(ACCESS_FILE),
-            source,
+            source: Box::new(source),
         }
     })?;
     write(home, ACCESS_FILE, &edited.text)
@@ -217,7 +219,7 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
     let settings =
         DaemonSettings::parse(&read_text(&settings)?).map_err(|source| DevicesError::Config {
             path: settings,
-            source,
+            source: Box::new(source),
         })?;
     let address = settings.listen.tcp.map(|tcp| format!("ws://{tcp}/acp"));
     Ok(Added {

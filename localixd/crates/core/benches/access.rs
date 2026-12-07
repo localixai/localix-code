@@ -45,6 +45,7 @@ fn viewer() -> DeviceGrant {
         decisions: Decisions::all(Decision::Deny).with(Capability::SessionsRead, Decision::Allow),
         folders: Some(vec!["/Users/person/code".to_owned()]),
         harnesses: None,
+        paths: localixd_contracts::access::PathFlavor::Posix,
     }
 }
 

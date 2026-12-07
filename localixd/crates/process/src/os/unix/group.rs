@@ -31,6 +31,16 @@ impl ProcessTree for Group {
         super::signals::children_get_default_signals();
     }
 
+    fn command(
+        file: &std::ffi::OsStr,
+        args: &[std::ffi::OsString],
+        _env: &[(std::ffi::OsString, std::ffi::OsString)],
+    ) -> tokio::process::Command {
+        let mut command = tokio::process::Command::new(file);
+        command.args(args);
+        command
+    }
+
     fn lead(command: &mut tokio::process::Command) {
         command.process_group(0);
     }

@@ -156,6 +156,11 @@ async fn a_replaced_program_retires_serve_after_its_turn_and_the_bridge_exits_0(
         .await;
     let next = home.bin().join(".localixd.next");
     std::fs::copy(env!("CARGO_BIN_EXE_localixd"), &next).unwrap();
+    // Windows replaces no program that runs, but lets it be moved aside first, as an update there
+    // does.
+    if cfg!(windows) {
+        std::fs::rename(&program, home.bin().join(".localixd.old")).unwrap();
+    }
     std::fs::rename(&next, &program).unwrap();
 
     client.idle().await;

@@ -129,7 +129,13 @@ fn local_listed_by_a_change_keeps_its_shell() {
     let config = AccessConfig::parse(&read(home.path(), ACCESS_FILE)).unwrap();
     let today = localixd_contracts::time::Date::try_from("2026-12-07".to_owned()).unwrap();
     let grant = config
-        .local_grant(&today, &|folder| folder.to_owned())
+        .local_grant(
+            &today,
+            localixd_config::access::Reals {
+                paths: crate::access::paths(),
+                real: &|folder: &str| folder.to_owned(),
+            },
+        )
         .unwrap();
     assert_eq!(
         grant.decisions.of(Capability::TerminalsShell),

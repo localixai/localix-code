@@ -61,15 +61,17 @@ impl Core {
             .ruled(boot.rules);
         let pool =
             harnesses::Pool::new(boot.harnesses, boot.default_harness).idling(boot.harness_idle_ms);
+        let mut world = World::new(boot.version, pool, boot.seed, boot.wall_ms);
+        world.paths = boot.access.paths;
         Self {
-            world: World::new(boot.version, pool, boot.seed, boot.wall_ms),
+            world,
             protocol: Protocol,
             sessions,
             index: Index::default(),
             access: Access::new(boot.access.clone()),
             files: Files::default(),
             git: Git,
-            host: Host::new(boot.access.home.clone()),
+            host: Host::new(boot.access.home.clone()).reading(boot.access.paths),
             auth: Auth,
             usage: Usage::new(boot.limits).remembering(&boot.facts),
             terminals: Terminals::default(),

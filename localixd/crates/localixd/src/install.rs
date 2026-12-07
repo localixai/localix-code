@@ -21,7 +21,7 @@ use localixd_registry::archive::{
 };
 use localixd_registry::definition::{BinaryPlan, BuildDigest};
 use localixd_registry::entry::Target;
-use localixd_registry::path::resolve;
+use localixd_registry::path::resolve_as;
 
 pub(crate) mod npm;
 
@@ -187,7 +187,9 @@ async fn place(
     let kind = archive_kind(&target.archive)?;
     let folder = out.to_string_lossy();
     if kind == ArchiveKind::Raw {
-        let command = PathBuf::from(resolve(&folder, &target.cmd));
+        let command = resolve_as(crate::access::paths(), &folder, &target.cmd)
+            .map(PathBuf::from)
+            .ok_or_else(|| Unpacked::CommandOutside(target.cmd.clone()))?;
         if let Some(parent) = command.parent() {
             std::fs::create_dir_all(parent).map_err(|source| Unpacked::Io {
                 path: parent.to_owned(),

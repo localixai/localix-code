@@ -7,10 +7,12 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
+use localixd_contracts::access::PathFlavor;
 use localixd_files::bounded::READ_DEADLINE;
 use localixd_fs::view;
 use localixd_harness::definition::HarnessDefinition;
 use localixd_http::{Client, HttpError};
+use localixd_os::{Native, PrivateFiles as _};
 use localixd_registry::archive::{ICON_FETCH_MAX_BYTES, REGISTRY_MAX_BYTES};
 use localixd_registry::cache::{REGISTRY_CACHE_FILE, RegistryCache};
 use localixd_registry::entry::Refused;
@@ -232,13 +234,14 @@ pub fn this_platform() -> Option<Platform> {
 
 /// The machine as detection sees it: PATH as a harness would start with it, and the builds
 /// `harness add` put in the daemon's home (their real path too) excluded. The rest of the home is
-/// looked in: the Node.js and the adapters the daemon installs with npm are found there.
+/// looked in: the Node.js and the adapters the daemon installs with npm are found there. A
+/// program is one by its name where the system says so (`PATHEXT`).
 #[must_use]
 pub fn machine(home: &Path, env: &BTreeMap<String, String>) -> DetectMachine {
     let builds = home.join("agents");
-    let shown = builds.to_string_lossy().into_owned();
+    let shown = detected(&builds.to_string_lossy());
     let mut excluded = vec![shown.clone()];
-    if let Some(real) = view::real(&builds).map(|real| real.to_string_lossy().into_owned())
+    if let Some(real) = view::real(&builds).map(|real| detected(&real.to_string_lossy()))
         && real != shown
     {
         excluded.push(real);
@@ -247,6 +250,15 @@ pub fn machine(home: &Path, env: &BTreeMap<String, String>) -> DetectMachine {
         path: env.get("PATH").cloned(),
         platform: this_platform(),
         excluded,
+        programs: Native::program_extensions(),
+    }
+}
+
+/// `path` as detection writes it: with `/` on every system (a Windows path keeps its drive).
+fn detected(path: &str) -> String {
+    match crate::access::paths() {
+        PathFlavor::Windows => path.replace('\\', "/"),
+        PathFlavor::Posix => path.to_owned(),
     }
 }
 
@@ -266,7 +278,7 @@ async fn read_one(read: Read) -> (Read, Answer) {
                     .collect(),
             ),
             Read::Real(path) => Answer::Real(
-                view::real(Path::new(path)).map(|real| real.to_string_lossy().into_owned()),
+                view::real(Path::new(path)).map(|real| detected(&real.to_string_lossy())),
             ),
             Read::Stat(path) => Answer::Stat(view::stat(Path::new(path)).map(|stat| FileStat {
                 file: stat.file,

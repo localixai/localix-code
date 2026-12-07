@@ -21,7 +21,7 @@ fn initialize(daemon: &mut Daemon) -> Outcome {
 
 /// The work folder by its real path, as a root names it.
 fn root(daemon: &Daemon) -> Result<String, Failure> {
-    let real = std::fs::canonicalize(daemon.home().work())
+    let real = <localixd_os::Native as localixd_os::Places>::real(daemon.home().work())
         .map_err(|error| Failure(format!("the work folder: {error}")))?;
     Ok(real.display().to_string())
 }
@@ -111,7 +111,13 @@ pub(crate) fn files_viewer_reads_only(daemon: &mut Daemon) -> Outcome {
     let write = json!({ "root": root, "path": "x", "text": "", "base": null });
     let write = daemon.request("_ai.localix/files/write", &write)?;
     ensure(code(&write) == -32003, || format!("{write}"))?;
-    let elsewhere = daemon.request("_ai.localix/files/list", &json!({ "root": "/" }))?;
+    // The system's root, outside every grant: `/`, or the drive the scratch folder is on.
+    let top = std::env::temp_dir()
+        .ancestors()
+        .last()
+        .map(Path::to_path_buf);
+    let top = top.map_or_else(|| "/".to_owned(), |top| top.display().to_string());
+    let elsewhere = daemon.request("_ai.localix/files/list", &json!({ "root": top }))?;
     ensure(code(&elsewhere) == -32003, || format!("{elsewhere}"))
 }
 
@@ -277,11 +283,12 @@ pub(crate) fn machine_info_and_harnesses(daemon: &mut Daemon) -> Outcome {
 
 /// What a case writes into the daemon's folder before it starts.
 pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
-    let work = std::fs::canonicalize(home.work())
+    let work = <localixd_os::Native as localixd_os::Places>::real(home.work())
         .map_err(|error| Failure(format!("the work folder: {error}")))?;
     let access = match case {
         "files_viewer_reads_only" => format!(
-            "[devices.local]\nprofile = \"viewer\"\nfolders = [\"{}\"]\n",
+            // A literal string: a Windows folder's `\\` is no escape in it.
+            "[devices.local]\nprofile = \"viewer\"\nfolders = ['{}']\n",
             work.display()
         ),
         "git_approver_refused" => "[devices.local]\nprofile = \"approver\"\n".to_owned(),

@@ -114,6 +114,8 @@ pub struct Host {
     /// The daemon's own folder: a harness installed there (`localixd harness add`) is not
     /// watched, as the daemon writes there itself.
     own: Option<String>,
+    /// How this machine writes a path: which commands and `PATH` folders are absolute.
+    paths: localixd_contracts::access::PathFlavor,
     /// The install folders followed now (`installs`).
     places: std::collections::BTreeSet<String>,
     /// The daemon's `PATH` folders: followed with the install folders while a client listens.
@@ -135,6 +137,13 @@ impl Host {
             own,
             ..Self::default()
         }
+    }
+
+    /// The same, reading paths as `paths` writes them.
+    #[must_use]
+    pub const fn reading(mut self, paths: localixd_contracts::access::PathFlavor) -> Self {
+        self.paths = paths;
+        self
     }
 }
 

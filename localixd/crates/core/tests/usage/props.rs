@@ -111,6 +111,7 @@ fn device(name: &str, usage: bool, harnesses: Option<&[&str]>) -> DeviceGrant {
         decisions: Decisions::all(Decision::Allow).with(Capability::UsageRead, decision),
         folders: None,
         harnesses: harnesses.map(|list| list.iter().map(|each| id(each)).collect()),
+        paths: localixd_contracts::access::PathFlavor::Posix,
     }
 }
 

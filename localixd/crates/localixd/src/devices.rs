@@ -62,9 +62,9 @@ pub enum DevicesError {
     Config {
         /// The file.
         path: PathBuf,
-        /// What is wrong.
+        /// What is wrong (boxed: it is large, and an error is passed up by value).
         #[source]
-        source: ConfigError,
+        source: Box<ConfigError>,
     },
     /// A file could not be written.
     #[error("{}: {source}", path.display())]
@@ -100,8 +100,10 @@ fn read_text(path: &Path) -> Result<String, DevicesError> {
 fn read_access(home: &Path) -> Result<(String, AccessConfig), DevicesError> {
     let path = home.join(ACCESS_FILE);
     let text = read_text(&path)?;
-    let config =
-        AccessConfig::parse(&text).map_err(|source| DevicesError::Config { path, source })?;
+    let config = AccessConfig::parse(&text).map_err(|source| DevicesError::Config {
+        path,
+        source: Box::new(source),
+    })?;
     Ok((text, config))
 }
 
@@ -117,7 +119,10 @@ fn read_devices(home: &Path) -> Result<DevicesFile, DevicesError> {
     if text.is_empty() {
         return Ok(DevicesFile::default());
     }
-    DevicesFile::parse(&text).map_err(|source| DevicesError::Config { path, source })
+    DevicesFile::parse(&text).map_err(|source| DevicesError::Config {
+        path,
+        source: Box::new(source),
+    })
 }
 
 /// Writes `text` over the home's file `name`, private and whole (S4).
@@ -128,9 +133,10 @@ fn write(home: &Path, name: &str, text: &str) -> Result<(), DevicesError> {
 
 fn write_devices(home: &Path, file: &DevicesFile) -> Result<(), DevicesError> {
     let path = home.join(DEVICES_FILE);
-    let text = file
-        .print()
-        .map_err(|source| DevicesError::Config { path, source })?;
+    let text = file.print().map_err(|source| DevicesError::Config {
+        path,
+        source: Box::new(source),
+    })?;
     write(home, DEVICES_FILE, &text)
 }
 

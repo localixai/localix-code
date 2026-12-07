@@ -191,6 +191,7 @@ fn main() -> ExitCode {
         path: Some(path),
         platform: Some(Platform::DarwinAarch64),
         excluded: vec!["/Users/me/.localixd".to_owned()],
+        programs: Vec::new(),
     };
     // A fixture that finds nothing would measure nothing: the npm installs and the uv tools are
     // there to be found.

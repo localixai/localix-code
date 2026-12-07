@@ -27,6 +27,14 @@ already on PATH is found by its command's name alone: elsewhere a name under fou
 one plain word outside its maker's folder, is not taken as an agent, since it could be any
 program's (the daemon starts what it finds, to learn what it offers).
 
+On Windows a command on PATH is a file with one of the extensions `PATHEXT` names that the system
+starts (`.exe`, `.com`, `.cmd`, `.bat`), found by its name without it, as a shell finds one: an
+agent installed with npm is the `.cmd` shim npm writes beside its `node_modules`, and is found
+through it as through npm's link on Unix. The shim is run as the Node.js script it names (the
+`node.exe` beside it, else `node` on PATH), with no command interpreter between; any other batch
+file is run by `cmd.exe /d /s /c` with each argument quoted and every character the interpreter
+reads as its own escaped, so no argument is ever a command.
+
 The three are merged by id in that order: an installed harness, then one detected, then the
 person's entry, each later one over the earlier. A harness that is none of these is unknown, and a
 client that asks for it is refused (`-32602`, `no such harness`).

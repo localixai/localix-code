@@ -51,7 +51,9 @@ impl Index {
             .map(|cwd| cwd.0.to_string_lossy().into_owned());
         let rows = self.rows.after(after.as_ref()).filter(|(_, row)| {
             harnesses.contains(&row.harness)
-                && cwd.as_deref().is_none_or(|cwd| under_folder(&row.cwd, cwd))
+                && cwd
+                    .as_deref()
+                    .is_none_or(|cwd| under_folder(&row.cwd, cwd, world.paths))
                 && may_list(&grant, Some(&row.cwd), &row.harness)
         });
         let (page, next_cursor) = page_of(rows, LIST_PAGE);

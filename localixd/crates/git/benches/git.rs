@@ -58,7 +58,10 @@ fn output(count: usize, untracked_only: bool) -> Vec<u8> {
 fn main() -> ExitCode {
     let mut bench = Bench::from_args();
     let changes = output(GIT_FILES, false);
-    let hide = Hide::new(["/work/repo/.localixd/daemon.db".to_owned()]);
+    let hide = Hide::new(
+        ["/work/repo/.localixd/daemon.db".to_owned()],
+        localixd_contracts::access::PathFlavor::Posix,
+    );
     bench.measure("status 5000 files", Duration::from_millis(5), || {
         let parsed = parse_status(black_box(&changes), GIT_FILES, |file| {
             !hide.covers("/work/repo", &file.path)

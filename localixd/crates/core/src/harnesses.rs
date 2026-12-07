@@ -90,6 +90,12 @@ pub struct Checked {
     pub terminal: Option<Vec<String>>,
 }
 
+/// A command as the harness list tells it: its name alone, after the last folder of either
+/// system's form (`/` or `\`), since its path names the person's home.
+pub(crate) fn command_name(command: &str) -> &str {
+    command.rsplit(['/', '\\']).next().unwrap_or(command)
+}
+
 impl HarnessEntry {
     /// The harness as `_ai.localix/harnesses/list` tells it: the command by its name, never its
     /// path (a found agent's path names the person's home folder).
@@ -101,7 +107,7 @@ impl HarnessEntry {
             command: checked
                 .command
                 .as_deref()
-                .map(|command| command.rsplit('/').next().unwrap_or(command).to_owned()),
+                .map(|command| command_name(command).to_owned()),
             found: checked.found.clone(),
             tested: checked.tested.clone(),
             install: checked.install.clone(),

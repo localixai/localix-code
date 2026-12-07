@@ -33,7 +33,7 @@ struct Repo {
 impl Repo {
     fn new() -> Self {
         let (dir, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let path = dir.path().canonicalize().unwrap();
+        let path = <localixd_os::Native as localixd_os::Places>::real(dir.path()).unwrap();
         let env = BTreeMap::from([
             ("PATH".to_owned(), std::env::var("PATH").unwrap()),
             (

@@ -62,18 +62,19 @@ pub fn prefix(home: &Path) -> PathBuf {
 /// under [`prefix`]. Each is there before it exists, so what is installed later is found.
 pub fn widen(env: &mut BTreeMap<String, String>, home: &Path) {
     let ours = [prefix(home).join("bin"), bin(home)];
-    let mut folders: Vec<String> = env.get("PATH").map_or_else(Vec::new, |path| {
-        path.split(':').map(str::to_owned).collect()
-    });
-    for folder in ours
-        .iter()
-        .map(|folder| folder.to_string_lossy().into_owned())
-    {
+    // The system's own separator (`:`, `;` on Windows), as std splits and joins a `PATH`.
+    let mut folders: Vec<PathBuf> = env
+        .get("PATH")
+        .map_or_else(Vec::new, |path| std::env::split_paths(path).collect());
+    for folder in ours {
         if !folders.contains(&folder) {
             folders.push(folder);
         }
     }
-    env.insert("PATH".to_owned(), folders.join(":"));
+    // A folder with the separator in its name cannot be joined: the `PATH` stays as it was.
+    if let Ok(joined) = std::env::join_paths(&folders) {
+        env.insert("PATH".to_owned(), joined.to_string_lossy().into_owned());
+    }
 }
 
 /// The npm to install with: the first on `env`'s `PATH` (the person's, else the daemon's own),
@@ -147,17 +148,21 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::Path;
 
-    use super::widen;
+    use super::{bin, prefix, widen};
 
     #[test]
     fn the_daemons_own_folders_come_last_and_once() {
         let home = Path::new("/h/.localixd");
-        let mut env: BTreeMap<String, String> = [("PATH".to_owned(), "/a:/b".to_owned())].into();
+        let own = std::env::join_paths(["/a", "/b"]).unwrap();
+        let mut env: BTreeMap<String, String> =
+            [("PATH".to_owned(), own.to_string_lossy().into_owned())].into();
         widen(&mut env, home);
         widen(&mut env, home);
+        let read: Vec<_> = std::env::split_paths(&env["PATH"]).collect();
+        let a_b = ["/a", "/b"].map(std::path::PathBuf::from);
         assert_eq!(
-            env["PATH"],
-            "/a:/b:/h/.localixd/npm/bin:/h/.localixd/node/bin"
+            read,
+            [&a_b[..], &[prefix(home).join("bin"), bin(home)]].concat()
         );
     }
 }

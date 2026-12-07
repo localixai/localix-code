@@ -281,7 +281,7 @@ pub async fn add(
             ))
         })?;
     let folder = root.to_string_lossy();
-    let plan = definition_for(&entry, this_platform(), &folder)
+    let plan = definition_for(&entry, this_platform(), crate::access::paths(), &folder)
         .map_err(|error| AddError::Refused(error.to_string()))?;
     let kind = plan.kind();
     let mut notes = plan.notes().to_vec();

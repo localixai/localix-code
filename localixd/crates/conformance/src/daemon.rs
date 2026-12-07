@@ -368,12 +368,10 @@ fn spawn(
     Ok((child, stdin, lines))
 }
 
-/// This process's PATH with `bin` first.
-fn path_with(bin: &Path) -> std::ffi::OsString {
-    let mut path = bin.as_os_str().to_owned();
-    if let Some(rest) = std::env::var_os("PATH") {
-        path.push(":");
-        path.push(rest);
-    }
-    path
+/// This process's PATH with `bin` first, joined by the system's separator.
+pub(crate) fn path_with(bin: &Path) -> std::ffi::OsString {
+    let rest = std::env::var_os("PATH").unwrap_or_default();
+    let folders = std::iter::once(bin.to_owned()).chain(std::env::split_paths(&rest));
+    // A folder that holds the separator cannot be on PATH at all: then `bin` alone.
+    std::env::join_paths(folders).unwrap_or_else(|_| bin.as_os_str().to_owned())
 }

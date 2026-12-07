@@ -4,12 +4,16 @@
 
 use std::sync::Arc;
 
+use localixd_contracts::access::PathFlavor;
+
 use crate::plan::{Answer, Pathspecs, Plan};
 
 /// The hidden folders and files, by absolute real path, as the caller read them for this call
-/// (what is hidden may change between calls). Cheap to clone: every operation keeps one.
+/// (what is hidden may change between calls), and how this machine writes a path (git prints a
+/// path with `/` on every system; Windows' own have `\` and a drive). Cheap to clone: every
+/// operation keeps one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Hide(Arc<[String]>);
+pub struct Hide(Arc<[String]>, PathFlavor);
 
 impl Hide {
     /// Nothing hidden.
@@ -18,10 +22,12 @@ impl Hide {
         Self::default()
     }
 
-    /// These absolute paths hidden, each normalized (`.`, `..` and repeated `/` resolved).
+    /// These absolute paths hidden, each normalized (`.`, `..` and repeated separators
+    /// resolved) as `flavor` writes a path.
     #[must_use]
-    pub fn new(paths: impl IntoIterator<Item = String>) -> Self {
-        Self(paths.into_iter().map(|path| resolve("/", &path)).collect())
+    pub fn new(paths: impl IntoIterator<Item = String>, flavor: PathFlavor) -> Self {
+        let hidden = paths.into_iter().map(|path| resolve(flavor, "/", &path));
+        Self(hidden.collect(), flavor)
     }
 
     /// Whether nothing is hidden: then no operation asks git where its repository is.
@@ -33,8 +39,8 @@ impl Hide {
     /// Whether `path`, relative to `base` (or absolute), is in one of the hidden folders.
     #[must_use]
     pub fn covers(&self, base: &str, path: &str) -> bool {
-        let absolute = resolve(base, path);
-        self.0.iter().any(|folder| within(&absolute, folder))
+        let absolute = resolve(self.1, base, path);
+        self.0.iter().any(|folder| self.1.within(&absolute, folder))
     }
 }
 
@@ -58,11 +64,11 @@ pub(crate) fn located(hide: &Hide, answer: &Answer) -> Option<InRepository> {
     if !answer.exited(0) {
         return None;
     }
-    let top = resolve("/", answer.text().trim());
+    let top = resolve(hide.1, "/", answer.text().trim());
     let folders: Vec<String> = hide
         .0
         .iter()
-        .filter(|folder| within(folder, &top))
+        .filter(|folder| hide.1.within(folder, &top))
         .cloned()
         .collect();
     (!folders.is_empty()).then_some(InRepository { top, folders })
@@ -92,38 +98,16 @@ pub(crate) fn excluding(hidden: &InRepository) -> impl Iterator<Item = String> +
         .map(|folder| format!(":(exclude,literal){folder}"))
 }
 
-/// `path` resolved against `base` as a POSIX path, lexically: `.` and empty segments dropped,
-/// `..` taking one off (never above `/`), no trailing `/` (Node's `path.resolve`).
-pub(crate) fn resolve(base: &str, path: &str) -> String {
-    let start = if path.starts_with('/') { "" } else { base };
-    let mut parts: Vec<&str> = Vec::with_capacity(16);
-    for part in start.split('/').chain(path.split('/')) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            name => parts.push(name),
-        }
-    }
-    let mut out = String::with_capacity(start.len() + path.len() + 1);
-    for part in parts {
-        out.push('/');
-        out.push_str(part);
-    }
-    if out.is_empty() {
-        out.push('/');
-    }
-    out
-}
-
-/// Whether the resolved `path` is `folder` or inside it, by whole segments: `/a/..b` is inside
-/// `/a`, so a hidden folder's entry named `..b` stays hidden.
-pub(crate) fn within(path: &str, folder: &str) -> bool {
-    folder == "/"
-        || path
-            .strip_prefix(folder)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+/// `path` resolved against `base` lexically as `flavor` writes a path: `.` and empty segments
+/// dropped, `..` taking one off (never above the root), no trailing separator (Node's
+/// `path.resolve`). A path that is not absolute even so is kept as it was joined.
+pub(crate) fn resolve(flavor: PathFlavor, base: &str, path: &str) -> String {
+    let joined = if flavor.is_absolute(path) {
+        path.to_owned()
+    } else {
+        format!("{base}/{path}")
+    };
+    flavor.normal(&joined).unwrap_or(joined)
 }
 
 #[cfg(test)]
@@ -131,32 +115,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paths_resolve_as_posix_does() {
-        assert_eq!(resolve("/r", "a/./b//c/"), "/r/a/b/c");
-        assert_eq!(resolve("/r", "../../.."), "/");
-        assert_eq!(resolve("/r", "/abs/x/../y"), "/abs/y");
-        assert_eq!(resolve("/r/", ""), "/r");
-    }
-
-    #[test]
-    fn a_folder_holds_itself_and_what_is_below_it_by_whole_segments() {
-        assert!(within("/a", "/a"));
-        assert!(within("/a/b", "/a"));
-        assert!(within("/a/..b", "/a"));
-        assert!(!within("/ab", "/a"));
-        assert!(within("/anything", "/"));
+    fn paths_resolve_as_their_system_does() {
+        let posix = |base, path| resolve(PathFlavor::Posix, base, path);
+        assert_eq!(posix("/r", "a/./b//c/"), "/r/a/b/c");
+        assert_eq!(posix("/r", "../../.."), "/");
+        assert_eq!(posix("/r", "/abs/x/../y"), "/abs/y");
+        assert_eq!(posix("/r/", ""), "/r");
+        let windows = |base, path| resolve(PathFlavor::Windows, base, path);
+        assert_eq!(windows("C:/r", "a/./b//c/"), r"C:\r\a\b\c");
+        assert_eq!(windows(r"C:\r", "../../.."), r"C:\");
+        assert_eq!(windows("C:/r", "D:/abs/x/../y"), r"D:\abs\y");
     }
 
     #[test]
     fn a_hidden_folder_covers_its_files_however_they_are_named() {
-        let hide = Hide::new([
-            "/r/.localixd/daemon.db".to_owned(),
-            "/r/.localixd/logs/".to_owned(),
-        ]);
+        let hide = Hide::new(
+            [
+                "/r/.localixd/daemon.db".to_owned(),
+                "/r/.localixd/logs/".to_owned(),
+            ],
+            PathFlavor::Posix,
+        );
         assert!(hide.covers("/r", ".localixd/daemon.db"));
         assert!(hide.covers("/r", ".localixd/../.localixd/logs/daemon.log"));
         assert!(hide.covers("/r/src", "../.localixd/logs"));
         assert!(!hide.covers("/r", ".localixd/harnesses.toml"));
         assert!(!Hide::nothing().covers("/r", "a"));
+        // On Windows git prints `/` and the top's case may differ from the folder's.
+        let hide = Hide::new([r"C:\Users\Me\r\.localixd".to_owned()], PathFlavor::Windows);
+        assert!(hide.covers("C:/users/me/R", ".localixd/daemon.db"));
+        assert!(!hide.covers("C:/Users/Me/r", ".localixdx"));
     }
 }

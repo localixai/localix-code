@@ -63,17 +63,21 @@ pub enum Quirk {
     /// keep a session only once it has a message: a session made and never prompted is gone for
     /// the next process (`FAKE_AGENT_KEEP_TURNED=1`).
     KeepTurned,
+    /// Answers `initialize` with ACP v3, a version newer than any the daemon speaks, which it
+    /// must not start (`FAKE_AGENT_ACP=3`).
+    Later,
 }
 
-/// The variable that turns each quirk on, with `1`.
-const QUIRKS: [(&str, Quirk); 7] = [
-    ("FAKE_AGENT_AUTH", Quirk::RequireAuth),
-    ("FAKE_AGENT_HANG_NEW", Quirk::HangOnNew),
-    ("FAKE_AGENT_STALL_REPLAY", Quirk::StallReplay),
-    ("FAKE_AGENT_TRAIL_REPLAY", Quirk::TrailReplay),
-    ("FAKE_AGENT_SESSION_OPTIONS", Quirk::SessionOptions),
-    ("FAKE_AGENT_ACP", Quirk::V1),
-    ("FAKE_AGENT_KEEP_TURNED", Quirk::KeepTurned),
+/// The variable and the value that turn each quirk on.
+const QUIRKS: [(&str, &str, Quirk); 8] = [
+    ("FAKE_AGENT_AUTH", "1", Quirk::RequireAuth),
+    ("FAKE_AGENT_HANG_NEW", "1", Quirk::HangOnNew),
+    ("FAKE_AGENT_STALL_REPLAY", "1", Quirk::StallReplay),
+    ("FAKE_AGENT_TRAIL_REPLAY", "1", Quirk::TrailReplay),
+    ("FAKE_AGENT_SESSION_OPTIONS", "1", Quirk::SessionOptions),
+    ("FAKE_AGENT_ACP", "1", Quirk::V1),
+    ("FAKE_AGENT_KEEP_TURNED", "1", Quirk::KeepTurned),
+    ("FAKE_AGENT_ACP", "3", Quirk::Later),
 ];
 
 /// How the fake agent behaves.
@@ -111,8 +115,8 @@ impl Options {
             .map(Duration::from_millis);
         let quirks = QUIRKS
             .iter()
-            .filter(|(key, _)| env(key).as_deref() == Some("1"))
-            .map(|(_, quirk)| *quirk)
+            .filter(|(key, value, _)| env(key).as_deref() == Some(*value))
+            .map(|(_, _, quirk)| *quirk)
             .collect();
         Ok(Self {
             name,

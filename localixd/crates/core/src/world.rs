@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use localixd_contracts::access::{AccessChanged, DeviceGrant};
+use localixd_contracts::access::{AccessChanged, DeviceGrant, PathFlavor};
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::notifications::{AccessChangedNote, Notify};
 use localixd_contracts::frame::{AskId, ReqId, ToClient, ToHarness};
@@ -58,6 +58,9 @@ pub struct World {
     pub(crate) pool: Pool,
     pub(crate) ids: Ids,
     pub(crate) version: String,
+    /// How this machine writes a path (`Boot::access`, the edge's word): what a folder a call
+    /// names is read as.
+    pub(crate) paths: PathFlavor,
     /// The wall clock at [`Now`] zero, in milliseconds since the Unix epoch (`Boot::wall_ms`).
     wall_ms: u64,
 }
@@ -76,6 +79,7 @@ impl World {
             pool,
             ids: Ids::new(seed),
             version,
+            paths: PathFlavor::Posix,
             wall_ms,
         }
     }

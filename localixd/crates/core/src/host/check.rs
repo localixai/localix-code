@@ -45,7 +45,7 @@ impl Host {
     pub(crate) fn started(&mut self, path: Vec<String>) {
         self.path = path
             .into_iter()
-            .filter(|folder| folder.starts_with('/'))
+            .filter(|folder| self.paths.is_absolute(folder))
             .collect();
         self.machine_check();
     }

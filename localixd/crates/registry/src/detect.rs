@@ -28,6 +28,10 @@ pub struct DetectMachine {
     pub platform: Option<Platform>,
     /// The daemon's home (its real path too, when it differs): builds `harness add` put there.
     pub excluded: Vec<String>,
+    /// The extensions a file runs by as a program on this machine, as its system reads them
+    /// (Windows' `PATHEXT`: `exe`, `cmd`…), in order; empty where a program is one by its mode.
+    /// A name is looked for by its stem there, and a file of any other extension is no command.
+    pub programs: Vec<String>,
 }
 
 /// How a found harness was recognised.
@@ -85,13 +89,23 @@ struct Index<'c> {
 /// update behind it is what runs), the registry's args and env, and that command required.
 fn definition_of(
     entry: &Entry,
-    command: &PathCommand,
+    (command, windows): (&PathCommand, bool),
     args: Option<&Vec<String>>,
     env: Option<&Env>,
 ) -> Option<HarnessDefinition> {
-    let mut launch = vec![command.path.clone()];
+    let path = native(&command.path, windows);
+    let mut launch = vec![path.clone()];
     launch.extend(args.into_iter().flatten().cloned());
-    definition(base(entry, env), &launch, Some(&command.path)).ok()
+    definition(base(entry, env), &launch, Some(&path)).ok()
+}
+
+/// `path` as the machine writes it: detection works with `/`, a Windows command is named with `\`.
+fn native(path: &str, windows: bool) -> String {
+    if windows {
+        path.replace('/', "\\")
+    } else {
+        path.to_owned()
+    }
 }
 
 fn detect_one(
@@ -101,7 +115,9 @@ fn detect_one(
     look: &mut Look<'_>,
 ) -> Result<Option<Detected>, Pending> {
     let found = |command: &PathCommand, args, env, how| {
-        definition_of(entry, command, args, env).map(|definition| Detected { definition, how })
+        let windows = machine.platform.is_some_and(Platform::windows);
+        definition_of(entry, (command, windows), args, env)
+            .map(|definition| Detected { definition, how })
     };
     let distribution = &entry.distribution;
     if let Some(npx) = &distribution.npx
@@ -130,8 +146,8 @@ fn detect_one(
     };
     let vouched = index.vouched.contains(&entry.id);
     let names = &index.names;
-    let Some(command) = binary_command(&target.cmd, vouched, names, &machine.excluded, look)?
-    else {
+    let cmd = (target.cmd.as_str(), machine.programs.as_slice());
+    let Some(command) = binary_command(cmd, vouched, names, &machine.excluded, look)? else {
         return Ok(None);
     };
     Ok(found(
@@ -175,12 +191,18 @@ fn argv_of(definition: &HarnessDefinition) -> Vec<String> {
 /// valid definition here, is not found.
 pub fn detect(entries: &[Entry], machine: &DetectMachine, snapshot: &Snapshot) -> Detection {
     let mut look = Look::new(snapshot);
-    let separator = if machine.platform.is_some_and(Platform::windows) {
-        ';'
-    } else {
-        ':'
-    };
-    let Ok(commands) = path_commands(machine.path.as_deref(), separator, &mut look) else {
+    let windows = machine.platform.is_some_and(Platform::windows);
+    let separator = if windows { ';' } else { ':' };
+    let path = machine.path.as_deref().map(|path| {
+        // Detection works with `/` on every system; Windows takes either.
+        if windows {
+            path.replace('\\', "/")
+        } else {
+            path.to_owned()
+        }
+    });
+    let Ok(commands) = path_commands(path.as_deref(), (separator, &machine.programs), &mut look)
+    else {
         return Detection::Needs(look.into_wanted());
     };
     let Ok(packages) = package_index(&commands, &mut look) else {

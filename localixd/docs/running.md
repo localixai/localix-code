@@ -182,8 +182,10 @@ On Windows, built from source (there is no release for it yet), the folder is
 `%LOCALAPPDATA%\localixd` unless `LOCALIXD_HOME` says; where this page says 0600 or 0700, its
 files and folders are its owner's alone by an access list that names only them, and `daemon.sock`
 is a small file naming the named pipe the one `serve` listens on, which only its owner may open and
-no other machine may reach. There the daemon starts, answers ACP on its pipe and stops, but opens no
-session yet: a session's folder is read as a Unix path (`/…`), which a Windows folder is not.
+no other machine may reach. A folder is named as Windows writes it, `C:\…` (any drive letter, given
+upper-case back) or a share's `\\server\share\…`; a client may write `/` for `\`, a lower-case
+drive or another case of a name, and the daemon answers with the folder's real path, compared
+without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused as not absolute.
 
 | File                                                            | What                                                                                                                                                                      |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -57,13 +57,12 @@ fn reading_the_status_never_writes_the_index() {
     let repo = Repo::committed();
     repo.write("a.txt", "two\n");
     let index = repo.path.join(".git/index");
+    // The index dated back to 2000 (10 957 days after 1970), so a write now shows in its time on every file system.
     let dated = || {
-        let ok = std::process::Command::new("touch")
-            .args(["-t", "200001010000"])
-            .arg(&index)
-            .status()
-            .unwrap();
-        assert!(ok.success());
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_hours(262_968);
+        let file = std::fs::File::options().write(true).open(&index).unwrap();
+        file.set_modified(old).unwrap();
+        drop(file);
         std::fs::metadata(&index).unwrap().modified().unwrap()
     };
     let before = dated();

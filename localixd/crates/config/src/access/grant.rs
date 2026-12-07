@@ -8,7 +8,7 @@ use localixd_contracts::access::Capability::{
     SessionsStart, TerminalsShell, UsageRead,
 };
 use localixd_contracts::access::{
-    ASK_TIMEOUT_SECONDS, Decision, Decisions, DeviceGrant, normal, within,
+    ASK_TIMEOUT_SECONDS, Decision, Decisions, DeviceGrant, PathFlavor,
 };
 use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
@@ -113,16 +113,38 @@ impl Rules<'_> {
     }
 }
 
-/// `folder` as `access.toml` means it: `~` and `~/…` under the person's `home`, then walked
-/// (`.` and `..`); a relative folder stays as written, which holds no absolute path.
+/// `folder` as `access.toml` means it: `~` and `~/…` (on Windows `~\…` too) under the person's
+/// `home`, then walked (`.` and `..`) as `paths` writes it; a relative folder stays as written,
+/// which holds no absolute path.
 #[must_use]
-pub fn absolute_folder(folder: &str, home: &str) -> String {
+pub fn absolute_folder(folder: &str, home: &str, paths: PathFlavor) -> String {
+    let under = |rest: &str| {
+        rest.starts_with('/') || (paths == PathFlavor::Windows && rest.starts_with('\\'))
+    };
     let expanded = match folder.strip_prefix('~') {
         Some("") => home.to_owned(),
-        Some(rest) if rest.starts_with('/') => format!("{home}{rest}"),
+        Some(rest) if under(rest) => format!("{home}{rest}"),
         _ => folder.to_owned(),
     };
-    normal(&expanded).unwrap_or(expanded)
+    paths.normal(&expanded).unwrap_or(expanded)
+}
+
+/// How the edge reads a folder of the file: its real path (`absolute_folder`, then the
+/// system's), written as `paths` writes paths.
+#[derive(Clone, Copy)]
+pub struct Reals<'edge> {
+    /// How this machine writes a path.
+    pub paths: PathFlavor,
+    /// A folder's real path.
+    pub real: &'edge dyn Fn(&str) -> String,
+}
+
+impl std::fmt::Debug for Reals<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Reals")
+            .field("paths", &self.paths)
+            .finish_non_exhaustive()
+    }
 }
 
 impl AccessConfig {
@@ -154,14 +176,14 @@ impl AccessConfig {
     }
 
     /// What `device` may do now. None for a device not listed, expired before `today`, or naming
-    /// a profile nobody knows: such a credential gets nothing. `real` gives a folder's real path
-    /// (`absolute_folder`, then the system's).
+    /// a profile nobody knows: such a credential gets nothing. `reals` gives a folder's real
+    /// path.
     #[must_use]
     pub fn grant_for(
         &self,
         device: &DeviceId,
         today: &Date,
-        real: &dyn Fn(&str) -> String,
+        reals: Reals<'_>,
     ) -> Option<DeviceGrant> {
         let entry = self.devices.get(device)?;
         if entry
@@ -196,8 +218,12 @@ impl AccessConfig {
             };
             decisions = decisions.with(capability, decision);
         }
-        let reals = |folders: Option<&[Folder]>| {
-            folders.map(|list| list.iter().map(|folder| real(folder.as_str())).collect())
+        let real = |folders: Option<&[Folder]>| {
+            folders.map(|list| {
+                list.iter()
+                    .map(|folder| (reals.real)(folder.as_str()))
+                    .collect()
+            })
         };
         Some(DeviceGrant {
             device: device.clone(),
@@ -206,20 +232,24 @@ impl AccessConfig {
                 .as_ref()
                 .map_or_else(|| device.to_string(), |name| name.as_str().to_owned()),
             decisions,
-            folders: narrow_folders(reals(profile.folders), reals(own.folders)),
+            folders: narrow_folders(reals.paths, real(profile.folders), real(own.folders)),
             harnesses: narrow_harnesses(profile.harnesses, own.harnesses),
+            paths: reals.paths,
         })
     }
 
     /// The grant of the person at this machine (`local`): everything while `access.toml` does
     /// not list it (`DeviceGrant::local`), else what it says, which may be nothing.
     #[must_use]
-    pub fn local_grant(&self, today: &Date, real: &dyn Fn(&str) -> String) -> Option<DeviceGrant> {
+    pub fn local_grant(&self, today: &Date, reals: Reals<'_>) -> Option<DeviceGrant> {
         let local = DeviceId::local();
         if self.devices.contains_key(&local) {
-            return self.grant_for(&local, today, real);
+            return self.grant_for(&local, today, reals);
         }
-        Some(DeviceGrant::local())
+        Some(DeviceGrant {
+            paths: reals.paths,
+            ..DeviceGrant::local()
+        })
     }
 
     /// Every folder the file names, each once: what the shell reads to its real path.
@@ -254,6 +284,7 @@ impl AccessConfig {
 
 /// The narrower of two folder scopes: a device's folders count only inside its profile's.
 fn narrow_folders(
+    paths: PathFlavor,
     profile: Option<Vec<String>>,
     device: Option<Vec<String>>,
 ) -> Option<Vec<String>> {
@@ -263,7 +294,7 @@ fn narrow_folders(
         (Some(outer), Some(inner)) => Some(
             inner
                 .into_iter()
-                .filter(|folder| outer.iter().any(|each| within(folder, each)))
+                .filter(|folder| outer.iter().any(|each| paths.within(folder, each)))
                 .collect(),
         ),
     }

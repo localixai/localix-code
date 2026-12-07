@@ -103,6 +103,7 @@ fn device(usage: bool, harnesses: Option<Vec<&str>>) -> DeviceGrant {
         decisions: Decisions::all(Decision::Deny).with(Capability::UsageRead, decision),
         folders: None,
         harnesses: harnesses.map(|list| list.into_iter().map(id).collect()),
+        paths: localixd_contracts::access::PathFlavor::Posix,
     }
 }
 

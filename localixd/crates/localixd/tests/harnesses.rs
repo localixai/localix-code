@@ -22,22 +22,19 @@ use tokio::process::Command;
 /// Far longer than any of these commands takes: a failure is a hang, never a slow machine.
 const WITHIN: Duration = Duration::from_secs(60);
 
-/// An agent of ACP v3, which no daemon speaks: whatever id `initialize` came with, answered
-/// naming version 3; then it waits for its input to close.
-const V3_AGENT: &str = r#"read line; id=$(printf '%s' "$line" | sed -E 's/.*"id":("[^"]*"|[0-9]+).*/\1/'); printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":3,"agentCapabilities":{},"authMethods":[]}}\n' "$id"; cat >/dev/null"#;
-
-/// A folder with the fake agent (the default), a missing one and one of ACP v3.
+/// A folder with the fake agent (the default), a missing one and one of ACP v3, which no daemon
+/// speaks (the fake agent with `FAKE_AGENT_ACP=3`).
 fn home() -> Home {
     let home = Home::new();
     let fake = serde_json::to_string(&fake_agent().display().to_string()).unwrap();
-    let v3 = serde_json::to_string(V3_AGENT).unwrap();
     let harnesses = format!(
         "default = \"fake\"\n\n\
          [[harness]]\nid = \"fake\"\nname = \"Fake\"\ndescription = \"The test kit's agent\"\n\
          argv = [{fake}]\n\n\
          [[harness]]\nid = \"absent\"\nname = \"Absent agent\"\nargv = [\"localixd-test-absent\"]\n\
          requires = [{{ command = \"localixd-test-absent\", install = \"npm i -g nothing\" }}]\n\n\
-         [[harness]]\nid = \"old\"\nname = \"Old\"\nargv = [\"sh\", \"-c\", {v3}]\n"
+         [[harness]]\nid = \"old\"\nname = \"Old\"\nargv = [{fake}]\n\
+         env = {{ FAKE_AGENT_ACP = \"3\" }}\n"
     );
     std::fs::write(home.path().join("harnesses.toml"), harnesses).unwrap();
     home
@@ -74,7 +71,7 @@ async fn ran(home: &Home, args: &[&str]) -> Ran {
 /// What `text` says without what differs between runs: the folder, the fake agent's path, and a
 /// check's timings.
 fn steady(text: &str, home: &Home) -> String {
-    let real = std::fs::canonicalize(home.path()).unwrap();
+    let real = <localixd_os::Native as localixd_os::Places>::real(home.path()).unwrap();
     let mut text = text
         .replace(&real.display().to_string(), "<home>")
         .replace(&home.path().display().to_string(), "<home>")

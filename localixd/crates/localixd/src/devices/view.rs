@@ -85,9 +85,10 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
     let grants = access.grants();
     let path = home.join(DEVICES_FILE);
     let file = match std::fs::read_to_string(&path) {
-        Ok(text) => {
-            DevicesFile::parse(&text).map_err(|source| BootError::Config { path, source })?
-        }
+        Ok(text) => DevicesFile::parse(&text).map_err(|source| BootError::Config {
+            path,
+            source: Box::new(source),
+        })?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => DevicesFile::default(),
         Err(source) => return Err(BootError::Read { path, source }),
     };

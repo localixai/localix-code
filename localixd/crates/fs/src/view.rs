@@ -9,7 +9,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, Places as _, PrivateFiles as _};
 
 /// One entry of a folder: a symbolic link, a regular file, or neither.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +55,7 @@ pub fn list(dir: &Path) -> Vec<ViewEntry> {
 /// Where a path really leads, every link followed; `None` when it leads nowhere.
 #[must_use]
 pub fn real(path: &Path) -> Option<PathBuf> {
-    fs::canonicalize(path).ok()
+    Native::real(path).ok()
 }
 
 /// What is at a path, links followed; `None` when nothing is.

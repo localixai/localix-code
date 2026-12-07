@@ -10,6 +10,7 @@
     reason = "a property's failure is a panic, which the fuzzer catches"
 )]
 
+use localixd_contracts::access::PathFlavor;
 use localixd_registry::archive::{archive_kind, check_listing, unsafe_name};
 use localixd_registry::cache::RegistryCache;
 use localixd_registry::definition::{InstallPlan, definition_for};
@@ -37,9 +38,12 @@ pub(crate) fn registry_entries(data: &[u8]) {
             "an entry reads back as itself"
         );
         for platform in Platform::ALL.into_iter().map(Some).chain([None]) {
-            if let Ok(InstallPlan::Binary(plan)) =
-                definition_for(entry, platform, "/home/me/.localixd/agents")
-            {
+            if let Ok(InstallPlan::Binary(plan)) = definition_for(
+                entry,
+                platform,
+                PathFlavor::Posix,
+                "/home/me/.localixd/agents",
+            ) {
                 let command = plan.definition.argv.args()[0].as_str();
                 assert!(
                     command.starts_with(&format!("{}/", plan.dir)),

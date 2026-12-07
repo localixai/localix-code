@@ -3,6 +3,7 @@
 //! unchanged on each system the daemon is built for.
 //!
 //! - `files`: private files and folders, an offset read, a file's identity, programs, links;
+//! - `machine`: what the machine is, as the system says it;
 //! - `places`: the home, the daemon's folder, the cache, the base environment;
 //! - `shell`: the person's shell, its marks, the login `PATH`.
 
@@ -14,5 +15,6 @@
 )]
 
 mod files;
+mod machine;
 mod places;
 mod shell;

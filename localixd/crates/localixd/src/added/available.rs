@@ -21,7 +21,7 @@ fn pad_end(text: &str, width: usize) -> String {
 }
 
 fn how_here(entry: &Entry, platform: Option<Platform>, agents: &str) -> String {
-    match definition_for(entry, platform, agents) {
+    match definition_for(entry, platform, crate::access::paths(), agents) {
         Ok(plan) => plan.kind().to_owned(),
         Err(error) => format!("not here: {error}"),
     }
@@ -81,10 +81,11 @@ pub async fn registry_agents(
         let Ok(id) = HarnessId::try_from(entry.id.clone()) else {
             continue;
         };
-        let (install, unavailable) = match definition_for(&entry, platform, &root) {
-            Ok(plan) => (Some(plan.kind().to_owned()), None),
-            Err(error) => (None, Some(error.to_string())),
-        };
+        let (install, unavailable) =
+            match definition_for(&entry, platform, crate::access::paths(), &root) {
+                Ok(plan) => (Some(plan.kind().to_owned()), None),
+                Err(error) => (None, Some(error.to_string())),
+            };
         let own = installed.get(&entry.id);
         let icon = own
             .cloned()

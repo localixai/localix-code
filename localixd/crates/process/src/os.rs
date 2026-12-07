@@ -8,7 +8,7 @@
 //!   table of what runs;
 //! - [`Pty`]: a program in a terminal of its own.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Debug;
 use std::future::Future;
 use std::io;
@@ -52,6 +52,16 @@ pub(crate) trait ProcessTree: Sized + Debug + Send + Sync {
     /// Readies this process before it starts a child, so a stop reaches the child however the
     /// daemon itself was started. Only the first call does anything.
     fn prepare();
+
+    /// The command that starts `file` with `args`, given its environment `env`: as it is on
+    /// Unix; on Windows the program found by `PATHEXT` on that environment's `PATH`, npm's batch
+    /// shim as the program it names, any other batch file through the command interpreter with
+    /// its line escaped for it (`localixd_os::windows::command::resolve`).
+    fn command(
+        file: &OsStr,
+        args: &[OsString],
+        env: &[(OsString, OsString)],
+    ) -> tokio::process::Command;
 
     /// `command` starts its program at the root of a tree of its own.
     fn lead(command: &mut tokio::process::Command);

@@ -1,16 +1,22 @@
 //! What a device may do: the grant `access.toml` gives a device, case by case (the folders' real
 //! paths are the caller's `real`, so the case that reads links reads them here with the system).
 
-use localixd_config::access::{AccessConfig, BuiltIn, absolute_folder};
-use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant};
+use localixd_config::access::{AccessConfig, BuiltIn, Reals, absolute_folder};
+use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant, PathFlavor};
 use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
 
 const HOME: &str = "/home/me";
 
 fn home(folder: &str) -> String {
-    absolute_folder(folder, HOME)
+    absolute_folder(folder, HOME, PathFlavor::Posix)
 }
+
+/// Folders read on a Unix machine whose home is [`HOME`], links not followed.
+const POSIX: Reals<'static> = Reals {
+    paths: PathFlavor::Posix,
+    real: &home,
+};
 
 fn id(text: &str) -> DeviceId {
     DeviceId::try_from(text.to_owned()).unwrap()
@@ -23,7 +29,7 @@ fn day(text: &str) -> Date {
 fn grant(text: &str, device: &str) -> Option<DeviceGrant> {
     AccessConfig::parse(text)
         .unwrap()
-        .grant_for(&id(device), &day("2026-11-22"), &home)
+        .grant_for(&id(device), &day("2026-11-22"), POSIX)
 }
 
 fn known(text: &str, device: &str) -> DeviceGrant {
@@ -150,7 +156,7 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
     std::os::unix::fs::symlink("code", &linked).unwrap();
     let base = root.display().to_string();
     let real = |folder: &str| {
-        let at = absolute_folder(folder, &base);
+        let at = absolute_folder(folder, &base, PathFlavor::Posix);
         std::fs::canonicalize(&at).map_or(at, |path| path.display().to_string())
     };
     let config = AccessConfig::parse(
@@ -159,7 +165,14 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
     .unwrap();
     assert_eq!(config.folders(), vec!["~/linked", "~/gone"]);
     let grant = config
-        .grant_for(&id("phone"), &day("2026-11-22"), &real)
+        .grant_for(
+            &id("phone"),
+            &day("2026-11-22"),
+            Reals {
+                paths: PathFlavor::Posix,
+                real: &real,
+            },
+        )
         .unwrap();
     assert_eq!(
         grant.folders,
@@ -184,7 +197,7 @@ fn the_owner_may_do_everything_but_a_shell_and_local_may_do_everything_until_lis
     // The person at this machine reaches the daemon only through its 0600 socket (S4): what
     // connects there already runs as them, so a shell is theirs until `access.toml` lists `local`.
     let today = day("2026-11-22");
-    let local = AccessConfig::default().local_grant(&today, &home).unwrap();
+    let local = AccessConfig::default().local_grant(&today, POSIX).unwrap();
     assert_eq!(local, DeviceGrant::local());
     assert!(
         Capability::ALL
@@ -192,7 +205,7 @@ fn the_owner_may_do_everything_but_a_shell_and_local_may_do_everything_until_lis
             .all(|each| local.decisions.of(*each) == Decision::Allow)
     );
     let listed = AccessConfig::parse("[devices.local]\nprofile = \"viewer\"\n").unwrap();
-    let viewer = listed.local_grant(&today, &home).unwrap();
+    let viewer = listed.local_grant(&today, POSIX).unwrap();
     assert_eq!(
         viewer.decisions.of(Capability::SessionsStart),
         Decision::Deny
@@ -209,4 +222,38 @@ fn the_ask_timeout_is_the_files_or_a_minute() {
     assert_eq!(AccessConfig::default().ask_timeout_seconds(), 60);
     let set = AccessConfig::parse("[defaults]\nask_timeout_seconds = 5\n").unwrap();
     assert_eq!(set.ask_timeout_seconds(), 5);
+}
+
+#[test]
+fn a_windows_grant_holds_its_folders_by_component_whatever_the_case() {
+    let home = |folder: &str| absolute_folder(folder, r"C:\Users\Me", PathFlavor::Windows);
+    assert_eq!(home(r"~\code\.\site\"), r"C:\Users\Me\code\site");
+    assert_eq!(home("~/code"), r"C:\Users\Me\code");
+    let toml = "[profiles.mine]\nextends = \"chat\"\nfolders = [\"~\\\\code\"]\n\n\
+                [devices.phone]\nprofile = \"mine\"\nfolders = [\"c:/users/me/CODE/site\", \"D:\\\\x\"]\n";
+    let grant = AccessConfig::parse(toml)
+        .unwrap()
+        .grant_for(
+            &id("phone"),
+            &day("2026-11-22"),
+            Reals {
+                paths: PathFlavor::Windows,
+                real: &home,
+            },
+        )
+        .unwrap();
+    // The device's folders count only inside its profile's: `D:\x` is outside `~\code`.
+    assert_eq!(
+        grant.folders,
+        Some(vec![r"C:\users\me\CODE\site".to_owned()])
+    );
+    let start = Capability::SessionsStart;
+    assert_eq!(
+        grant.decide(start, &folder(r"C:\Users\Me\Code\Site\app")),
+        Decision::Allow
+    );
+    assert_eq!(
+        grant.decide(start, &folder(r"C:\Users\Me\Code\Site2")),
+        Decision::Deny
+    );
 }

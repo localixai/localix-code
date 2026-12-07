@@ -35,6 +35,8 @@ fn env(home: &tempfile::TempDir, pairs: &[(&str, &str)]) -> BTreeMap<String, Str
     env
 }
 
+// A login shell is Unix's: where the system has none (Windows), the environment is kept.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_bare_environment_takes_the_login_shells_path() {
     let home = home();
@@ -65,6 +67,7 @@ async fn a_bare_environment_takes_the_login_shells_path() {
     assert_eq!(system["SHELL"], "/bin/sh", "a shell named is kept");
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn an_environment_from_a_terminal_is_kept() {
     let home = home();
@@ -89,4 +92,18 @@ async fn an_environment_from_a_terminal_is_kept() {
         env["PATH"].contains("/login-only/bin"),
         "a detached one is widened as before"
     );
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn where_the_system_has_no_login_shell_the_environment_is_kept() {
+    let home = home();
+    let root = std::env::var("SYSTEMROOT").unwrap();
+    let path = format!(r"{root}\System32;{root}");
+    let mut env = env(&home, &[("PATH", path.as_str())]);
+    let before = env.clone();
+    login_path::prepare(&mut env, false, Logger::from_env(None)).await;
+    assert_eq!(env, before);
+    login_path::prepare(&mut env, true, Logger::from_env(None)).await;
+    assert_eq!(env, before, "a detached one too");
 }

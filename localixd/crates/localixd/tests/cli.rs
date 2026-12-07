@@ -84,15 +84,19 @@ fn moments(text: &str) -> String {
 }
 
 fn normal(text: &str, home: &Path) -> String {
-    moments(&tokens(
-        &text.replace(&home.display().to_string(), "<home>"),
-    ))
+    let mut text = text.replace(&home.display().to_string(), "<home>");
+    // A folder the case names from `/` is on the home's drive on Windows (`/abs` is `C:\abs`):
+    // the recording keeps the Unix form.
+    if let (true, Some(drive)) = (cfg!(windows), home.to_str().and_then(|home| home.get(..3))) {
+        text = text.replace("<home>\\", "<home>/").replace(drive, "/");
+    }
+    moments(&tokens(&text))
 }
 
 /// The case's steps on a fresh folder.
 fn run(case: &Case) -> Vec<Step> {
     let made = tempfile::tempdir().unwrap();
-    let home = made.path().canonicalize().unwrap();
+    let home = <localixd_os::Native as localixd_os::Places>::real(made.path()).unwrap();
     (case.setup)(&home);
     let mut steps = Vec::with_capacity(case.steps.len());
     for args in case.steps {

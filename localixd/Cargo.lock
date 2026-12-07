@@ -1534,6 +1534,7 @@ dependencies = [
  "localixd-config",
  "localixd-contracts",
  "localixd-link",
+ "localixd-os",
  "localixd-process",
  "serde",
  "serde_json",

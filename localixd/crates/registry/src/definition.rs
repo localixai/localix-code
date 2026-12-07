@@ -6,6 +6,7 @@
 //! ([`PlanError::PythonOnly`]). No `passEnv`: an added agent sees only the base environment until
 //! the person names more.
 
+use localixd_contracts::access::PathFlavor;
 use localixd_contracts::ids::HarnessId;
 use localixd_harness::definition::HarnessDefinition;
 use serde_json::{Map, Value, json};
@@ -14,7 +15,7 @@ use crate::archive::{ArchiveError, archive_kind};
 use crate::entry::{Entry, Env, Platform, Sha256, Target};
 use crate::names::{SpecError, quoted};
 use crate::npm::{NpmDependencies, NpmPackage, Sha512};
-use crate::path::{is_absolute, normalize, resolve};
+use crate::path::{resolve_as, strictly_inside};
 
 /// The digest a download is pinned to before it starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,18 +169,19 @@ fn binary_plan(
     entry: &Entry,
     target: &Target,
     digest: &Sha256,
-    root: &str,
+    (paths, root): (PathFlavor, &str),
     notes: Vec<String>,
 ) -> Result<InstallPlan, PlanError> {
     archive_kind(&target.archive)?;
-    let dir = normalize(&format!("{root}/{}/{}", entry.id, entry.version.as_str()));
-    let command = resolve(&dir, &target.cmd);
-    let within = command
-        .strip_prefix(dir.as_str())
-        .is_some_and(|rest| rest.len() > 1 && rest.starts_with('/'));
-    if !within {
-        return Err(PlanError::CommandOutside(target.cmd.clone()));
-    }
+    let dir = resolve_as(
+        paths,
+        root,
+        &format!("{}/{}", entry.id, entry.version.as_str()),
+    )
+    .ok_or(PlanError::RelativeRoot)?;
+    let command = resolve_as(paths, &dir, &target.cmd)
+        .filter(|command| strictly_inside(paths, command, &dir))
+        .ok_or_else(|| PlanError::CommandOutside(target.cmd.clone()))?;
     let mut argv = vec![command];
     argv.extend(target.args.iter().flatten().cloned());
     let definition = definition(base(entry, target.env.as_ref()), &argv, None)?;
@@ -193,8 +195,8 @@ fn binary_plan(
     })))
 }
 
-/// The harness `entry` becomes on `platform`, its builds unpacked under `install_root`. Its id
-/// is the registry's.
+/// The harness `entry` becomes on `platform`, its builds unpacked under `install_root`, a path
+/// as `paths` writes one (the machine's own). Its id is the registry's.
 ///
 /// # Errors
 /// [`PlanError`] when its id is not a harness id, the root is relative, its npm spec is not
@@ -202,12 +204,13 @@ fn binary_plan(
 pub fn definition_for(
     entry: &Entry,
     platform: Option<Platform>,
+    paths: PathFlavor,
     install_root: &str,
 ) -> Result<InstallPlan, PlanError> {
     if HarnessId::try_from(entry.id.clone()).is_err() {
         return Err(PlanError::NotHarnessId(entry.id.clone()));
     }
-    if !is_absolute(install_root) {
+    if !paths.is_absolute(install_root) {
         return Err(PlanError::RelativeRoot);
     }
     let mut notes = Vec::new();
@@ -215,7 +218,7 @@ pub fn definition_for(
     if let Some(target) = target
         && let Some(digest) = &target.sha256
     {
-        return binary_plan(entry, target, digest, install_root, notes);
+        return binary_plan(entry, target, digest, (paths, install_root), notes);
     }
     match (target, platform) {
         (Some(_), Some(platform)) => {

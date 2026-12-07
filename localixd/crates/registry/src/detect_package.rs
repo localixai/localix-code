@@ -10,7 +10,7 @@ use crate::look::{Look, Pending};
 use crate::names::{is_npm_name, pypi_name, pypi_normal};
 use crate::path::{is_absolute, resolve};
 use crate::path_index::PathCommand;
-use crate::shim::shim_paths;
+use crate::shim::{batch_shim_paths, shim_paths};
 
 /// A pnpm shim is a few lines of shell; anything larger is a program, not a shim.
 pub(crate) const SHIM_MAX_BYTES: usize = 8 * 1024;
@@ -63,15 +63,19 @@ fn targets_of(command: &PathCommand, look: &mut Look<'_>) -> Result<Vec<String>,
     let Some(text) = look.head(&command.path, SHIM_MAX_BYTES)? else {
         return Ok(Vec::new());
     };
-    if !text.starts_with("#!") {
+    let batch = command.path.rsplit_once('.').is_some_and(|(_, extension)| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    });
+    let named = if text.starts_with("#!") {
+        shim_paths(text, &command.dir)
+    } else if batch {
+        batch_shim_paths(text, &command.dir)
+    } else {
         return Ok(Vec::new());
-    }
+    };
     let mut targets = Vec::new();
     let mut pending = false;
-    for path in shim_paths(text, &command.dir)
-        .into_iter()
-        .filter(|path| is_absolute(path))
-    {
+    for path in named.into_iter().filter(|path| is_absolute(path)) {
         match look.real(&path) {
             Ok(real) => targets.push(real.map_or(path, str::to_owned)),
             Err(Pending) => pending = true,

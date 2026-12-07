@@ -113,7 +113,7 @@ pub(crate) fn link_canary_sealed(rig: &mut Rig) -> Outcome {
     let (browser, _paired) = rig.paired()?;
     let mut session = browser.open(rig.relay.stream()?)?.served()?;
     let canary = format!("canary-{:016x}-the-relay-never-reads", nonce());
-    let cwd = std::fs::canonicalize(rig.home.work())
+    let cwd = <localixd_os::Native as localixd_os::Places>::real(rig.home.work())
         .map_err(|error| Failure(error.to_string()))?
         .display()
         .to_string();

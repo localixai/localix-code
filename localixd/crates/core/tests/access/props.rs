@@ -5,7 +5,7 @@
 
 use std::net::Ipv4Addr;
 
-use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant, within};
+use localixd_contracts::access::{AskTarget, Capability, Decision, DeviceGrant, PathFlavor};
 use localixd_contracts::ext::terminals::TerminalSource;
 use localixd_contracts::protocol::{AGENT_ACCESS_V2, EXTENSION_ACCESS, MethodAccess, Target};
 use localixd_core::access::boundary::crossed;
@@ -115,7 +115,7 @@ proptest! {
     fn no_generated_path_escapes_a_granted_folder(path in segments(), root in proptest::sample::select(FOLDERS.to_vec())) {
         let walked = rewritten(&path);
         let inside = walked.starts_with(&format!("{root}/"));
-        prop_assert_eq!(within(&path, root), inside, "{} walks to {}", path, walked);
+        prop_assert_eq!(PathFlavor::Posix.within(&path, root), inside, "{} walks to {}", path, walked);
         let grant = DeviceGrant { folders: Some(vec![root.to_owned()]), ..DeviceGrant::owner() };
         let at = AskTarget { folder: Some(path), harness: None };
         let need = Need { capability: Capability::SessionsStart, target: at };
@@ -200,6 +200,34 @@ fn no_session_or_root_is_in_the_daemons_own_folder() {
         home,
     );
     assert!(beside.is_ok());
+}
+
+/// A session folder on Windows is its system's own absolute path, written back with `\\` and an
+/// upper-case drive; a Unix path there is not absolute, nor a Windows one on Unix, and the
+/// daemon's own folder is found whatever the case.
+#[test]
+fn a_session_folder_is_absolute_as_its_system_writes_one() {
+    let windows = |cwd: &str| Reach::default().reading(PathFlavor::Windows).with_cwd(cwd);
+    let home = Some(r"C:\Users\Me\AppData\Local\localixd");
+    let start = |reach: &Reach| needs_of(Capability::SessionsStart, Target::New, reach, None, home);
+    for (cwd, read) in [
+        (r"c:\Users\Me\code\", r"C:\Users\Me\code"),
+        ("C:/Users/Me/code/./site/..", r"C:\Users\Me\code"),
+        (r"\\srv\share\code", r"\\srv\share\code"),
+    ] {
+        let needs = start(&windows(cwd)).unwrap();
+        assert_eq!(needs[0].target.folder.as_deref(), Some(read), "{cwd}");
+    }
+    for refused in ["/home/me/code", r"\\?\C:\code", "code"] {
+        let error = start(&windows(refused)).unwrap_err();
+        assert_eq!(
+            error.message,
+            "Invalid params: the folder must be an absolute path"
+        );
+    }
+    let own = start(&windows(r"c:\users\me\appdata\local\LOCALIXD\x")).unwrap_err();
+    assert_eq!(own.message, "Invalid params: a folder of the daemon's own");
+    assert!(start(&with_cwd(r"C:\Users\Me\code")).is_err());
 }
 
 fn with_cwd(cwd: &str) -> Reach {

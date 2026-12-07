@@ -42,10 +42,15 @@ impl Host {
             return BTreeSet::new();
         }
         let installed = (world.pool().entries().iter())
-            .filter_map(|entry| place_of(entry.checked.command.as_deref()?));
+            .filter_map(|entry| self.paths.parent(entry.checked.command.as_deref()?));
         installed
             .chain(self.path.iter().cloned())
-            .filter(|place| !self.own.as_deref().is_some_and(|own| within(place, own)))
+            .filter(|place| {
+                !self
+                    .own
+                    .as_deref()
+                    .is_some_and(|own| self.paths.within(place, own))
+            })
             .collect()
     }
 
@@ -57,33 +62,21 @@ impl Host {
     }
 }
 
-/// The folder a command found by its absolute path lives in; none for a bare name.
-fn place_of(command: &str) -> Option<String> {
-    let (folder, _) = command.rsplit_once('/')?;
-    command
-        .starts_with('/')
-        .then(|| if folder.is_empty() { "/" } else { folder }.to_owned())
-}
-
-/// Whether `path` is `folder` or inside it.
-fn within(path: &str, folder: &str) -> bool {
-    path == folder
-        || path
-            .strip_prefix(folder)
-            .is_some_and(|rest| rest.starts_with('/') || folder.ends_with('/'))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{place_of, within};
+    use localixd_contracts::access::PathFlavor::{Posix, Windows};
 
     #[test]
     fn a_command_by_its_absolute_path_is_followed_in_its_folder() {
-        assert_eq!(place_of("/opt/bin/claude").as_deref(), Some("/opt/bin"));
-        assert_eq!(place_of("/claude").as_deref(), Some("/"));
-        assert_eq!(place_of("claude"), None);
-        assert_eq!(place_of("bin/claude"), None);
-        assert!(within("/home/a/.localixd/agents/x", "/home/a/.localixd"));
-        assert!(!within("/home/a/.localixd-other", "/home/a/.localixd"));
+        assert_eq!(Posix.parent("/opt/bin/agent").as_deref(), Some("/opt/bin"));
+        assert_eq!(Posix.parent("/agent").as_deref(), Some("/"));
+        assert_eq!(Posix.parent("agent"), None);
+        assert_eq!(Posix.parent("bin/agent"), None);
+        assert_eq!(
+            Windows.parent(r"C:\bin\agent.exe").as_deref(),
+            Some(r"C:\bin")
+        );
+        assert!(Posix.within("/home/a/.localixd/agents/x", "/home/a/.localixd"));
+        assert!(!Posix.within("/home/a/.localixd-other", "/home/a/.localixd"));
     }
 }

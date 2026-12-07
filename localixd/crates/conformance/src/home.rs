@@ -9,6 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use localixd_os::{Native, Places as _};
+
 static MADE: AtomicU64 = AtomicU64::new(0);
 
 /// Narrows `path` to its owner, as the daemon keeps its folder and files (S4): on Unix to `mode`;
@@ -58,7 +60,7 @@ impl Home {
         // The system's temporary folder by its real path (on macOS `/var` is a link to
         // `/private/var`): the daemon answers a folder by its real path (S2), so a client that
         // names it otherwise would put two spellings of one folder in the trace.
-        let temp = std::fs::canonicalize(std::env::temp_dir()).unwrap();
+        let temp = Native::real(&std::env::temp_dir()).unwrap();
         let path = temp.join(format!(
             "localixd-conformance-{}-{made}",
             std::process::id()

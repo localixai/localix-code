@@ -13,12 +13,14 @@
 //! - [`console`]: a pseudo console and a program started in it;
 //! - [`command`]: a program's argv as Windows' one command line.
 
+pub mod batch;
 pub mod command;
 pub mod console;
 mod files;
 mod handle;
 pub mod job;
 mod junction;
+mod machine;
 pub mod pipe;
 mod places;
 pub mod process;

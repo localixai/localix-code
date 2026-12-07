@@ -194,9 +194,14 @@ mod tests {
         );
     }
 
-    /// This process's own memory reads as more than nothing.
+    /// This process's own memory reads as more than nothing; on Windows, which has no `ps`, it
+    /// is not read (the live check measures memory on Unix alone for now).
     #[test]
     fn rss_reads_a_process_and_its_descendants() {
+        if cfg!(windows) {
+            assert!(rss(std::process::id()).is_none());
+            return;
+        }
         let own = rss(std::process::id()).unwrap();
         assert!(own.daemon_mib > 0.0);
     }

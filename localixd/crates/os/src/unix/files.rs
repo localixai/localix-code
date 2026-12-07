@@ -113,6 +113,10 @@ impl PrivateFiles for Unix {
         vec![command.to_owned()]
     }
 
+    fn program_extensions() -> Vec<String> {
+        Vec::new()
+    }
+
     fn mark_executable(path: &Path) -> io::Result<()> {
         fs::set_permissions(path, Permissions::from_mode(EXECUTABLE))
     }

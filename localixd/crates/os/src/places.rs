@@ -4,7 +4,18 @@
 //! these as data, never the names of the variables.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
+
+/// How a system writes a path: what the composition root tells the core as data (R6), so the
+/// core reads a folder a client names as this system's own absolute path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathStyle {
+    /// `/…`, `/`-separated.
+    Posix,
+    /// `C:\…` or `\\server\share\…`, `\`-separated, names alike in any case.
+    Windows,
+}
 
 /// Where the person's things are, on this system.
 pub trait Places {
@@ -31,4 +42,15 @@ pub trait Places {
     /// (S3): what a program needs to run as them, find their home and reach the network through
     /// their proxy. A trailing `*` is a prefix.
     fn base_environment() -> &'static [&'static str];
+
+    /// How this system writes a path.
+    fn path_style() -> PathStyle;
+
+    /// `path` with every link followed, as this system's own absolute path, the one a client is
+    /// told and a grant's folders are compared in: on Windows `C:\…` with an upper-case drive or
+    /// `\\server\share\…`, never the verbatim `\\?\` form the system's own call gives.
+    ///
+    /// # Errors
+    /// What reading the path fails with: nothing there, no access.
+    fn real(path: &Path) -> io::Result<PathBuf>;
 }

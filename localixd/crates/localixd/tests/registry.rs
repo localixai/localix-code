@@ -25,7 +25,6 @@ mod client;
 #[path = "registry/defined.rs"]
 mod defined;
 // An install found through npm's link, a build found by its mode: Unix's shapes of both.
-#[cfg(unix)]
 #[path = "registry/detect.rs"]
 mod detect;
 #[path = "registry/install.rs"]

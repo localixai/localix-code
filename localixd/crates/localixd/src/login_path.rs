@@ -36,7 +36,12 @@ pub async fn prepare(env: &mut BTreeMap<String, String>, detached: bool, log: Lo
 
 /// Whether `path` holds only the system's folders, or none.
 fn system_path(path: &str) -> bool {
-    (path.split(':').filter(|dir| !dir.is_empty())).all(|dir| Native::system_path().contains(&dir))
+    std::env::split_paths(path)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .all(|dir| {
+            dir.to_str()
+                .is_some_and(|dir| Native::system_path().contains(&dir))
+        })
 }
 
 /// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own; where the
@@ -97,13 +102,18 @@ fn merge(own: &str, shell: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use localixd_os::{Native, Shell as _};
+
     use super::{merge, parse, system_path};
 
     #[test]
     fn a_path_of_the_systems_folders_alone_is_bare() {
-        assert!(system_path("/usr/bin:/bin:/usr/sbin:/sbin"));
+        let joined = |dirs: &[&str]| std::env::join_paths(dirs).unwrap().into_string().unwrap();
+        let system = Native::system_path();
+        assert!(system_path(&joined(system)));
         assert!(system_path(""));
-        assert!(!system_path("/opt/homebrew/bin:/usr/bin:/bin"));
+        let more = [&["/opt/homebrew/bin"], system].concat();
+        assert!(!system_path(&joined(&more)));
     }
 
     #[test]

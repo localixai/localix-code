@@ -31,6 +31,24 @@ pub(crate) fn sh(root: &Path, args: &[&str]) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+/// How this machine writes a path, as the daemon names it to [`Hide::new`].
+pub(crate) fn flavor() -> localixd_contracts::access::PathFlavor {
+    if cfg!(windows) {
+        localixd_contracts::access::PathFlavor::Windows
+    } else {
+        localixd_contracts::access::PathFlavor::Posix
+    }
+}
+
+/// `path` real and as the system writes it: never Windows' verbatim `\\?\` form, which git
+/// does not print and the daemon never names (the daemon reads it through `os`'s `Places`).
+pub(crate) fn real(path: &Path) -> std::path::PathBuf {
+    let real = path.canonicalize().unwrap();
+    let text = real.to_str().unwrap();
+    text.strip_prefix(r"\\?\")
+        .map_or(real.clone(), std::path::PathBuf::from)
+}
+
 /// A folder (a new repository on `main`, or a plain one) and the environment the daemon would
 /// give git: `PATH`, and a home of its own, so the machine's own git config never counts.
 pub(crate) struct Repo {
@@ -48,7 +66,7 @@ impl Repo {
     pub(crate) fn folder() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();
-        let path = dir.path().canonicalize().unwrap();
+        let path = real(dir.path());
         let base = vec![
             ("PATH".into(), std::env::var_os("PATH").unwrap_or_default()),
             ("HOME".into(), home.path().into()),
@@ -71,6 +89,8 @@ impl Repo {
         repo.git(&["init", "-q", "-b", "main"]);
         repo.git(&["config", "commit.gpgsign", "false"]);
         repo.git(&["config", "core.hooksPath", "/dev/null"]);
+        // Files as they were written: Git for Windows' own config turns line ends to CRLF.
+        repo.git(&["config", "core.autocrlf", "false"]);
         if identity {
             repo.git(&["config", "user.name", "Test Person"]);
             repo.git(&["config", "user.email", "test@example.com"]);

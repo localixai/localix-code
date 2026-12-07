@@ -136,6 +136,8 @@ async fn bash_reads_its_own_files_and_says_its_marks_and_folder() {
     marks_of("/bin/bash", ".bash_profile").await;
 }
 
+// `SHELL` names the shell on Unix; Windows runs its own (`shell_marks`' PowerShell profile).
+#[cfg(unix)]
 #[tokio::test]
 async fn another_shell_starts_as_it_is() {
     let daemon = tempfile::tempdir().unwrap();

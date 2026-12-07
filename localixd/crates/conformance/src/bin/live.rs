@@ -157,8 +157,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Asked, Refused> {
 /// `path` as the absolute, real path of a folder that exists (the daemon answers a folder by its
 /// real path, S2).
 fn folder(path: &str) -> Result<PathBuf, Refused> {
-    let real =
-        std::fs::canonicalize(path).map_err(|error| Refused::Folder(path.to_owned(), error))?;
+    let real = <localixd_os::Native as localixd_os::Places>::real(Path::new(path))
+        .map_err(|error| Refused::Folder(path.to_owned(), error))?;
     if real.is_dir() {
         Ok(real)
     } else {

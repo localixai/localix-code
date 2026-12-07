@@ -97,16 +97,16 @@ fn the_whole_scenario_on_the_fake_finds_nothing() {
         run.memory.after_session,
         run.memory.after_turns,
     ] {
-        assert!(
-            rss.is_some_and(|rss| rss.daemon_mib > 0.0),
-            "{:?}",
-            run.memory
-        );
+        // Memory is read with `ps`, which Windows has not: there it is not measured.
+        let measured = rss.is_some_and(|rss| rss.daemon_mib > 0.0);
+        assert!(measured != cfg!(windows), "{:?}", run.memory);
     }
     assert!(
-        run.memory
-            .after_turns
-            .is_some_and(|rss| rss.harness_processes >= 1)
+        cfg!(windows)
+            || run
+                .memory
+                .after_turns
+                .is_some_and(|rss| rss.harness_processes >= 1)
     );
 
     let out = tempfile::tempdir().unwrap();

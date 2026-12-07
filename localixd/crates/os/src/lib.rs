@@ -6,6 +6,7 @@
 //! - [`PrivateFiles`]: files and folders that are their owner's alone (S4), a file's identity,
 //!   reads at an offset, what is executable, a link to a folder;
 //! - [`Places`]: the person's home, the daemon's own folder, the cache, the base environment;
+//! - [`Machine`]: what the machine is (kernel, host, processors, memory, its names);
 //! - [`Shell`]: the person's shell, how a terminal's shell says its marks, the login `PATH`, a
 //!   script line, the console's width.
 //!
@@ -15,6 +16,7 @@
 //! in one place (P5).
 
 mod files;
+mod machine;
 mod places;
 mod shell;
 
@@ -28,7 +30,8 @@ mod unix;
 pub mod windows;
 
 pub use files::{FileId, PrivateFiles};
-pub use places::Places;
+pub use machine::{Machine, MachineSaid};
+pub use places::{PathStyle, Places};
 pub use shell::{Marked, Shell};
 
 /// Every port as this system implements it, chosen once, here.

@@ -104,7 +104,7 @@ fn edit(
         .map(|edited| edited.text)
         .map_err(|source| DevicesError::Config {
             path: home.join(ACCESS_FILE),
-            source,
+            source: Box::new(source),
         })
 }
 

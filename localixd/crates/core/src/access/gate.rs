@@ -4,7 +4,7 @@
 //! own (S2), before any decision. A refusal for want of access is `-32003` with why in its data.
 
 use localixd_contracts::access::{
-    ACCESS_REFUSED, AskTarget, Capability, Decision, DeviceGrant, RefusalReason, normal, within,
+    ACCESS_REFUSED, AskTarget, Capability, Decision, DeviceGrant, PathFlavor, RefusalReason,
 };
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::terminals::TerminalSource;
@@ -42,6 +42,8 @@ pub struct Reach {
     /// Whether the folder the call names is its real path already, read by the gate: a link
     /// inside a granted folder that points outside it is decided by where it points.
     pub(super) real: bool,
+    /// How this machine writes a path: what is absolute, how a folder is walked and compared.
+    pub(super) paths: PathFlavor,
 }
 
 /// Whether an MCP server a request names runs as a program here or reaches this machine's own
@@ -85,6 +87,7 @@ impl Reach {
             initial,
             terminal: touched.terminal.cloned(),
             real: false,
+            paths: PathFlavor::Posix,
         }
     }
 
@@ -96,7 +99,7 @@ impl Reach {
             Target::Root => self.root.as_deref(),
             Target::Nothing | Target::Session | Target::Option | Target::Harness => None,
         };
-        folder.filter(|folder| !self.real && folder.starts_with('/'))
+        folder.filter(|folder| !self.real && self.paths.is_absolute(folder))
     }
 
     /// Takes the folder's real path as the machine read it; none (nothing there, not a folder)
@@ -113,6 +116,13 @@ impl Reach {
 }
 
 impl Reach {
+    /// The same, read as `paths` writes a path.
+    #[must_use]
+    pub const fn reading(mut self, paths: PathFlavor) -> Self {
+        self.paths = paths;
+        self
+    }
+
     /// The same, naming `cwd` as the folder a session is made or opened in.
     #[must_use]
     pub fn with_cwd(mut self, cwd: &str) -> Self {
@@ -149,11 +159,16 @@ fn invalid(key: &str, value: &str, why: &str) -> Error {
 
 /// A folder a request names, as checked: absolute (S2), walked (`.`, `..`), and not the daemon's
 /// own folder (`own`), which no session starts or works in whatever the grant.
-fn folder_of(key: &str, given: &str, own: Option<&str>) -> Result<String, Error> {
-    let Some(folder) = normal(given) else {
+fn folder_of(
+    paths: PathFlavor,
+    key: &str,
+    given: &str,
+    own: Option<&str>,
+) -> Result<String, Error> {
+    let Some(folder) = paths.normal(given) else {
         return Err(invalid(key, given, "the folder must be an absolute path"));
     };
-    if own.is_some_and(|own| within(&folder, own)) {
+    if own.is_some_and(|own| paths.within(&folder, own)) {
         return Err(invalid("folder", &folder, "a folder of the daemon's own"));
     }
     Ok(folder)
@@ -181,7 +196,7 @@ pub fn needs_of(
         reach
             .cwd
             .as_deref()
-            .map(|cwd| folder_of("cwd", cwd, own))
+            .map(|cwd| folder_of(reach.paths, "cwd", cwd, own))
             .transpose()
     };
     Ok(match target {
@@ -238,7 +253,10 @@ pub fn needs_of(
         }
         Target::Root => {
             let root = reach.root.as_deref().unwrap_or_default();
-            vec![need(at(Some(folder_of("cwd", root, own)?), None))]
+            vec![need(at(
+                Some(folder_of(reach.paths, "cwd", root, own)?),
+                None,
+            ))]
         }
         // What the source runs decides the capability; the folder is checked whatever it is (S2).
         // A sign-in program may name none: it runs in its harness's home, no folder of the
@@ -246,7 +264,7 @@ pub fn needs_of(
         Target::Terminal => {
             let signing_in = matches!(reach.terminal, Some(TerminalSource::SignIn { .. }));
             let folder = match reach.cwd.as_deref() {
-                Some(cwd) => Some(folder_of("cwd", cwd, own)?),
+                Some(cwd) => Some(folder_of(reach.paths, "cwd", cwd, own)?),
                 None if signing_in => None,
                 None => return Err(invalid("cwd", "", "a folder to run in is needed")),
             };

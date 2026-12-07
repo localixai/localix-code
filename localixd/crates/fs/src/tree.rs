@@ -6,6 +6,8 @@
 use std::fs::{self, File, Metadata};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+
+use localixd_os::{Native, Places as _};
 use std::time::UNIX_EPOCH;
 
 use localixd_contracts::ext::files::{FileEntry, FileKind};
@@ -24,7 +26,7 @@ const CHUNK_BYTES: usize = 64 * 1024;
 /// [`Error::NotAFolder`] when a file stands where a folder of the path should be;
 /// [`Error::Io`] when the machine refuses (a permission, a loop of links).
 pub fn real_or_nearest(path: &Path) -> Result<PathBuf, Error> {
-    match fs::canonicalize(path) {
+    match Native::real(path) {
         Ok(real) => Ok(real),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {

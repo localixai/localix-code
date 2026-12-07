@@ -6,6 +6,7 @@
 
 use std::cmp::Ordering;
 
+use localixd_contracts::access::PathFlavor;
 use localixd_contracts::acp::Error;
 use localixd_contracts::ids::SessionId;
 use serde::{Deserialize, Serialize};
@@ -113,17 +114,11 @@ pub(crate) fn decode(text: &str) -> Result<Key, Error> {
         })
 }
 
-/// Whether a session in `cwd` belongs under `folder`: the folder itself or one inside it. A
-/// project's sessions are those whose folder its folder is a path prefix of (D87); the client
-/// gives each to the project of the longest such prefix.
-pub(crate) fn under_folder(cwd: &str, folder: &str) -> bool {
-    if cwd == folder {
-        return true;
-    }
-    let Some(rest) = cwd.strip_prefix(folder) else {
-        return false;
-    };
-    folder.ends_with('/') || rest.starts_with('/')
+/// Whether a session in `cwd` belongs under `folder`: the folder itself or one inside it by
+/// whole components, as this machine writes paths. A project's sessions are those whose folder
+/// its folder holds (D87); the client gives each to the project of the longest such folder.
+pub(crate) fn under_folder(cwd: &str, folder: &str, paths: PathFlavor) -> bool {
+    cwd == folder || paths.within(cwd, folder)
 }
 
 /// A page of `sorted` (newest first, already after the cursor and filtered): at most `size`

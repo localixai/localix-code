@@ -27,6 +27,48 @@ fn executable(path: &Path, text: &str) -> Outcome {
     Ok(())
 }
 
+/// A build's file name as this system names a program: with `.exe` on Windows, where a program is
+/// one by its name.
+fn program(name: &str) -> String {
+    if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    }
+}
+
+/// npm's global install of `@example/agent` in `bin`, as npm makes one on this system: on Unix a
+/// link on PATH into `lib/node_modules`; on Windows the batch shim npm writes beside its
+/// `node_modules`, never a link.
+fn npm_install(bin: &Path) -> Outcome {
+    let modules = if cfg!(windows) {
+        "node_modules"
+    } else {
+        "lib/node_modules"
+    };
+    let package = bin.join(modules).join("@example/agent");
+    std::fs::create_dir_all(package.join("bin")).map_err(failed("a package"))?;
+    executable(&package.join("bin/run.js"), "#!/usr/bin/env node\n")?;
+    let manifest =
+        json!({ "name": "@example/agent", "version": "1.2.3", "bin": { "example": "bin/run.js" } });
+    std::fs::write(package.join("package.json"), manifest.to_string())
+        .map_err(failed("a manifest"))?;
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(
+        "lib/node_modules/@example/agent/bin/run.js",
+        bin.join("example"),
+    );
+    #[cfg(windows)]
+    let linked = std::fs::write(
+        bin.join("example.cmd"),
+        "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\n\
+         CALL :find_dp0\r\nIF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  \
+         SET \"_prog=node\"\r\n)\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \
+         \"%_prog%\"  \"%dp0%\\node_modules\\@example\\agent\\bin\\run.js\" %*\r\n",
+    );
+    linked.map_err(failed("the command"))
+}
+
 /// An entry whose build for every platform runs `cmd acp`.
 fn build(id: &str, name: &str, cmd: &str) -> Value {
     let targets: serde_json::Map<String, Value> = [
@@ -63,34 +105,18 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Outcome {
         return Ok(());
     }
     let bin = home.bin();
-    executable(&bin.join("fake-acp-agent"), "#!/bin/sh\nexit 0\n")?;
-    executable(&bin.join("lxcfagent"), "#!/bin/sh\nexit 0\n")?;
-    executable(&bin.join("hidden-acp-agent"), "#!/bin/sh\nexit 0\n")?;
-    let package = bin.join("lib/node_modules/@example/agent");
-    std::fs::create_dir_all(package.join("bin")).map_err(failed("a package"))?;
-    executable(&package.join("bin/run.js"), "#!/usr/bin/env node\n")?;
-    let manifest =
-        json!({ "name": "@example/agent", "version": "1.2.3", "bin": { "example": "bin/run.js" } });
-    std::fs::write(package.join("package.json"), manifest.to_string())
-        .map_err(failed("a manifest"))?;
-    #[cfg(unix)]
-    let linked = std::os::unix::fs::symlink(
-        "lib/node_modules/@example/agent/bin/run.js",
-        bin.join("example"),
-    );
-    #[cfg(windows)]
-    let linked = std::os::windows::fs::symlink_file(
-        r"lib\node_modules\@example\agent\bin\run.js",
-        bin.join("example"),
-    );
-    linked.map_err(failed("a link"))?;
+    for name in ["fake-acp-agent", "lxcfagent", "hidden-acp-agent"] {
+        executable(&bin.join(program(name)), "#!/bin/sh\nexit 0\n")?;
+    }
+    npm_install(bin)?;
+    let fake = program("fake-acp-agent");
     let entries = json!([
-        build("fake-build", "Fake build", "./dist/fake-acp-agent"),
+        build("fake-build", "Fake build", &format!("./dist/{fake}")),
         npx("example-agent", "Example Agent"),
-        build("plain-word", "Plain word", "./lxcfagent"),
-        build("zeta-same", "Same build", "./fake-acp-agent"),
-        build("alpha-same", "Same build", "./bin/fake-acp-agent"),
-        build("hidden-agent", "Hidden agent", "./hidden-acp-agent"),
+        build("plain-word", "Plain word", &format!("./{}", program("lxcfagent"))),
+        build("zeta-same", "Same build", &format!("./{fake}")),
+        build("alpha-same", "Same build", &format!("./bin/{fake}")),
+        build("hidden-agent", "Hidden agent", &format!("./{}", program("hidden-acp-agent"))),
         { "id": "broken", "name": "Broken" },
     ]);
     let cache = json!({ "url": "https://r.example/registry.json", "fetchedAt": "2026-11-28T00:00:00.000Z", "entries": entries, "icons": {} });
@@ -143,8 +169,13 @@ pub(crate) fn harnesses_refresh_finds_installed(daemon: &mut Daemon) -> Outcome 
     let same = daemon.request("_ai.localix/harnesses/refresh", &json!({}))?;
     ensure(same["result"]["changed"] == json!([]), || format!("{same}"))?;
     let home = daemon.home();
-    executable(&home.bin().join("later-acp-agent"), "#!/bin/sh\nexit 0\n")?;
-    let entries = json!([build("found-later", "Found later", "./bin/later-acp-agent")]);
+    let later = program("later-acp-agent");
+    executable(&home.bin().join(&later), "#!/bin/sh\nexit 0\n")?;
+    let entries = json!([build(
+        "found-later",
+        "Found later",
+        &format!("./bin/{later}")
+    )]);
     let cache = json!({ "url": "https://r.example/registry.json", "fetchedAt": "2026-11-28T00:00:00.000Z", "entries": entries, "icons": {} });
     std::fs::write(home.path().join("registry.cache.json"), cache.to_string())
         .map_err(failed("the cache"))?;

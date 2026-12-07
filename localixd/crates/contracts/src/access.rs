@@ -8,6 +8,7 @@ use crate::wire::{Open, Variant, present};
 
 mod ask;
 mod decisions;
+mod flavor;
 mod scope;
 
 pub use ask::{
@@ -15,7 +16,7 @@ pub use ask::{
     AskedFor,
 };
 pub use decisions::Decisions;
-pub use scope::{normal, within};
+pub use flavor::PathFlavor;
 
 /// Everything a device may be granted, in the contract's order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -167,6 +168,10 @@ pub struct DeviceGrant {
         skip_serializing_if = "Option::is_none"
     )]
     pub harnesses: Option<Vec<HarnessId>>,
+    /// How the machine that made the grant writes its folders: the edge says it (R6); a grant
+    /// read from the wire is a client's view and decides nothing.
+    #[serde(skip)]
+    pub paths: PathFlavor,
 }
 
 impl DeviceGrant {
@@ -192,6 +197,7 @@ impl DeviceGrant {
                 .with(Capability::TerminalsShell, Decision::Deny),
             folders: None,
             harnesses: None,
+            paths: PathFlavor::Posix,
         }
     }
 }

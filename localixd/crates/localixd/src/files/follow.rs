@@ -11,6 +11,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use localixd_os::{Native, Places as _};
+
 use localixd_contracts::ext::files::FilesChanged;
 use localixd_files::bounded::READ_DEADLINE;
 use localixd_files::git_dir::{moves_repository, named_by};
@@ -190,11 +192,7 @@ pub async fn git_dir_to_watch(root: String) -> Option<String> {
     }
     let found = git_dir_above(&root).await?;
     let given = found.clone();
-    let real = localixd_fs::bounded(
-        READ_DEADLINE,
-        move || Ok(std::fs::canonicalize(&given).ok()),
-    )
-    .await;
+    let real = localixd_fs::bounded(READ_DEADLINE, move || Ok(Native::real(&given).ok())).await;
     let path = real.ok().flatten().unwrap_or(found);
     Some(path.to_string_lossy().into_owned())
 }

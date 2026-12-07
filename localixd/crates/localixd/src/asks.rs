@@ -91,8 +91,9 @@ async fn talk(
     reason = "test code: a broken fixture is the test's failure"
 )]
 mod tests {
-    //! The shell's half against `/bin/sh` scripts that play a program: the answer read through
-    //! its noise, an error answer, an output that ends, a program that never starts.
+    //! The shell's half against scripts that play a program (`/bin/sh`, PowerShell on Windows):
+    //! the answer read through its noise, an error answer, an output that ends, a program that
+    //! never starts.
 
     use std::collections::BTreeMap;
 
@@ -101,15 +102,43 @@ mod tests {
 
     use super::*;
 
-    fn asking(script: &str) -> Ask {
+    /// A line read from the input, in PowerShell.
+    const READ: &str = "$null = [Console]::In.ReadLine()";
+
+    /// `script` run by this system's shell: `/bin/sh`, or Windows PowerShell with the system's
+    /// folders alone on its `PATH`.
+    fn asking((unix, windows): (&str, &str)) -> Ask {
+        let (argv, env) = if cfg!(windows) {
+            let root = std::env::var("SYSTEMROOT").unwrap_or_else(|_| r"C:\Windows".to_owned());
+            let path = format!(r"{root}\System32;{root}\System32\WindowsPowerShell\v1.0");
+            let shell = [
+                "powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+            ];
+            let argv = shell.iter().map(|word| (*word).to_owned());
+            let env = [("PATH".to_owned(), path), ("SYSTEMROOT".to_owned(), root)];
+            (
+                argv.chain([windows.to_owned()]).collect(),
+                BTreeMap::from(env),
+            )
+        } else {
+            let argv = vec!["/bin/sh".to_owned(), "-c".to_owned(), unix.to_owned()];
+            (
+                argv,
+                BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]),
+            )
+        };
         let call = |method: &str, notification: bool| AskCall {
             method: method.to_owned(),
             params: None,
             notification,
         };
         Ask {
-            argv: vec!["/bin/sh".to_owned(), "-c".to_owned(), script.to_owned()],
-            env: BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]),
+            argv,
+            env,
             calls: vec![
                 call("initialize", false),
                 call("initialized", true),
@@ -120,21 +149,30 @@ mod tests {
 
     #[tokio::test]
     async fn the_last_answer_is_read_through_what_else_the_program_says() {
-        let script = "read a; echo 'starting'; echo '{\"id\":1,\"result\":{}}'; read b; read c; \
-                      echo '{\"method\":\"note\"}'; echo '{\"id\":3,\"result\":{\"used\":5}}'";
-        let answer = ask(asking(script)).await;
+        let unix = "read a; echo 'starting'; echo '{\"id\":1,\"result\":{}}'; read b; read c; \
+                    echo '{\"method\":\"note\"}'; echo '{\"id\":3,\"result\":{\"used\":5}}'";
+        let windows = format!(
+            "{READ}; 'starting'; '{{\"id\":1,\"result\":{{}}}}'; {READ}; {READ}; \
+             '{{\"method\":\"note\"}}'; '{{\"id\":3,\"result\":{{\"used\":5}}}}'"
+        );
+        let answer = ask(asking((unix, &windows))).await;
         assert_eq!(answer, Ok(json!({ "used": 5 })));
     }
 
     #[tokio::test]
     async fn an_error_an_early_end_and_a_missing_program_are_no_answer() {
-        let refused = "read a; echo '{\"id\":1,\"error\":{\"code\":-32001,\"message\":\"x\"}}'";
+        let error = "'{\"id\":1,\"error\":{\"code\":-32001,\"message\":\"x\"}}'";
+        let refused = (
+            &*format!("read a; echo {error}"),
+            &*format!("{READ}; {error}"),
+        );
         assert!(matches!(
             ask(asking(refused)).await,
             Err(AskFailure::Refused { code: -32001, .. })
         ));
-        assert_eq!(ask(asking("read a; exit 0")).await, Err(AskFailure::Ended));
-        let mut missing = asking("");
+        let ended = ("read a; exit 0", &*format!("{READ}; exit 0"));
+        assert_eq!(ask(asking(ended)).await, Err(AskFailure::Ended));
+        let mut missing = asking(("", ""));
         missing.argv = vec!["/nonexistent/program".to_owned()];
         assert!(matches!(ask(missing).await, Err(AskFailure::NotStarted(_))));
     }
