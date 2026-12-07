@@ -24,11 +24,22 @@ LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only
   hand before they were kept; `apps/desktop/tests/core_screens.rs` feeds each to the terminal core and holds
   its last screen to the one kept beside it, `*.screen` (`LOCALIX_CODE_WRITE_SCREENS=1` writes them
   anew, to be read before they are committed).
+- `LOCALIX_CODE_DAEMON_TERMINALS=1` (set where the app is opened) shows a terminal of localixd's
+  in a new terminal tab instead of the app's own, while the move to the daemon's terminals is
+  made. The daemon must grant `local` a shell (`localixd devices allow local terminals.shell`;
+  no built-in profile does), else the tab falls back to the app's own terminal. Its types come
+  from the daemon's schema: after a change there, `apps/desktop/scripts/gen-terminals.sh` writes
+  them again with flowapi 0.4.0's command line (`FLOWAPI=`), and `cargo test` fails until it has.
+  `apps/desktop/tests/view_daemon.rs` replays frames recorded from a real `serve`
+  (`tests/fixtures/terminal/daemon/`); `LOCALIX_CODE_RECORD_DAEMON=<localixd>` records them anew
+  in a folder of the test's own, to be read before they are kept.
 - `apps/desktop/bench/` measures the terminal core against the cores other terminals are built on: how fast
   each takes in a program's output, what it holds, and whether each ends on the same screen
   (`apps/desktop/bench/run.sh`; `apps/desktop/bench/README.md` says what and how, `apps/desktop/bench/results/latest.md` the last
   figures). It is a crate of its own, outside the app's build; `apps/desktop/bench/quick/` counts a change to
   the core in instructions, in seconds. The canvas is measured by `apps/desktop/tests/view_bench.rs`.
+  Its `latency` measures a key to the frame that shows it, through the app's own terminal and
+  through localixd's (`LOCALIXD_BIN=<localixd> cargo run --release --bin latency`).
 - The terminal core is libghostty-vt, linked statically through `ghostty-vt-sys`, which needs
   Rust 1.96 (`rust-version`). On macOS its build script fetches the release's prebuilt library
   and holds it to the sha256 the crate pins; on Linux it builds the library from the release's
@@ -109,6 +120,19 @@ vscode-v<version>`. The `vscode-release` workflow checks that the tag is on main
 `vscode.yml` passed on it, builds the `.vsix` and attaches it to a GitHub release with that
 section as its notes. The app's `v<version>` tags are the Release workflow's; neither starts the
 other.
+
+Done once by the owner (2026-12-07): the Marketplace publisher `localix` (Localix Lab) and its
+Trusted Publishing policy for `localixai/localix-code`, `vscode-release.yml`, environment
+`publish`. Still to do: restrict the GitHub environment `publish` to the tags `vscode-v*`
+(Settings, Environments, deployment tags; it holds no secret); the first upload of an extension
+may need doing by hand from the run's `release` artifact (a new extension through `--oidc` is
+untried); claim the Open VSX namespace `localix` (publish the first version with a token once,
+claim ownership, register the Trusted Publisher with the same repository, workflow and
+environment, delete the token), then set `OPENVSX_ENABLED` to `true` (`gh variable set
+OPENVSX_ENABLED --body true -R localixai/localix-code`). `vsce` and `ovsx` are exact
+devDependencies of the extension, run from the lockfile.
+
+The app's `v<version>` tags are the Release workflow's; neither starts the other.
 
 ## Branches
 

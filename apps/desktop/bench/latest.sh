@@ -29,11 +29,12 @@ wezterm=$(grep -o 'wezterm?rev=[0-9a-f]*' Cargo.lock | head -1 | cut -d= -f2 | c
     echo "| wezterm-term | wezterm's core, from its repository | $wezterm |"
     echo "| rio-vt | rio's core without its renderer and window | $(locked rio-vt) |"
     echo "| vt100 | a small parser and screen: the floor | $(locked vt100) |"
-    for part in throughput memory; do
+    for part in throughput memory latency; do
         echo
         case $part in
             throughput) echo "## Throughput" ;;
             memory) echo "## Peak memory" ;;
+            latency) echo "## Keystroke to frame" ;;
         esac
         echo
         cat "$folder/$part.md"

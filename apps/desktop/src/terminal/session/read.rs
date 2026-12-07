@@ -134,7 +134,7 @@ impl Session {
 }
 
 /// How a program ended, as its terminal says it: with its exit code when it is known.
-pub(super) fn ended_words(status: Option<i32>) -> String {
+pub(in crate::terminal) fn ended_words(status: Option<i32>) -> String {
     match status {
         Some(code) => format!("(the program exited with {code})"),
         None => "(the program ended)".into(),

@@ -111,6 +111,22 @@ fn judge(run: Run, rule: &Value) -> Option<(bool, String)> {
                 .collect();
             (over.is_empty(), format!("over {max} MiB: {over:?}"))
         }
+        "keystroke-frame" => {
+            let latency = read(run, "latency.json")?;
+            let most = |key: &str| rule[key].as_f64().unwrap_or(0.0);
+            let over: Vec<String> = (latency["paths"].as_array().into_iter().flatten())
+                .filter_map(|path| {
+                    let name = path["name"].as_str().unwrap_or("?");
+                    if let Some(why) = path["unmeasured"].as_str() {
+                        return Some(format!("{name}: unmeasured ({why})"));
+                    }
+                    let (median, p99) = (path["medianMs"].as_f64()?, path["p99Ms"].as_f64()?);
+                    (median > most("maxMedianMs") || p99 > most("maxP99Ms"))
+                        .then(|| format!("{name}: median {median:.2} ms, p99 {p99:.2} ms"))
+                })
+                .collect();
+            (over.is_empty(), format!("over: {over:?}"))
+        }
         _ => (false, format!("no check for the rule {id:?}")),
     })
 }

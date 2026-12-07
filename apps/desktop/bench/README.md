@@ -27,6 +27,7 @@ a view's frame is made.
 | --- | --- | --- |
 | `throughput` | Every workload into every engine: MB/s (the median of 5 rounds after one thrown away, and the best), the instructions retired per byte, and the last screen held to localix-code's | `throughput.json`, `throughput.md` |
 | `memory` | Every workload into every engine once, in a process of its own: the most memory the process held resident, less what the same binary holds feeding nothing | `memory.json`, `memory.md` |
+| `latency` | A character typed into `cat`, 500 times 50 ms apart, to the first frame that shows its echo, through the app's own terminal and through a terminal of localixd's over its socket (`LOCALIXD_BIN=<localixd>`; without it that path is unmeasured): the median, 99th percentile and most | `latency.json`, `latency.md` |
 
 The workloads, made by `src/workloads*` from fixed seeds, 16 MiB each, every one ending where a
 line or a frame ends:

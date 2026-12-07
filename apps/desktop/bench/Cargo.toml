@@ -34,6 +34,12 @@ ours = ["dep:localix-code"]
 references = ["dep:alacritty_terminal", "dep:vt100", "dep:wezterm-term"]
 rio = ["dep:rio-vt"]
 
+# Keystroke to frame through the app's own session and through localixd's terminals: the app's
+# surfaces alone, no reference core.
+[[bin]]
+name = "latency"
+required-features = ["ours"]
+
 # Built for speed, every core alike: one codegen unit, fat LTO, a panic unwinding, line tables for
 # a profiler. The app itself ships built for size (its own Cargo.toml); libghostty-vt is a
 # prebuilt library either way.

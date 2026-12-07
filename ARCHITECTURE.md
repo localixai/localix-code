@@ -252,6 +252,21 @@ normal tests in CI.
   (`terminal/environment.rs`: `TERM`, colours, a locale), and nothing of the app's: no variable
   names it, and the app's program is not on its `PATH`. A call names its terminal by its
   lineage (`Desk::pane_of`).
+- **`terminal/daemon/`** is a terminal localixd runs and keeps the screen of
+  (`_ai.localix/terminals/*`), shown in a tab as a session is, through `surface::Surface`
+  (`DaemonSurface`). The app speaks only the protocol and imports none of localixd's crates: one
+  connection to the shared `serve`'s socket for every terminal shown (`client.rs`, a WebSocket
+  of its own in `ws.rs`; a writer thread takes from a bounded queue, a reader thread hands each
+  terminal its frames), started when none answers (`desk/term/daemon.rs`: the app's localixd as
+  `acp`, looked for on the login shell's `PATH`), and made again when the daemon restarts, each
+  terminal still shown attached anew or told it is lost. Its types are generated from the
+  daemon's schema by flowapi (`apps/desktop/generated/terminals.rs`, from the components
+  `generated/terminals.openapi.json` names; `apps/desktop/scripts/gen-terminals.sh`), and a test
+  holds the file to the schema's digest (`generated/terminals.digest`). `screen.rs` keeps the
+  frames and makes the view's, `keys.rs` names the person's keys as the contract does. A tab
+  shows one only while `LOCALIX_CODE_DAEMON_TERMINALS` is set where the app is opened; what the
+  contract does not carry yet does nothing there, marked `GAP` in `surface.rs`.
+  `apps/desktop/tests/view_daemon.rs` holds its pixels to the app's own terminal's.
 - **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
   heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,
   no timer: the folders listened to, or every path of a whole subtree for the Git view), the folders a person left open (`kept.rs`), one file as an editor holds it with a

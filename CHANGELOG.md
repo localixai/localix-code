@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A terminal tab can show a terminal localixd runs instead of one of the app's own, behind a
+  switch for development (`LOCALIX_CODE_DAEMON_TERMINALS=1`, off by default): one connection to
+  the daemon's socket for every terminal shown, made again when the daemon restarts, its types
+  generated from the daemon's schema. Its pixels are held to the app's own terminal's, and a
+  benchmark measures a key to its frame on both.
+
 - A folder in the tree of files opens as a project of its own: Open as Project in its menu, as
   Open Folder… would open it, and the window goes to it.
 - A model of another agent in a chat that has started: its agent's tab lists its models, under

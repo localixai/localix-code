@@ -3,6 +3,7 @@
 //! window's native terminal view through `surface::Surface`.
 
 mod core;
+pub mod daemon;
 mod environment;
 mod foreground;
 mod hooks;

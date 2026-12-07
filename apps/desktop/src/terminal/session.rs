@@ -13,6 +13,7 @@ use super::pty::{self, Pty};
 mod input;
 mod output;
 mod read;
+pub(super) use read::ended_words;
 mod record;
 mod status;
 mod surface;

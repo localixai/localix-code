@@ -1,5 +1,6 @@
 //! A terminal's tab: starting a program in a session, typing into it, reading its screen.
 
+mod daemon;
 mod listen;
 mod room;
 
@@ -87,7 +88,7 @@ impl Desk {
         let session = Session::start_after(command, dir, vars, None, before)
             .map_err(|e| format!("could not start it: {e}"))?;
         let session = Arc::new(session);
-        if let Some(view) = self.view(id, command, (group, aside), &session) {
+        if let Some(view) = self.view(id, command, (group, aside), (&session, dir)) {
             session.keep_view(view);
         }
         self.hear_session(id, &session, dir);
@@ -106,7 +107,7 @@ impl Desk {
         id: u32,
         command: &str,
         (group, aside): (&str, bool),
-        session: &Arc<Session>,
+        (session, dir): (&Arc<Session>, &std::path::Path),
     ) -> Option<View> {
         let browser = self.browser.as_ref()?;
         let shown = if command.trim().is_empty() {
@@ -120,12 +121,24 @@ impl Desk {
         if aside {
             browser.aside(&format!("t{id}"));
         }
-        let surface: Arc<dyn crate::surface::Surface> = Arc::clone(session) as _;
+        // While the switch is on, a shell's tab draws a terminal of localixd's (term/daemon.rs);
+        // an agent's stays the app's, as the daemon runs no command it is not given by a harness.
+        let shell = command.trim().is_empty();
+        let daemon = shell.then(|| daemon::surface(dir)).flatten();
+        let surface: Arc<dyn crate::surface::Surface> = match &daemon {
+            Some(daemon) => Arc::clone(daemon) as _,
+            None => Arc::clone(session) as _,
+        };
         let panel = browser.term(id, &title, surface);
         let wake = panel.waker();
-        session.on_changed(move || {
-            let _ = wake();
-        });
+        match daemon {
+            Some(daemon) => daemon.on_changed(move || {
+                let _ = wake();
+            }),
+            None => session.on_changed(move || {
+                let _ = wake();
+            }),
+        }
         Some(Box::new(panel))
     }
 
