@@ -165,14 +165,22 @@ press_any() {
 
 # The control named `$1` clicked by the pointer at its middle, as a person clicks it: for what a
 # press of assistive tools does not reach. With `move` as `$2`, the pointer only comes to it;
-# with `right`, it is clicked with the secondary button, for the control's menu.
+# with `right`, it is clicked with the secondary button, for the control's menu. A role as `$3`
+# takes the element of that role named exactly `$1` (a tree's row is a group of its name).
 point_click() {
   command -v agent-desktop >/dev/null || return 1
-  local ref box
-  ref=$(agent-desktop find --app "Localix Code" --name "$1" --state offscreen=false 2>/dev/null |
-    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
-  [ -n "$ref" ] || return 1
-  box=$(agent-desktop get "$ref" --property bounds 2>/dev/null | grep -o '"value":{[^}]*}')
+  local box ref
+  if [ -n "${3:-}" ]; then
+    # The element of that role named exactly so, by the rectangle find gives: a row that is no
+    # control has no ref to ask.
+    box=$(agent-desktop find --app "Localix Code" --name "$1" --role "$3" --exact \
+      --state offscreen=false 2>/dev/null | grep -o '"bounds":{[^}]*}' | head -1)
+  else
+    ref=$(agent-desktop find --app "Localix Code" --name "$1" --state offscreen=false 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
+    [ -n "$ref" ] || return 1
+    box=$(agent-desktop get "$ref" --property bounds 2>/dev/null | grep -o '"value":{[^}]*}')
+  fi
   local x y w h
   x=$(grep -oE '"x":[0-9.]+' <<<"$box" | cut -d: -f2)
   y=$(grep -oE '"y":[0-9.]+' <<<"$box" | cut -d: -f2)
@@ -373,10 +381,9 @@ scenes() {
     has "a file made on disk shows in the tree" "$(offered)" "NOTES.md"
     # A folder of the tree opens as a project of its own from its menu, as Open Folder… would,
     # and the window goes to it; then back to the demo project.
-    local folder
-    folder=$(agent-desktop find --app "Localix Code" --name "src" --state offscreen=false 2>/dev/null |
-      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
-    [ -z "$folder" ] || agent-desktop right-click "$folder" >/dev/null 2>&1 || true
+    # The pointer's right button, as a person opens it: the tree's menu answers the page's
+    # own event, which an assistive tool's "show menu" does not send.
+    point_click "src" right group || true
     sleep 1
     local open_as
     open_as=$(agent-desktop find --app "Localix Code" --surface menu --name "Open as Project" 2>/dev/null |
@@ -549,8 +556,8 @@ scenes() {
   done
   sleep 1
   shot chat
-  # The agents a chat runs, and an agent of your own added by its command: Manage Agents in the
-  # model picker.
+  # The agents a chat runs, and an agent of your own added by its command: the model picker's
+  # Add Agent.
   press_named "Sonnet" || true
   sleep 1
   # Starred models are kept by localixd, the same in every client: the picker has Favourites, a
@@ -561,7 +568,7 @@ scenes() {
   press_any "Add to favourites" || true
   sleep 1
   has "a model starred shows its star" "$(offered)" "Remove from favourites"
-  press_named "Favourites" tab || true
+  press_named "Favourites" radiobutton || true
   sleep 1
   has "Favourites lists the model starred" "$(offered)" "Remove from favourites"
   tell_app -e "set frontmost to true" >/dev/null 2>&1 || true
@@ -572,14 +579,12 @@ scenes() {
   press 53
   press_named "Sonnet" || true
   sleep 1
-  local manage
-  manage=$(agent-desktop find --app "Localix Code" --surface menu --name "Manage Agents" 2>/dev/null |
-    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
-  if [ -n "$manage" ]; then agent-desktop click "$manage" >/dev/null 2>&1; else press_named "Manage Agents" || true; fi
+  press_named "Add Agent" radiobutton || true
   sleep 1
-  has "Manage Agents offers an agent of your own by its command" "$(offered)" "Add by command"
+  has "Add Agent offers an agent of your own by its command" "$(offered)" "Add by command"
   shot agents
-  press_named "Close agents" || true
+  press 53
+  sleep 1
   # A turn's tools open in place under their line, by the pointer as a person opens them.
   point_click "Edited 2 files" || true
   sleep 1
