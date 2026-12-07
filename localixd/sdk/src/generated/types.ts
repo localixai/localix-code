@@ -8778,7 +8778,7 @@ export type TerminalEntrySource = {
 };
 
 /**
- * One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; or a key, by its place.
+ * One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; a key, by its place; the pointer at a cell, to a program that takes the mouse; the wheel over a cell, to such a program, as arrow keys to a full-screen one that asked, else moving this connection's view; or the view taking the keys or letting them go, to a program that asked for focus reports.
  */
 export type TerminalInput = {
   type: "text";
@@ -8797,6 +8797,35 @@ export type TerminalInput = {
   /** What the key types with the person's layout and the modifiers held; absent for a key that types nothing. */
   text?: string;
   mods?: TerminalMods;
+  /** `true` when the Alt (Option) key held is Meta, as the client is set: the key is sent with the escape prefix and its unmodified character. Absent: Alt types its character. */
+  optionMeta?: boolean;
+  [key: string]: unknown;
+} | {
+  type: "mouse";
+  /** What the pointer did: a button went down or up, or it moved to another cell. */
+  action: "press" | "release" | "move";
+  /** The button, for a press or a release, or held through a move. */
+  button?: "left" | "middle" | "right";
+  /** The column, from 0. */
+  x: number;
+  /** The row shown, from 0. */
+  y: number;
+  mods?: TerminalMods;
+  [key: string]: unknown;
+} | {
+  type: "wheel";
+  /** The rows it moves by, negative toward older history. */
+  by: number;
+  /** The column, from 0. */
+  x: number;
+  /** The row shown, from 0. */
+  y: number;
+  mods?: TerminalMods;
+  [key: string]: unknown;
+} | {
+  type: "focus";
+  /** Whether the client's view of the terminal has the keys. */
+  on: boolean;
   [key: string]: unknown;
 };
 
@@ -8827,6 +8856,10 @@ export type TerminalStyle = {
   bg?: TerminalColor;
   /** The underline's colour; absent: the text's. */
   underlineColor?: TerminalColor;
+  /** The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin. */
+  fgIndex?: number;
+  /** The palette entry underlineColor is, when the program named one. */
+  underlineColorIndex?: number;
   /** Bold. */
   bold?: true;
   /** Italic. */
@@ -8859,6 +8892,8 @@ export type TerminalSpan = {
   style?: number;
   /** `true` when it is one character two columns wide. */
   wide?: true;
+  /** `true` when it is one cell one column wide whose character is made of several code points (a letter and its marks); a span with neither this nor wide is a character a column. */
+  cluster?: true;
   [key: string]: unknown;
 };
 
@@ -8866,9 +8901,34 @@ export type TerminalSpan = {
  * One row of the screen: its text left to right; a cell no span covers is blank.
  */
 export type TerminalLine = {
+  /** The row's id: it stays with the row while it is shown, as the view scrolls and the program writes, and is never another row's in this terminal; a row that leaves the view and comes back may have a new one. A client may keep what it drew of a row by it. */
+  id: number;
   /** The row, from 0 at the top of what is shown. */
   y: number;
+  /** `true` when the line goes on in the next row (it wrapped there). */
+  wrapped?: true;
+  /** The columns of it this connection selected; absent: none. */
+  selected?: TerminalColumns;
   spans: TerminalSpan[];
+  [key: string]: unknown;
+};
+
+/**
+ * Columns from to to of a row, both in.
+ */
+export type TerminalColumns = {
+  from: number;
+  to: number;
+  [key: string]: unknown;
+};
+
+/**
+ * Columns from to to (both in) of the row y shown: a match of a find, a stretch of a link.
+ */
+export type TerminalMark = {
+  y: number;
+  from: number;
+  to: number;
   [key: string]: unknown;
 };
 
@@ -8883,6 +8943,8 @@ export type TerminalCursor = {
   /** How it is drawn; a shape a client does not know is drawn as block. */
   shape: "block" | "bar" | "underline" | "hollow" | string;
   blinking: boolean;
+  /** `true` when it stands on the second column of a wide character (drawn over both). */
+  wideTail?: true;
   [key: string]: unknown;
 };
 
@@ -8909,6 +8971,8 @@ export type TerminalColors = {
   background: TerminalColor;
   /** The cursor's; absent: the client's choice. */
   cursor?: TerminalColor;
+  /** The 256 colours programs name by number, as the program last set them: entry n is the colour of index n. */
+  palette?: [TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, ...TerminalColor[]];
   [key: string]: unknown;
 };
 
@@ -8980,6 +9044,14 @@ export type TerminalsFrameNotification = {
   scroll: TerminalScroll;
   /** On a full frame, and when they change. */
   colors?: TerminalColors;
+  /** `true` while the program takes the mouse: a client sends it pointer events (input's mouse) rather than selecting. */
+  mouseTaken?: true;
+  /** This connection's find's matches among the rows shown; absent: none. */
+  matches?: TerminalMark[];
+  /** The match this connection's find is at, when it is shown. */
+  current?: TerminalMark;
+  /** How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited). */
+  ended?: TerminalEnd;
   [key: string]: unknown;
 };
 
@@ -9063,6 +9135,157 @@ export type TerminalsScrollParams = {
 };
 
 export type TerminalsScrollResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * What a viewer does to its own selection, by action: start at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.
+ */
+export type TerminalSelect = {
+  action: "start";
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  [key: string]: unknown;
+} | {
+  action: "extend";
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  [key: string]: unknown;
+} | {
+  action: "word";
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  [key: string]: unknown;
+} | {
+  action: "line";
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  [key: string]: unknown;
+} | {
+  action: "all";
+  [key: string]: unknown;
+} | {
+  action: "clear";
+  [key: string]: unknown;
+};
+
+/**
+ * A step of a viewer's own find, by type: a text looked for (the newest match current), the next match up toward older output, the next down, or the find ended.
+ */
+export type TerminalFind = {
+  type: "query";
+  /** What to look for. */
+  text: string;
+  /** Whether case counts; absent, it does not. */
+  case?: boolean;
+  [key: string]: unknown;
+} | {
+  type: "next";
+  [key: string]: unknown;
+} | {
+  type: "previous";
+  [key: string]: unknown;
+} | {
+  type: "close";
+  [key: string]: unknown;
+};
+
+export type TerminalsScrollToParams = {
+  terminalId: string;
+  /** The row of the history to show first, as scroll.offset counts it (0 is the oldest kept); absent, the view goes back to the screen and follows the output. */
+  row?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsScrollToResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsSelectParams = {
+  terminalId: string;
+  select: TerminalSelect;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsSelectResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsCopyParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsCopyResult = {
+  /** The selected text as it is copied, wrapped lines joined and trailing blanks left out; absent when nothing is selected. */
+  text?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsFindParams = {
+  terminalId: string;
+  find: TerminalFind;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsFindResult = {
+  /** The current match, counted from the top from 1; 0 for none. */
+  at: number;
+  /** How many matches there are. */
+  total: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsLinkAtParams = {
+  terminalId: string;
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsLinkAtResult = {
+  /** What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing. */
+  uri?: string;
   _meta?: {
     [key: string]: unknown;
   };

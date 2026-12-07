@@ -5,9 +5,12 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ext::terminals::Cells;
+pub use crate::ext::terminal_style::{
+    PaletteIndex, TerminalColor, TerminalCursorShape, TerminalStyle, TerminalUnderline,
+};
+use crate::ext::terminals::{Cells, TerminalEnd};
 use crate::ids::TerminalId;
-use crate::wire::{Count, Open, True, Variant, Whole, present, text};
+use crate::wire::{Count, Open, True, Whole, present};
 
 /// The most rows one frame carries.
 pub const FRAME_LINES: usize = 1000;
@@ -15,149 +18,15 @@ pub const FRAME_LINES: usize = 1000;
 pub const LINE_SPANS: usize = 2000;
 /// The most styles one frame carries.
 pub const FRAME_STYLES: usize = 65_536;
+/// The most matches of a find one frame marks.
+pub const FRAME_MATCHES: usize = 65_536;
+/// The colours of a terminal's palette, every one sent.
+pub const PALETTE: usize = 256;
 
 /// A column or a row of the screen, from 0 at the left or the top.
 pub type CellAt = Whole<0, 999>;
 /// A style's place in its frame's `styles`.
 pub type StyleIndex = Whole<0, 65_535>;
-
-fn hex_color(text: &str) -> Option<&str> {
-    let digits = text.strip_prefix('#')?;
-    let lower_hex = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
-    (digits.len() == 6 && digits.bytes().all(lower_hex)).then_some(text)
-}
-
-text!(
-    /// A colour as `#rrggbb`, lowercase hex.
-    TerminalColor,
-    "a colour #rrggbb",
-    hex_color
-);
-
-/// How text is underlined.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TerminalUnderline {
-    /// One straight line.
-    Single,
-    /// Two straight lines.
-    Double,
-    /// A wavy line.
-    Curly,
-    /// A dotted line.
-    Dotted,
-    /// A dashed line.
-    Dashed,
-}
-
-impl Variant for TerminalUnderline {}
-
-/// How the cursor is drawn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum TerminalCursorShape {
-    /// A filled cell.
-    Block,
-    /// A thin bar before the cell.
-    Bar,
-    /// A line under the cell.
-    Underline,
-    /// An outlined cell (a terminal the person is not typing into).
-    Hollow,
-}
-
-impl Variant for TerminalCursorShape {}
-
-/// How a span looks; a field absent is the terminal's default for it.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(remote = "Self")]
-pub struct TerminalStyle {
-    /// The text's colour; absent: the terminal's foreground.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub fg: Option<TerminalColor>,
-    /// The cells' colour; absent: the terminal's background.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub bg: Option<TerminalColor>,
-    /// The underline's colour; absent: the text's.
-    #[serde(
-        rename = "underlineColor",
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub underline_color: Option<TerminalColor>,
-    /// Bold.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub bold: Option<True>,
-    /// Italic.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub italic: Option<True>,
-    /// Faint.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub faint: Option<True>,
-    /// Blinking.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub blink: Option<True>,
-    /// The foreground and background swapped.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub inverse: Option<True>,
-    /// Not drawn (the cells keep their place).
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub invisible: Option<True>,
-    /// Struck through.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub strike: Option<True>,
-    /// A line over the text.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub overline: Option<True>,
-    /// How it is underlined; absent: not. A kind a client does not know is drawn as `single`.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub underline: Option<Open<TerminalUnderline>>,
-}
 
 /// A run of cells of one row in one style.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,14 +50,62 @@ pub struct TerminalSpan {
         skip_serializing_if = "Option::is_none"
     )]
     pub wide: Option<True>,
+    /// `true` when it is one cell one column wide whose character is made of several code points
+    /// (a letter and its marks); a span with neither this nor `wide` is a character a column.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub cluster: Option<True>,
+}
+
+/// Columns `from` to `to` of a row, both in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalColumns {
+    /// The first column.
+    pub from: CellAt,
+    /// The last column, in.
+    pub to: CellAt,
+}
+
+/// Columns `from` to `to` (both in) of the row `y` shown: a match of a find, a stretch of a link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalMark {
+    /// The row, from 0 at the top of what is shown.
+    pub y: CellAt,
+    /// The first column.
+    pub from: CellAt,
+    /// The last column, in.
+    pub to: CellAt,
 }
 
 /// One row of the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct TerminalLine {
+    /// The row's id: it stays with the row while it is shown, as the view scrolls and the
+    /// program writes, and is never another row's in this terminal; a row that leaves the view
+    /// and comes back may have a new one. A client may keep what it drew of a row by it.
+    pub id: Count,
     /// The row, from 0 at the top of what is shown.
     pub y: CellAt,
+    /// `true` when the line goes on in the next row (it wrapped there).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub wrapped: Option<True>,
+    /// The columns of it this connection selected; absent: none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub selected: Option<TerminalColumns>,
     /// Its text, left to right; a cell no span covers is blank.
     #[serde(deserialize_with = "spans")]
     pub spans: Vec<TerminalSpan>,
@@ -206,6 +123,14 @@ pub struct TerminalCursor {
     pub shape: Open<TerminalCursorShape>,
     /// Whether it blinks.
     pub blinking: bool,
+    /// `true` when it stands on the second column of a wide character (drawn over both).
+    #[serde(
+        rename = "wideTail",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub wide_tail: Option<True>,
 }
 
 /// Where the rows shown are in the terminal's history.
@@ -235,6 +160,14 @@ pub struct TerminalColors {
         skip_serializing_if = "Option::is_none"
     )]
     pub cursor: Option<TerminalColor>,
+    /// The 256 colours programs name by number, as the program last set them: entry `n` is the
+    /// colour of index `n`.
+    #[serde(
+        default,
+        deserialize_with = "palette",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub palette: Option<Vec<TerminalColor>>,
 }
 
 /// `_ai.localix/terminals/frame`: what a terminal shows, to each connection attached.
@@ -275,6 +208,37 @@ pub struct TerminalFrame {
         skip_serializing_if = "Option::is_none"
     )]
     pub colors: Option<TerminalColors>,
+    /// `true` while the program takes the mouse: a client sends it pointer events
+    /// (`input`'s `mouse`) rather than selecting.
+    #[serde(
+        rename = "mouseTaken",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub mouse_taken: Option<True>,
+    /// This connection's find's matches among the rows shown; absent: none.
+    #[serde(
+        default,
+        deserialize_with = "matches",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub matches: Option<Vec<TerminalMark>>,
+    /// The match this connection's find is at, when it is shown.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub current: Option<TerminalMark>,
+    /// How the program ended, on a full frame once it has (a viewer attached before hears
+    /// `exited`).
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ended: Option<TerminalEnd>,
 }
 
 /// A list of at most `max` items.
@@ -305,8 +269,22 @@ fn styles<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<TerminalStyle>, 
     at_most(d, FRAME_STYLES, "styles")
 }
 
+fn matches<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<TerminalMark>>, D::Error> {
+    at_most(d, FRAME_MATCHES, "matches").map(Some)
+}
+
+fn palette<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<TerminalColor>>, D::Error> {
+    let colors = Vec::<TerminalColor>::deserialize(d)?;
+    if colors.len() == PALETTE {
+        Ok(Some(colors))
+    } else {
+        Err(serde::de::Error::custom("a palette of 256 colours"))
+    }
+}
+
 crate::wire::objects!(
-    TerminalStyle,
+    TerminalColumns,
+    TerminalMark,
     TerminalSpan,
     TerminalLine,
     TerminalCursor,

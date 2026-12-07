@@ -29,6 +29,8 @@ pub mod sessions;
 pub mod sign_in;
 pub mod terminal_frame;
 pub mod terminal_input;
+pub mod terminal_style;
+pub mod terminal_view;
 pub mod terminals;
 pub mod usage;
 

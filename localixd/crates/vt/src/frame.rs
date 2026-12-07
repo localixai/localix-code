@@ -5,11 +5,13 @@
 
 mod code;
 mod input;
+mod place;
 
 pub use input::{
     Button, Count, Edge, FindStep, Geometry, Key, KeyAction, KeyCode, Mods, Mouse, MouseAction,
     OptionMeta, Routed, ScrollTo,
 };
+pub use place::Place;
 
 /// A colour, 8 bits a channel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

@@ -3,15 +3,16 @@
 
 use localixd_contracts::time::Now;
 
-use super::{Core, Render};
+use super::{Anchor, Core, Render};
 use crate::frame::{
     CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, ScrollTo, Scrollbar, Span, Step,
+    Palette, Place, ScrollTo, Scrollbar, Span, Step,
 };
 use crate::port::{Engine, Refused, View};
 
 impl Engine for Core {
     type View = Render;
+    type Anchor = Anchor;
 
     fn new(rows: u16, columns: u16) -> Result<Self, Refused> {
         Self::new(rows, columns)
@@ -167,6 +168,38 @@ impl Engine for Core {
 
     fn memory(&self) -> u64 {
         self.memory()
+    }
+
+    fn scrollbar(&self) -> Scrollbar {
+        self.scrollbar()
+    }
+
+    fn anchor(&self, at: Place) -> Option<Anchor> {
+        self.anchor(at)
+    }
+
+    fn place(&self, anchor: &Anchor) -> Option<Place> {
+        anchor.place()
+    }
+
+    fn select_between(&mut self, between: Option<(Place, Place)>) {
+        self.select_between(between);
+    }
+
+    fn word(&self, at: Place) -> Option<(Place, Place)> {
+        self.word(at)
+    }
+
+    fn line(&self, at: Place) -> Option<(Place, Place)> {
+        self.line(at)
+    }
+
+    fn everything(&self) -> Option<(Place, Place)> {
+        self.everything()
+    }
+
+    fn matches(&self, needle: &str, case: bool) -> Vec<(Place, Place)> {
+        self.matches(needle, case)
     }
 }
 

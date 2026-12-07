@@ -41,6 +41,8 @@ mod rules;
 mod sign_in;
 #[path = "conformance/tail.rs"]
 mod tail;
+#[path = "conformance/terminal_view.rs"]
+mod terminal_view;
 #[path = "conformance/terminals.rs"]
 mod terminals;
 #[path = "conformance/usage.rs"]
@@ -156,5 +158,7 @@ cases!(
     sign_in_link_and_form_answered,
     sign_in_cancelled,
     terminals_opened_attached_closed,
+    terminals_input_encoded_and_frames_whole,
+    terminals_viewed_selected_found,
     models_starred_told_and_kept,
 );

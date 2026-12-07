@@ -1,37 +1,61 @@
 //! A terminal's screen as clients are sent it (`_ai.localix/terminals/frame`). The engine draws
-//! the screen once for the terminal (`vt::View`: what changed since its last drawing; the engine
-//! keeps one set of changed rows, so one drawer per screen), and the rows it drew are kept here,
-//! as spans of one look each; every viewer is then sent the rows that changed, and one that
-//! starts viewing, or missed a frame, the whole screen from what is kept. A row's blank cells of
-//! the default look at its end are left out; the looks of a message become its table of styles,
-//! the default look none; colours become `#rrggbb`. The engine knows nothing of the wire.
+//! the screen (`vt::View`: what changed since its last drawing), and the rows it drew are kept
+//! here, each with its wire id, its wrap, its selection and its text as spans of one look each;
+//! a viewer is then sent the rows that changed, and one that starts viewing, or missed a frame,
+//! the whole screen from what is kept. Nothing a view draws is lost (`tests/lossless.rs`): a
+//! row's blank cells of the default look at its end are left out, a wide character and a cell of
+//! several code points are spans of their own, a palette colour says its entry
+//! (`looks.rs`). The engine knows nothing of the wire.
 
 use std::collections::{BTreeSet, HashMap};
 
 use localixd_contracts::ext::terminal_frame::{
-    CellAt, FRAME_STYLES, StyleIndex, TerminalColor, TerminalColors, TerminalCursor,
-    TerminalCursorShape, TerminalFrame, TerminalLine, TerminalScroll, TerminalSpan, TerminalStyle,
-    TerminalUnderline,
+    CellAt, TerminalColors, TerminalColumns, TerminalFrame, TerminalLine, TerminalMark,
+    TerminalScroll, TerminalSpan,
 };
-use localixd_contracts::ext::terminals::Cells;
+use localixd_contracts::ext::terminals::{Cells, TerminalEnd};
 use localixd_contracts::ids::TerminalId;
 use localixd_contracts::wire::{Count, True};
-use localixd_vt::{Color, Colors, Cursor, Flags, Frame, Rgb, Row, Scrollbar, Shape, Style};
-use localixd_vt::{Underline, Wide};
+use localixd_vt::{Colors, Cursor, Frame, Row, RowId, Scrollbar, Span, Style, Wide};
 
-/// One span as kept: its first column, its text, its look, whether it is one wide character.
+use super::looks::{self, Styles};
+
+/// One span as kept: its first column, its text, its look, whether it is one wide character,
+/// and whether it is one cell of several code points.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Kept {
     x: u16,
     text: String,
     style: Style,
     wide: bool,
+    cluster: bool,
+}
+
+/// One row as kept: the engine's id, the wire's, and what a view draws of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct KeptRow {
+    engine: RowId,
+    id: u64,
+    wrapped: bool,
+    selected: Option<(u16, u16)>,
+    spans: Vec<Kept>,
+}
+
+/// The wire ids a terminal gives its rows: each new row the next, never one given before.
+#[derive(Debug, Default)]
+pub(super) struct Ids(u64);
+
+impl Ids {
+    fn fresh(&mut self) -> u64 {
+        self.0 = self.0.saturating_add(1);
+        self.0
+    }
 }
 
 /// The colours a viewer was last told: told again only when they change.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(super) struct Told {
-    colors: Option<(Rgb, Rgb, Option<Rgb>)>,
+    colors: Option<TerminalColors>,
 }
 
 /// What a drawing changed: the rows, whether anything else a viewer is told did, and whether
@@ -50,76 +74,125 @@ impl Changed {
     }
 }
 
-/// The screen as last drawn, kept for every viewer.
-#[derive(Debug, Default)]
-pub(super) struct Screen {
-    rows: Vec<Vec<Kept>>,
-    columns: u16,
+/// What a frame says besides its rows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Rest {
     cursor: Cursor,
     scroll: Scrollbar,
     alternate: bool,
+    mouse: bool,
+    matches: Vec<Span>,
+    current: Option<Span>,
+}
+
+/// The screen as last drawn, kept for the viewers it is sent to.
+#[derive(Debug, Default)]
+pub(super) struct Screen {
+    rows: Vec<KeptRow>,
+    columns: u16,
+    rest: Rest,
     colors: Colors,
+    /// `colors` as the wire says them, made when they change.
+    wire_colors: Option<TerminalColors>,
 }
 
 impl Screen {
-    /// Takes in `frame`, the engine's drawing: the rows it drew replace those kept.
-    pub(super) fn update(&mut self, frame: &Frame) -> Changed {
+    /// Takes in `frame`, the engine's drawing: the rows it drew replace those kept, each keeping
+    /// its wire id while it keeps its engine id; a new row gets a fresh one from `ids`.
+    pub(super) fn update(&mut self, frame: &Frame, ids: &mut Ids) -> Changed {
         let mut changed = Changed::default();
         let lines = usize::from(frame.lines);
         if self.rows.len() != lines || self.columns != frame.columns {
-            self.rows.resize_with(lines, Vec::new);
+            self.rows.resize_with(lines, KeptRow::default);
             self.columns = frame.columns;
             changed.rest = true;
             changed.size = true;
         }
-        for row in frame.rows.iter().filter(|row| frame.full || row.dirty) {
-            if let Some(kept) = self.rows.get_mut(usize::from(row.y)) {
-                let spans = spans(row);
-                if *kept != spans {
-                    *kept = spans;
+        // A row that moved is found by its engine id; most stay where they were.
+        let moved: HashMap<RowId, KeptRow> = (frame.rows.iter())
+            .filter(|row| {
+                self.rows
+                    .get(usize::from(row.y))
+                    .is_none_or(|k| k.engine != row.id)
+            })
+            .filter_map(|row| self.rows.iter().find(|kept| kept.engine == row.id))
+            .map(|kept| (kept.engine, kept.clone()))
+            .collect();
+        for row in &frame.rows {
+            let Some(kept) = self.rows.get_mut(usize::from(row.y)) else {
+                continue;
+            };
+            let drawn = (frame.full || row.dirty).then(|| spans(row));
+            if kept.engine == row.id {
+                // The common case, kept in place: what changed of it is told.
+                let mut differs = (kept.wrapped, kept.selected) != (row.wrapped, row.selected);
+                (kept.wrapped, kept.selected) = (row.wrapped, row.selected);
+                if let Some(drawn) = drawn.filter(|drawn| *drawn != kept.spans) {
+                    kept.spans = drawn;
+                    differs = true;
+                }
+                if differs {
                     changed.rows.insert(row.y);
                 }
+                continue;
             }
+            let mut next = moved.get(&row.id).cloned().unwrap_or_else(|| KeptRow {
+                engine: row.id,
+                id: ids.fresh(),
+                ..KeptRow::default()
+            });
+            (next.wrapped, next.selected) = (row.wrapped, row.selected);
+            if let Some(drawn) = drawn {
+                next.spans = drawn;
+            }
+            *kept = next;
+            changed.rows.insert(row.y);
         }
-        let rest = (frame.cursor, frame.scroll, frame.alternate);
-        if rest != (self.cursor, self.scroll, self.alternate) || self.colors != frame.colors {
-            (self.cursor, self.scroll, self.alternate) = rest;
-            self.colors = frame.colors.clone();
+        let rest = Rest {
+            cursor: frame.cursor,
+            scroll: frame.scroll,
+            alternate: frame.alternate,
+            mouse: frame.mouse_taken,
+            matches: frame.matches.clone(),
+            current: frame.current,
+        };
+        if rest != self.rest || self.colors != frame.colors || self.wire_colors.is_none() {
+            if self.colors != frame.colors || self.wire_colors.is_none() {
+                self.colors.clone_from(&frame.colors);
+                self.wire_colors = looks::colors(&self.colors);
+            }
+            self.rest = rest;
             changed.rest = true;
         }
         changed
     }
 
     /// The message for terminal `id`: the rows `only` names, every row when none; the colours
-    /// on a whole screen or when `told` had others. None when a number does not fit the wire.
+    /// on a whole screen or when `told` had others; how its program `ended`, once it has, on a
+    /// whole screen (a viewer already watching hears `exited`, so the frame its end sends is the
+    /// same whichever comes first). None when a number does not fit the wire.
     pub(super) fn message(
         &self,
         id: &TerminalId,
         only: Option<&BTreeSet<u16>>,
         told: &mut Told,
+        ended: Option<TerminalEnd>,
     ) -> Option<TerminalFrame> {
         let mut styles = Styles::new(&self.colors);
         let lines = (0..=u16::MAX)
             .zip(&self.rows)
             .filter(|(y, _)| only.is_none_or(|only| only.contains(y)))
-            .map(|(y, spans)| line(y, spans, &mut styles))
+            .map(|(y, row)| line(y, row, &mut styles))
             .collect::<Option<Vec<_>>>()?;
         let full = only.is_none();
-        let colors = (
-            self.colors.foreground,
-            self.colors.background,
-            self.colors.cursor,
-        );
-        let colors = if full || told.colors != Some(colors) {
-            told.colors = Some(colors);
-            Some(TerminalColors {
-                foreground: hex(self.colors.foreground)?,
-                background: hex(self.colors.background)?,
-                cursor: self.colors.cursor.and_then(hex),
-            })
+        let colors = if full || told.colors != self.wire_colors {
+            told.colors.clone_from(&self.wire_colors);
+            Some(self.wire_colors.clone()?)
         } else {
             None
         };
+        let rest = &self.rest;
+        let matches = (rest.matches.iter().copied().map(mark)).collect::<Option<Vec<_>>>()?;
         Some(TerminalFrame {
             terminal_id: id.clone(),
             cols: Cells::new(u64::from(self.columns)).ok()?,
@@ -127,49 +200,61 @@ impl Screen {
             full,
             lines,
             styles: styles.table,
-            cursor: cursor(&self.cursor),
-            alternate: self.alternate,
+            cursor: looks::cursor(&rest.cursor),
+            alternate: rest.alternate,
             scroll: TerminalScroll {
-                total: Count::new(self.scroll.total).ok()?,
-                offset: Count::new(self.scroll.offset).ok()?,
-                len: Count::new(self.scroll.len).ok()?,
+                total: Count::new(rest.scroll.total).ok()?,
+                offset: Count::new(rest.scroll.offset).ok()?,
+                len: Count::new(rest.scroll.len).ok()?,
             },
             colors,
+            mouse_taken: rest.mouse.then_some(True),
+            matches: (!matches.is_empty()).then_some(matches),
+            current: rest.current.and_then(mark),
+            ended: ended.filter(|_| full),
         })
     }
 }
 
-/// A drawn row as spans: a wide character a span of its own, its second column left out, the
-/// blank cells of the default look at the end left out.
+/// A drawn row as spans: a wide character, and a cell of several code points, a span of its own;
+/// the second column of a wide character left out; the empty column a wide character that went
+/// on to the next row left, a blank; the blank cells of the default look at the end left out.
 fn spans(row: &Row) -> Vec<Kept> {
     let shown = (row.cells.iter())
         .rposition(|cell| {
-            !(matches!(row.text_of(cell), "" | " ") && cell.style == Style::default())
+            let blank = matches!(row.text_of(cell), "" | " ") || cell.wide == Wide::Head;
+            !(blank && cell.style == Style::default())
         })
         .map_or(0, |last| last.saturating_add(1));
     let mut spans: Vec<Kept> = Vec::new();
-    // Whether the last span is still open: a narrow cell of the same look joins it.
+    // Whether the last span is still open: a narrow cell of one character and the same look
+    // joins it.
     let mut open = false;
     for (x, cell) in (0..=u16::MAX).zip(row.cells.iter().take(shown)) {
-        if matches!(cell.wide, Wide::Tail | Wide::Head) {
+        if cell.wide == Wide::Tail {
             open = false;
             continue;
         }
         let wide = cell.wide == Wide::Wide;
         let text = match row.text_of(cell) {
+            _ if cell.wide == Wide::Head => " ",
             "" => " ",
             text => text,
         };
+        let cluster = !wide && text.chars().nth(1).is_some();
         match spans.last_mut() {
-            Some(last) if open && !wide && last.style == cell.style => last.text.push_str(text),
+            Some(last) if open && !wide && !cluster && last.style == cell.style => {
+                last.text.push_str(text);
+            }
             _ => {
                 spans.push(Kept {
                     x,
                     text: text.to_owned(),
                     style: cell.style,
                     wide,
+                    cluster,
                 });
-                open = !wide;
+                open = !wide && !cluster;
             }
         }
     }
@@ -177,115 +262,39 @@ fn spans(row: &Row) -> Vec<Kept> {
 }
 
 /// Row `y` as the wire says it.
-fn line(y: u16, spans: &[Kept], styles: &mut Styles<'_>) -> Option<TerminalLine> {
-    let spans = (spans.iter())
+fn line(y: u16, row: &KeptRow, styles: &mut Styles<'_>) -> Option<TerminalLine> {
+    let spans = (row.spans.iter())
         .map(|span| {
             Some(TerminalSpan {
                 x: CellAt::new(u64::from(span.x)).ok()?,
                 text: span.text.clone(),
                 style: styles.index(&span.style),
                 wide: span.wide.then_some(True),
+                cluster: span.cluster.then_some(True),
             })
         })
         .collect::<Option<Vec<_>>>()?;
+    let selected = match row.selected {
+        Some((from, to)) => Some(TerminalColumns {
+            from: CellAt::new(u64::from(from)).ok()?,
+            to: CellAt::new(u64::from(to)).ok()?,
+        }),
+        None => None,
+    };
     Some(TerminalLine {
+        id: Count::new(row.id).ok()?,
         y: CellAt::new(u64::from(y)).ok()?,
+        wrapped: row.wrapped.then_some(True),
+        selected,
         spans,
     })
 }
 
-/// The cursor where it is in view.
-fn cursor(cursor: &Cursor) -> Option<TerminalCursor> {
-    let (x, y) = cursor.at?;
-    let shape = match cursor.shape {
-        Shape::Block => TerminalCursorShape::Block,
-        Shape::Bar => TerminalCursorShape::Bar,
-        Shape::Underline => TerminalCursorShape::Underline,
-        Shape::Hollow => TerminalCursorShape::Hollow,
-    };
-    Some(TerminalCursor {
-        x: CellAt::new(u64::from(x)).ok()?,
-        y: CellAt::new(u64::from(y)).ok()?,
-        shape: shape.into(),
-        blinking: cursor.blinking,
+/// A find's match, or a stretch of a link, as the wire says it.
+pub(super) fn mark(span: Span) -> Option<TerminalMark> {
+    Some(TerminalMark {
+        y: CellAt::new(u64::from(span.y)).ok()?,
+        from: CellAt::new(u64::from(span.from)).ok()?,
+        to: CellAt::new(u64::from(span.to)).ok()?,
     })
-}
-
-/// A message's table of styles, each look once; the palette its colours are read from.
-struct Styles<'a> {
-    colors: &'a Colors,
-    table: Vec<TerminalStyle>,
-    seen: HashMap<Style, Option<StyleIndex>>,
-}
-
-impl<'a> Styles<'a> {
-    fn new(colors: &'a Colors) -> Self {
-        Self {
-            colors,
-            table: Vec::new(),
-            seen: HashMap::new(),
-        }
-    }
-
-    /// The index of `style`'s look in the table, added the first time; none for the default
-    /// look, or once the table is full (the look is then drawn as the default).
-    fn index(&mut self, style: &Style) -> Option<StyleIndex> {
-        if *style == Style::default() {
-            return None;
-        }
-        if let Some(index) = self.seen.get(style) {
-            return *index;
-        }
-        let index = (self.table.len() < FRAME_STYLES)
-            .then(|| u64::try_from(self.table.len()).ok())
-            .flatten()
-            .and_then(|at| StyleIndex::new(at).ok());
-        if index.is_some() {
-            self.table.push(self.wire(style));
-        }
-        self.seen.insert(*style, index);
-        index
-    }
-
-    /// `style` as the wire says it.
-    fn wire(&self, style: &Style) -> TerminalStyle {
-        let flag = |bit: u8| Flags::has(style.flags, bit).then_some(True);
-        let underline = match style.underline {
-            Underline::None => None,
-            Underline::Single => Some(TerminalUnderline::Single),
-            Underline::Double => Some(TerminalUnderline::Double),
-            Underline::Curly => Some(TerminalUnderline::Curly),
-            Underline::Dotted => Some(TerminalUnderline::Dotted),
-            Underline::Dashed => Some(TerminalUnderline::Dashed),
-        };
-        TerminalStyle {
-            fg: self.color(style.fg),
-            bg: style.bg.and_then(hex),
-            underline_color: self.color(style.underline_color),
-            bold: flag(Flags::BOLD),
-            italic: flag(Flags::ITALIC),
-            faint: flag(Flags::FAINT),
-            blink: flag(Flags::BLINK),
-            inverse: flag(Flags::INVERSE),
-            invisible: flag(Flags::INVISIBLE),
-            strike: flag(Flags::STRIKE),
-            overline: flag(Flags::OVERLINE),
-            underline: underline.map(Into::into),
-        }
-    }
-
-    /// A colour as `#rrggbb`, a palette entry read from the terminal's palette; none for the
-    /// terminal's own.
-    fn color(&self, color: Color) -> Option<TerminalColor> {
-        match color {
-            Color::Default => None,
-            Color::Palette(at) => (self.colors.palette.get(usize::from(at)).copied()).and_then(hex),
-            Color::Rgb(rgb) => hex(rgb),
-        }
-    }
-}
-
-/// `rgb` as `#rrggbb` (six lowercase hex digits after `#`, which always read as a colour).
-fn hex(rgb: Rgb) -> Option<TerminalColor> {
-    TerminalColor::try_from(format!("#{:02x}{:02x}{:02x}", rgb.r, rgb.g, rgb.b)).ok()
 }

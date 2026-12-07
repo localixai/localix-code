@@ -10,8 +10,11 @@ use std::time::Duration;
 use localixd_contracts::time::Now;
 use localixd_vt::{Engine, View};
 
+use localixd_contracts::ext::terminals::TerminalEnd;
+
 use super::screen::Changed;
 use super::terminal::Terminal;
+use super::view::Look;
 use super::{Due, Terminals};
 use crate::machine;
 use crate::{ConnId, World};
@@ -23,40 +26,92 @@ pub const FRAME_MS: u64 = 16;
 const FRAME: &str = "_ai.localix/terminals/frame";
 
 impl Terminal {
-    /// Draws what changed on its screen, unless its program holds the frame back, and sends each
-    /// viewer that may reach it the rows that changed, or the whole screen when it is to have
-    /// it. A viewer that may not reach it now is sent nothing, and the whole screen once it may.
+    /// Draws what changed on its screen and sends each viewer that may reach it the rows that
+    /// changed of its own view, or the whole screen when it is to have it. Viewers with the same
+    /// look (first row, selection) share one drawing; a look other than the drawer's last is
+    /// drawn whole. While its program holds the frame back, only a viewer that has not been
+    /// drawn its look is. A viewer that may not reach it now is sent nothing, and the whole
+    /// screen once it may.
     pub(super) fn send_frames(&mut self, world: &mut World) {
-        let mut changed = Changed::default();
-        if !Engine::synchronized(&self.screen) {
+        let held = Engine::synchronized(&self.screen);
+        let output = self.changed && !held;
+        if !held {
             self.changed = false;
-            if self.view.frame(&self.screen, &mut self.frame, false) {
-                changed = self.drawn.update(&self.frame);
-            }
         }
-        let viewers: Vec<(ConnId, bool)> = (self.viewers.keys().copied())
-            .map(|conn| (conn, self.reachable(world, conn)))
-            .collect();
-        for (conn, reachable) in viewers {
+        let ended = self.end();
+        let mut looks: Vec<(Look, ConnId)> = Vec::with_capacity(self.viewers.len());
+        let conns: Vec<ConnId> = self.viewers.keys().copied().collect();
+        for conn in conns {
+            let reachable = self.reachable(world, conn);
             let Some(viewer) = self.viewers.get_mut(&conn) else {
                 continue;
             };
-            if !reachable {
+            if reachable {
+                looks.push((viewer.look(&self.screen), conn));
+            } else {
                 viewer.full = true;
-                continue;
             }
-            let only = match (viewer.full || changed.size, changed.any()) {
-                (true, _) => None,
-                (false, true) => Some(&changed.rows),
-                (false, false) => continue,
-            };
-            let Some(message) = self.drawn.message(&self.id, only, &mut viewer.told) else {
+        }
+        looks.sort_unstable();
+        for group in looks.chunk_by(|a, b| a.0 == b.0) {
+            let Some(&(look, _)) = group.first() else {
                 continue;
             };
-            viewer.full = false;
-            if let Ok(params) = world.serialized(&message) {
-                world.notify(conn, FRAME, params);
+            let fresh = (group.iter())
+                .filter_map(|(_, conn)| self.viewers.get(conn))
+                .any(|viewer| viewer.redraw || viewer.drawn != Some(look));
+            let drawn = (output || fresh) && self.draw(look, fresh);
+            for &(_, conn) in group {
+                self.send_to(world, conn, look, drawn, ended);
             }
+        }
+    }
+
+    /// The engine set to `look` and drawn, whole when `whole` or when its drawer last drew
+    /// another look; whether anything was drawn.
+    fn draw(&mut self, look: Look, whole: bool) -> bool {
+        self.show(look);
+        let whole = whole || self.rendered != Some(look);
+        self.rendered = Some(look);
+        self.view.frame(&self.screen, &mut self.frame, whole)
+    }
+
+    /// Sends `conn` what changed of its view, drawn with `look` (when `drawn`, the frame holds
+    /// it), or the whole of what it was last sent when it is to have the whole screen.
+    fn send_to(
+        &mut self,
+        world: &mut World,
+        conn: ConnId,
+        look: Look,
+        drawn: bool,
+        ended: Option<TerminalEnd>,
+    ) {
+        let Some(viewer) = self.viewers.get_mut(&conn) else {
+            return;
+        };
+        let mut changed = Changed::default();
+        if drawn {
+            let bar = self.screen.scrollbar();
+            let top = look.top.unwrap_or(bar.total.saturating_sub(bar.len));
+            (self.frame.matches, self.frame.current) = viewer.marks(&self.screen, top);
+            changed = viewer.screen.update(&self.frame, &mut self.ids);
+            viewer.drawn = Some(look);
+            viewer.redraw = false;
+        }
+        let only = match (viewer.full || changed.size, changed.any()) {
+            (true, _) => None,
+            (false, true) => Some(&changed.rows),
+            (false, false) => return,
+        };
+        let Some(message) = viewer
+            .screen
+            .message(&self.id, only, &mut viewer.told, ended)
+        else {
+            return;
+        };
+        viewer.full = false;
+        if let Ok(params) = world.serialized(&message) {
+            world.notify(conn, FRAME, params);
         }
     }
 
@@ -74,6 +129,21 @@ impl Terminal {
 }
 
 impl Terminals {
+    /// The screen of the terminal at `at` may have changed because a client acted on it (typed,
+    /// scrolled, resized) or its program answered that: its viewers are sent it now, not at the
+    /// next due moment, unless its program holds the frame back. The due moment still bounds a
+    /// burst of output after it.
+    pub(super) fn at_once(&mut self, world: &mut World, at: usize) {
+        let Some(terminal) = self.open.get_mut(at) else {
+            return;
+        };
+        terminal.changed = true;
+        if Engine::synchronized(&terminal.screen) {
+            return self.changed(world, at);
+        }
+        terminal.send_frames(world);
+    }
+
     /// The screen of the terminal at `at` changed: its viewers are sent a frame at the next due
     /// moment, armed now if it is earlier than the one armed.
     pub(super) fn changed(&mut self, world: &mut World, at: usize) {

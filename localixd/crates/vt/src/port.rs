@@ -7,7 +7,7 @@ use localixd_contracts::time::Now;
 
 use crate::frame::{
     CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, ScrollTo, Scrollbar, Span, Step,
+    Palette, Place, ScrollTo, Scrollbar, Span, Step,
 };
 
 /// What an engine cannot do: a size with no rows or no columns, or the engine's own refusal of
@@ -25,6 +25,11 @@ pub trait Engine: Send + Sized {
     /// What draws the screen for one viewer: it remembers what that viewer was sent, so the next
     /// frame carries only the rows that changed.
     type View: View<Self>;
+
+    /// A place in the history pinned to its cell: it follows the cell as rows scroll, wrap again
+    /// on a resize, or go with the oldest history (then it is nowhere). What lets each viewer of
+    /// one terminal keep its own first row and its own selection.
+    type Anchor: Send + std::fmt::Debug;
 
     /// A screen of `rows` by `columns`, empty, with its history.
     ///
@@ -159,6 +164,31 @@ pub trait Engine: Send + Sized {
 
     /// The bytes the screen and its history take.
     fn memory(&self) -> u64;
+
+    /// How much there is to scroll now, and where the view is.
+    fn scrollbar(&self) -> Scrollbar;
+
+    /// A place pinned at `at`; none outside the history and screen.
+    fn anchor(&self, at: Place) -> Option<Self::Anchor>;
+
+    /// Where `anchor` is now; none once its row is gone.
+    fn place(&self, anchor: &Self::Anchor) -> Option<Place>;
+
+    /// The selection becomes the cells between two places, both in; none clears it.
+    fn select_between(&mut self, between: Option<(Place, Place)>);
+
+    /// The word the cell at `at` is part of: its first cell and its last.
+    fn word(&self, at: Place) -> Option<(Place, Place)>;
+
+    /// The line the cell at `at` is part of, the rows it wrapped over included.
+    fn line(&self, at: Place) -> Option<(Place, Place)>;
+
+    /// The first cell of the history and the last of the screen.
+    fn everything(&self) -> Option<(Place, Place)>;
+
+    /// Every match of `needle` in the history and screen, top to bottom, case folded unless
+    /// `case`; nothing is kept, so each viewer may look for its own.
+    fn matches(&self, needle: &str, case: bool) -> Vec<(Place, Place)>;
 }
 
 /// Draws an engine's screen for one viewer.

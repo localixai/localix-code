@@ -6,8 +6,12 @@
 //! nothing and is refused (S1); a connection leaving only stops viewing (D6); at most
 //! [`TERMINALS`] are open; `list` says what the model holds; every call is answered once.
 
+mod input;
+mod lossless;
 mod rig;
 mod steps;
+mod view_calls;
+mod viewers;
 
 use localixd_contracts::access::{Capability, Decision, DeviceGrant};
 use proptest::prelude::*;

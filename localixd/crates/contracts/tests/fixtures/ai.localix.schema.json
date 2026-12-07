@@ -197,7 +197,7 @@
       "_ai.localix/terminals/input": {
         "request": "#/$defs/TerminalsInputParams",
         "result": "#/$defs/TerminalsInputResult",
-        "description": "Types into the terminal: key events, text and pastes, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol), in the order of the events and of the calls. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602)."
+        "description": "Types into the terminal: key events, text, pastes, the mouse, the wheel and focus, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol, mouse and focus reports), in the order of the events and of the calls; a frame of what it changed follows at once. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602)."
       },
       "_ai.localix/terminals/resize": {
         "request": "#/$defs/TerminalsResizeParams",
@@ -208,6 +208,31 @@
         "request": "#/$defs/TerminalsScrollParams",
         "result": "#/$defs/TerminalsScrollResult",
         "description": "Moves the rows the terminal shows through its kept history by `by` rows (negative: toward older rows), stopping at either end; the frames that follow show those rows and where they are (scroll)."
+      },
+      "_ai.localix/terminals/scrollTo": {
+        "request": "#/$defs/TerminalsScrollToParams",
+        "result": "#/$defs/TerminalsScrollToResult",
+        "description": "Shows this connection a row of the terminal's history first, pinned to that row as output goes on, or (row absent) the screen again, following the output. Each connection attached has its own place in the history. A frame follows at once."
+      },
+      "_ai.localix/terminals/select": {
+        "request": "#/$defs/TerminalsSelectParams",
+        "result": "#/$defs/TerminalsSelectResult",
+        "description": "Starts, extends or ends this connection's own selection, or selects the word, the line or everything at a cell of the rows it is shown. A selection is pinned to its cells as output scrolls them; the rows it covers carry selected in this connection's frames, which follow at once. A cell outside the rows shown is -32602."
+      },
+      "_ai.localix/terminals/copy": {
+        "request": "#/$defs/TerminalsCopyParams",
+        "result": "#/$defs/TerminalsCopyResult",
+        "description": "The text this connection has selected, as it is copied: a wrapped line joined, trailing blanks left out; text absent when nothing is selected."
+      },
+      "_ai.localix/terminals/find": {
+        "request": "#/$defs/TerminalsFindParams",
+        "result": "#/$defs/TerminalsFindResult",
+        "description": "A step of this connection's own find over the history and the screen: a text looked for (case folded unless case is true; the newest match current), the next match up or down, or the end of it. The matches in view and the current one come in this connection's frames as matches and current, and the view is moved to show the current one. Answers where the find is."
+      },
+      "_ai.localix/terminals/linkAt": {
+        "request": "#/$defs/TerminalsLinkAtParams",
+        "result": "#/$defs/TerminalsLinkAtResult",
+        "description": "What a cell of the rows this connection is shown links to: an address a program gave its text (OSC 8), or an address or a path written in the cell's line; uri absent when nothing."
       },
       "_ai.localix/terminals/close": {
         "request": "#/$defs/TerminalsCloseParams",
@@ -3758,7 +3783,7 @@
       ]
     },
     "TerminalInput": {
-      "description": "One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; or a key, by its place.",
+      "description": "One thing typed into a terminal, by type: text typed, sent as the program reads typing; text pasted, bracketed when the program asked for it; a key, by its place; the pointer at a cell, to a program that takes the mouse; the wheel over a cell, to such a program, as arrow keys to a full-screen one that asked, else moving this connection's view; or the view taking the keys or letting them go, to a program that asked for focus reports.",
       "anyOf": [
         {
           "type": "object",
@@ -3807,9 +3832,90 @@
             },
             "mods": {
               "$ref": "#/$defs/TerminalMods"
+            },
+            "optionMeta": {
+              "type": "boolean",
+              "description": "`true` when the Alt (Option) key held is Meta, as the client is set: the key is sent with the escape prefix and its unmodified character. Absent: Alt types its character."
             }
           },
           "required": ["type", "code"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "mouse"
+            },
+            "action": {
+              "description": "What the pointer did: a button went down or up, or it moved to another cell.",
+              "type": "string",
+              "enum": ["press", "release", "move"]
+            },
+            "button": {
+              "description": "The button, for a press or a release, or held through a move.",
+              "type": "string",
+              "enum": ["left", "middle", "right"]
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column, from 0."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row shown, from 0."
+            },
+            "mods": {
+              "$ref": "#/$defs/TerminalMods"
+            }
+          },
+          "required": ["type", "action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "wheel"
+            },
+            "by": {
+              "type": "integer",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "The rows it moves by, negative toward older history."
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column, from 0."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row shown, from 0."
+            },
+            "mods": {
+              "$ref": "#/$defs/TerminalMods"
+            }
+          },
+          "required": ["type", "by", "x", "y"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "focus"
+            },
+            "on": {
+              "type": "boolean",
+              "description": "Whether the client's view of the terminal has the keys."
+            }
+          },
+          "required": ["type", "on"]
         }
       ]
     },
@@ -3851,6 +3957,18 @@
         "underlineColor": {
           "$ref": "#/$defs/TerminalColor",
           "description": "The underline's colour; absent: the text's."
+        },
+        "fgIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin."
+        },
+        "underlineColorIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "The palette entry underlineColor is, when the program named one."
         },
         "bold": {
           "type": "boolean",
@@ -3947,6 +4065,11 @@
           "type": "boolean",
           "const": true,
           "description": "`true` when it is one character two columns wide."
+        },
+        "cluster": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it is one cell one column wide whose character is made of several code points (a letter and its marks); a span with neither this nor wide is a character a column."
         }
       },
       "required": ["x", "text"]
@@ -3955,11 +4078,26 @@
       "description": "One row of the screen: its text left to right; a cell no span covers is blank.",
       "type": "object",
       "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The row's id: it stays with the row while it is shown, as the view scrolls and the program writes, and is never another row's in this terminal; a row that leaves the view and comes back may have a new one. A client may keep what it drew of a row by it."
+        },
         "y": {
           "type": "integer",
           "minimum": 0,
           "maximum": 999,
           "description": "The row, from 0 at the top of what is shown."
+        },
+        "wrapped": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when the line goes on in the next row (it wrapped there)."
+        },
+        "selected": {
+          "$ref": "#/$defs/TerminalColumns",
+          "description": "The columns of it this connection selected; absent: none."
         },
         "spans": {
           "maxItems": 2000,
@@ -3969,7 +4107,46 @@
           }
         }
       },
-      "required": ["y", "spans"]
+      "required": ["id", "y", "spans"]
+    },
+    "TerminalColumns": {
+      "description": "Columns from to to of a row, both in.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        }
+      },
+      "required": ["from", "to"]
+    },
+    "TerminalMark": {
+      "description": "Columns from to to (both in) of the row y shown: a match of a find, a stretch of a link.",
+      "type": "object",
+      "properties": {
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        }
+      },
+      "required": ["y", "from", "to"]
     },
     "TerminalCursor": {
       "description": "The cursor where it is shown.",
@@ -4015,6 +4192,11 @@
         },
         "blinking": {
           "type": "boolean"
+        },
+        "wideTail": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when it stands on the second column of a wide character (drawn over both)."
         }
       },
       "required": ["x", "y", "shape", "blinking"]
@@ -4059,6 +4241,15 @@
         "cursor": {
           "$ref": "#/$defs/TerminalColor",
           "description": "The cursor's; absent: the client's choice."
+        },
+        "palette": {
+          "description": "The 256 colours programs name by number, as the program last set them: entry n is the colour of index n.",
+          "minItems": 256,
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalColor"
+          }
         }
       },
       "required": ["foreground", "background"]
@@ -4229,6 +4420,27 @@
         "colors": {
           "$ref": "#/$defs/TerminalColors",
           "description": "On a full frame, and when they change."
+        },
+        "mouseTaken": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` while the program takes the mouse: a client sends it pointer events (input's mouse) rather than selecting."
+        },
+        "matches": {
+          "description": "This connection's find's matches among the rows shown; absent: none.",
+          "maxItems": 65536,
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalMark"
+          }
+        },
+        "current": {
+          "$ref": "#/$defs/TerminalMark",
+          "description": "The match this connection's find is at, when it is shown."
+        },
+        "ended": {
+          "$ref": "#/$defs/TerminalEnd",
+          "description": "How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited)."
         }
       },
       "required": ["terminalId", "cols", "rows", "full", "lines", "styles", "alternate", "scroll"],
@@ -4440,6 +4652,375 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/scroll"
+    },
+    "TerminalSelect": {
+      "description": "What a viewer does to its own selection, by action: start at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "Starts a selection at a cell: the cell alone.",
+          "properties": {
+            "action": {
+              "const": "start"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row of those shown."
+            }
+          },
+          "required": ["action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "description": "Moves the selection's end to a cell, its start kept.",
+          "properties": {
+            "action": {
+              "const": "extend"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row of those shown."
+            }
+          },
+          "required": ["action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "description": "Selects the word the cell is part of.",
+          "properties": {
+            "action": {
+              "const": "word"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row of those shown."
+            }
+          },
+          "required": ["action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "description": "Selects the line the cell is part of, the rows it wrapped over included.",
+          "properties": {
+            "action": {
+              "const": "line"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row of those shown."
+            }
+          },
+          "required": ["action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "description": "Selects the whole history and screen.",
+          "properties": {
+            "action": {
+              "const": "all"
+            }
+          },
+          "required": ["action"]
+        },
+        {
+          "type": "object",
+          "description": "Ends the selection.",
+          "properties": {
+            "action": {
+              "const": "clear"
+            }
+          },
+          "required": ["action"]
+        }
+      ]
+    },
+    "TerminalFind": {
+      "description": "A step of a viewer's own find, by type: a text looked for (the newest match current), the next match up toward older output, the next down, or the find ended.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "query"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "What to look for."
+            },
+            "case": {
+              "type": "boolean",
+              "description": "Whether case counts; absent, it does not."
+            }
+          },
+          "required": ["type", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "next"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "previous"
+            }
+          },
+          "required": ["type"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "close"
+            }
+          },
+          "required": ["type"]
+        }
+      ]
+    },
+    "TerminalsScrollToParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The row of the history to show first, as scroll.offset counts it (0 is the oldest kept); absent, the view goes back to the screen and follows the output."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scrollTo"
+    },
+    "TerminalsScrollToResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/scrollTo"
+    },
+    "TerminalsSelectParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "select": {
+          "$ref": "#/$defs/TerminalSelect"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "select"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/select"
+    },
+    "TerminalsSelectResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/select"
+    },
+    "TerminalsCopyParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/copy"
+    },
+    "TerminalsCopyResult": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The selected text as it is copied, wrapped lines joined and trailing blanks left out; absent when nothing is selected."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/copy"
+    },
+    "TerminalsFindParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "find": {
+          "$ref": "#/$defs/TerminalFind"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "find"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/find"
+    },
+    "TerminalsFindResult": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The current match, counted from the top from 1; 0 for none."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many matches there are."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["at", "total"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/find"
+    },
+    "TerminalsLinkAtParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "The column."
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999,
+          "description": "The row of those shown."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "x", "y"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/linkAt"
+    },
+    "TerminalsLinkAtResult": {
+      "type": "object",
+      "properties": {
+        "uri": {
+          "type": "string",
+          "description": "What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/linkAt"
     },
     "UsageListParams": {
       "type": "object",

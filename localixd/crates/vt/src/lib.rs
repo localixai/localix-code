@@ -23,8 +23,8 @@ mod port;
 
 pub use frame::{
     Button, Cell, CellPixels, Color, Colors, Content, Count, Cursor, Edge, FindStep, Flags, Frame,
-    Geometry, Key, KeyAction, KeyCode, Link, Mods, Mouse, MouseAction, OptionMeta, Palette, Rgb,
-    Routed, Row, RowId, ScrollTo, Scrollbar, Shape, Span, Step, Style, Underline, Wide,
+    Geometry, Key, KeyAction, KeyCode, Link, Mods, Mouse, MouseAction, OptionMeta, Palette, Place,
+    Rgb, Routed, Row, RowId, ScrollTo, Scrollbar, Shape, Span, Step, Style, Underline, Wide,
 };
 pub use port::{Engine, Refused, View};
 

@@ -42,6 +42,12 @@ pub(super) struct Seen {
     pub(super) size: (u64, u64),
     /// The last notification it heard: `exited` once the program ended.
     pub(super) last: Option<String>,
+    /// The first row it is shown, as `scroll.offset` counts it.
+    pub(super) offset: u64,
+    /// The columns selected in each row that has any.
+    pub(super) selected: BTreeMap<u64, (u64, u64)>,
+    /// Its find's matches in view: row, first column, last.
+    pub(super) matches: Vec<(u64, u64, u64)>,
 }
 
 impl Seen {
@@ -61,7 +67,24 @@ impl Seen {
                 })
                 .collect();
             self.rows.insert(line.y.get(), drawn);
+            match line.selected {
+                Some(columns) => {
+                    let columns = (columns.from.get(), columns.to.get());
+                    self.selected.insert(line.y.get(), columns);
+                }
+                None => {
+                    self.selected.remove(&line.y.get());
+                }
+            }
         }
+        if frame.full {
+            self.selected
+                .retain(|y, _| frame.lines.iter().any(|line| line.y.get() == *y));
+        }
+        self.offset = frame.scroll.offset.get();
+        self.matches = (frame.matches.iter().flatten())
+            .map(|mark| (mark.y.get(), mark.from.get(), mark.to.get()))
+            .collect();
         self.cursor = frame.cursor.clone();
         self.size = (frame.cols.get(), frame.rows.get());
         // A screen made smaller has no rows past its height.
@@ -76,6 +99,10 @@ pub(super) struct Rig {
     /// What each connection has seen of each terminal.
     pub(super) seen: BTreeMap<(u64, TerminalId), Seen>,
     pub(super) req: u64,
+    /// The bytes each program was sent (typing, and its queries answered), in order.
+    pub(super) sent: Vec<u8>,
+    /// The frames heard, in order.
+    pub(super) frames: Vec<TerminalFrame>,
 }
 
 impl Rig {
@@ -108,6 +135,8 @@ impl Rig {
             model: Vec::new(),
             seen: BTreeMap::new(),
             req: 0,
+            sent: Vec::new(),
+            frames: Vec::new(),
         }
     }
 
@@ -169,6 +198,9 @@ impl Rig {
                         self.heard(conn, method, &params);
                     }
                     Effect::Terminal(TerminalCall::Open(open)) => assert_eq!(open.cwd, "/real/w"),
+                    Effect::Terminal(TerminalCall::Input(_, bytes)) => {
+                        self.sent.extend_from_slice(bytes.as_slice());
+                    }
                     _ => {}
                 }
             }
@@ -194,6 +226,7 @@ impl Rig {
             "_ai.localix/terminals/frame" => {
                 let frame: TerminalFrame = serde_json::from_value(params.clone()).unwrap();
                 seen.apply(&frame);
+                self.frames.push(frame);
             }
             "_ai.localix/terminals/exited" => {}
             other => panic!("{other} is not the terminals'"),

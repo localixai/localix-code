@@ -1,5 +1,5 @@
-//! What a client types into a terminal (`_ai.localix/terminals/input`): key events, text and
-//! pastes, never bytes. The daemon keeps the terminal's screen and knows what its program asked
+//! What a client types into a terminal (`_ai.localix/terminals/input`): key events, text,
+//! pastes, the pointer and the wheel in cells, and focus, never bytes. The daemon keeps the terminal's screen and knows what its program asked
 //! (application keys, bracketed paste, a richer key protocol), so it encodes each event as that
 //! program reads it, the same for every client. A closed union (P3): an event of a type this
 //! build does not know is refused with `-32602`, the reason naming the field (ACP: forward
@@ -7,8 +7,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ext::terminal_frame::CellAt;
 use crate::ids::TerminalId;
-use crate::wire::{Meta, chars_within, present, text};
+use crate::wire::{Meta, Signed, chars_within, present, text};
+
+/// How far one wheel event moves: rows, negative toward older history (as `scroll`'s `by`).
+pub type WheelRows = Signed<-1000, 1000>;
 
 /// The most events one `_ai.localix/terminals/input` carries.
 pub const TERMINAL_EVENTS: usize = 256;
@@ -59,6 +63,30 @@ pub struct TerminalMods {
     pub meta: bool,
 }
 
+/// What the pointer did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TerminalMouseAction {
+    /// A button went down.
+    Press,
+    /// A button came up.
+    Release,
+    /// The pointer moved to another cell (a drag while a button is down).
+    Move,
+}
+
+/// A pointer's button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TerminalMouseButton {
+    /// The main one.
+    Left,
+    /// The wheel pressed.
+    Middle,
+    /// The secondary one.
+    Right,
+}
+
 /// One thing typed into a terminal, tagged by `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
@@ -96,6 +124,62 @@ pub enum TerminalInput {
             skip_serializing_if = "Option::is_none"
         )]
         mods: Option<TerminalMods>,
+        /// `true` when the Alt (Option) key held is Meta, as the client is set: the key is sent
+        /// with the escape prefix and its unmodified character. Absent: Alt types its character.
+        #[serde(
+            rename = "optionMeta",
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        option_meta: Option<bool>,
+    },
+    /// The pointer in the terminal, at a cell: sent to the program when it takes the mouse (the
+    /// frame's `mouseTaken`) and Alt is not held; else nothing (a selection is `select`'s).
+    Mouse {
+        /// What it did.
+        action: TerminalMouseAction,
+        /// The button, for a press or a release, or held through a move.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        button: Option<TerminalMouseButton>,
+        /// The column, from 0.
+        x: CellAt,
+        /// The row shown, from 0.
+        y: CellAt,
+        /// The modifiers held; absent: none.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        mods: Option<TerminalMods>,
+    },
+    /// The wheel turned over a cell: to a program that takes the mouse as wheel presses, to a
+    /// full-screen program that asked for it as arrow keys, else it moves this connection's view.
+    Wheel {
+        /// The rows it moves by, negative toward older history.
+        by: WheelRows,
+        /// The column, from 0.
+        x: CellAt,
+        /// The row shown, from 0.
+        y: CellAt,
+        /// The modifiers held; absent: none.
+        #[serde(
+            default,
+            deserialize_with = "present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        mods: Option<TerminalMods>,
+    },
+    /// The client's view of the terminal took the keys (`on`) or let them go: told to a program
+    /// that asked (focus reporting).
+    Focus {
+        /// Whether it has them.
+        on: bool,
     },
 }
 

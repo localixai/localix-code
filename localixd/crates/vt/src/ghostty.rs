@@ -19,6 +19,7 @@ use ghostty_vt_sys as vt;
 use crate::frame::CellPixels;
 use crate::port::Refused;
 
+mod anchor;
 mod cell;
 mod cell_bits;
 mod clip;
@@ -37,6 +38,7 @@ mod select;
 mod style;
 mod text;
 
+pub(crate) use anchor::Anchor;
 pub(crate) use render::Render;
 
 /// The most rows of history a terminal keeps above its screen, about: the core lets rows go a

@@ -4,7 +4,7 @@
 use ghostty_vt_sys as vt;
 
 use super::Core;
-use crate::frame::ScrollTo;
+use crate::frame::{ScrollTo, Scrollbar};
 
 impl Core {
     /// The view moves `rows` toward history (more than 0) or back toward the screen.
@@ -34,6 +34,17 @@ impl Core {
             ),
         };
         self.scroll_viewport(vt::TerminalScrollViewport { tag, value });
+    }
+
+    /// How much there is to scroll now, and where the view is.
+    #[must_use]
+    pub(crate) fn scrollbar(&self) -> Scrollbar {
+        let bar: vt::TerminalScrollbar = self.get(vt::TerminalData::SCROLLBAR);
+        Scrollbar {
+            total: bar.total,
+            offset: bar.offset,
+            len: bar.len,
+        }
     }
 
     fn scroll_viewport(&mut self, to: vt::TerminalScrollViewport) {

@@ -4,8 +4,8 @@
 //! [`TerminalSource`]: a harness's own interactive command, a harness's terminal sign-in, or the
 //! person's shell; a closed kind (P3) in what a client sends, open in what it reads (`OpenKind`,
 //! D3). The daemon keeps each terminal's screen and history, so every client sees the same one:
-//! it sends frames of cells (`terminal_frame`), and takes key events, text and pastes
-//! (`terminal_input`), which it encodes as the program asked.
+//! it sends frames of cells (`terminal_frame`), and takes key events, text, pastes, the mouse, the
+//! wheel and focus (`terminal_input`), which it encodes as the program asked.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,6 +1,7 @@
 //! The terminals family's calls carried out: `open` (bounded, its source read, then its folder's
 //! real path, then its screen made and its PTY asked for), `list`, and a call on an open terminal
-//! once it is reached (S1): attach with the whole screen, input, resize, scroll, close.
+//! once it is reached (S1): attach with the whole screen, input, resize, close; what a viewer does
+//! with its own view is `viewing.rs`.
 
 use std::collections::BTreeMap;
 
@@ -8,10 +9,10 @@ use localixd_contracts::acp::Error;
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
 use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenParams};
 use localixd_contracts::ids::TerminalId;
-use localixd_vt::{CellPixels, Engine, Frame, Ghostty, ScrollTo};
+use localixd_vt::{CellPixels, Engine, Frame, Ghostty};
 use serde_json::json;
 
-use super::screen::Screen;
+use super::screen::Ids;
 use super::source::run_of;
 use super::terminal::{Life, Terminal};
 use super::{Call, HARNESS_NEEDS, Opening, TERMINALS, Terminals, Waiting};
@@ -69,7 +70,11 @@ impl Terminals {
             screen,
             view,
             frame: Frame::default(),
-            drawn: Screen::default(),
+            shown: None,
+            rendered: None,
+            ids: Ids::default(),
+            held: false,
+            typed: false,
             viewers: BTreeMap::new(),
             changed: false,
             life: Life::Running,
@@ -96,14 +101,25 @@ impl Terminals {
             }
             Call::Input(p) => match terminal.life {
                 Life::Running => {
-                    let bytes = typed::bytes(&mut terminal.screen, &p.events);
-                    // Typing brings the history back to the screen, as at a terminal.
-                    terminal.screen.scroll_to(ScrollTo::Bottom);
-                    if !bytes.is_empty() {
-                        world.terminal(TerminalCall::Input(terminal.id.clone(), Bytes::new(bytes)));
+                    let typed = typed::typed(&mut terminal.screen, &p.events, &mut terminal.held);
+                    // Typing brings the typist's view back to the screen, as at a terminal; a
+                    // wheel the program does not take moves it.
+                    if let Some(viewer) = terminal.viewers.get_mut(&from.conn) {
+                        if typed.typing {
+                            viewer.scroll_to(&terminal.screen, None);
+                        }
+                        if typed.scroll != 0 {
+                            let by = i64::try_from(typed.scroll).unwrap_or(0);
+                            viewer.scroll_by(&terminal.screen, by);
+                        }
+                    }
+                    if !typed.bytes.is_empty() {
+                        let bytes = Bytes::new(typed.bytes);
+                        world.terminal(TerminalCall::Input(terminal.id.clone(), bytes));
+                        terminal.typed = true;
                     }
                     world.answer(from.conn, from.req, Ok(empty()));
-                    return self.changed(world, at);
+                    return self.at_once(world, at);
                 }
                 Life::Ended(_) | Life::Closing => Err(invalid(&p.terminal_id, "it has ended")),
             },
@@ -125,14 +141,14 @@ impl Terminals {
                     world.terminal(TerminalCall::Resize(terminal.id.clone(), size));
                 }
                 world.answer(from.conn, from.req, Ok(empty()));
-                return self.changed(world, at);
+                return self.at_once(world, at);
             }
-            Call::Scroll(p) => {
-                let by = isize::try_from(i64::from(p.by)).unwrap_or(0);
-                terminal.screen.scroll(by);
-                world.answer(from.conn, from.req, Ok(empty()));
-                return self.changed(world, at);
-            }
+            call @ (Call::Scroll(_)
+            | Call::ScrollTo(_)
+            | Call::Select(_)
+            | Call::Copy(_)
+            | Call::Find(_)
+            | Call::LinkAt(_)) => return self.on_view(world, from, at, call),
             Call::Close(_) => {
                 if terminal.life == Life::Running {
                     world.terminal(TerminalCall::Close(terminal.id.clone()));

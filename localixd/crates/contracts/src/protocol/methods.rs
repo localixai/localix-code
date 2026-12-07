@@ -259,7 +259,27 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/terminals/scroll",
-        done("the rows shown moved through the kept history"),
+        done("the rows this connection is shown moved through the kept history"),
+    ),
+    (
+        "_ai.localix/terminals/scrollTo",
+        done("this connection's first row pinned to its cell, or the screen followed"),
+    ),
+    (
+        "_ai.localix/terminals/select",
+        done("start, extend, word, line, all, clear; this connection's own, pinned to cells"),
+    ),
+    (
+        "_ai.localix/terminals/copy",
+        done("this connection's selection as text, wrapped lines joined"),
+    ),
+    (
+        "_ai.localix/terminals/find",
+        done("this connection's own find, case folded unless asked; matches in its frames"),
+    ),
+    (
+        "_ai.localix/terminals/linkAt",
+        done("an OSC 8 address, or an address or path written in the cell's line"),
     ),
     (
         "_ai.localix/terminals/close",

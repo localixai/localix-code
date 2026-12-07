@@ -32,6 +32,29 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- A terminal's frame loses nothing a client draws with (`docs/terminals.md`, "Frames"): each row
+  has an `id` it keeps while it is the same row, also as it scrolls into the history, and says
+  whether it is `wrapped` and which columns are `selected`; a span says when it is one cell of
+  several code points (`cluster`); a style says the palette entry of its colours (`fgIndex`,
+  `underlineColorIndex`); `colors` carries the whole 256-colour `palette`; the cursor says when it
+  stands on a wide character's second column (`wideTail`); the frame says when the program reads
+  the mouse (`mouseTaken`), a search's `matches` and `current` one, and how an ended terminal's
+  program ended (`ended`, on a full frame). A line's `id` is required, so a client of the SDK
+  reads it.
+- Each connection viewing a terminal has its own view of it: its place in the history, its
+  selection and its find, so one device reading back or selecting moves nothing on another's
+  screen. `_ai.localix/terminals/scrollTo` shows a row of the history first (pinned to it as
+  output goes on) or the screen again; `select` starts, extends or clears a selection or selects
+  a word, a line or everything at a cell; `copy` answers the selected text; `find` looks for a
+  text (case folded unless asked) and steps through the matches, which come in that
+  connection's frames; `linkAt` answers what a cell links to (OSC 8, or an address or path written
+  there). Each needs what attaching needs (`docs/terminals.md`).
+- `_ai.localix/terminals/input` takes the mouse (`mouse`: press, release and move of a button at a
+  cell, with modifiers), the wheel (`wheel`) and focus (`focus`), encoded as the program asked for
+  them, and `optionMeta` on a key for an Option key that is Meta. A frame follows input, a scroll
+  and a resize at once, and the program's first output after input (its echo) is drawn without
+  waiting for the 16 ms that gather a burst of output.
+
 - The models a person starred are kept by the daemon, one list for every client of the machine:
   `_ai.localix/models/favorites` (the values in the order starred), `_ai.localix/models/favorite`
   (`{ value, on }`: star or unstar, answers the list after it; at most 200, a star past that is
@@ -112,6 +135,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- `_ai.localix/terminals/scroll` moved the view the wrong way: a negative `by` went toward newer
+  rows, not older ones as the docs say. It now goes toward older ones, and moves only the view of
+  the connection that asked; a connection that does not view the terminal is refused (`-32602`).
 - A daemon updated in place fetches the registry again at its first check instead of keeping the
   one an older daemon kept for up to an hour, so its built-in agents (an icon added to one, a new
   one) show at once. An agent added before the registry had an icon for it takes the icon at the

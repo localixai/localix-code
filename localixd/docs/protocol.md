@@ -1063,12 +1063,15 @@ last device of the `owner` profile. Needs `devices.manage`.
 
 ### `_ai.localix/terminals/*`
 
-`open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll` and `close`: programs the daemon
+`open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`, `select`, `copy`,
+`find`, `linkAt` and `close`: programs the daemon
 runs in a pseudo-terminal of their own, which any device that may reach one attaches to. The daemon
 keeps each one's screen: what it shows comes as `_ai.localix/terminals/frame` (the whole screen,
 then the rows that change) and its end as `_ai.localix/terminals/exited`, to the connections
-attached; `input` takes key events, text and pastes, which the daemon encodes as the program
-asked. `open` needs its source's capability (`sessions.start`, `agents.login` or
+attached; `input` takes key events, text, pastes, the mouse, the wheel and focus, which the
+daemon encodes as the program asked, and a frame follows it at once. Each connection attached
+has its own view: its place in the history (`scroll`, `scrollTo`), its selection (`select`,
+`copy`) and its find (`find`), and asks what a cell it is shown links to (`linkAt`). `open` needs its source's capability (`sessions.start`, `agents.login` or
 `terminals.shell`); a call on an open terminal is decided against that same need, for every
 device but the one that opened it; `list` and `detach` are free. All of it is in
 [terminals.md](terminals.md).

@@ -15,6 +15,7 @@
 mod call;
 mod calls;
 mod frames;
+mod looks;
 mod screen;
 mod source;
 mod terminal;
@@ -28,6 +29,8 @@ mod terminal;
 )]
 mod tests;
 mod typed;
+mod view;
+mod viewing;
 
 use localixd_contracts::access::{Capability, RefusalReason};
 use localixd_contracts::acp::Error;
@@ -130,12 +133,19 @@ impl Terminals {
         match event {
             TerminalEvent::Output(bytes) => {
                 Engine::feed(&mut terminal.screen, bytes.as_slice(), world.now());
+                for viewer in terminal.viewers.values_mut() {
+                    viewer.output_came();
+                }
                 // What the program asked of its terminal (where the cursor is, what terminal it
                 // is) is answered by the screen, whoever views it.
                 let replies = Engine::replies(&mut terminal.screen);
                 if !replies.is_empty() {
                     let reply = TerminalCall::Input(id.clone(), Bytes::new(replies));
                     world.terminal(reply);
+                }
+                // The first output after a client typed is its echo: drawn at once.
+                if std::mem::take(&mut terminal.typed) {
+                    return self.at_once(world, at);
                 }
                 self.changed(world, at);
             }
@@ -224,6 +234,11 @@ impl Machine for Terminals {
             | Call::Input(_)
             | Call::Resize(_)
             | Call::Scroll(_)
+            | Call::ScrollTo(_)
+            | Call::Select(_)
+            | Call::Copy(_)
+            | Call::Find(_)
+            | Call::LinkAt(_)
             | Call::Close(_)) => {
                 let Some(id) = call.terminal().cloned() else {
                     return;

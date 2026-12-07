@@ -4,6 +4,9 @@
 
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::terminal_input::TerminalsInputParams;
+use localixd_contracts::ext::terminal_view::{
+    TerminalsFindParams, TerminalsLinkAtParams, TerminalsScrollToParams, TerminalsSelectParams,
+};
 use localixd_contracts::ext::terminals::{
     TerminalRef, TerminalsOpenParams, TerminalsResizeParams, TerminalsScrollParams,
 };
@@ -31,6 +34,16 @@ pub enum Call {
     Resize(Box<TerminalsResizeParams>),
     /// `_ai.localix/terminals/scroll`.
     Scroll(Box<TerminalsScrollParams>),
+    /// `_ai.localix/terminals/scrollTo`.
+    ScrollTo(Box<TerminalsScrollToParams>),
+    /// `_ai.localix/terminals/select`.
+    Select(Box<TerminalsSelectParams>),
+    /// `_ai.localix/terminals/copy`.
+    Copy(Box<TerminalRef>),
+    /// `_ai.localix/terminals/find`.
+    Find(Box<TerminalsFindParams>),
+    /// `_ai.localix/terminals/linkAt`.
+    LinkAt(Box<TerminalsLinkAtParams>),
     /// `_ai.localix/terminals/close`.
     Close(Box<TerminalRef>),
 }
@@ -46,6 +59,11 @@ impl Family for Call {
             "_ai.localix/terminals/input" => params(given).map(|p| Self::Input(Box::new(p))),
             "_ai.localix/terminals/resize" => params(given).map(|p| Self::Resize(Box::new(p))),
             "_ai.localix/terminals/scroll" => params(given).map(|p| Self::Scroll(Box::new(p))),
+            "_ai.localix/terminals/scrollTo" => params(given).map(|p| Self::ScrollTo(Box::new(p))),
+            "_ai.localix/terminals/select" => params(given).map(|p| Self::Select(Box::new(p))),
+            "_ai.localix/terminals/copy" => params(given).map(|p| Self::Copy(Box::new(p))),
+            "_ai.localix/terminals/find" => params(given).map(|p| Self::Find(Box::new(p))),
+            "_ai.localix/terminals/linkAt" => params(given).map(|p| Self::LinkAt(Box::new(p))),
             "_ai.localix/terminals/close" => params(given).map(|p| Self::Close(Box::new(p))),
             _ => return Parsed::Other(given),
         })
@@ -60,6 +78,11 @@ impl Family for Call {
             Self::Input(_) => "_ai.localix/terminals/input",
             Self::Resize(_) => "_ai.localix/terminals/resize",
             Self::Scroll(_) => "_ai.localix/terminals/scroll",
+            Self::ScrollTo(_) => "_ai.localix/terminals/scrollTo",
+            Self::Select(_) => "_ai.localix/terminals/select",
+            Self::Copy(_) => "_ai.localix/terminals/copy",
+            Self::Find(_) => "_ai.localix/terminals/find",
+            Self::LinkAt(_) => "_ai.localix/terminals/linkAt",
             Self::Close(_) => "_ai.localix/terminals/close",
         }
     }
@@ -70,7 +93,13 @@ impl Call {
     pub(super) fn terminal(&self) -> Option<&TerminalId> {
         match self {
             Self::Open(_) | Self::List(_) => None,
-            Self::Attach(p) | Self::Detach(p) | Self::Close(p) => Some(&p.terminal_id),
+            Self::Attach(p) | Self::Detach(p) | Self::Close(p) | Self::Copy(p) => {
+                Some(&p.terminal_id)
+            }
+            Self::ScrollTo(p) => Some(&p.terminal_id),
+            Self::Select(p) => Some(&p.terminal_id),
+            Self::Find(p) => Some(&p.terminal_id),
+            Self::LinkAt(p) => Some(&p.terminal_id),
             Self::Scroll(p) => Some(&p.terminal_id),
             Self::Input(p) => Some(&p.terminal_id),
             Self::Resize(p) => Some(&p.terminal_id),
@@ -88,6 +117,11 @@ impl Touches for Call {
             | Self::Input(_)
             | Self::Resize(_)
             | Self::Scroll(_)
+            | Self::ScrollTo(_)
+            | Self::Select(_)
+            | Self::Copy(_)
+            | Self::Find(_)
+            | Self::LinkAt(_)
             | Self::Close(_) => Touched::NOTHING,
         }
     }

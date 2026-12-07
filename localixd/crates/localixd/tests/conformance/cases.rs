@@ -38,7 +38,10 @@ pub(crate) use crate::sign_in::{
     sign_in_cancelled, sign_in_link_and_form_answered, sign_in_terminal_method_listed,
 };
 pub(crate) use crate::tail::session_open_from_tail;
-pub(crate) use crate::terminals::terminals_opened_attached_closed;
+pub(crate) use crate::terminal_view::terminals_viewed_selected_found;
+pub(crate) use crate::terminals::{
+    terminals_input_encoded_and_frames_whole, terminals_opened_attached_closed,
+};
 pub(crate) use crate::usage::usage_listed_watched_and_refreshed;
 pub(crate) use crate::v1::{
     initialize_v1, initialize_version_zero_refused, v1_client_through_v2_harness,

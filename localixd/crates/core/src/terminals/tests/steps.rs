@@ -3,7 +3,7 @@
 //! is the one drawn whole anew.
 
 use super::super::TERMINALS;
-use super::super::screen::{Screen, Told};
+use super::super::screen::{Ids, Screen, Told};
 use super::rig::{Kept, Rig, STRANGER, Seen};
 use crate::ConnId;
 use crate::input::Ended;
@@ -114,9 +114,12 @@ impl Rig {
                 let params = |id| json!({"terminalId": id, "cols": cols, "rows": rows});
                 self.on_live(conn, at, "resize", params, |_| true);
             }
+            // A view is a viewer's own: a connection that does not view it has none to move.
             Op::Scroll(conn, at, by) => {
                 let params = |id| json!({"terminalId": id, "by": by});
-                self.on_live(conn, at, "scroll", params, |_| true);
+                self.on_live(conn, at, "scroll", params, |kept| {
+                    kept.viewers.contains(&conn)
+                });
             }
             Op::Close(conn, at) => {
                 let Some(at) = self.live(at) else { return };
@@ -243,20 +246,28 @@ impl Rig {
         );
     }
 
-    /// Every viewer's screen, the frames sent to it applied in turn, is the screen drawn whole.
+    /// Every viewer's screen, the frames sent to it applied in turn, is the screen drawn whole
+    /// with its own look.
     pub(super) fn screens_agree(&mut self) {
         self.flush();
         for terminal in &mut self.terminals.open {
-            let mut view = Engine::view(&terminal.screen).unwrap();
-            let mut frame = Frame::default();
-            assert!(view.frame(&terminal.screen, &mut frame, true));
-            let mut drawn = Screen::default();
-            drawn.update(&frame);
-            let whole = (drawn.message(&terminal.id, None, &mut Told::default())).unwrap();
-            let mut fresh = Seen::default();
-            fresh.apply(&whole);
-            for conn in terminal.viewers.keys() {
-                let conn = (1..=2).find(|n| ConnId::new(*n) == *conn).unwrap();
+            let conns: Vec<ConnId> = terminal.viewers.keys().copied().collect();
+            for conn in conns {
+                let look = terminal
+                    .viewers
+                    .get_mut(&conn)
+                    .unwrap()
+                    .look(&terminal.screen);
+                terminal.show(look);
+                let mut view = Engine::view(&terminal.screen).unwrap();
+                let mut frame = Frame::default();
+                assert!(view.frame(&terminal.screen, &mut frame, true));
+                let mut drawn = Screen::default();
+                drawn.update(&frame, &mut Ids::default());
+                let whole = drawn.message(&terminal.id, None, &mut Told::default(), None);
+                let mut fresh = Seen::default();
+                fresh.apply(&whole.unwrap());
+                let conn = (1..=2).find(|n| ConnId::new(*n) == conn).unwrap();
                 let seen = &self.seen[&(conn, terminal.id.clone())];
                 assert_eq!(seen.rows, fresh.rows, "rows of {conn}");
                 assert_eq!(seen.cursor, fresh.cursor, "cursor of {conn}");

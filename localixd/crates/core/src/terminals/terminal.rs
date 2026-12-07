@@ -1,7 +1,7 @@
 //! One open terminal as the core keeps it: what it runs and where, its size, the need a device
 //! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
-//! program writes; its one drawer; what was last drawn, `screen.rs`), the connections that view
-//! it, and where its program stands. A connection going away only stops viewing (as a client
+//! program writes; its one drawer), the connections that view it, each with its own view of it
+//! (`view.rs`), and where its program stands. A connection going away only stops viewing (as a client
 //! leaving a session never cancels its turn, D6).
 
 use std::collections::BTreeMap;
@@ -15,7 +15,8 @@ use localixd_contracts::time::Now;
 use localixd_contracts::wire::SafeInt;
 use localixd_vt::{Engine, Frame, Ghostty};
 
-use super::screen::{Screen, Told};
+use super::screen::Ids;
+use super::view::{Look, Viewer};
 use crate::access::{Need, decision_for};
 use crate::input::Ended;
 use crate::{ConnId, World};
@@ -34,14 +35,6 @@ pub(super) enum Life {
     Closing,
 }
 
-/// A connection viewing a terminal: whether it is to be sent the whole screen next (it just
-/// started viewing, or missed a frame), and what it was last told.
-#[derive(Debug, Default)]
-pub(super) struct Viewer {
-    pub(super) full: bool,
-    pub(super) told: Told,
-}
-
 /// One open terminal.
 pub(super) struct Terminal {
     pub(super) id: TerminalId,
@@ -57,8 +50,16 @@ pub(super) struct Terminal {
     pub(super) view: <Ghostty as Engine>::View,
     /// What it draws into, kept so its rows' memory is reused.
     pub(super) frame: Frame,
-    /// What was last drawn, which every viewer is sent from.
-    pub(super) drawn: Screen,
+    /// The look the engine is set to now, and the one its drawer last drew: a drawing with
+    /// another is whole (`frames.rs`).
+    pub(super) shown: Option<Look>,
+    pub(super) rendered: Option<Look>,
+    /// The wire ids of its rows.
+    pub(super) ids: Ids,
+    /// A pointer's button is down for its program.
+    pub(super) held: bool,
+    /// A client typed into it since its last frame: the next output is drawn at once.
+    pub(super) typed: bool,
     pub(super) viewers: BTreeMap<ConnId, Viewer>,
     /// The screen changed since its viewers were last sent a frame.
     pub(super) changed: bool,
@@ -86,18 +87,22 @@ impl Terminal {
     }
 
     /// `conn` views it from now on, and is sent the whole screen at once. A connection already
-    /// viewing is sent the whole screen again.
+    /// viewing is sent the whole screen again, its view, selection and find kept.
     pub(super) fn view(&mut self, world: &mut World, conn: ConnId) {
-        let viewer = Viewer {
-            full: true,
-            told: Told::default(),
-        };
-        self.viewers.insert(conn, viewer);
+        self.viewers.entry(conn).or_default().full = true;
         self.send_frames(world);
     }
 
+    /// Sets the engine to `look`, unless it is set to it.
+    pub(super) fn show(&mut self, look: Look) {
+        if self.shown != Some(look) {
+            look.show(&mut self.screen);
+            self.shown = Some(look);
+        }
+    }
+
     /// How its program ended, as the wire says it; none while it runs.
-    fn end(&self) -> Option<TerminalEnd> {
+    pub(super) fn end(&self) -> Option<TerminalEnd> {
         match &self.life {
             Life::Ended(ended) => Some(TerminalEnd {
                 code: ended.code.map(SafeInt::from),

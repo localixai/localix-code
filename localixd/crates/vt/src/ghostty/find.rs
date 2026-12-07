@@ -7,7 +7,7 @@
 use ghostty_vt_sys as vt;
 
 use super::Core;
-use crate::frame::{Count, FindStep, ScrollTo, Span};
+use crate::frame::{Count, FindStep, Place as At, ScrollTo, Span};
 
 /// A cell of the screen and its history: the row from the top of history, and the column.
 type Place = (u64, u16);
@@ -130,10 +130,33 @@ impl Core {
         let needle = std::mem::take(&mut self.found.needle);
         if !needle.is_empty() {
             for line in self.lines() {
-                hits_in(&line, &needle, &mut self.found.hits);
+                hits_in(&line, &needle, true, &mut self.found.hits);
             }
         }
         self.found.needle = needle;
+    }
+
+    /// Every match of `needle` in the history and screen, top to bottom, none overlapping: its
+    /// first cell and its last. Case folded unless `case`; nothing for an empty needle. It keeps
+    /// nothing, so each viewer of a terminal may look for its own.
+    #[must_use]
+    pub(crate) fn matches(&self, needle: &str, case: bool) -> Vec<(At, At)> {
+        let chars: Vec<char> = needle.chars().collect();
+        let needle: Vec<char> = if case {
+            chars
+        } else {
+            folded(&chars).into_iter().map(|(c, _)| c).collect()
+        };
+        let mut hits = vec![];
+        if !needle.is_empty() {
+            for line in self.lines() {
+                hits_in(&line, &needle, !case, &mut hits);
+            }
+        }
+        let at = |(row, column): Place| At { row, column };
+        hits.into_iter()
+            .map(|(from, to)| (at(from), at(to)))
+            .collect()
     }
 
     /// Scrolls the view so the match shown is in it, near its middle, when it is out of it.
@@ -195,10 +218,14 @@ impl Core {
     }
 }
 
-/// Every match of `needle` in `line`, folded, none overlapping, added to `hits`.
-fn hits_in(line: &[(char, Place)], needle: &[char], hits: &mut Vec<(Place, Place)>) {
+/// Every match of `needle` in `line`, folded when `fold`, none overlapping, added to `hits`.
+fn hits_in(line: &[(char, Place)], needle: &[char], fold: bool, hits: &mut Vec<(Place, Place)>) {
     let chars: Vec<char> = line.iter().map(|(c, _)| *c).collect();
-    let hay = folded(&chars);
+    let hay = if fold {
+        folded(&chars)
+    } else {
+        chars.iter().copied().zip(0..).collect()
+    };
     let mut at = 0;
     while at + needle.len() <= hay.len() {
         let found = (hay.get(at..at + needle.len()))

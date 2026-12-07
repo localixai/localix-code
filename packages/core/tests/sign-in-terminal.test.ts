@@ -81,8 +81,8 @@ describe('an agent’s sign-in program on the daemon’s terminal', () => {
 
   test('its frames are its screen: a full one, then the rows that changed, looks resolved', () => {
     const driver = running()
-    driver.line(frame('t-1', true, [{ y: 0, spans: [{ x: 0, text: 'Provider' }] }]))
-    driver.line(frame('t-1', false, [{ y: 1, spans: [{ x: 2, text: 'OpenAI', style: 0 }] }]))
+    driver.line(frame('t-1', true, [{ id: 1, y: 0, spans: [{ x: 0, text: 'Provider' }] }]))
+    driver.line(frame('t-1', false, [{ id: 2, y: 1, spans: [{ x: 2, text: 'OpenAI', style: 0 }] }]))
     const screen = must(driver.view.agents.terminal).screen
     expect(screen.lines.map(rowText).slice(0, 2)).toEqual(['Provider', '  OpenAI'])
     expect(screen.lines[1]?.[0]?.look).toEqual({ fg: '#ff0000', bold: true })

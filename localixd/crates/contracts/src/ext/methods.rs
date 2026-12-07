@@ -32,6 +32,10 @@ use crate::ext::sessions::{
     SessionsSinceResult,
 };
 use crate::ext::terminal_input::TerminalsInputParams;
+use crate::ext::terminal_view::{
+    TerminalsCopyResult, TerminalsFindParams, TerminalsFindResult, TerminalsLinkAtParams,
+    TerminalsLinkAtResult, TerminalsScrollToParams, TerminalsSelectParams,
+};
 use crate::ext::terminals::{
     TerminalRef, TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult,
     TerminalsResizeParams, TerminalsScrollParams,
@@ -241,12 +245,23 @@ methods! {
     TerminalsAttach = "_ai.localix/terminals/attach": TerminalRef => Bare;
     /// Stops a terminal's frames reaching this connection; the terminal runs on.
     TerminalsDetach = "_ai.localix/terminals/detach": TerminalRef => Bare;
-    /// Types key events, text and pastes into a terminal, encoded as its program asked.
+    /// Types key events, text, pastes, the mouse, the wheel and focus into a terminal, encoded as
+    /// its program asked; a frame follows at once.
     TerminalsInput = "_ai.localix/terminals/input": TerminalsInputParams => Bare;
     /// Gives a terminal a new size; its program is told (SIGWINCH).
     TerminalsResize = "_ai.localix/terminals/resize": TerminalsResizeParams => Bare;
-    /// Moves the rows a terminal shows through its history.
+    /// Moves the rows this connection is shown through the terminal's history.
     TerminalsScroll = "_ai.localix/terminals/scroll": TerminalsScrollParams => Bare;
+    /// Shows this connection a row of the terminal's history first, or the screen again.
+    TerminalsScrollTo = "_ai.localix/terminals/scrollTo": TerminalsScrollToParams => Bare;
+    /// Starts, grows or ends this connection's selection, or selects a word, a line or all.
+    TerminalsSelect = "_ai.localix/terminals/select": TerminalsSelectParams => Bare;
+    /// The text this connection has selected, as it is copied.
+    TerminalsCopy = "_ai.localix/terminals/copy": TerminalRef => TerminalsCopyResult;
+    /// A step of this connection's find: a text looked for, the next match or the one before.
+    TerminalsFind = "_ai.localix/terminals/find": TerminalsFindParams => TerminalsFindResult;
+    /// What a cell this connection is shown links to.
+    TerminalsLinkAt = "_ai.localix/terminals/linkAt": TerminalsLinkAtParams => TerminalsLinkAtResult;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
     /// The models the person starred, in the order they were starred.

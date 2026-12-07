@@ -439,7 +439,7 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/detach": { params: T.TerminalsDetachParams; result: T.TerminalsDetachResult };
   /**
-   * Types into the terminal: key events, text and pastes, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol), in the order of the events and of the calls. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602).
+   * Types into the terminal: key events, text, pastes, the mouse, the wheel and focus, 1 to 256 a call, each encoded as its program asked (application keys, bracketed paste, a richer key protocol, mouse and focus reports), in the order of the events and of the calls; a frame of what it changed follows at once. An event of a type the daemon does not know is -32602, the reason naming the field. A terminal whose program ended refuses input (-32602).
    */
   "_ai.localix/terminals/input": { params: T.TerminalsInputParams; result: T.TerminalsInputResult };
   /**
@@ -450,6 +450,26 @@ export interface AgentRequests {
    * Moves the rows the terminal shows through its kept history by `by` rows (negative: toward older rows), stopping at either end; the frames that follow show those rows and where they are (scroll).
    */
   "_ai.localix/terminals/scroll": { params: T.TerminalsScrollParams; result: T.TerminalsScrollResult };
+  /**
+   * Shows this connection a row of the terminal's history first, pinned to that row as output goes on, or (row absent) the screen again, following the output. Each connection attached has its own place in the history. A frame follows at once.
+   */
+  "_ai.localix/terminals/scrollTo": { params: T.TerminalsScrollToParams; result: T.TerminalsScrollToResult };
+  /**
+   * Starts, extends or ends this connection's own selection, or selects the word, the line or everything at a cell of the rows it is shown. A selection is pinned to its cells as output scrolls them; the rows it covers carry selected in this connection's frames, which follow at once. A cell outside the rows shown is -32602.
+   */
+  "_ai.localix/terminals/select": { params: T.TerminalsSelectParams; result: T.TerminalsSelectResult };
+  /**
+   * The text this connection has selected, as it is copied: a wrapped line joined, trailing blanks left out; text absent when nothing is selected.
+   */
+  "_ai.localix/terminals/copy": { params: T.TerminalsCopyParams; result: T.TerminalsCopyResult };
+  /**
+   * A step of this connection's own find over the history and the screen: a text looked for (case folded unless case is true; the newest match current), the next match up or down, or the end of it. The matches in view and the current one come in this connection's frames as matches and current, and the view is moved to show the current one. Answers where the find is.
+   */
+  "_ai.localix/terminals/find": { params: T.TerminalsFindParams; result: T.TerminalsFindResult };
+  /**
+   * What a cell of the rows this connection is shown links to: an address a program gave its text (OSC 8), or an address or a path written in the cell's line; uri absent when nothing.
+   */
+  "_ai.localix/terminals/linkAt": { params: T.TerminalsLinkAtParams; result: T.TerminalsLinkAtResult };
   /**
    * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
    */

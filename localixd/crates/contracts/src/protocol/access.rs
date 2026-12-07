@@ -147,6 +147,13 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     ("_ai.localix/terminals/input", OPEN_TERMINAL),
     ("_ai.localix/terminals/resize", OPEN_TERMINAL),
     ("_ai.localix/terminals/scroll", OPEN_TERMINAL),
+    // A viewer's own view: what it shows, selects, copies or finds is what attaching and
+    // scrolling already show that device, so each is the terminal's own need, as `attach` is.
+    ("_ai.localix/terminals/scrollTo", OPEN_TERMINAL),
+    ("_ai.localix/terminals/select", OPEN_TERMINAL),
+    ("_ai.localix/terminals/copy", OPEN_TERMINAL),
+    ("_ai.localix/terminals/find", OPEN_TERMINAL),
+    ("_ai.localix/terminals/linkAt", OPEN_TERMINAL),
     ("_ai.localix/terminals/close", OPEN_TERMINAL),
     (
         "_ai.localix/models/favorites",
