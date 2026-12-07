@@ -6,8 +6,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { Driver, plain } from './support/driver.ts'
-import { initResult } from './support/fixtures.ts'
+import { harnessId, sessionId } from '@localix-code/contracts'
+
+import { Driver, must, plain, SID } from './support/driver.ts'
+import { initResult, NEW_RESULT } from './support/fixtures.ts'
 
 const group = (id: string, values: readonly string[]) => ({
   groupId: id,
@@ -126,7 +128,7 @@ describe('the new chat’s options', () => {
     const driver = drafted()
     driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
     driver.intent({ type: 'draft.option', option: 'mode', value: 'code' })
-    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })
+    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
     expect(driver.last('session/new')?.params).toEqual({
       cwd: '/w',
       mcpServers: [],
@@ -254,5 +256,39 @@ describe('the chosen agent', () => {
     expect(claude()).toBe(1)
     driver.line({ jsonrpc: '2.0', id: asks()[0]?.id, result: { state: 'unauthenticated' } })
     expect(driver.view.agents.signedIn['claude-acp' as never]).toBe('unauthenticated')
+  })
+})
+
+describe('a new chat from another agent’s model, picked in a chat that keeps its own', () => {
+  test('a model picked for a new chat starts it with that model alone, in its harness and folder', () => {
+    const driver = drafted()
+    driver.answer('session/options', optionsFor('claude-acp', 'claude-acp/fast', [MODE, FAST]))
+    driver.intent({
+      type: 'session.new',
+      harness: must(harnessId('codex-acp')),
+      cwd: '/w/app',
+      prompt: null,
+      model: { from: must(sessionId('s-old')), option: 'model', value: 'codex-acp/high' },
+    })
+    expect(driver.last('session/new')?.params).toEqual({
+      cwd: '/w/app',
+      mcpServers: [],
+      configOptions: [{ configId: 'model', type: 'id', value: 'codex-acp/high' }],
+      _meta: { 'ai.localix/harness': { id: 'codex-acp' } },
+    })
+  })
+
+  test('a model picked in a started chat starts the new chat in that chat’s folder', () => {
+    const driver = drafted()
+    driver.intent({ type: 'session.new', harness: null, cwd: '/w/app', prompt: null, model: null })
+    driver.answer('session/new', NEW_RESULT)
+    driver.intent({
+      type: 'session.new',
+      harness: must(harnessId('codex-acp')),
+      cwd: null,
+      prompt: null,
+      model: { from: SID, option: 'model', value: 'codex-acp/high' },
+    })
+    expect(driver.last('session/new')?.params).toMatchObject({ cwd: '/w/app' })
   })
 })

@@ -4,7 +4,7 @@
 //! accent. Light and dark, key and inactive (the accent turns grey), solid without glass, Increase
 //! Contrast's lines; what moves is motion's (palette.tsx), stilled under Reduce Motion.
 export const searchStyle = `
-#sx{display:flex;justify-content:center;min-width:0}
+#sx{position:relative;display:flex;justify-content:center;min-width:0}
 /* At rest the field is the bar itself: no line, no fill, its glass, words and keys in the quiet
    ink, as a secondary action is; pointed at, the grey fill a hover takes. Open, it is the top of
    one frame with its list, on the window's ground, framed as the chat's composer is. */
@@ -14,8 +14,10 @@ export const searchStyle = `
     width .18s var(--ease),border-radius .18s var(--ease)}
 .sx-field:hover{background:var(--ov-2);color:var(--ink-2);transition:none}
 .sx-field:active:not(.open){background:var(--ov-3)}
-/* Open, it is the top of one frame with the list: as wide, its lower corners square. */
-.sx-field.open{width:min(480px,calc(100vw - 16px));height:26px;background:var(--surface-base);border-color:var(--surface-focus);border-radius:var(--r-4) var(--r-4) 0 0;color:var(--ink-2)}
+/* Open, it is the top of one frame with the list: as wide, its lower corners square. It lies over
+   the bar, centred where it rests, so nothing beside it moves; what it covers steps aside (the
+   strip's bar, strip.template.html). */
+.sx-field.open{position:absolute;top:50%;left:50%;z-index:10;translate:-50% -50%;width:min(480px,calc(100vw - 16px));height:26px;background:var(--surface-base);border-color:var(--surface-focus);border-radius:var(--r-4) var(--r-4) 0 0;color:var(--ink-2)}
 .sx-words{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:default;outline:none}
 .sx-field:has(.sx-words:focus-visible){outline:2px solid var(--focus);outline-offset:-1px}
 .sx-input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;color:var(--ink);caret-color:var(--ink);outline:none;font:inherit}

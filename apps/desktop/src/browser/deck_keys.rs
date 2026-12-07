@@ -39,6 +39,10 @@ impl Deck {
     /// the layout hears it): none for a pane alone in its tab, which has nothing to zoom.
     pub(in super::super) fn zoomed(&self) -> Option<bool> {
         self.tab_tree()?;
+        // Merged, a pane alone is the window's narrowness, not a zoom: zoomed only as kept.
+        if self.merged() {
+            return Some(self.tree_whole().is_none());
+        }
         Some(self.sight().len() < 2)
     }
 
@@ -47,11 +51,13 @@ impl Deck {
     /// zoom goes to the next.
     pub(in super::super) fn pane_after(&self, forward: bool) -> Option<Key> {
         let shown = self.shown_key()?;
-        let sight = match self.zoomed() {
-            Some(true) => (self.tab_tree()?.visible().iter())
+        // Zoomed, or its documents and chat one pane: among all the panes of its tab.
+        let all = self.zoomed() == Some(true) || self.merged();
+        let sight = match all {
+            true => (self.tab_tree()?.visible().iter())
                 .filter_map(|key| Key::parse(key))
                 .collect(),
-            _ => self.sight(),
+            false => self.sight(),
         };
         super::super::split::round(&sight, &shown, forward)
     }

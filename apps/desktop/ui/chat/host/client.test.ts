@@ -52,7 +52,7 @@ describe('the client over the window’s pipe', () => {
     expect(sent[0]?.params?.['info']).toEqual({ name: 'localix-code', title: 'Localix Code', version: '0.5.0' })
     expect(sent[0]?.params?.['capabilities']).toEqual({
       elicitation: { form: {}, url: {} },
-      _meta: { 'ai.localix/protocol': 4 },
+      _meta: { 'ai.localix/protocol': 5 },
     })
     answer('initialize', hello([agent('claude-acp')]))
     await settle()

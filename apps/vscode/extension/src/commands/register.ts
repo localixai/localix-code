@@ -18,6 +18,7 @@ import { actionArgs, scmRoot, terminalName } from './command-args.ts'
 import { editorRequestCommands } from './editor-requests.ts'
 import { changeRefs, fixProblemsParts, reviewChangesParts } from './request-parts.ts'
 import { selectionLines } from './selection.ts'
+import { DAEMON_SETTINGS, settingsQuery } from './settings-places.ts'
 import { webviewMenuCommands } from './webview-menus.ts'
 
 /** Where Buy Us a Coffee leads: the lab's tip page. */
@@ -121,7 +122,12 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.restartDaemon', () => chat.restart()),
     run('localix.installDaemon', () => deps.install()),
     run('localix.showLogs', () => chat.showLogs()),
-    run('localix.openDaemonSettings', () => chat.openSettings()),
+    run('localix.openDaemonSettings', () =>
+      vscode.commands.executeCommand(
+        'workbench.action.openSettings',
+        settingsQuery(DAEMON_SETTINGS),
+      ),
+    ),
     run('localix.support', () => vscode.env.openExternal(vscode.Uri.parse(SUPPORT_URL))),
   ]
 }

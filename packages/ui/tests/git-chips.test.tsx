@@ -65,7 +65,9 @@ async function draw(
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={recording(posted)}>
-        <AbilitiesProvider value={{ intents: can, context: [], bindings: {}, dropHint: null }}>
+        <AbilitiesProvider
+          value={{ intents: can, context: [], bindings: {}, dropHint: null, daemon: [] }}
+        >
           <GitChips workspace={workspace} />
         </AbilitiesProvider>
       </HostProvider>,

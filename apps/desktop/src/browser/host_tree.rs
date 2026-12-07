@@ -1,5 +1,5 @@
 //! What the person does in the side's tree of files: the files shown or put away, a folder
-//! opened or shut, a file opened, an entry made, named, moved, thrown away or dragged out over
+//! opened or shut, a file opened, a folder opened as a project, an entry made, named, moved, thrown away or dragged out over
 //! a pane, and an entry's menu (the system's, menu.rs). A path the page says is acted on only
 //! when the tree lists it.
 
@@ -21,6 +21,7 @@ enum Item {
     OpenPage,
     OpenText,
     OpenOutside,
+    OpenProject,
     NewTerminal,
     Reveal,
     Rename,
@@ -39,6 +40,7 @@ impl Item {
             Self::OpenPage => "Open as Page",
             Self::OpenText => "Open as Text",
             Self::OpenOutside => "Open in Default App",
+            Self::OpenProject => "Open as Project",
             Self::NewTerminal => "New Terminal Here",
             Self::Reveal => platform::REVEAL,
             Self::Rename => "Rename…",
@@ -61,11 +63,17 @@ fn groups(path: &Path, rel: &str, dir: bool) -> Vec<Vec<Item>> {
         (true, true) => Some(Item::OpenText),
         (false, _) => None,
     };
+    // A folder under the project opens as a project of its own, as Open Folder… would; the
+    // tree's own folder is the project already.
     let mut groups = match dir {
-        true => vec![
-            vec![Item::NewFile, Item::NewFolder],
-            vec![Item::NewTerminal],
-        ],
+        true => {
+            let project = (!rel.is_empty()).then_some(Item::OpenProject);
+            let ways = [project, Some(Item::NewTerminal)];
+            vec![
+                vec![Item::NewFile, Item::NewFolder],
+                ways.into_iter().flatten().collect(),
+            ]
+        }
         false => {
             let ways = [Some(Item::OpenTab), second, Some(Item::OpenOutside)];
             vec![ways.into_iter().flatten().collect()]
@@ -243,6 +251,8 @@ impl On<'_> {
                     platform::open_outside(address.as_str());
                 }
             }
+            // The app makes it a project (or finds the one it is) and the window goes to it.
+            Item::OpenProject => self.shared.heard("", Heard::Folder(&at)),
             Item::NewTerminal => {
                 (self.shared).heard(project, Heard::Asked(Asked::Terminal(Some(at))));
             }

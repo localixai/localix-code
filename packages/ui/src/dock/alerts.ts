@@ -57,7 +57,7 @@ export interface AlertInputs {
 function useSignInAlert(inputs: AlertInputs): Alert | null {
   const { harness, harnesses, signedIn } = inputs
   const signable = harnesses.some((each) => each.id === harness?.id && each.signIn.length > 0)
-  const signIn = useSignIn(harness?.id ?? null, signable)
+  const signIn = useSignIn(signable)
   const state = harness ? signedIn[harness.id] : undefined
   if (!harness || state === undefined || !OFFERS[state]) return null
   return {

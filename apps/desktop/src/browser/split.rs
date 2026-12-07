@@ -13,7 +13,15 @@ pub(super) const GAP: f64 = 1.0;
 /// The least a pane keeps, in points, however a divider is dragged or the window sized.
 pub(super) const LEAST_POINTS: f64 = 190.0;
 /// At this width a chat keeps its model, reasoning, permissions and Send in view.
-const CHAT_LEAST: f64 = 320.0;
+pub(super) const CHAT_LEAST: f64 = 320.0;
+/// The least the documents beside a chat keep, in points: a row of Settings on one line (a
+/// label of at least 160, its reset button 24 and pop-up 196, the two gaps of 12, the row's
+/// margins 28 and the page's 56; `ui/shells/settings.template.html` stacks a row narrower).
+/// Narrower, the documents and the chat become one pane with one row of tabs (`merged`).
+pub(super) const DOCS_BESIDE_CHAT: f64 = 488.0;
+/// How much wider than the width that merged them a window must grow before the documents and
+/// the chat stand side by side again: a live resize across the line does not flicker.
+pub(super) const UNMERGE: f64 = 24.0;
 /// How wide a divider is to take hold of, in points: the drawn point and four either side.
 pub(super) const LINE: f64 = 9.0;
 /// How the window lays a tab's tree out.
@@ -36,6 +44,26 @@ fn named_least(name: &str, across: bool) -> f64 {
 
 pub(super) fn width(tree: &Drawn) -> f64 {
     geometry::need(tree, true, GAP, &|key, across| named_least(key, across))
+}
+
+/// The width tree `tree` needs to show its documents beside its chat: its panes' leasts, with
+/// the documents together at least `DOCS_BESIDE_CHAT`. None when it holds no chat, or nothing
+/// but chats: there is nothing to merge.
+pub(super) fn beside_chat(tree: &Drawn) -> Option<f64> {
+    let is_chat = |key: &String| Key::parse(key).is_some_and(super::session::chat);
+    let sight = tree.visible();
+    if !sight.iter().any(is_chat) || sight.iter().all(is_chat) {
+        return None;
+    }
+    let docs = tree.named(&|key: &String| (!is_chat(key)).then(|| key.clone()))?;
+    Some(width(tree) + (DOCS_BESIDE_CHAT - width(&docs)).max(0.0))
+}
+
+/// Whether the documents and the chat are one pane, `room` points wide (the window but its
+/// rail) for a tree that needs `need` to show them side by side (`beside_chat`), having been
+/// merged (`was`) or not: they merge under `need` and part again only `UNMERGE` past it.
+pub(super) fn merged(was: bool, room: f64, need: Option<f64>) -> bool {
+    need.is_some_and(|need| room < need + if was { UNMERGE } else { 0.0 })
 }
 
 pub(super) fn lay(tree: &crate::layout::Tree<Key>, area: Rect) -> Laid<Key> {
@@ -245,6 +273,10 @@ pub(super) fn bounds(
         (even, even)
     }
 }
+
+#[cfg(test)]
+#[path = "split_merge_tests.rs"]
+mod merge_tests;
 
 #[cfg(test)]
 #[path = "split_tests.rs"]

@@ -1,7 +1,8 @@
 /**
  * The keys a person may give the agents of a server on this phone instead of signing in (an API
  * key, a long-lived token), each kept by the app outside the server's files. Signing in itself is
- * the one sheet of every agent, `agent-signin.tsx`.
+ * the ui's one sign-in (the model picker, the agents panel), whose programs this phone runs
+ * (`sign-in-run.ts`).
  */
 import { useEffect, useState } from 'react'
 

@@ -15,8 +15,21 @@ interface GitStateLook {
   readonly staged: boolean
 }
 
+/** The git states this client draws; localixd may send a newer one (protocol 5, open enums). */
+type KnownGitState =
+  | 'unmodified'
+  | 'modified'
+  | 'added'
+  | 'deleted'
+  | 'renamed'
+  | 'copied'
+  | 'type-changed'
+  | 'untracked'
+  | 'ignored'
+  | 'conflicted'
+
 /** How each of git's file states reads in the panels (K1): its letter and its colour. */
-export const GIT_STATE_LOOKS: { readonly [S in GitState]: GitStateLook } = {
+const GIT_STATE_LOOKS: { readonly [S in KnownGitState]: GitStateLook } = {
   unmodified: { letter: '', tone: '', changed: false, staged: false },
   modified: { letter: 'M', tone: 'text-warning', changed: true, staged: true },
   added: { letter: 'A', tone: 'text-success', changed: true, staged: true },
@@ -28,6 +41,21 @@ export const GIT_STATE_LOOKS: { readonly [S in GitState]: GitStateLook } = {
   ignored: { letter: 'I', tone: 'text-text-faint', changed: false, staged: false },
   conflicted: { letter: '!', tone: 'text-destructive', changed: true, staged: true },
 }
+
+/** A state this client does not know is still a change: shown, with no letter of its own. */
+const UNKNOWN_LOOK: GitStateLook = {
+  letter: '?',
+  tone: 'text-text-faint',
+  changed: true,
+  staged: false,
+}
+
+export const isKnownGitState = (state: GitState): state is KnownGitState =>
+  Object.hasOwn(GIT_STATE_LOOKS, state)
+
+/** How a file's git state reads; one this client does not know reads as an unnamed change. */
+export const gitStateLook = (state: GitState): GitStateLook =>
+  isKnownGitState(state) ? GIT_STATE_LOOKS[state] : UNKNOWN_LOOK
 
 /** The two sides of a change: the index (staged) and the work tree. */
 const GIT_SIDES = ['staged', 'changes'] as const
@@ -43,12 +71,12 @@ const SIDE_OF: {
 } = {
   staged: {
     state: (file) => file.index,
-    lists: (file) => GIT_STATE_LOOKS[file.index].staged,
+    lists: (file) => gitStateLook(file.index).staged,
     staged: true,
   },
   changes: {
     state: (file) => file.worktree,
-    lists: (file) => GIT_STATE_LOOKS[file.worktree].changed,
+    lists: (file) => gitStateLook(file.worktree).changed,
     staged: false,
   },
 }
@@ -71,7 +99,8 @@ export function changeMarks(files: readonly GitFile[]): ChangeMarks {
   const folders = new Set<string>()
   for (const file of files) {
     const state = markOf(file)
-    if (!GIT_STATE_LOOKS[state].changed && !GIT_STATE_LOOKS[state].staged) continue
+    const look = gitStateLook(state)
+    if (!look.changed && !look.staged) continue
     marks.set(file.path, state)
     const parts = file.path.split('/')
     for (let depth = 1; depth < parts.length; depth += 1) {

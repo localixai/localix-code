@@ -20,7 +20,7 @@ import {
   rowIndent,
   TREE_ROW,
 } from '../../../entities/workspace-files/ui/tree-parts.tsx'
-import { GIT_STATE_LOOKS } from '../../../entities/workspace-git/lib/git-states.ts'
+import { gitStateLook, isKnownGitState } from '../../../entities/workspace-git/lib/git-states.ts'
 import { cn } from '../../../shared/lib/utils.ts'
 import { TYPE } from '../../../shared/lib/kit.ts'
 import { MatchedText } from '../../../shared/ui/matched-text.tsx'
@@ -46,14 +46,15 @@ const MARK_SLOT = 'ml-auto flex w-4 shrink-0 items-center justify-center'
 function ChangeMark({ state, dot }: { state: GitState | undefined; dot: boolean }) {
   const { t } = useTranslation()
   if (state) {
-    const look = GIT_STATE_LOOKS[state]
+    const look = gitStateLook(state)
+    const name = isKnownGitState(state) ? t(`git.states.${state}`) : state
     return (
       <span
         className={cn(MARK_SLOT, 'font-mono text-3xs font-semibold', TYPE.number, look.tone)}
-        title={t(`git.states.${state}`)}
+        title={name}
       >
         {look.letter}
-        <span className="sr-only">{t(`git.states.${state}`)}</span>
+        <span className="sr-only">{name}</span>
       </span>
     )
   }

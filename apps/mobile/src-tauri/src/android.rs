@@ -5,9 +5,10 @@
 //! under proot, Node.js, localixd and the agents they chose, this app's device token, then
 //! `localixd serve` on a free loopback port that lets the page in, kept alive by a foreground
 //! service. The page asks with these commands and hears each change as an event:
-//! `local://server` (a server's phase, its install's steps, its versions and what is newer),
-//! `local://open` (an address a server's program asked the phone's browser to open) and
-//! `local://signin` (an agent's sign-in). The updates' commands are in `crate::update::commands`.
+//! `local://server` (a server's phase, its install's steps, its versions and what is newer) and
+//! `local://open` (an address a server's program asked the phone's browser to open). An agent's
+//! sign-in program runs in its server by localixd, as on any machine. The updates' commands are in
+//! `crate::update::commands`.
 //!
 //! Every command is `async`, so none runs on the main thread, where the Kotlin side answers.
 
@@ -21,7 +22,6 @@ use crate::local::guest::KEYS;
 use crate::local::lifecycle;
 use crate::local::manager::{Manager, ServerView};
 use crate::local::plan::{Agent, agent_key, base_download};
-use crate::local::signin::{self, SignIn, SignIns};
 
 type Answer<T> = Result<T, String>;
 
@@ -140,8 +140,6 @@ async fn local_kept_size(app: AppHandle<Wry>) -> Answer<u64> {
 
 #[tauri::command]
 async fn local_remove(app: AppHandle<Wry>, id: String) -> Answer<u64> {
-    let quiet = app.clone();
-    signin::stop(&quiet, &id);
     blocking(app, move |m| lifecycle::remove(&m, &id)).await
 }
 
@@ -184,33 +182,11 @@ async fn local_set_key(
     blocking(app, move |m| lifecycle::set_key(&m, &id, &name, &value)).await
 }
 
-#[tauri::command]
-async fn local_signin(app: AppHandle<Wry>, id: String, way: signin::Way) -> Answer<SignIn> {
-    blocking(app, move |m| signin::start(&m, &id, &way)).await
-}
-
-#[tauri::command]
-async fn local_signin_answer(app: AppHandle<Wry>, id: String, text: String) -> Answer<()> {
-    signin::answer(&app, &id, &text).map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-async fn local_signin_current(app: AppHandle<Wry>, id: String) -> Answer<Option<SignIn>> {
-    Ok(signin::current(&app, &id))
-}
-
-#[tauri::command]
-async fn local_signin_stop(app: AppHandle<Wry>, id: String) -> Answer<()> {
-    signin::stop(&app, &id);
-    Ok(())
-}
-
 /// Adds the Kotlin side and the servers' commands to the app.
 pub fn attach(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
     builder
         .plugin(bridge::plugin())
         .plugin(crate::update::commands::plugin())
-        .manage(Arc::new(SignIns::default()))
         .invoke_handler(tauri::generate_handler![
             local_catalog,
             local_servers,
@@ -226,10 +202,6 @@ pub fn attach(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
             local_endpoint,
             local_keys,
             local_set_key,
-            local_signin,
-            local_signin_answer,
-            local_signin_current,
-            local_signin_stop,
             crate::update::commands::update_state,
             crate::update::commands::update_check,
             crate::update::commands::update_app,

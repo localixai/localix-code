@@ -42,7 +42,13 @@ pub(super) fn on_window(
             #[cfg(not(target_os = "macos"))]
             open.frame.follow_full_screen();
             open.tell_frame();
-            open.layout();
+            // Across the width that merges a session's documents and chat into one pane, or
+            // parts them, the rows and the side are told too; else only laid out again.
+            if open.fit() {
+                open.refresh(shared);
+            } else {
+                open.layout();
+            }
             if main {
                 presenter.deck_moved(open, event, shared);
             }

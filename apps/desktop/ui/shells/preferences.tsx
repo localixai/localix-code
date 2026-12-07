@@ -84,7 +84,7 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
   const state = { frame, change }
   return <>
     <h2>Appearance</h2>
-    <div className="card">
+    <div className="card" data-target="appearance">
       <Choice {...state} id="theme" title="Theme" note="Light, dark, or as the system is." choices={themes} />
       <Choice {...state} id="transparency" title="Window transparency" choices={levels}
         hidden={!frame?.glass} disabled={reduced} note={reduced ?
@@ -96,7 +96,7 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
         <span className="p">ok</span>{'  0O 1lI {}[]=> ->'}</div>
     </div>
     <h2>Terminal</h2>
-    <div className="card">
+    <div className="card" data-target="terminal">
       <Choice {...state} id="option_meta" title="Option key as Meta" choices={options}
         note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters." />
       <Choice {...state} id="ligatures" title="Ligatures" choices={ligatures} note="Letters the code font joins, such as -> and !=, drawn joined." />
@@ -108,13 +108,13 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
         note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long." />
     </div>
     <h2>Agents</h2>
-    <div className="card">
+    <div className="card" data-target="agents">
       <Choice {...state} id="agent_access" title="Agent access" choices={access}
         note="The agent in a chat works the window: opens pages, terminals and files beside the chat, and works the board. Off, no agent reaches the window." />
     </div>
     <Localixd daemon={daemon} post={post} />
     <h2>Updates</h2>
-    <div className="card">
+    <div className="card" data-target="updates">
       <Update row={update} post={post} />
       <Choice {...state} id="updates" title="New versions" choices={updates}
         note="An update is installed when you restart into it, never on its own." />

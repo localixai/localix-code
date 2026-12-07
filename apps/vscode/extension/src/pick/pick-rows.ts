@@ -1,6 +1,7 @@
 /**
  * The rows of the native pickers, pure, from the host's copy of the view state: one option's
- * values (a select's grouped under its groups' names, the current one marked; a boolean's On and
+ * values (a select's grouped under its groups' names, and a harness's own providers under theirs,
+ * the current one marked; a boolean's On and
  * Off), the session's other options with their current values, the harnesses (ready first; the
  * others with their state, not pickable) and the workspace folders.
  */
@@ -38,26 +39,43 @@ function byKind<R>(table: ByKind<R>, option: OptionView): R {
   return handle(option)
 }
 
+type Value = Select['choices']['groups'][number]['values'][number]
+
+/**
+ * A group's rows: a harness that groups its own models by provider gets a header per provider
+ * (`Localix CLI · OpenAI`) and each row its model's own name.
+ */
+function groupRows(option: Select, group: Select['choices']['groups'][number], named: boolean) {
+  const rows: PickRow[] = []
+  let provider: string | null = null
+  if (named && group.name !== null && (group.values[0]?.provider ?? null) === null)
+    rows.push(header(group.name))
+  group.values.forEach((entry: Value, index) => {
+    const said = entry.provider
+    if (said !== null && said.name !== provider) {
+      provider = said.name
+      rows.push(header(group.name === null ? said.name : `${group.name} · ${said.name}`))
+    }
+    const current = entry.value === option.value
+    const parts = [current ? 'current' : null, entry.description].filter(
+      (part): part is string => part !== null && part.length > 0,
+    )
+    rows.push({
+      label: said?.model ?? entry.name,
+      description: parts.join(' · '),
+      separator: false,
+      value: entry.value,
+      current,
+      // A group is a harness's models: its first row carries the harness's icon.
+      ...(index === 0 && group.id !== null ? { harness: group.id } : {}),
+    })
+  })
+  return rows
+}
+
 function selectRows(option: Select): PickRow[] {
   const named = option.choices.groups.filter((group) => group.name !== null).length > 1
-  return option.choices.groups.flatMap((group) => [
-    ...(named && group.name !== null ? [header(group.name)] : []),
-    ...group.values.map((entry, index): PickRow => {
-      const current = entry.value === option.value
-      const parts = [current ? 'current' : null, entry.description].filter(
-        (part): part is string => part !== null && part.length > 0,
-      )
-      return {
-        label: entry.name,
-        description: parts.join(' · '),
-        separator: false,
-        value: entry.value,
-        current,
-        // A group is a harness's models: its first row carries the harness's icon.
-        ...(index === 0 && group.id !== null ? { harness: group.id } : {}),
-      }
-    }),
-  ])
+  return option.choices.groups.flatMap((group) => groupRows(option, group, named))
 }
 
 function toggleRows(option: Toggle): PickRow[] {

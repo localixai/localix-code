@@ -1,7 +1,8 @@
 /**
  * Opening what the chat points at in the editor: a file at its lines, selected and centred, in
  * the editor in focus or beside it; a folder (or a file the text editor cannot show, an image)
- * revealed in the explorer or opened by the editor's own viewer.
+ * revealed in the explorer or opened by the editor's own viewer. The lines gone to are lit a
+ * moment, as the app lights a place it takes the person to.
  */
 import { stat } from 'node:fs/promises'
 
@@ -13,6 +14,23 @@ function rangeOf(document: vscode.TextDocument, lines: Lines): vscode.Range {
   const last = Math.max(0, Math.min(lines.end, document.lineCount) - 1)
   const first = Math.max(0, Math.min(lines.start - 1, last))
   return new vscode.Range(first, 0, last, document.lineAt(last).text.length)
+}
+
+/** How long lines gone to stay lit: the app's `.revealed` runs as long. */
+const LIT_MS = 1600
+let litLines: vscode.TextEditorDecorationType | undefined
+let litTimer: ReturnType<typeof setTimeout> | undefined
+
+/** `range` of `editor` lit with the editor's own colour for a range it goes to, then let go. */
+function light(editor: vscode.TextEditor, range: vscode.Range): void {
+  litLines ??= vscode.window.createTextEditorDecorationType({
+    backgroundColor: new vscode.ThemeColor('editor.rangeHighlightBackground'),
+    isWholeLine: true,
+  })
+  const decoration = litLines
+  editor.setDecorations(decoration, [range])
+  clearTimeout(litTimer)
+  litTimer = setTimeout(() => editor.setDecorations(decoration, []), LIT_MS)
 }
 
 export async function revealInExplorer(path: string): Promise<void> {
@@ -46,5 +64,7 @@ export async function openFile(path: string, lines: Lines | null, side: boolean)
     preview: true,
     ...(range === null ? {} : { selection: range }),
   })
-  if (range !== null) editor.revealRange(range, vscode.TextEditorRevealType.InCenter)
+  if (range === null) return
+  editor.revealRange(range, vscode.TextEditorRevealType.InCenter)
+  light(editor, range)
 }

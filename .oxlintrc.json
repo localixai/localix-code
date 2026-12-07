@@ -40,7 +40,7 @@
   "overrides": [
     {
       // The repository's checks report on the console; the product never does.
-      "files": ["scripts/**"],
+      "files": ["scripts/**", "apps/*/scripts/**"],
       "rules": { "no-console": "off" }
     },
     {

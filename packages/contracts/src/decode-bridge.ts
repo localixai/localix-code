@@ -33,6 +33,7 @@ import {
   tagged,
 } from './decode.ts'
 import type { ViewOp } from './ops.ts'
+import { terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
 import { asCommand } from './own-agent.ts'
@@ -94,6 +95,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     harness: orNull(branded(harnessId)),
     cwd: orNull(string),
     prompt: orNull(fields({ key: branded(promptKey), parts: array(part) })),
+    model: orNull(fields({ from: session, option: string, value: string })),
   }),
   'session.open': fields({ type: literal('session.open'), id: session }),
   'session.delete': fields({ type: literal('session.delete'), id: session }),
@@ -157,6 +159,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'history.older': fields({ type: literal('history.older'), session }),
   'usage.refresh': fields({ type: literal('usage.refresh') }),
   'agents.catalog': fields({ type: literal('agents.catalog') }),
+  'agents.status': fields({ type: literal('agents.status') }),
   'agent.add': fields({ type: literal('agent.add'), id: harness, force: boolean }),
   'agent.define': fields({
     type: literal('agent.define'),
@@ -169,14 +172,12 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   }),
   'agent.remove': fields({ type: literal('agent.remove'), id: harness }),
   'agent.signin': fields({ type: literal('agent.signin'), id: harness, method: string }),
-  'agent.signin.run': fields({
-    type: literal('agent.signin.run'),
+  'agent.signin.keys': fields({
+    type: literal('agent.signin.keys'),
     id: harness,
-    command: fields({
-      argv: array(string),
-      env: array(fields({ name: string, value: string })),
-    }),
+    keys: array(terminalKey),
   }),
+  'agent.signin.cancel': fields({ type: literal('agent.signin.cancel'), id: harness }),
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
   mentions: fields({
     type: literal('mentions'),

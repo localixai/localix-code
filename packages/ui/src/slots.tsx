@@ -4,7 +4,6 @@
  * filled draws nothing. What a host does and its commands' keys are data, `HostView`.
  */
 import type { ReactNode } from 'react'
-import type { HarnessId } from '@localix-code/contracts'
 import { createContext, useContext } from 'react'
 
 /** A panel over the screen (the chats, usage, agents), for a host that frames it itself. */
@@ -24,12 +23,6 @@ export interface Slots {
    * bottom); without it the ui draws them over the screen with a back button.
    */
   readonly panel?: (panel: HostPanel) => ReactNode
-  /**
-   * A sign-in the host runs itself for an agent that has no way of signing in through the chat
-   * (one that asks for its own command in a terminal): the phone's server signs Claude Code in
-   * through the phone's browser. Null for an agent the host cannot sign in.
-   */
-  readonly signIn?: (id: HarnessId) => (() => void) | null
   /**
    * The host's own way of adding agents, shown in the agents panel after those on the machine
    * (the phone puts the agents its own server installs there, each with its progress); none

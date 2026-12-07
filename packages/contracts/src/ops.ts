@@ -17,6 +17,7 @@ import type {
   ViewState,
   WorkspaceView,
 } from './state.ts'
+import type { SignInTerminal, TerminalFrame } from './terminal.ts'
 import type { Item } from './transcript.ts'
 
 export const OP_NAMES = [
@@ -36,6 +37,8 @@ export const OP_NAMES = [
   'settings',
   'draft',
   'agents',
+  'signin.terminal',
+  'terminal.frame',
   'host',
 ] as const
 export type OpName = (typeof OP_NAMES)[number]
@@ -74,5 +77,11 @@ export type ViewOp =
   | { readonly op: 'workspace'; readonly workspace: WorkspaceView }
   | { readonly op: 'host'; readonly host: HostView }
   | { readonly op: 'settings'; readonly settings: SettingsView }
+  /** The starred models, as localixd keeps them. */
+  | { readonly op: 'favourites'; readonly favourites: readonly string[] }
   | { readonly op: 'draft'; readonly draft: DraftView }
   | { readonly op: 'agents'; readonly agents: AgentsView }
+  /** The agent's sign-in program begun, answered, ended or put away (null). */
+  | { readonly op: 'signin.terminal'; readonly terminal: SignInTerminal | null }
+  /** A frame of a terminal's screen, folded into the one it is for (`applyFrame`). */
+  | { readonly op: 'terminal.frame'; readonly frame: TerminalFrame }

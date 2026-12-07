@@ -18,6 +18,7 @@ import { neighbour, ownItems, reportOf, subagentName, subagentPath } from '../..
 import { MOTION } from '../../motion/transitions.ts'
 import { Markdown } from '../items/markdown.tsx'
 import { RowView } from '../row-view.tsx'
+import { useEdges } from '../../lib/use-edges.ts'
 import { useSubagentItems, useSubagents } from './subagents-context.tsx'
 
 /** A key pressed while typing, or in the composer, belongs there. */
@@ -63,8 +64,22 @@ function Trail({
 }) {
   const subagents = useSubagents()
   const dot = CHAT_DOT[turn]
+  // A trail wider than the bar scrolls sideways, never cut; the subagent shown is kept in sight.
+  const row = useRef<HTMLElement>(null)
+  const edges = useEdges(row)
+  const shown = path.at(-1)?.id
+  useEffect(() => {
+    const node = row.current
+    if (node) node.scrollLeft = node.scrollWidth
+  }, [shown])
   return (
-    <nav className="lx-subagent-trail" aria-label="Where this subagent stands">
+    <nav
+      ref={row}
+      className="lx-subagent-trail lx-across"
+      aria-label="Where this subagent stands"
+      data-fade-start={edges.start || undefined}
+      data-fade-end={edges.end || undefined}
+    >
       <button type="button" className="lx-link-button lx-subagent-chat" onClick={subagents.close}>
         Chat
         {dot ? <span className="lx-strip-dot" data-phase={dot} aria-hidden="true" /> : null}

@@ -7,7 +7,7 @@
 import type { Action, ConnectionView, Intent, Problem } from '@localix-code/contracts'
 import { useState } from 'react'
 
-import { useCan } from '../abilities.tsx'
+import { useDaemonActions } from '../abilities.tsx'
 import { Button } from '../controls/button.tsx'
 import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -60,6 +60,9 @@ function CopyCommand({
   )
 }
 
+/** What is offered when the host does none of a problem's actions. */
+const FALLBACK: readonly Action[] = ['retry', 'settings']
+
 function Actions({
   actions,
   post,
@@ -67,14 +70,17 @@ function Actions({
   readonly actions: readonly Action[]
   readonly post: (intent: Intent) => void
 }) {
-  // A host that starts localixd itself, with no install or restart of its own, offers none.
-  const offered = useCan('daemon')
-  if (!offered) return null
+  // Only what the host does is offered: a host that starts localixd itself offers none. When it
+  // does none of the problem's own actions, its way on is to try again or change the connection.
+  const done = useDaemonActions()
+  const own = actions.filter((action) => done.includes(action))
+  const offered = own.length > 0 ? own : FALLBACK.filter((action) => done.includes(action))
+  if (offered.length === 0) return null
   // The first theme-looking action leads; the others stay quiet beside it.
   let led = false
   return (
     <div className="lx-connection-actions">
-      {actions.map((action) => {
+      {offered.map((action) => {
         const face = ACTION_FACES[action]
         const look = face.look === 'theme' && led ? 'quiet' : face.look
         if (face.look === 'theme') led = true

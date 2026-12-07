@@ -1,6 +1,6 @@
 /*
- * The composer's mode and model: their chips in the toolbar, the model's picker (its settings,
- * the rail of harnesses, the search and the list), the recent models and the modes. Every colour
+ * The composer's mode and model: their chips in the toolbar, the model's picker in the drawer
+ * (the search, the side of agents and providers, the list), the recent models and the modes. Every colour
  * is a token; a harness's mark stays monochrome in the theme's icon colour.
  */
 
@@ -44,26 +44,15 @@
   color: var(--lx-warning);
 }
 
-/* The model's picker: its place and size are set once on open (inline), so it never moves. */
-.lx-popover.lx-model-pop {
-  display: flex;
-  min-width: 0;
-  max-width: none;
-  padding: 0;
-  overflow: hidden;
-}
-
-.lx-popover.lx-model-pop[data-side='top'] {
-  bottom: calc(100% + 6px);
-}
-
 .lx-model-panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   height: 100%;
   font-size: var(--lx-text-md);
+  container: model-panel / inline-size;
 }
 
 .lx-model-settings {
@@ -149,14 +138,6 @@
   background: var(--lx-on-ink);
 }
 
-/* The lower area: the rail and the list, or a select's values, in the same box. */
-.lx-model-lower {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .lx-option-page {
   display: flex;
   flex: 1;
@@ -195,109 +176,6 @@
   scrollbar-gutter: stable;
 }
 
-/* The rail beside the search and the list. */
-.lx-model-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.lx-model-rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--lx-space-1);
-  width: 44px;
-  padding: 6px 0;
-  overflow-y: auto;
-  border-right: 1px solid var(--lx-line);
-}
-
-/* The tabs keep the rail's column; the button to manage agents sits under the last. */
-.lx-model-tabs {
-  display: contents;
-}
-
-.lx-model-manage {
-  margin-top: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-}
-
-.lx-model-tab {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: transparent;
-  color: var(--lx-fg);
-  opacity: 0.45;
-  transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    opacity var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-@media (hover: hover) {
-  .lx-model-tab:hover {
-    background: var(--lx-veil-2);
-    opacity: 1;
-  }
-}
-
-.lx-model-tab[aria-selected='true'] {
-  background: var(--lx-veil-4);
-  opacity: 1;
-}
-
-.lx-model-tab[aria-selected='true'] .lx-harness-mask {
-  background-color: var(--lx-fg);
-}
-
-.lx-model-tab[data-focused] {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
-.lx-model-tab[data-off] {
-  opacity: 0.3;
-}
-
-.lx-model-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.lx-model-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--lx-space-2);
-  height: 34px;
-  padding: 0 var(--lx-space-3);
-  border-bottom: 1px solid var(--lx-line);
-  color: var(--lx-fg-faint);
-}
-
-.lx-model-search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--lx-popover-fg);
-  font: inherit;
-}
-
-.lx-model-search input::placeholder {
-  color: var(--lx-field-placeholder);
-}
-
 .lx-model-list {
   flex: 1;
   min-height: 0;
@@ -305,15 +183,6 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-}
-
-.lx-model-group {
-  padding: var(--lx-space-2) var(--lx-space-2) 2px;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .lx-model-row {
@@ -511,4 +380,336 @@
 
 .lx-settings-panel > .lx-option-page {
   overflow-y: auto;
+}
+
+/*
+ * A pane beside the rail when an agent needs something before its models (`model-panes.tsx`):
+ * it fills the list's place, keeps the picker's size and scrolls inside.
+ */
+.lx-model-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  min-height: 0;
+  padding: var(--lx-space-3);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* The Add tab holds the agents panel's catalog, so its rows keep that panel's look. */
+.lx-model-pane.lx-agents {
+  gap: 0;
+}
+
+.lx-model-pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0;
+  color: var(--lx-fg);
+  font-weight: 600;
+}
+
+.lx-model-pane-say {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.lx-model-pane-actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--lx-space-2);
+}
+
+.lx-model-pane-manage {
+  align-self: flex-start;
+  margin-top: var(--lx-space-3);
+}
+
+/* What a sign-in asks sits under a row in the agents panel; in a pane it takes the full width. */
+.lx-model-pane .lx-agents-ask {
+  margin: 0;
+}
+
+/* The picker's head: the search across the drawer. */
+.lx-model-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-model-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: 36px;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-field-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-field-bg);
+  color: var(--lx-fg-faint);
+}
+
+/* Focused, the field is framed as the composer is; the caret says where typing goes. */
+.lx-model-search:focus-within {
+  border-color: var(--lx-composer-border-focus);
+}
+
+.lx-model-search input,
+.lx-model-search input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-field-fg);
+  font: inherit;
+}
+
+.lx-model-search input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+/* The side and the list beside it. */
+.lx-model-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lx-model-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  width: 216px;
+  padding: var(--lx-space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--lx-line);
+  overscroll-behavior: contain;
+}
+
+.lx-model-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lx-model-side-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: 30px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .lx-model-side-row:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-model-side-row[aria-selected='true'] {
+  background: var(--lx-veil-3);
+}
+
+.lx-model-side-row[data-focused] {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-model-side-row[data-off] {
+  opacity: 0.4;
+}
+
+.lx-model-side-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--lx-fg-soft);
+}
+
+.lx-model-side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-model-side-count,
+.lx-model-provider-count,
+.lx-model-group-count {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-model-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Over another agent's models in a chat that keeps its agent: one quiet line, as a pane says what
+   it is (`.lx-model-pane-say`), on the providers' padding: picking one starts a new chat. */
+.lx-model-fresh {
+  flex: none;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+/* The chosen agent's providers over its models: the composer's row of chips (composer-context.css),
+   its fades and hidden scrollbar, set off from the list by a line. */
+.lx-model-providers {
+  flex: none;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-model-provider {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  max-width: 200px;
+  height: 26px;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .lx-model-provider:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-model-provider[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--lx-veil-3);
+}
+
+.lx-model-provider-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A provider's name stays at the top of the list while its models scroll under it. */
+.lx-model-list {
+  padding: 0 var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-model-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-3) var(--lx-space-2) var(--lx-space-1);
+  background: var(--lx-popover-bg);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lx-model-group-count {
+  letter-spacing: 0;
+}
+
+.lx-model-drawer .lx-model-row {
+  height: 32px;
+}
+
+/* A narrow picker (the phone's sheet, a narrow editor): the agents become a strip of chips over
+   the providers and the list, scrolled sideways as the providers' row is, its edges fading. */
+@container model-panel (max-width: 600px) {
+  .lx-model-body {
+    flex-direction: column;
+  }
+
+  .lx-model-side {
+    gap: var(--lx-space-2);
+    width: auto;
+    padding: var(--lx-space-2) var(--lx-space-3);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--lx-line);
+  }
+
+  .lx-model-side-list {
+    --lx-fade: 20px;
+    flex-direction: row;
+    gap: var(--lx-space-1);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .lx-model-side-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lx-model-side-list[data-fade-start] {
+    mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
+  }
+
+  .lx-model-side-list[data-fade-end] {
+    mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
+  }
+
+  .lx-model-side-list[data-fade-start][data-fade-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--lx-fade),
+      black calc(100% - var(--lx-fade)),
+      transparent
+    );
+  }
+
+  .lx-model-side-row {
+    max-width: 180px;
+    padding: 0 var(--lx-space-3);
+    border: 1px solid var(--lx-line);
+    border-radius: var(--lx-radius-2);
+  }
+
+  .lx-model-side-row[aria-selected='true'] {
+    border-color: transparent;
+  }
 }

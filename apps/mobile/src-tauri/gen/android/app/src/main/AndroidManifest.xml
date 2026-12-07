@@ -18,7 +18,7 @@
 
     <application
         android:icon="@mipmap/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:theme="@style/Theme.localix_code_mobile"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity

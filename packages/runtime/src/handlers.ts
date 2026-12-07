@@ -21,6 +21,7 @@ export interface EffectPorts {
   /** The connection to the daemon: what is sent to it and how its questions are answered. */
   readonly link: {
     call(effect: Extract<Effect, { kind: 'call' }>): void
+    abandon(effect: Extract<Effect, { kind: 'abandon' }>): void
     tell(effect: Extract<Effect, { kind: 'tell' }>): void
     reply(effect: Extract<Effect, { kind: 'reply' }>): void
     refuse(effect: Extract<Effect, { kind: 'refuse' }>): void
@@ -61,6 +62,7 @@ export function effectHandlers(ports: EffectPorts): EffectHandlers {
     spawn: () => void ports.daemon.start().catch(failed('starting localixd')),
     kill: () => void ports.daemon.stop().catch(failed('stopping localixd')),
     call: (effect) => ports.link.call(effect),
+    abandon: (effect) => ports.link.abandon(effect),
     tell: (effect) => ports.link.tell(effect),
     reply: (effect) => ports.link.reply(effect),
     refuse: (effect) => ports.link.refuse(effect),

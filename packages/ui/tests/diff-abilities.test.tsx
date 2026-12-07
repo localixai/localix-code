@@ -66,7 +66,9 @@ async function buttons(can: readonly HostAbility[], posted: Intent[]): Promise<s
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={idleHost()}>
-        <AbilitiesProvider value={{ intents: can, context: [], bindings: {}, dropHint: null }}>
+        <AbilitiesProvider
+          value={{ intents: can, context: [], bindings: {}, dropHint: null, daemon: [] }}
+        >
           <SessionScopeProvider value={scope}>
             <TurnSummary changes={changes} />
           </SessionScopeProvider>

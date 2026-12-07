@@ -33,9 +33,18 @@ export type Tag =
   | { readonly kind: 'list'; readonly page: number }
   | { readonly kind: 'since' }
   | { readonly kind: 'usage' }
+  /** The starred models asked or changed (`favourites.ts`). */
+  | { readonly kind: 'favourites' }
+  | { readonly kind: 'star' }
   | { readonly kind: 'catalog' }
   | { readonly kind: 'agent'; readonly id: HarnessId; readonly action: AgentAction }
   | { readonly kind: 'signedIn'; readonly id: HarnessId }
+  /** A call on the terminal an agent's sign-in program runs on. */
+  | {
+      readonly kind: 'terminal'
+      readonly id: HarnessId
+      readonly action: 'open' | 'input' | 'close'
+    }
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'

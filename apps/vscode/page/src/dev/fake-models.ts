@@ -43,10 +43,9 @@ export function modelHandlers(context: FakeContext): Handlers {
       ])
     },
     'model.favorite': (intent) => {
-      const settings = context.read().settings
-      const rest = settings.favoriteModels.filter((value) => value !== intent.value)
-      const favoriteModels = intent.on ? [...rest, intent.value] : rest
-      context.ops([{ op: 'settings', settings: { ...settings, favoriteModels } }])
+      const rest = context.read().favourites.filter((value) => value !== intent.value)
+      const favourites = intent.on ? [...rest, intent.value] : rest
+      context.ops([{ op: 'favourites', favourites }])
     },
   }
 }

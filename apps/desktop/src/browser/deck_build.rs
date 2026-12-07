@@ -158,6 +158,7 @@ impl Deck {
             side_width,
             side_now: if side_open { side_width } else { strip::RAIL },
             minimum: std::sync::Mutex::new(placement::LEAST),
+            merged: std::sync::atomic::AtomicBool::new(false),
             pane,
             said: std::sync::Mutex::default(),
             held: super::said::Held::default(),

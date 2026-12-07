@@ -17,6 +17,7 @@ import type {
 import { STREAMING_KINDS } from '@localix-code/contracts'
 
 import { EMPTY_STATE } from './empty.ts'
+import { applyFrame } from './terminal.ts'
 
 type Handlers = {
   readonly [K in ViewOp['op']]: (state: ViewState, op: Extract<ViewOp, { op: K }>) => ViewState
@@ -118,9 +119,21 @@ const HANDLERS: Handlers = {
     }),
   limits: (state, op) => ({ ...state, limits: op.limits }),
   agents: (state, op) => ({ ...state, agents: op.agents }),
+  'signin.terminal': (state, op) => ({
+    ...state,
+    agents: { ...state.agents, terminal: op.terminal },
+  }),
+  'terminal.frame': (state, op) => {
+    const shown = state.agents.terminal
+    const on = shown && 'terminal' in shown.state ? shown.state.terminal : null
+    if (!shown || on !== op.frame.terminal) return state
+    const screen = applyFrame(shown.screen, op.frame)
+    return { ...state, agents: { ...state.agents, terminal: { ...shown, screen } } }
+  },
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
+  favourites: (state, op) => ({ ...state, favourites: op.favourites }),
 }
 
 /** The state after `op`. */

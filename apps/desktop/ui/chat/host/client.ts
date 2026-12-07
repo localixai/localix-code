@@ -174,7 +174,7 @@ export function createClient(deps: ClientDeps) {
     const parts = [{ kind: 'text' as const, text: start }]
     start = null
     const key = promptKey(`start-${clock()}`)
-    if (key) routeIntent(intents, TAB, { type: 'session.new', harness: null, cwd: null, prompt: { key, parts } })
+    if (key) routeIntent(intents, TAB, { type: 'session.new', harness: null, cwd: null, prompt: { key, parts }, model: null })
   }
   loop.start(init(null, clock()))
   feedLoop = loop.feed

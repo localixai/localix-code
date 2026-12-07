@@ -1,6 +1,7 @@
 //! What a shortcut does that no button of the strip does (`key …` of shortcuts.rs), read from
 //! its words.
 
+use crate::browser::settings::SettingsPlace;
 use crate::layout::geometry::Side;
 
 /// What a shortcut does that has no button of its own.
@@ -58,7 +59,8 @@ pub(in crate::browser) enum Keyed {
     Address,
     /// The page size menu, under its button.
     Size,
-    Settings,
+    /// Settings shown, at a place of it when one is named (`key settings localixd`).
+    Settings(Option<SettingsPlace>),
 }
 
 impl Keyed {
@@ -85,7 +87,7 @@ impl Keyed {
             "find previous" => Self::FindText(Finding::Previous),
             "address" => Self::Address,
             "size" => Self::Size,
-            "settings" => Self::Settings,
+            "settings" => Self::Settings(None),
             "projects" => Self::Projects,
             "open folder" => Self::OpenFolder,
             "close project" => Self::CloseProject,
@@ -94,6 +96,10 @@ impl Keyed {
             "pane out" => Self::PaneOut,
             "pane next" => Self::Pane(true),
             "pane previous" => Self::Pane(false),
+            words if words.starts_with("settings ") => {
+                let place = words.strip_prefix("settings ")?;
+                Self::Settings(Some(SettingsPlace::parse(place)?))
+            }
             words => match (Self::sided(words), words.strip_prefix("new ")) {
                 (Some(sided), _) => sided,
                 (None, Some(kind)) => Self::NewKind(crate::kind::named(kind)?.about().id),

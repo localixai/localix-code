@@ -15,7 +15,6 @@ import type {
 } from '@localix-ai/localixd-sdk'
 import { isKnownCreateElicitationRequest } from '@localix-ai/localixd-sdk'
 import type {
-  AgentAction,
   Answer,
   Ask,
   AskId,
@@ -29,6 +28,7 @@ import type {
 import { askId, CHOICES } from '@localix-code/contracts'
 
 import { fieldsOf } from './ask-form.ts'
+import { signingIn } from './agent-busy.ts'
 import { chatOf } from './child-sessions.ts'
 import type { AskRef } from './state.ts'
 import { without } from './state.ts'
@@ -65,6 +65,21 @@ function setAsks(tx: Tx, session: SessionId, asks: readonly Ask[]): void {
 /** The agent's sign-in question, shown with it, or none. */
 function setAsking(tx: Tx, asking: { readonly id: HarnessId; readonly ask: Ask } | null): void {
   emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking } })
+}
+
+/** `id`'s sign-in waits on no page any more. */
+function stopWaiting(tx: Tx, id: HarnessId): void {
+  if (tx.state.view.agents.waiting?.id !== id) return
+  emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, waiting: null } })
+}
+
+/** Which answers to a sign-in's page mean the person went to it. */
+const OPENS: { readonly [K in Answer['kind']]: boolean } = {
+  option: false,
+  form: false,
+  accept: true,
+  decline: false,
+  cancel: false,
 }
 
 function add(tx: Tx, ref: AskRef, ask: Ask, text: string): void {
@@ -143,24 +158,15 @@ const MODES: { readonly [K in KnownCreateElicitationRequest['mode']]: Make } = {
   },
 }
 
-/** Which of an agent's changes may ask the person something on the way. */
-const SIGNS_IN: { readonly [A in AgentAction]: boolean } = {
-  add: false,
-  remove: false,
-  signin: true,
-  signout: false,
-}
-
 /**
  * The agent whose sign-in a question tied to a request belongs to. localixd sends such a question
  * only to the client whose call it is, numbered by that call's id on the wire, which the core does
- * not see (the SDK numbers it). The core runs one agent change at a time (`agents.busy`), so a
+ * not see (the SDK numbers it). The core runs one sign-in at a time (`agent-busy.ts`), so a
  * question tied to a request while a sign-in runs is that sign-in's; while none runs, it is no one's.
  */
 function signInOf(tx: Tx, body: ReturnType<typeof obj>): HarnessId | null {
   if (typeof body?.['requestId'] !== 'number') return null
-  const busy = tx.state.view.agents.busy
-  return busy && SIGNS_IN[busy.action] ? busy.id : null
+  return signingIn(tx.state.view.agents.busy)
 }
 
 export function onElicitation(tx: Tx, rpc: RpcId, params: unknown): void {
@@ -179,11 +185,25 @@ export function onElicitation(tx: Tx, rpc: RpcId, params: unknown): void {
   add(tx, ref, ask, `The agent asks: ${str(body, 'message') ?? 'a question'}`)
 }
 
+/**
+ * `id`'s sign-in is stopped by the person: each question it asked is answered as cancelled (an
+ * agent that still waits on its link or form stops at that alone) and goes.
+ */
+export function cancelSignInAsks(tx: Tx, id: HarnessId): void {
+  for (const [ask, ref] of Object.entries(tx.state.asks)) {
+    if (ref.signIn !== id) continue
+    remove(tx, own(askId, ask))
+    reply(tx, ref.ask, RESPONSES[ref.kind].cancel({ kind: 'cancel' }))
+  }
+  stopWaiting(tx, id)
+}
+
 /** `id`'s login ended: what it asked waits for nothing now, so it goes, unanswered. */
 export function dropSignInAsks(tx: Tx, id: HarnessId): void {
   for (const [ask, ref] of Object.entries(tx.state.asks)) {
     if (ref.signIn === id) remove(tx, own(askId, ask))
   }
+  stopWaiting(tx, id)
 }
 
 export function onElicitationComplete(tx: Tx, params: unknown): void {
@@ -226,10 +246,16 @@ export function onWithdrawnAsk(tx: Tx, rpc: RpcId): void {
 }
 
 export function onAnswer(tx: Tx, intent: Extract<CoreIntent, { type: 'answer' }>): void {
+  const signing = tx.state.view.agents.asking
   const ref = remove(tx, intent.ask)
   if (!ref) return log(tx, 'info', `the question ${intent.ask} is no longer open`)
   const respond = RESPONSES[ref.kind][intent.answer.kind] as (answer: Answer) => unknown
   reply(tx, ref.ask, respond(intent.answer))
+  // A sign-in's page the person went to: its agent now waits for the browser to come back.
+  if (signing?.ask.id !== intent.ask || !('url' in signing.ask) || !OPENS[intent.answer.kind])
+    return
+  const waiting = { id: signing.id, url: signing.ask.url }
+  emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, waiting } })
 }
 
 /** A request this client does not serve (`_ai.localix/access/ask`, anything new). */

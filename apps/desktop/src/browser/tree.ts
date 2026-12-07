@@ -46,6 +46,8 @@ interface TreeSide {
   model: TreeModel | null;
   flat: TreeRow[];
   pick: string | null;
+  /** The entry the app took the person to, lit a moment as any place gone to is (reveal.ts). */
+  lit: string | null;
   edit: TreeEdit | null;
   carried: TreeCarried | null;
   /** Folders asked to open whose entries have not come, each with its timer. */
@@ -175,7 +177,7 @@ if (document.documentElement.dataset.part === "side") {
   // the rows from top to bottom, the path of the one picked, the name being written, and the
   // entry carried by the pointer; and what each part of the tree does of the others'.
   const side: TreeSide = {
-    box, sheet, row: ROW, model: null, flat: [], pick: null, edit: null, carried: null, opening: new Map(),
+    box, sheet, row: ROW, model: null, flat: [], pick: null, lit: null, edit: null, carried: null, opening: new Map(),
     say, flatten, toggle, pickAt, unsaid,
     plain: (item) => !!item && !item.more && !item.note && !item.edit,
     itemOf: (node) => {
@@ -241,6 +243,17 @@ if (document.documentElement.dataset.part === "side") {
     }
     draw();
   }
+  // Entry `path` lit as a place gone to is (`.revealed`, reveal.ts), for as long; the rows are
+  // drawn and reused as the tree scrolls, so the light is the tree's, kept by path, not a row's.
+  function light(path: string | null) {
+    side.lit = path;
+    draw();
+    setTimeout(() => {
+      if (side.lit !== path) return;
+      side.lit = null;
+      draw();
+    }, REVEAL_LIT_MS);
+  }
   // The pick moved to row `at`, and the tree scrolled so that it shows.
   function pickAt(at: number) {
     const item = side.flat[at];
@@ -288,7 +301,10 @@ if (document.documentElement.dataset.part === "side") {
     }
     // The entry the person just made, named or moved is picked where it is now, and in sight.
     const made = told?.pick == null ? -1 : side.flat.findIndex((item) => item.p === told.pick);
-    if (made >= 0) pickAt(made);
+    if (made >= 0) {
+      pickAt(made);
+      light(side.flat[made]?.p ?? null);
+    }
     draw();
   };
   const { wrote } = treeKeys(side, rows);

@@ -24,6 +24,12 @@ import {
   onSignInChanged,
 } from './agents.ts'
 import { onSessionUpdate } from './fold.ts'
+import {
+  onTerminalExited,
+  onTerminalFailed,
+  onTerminalFrame,
+  onTerminalOpened,
+} from './sign-in-terminal.ts'
 import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
 import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
@@ -32,6 +38,7 @@ import { onPromptFailed, onPromptResult } from './prompts.ts'
 import { onDraftFailed, onDraftOptions } from './draft.ts'
 import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
+import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
 import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
 import { log, settle } from './tx.ts'
@@ -54,6 +61,14 @@ const ANSWERS: Answers = {
     ok: (tx, _tag, result) => onSince(tx, result),
     fail: (tx, _tag, error) => refused(tx, 'The session list could not be caught up', null, error),
   },
+  favourites: {
+    ok: (tx, _tag, result) => onFavourites(tx, result),
+    fail: (tx, _tag, error) => onFavouritesFailed(tx, error),
+  },
+  star: {
+    ok: (tx, _tag, result) => onFavourites(tx, result),
+    fail: (tx, _tag, error) => onStarFailed(tx, error),
+  },
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
     fail: (tx, _tag, error) => log(tx, 'warn', `usage could not be read: ${error.message}`),
@@ -70,6 +85,12 @@ const ANSWERS: Answers = {
     ok: (tx, tag, result) => onSignedIn(tx, tag.id, result),
     fail: (tx, tag, error) =>
       log(tx, 'debug', `${tag.id}'s sign-in is not known: ${error.message}`),
+  },
+  terminal: {
+    ok: (tx, tag, result) => {
+      if (tag.action === 'open') onTerminalOpened(tx, tag.id, result)
+    },
+    fail: (tx, tag, error) => onTerminalFailed(tx, tag.id, tag.action, error),
   },
   watch: {
     ok: quiet,
@@ -163,11 +184,14 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/sessions/changed': onChanged,
   '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
+  '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
   '_ai.localix/harnesses/changed': onHarnesses,
   '_ai.localix/harnesses/preparing': onPreparing,
   'auth/status_update': onSignInChanged,
   '_ai.localix/access/changed': onAccess,
   '_ai.localix/session/gap': onGap,
+  '_ai.localix/terminals/frame': onTerminalFrame,
+  '_ai.localix/terminals/exited': onTerminalExited,
 }
 
 export function onNotified(tx: Tx, note: DaemonNote): void {

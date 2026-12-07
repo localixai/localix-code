@@ -165,8 +165,8 @@ person's accent and the system's selection and focus colours, never a site's fix
     (`status_items.rs`; a new process adds its item there and never draws one of its own):
     localixd, its version ("localixd 0.4.0", the daemon glyph), "Installing localixd 0.5.0…"
     with the working ring while an install or an update runs, its dot `--orange` while an
-    update failed, each opening Settings; it shows once a chat has started localixd or
-    Settings has looked for it, since starting the app runs no program only to say which. Then
+    update failed, each opening Settings; it shows from the app's start, once the copy chats
+    will use is found (looked for off the window's thread, never installed or started). Then
     the project's sessions at work ("2 working") or waiting on the person ("1 waiting", its
     dot `--orange`, these first), which shows the first of them, and Terminal, which shows the
     session's terminal as ⌃` does, or opens one where it has none.
@@ -507,6 +507,20 @@ define colours of its own beyond its `--ground`.
   the arrows.
 - The arrow cursor is used over controls and rows, the I-beam over editable text, and the
   pointing hand only over links. Chrome isn't selectable (`user-select: none`).
+
+### A place gone to
+
+Whatever takes the person somewhere (the status bar's localixd to its section of Settings,
+Check for Updates to Updates, a notice, the search or a chat to a tab, a chat to a file's line
+or to its entry in the tree) shows the place itself, not only the page it is on: the place is
+brought to the middle of what scrolls it and lit for 1.6 s with a ring and a tint of the text's
+colour that rise from its own edge and settle back, never the accent (`.revealed` in
+`frame.css`). With motion reduced it is lit without fading; with more contrast the ring is
+firmer. One mechanism, `page/reveal.ts`: a page names its places by `id`, `data-target` or a
+tab's `data-key`, joins the script, and is told `revealTarget(name)` (Rust: `page::reveal`); a
+place not drawn yet is waited for. A list that draws its rows as it scrolls (the tree) keeps
+the light by the entry's path, and the editor by a line decoration. A step the keyboard takes
+in a list (an arrow, Next Change) moves its pick and is not lit: the pick already shows it.
 
 ## Menus, suggestions and notices
 

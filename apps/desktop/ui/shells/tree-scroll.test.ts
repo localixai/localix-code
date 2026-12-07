@@ -34,7 +34,7 @@ async function side() {
     'const glyph = () => document.createElementNS("http://www.w3.org/2000/svg", "svg");'
   // The pages' kit after the strip's own helpers, as the strip has it: its strict directive is a
   // plain statement there, and the tree runs as it does on the page.
-  const scripts = ['page/kit.js', 'browser/tree.js', 'browser/tree_rows.js', 'browser/tree_keys.js', 'browser/tree_carry.js']
+  const scripts = ['page/kit.js', 'page/reveal.js', 'browser/tree.js', 'browser/tree_rows.js', 'browser/tree_keys.js', 'browser/tree_carry.js']
   window.eval(helpers + (await Promise.all(scripts.map(source))).join('\n'))
   return { window, document, box: one(document, '#ft'), close }
 }
@@ -88,6 +88,8 @@ test('the entry the app picks is picked and scrolled into sight as its folders c
     const row = one(document, `#${box.getAttribute('aria-activedescendant')}`)
     expect(row.getAttribute('title')).toBe('src/ui/part30.ts')
     expect(row.getAttribute('aria-selected')).toBe('true')
+    // A place the app took the person to is lit a moment, as every one is (page/reveal.ts).
+    expect(row.classList.contains('revealed')).toBe(true)
     const top = 32 * 24
     expect(box.scrollTop).toBeLessThanOrEqual(top)
     expect(box.scrollTop + 240).toBeGreaterThanOrEqual(top + 24)

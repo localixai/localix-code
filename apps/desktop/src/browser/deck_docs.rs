@@ -17,8 +17,16 @@ use std::sync::Arc;
 impl Deck {
     /// Each tab's documents, and each tab, kept as the layout `arranged` has them now.
     pub(in super::super) fn keep_stacks(&self, arranged: &HashMap<String, Arc<Arranged>>) {
-        *crate::lock(&self.stacks) = session::stacks(arranged.values().map(AsRef::as_ref));
         self.keep_tabs(arranged.values().cloned().collect());
+        self.restack();
+    }
+
+    /// Each tab's rows read again from the tabs kept: two (its documents, its chats) or, while
+    /// they are one pane, one (`merged`).
+    pub(super) fn restack(&self) {
+        let tabs = crate::lock(&self.tabs).clone();
+        let stacks = session::stacks(tabs.iter().map(AsRef::as_ref), self.merged());
+        *crate::lock(&self.stacks) = stacks;
     }
 
     /// The visible pane of each inner row, even when its neighbor has keyboard focus.

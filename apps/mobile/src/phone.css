@@ -14,9 +14,9 @@
   --lx-text-xl: 18px;
   --lx-editor-text: 14px;
   --lx-control-sm: 32px;
-  /* A control a finger taps is 44px tall at least (WCAG 2.5.5); the small size is for marks
-     inside a row that is itself the target. */
-  --lx-control-md: 44px;
+  /* A button is drawn 36px tall and answers a finger's 44px around it (WCAG 2.5.5; the hit area
+     below); the small size is for marks inside a row that is itself the target. */
+  --lx-control-md: 36px;
   --lx-control-lg: 44px;
   /* The field one step above the black ground, so its edge still reads. */
   --lx-field-bg: #0c0c0b;
@@ -1503,15 +1503,17 @@ body,
 /* "Remove this server" sits right under Save: it takes its own 44px row, so its tap area never
    reaches over Save's. */
 .phone-remove {
-  min-height: var(--lx-control-md);
+  min-height: 44px;
 }
 
-/* A link standing alone answers a finger's 44px around its words, without growing the line it
-   sits on. */
+/* A button, and a link standing alone, answer a finger's 44px around what is drawn, without
+   growing the control or the line it sits on. */
+.lx-button,
 .lx-link-button {
   position: relative;
 }
 
+.lx-button::after,
 .lx-link-button::after {
   position: absolute;
   top: 50%;
@@ -1524,6 +1526,6 @@ body,
 
 /* "Add by command" is a row a finger taps: a control's full height, its gap above kept. */
 .lx-agents-more {
-  min-height: var(--lx-control-md);
+  min-height: 44px;
   margin: var(--lx-space-3) 0 0;
 }

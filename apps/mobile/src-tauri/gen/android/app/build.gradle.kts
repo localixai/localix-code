@@ -20,6 +20,17 @@ android {
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "ai.localix.code"
+        // The build's channel (`LOCALIX_CODE_CHANNEL`, as `build.rs` reads it for the Rust side): a
+        // dev build is another app, its own id and name, so it installs beside the real one, never
+        // over it, and never takes a real release's updates.
+        when (val channel = System.getenv("LOCALIX_CODE_CHANNEL") ?: "prod") {
+            "prod" -> manifestPlaceholders["appLabel"] = "@string/app_name"
+            "dev" -> {
+                applicationIdSuffix = ".test"
+                manifestPlaceholders["appLabel"] = "Localix Code Test"
+            }
+            else -> throw GradleException("LOCALIX_CODE_CHANNEL is prod or dev, not $channel")
+        }
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

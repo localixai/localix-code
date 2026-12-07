@@ -1,0 +1,163 @@
+/**
+ * A terminal the daemon runs and keeps the screen of (`_ai.localix/terminals/*`), as every page
+ * draws it: rows of styled text, the cursor and the colours, folded from the frames the daemon
+ * sends by `@localix-code/view`'s `applyFrame`. A span carries its look itself rather than its
+ * place in one frame's list of looks, so a row kept from an earlier frame reads the same; and
+ * what a person types goes back as key events, which the daemon encodes as the program asked.
+ * Today the agents' sign-in programs run so (`SignInTerminal`); the shapes are a terminal's own.
+ */
+import type { HarnessId } from './brand.ts'
+
+/** A colour as the daemon says it: `#rrggbb`. */
+export type TerminalColor = string
+
+export const CURSOR_SHAPES = ['block', 'bar', 'underline', 'hollow'] as const
+/** How the cursor is drawn; a shape the daemon names that this client does not know is a block. */
+export type CursorShape = (typeof CURSOR_SHAPES)[number]
+
+/** How a span looks; a field absent is the terminal's default for it. */
+export interface TerminalLook {
+  readonly fg?: TerminalColor
+  readonly bg?: TerminalColor
+  readonly underlineColor?: TerminalColor
+  readonly bold?: true
+  readonly italic?: true
+  readonly faint?: true
+  readonly blink?: true
+  readonly inverse?: true
+  readonly invisible?: true
+  readonly strike?: true
+  readonly overline?: true
+  /** `single`, `double`, `curly`, `dotted`, `dashed`; absent: not underlined. */
+  readonly underline?: string
+}
+
+/** A run of text in one look, from column `x`. */
+export interface TerminalSpan {
+  readonly x: number
+  readonly text: string
+  /** Null: the terminal's default look. */
+  readonly look: TerminalLook | null
+  /** One character two columns wide. */
+  readonly wide: boolean
+}
+
+/** One row of the screen: its spans, left to right; an empty row has none. */
+export type TerminalRow = readonly TerminalSpan[]
+
+export interface TerminalCursor {
+  readonly x: number
+  readonly y: number
+  readonly shape: CursorShape
+  readonly blinking: boolean
+}
+
+export interface TerminalColors {
+  readonly foreground: TerminalColor
+  readonly background: TerminalColor
+  /** Null: the page's own choice. */
+  readonly cursor: TerminalColor | null
+}
+
+/** What a terminal shows now. */
+export interface TerminalScreen {
+  readonly cols: number
+  readonly rows: number
+  /** Every row of the screen, top first: `rows` of them. */
+  readonly lines: readonly TerminalRow[]
+  /** Null while the program hides it or it is out of view. */
+  readonly cursor: TerminalCursor | null
+  /** Null until the daemon says them: the page's own. */
+  readonly colors: TerminalColors | null
+  /** A full-screen program's own screen is shown. */
+  readonly alternate: boolean
+}
+
+/**
+ * One frame the daemon sent, its looks resolved: every row when `full`, else the rows that
+ * changed since the previous frame, drawn over what the screen has.
+ */
+export interface TerminalFrame {
+  readonly terminal: string
+  readonly cols: number
+  readonly rows: number
+  readonly full: boolean
+  readonly lines: readonly { readonly y: number; readonly spans: TerminalRow }[]
+  readonly cursor: TerminalCursor | null
+  readonly alternate: boolean
+  /** Null: unchanged since the previous frame. */
+  readonly colors: TerminalColors | null
+}
+
+export interface TerminalMods {
+  readonly shift: boolean
+  readonly ctrl: boolean
+  readonly alt: boolean
+  readonly meta: boolean
+}
+
+/**
+ * What a person typed into a terminal: text, a paste, or a key by its place on the keyboard (the
+ * W3C `KeyboardEvent.code`: `KeyA`, `Enter`, `ArrowUp`) with what it types and the modifiers held.
+ */
+export type TerminalKey =
+  | { readonly type: 'text'; readonly text: string }
+  | { readonly type: 'paste'; readonly text: string }
+  | {
+      readonly type: 'key'
+      readonly code: string
+      /** What it types with the layout and the modifiers; null for a key that types nothing. */
+      readonly text: string | null
+      readonly mods: TerminalMods
+    }
+
+/** How a terminal's program ended: its exit code, or the signal that ended it. */
+export interface TerminalEnd {
+  readonly code: number | null
+  readonly signal: number | null
+}
+
+/**
+ * Where an agent's sign-in program stands: asked of the daemon, running on its terminal, ended
+ * (its terminal kept, so its last screen shows), or refused before it started.
+ */
+export type SignInRunState =
+  | { readonly at: 'opening' }
+  | { readonly at: 'running'; readonly terminal: string }
+  | { readonly at: 'ended'; readonly terminal: string; readonly end: TerminalEnd }
+  | { readonly at: 'failed'; readonly why: string }
+
+/**
+ * An agent's own sign-in program (a `terminal` way), run by the daemon on a terminal of its own
+ * where the agent runs; one at a time.
+ */
+export interface SignInTerminal {
+  readonly id: HarnessId
+  /** The way it runs (`SignInMethod.id`). */
+  readonly method: string
+  readonly state: SignInRunState
+  readonly screen: TerminalScreen
+}
+
+/** The size a sign-in program's terminal is opened at: what a phone's width shows whole. */
+export const SIGN_IN_COLS = 60
+export const SIGN_IN_ROWS = 20
+
+/** A screen of `rows` empty rows. */
+export function blankScreen(cols: number, rows: number): TerminalScreen {
+  return {
+    cols,
+    rows,
+    lines: Array.from({ length: rows }, () => []),
+    cursor: null,
+    colors: null,
+    alternate: false,
+  }
+}
+
+/** The screen's rows as plain text, without the blanks each ends with. */
+export function rowText(row: TerminalRow): string {
+  let text = ''
+  for (const span of row) text = `${text.padEnd(span.x)}${span.text}`
+  return text.trimEnd()
+}

@@ -91,6 +91,12 @@ export function settle(tx: Tx, id: number): Tag | null {
   return tag
 }
 
+/** The number of the first request waiting whose tag `matches`; null when none does. */
+export function waitingCall(tx: Tx, matches: (tag: Tag) => boolean): number | null {
+  const found = Object.entries(tx.state.calls.pending).find(([, tag]) => matches(tag))
+  return found ? Number(found[0]) : null
+}
+
 /** Forgets every request waiting: the process they were sent to is gone and answers none. */
 export function forgetCalls(tx: Tx): void {
   tx.state = { ...tx.state, calls: { next: tx.state.calls.next, pending: {} } }

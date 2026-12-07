@@ -2,6 +2,7 @@
  * Wire lines from the daemon's protocol page (`localixd/docs/protocol.md`), as the daemon sends
  * them: results are given without their id, which the driver fills from the request it answers.
  */
+import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 
 export const S = '6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03'
 const CWD = '/home/ana/shop'
@@ -23,9 +24,10 @@ const GRANT = {
   'mcp.local': 'allow',
   'daemon.update': 'allow',
   'devices.manage': 'allow',
+  'terminals.shell': 'deny',
 }
 
-export function initResult(protocol = 4) {
+export function initResult(protocol = LOCALIX_PROTOCOL) {
   return {
     protocolVersion: 2,
     info: { name: 'localixd', title: 'Localix', version: '0.1.0' },

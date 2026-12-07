@@ -112,10 +112,10 @@ other.
 
 ## Branches
 
-`main` is the default branch: what is released, and what is next to be. New work goes to
-`next`, which no workflow runs on: CI, the extension's checks and the site run on `main`. Work reaches `main` when it is ready to release, as a fast-forward of
-`next` (`git push origin next:main`). The code this repository held before Localix Code moved in
-is the tag `talk-codebase`.
+Work is committed to `next` and pushed there to keep it; `main` takes it by a merge when the
+owner says so (2026-12-07). CI, the extension's checks and the site run on `main`, so a commit
+on `next` is checked by hand before its push (`bun run check`, `cargo test`, `localixd/scripts/check`). The code this repository held before Localix Code moved in is the tag
+`talk-codebase`.
 
 ## Releasing
 

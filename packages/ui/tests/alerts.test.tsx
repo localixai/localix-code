@@ -17,7 +17,8 @@ import type { AlertInputs } from '../src/dock/alerts.ts'
 import { useAlert } from '../src/dock/alerts.ts'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
-import { SlotsProvider } from '../src/slots.tsx'
+import { ComposerSlot } from '../src/composer/composer-handle.tsx'
+import type { ComposerHandle } from '../src/composer/composer-handle.tsx'
 
 const page = new Window()
 
@@ -102,18 +103,31 @@ interface Shown {
   readonly show: (of: AlertInputs) => Promise<void>
 }
 
-async function shown(signIn: (() => void) | null): Promise<Shown> {
+/** An agent that names a way to sign in from here. */
+const SIGNABLE: HarnessView = {
+  ...harness,
+  signIn: [{ id: 'browser', name: 'Browser', description: null, kind: 'agent' }],
+}
+
+/**
+ * The line drawn over a composer whose model picker opens with `model`; null draws it for an
+ * agent that names no way to sign in from here.
+ */
+async function shown(model: (() => void) | null): Promise<Shown> {
   const root = page.document.createElement('div') as unknown as Element
   page.document.body.append(root as never)
   const posted: Intent[] = []
   const react = createRoot(root)
+  const handle = { model: model ?? (() => undefined) } as unknown as ComposerHandle
+  const slot = { current: handle }
   const show = async (of: AlertInputs) => {
+    const given = model ? { ...of, harnesses: [SIGNABLE] } : of
     await act(async () => {
       react.render(
         <HostProvider value={recording(posted)}>
-          <SlotsProvider value={{ signIn: () => signIn }}>
-            <Probe of={of} />
-          </SlotsProvider>
+          <ComposerSlot slot={slot}>
+            <Probe of={given} />
+          </ComposerSlot>
         </HostProvider>,
       )
     })
@@ -132,7 +146,7 @@ async function click(root: Element, label: string): Promise<void> {
   })
 }
 
-test('an agent not signed in is offered its sign-in, which runs the host’s own', async () => {
+test('an agent not signed in is offered its sign-in, which opens the model picker', async () => {
   let opened = 0
   const { root, show } = await shown(() => (opened += 1))
   await show(inputs({ signedIn: 'unauthenticated' }))

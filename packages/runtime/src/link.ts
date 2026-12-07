@@ -71,7 +71,7 @@ interface Waiting {
 
 /** A request's runtime shape: its method's name and params, typed by the core's union. */
 interface Untyped {
-  request(method: string, params: unknown): Promise<unknown>
+  request(method: string, params: unknown, options?: { signal: AbortSignal }): Promise<unknown>
   notify(method: string, params: unknown): void
 }
 
@@ -86,6 +86,8 @@ export class DaemonLink {
   /** The process's connection being made or made; an older one's results are let go. */
   private current = 0
   private readonly waiting = new Map<string, Waiting>()
+  /** Each of the core's requests not answered yet, by its number: how to give it up. */
+  private readonly calls = new Map<number, AbortController>()
 
   constructor(private readonly deps: LinkDeps) {}
 
@@ -97,6 +99,7 @@ export class DaemonLink {
     const mine = ++this.current
     this.conn = null
     this.waiting.clear()
+    this.calls.clear()
     return connect({
       transport,
       client: this.deps.client,
@@ -117,13 +120,32 @@ export class DaemonLink {
       return this.deps.log.warn(`localixd is not connected; ${effect.method} was dropped`)
     const api = this.apiOf(conn, effect.method)
     if (api === null) return this.answer(mine, { kind: 'error', call: effect.call, error: NONE })
-    api.request(effect.method, effect.params).then(
-      (result) => this.answer(mine, { kind: 'result', call: effect.call, result }),
+    const giveUp = new AbortController()
+    this.calls.set(effect.call, giveUp)
+    const done = (): boolean => this.calls.delete(effect.call)
+    api.request(effect.method, effect.params, { signal: giveUp.signal }).then(
+      (result) => {
+        done()
+        this.answer(mine, { kind: 'result', call: effect.call, result })
+      },
       (failure: unknown) => {
+        done()
+        // Given up by the core, which forgot it: its cancellation is nothing to feed back.
+        if (giveUp.signal.aborted) return
         const error = callErrorOf(failure)
         if (error !== null) this.answer(mine, { kind: 'error', call: effect.call, error })
       },
     )
+  }
+
+  /**
+   * Gives up the core's request `call`: the SDK sends the daemon `$/cancel_request` for it and
+   * drops its answer. The core forgot it first, so its own failure is not fed back either.
+   */
+  abandon(effect: Extract<Effect, { kind: 'abandon' }>): void {
+    const giveUp = this.calls.get(effect.call)
+    this.calls.delete(effect.call)
+    giveUp?.abort()
   }
 
   tell(effect: Extract<Effect, { kind: 'tell' }>): void {

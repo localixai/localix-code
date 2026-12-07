@@ -91,7 +91,9 @@ function treeRows(side: TreeSide): TreeRows {
     const top = at * ROW + "px", pad = 4 + item.depth * INDENT + "px";
     if (row.style.top !== top) row.style.top = top;
     if (row.style.paddingLeft !== pad) row.style.paddingLeft = pad;
-    const kind = item.more ? "fe more" : item.note ? "fe note" : "fe";
+    // The entry the app took the person to is lit a moment (`.revealed`, reveal.ts; tree.ts `light`).
+    const lit = item.p === side.lit ? " revealed" : "";
+    const kind = (item.more ? "fe more" : item.note ? "fe note" : "fe") + lit;
     if (row.className !== kind) row.className = kind;
     const [turn, picture, name] = row.children;
     if (!turn || !(picture instanceof HTMLElement) || !name) return;

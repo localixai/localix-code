@@ -38,9 +38,27 @@ impl Deck {
         super::super::session::takes(&tabs, shown, beside)
     }
 
-    /// The tree the window draws for the tab shown, by its panes' keys: a pane that is not a tab
-    /// of this window left out. None while it shows a pane alone.
+    /// The tree the window draws for the tab shown: whole, or, while its documents and chat are
+    /// one pane (`merged`), the chat alone when it is in use, else the documents without it.
+    /// None while it shows a pane alone.
     pub(in super::super) fn tree(&self) -> Option<Drawn> {
+        let whole = self.tree_whole()?;
+        if !self.merged() {
+            return Some(whole);
+        }
+        let chat = |key: &String| Key::parse(key).is_some_and(super::super::session::chat);
+        if self.shown_key().is_some_and(super::super::session::chat) {
+            return None;
+        }
+        whole
+            .named(&|key: &String| (!chat(key)).then(|| key.clone()))
+            .filter(|tree| tree.visible().len() >= 2)
+    }
+
+    /// The tree of the tab shown with its chat beside its documents whatever the window's width
+    /// (what `fit` measures), by its panes' keys: a pane that is not a tab of this window left
+    /// out. None while it shows a pane alone.
+    pub(in super::super) fn tree_whole(&self) -> Option<Drawn> {
         let shown = self.shown_key()?.name();
         let tree = self.split.tree(self.tab_holding(&shown).as_ref(), &shown)?;
         let there = |key: &String| {

@@ -1,9 +1,10 @@
 /**
- * What an agent asks while it signs in (ACP's elicitation tied to its `auth/login`), drawn under
- * its row in the agents panel: a page to open, or values to give (a key, a code). The answer goes
- * back with no chat (`answer` with `session: null`); the ask leaves when the sign-in ends.
+ * What an agent asks while it signs in (ACP's elicitation tied to its `auth/login`): a page to
+ * open, or values to give (a key, a code). The answer goes back with no chat (`answer` with
+ * `session: null`); the ask leaves when the sign-in ends. Cancel stops the sign-in itself
+ * (`agent.signin.cancel`), not only the question: a declined question would end it as a failure.
  */
-import type { Answer, Ask, FieldValue } from '@localix-code/contracts'
+import type { Answer, Ask, FieldValue, HarnessId } from '@localix-code/contracts'
 import { useId, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
@@ -18,14 +19,26 @@ function useReply(ask: Ask) {
   return (answer: Answer) => host.post({ type: 'answer', session: null, ask: ask.id, answer })
 }
 
-function LinkAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'link' }> }) {
+/** Stops the sign-in that asks. */
+function useCancel(id: HarnessId) {
+  const host = useHost()
+  return () => host.post({ type: 'agent.signin.cancel', id })
+}
+
+interface AskedProps<K extends Ask['kind']> {
+  readonly id: HarnessId
+  readonly ask: Extract<Ask, { kind: K }>
+}
+
+function LinkAsked({ id, ask }: AskedProps<'link'>) {
   const reply = useReply(ask)
+  const cancel = useCancel(id)
   return (
     <div className="lx-agents-ask">
       {ask.message ? <p className="lx-agents-ask-say">{ask.message}</p> : null}
       <p className="lx-ask-url">{ask.url}</p>
       <div className="lx-agents-ask-actions">
-        <Button look="quiet" onClick={() => reply({ kind: 'decline' })}>
+        <Button look="quiet" onClick={cancel}>
           Cancel
         </Button>
         <a
@@ -43,8 +56,9 @@ function LinkAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'link' }> }) {
   )
 }
 
-function FormAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'form' }> }) {
+function FormAsked({ id, ask }: AskedProps<'form'>) {
   const reply = useReply(ask)
+  const cancel = useCancel(id)
   const prefix = useId()
   const [values, setValues] = useState<Values>(() => initialValues(ask.fields))
   const ready = complete(ask.fields, values)
@@ -60,16 +74,16 @@ function FormAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'form' }> }) {
       {ask.message ? <p className="lx-agents-ask-say">{ask.message}</p> : null}
       {ask.fields.map((field) => {
         const Field = FIELDS[field.type]
-        const id = `${prefix}-${field.name}`
+        const fieldId = `${prefix}-${field.name}`
         return (
           <div key={field.name} className="lx-form-field">
-            <label htmlFor={id} className="lx-form-label">
+            <label htmlFor={fieldId} className="lx-form-label">
               {field.title}
             </label>
             {field.description ? <p className="lx-form-hint">{field.description}</p> : null}
             <Field
               field={field}
-              id={id}
+              id={fieldId}
               value={values[field.name]}
               set={(value: FieldValue) => setValues((now) => ({ ...now, [field.name]: value }))}
             />
@@ -77,7 +91,7 @@ function FormAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'form' }> }) {
         )
       })}
       <div className="lx-agents-ask-actions">
-        <Button look="quiet" onClick={() => reply({ kind: 'decline' })}>
+        <Button look="quiet" onClick={cancel}>
           Cancel
         </Button>
         <Button look="ink" disabled={!ready} onClick={send}>
@@ -89,14 +103,15 @@ function FormAsked({ ask }: { readonly ask: Extract<Ask, { kind: 'form' }> }) {
 }
 
 /** Each kind drawn; a sign-in asks no permission, so that one draws nothing. */
-const ASKED: { readonly [K in Ask['kind']]: (ask: Extract<Ask, { kind: K }>) => React.ReactNode } =
-  {
-    link: (ask) => <LinkAsked ask={ask} />,
-    form: (ask) => <FormAsked ask={ask} />,
-    permission: () => null,
-  }
+const ASKED: {
+  readonly [K in Ask['kind']]: (id: HarnessId, ask: Extract<Ask, { kind: K }>) => React.ReactNode
+} = {
+  link: (id, ask) => <LinkAsked id={id} ask={ask} />,
+  form: (id, ask) => <FormAsked id={id} ask={ask} />,
+  permission: () => null,
+}
 
-export function SignInAsk({ ask }: { readonly ask: Ask }) {
-  const draw = ASKED[ask.kind] as (ask: Ask) => React.ReactNode
-  return draw(ask)
+export function SignInAsk({ id, ask }: { readonly id: HarnessId; readonly ask: Ask }) {
+  const draw = ASKED[ask.kind] as (id: HarnessId, ask: Ask) => React.ReactNode
+  return draw(id, ask)
 }

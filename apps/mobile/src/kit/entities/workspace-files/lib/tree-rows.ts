@@ -5,7 +5,7 @@
  * touch behaviour and look.
  */
 import type { FileEntry } from '../../../contracts.ts'
-import { ENTRY_KINDS, joinPath } from './entry-kinds.ts'
+import { entryKind, joinPath } from './entry-kinds.ts'
 import type { TreeFilter } from './tree-filter.ts'
 
 /** What the tree has of one folder: its entries once read, and whether a read failed. */
@@ -154,7 +154,7 @@ function entryRow(
   at: { entry: FileEntry; path: string; depth: number; filter: TreeFilter | null },
 ): EntryRow {
   const { entry, path, depth, filter } = at
-  const folder = ENTRY_KINDS[entry.kind].folder
+  const folder = entryKind(entry.kind).folder
   const open = folder && (input.expanded.has(path) || (filter?.expand.has(path) ?? false))
   return {
     key: `entry:${path}`,

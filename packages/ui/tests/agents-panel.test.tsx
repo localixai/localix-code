@@ -67,7 +67,6 @@ const installed: HarnessView = {
       name: 'Sign in with a browser',
       description: null,
       kind: 'agent',
-      command: null,
     },
   ],
 }
@@ -166,33 +165,6 @@ test('an agent of the registry is added, one added from it removed', async () =>
   await act(async () => root.unmount())
 })
 
-test('an agent with no way of its own signs in by the host, when the host can', async () => {
-  const posted: Intent[] = []
-  const asked: string[] = []
-  const out = stateWith({ signedIn: { [id('found-agent')]: 'unauthenticated' } })
-  const without = await drawn(out, posted)
-  expect(() => press(without.element as Found, 'Sign in to Found Agent')).toThrow()
-  await act(async () => without.root.unmount())
-
-  const host = await drawn(out, posted, {
-    signIn: (harness) => (harness === id('found-agent') ? () => void asked.push(harness) : null),
-  })
-  await act(async () => press(host.element as Found, 'Sign in to Found Agent'))
-  expect(asked).toEqual(['found-agent'])
-  await act(async () => host.root.unmount())
-
-  // An agent with ways of its own signs in by the host's one sheet too, its ways shown there.
-  const both = await drawn(
-    stateWith({ signedIn: { [id('example-agent')]: 'unauthenticated' } }),
-    posted,
-    { signIn: (harness) => () => void asked.push(harness) },
-  )
-  await act(async () => press(both.element as Found, 'Sign in to Example Agent'))
-  expect(asked).toEqual(['found-agent', 'example-agent'])
-  expect(posted.some((intent) => intent.type === 'agent.signin')).toBe(false)
-  await act(async () => both.root.unmount())
-})
-
 test('a harness signs in by its way', async () => {
   const posted: Intent[] = []
   const { element, root } = await drawn(
@@ -217,7 +189,10 @@ test('what an agent asks while it signs in is shown under it and answered with n
     url: 'https://openrouter.ai/auth?code=1',
   }
   const { element, root } = await drawn(
-    stateWith({ asking: { id: id('example-agent'), ask } }),
+    stateWith({
+      busy: { [id('example-agent')]: 'signin' },
+      asking: { id: id('example-agent'), ask },
+    }),
     posted,
   )
   expect(element.textContent).toContain('Sign in to OpenRouter')
@@ -237,7 +212,7 @@ test('what an agent asks while it signs in is shown under it and answered with n
 
 test('what is being done and what failed is said', async () => {
   const posted: Intent[] = []
-  const busy = await drawn(stateWith({ busy: { id: id('other-agent'), action: 'add' } }), posted)
+  const busy = await drawn(stateWith({ busy: { [id('other-agent')]: 'add' } }), posted)
   expect(busy.element.textContent).toContain('Installing')
   await act(async () => busy.root.unmount())
 
@@ -271,10 +246,7 @@ test('an agent of the registry already on the machine, by its id or its name, is
 
 test('an agent being added is on the machine at once, with its progress, and no longer offered', async () => {
   const posted: Intent[] = []
-  const { element, root } = await drawn(
-    stateWith({ busy: { id: id('other-agent'), action: 'add' } }),
-    posted,
-  )
+  const { element, root } = await drawn(stateWith({ busy: { [id('other-agent')]: 'add' } }), posted)
   const machine = (element as unknown as Element).querySelector('.lx-agents-list')
   expect(machine?.textContent).toContain('Other Agent')
   expect(machine?.querySelector('[role="progressbar"]')).not.toBeNull()
@@ -302,7 +274,7 @@ test('the install bar fills by the steps done, and moves before the first', asyn
   const posted: Intent[] = []
   const half = await drawn(
     stateWith({
-      busy: { id: id('other-agent'), action: 'add' },
+      busy: { [id('other-agent')]: 'add' },
       preparing: [{ ...step('done'), kind: 'runtime' }, step('running')],
     }),
     posted,
@@ -311,7 +283,7 @@ test('the install bar fills by the steps done, and moves before the first', asyn
   expect(half.element.textContent).toContain('Installing Other Agent 1.2.0')
   await act(async () => half.root.unmount())
 
-  const before = await drawn(stateWith({ busy: { id: id('other-agent'), action: 'add' } }), posted)
+  const before = await drawn(stateWith({ busy: { [id('other-agent')]: 'add' } }), posted)
   expect(bar(before.element)?.getAttribute('aria-valuenow')).toBeNull()
   await act(async () => before.root.unmount())
 })

@@ -201,6 +201,7 @@ function intentOf(driver: Driver, which: number, pick: number): void {
         harness: must(harnessId('claude-acp')),
         cwd: '/w',
         prompt: null,
+        model: null,
       }),
   ]
   intents[which]?.()

@@ -98,6 +98,8 @@ impl Deck {
         let bar = shown_key.and_then(|_| shared.offers.bar());
         crate::lock(&self.offer).clone_from(&bar);
         self.keep_stacks(&arranged);
+        // The session's documents and chat side by side or one pane, as the tab now drawn fits.
+        self.fit();
         self.layout();
         // The page shown comments as the strip says: told again once another tab is shown, or
         // its page loaded again (its load finished counts it).
@@ -288,6 +290,16 @@ impl Deck {
             if let Some(view) = view {
                 self.say((part, view), "frame", &script);
             }
+        }
+    }
+
+    /// Tab `key` lit a moment where the window lists it (the side's sessions, a row of
+    /// documents or of chats), as any place gone to is (`page/reveal.ts`): run as told each
+    /// time, since a place gone to twice is lit twice.
+    pub(in super::super) fn light(&self, key: Key) {
+        let script = crate::page::reveal(&key.name());
+        for view in [&self.side, &self.docs, &self.chats].into_iter().flatten() {
+            let _ = view.evaluate_script(&script);
         }
     }
 

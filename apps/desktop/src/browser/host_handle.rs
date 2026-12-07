@@ -325,7 +325,11 @@ impl Browser {
         if let Some(project) = project.filter(|project| !project.is_empty()) {
             self.go(&project);
         }
-        self.act(id, false)
+        self.act(id, false)?;
+        if let Some(key) = Key::parse(id) {
+            let _ = self.proxy.send_event(Cmd::Light(key));
+        }
+        Ok(())
     }
 
     /// The window goes to project `project` (its key): its last tab shown, else the app is asked

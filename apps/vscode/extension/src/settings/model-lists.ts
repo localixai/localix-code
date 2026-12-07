@@ -1,8 +1,9 @@
 /**
- * The person's starred and recent models, which the page's model popover draws: favourites live in
- * the setting `localix.favoriteModels` (Global, in the order starred), recents in the extension's
- * global state (most recent first, at most 8), updated whenever a model option is set on a session
- * or on the new chat. The list arithmetic and the lookup of the option's category are pure.
+ * The person's recent models, which the page's model popover draws: in the extension's global
+ * state (most recent first, at most 8), updated whenever a model option is set on a session or on
+ * the new chat. Favourites live in localixd, for every client; the ones this extension kept before
+ * in the setting `localix.favoriteModels` are carried there once (`carryFavorites`). The list
+ * arithmetic and the lookup of the option's category are pure.
  */
 import type { SessionId, ViewState } from '@localix-code/contracts'
 
@@ -19,15 +20,6 @@ export function stringList(value: unknown): readonly string[] {
 
 export function withRecent(list: readonly string[], value: string): readonly string[] {
   return [value, ...list.filter((entry) => entry !== value)].slice(0, MAX_RECENT)
-}
-
-export function withFavorite(
-  list: readonly string[],
-  value: string,
-  on: boolean,
-): readonly string[] {
-  const rest = list.filter((entry) => entry !== value)
-  return on ? [...rest, value] : rest
 }
 
 /** The model value an option change sets, or null when the option is not the model. */
@@ -56,6 +48,9 @@ export interface ModelListPorts {
 }
 
 export class ModelLists {
+  /** Carried already in this window: a second answer of localixd carries nothing. */
+  private carried = false
+
   constructor(private readonly ports: ModelListPorts) {}
 
   recent(): readonly string[] {
@@ -72,11 +67,19 @@ export class ModelLists {
     )
   }
 
-  /** Star or unstar; the setting's change sends the settings again. */
-  favorite(value: string, on: boolean): void {
-    const next = withFavorite(stringList(this.ports.favorites()), value, on)
+  /**
+   * The stars kept in `localix.favoriteModels` before localixd kept them: each starred there
+   * (`star`) in the order starred, then the setting cleared. Nothing when it is empty, or
+   * once done.
+   */
+  carryFavorites(star: (value: string) => void): void {
+    if (this.carried) return
+    this.carried = true
+    const kept = stringList(this.ports.favorites())
+    if (kept.length === 0) return
+    for (const value of kept) star(value)
     this.ports
-      .writeFavorites(next)
-      .then(undefined, (error: unknown) => this.ports.warn(`starring a model: ${String(error)}`))
+      .writeFavorites([])
+      .then(undefined, (error: unknown) => this.ports.warn(`carrying the stars: ${String(error)}`))
   }
 }

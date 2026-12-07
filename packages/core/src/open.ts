@@ -17,6 +17,7 @@ import type { Tx } from './tx.ts'
 import { call, emit, liveOf, log, mcpServers, meta, setLive } from './tx.ts'
 import { list, obj, sessionOf, str } from './wire.ts'
 import { askSignIn } from './sign-in.ts'
+import { dropSignInTerminal } from './sign-in-terminal.ts'
 
 /** How many turns a cold open shows, and a page of older history holds. */
 const TAIL_TURNS = 20
@@ -149,8 +150,9 @@ export function detachAll(tx: Tx): void {
     meta(tx, id, { open: 'opening', asks: [] })
   }
   tx.state = { ...tx.state, asks: {} }
-  if (tx.state.view.agents.asking)
-    emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking: null } })
+  dropSignInTerminal(tx)
+  if (tx.state.view.agents.asking || tx.state.view.agents.waiting)
+    emit(tx, { op: 'agents', agents: { ...tx.state.view.agents, asking: null, waiting: null } })
 }
 
 /** `_ai.localix/session/gap`: after a restart or expiry the whole history follows again. */

@@ -1,15 +1,15 @@
 /**
  * The servers this phone runs for itself, as the page holds them: the list the app's shell keeps,
- * changed by its events (`local://server` a server's phase and install, `local://signin` an
- * agent's sign-in, `local://open` an address for the browser), and the shell's commands to make,
- * start, stop, repair, rename and remove one, add agents, give them a key and sign them in.
+ * changed by its events (`local://server` a server's phase and install, `local://open` an address
+ * for the browser), and the shell's commands to make, start, stop, repair, rename and remove one,
+ * add agents and give them a key. An agent's sign-in program runs in its server as on any other:
+ * localixd runs it (`_ai.localix/terminals/open`), and the chat's core draws it.
  * `ready` is how the chat reaches one: it starts a stopped server, waits while it is set up or
  * starts, and gives its port and this app's token, as a saved connection gives its own.
  */
-import type { SignInCommand } from '@localix-code/contracts'
 import type { UpdateLayer } from './update-wire.ts'
-import type { AgentKey, Catalog, LocalServer, Opened, SignIn } from './local-wire.ts'
-import { catalogOf, endpointOf, openedOf, serverOf, serversOf, signInOf } from './local-wire.ts'
+import type { AgentKey, Catalog, LocalServer, Opened } from './local-wire.ts'
+import { catalogOf, endpointOf, openedOf, serverOf, serversOf } from './local-wire.ts'
 
 /** The app's shell: its commands and its events; a fake in a test. */
 export interface Shell {
@@ -19,7 +19,6 @@ export interface Shell {
 
 export interface LocalState {
   readonly servers: readonly LocalServer[]
-  readonly signIns: Readonly<Record<string, SignIn>>
 }
 
 /** Where a running server is reached. */
@@ -47,17 +46,13 @@ export interface Local {
   readonly size: (id: string) => Promise<number>
   readonly keys: (id: string) => Promise<readonly string[]>
   readonly setKey: (id: string, name: string, value: string) => Promise<void>
-  /** Runs an agent's sign-in program (a terminal way, as localixd names it) in server `id`. */
-  readonly signIn: (id: string, way: SignInCommand) => Promise<void>
-  readonly answer: (id: string, text: string) => Promise<void>
-  readonly endSignIn: (id: string) => Promise<void>
   /** The running server's endpoint, starting it and waiting while it is set up. */
   readonly ready: (id: string) => Promise<Endpoint>
   /** Hears each address a server asks the phone's browser to open. */
   readonly onOpen: (opened: (event: Opened) => void) => void
 }
 
-const NONE: LocalState = { servers: [], signIns: {} }
+const NONE: LocalState = { servers: [] }
 
 /** The held state and those who listen to it. */
 interface Box {
@@ -132,11 +127,6 @@ async function listenAll(
     }
     held.put(server)
   })
-  await shell.listen('local://signin', (payload) => {
-    const signIn = signInOf(payload)
-    const state = held.get()
-    if (signIn !== null) held.set({ ...state, signIns: { ...state.signIns, [signIn.id]: signIn } })
-  })
   await shell.listen('local://open', (payload) => {
     const opened = openedOf(payload)
     if (opened !== null) for (const open of openers) open(opened)
@@ -188,19 +178,6 @@ function commands(shell: Shell, held: Box, stopped: Set<string>): Commands {
       return Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : []
     },
     setKey: (id, name, value) => viewed('local_set_key', { id, name, value }),
-    signIn: async (id, way) => {
-      const signIn = signInOf(await call('local_signin', { id, way }))
-      const state = held.get()
-      if (signIn !== null) held.set({ ...state, signIns: { ...state.signIns, [id]: signIn } })
-    },
-    answer: async (id, text) => {
-      await call('local_signin_answer', { id, text })
-    },
-    endSignIn: async (id) => {
-      await call('local_signin_stop', { id })
-      const { [id]: _ended, ...rest } = held.get().signIns
-      held.set({ ...held.get(), signIns: rest })
-    },
   }
 }
 

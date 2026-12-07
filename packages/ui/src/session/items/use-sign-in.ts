@@ -1,17 +1,18 @@
 /**
- * Where Sign In takes the person for an agent: the host's own sign-in for it where the host has
- * one (the phone signs its servers' agents in itself, whatever the agent names), else the agents
- * panel, but only while the agent names a way to sign in from here (`signable`); null where there
- * is nowhere to go.
+ * Where Sign In takes the person for an agent that names a way to sign in (`signable`): the model
+ * picker of the composer under it, where the agent's one sign-in is drawn; with no composer, the
+ * agents panel, where there is one. Null for an agent that names none: there is nowhere to go from here.
  */
-import type { HarnessId } from '@localix-code/contracts'
-
+import { useComposerNow } from '../../composer/composer-handle.tsx'
 import { useShowAgents } from '../../home/history.tsx'
-import { useSlots } from '../../slots.tsx'
 
-export function useSignIn(harness: HarnessId | null, signable: boolean): (() => void) | null {
+export function useSignIn(signable: boolean): (() => void) | null {
   const showAgents = useShowAgents()
-  const hostSignIn = useSlots().signIn
-  const own = harness ? hostSignIn?.(harness) : undefined
-  return own ?? (signable ? showAgents : null)
+  const composer = useComposerNow()
+  if (!signable) return null
+  return () => {
+    const shown = composer()
+    if (shown) shown.model()
+    else showAgents?.()
+  }
 }

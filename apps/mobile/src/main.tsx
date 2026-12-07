@@ -172,8 +172,6 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
   const intents: { act: (intent: Intent) => void } = { act: () => undefined }
   // The corner opens a server's form when it mounts; a problem's Settings button asks it to.
   const forms: { open: (shown: 'edit' | 'add') => void } = { open: () => undefined }
-  // The agents panel signs an agent of this phone's server in through the corner's sheet.
-  const signIns: { open: (harness: string) => void } = { open: () => undefined }
   const store = createPageStore({
     post: (intent) => intents.act(intent),
     saved: null,
@@ -210,7 +208,6 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
   }
   mount(rootElement(), store, {
     panel: (panel) => <PanelSheet {...panel} />,
-    signIn: (id: string) => () => signIns.open(id),
     agentsOffer: <AgentsOffer local={local} current={current} />,
     useLayer: (open: boolean, close: () => void) => {
       useLayer({ open, close })
@@ -229,7 +226,6 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
         daemons={daemonsOf(current, all, local, client.close)}
         forms={forms}
         showLocal={installing(current, local)}
-        signIns={signIns}
         act={client.act}
         updates={updates}
       />

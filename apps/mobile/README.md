@@ -68,13 +68,15 @@ turn on Developer options → "Disable child process restrictions" (Android 14 a
 
 Signing an agent in: an address a program in a server opens (`xdg-open`, `BROWSER`) goes to the
 phone's browser, and the browser reaches the agent's callback on `127.0.0.1`, since proot shares
-the phone's network. Every agent signs in the same way, by ACP: the sheet lists the ways the
-agent itself names (localixd passes its `authMethods`), a long list (a provider each) with a
-search. A way the agent does itself is ACP's `auth/login`; what it asks on the way, a page to
-open or a key to type (elicitation tied to that request), shows in the sheet. A way that is a
-program of the agent's own (a terminal way: Claude Code's) runs in the server's Ubuntu with the
-command localixd gives for it, its output shown and a field for a code. The app names no agent's
-command itself. Keys a server holds (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`,
+the phone's network. Every agent signs in the same way, by ACP, in the ui's one sign-in (the
+model picker on that agent, and under its row in the agents panel; the line over the field opens
+the picker): it lists the ways the agent itself names (localixd passes its `authMethods`), a long
+list (a provider each) with a search. A way the agent does itself is ACP's `auth/login`; what it
+asks on the way, a page to open or a key to type (elicitation tied to that request), shows there.
+A way that is a program of the agent's own (a terminal way: Claude Code's) runs in the server's
+Ubuntu with the command localixd gives for it (`src/sign-in-run.ts`, the ui's `useSignInRun`
+slot), drawn in place: the wait for the browser, a field for a code, its output under Details,
+and Cancel. The app names no agent's command itself. Keys a server holds (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`, `CODEX_API_KEY`) reach the adapters through its `harnesses.toml`.
 
 ## Updates
@@ -120,12 +122,37 @@ grows), of another format, or with a download that is not whole.
   server; a newer localixd alone is carried into the one there once a server kept it after its
   trial, so a localixd that does not start never reaches the system new servers are copied from.
 
-To try a change to localixd on a phone without a release, `scripts/dev-localixd.sh [localixd
-checkout]` builds the checkout as localixd's release does (static aarch64 musl, with zig and
-cargo-zigbuild), puts it into every server of the phone adb reaches (a debug build of the app, over
-USB or Wireless debugging) and ends their serves; Start on the server runs the new one. A build
-older than the app's pin is replaced by the servers' update unless "Update servers automatically"
-is off.
+The localixd a server installs is the version of the SDK the app is typed by: localixd and
+`@localix-ai/localixd-sdk` are released together under one version, so the pin's version and
+address follow the SDK's exact version in `package.json`, the same in every package of the
+workspace, and `tests/localixd-pin.test.ts` fails when one is bumped without the other. At
+connect the SDK checks the daemon's extension number against its own and names both when they
+differ.
+
+### Channels: prod and dev
+
+A build has one channel, `LOCALIX_CODE_CHANNEL`: `prod` (also when unset) or `dev`, read once by
+`src-tauri/build.rs` for the Rust side and by Gradle for the app's id; any other value stops the
+build. A prod build is `ai.localix.code`, reads only the published manifest and trusts only the
+release key. A dev build is another app, `ai.localix.code.test` ("Localix Code Test"), which installs
+beside the real one and never takes a real release's updates: compiled with `cfg(dev_channel)`, it
+reads its manifest from the Mac (plain `http`) and trusts the Mac's test key. Nothing of the dev
+channel is compiled into a prod build, and `update-manifest.mjs` refuses to sign a dev build's
+APK without `--dev true`, and a prod one with it.
+
+A dev build tries an unreleased localixd through the app's own updater, with no release and no
+access to the app's files:
+
+```sh
+node scripts/dev-updates.mjs serve        # in a terminal of its own: the Mac serves on port 8766
+node scripts/dev-updates.mjs app          # once: the dev app, for the emulator (--host <ip> for a phone)
+node scripts/dev-updates.mjs localixd     # each change: localixd/ built, signed and published
+```
+
+The app sees the new localixd when it comes back to the front (or on Check in Settings → Updates)
+and takes it as it takes a release's: a running server when it is idle, with the trial start and
+the old one put back if the new one does not listen. The test key is made once in
+`~/.localix-code-dev/`, where what is published also lives.
 
 To publish a release (the owner wires this into CI; nothing publishes yet):
 
@@ -140,9 +167,7 @@ To publish a release (the owner wires this into CI; nothing publishes yet):
    `dl.localix.ai/localix-code/android/`, with a short cache time.
 
 The update key's public half goes into `OWNER_KEY` in `src-tauri/src/update/trust.rs`; until then
-a build takes no update and says so (`signed: false`). A build for testing takes its own key and
-address from the build's environment, `LOCALIX_CODE_UPDATE_KEY` (a public key line) and
-`LOCALIX_CODE_UPDATE_URL` (which may then be plain `http`), never from a setting.
+a prod build takes no update and says so (`signed: false`).
 
 The page asks with `update_state`, `update_check`, `update_app`, `update_server {id, layer}`,
 `update_set_auto {on}` and `local_kept_size`, and hears `update://state` (`src/update-wire.ts`

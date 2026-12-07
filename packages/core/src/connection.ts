@@ -17,6 +17,7 @@ import { dropLaunches } from './launch.ts'
 import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
 import { askEverySignIn } from './sign-in.ts'
+import { askFavourites } from './favourites.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
 import { call, effect, emit, forgetCalls, log, setConn } from './tx.ts'
@@ -41,27 +42,31 @@ export function onSpawned(tx: Tx): void {
 }
 
 /** What to offer when the daemon speaks another protocol: the side that is behind updates. */
-function mismatchProblem(version: string, newer: boolean) {
+function mismatchProblem(daemon: string, newer: boolean) {
   return newer
     ? {
-        title: `localixd ${version} needs a newer Localix Code for VS Code`,
+        title: `${daemon} needs a newer client`,
         actions: ['update-extension', 'show-extension', 'logs'] as const,
       }
     : {
-        title: `localixd ${version} is older than this extension needs`,
+        title: `${daemon} is older than this client needs`,
         actions: ['install', 'logs'] as const,
       }
 }
 
-function mismatch(tx: Tx, version: string, protocol: number | null): void {
+/** The daemon as a sentence names it: by its version when it said one. */
+const named = (version: string | null, start: boolean): string =>
+  version === null ? `${start ? 'This' : 'this'} localixd` : `localixd ${version}`
+
+function mismatch(tx: Tx, version: string | null, protocol: number | null): void {
   const said = protocol === null ? 'no protocol number' : `protocol ${protocol}`
-  const detail = `This extension was built for protocol ${LOCALIX_PROTOCOL} of localixd; localixd ${version} speaks ${said}. Update the one that is older.`
+  const detail = `This client was built for protocol ${LOCALIX_PROTOCOL} of localixd; ${named(version, false)} speaks ${said}. Update the one that is older.`
   log(tx, 'error', detail)
   const newer = protocol !== null && protocol > LOCALIX_PROTOCOL
-  const { title, actions } = mismatchProblem(version, newer)
+  const { title, actions } = mismatchProblem(named(version, true), newer)
   setConnection(tx, {
     phase: 'failed',
-    daemon: protocol === null ? null : { version, protocol },
+    daemon: protocol === null || version === null ? null : { version, protocol },
     problem: { title, detail, actions: [...actions] },
   })
 }
@@ -95,6 +100,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   }
   resumeAll(tx)
   fetchDraft(tx)
+  askFavourites(tx)
 }
 
 function onGreetFailed(tx: Tx, error: CallError): void {
@@ -116,7 +122,7 @@ type Failures = {
 /** A greeting the SDK could not read, or an ACP version it does not speak: another contract. */
 function unreadable(tx: Tx, what: string): void {
   log(tx, 'error', what)
-  mismatch(tx, 'unknown', null)
+  mismatch(tx, null, null)
 }
 
 const FAILURES: Failures = {
@@ -124,7 +130,7 @@ const FAILURES: Failures = {
     const { code, message, data } = failure.error
     onGreetFailed(tx, { code, message, data })
   },
-  protocol: (tx, failure) => mismatch(tx, failure.version ?? 'unknown', failure.daemon),
+  protocol: (tx, failure) => mismatch(tx, failure.version, failure.daemon),
   version: (tx, failure) =>
     unreadable(tx, `localixd answered ACP version ${failure.answered}; this client speaks 2`),
   meta: (tx, failure) =>

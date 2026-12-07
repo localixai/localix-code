@@ -103,6 +103,12 @@ export function written(effect: Effect): Wire | null {
       params: as(sent.params),
     }),
     tell: (sent): Wire => ({ jsonrpc: '2.0', method: sent.method, params: as(sent.params) }),
+    // The SDK gives a request up as ACP has it: `$/cancel_request` naming its id.
+    abandon: ({ call }): Wire => ({
+      jsonrpc: '2.0',
+      method: '$/cancel_request',
+      params: { requestId: call },
+    }),
     reply: ({ ask, result }) => ({ jsonrpc: '2.0', id: ask, result }),
     refuse: ({ ask, error }) => ({ jsonrpc: '2.0', id: ask, error }),
   }

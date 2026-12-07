@@ -21,7 +21,6 @@ pub mod plan;
 pub mod progress;
 pub mod proot;
 pub mod ready;
-pub mod screen;
 pub mod servers;
 pub mod trial;
 pub mod unpack;
@@ -42,8 +41,6 @@ pub mod refresh;
 pub mod run;
 #[cfg(target_os = "android")]
 pub mod serve;
-#[cfg(target_os = "android")]
-pub mod signin;
 #[cfg(target_os = "android")]
 pub mod system;
 #[cfg(target_os = "android")]

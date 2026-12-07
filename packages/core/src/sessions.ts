@@ -1,11 +1,15 @@
 /**
  * What the person does to whole sessions: start one (`session/new`, in the folder asked or the
  * workspace's first, in the harness picked or the new chat's, with the new chat's options as its
- * first values, `draft.ts`), delete one, rename one, stop one tool call or one terminal. A new
+ * first values, `draft.ts`, or the one model picked for it), delete one, rename one, stop one tool call or one terminal. A new
  * session opens at once and the page that asked is routed to it; started by its first prompt,
  * that prompt is sent as soon as the session is made and the page hears `launch` (`launch.ts`).
  */
-import type { HarnessPick, NewSessionRequest } from '@localix-ai/localixd-sdk'
+import type {
+  HarnessPick,
+  InitialSessionConfigOption,
+  NewSessionRequest,
+} from '@localix-ai/localixd-sdk'
 import type { CoreIntent, ItemId, SessionId, ViewId } from '@localix-code/contracts'
 
 import type { CallError } from './link.ts'
@@ -19,12 +23,14 @@ import { harnessOf } from './session-meta.ts'
 import type { Tag } from './state.ts'
 import { newLive } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, effect, emit, mcpServers, post } from './tx.ts'
+import { call, effect, emit, liveOf, mcpServers, post } from './tx.ts'
 import { list, obj, sessionOf } from './wire.ts'
 import { remember } from './views.ts'
 
 export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 'session.new' }>) {
-  const cwd = intent.cwd ?? tx.state.view.workspace.folders[0]?.path ?? null
+  // A model picked in a started chat starts the new one in that chat's folder.
+  const from = intent.model ? liveOf(tx, intent.model.from)?.cwd : undefined
+  const cwd = intent.cwd ?? from ?? tx.state.view.workspace.folders[0]?.path ?? null
   const launch = intent.prompt
   if (cwd === null) {
     const text = 'Open a folder first: a session runs in a folder.'
@@ -35,7 +41,10 @@ export function onNew(tx: Tx, view: ViewId, intent: Extract<CoreIntent, { type: 
     return launchFailed(tx, { view, launch }, 'localixd is not running yet; try again in a moment.')
   }
   const harness = intent.harness ?? tx.state.view.draft.harness
-  const configOptions = initialOptions(tx)
+  // A model picked for it is the one value it starts with: the draft's are another harness's.
+  const configOptions: InitialSessionConfigOption[] = intent.model
+    ? [{ configId: intent.model.option, type: 'id', value: intent.model.value }]
+    : initialOptions(tx)
   const params: NewSessionRequest = {
     cwd,
     mcpServers: mcpServers(tx),

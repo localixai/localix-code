@@ -27,6 +27,7 @@ describe('decodeIntent', () => {
       harness: null,
       cwd: null,
       prompt: null,
+      model: null,
     })
   })
 

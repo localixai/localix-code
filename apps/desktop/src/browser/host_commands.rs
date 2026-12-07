@@ -121,6 +121,9 @@ pub(in super::super) enum Cmd {
     Strip,
     /// The window goes to the project of this key (one the app just made, the person's pick).
     Go(String),
+    /// The person was taken to this tab from elsewhere (a notice, the search, a chat): it is lit
+    /// a moment where the window lists it, as any place gone to is (`page/reveal.ts`).
+    Light(Key),
     /// The layout of the windows' projects (`Browser::arranged`), and the windows open, the main
     /// one first: drawn as it is.
     Arranged(Vec<i64>, Vec<Arranged>),
@@ -242,6 +245,7 @@ impl Cmd {
             | Cmd::Seek(_)
             | Cmd::Noted(_)
             | Cmd::Go(_)
+            | Cmd::Light(_)
             | Cmd::Adopt
             | Cmd::Dressed(_)
             | Cmd::Keys(_)
@@ -295,6 +299,7 @@ impl Cmd {
             | Cmd::Tree(..)
             | Cmd::Git(..)
             | Cmd::Noted(_)
+            | Cmd::Light(_)
             | Cmd::Seek(_)
             | Cmd::Found(_)
             | Cmd::NewWindow(_)

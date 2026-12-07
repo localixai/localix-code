@@ -1,0 +1,94 @@
+/**
+ * The model picker's side: Favourites, then a row per agent (its mark, its name, how many models
+ * it offers; greyed with its hint when they cannot be chosen now), then Add Agent. The chosen
+ * agent's providers are over its models (`model-providers.tsx`). In a narrow picker (the phone's
+ * sheet, a narrow editor) the agents are a strip of chips over the list, scrolled sideways
+ * (`model-picker.css`). The keys move along the agents as the rail's tabs (`picker-keys.ts`).
+ */
+import { HarnessIcon } from '../../controls/harness-icon.tsx'
+import { Codicon } from '../../icons/icon.tsx'
+import type { HarnessTab } from './model-catalog.ts'
+import { FAVOURITES } from './model-rows.ts'
+import { ADD } from './pane.ts'
+import { useEffect, useRef } from 'react'
+
+import { useEdges } from '../../lib/use-edges.ts'
+
+export interface SidebarProps {
+  readonly tabs: readonly string[]
+  readonly harnesses: readonly HarnessTab[]
+  /** Models per tab, by its id. */
+  readonly counts: ReadonlyMap<string, number>
+  readonly selected: number
+  /** The keys are on the agents. */
+  readonly focused: boolean
+  readonly select: (index: number) => void
+}
+
+/** The name of a tab that is no agent's. */
+const NAMES: Readonly<Record<string, string>> = { [FAVOURITES]: 'Favourites', [ADD]: 'Add Agent' }
+
+/** The mark of a tab that is no agent's; an agent's is its own. */
+function Mark({ id }: { readonly id: string }) {
+  if (id === ADD) return <Codicon name="add" size={14} />
+  if (id === FAVOURITES) return <Codicon name="star-empty" size={14} />
+  return null
+}
+
+function AgentRow(props: SidebarProps & { readonly id: string; readonly index: number }) {
+  const { id, index, harnesses, counts, selected, focused, select } = props
+  const harness = harnesses.find((each) => each.id === id)
+  const name = harness?.name ?? NAMES[id] ?? id
+  const count = harness ? counts.get(id) : undefined
+  const on = index === selected
+  const self = useRef<HTMLButtonElement>(null)
+  // The chosen agent stays in sight, in a narrow picker's strip of chips too.
+  useEffect(() => {
+    if (on) self.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [on])
+  return (
+    <button
+      ref={self}
+      type="button"
+      role="tab"
+      tabIndex={-1}
+      className="lx-model-side-row"
+      aria-selected={on}
+      title={harness?.hint ?? name}
+      data-focused={focused && on ? '' : undefined}
+      data-off={harness && !harness.available ? '' : undefined}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => select(index)}
+    >
+      <span className="lx-model-side-mark">
+        {harness ? <HarnessIcon svg={harness.icon} name={name} size={16} /> : <Mark id={id} />}
+      </span>
+      <span className="lx-model-side-name">{name}</span>
+      {count ? <span className="lx-model-side-count">{count}</span> : null}
+    </button>
+  )
+}
+
+export function ModelSidebar(props: SidebarProps) {
+  const { tabs } = props
+  const list = useRef<HTMLDivElement>(null)
+  // Measured always; only a narrow picker's strip of chips overflows sideways and fades.
+  const edges = useEdges(list)
+  return (
+    <nav className="lx-model-side" aria-label="Agents">
+      <div
+        ref={list}
+        className="lx-model-side-list"
+        data-fade-start={edges.start ? '' : undefined}
+        data-fade-end={edges.end ? '' : undefined}
+        role="tablist"
+        aria-label="Agents"
+        aria-orientation="vertical"
+      >
+        {tabs.map((id, index) => (
+          <AgentRow key={id} {...props} id={id} index={index} />
+        ))}
+      </div>
+    </nav>
+  )
+}

@@ -632,3 +632,100 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
     animation: none;
   }
 }
+
+/* The drawer: a sheet from the bottom of the page over the dialog's veil, as wide as the page up
+   to a reading width and most of its height; what it holds scrolls inside it. */
+.lx-app.lx-drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  height: auto;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+.lx-drawer-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--lx-scrim);
+  animation: lx-dialog-veil var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+.lx-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 960px);
+  height: min(80vh, 680px);
+  max-height: calc(100% - var(--lx-space-6));
+  overflow: hidden;
+  border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-popover-fg);
+  animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
+}
+
+.lx-drawer-grip {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--lx-space-2) auto 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-4);
+}
+
+@keyframes lx-drawer-rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drawer,
+  .lx-drawer-veil {
+    animation: none;
+  }
+}
+
+/* One line that scrolls sideways when what it holds is wider than it, never cut and never
+   squeezed: no scrollbar of its own, its items at their own width, and an edge with more past it
+   faded (`useEdges` sets the two marks). */
+.lx-across {
+  --lx-fade: 16px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.lx-across::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-across > * {
+  flex: none;
+}
+
+.lx-across[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
+}
+
+.lx-across[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
+}
+
+.lx-across[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--lx-fade),
+    black calc(100% - var(--lx-fade)),
+    transparent
+  );
+}

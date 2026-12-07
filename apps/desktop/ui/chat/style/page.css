@@ -50,7 +50,7 @@ body {
 
 /* On glass, what floats over the chat blurs the chat under it, so the window's glass shows
    through its coat as it does round the composer (tokens.css). */
-html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx-jump) {
+html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-drawer, .lx-sw, .lx-drop-note, .lx-jump) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }

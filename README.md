@@ -51,7 +51,7 @@ project or across many, and you move between them with ⌘1–9. Every session c
 left it, even after a restart.
 
 - Any agent. Claude Code, Codex, OpenCode or any ACP agent talks in the chat, through
-  [localixd](https://localixd.localix.ai) on your machine; any command-line agent runs in a
+  [localixd](localixd/README.md) on your machine; any command-line agent runs in a
   terminal as its maker ships it. Agents of the ACP registry are added, and signed in, from the
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
 - One window for the task. Terminals, a browser, the editor, Git, the project's board, and a
@@ -83,7 +83,8 @@ options are in [Getting started](https://code.localix.ai/docs/getting-started).
 
 ## Quick start
 
-1. Open a project: Open Folder… (⌘O). It opens as you left it.
+1. Open a project: Open Folder… (⌘O), or Open as Project on a folder in the tree of files. It
+   opens as you left it.
 2. Start a chat with an agent you have installed (⇧⌘K), or run one in a terminal (⌥⌘T). ⌃`, or
    Terminal in the status bar, brings the session's terminal in front.
 3. Give the next task its own work session (⌥⌘N), and switch between them with ⌘1–9.

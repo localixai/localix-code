@@ -90,7 +90,7 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
   'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
   'agents-installing': (now) =>
     agentsStory(now, {
-      busy: { id: must(harnessId('kimi')), action: 'add' },
+      busy: { [must(harnessId('kimi'))]: 'add' },
       preparing: [
         {
           kind: 'install',

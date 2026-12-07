@@ -36,6 +36,7 @@ export async function shells(
       await emit(join(source, 'browser/strip.bundle.js'), strip)
       const helpers: readonly (readonly [string, string])[] = [
         ['RESIZE_HANDLES', 'browser/resize.js'], ['ACROSS_JS', 'page/across.js'],
+        ['REVEAL_JS', 'page/reveal.js'],
         ['TREE_JS', 'browser/tree.js'], ['TREE_ROWS_JS', 'browser/tree_rows.js'],
         ['TREE_KEYS_JS', 'browser/tree_keys.js'], ['TREE_CARRY_JS', 'browser/tree_carry.js'],
         ['FIND_ROW_JS', 'page/find.js'], ['PAGE_FIND_JS', 'browser/page_find.js'],
@@ -47,7 +48,9 @@ export async function shells(
       await emit(join(source, 'browser/strip.sha384'), createHash('sha384').update(script).digest('base64'))
     }
     if (name === 'settings') {
+      const reveal = await pageScript('page/reveal.js')
       const script = scriptOf(page).replace('/*SETTINGS_REACT*/', () => settings)
+        .replace('/*REVEAL_JS*/', () => reveal)
       await emit(join(source, 'browser/settings.bundle.js'), settings)
       await emit(join(source, 'browser/settings.sha384'), createHash('sha384').update(script).digest('base64'))
     }

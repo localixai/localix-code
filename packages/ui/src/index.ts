@@ -6,6 +6,8 @@
 export { App } from './app.tsx'
 export type { AppProps } from './app.tsx'
 export type { HostPanel, Slots } from './slots.tsx'
+export { TerminalScreen } from './controls/terminal-screen.tsx'
+export { keyOf as terminalKeyOf } from './controls/terminal-keys.ts'
 export { HarnessIcon } from './controls/harness-icon.tsx'
 export { EMPTY_DRAFT, PLACES } from './host.tsx'
 export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'

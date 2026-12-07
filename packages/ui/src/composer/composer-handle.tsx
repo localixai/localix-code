@@ -1,7 +1,7 @@
 /**
  * What the screen around a composer may ask of it: the new chat's start rows write an `@` or a
- * `/` into it, a drop anywhere on the screen attaches to it, and a queued prompt taken back to
- * edit is put into it. The screen holds the handle
+ * `/` into it, a drop anywhere on the screen attaches to it, a queued prompt taken back to edit is
+ * put into it, and the line over it opens its model picker (an agent's sign-in lives there). The screen holds the handle
  * (`useComposerSlot`) and provides it; the composer fills it while it is mounted
  * (`useComposerHandle`). Nothing is asked when no composer is there.
  */
@@ -18,6 +18,8 @@ export interface ComposerHandle {
   readonly attach: (parts: readonly DraftPart[]) => void
   /** Puts parts back, words into the text on a line of their own, and focuses the field. */
   readonly restore: (parts: readonly DraftPart[]) => void
+  /** Opens the model picker on the chat's agent: its models, or its sign-in. */
+  readonly model: () => void
 }
 
 /** The screen's handle on its composer; empty while no composer is mounted. */
@@ -58,6 +60,7 @@ export function useComposerHandle(handle: ComposerHandle): void {
       command: () => latest.current.command(),
       attach: (parts) => latest.current.attach(parts),
       restore: (parts) => latest.current.restore(parts),
+      model: () => latest.current.model(),
     }
     return () => {
       slot.current = null

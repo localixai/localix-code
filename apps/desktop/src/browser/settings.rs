@@ -22,6 +22,8 @@ use super::shortcuts::{self, Chord};
 mod access;
 #[path = "settings_notice.rs"]
 mod notice;
+#[path = "settings_place.rs"]
+mod place;
 #[path = "settings_program.rs"]
 mod program;
 #[path = "settings_shortcut.rs"]
@@ -30,6 +32,7 @@ mod shortcut;
 mod terminal;
 pub(super) use access::AgentAccess;
 pub(super) use notice::CommandNotice;
+pub(super) use place::SettingsPlace;
 pub(super) use terminal::{Ligatures, OpenLinks, OptionMeta};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

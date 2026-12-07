@@ -138,6 +138,9 @@ pub(super) struct Deck {
     side_now: f64,
     /// Last minimum sent to the native window.
     minimum: std::sync::Mutex<tao::dpi::LogicalSize<f64>>,
+    /// Whether the shown session's documents and chat are one pane with one row of tabs, the
+    /// window too narrow for them side by side (split.rs `merged`, `Deck::fit`).
+    merged: std::sync::atomic::AtomicBool,
     /// The glass under the strip's open list.
     pane: Option<platform::Pane>,
     /// What each part of the strip (and the page shown, none) was last told, by kind: the same

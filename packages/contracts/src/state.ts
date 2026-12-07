@@ -3,6 +3,7 @@
  * list, the open sessions, plan usage, the workspace's folders and the settings the ui reads.
  * Which session a webview shows is its route (`Route`), its own.
  */
+import type { SignInTerminal } from './terminal.ts'
 import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
@@ -43,24 +44,12 @@ export const SIGN_IN_KINDS = ['agent', 'terminal', 'other'] as const
  */
 export type SignInKind = (typeof SIGN_IN_KINDS)[number]
 
-/** What to run, on the daemon's machine, for a sign-in the agent does in a program of its own. */
-export interface SignInCommand {
-  readonly argv: readonly string[]
-  readonly env: readonly { readonly name: string; readonly value: string }[]
-}
-
 /** One way a harness signs in, as its own `initialize` said. */
 export interface SignInMethod {
   readonly id: string
   readonly name: string
   readonly description: string | null
   readonly kind: SignInKind
-  /**
-   * For a `terminal` way, the program to run with its arguments, as the daemon starts the agent;
-   * a host on the daemon's machine runs it where the person can answer it. Null for the others,
-   * and for a terminal way the daemon gave no command for.
-   */
-  readonly command: SignInCommand | null
 }
 
 export interface HarnessView {
@@ -136,8 +125,12 @@ export interface AgentsView {
   /** Why the list could not be fetched; null when it was. */
   readonly catalogError: string | null
   readonly preparing: readonly PrepStep[]
-  /** The one change being made, at most one at a time as the daemon has it. */
-  readonly busy: { readonly id: HarnessId; readonly action: AgentAction } | null
+  /**
+   * What is being done to each agent, by its id; an agent not here is idle. The daemon installs
+   * and removes one agent at a time, and the core runs one sign-in at a time (a question tied to a
+   * request names no agent, `asks.ts`), but a sign-in runs beside an install.
+   */
+  readonly busy: Readonly<Partial<Record<HarnessId, AgentAction>>>
   /** What the last change said the person should know, or why it failed. */
   readonly notes: readonly string[]
   readonly failed: { readonly id: HarnessId; readonly message: string } | null
@@ -150,6 +143,16 @@ export interface AgentsView {
    * to open or a form (a key, a code); null when none waits. Answered with `answer`, no session.
    */
   readonly asking: { readonly id: HarnessId; readonly ask: Ask } | null
+  /**
+   * The sign-in page the person opened, while its agent waits for the browser to come back: shown
+   * as waiting, and opened again from there. Null when no sign-in waits on a page.
+   */
+  readonly waiting: { readonly id: HarnessId; readonly url: string } | null
+  /**
+   * The agent's own sign-in program (a `terminal` way) the daemon runs on a terminal of its own,
+   * its screen as it stands; null when none runs or is shown.
+   */
+  readonly terminal: SignInTerminal | null
 }
 
 export interface ConnectionView {
@@ -227,8 +230,6 @@ export interface SettingsView {
   readonly showThoughts: boolean
   /** The focused editor (its selection, else the file) is offered as context with each prompt. */
   readonly implicitContext: boolean
-  /** Model values the person starred (`localix.favoriteModels`), in the order starred. */
-  readonly favoriteModels: readonly string[]
   /** Model values picked most recently first, at most 8 (kept by the host across windows). */
   readonly recentModels: readonly string[]
 }
@@ -261,7 +262,6 @@ export const OPTIONAL_HOST_INTENTS = [
   'session.pop',
   'chat.pop',
   'daemon',
-  'model.favorite',
   'problems.fix',
   'folder.open',
   'changes.review',
@@ -270,7 +270,6 @@ export const OPTIONAL_HOST_INTENTS = [
   'code.insert',
   'code.file',
   'code.terminal',
-  'agent.signin.run',
 ] as const
 export type OptionalHostIntent = (typeof OPTIONAL_HOST_INTENTS)[number]
 
@@ -297,6 +296,8 @@ export interface HostView {
   readonly bindings: Readonly<Record<string, KeyBinding>>
   /** What to do for a drag the page cannot take (the editor wants Shift held); null for none. */
   readonly dropHint: string | null
+  /** What it does about a problem with localixd: a button only for these is drawn. */
+  readonly daemon: readonly Action[]
 }
 
 /** A command's keys, as the host binds them: elsewhere and on a Mac (`ctrl+cmd+k`). */
@@ -315,6 +316,11 @@ export interface ViewState {
   readonly limits: readonly PlanUsage[]
   readonly workspace: WorkspaceView
   readonly settings: SettingsView
+  /**
+   * Model values the person starred, in the order starred: localixd keeps them, so every client
+   * of it shows one list (`_ai.localix/models/favorites`).
+   */
+  readonly favourites: readonly string[]
   readonly agents: AgentsView
 }
 

@@ -12,6 +12,7 @@ use super::clicks::act;
 use crate::browser::deck::Deck;
 use crate::browser::panel::Panel;
 use crate::browser::settings;
+use crate::browser::settings::SettingsPlace;
 use crate::browser::strip::{Click, Key, SETTINGS};
 use crate::browser::{localixd_settings, settings_in, updates};
 
@@ -23,10 +24,21 @@ const SCRIPT_SHA384: &str = include_str!("settings.sha384");
 /// The page, its script run by its hash.
 fn page() -> String {
     PAGE.replacen("/*SETTINGS_REACT*/", include_str!("settings.bundle.js"), 1)
+        .replacen("/*REVEAL_JS*/", include_str!("../page/reveal.js"), 1)
         .replacen("{{hash}}", SCRIPT_SHA384, 1)
 }
 
 impl On<'_> {
+    /// Settings shown (`settings`), and the place `place` names in it, if it names one, brought
+    /// into view and lit: the status bar's localixd goes to localixd, an update to Updates.
+    pub(super) fn settings_at(&mut self, place: Option<SettingsPlace>) {
+        self.settings();
+        let Some(place) = place else { return };
+        if let Some(panel) = crate::lock(&self.shared.settings).as_ref() {
+            panel.paint(&crate::page::reveal(place.name()));
+        }
+    }
+
     /// Settings shown: its tab made the first time, and kept (hidden when the person closes it)
     /// after. It is the window's own, of no project, and its values the whole app's: it opens in
     /// the work session the person is in (settings_in.rs), and closing that never closes it.
@@ -117,7 +129,7 @@ impl On<'_> {
 
     /// The app menu's Check for Updates…: Settings shown, where it is said how the check goes.
     pub(super) fn check_for_updates(&mut self) {
-        self.settings();
+        self.settings_at(Some(SettingsPlace::Updates));
         crate::update::app().check();
     }
 
@@ -255,6 +267,17 @@ pub(super) fn watch_updates(shared: &Arc<Shared>, proxy: &tao::event_loop::Event
     crate::update::app().watch(|| settings::now().updates == updates::Updates::Auto);
     let chosen = || settings::now().localixd.map(std::path::PathBuf::from);
     crate::update::localixd().chosen_by(Arc::new(chosen));
+    // The status bar names the localixd chats will use from the app's start: looked for once,
+    // off the window's thread (it asks the program its version), never installed or started.
+    let looked = std::thread::Builder::new()
+        .name("status-localixd".into())
+        .spawn(|| {
+            let path = crate::browser::agents::fresh_commands_path();
+            crate::update::localixd().look(path.as_deref());
+        });
+    if let Err(why) = looked {
+        log::warn!("status: localixd not looked for (no thread: {why})");
+    }
 }
 
 /// What the person did in the page's Updates: a check, the restart into what is ready, or the

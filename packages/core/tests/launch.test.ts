@@ -24,7 +24,7 @@ function launching(driver: Driver): void {
       git: null,
     },
   })
-  driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: PROMPT })
+  driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: PROMPT, model: null })
 }
 
 const launches = (driver: Driver): HostMessage[] =>

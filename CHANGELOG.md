@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+- A folder in the tree of files opens as a project of its own: Open as Project in its menu, as
+  Open Folder… would open it, and the window goes to it.
+- A model of another agent in a chat that has started: its agent's tab lists its models, under
+  one line that says so, and picking one starts a new chat with it in the chat's folder, at
+  once; the old chat stays as it was. Searching marks such a model "New chat".
+- Starred models are the same in the app, the editor and the phone: localixd keeps them, and
+  a star in one shows in all of them at once. The app's picker has Favourites now.
+
+- A place gone to is shown, not only its page: the status bar's localixd opens Settings at
+  localixd, Check for Updates at Updates, and a notice, the search or a chat that takes you to a
+  tab, a file's line or its entry in the tree brings it to the middle and lights it for a
+  moment in the text's colour.
+
+- A narrow window: below the width at which a session's documents and its chat both keep
+  their least (488 and 320 points), the two become one pane with one row of tabs, documents
+  first; widened again, they stand side by side as before. The sidebar folds to its rail
+  before either is squeezed, and the window narrows to 372 points. A row of Settings narrower
+  than one line puts its control under its label instead of wrapping the label a word a line.
+
+- The `@` list's path (`@ › Git › Commits`) scrolls sideways when it is wider than the list,
+  never cut: the back arrow stays, an edge with more past it fades, and the last step is kept
+  in sight.
+- Localix Code for Android: one sign-in for every agent, in the model picker and under the
+  agent's row in the agents panel, with no sheet of its own. A way that is the agent's own
+  program (`claude /login`, `llx login`) runs on the phone's server and is drawn in place: the
+  wait for the browser with the page to open again, a field for the code the page gave, its own
+  lines folded under Details, and Cancel. Each way is a row tapped whole. Sign In in the line over
+  the field opens the model picker on that agent.
+- Localix Code for Android and VS Code: the model picker has every agent of the machine on its
+  rail and does what each needs in place. One signed out shows its ways to sign in instead of an
+  empty list, one being added its progress, one that cannot run its state (with Reinstall where
+  the registry added it); its tab is greyed and its tooltip says why. The rail's last tab, Add,
+  offers the phone's own agents and the ACP registry without leaving the picker.
+- Localix Code for Android and VS Code: a sign-in can always be stopped. Cancel stops the agent's
+  sign-in itself (its `auth/login` is cancelled through localixd), so closing the browser page no
+  longer leaves Sign In locked until the agent gives up; stopping says nothing, a real failure
+  (the browser not coming back) says why above the ways. While the browser is open the sign-in
+  says so and opens the page again. An agent signing in no longer holds every other agent's
+  buttons: one installs while another signs in.
+- Localix Code for Android and VS Code: when localixd answers in a shape the client cannot read,
+  the problem names no version ("This localixd is older than this client needs"), no longer
+  "localixd unknown", and no surface calls itself an extension where it is not one.
+- Localix Code for Android: buttons are drawn 36px tall again and answer a finger's 44px around
+  them, so a row of buttons is light and still easy to tap.
+- Localix Code for Android: Localix CLI shows its own mark on the first screen, as Claude Code and
+  Codex do.
 - Localix Code for Android: a server of the phone that stops shows its own screen with Start
   over the chat, no longer under the chat's "localixd keeps stopping"; once it runs again, from
   there, its sheet or by itself, the chat connects again with no Retry.

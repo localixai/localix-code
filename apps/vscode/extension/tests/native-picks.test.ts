@@ -33,11 +33,15 @@ const model: OptionView = {
         id: 'claude',
         name: 'Claude Code',
         values: [
-          { value: 'opus', name: 'Opus', description: 'Most capable' },
-          { value: 'sonnet', name: 'Sonnet', description: null },
+          { value: 'opus', name: 'Opus', description: 'Most capable', provider: null },
+          { value: 'sonnet', name: 'Sonnet', description: null, provider: null },
         ],
       },
-      { id: 'codex', name: 'Codex', values: [{ value: 'gpt', name: 'GPT', description: null }] },
+      {
+        id: 'codex',
+        name: 'Codex',
+        values: [{ value: 'gpt', name: 'GPT', description: null, provider: null }],
+      },
     ],
   },
 }
@@ -49,7 +53,11 @@ const effort: OptionView = {
   value: 'high',
   choices: {
     groups: [
-      { id: null, name: null, values: [{ value: 'high', name: 'High', description: null }] },
+      {
+        id: null,
+        name: null,
+        values: [{ value: 'high', name: 'High', description: null, provider: null }],
+      },
     ],
   },
 }
@@ -60,6 +68,14 @@ const fast: OptionView = {
   category: null,
   value: true,
 }
+
+/** A model of a harness that says its provider. */
+const served = (value: string, provider: string, own: string) => ({
+  value,
+  name: `${provider} · ${own}`,
+  description: null,
+  provider: { name: provider, model: own },
+})
 
 describe('optionRows', () => {
   test('groups get headers, the current value is marked with its description kept', () => {
@@ -73,6 +89,40 @@ describe('optionRows', () => {
       [false, 'GPT', '', false],
     ])
     expect(optionPlaceholder(model, 'Fix login')).toBe('Model for Fix login')
+  })
+
+  test('a harness that groups by provider gets a header per provider, rows its own names', () => {
+    const grouped: OptionView = {
+      ...model,
+      value: 'llx/openai/sol',
+      choices: {
+        groups: [
+          {
+            id: 'llx',
+            name: 'Localix CLI',
+            values: [
+              served('llx/openai/sol', 'OpenAI', 'Sol'),
+              served('llx/openai/terra', 'OpenAI', 'Terra'),
+              served('llx/google/neon', 'Google', 'Neon'),
+            ],
+          },
+          {
+            id: 'codex',
+            name: 'Codex',
+            values: [{ value: 'gpt', name: 'GPT', description: null, provider: null }],
+          },
+        ],
+      },
+    }
+    expect(optionRows(grouped).map((row) => [row.separator, row.label])).toEqual([
+      [true, 'Localix CLI · OpenAI'],
+      [false, 'Sol'],
+      [false, 'Terra'],
+      [true, 'Localix CLI · Google'],
+      [false, 'Neon'],
+      [true, 'Codex'],
+      [false, 'GPT'],
+    ])
   })
 
   test('one unnamed group has no header; a boolean is On and Off', () => {

@@ -55,7 +55,7 @@ export function useFirstPrompt(
       pending.current = { key, parts }
       setWaiting(pending.current)
       setFailed(null)
-      host.post({ type: 'session.new', harness, cwd, prompt: { key, parts } })
+      host.post({ type: 'session.new', harness, cwd, prompt: { key, parts }, model: null })
     },
     [host, draftKey, harness, cwd],
   )

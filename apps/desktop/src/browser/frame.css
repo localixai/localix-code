@@ -149,6 +149,16 @@ html[data-reduced] body{background:transparent}
 :where(:focus){outline:0}
 :where(:focus-visible:not(input,textarea,select,[contenteditable])){outline:2px solid var(--focus);outline-offset:1px}
 :where(select):focus{box-shadow:var(--field-on)}
+/* A place the app took the person to (page/reveal.ts): a ring and a tint of the text's colour,
+   come and gone in 1.6 s, never the accent. Only the middle is named, so it rises from the
+   place's own edge and ground and settles back to them. With motion reduced, it is there and
+   gone without fading. */
+@keyframes revealed{
+  20%,55%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 34%,transparent),0 0 0 3px color-mix(in srgb,var(--fg) 9%,transparent);background-color:color-mix(in srgb,var(--fg) 5%,transparent)}
+}
+.revealed{animation:revealed 1.6s var(--ease)}
+@media (prefers-reduced-motion:reduce){.revealed{animation:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 34%,transparent)}}
+@media (prefers-contrast:more){@keyframes revealed{20%,55%{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--fg) 60%,transparent);background-color:color-mix(in srgb,var(--fg) 8%,transparent)}}}
 /* A row that holds more than fits scrolls sideways with no bar of its own, and an edge with
    more past it fades out (data-more, kept by the pages' `across`). */
 .across{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}

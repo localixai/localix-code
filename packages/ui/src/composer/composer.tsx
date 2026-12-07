@@ -101,6 +101,7 @@ export function Composer(props: ComposerProps) {
       restore()
     },
     restore: c.restore,
+    model: () => setModelOpen(true),
   })
   // The field comes back when what stood in its place goes: the caret goes back into it.
   const stood = useRef(instead !== null && instead !== undefined)

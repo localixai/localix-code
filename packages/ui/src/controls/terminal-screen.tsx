@@ -1,0 +1,159 @@
+/**
+ * A terminal's screen as the daemon keeps it (`TerminalScreen`): its rows of styled spans, each at
+ * its column, and the cursor; fitted to the width it has. The text with no colour of its own takes
+ * the page's colours, so the screen sits in the theme as the rest of the ui does; a colour a
+ * program chose is drawn as it chose it. Focused, it takes the keyboard and a paste for `type`.
+ */
+import type {
+  TerminalCursor,
+  TerminalKey,
+  TerminalLook,
+  TerminalRow,
+  TerminalScreen as Screen,
+} from '@localix-code/contracts'
+import type { ClipboardEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react'
+
+import { charsOf, keyOf } from './terminal-keys.ts'
+
+const DEFAULT_FG = 'var(--lx-fg)'
+const DEFAULT_BG = 'var(--lx-bg)'
+
+/** Its colours, swapped when inverse: a side with none of its own takes the page's. */
+function colorsOf(look: TerminalLook): CSSProperties {
+  const fg = look.inverse ? (look.bg ?? DEFAULT_BG) : look.fg
+  const bg = look.inverse ? (look.fg ?? DEFAULT_FG) : look.bg
+  return {
+    ...(fg === undefined ? {} : { color: fg }),
+    ...(bg === undefined ? {} : { background: bg }),
+  }
+}
+
+/** The lines drawn through, under and over it. */
+function linesOf(look: TerminalLook): CSSProperties {
+  const drawn = [
+    look.underline === undefined ? null : 'underline',
+    look.strike ? 'line-through' : null,
+    look.overline ? 'overline' : null,
+  ].filter((line) => line !== null)
+  if (drawn.length === 0) return {}
+  const kind = look.underline === 'single' ? undefined : look.underline
+  return {
+    textDecorationLine: drawn.join(' '),
+    ...(kind === undefined
+      ? {}
+      : { textDecorationStyle: kind as CSSProperties['textDecorationStyle'] }),
+    ...(look.underlineColor === undefined ? {} : { textDecorationColor: look.underlineColor }),
+  }
+}
+
+/** The CSS each flag of a look sets. */
+const FLAGS: readonly [keyof TerminalLook, CSSProperties][] = [
+  ['bold', { fontWeight: 600 }],
+  ['italic', { fontStyle: 'italic' }],
+  ['faint', { opacity: 0.6 }],
+  ['invisible', { visibility: 'hidden' }],
+]
+
+function styleOf(look: TerminalLook | null): CSSProperties | undefined {
+  if (look === null) return undefined
+  const flags = FLAGS.filter(([flag]) => look[flag] === true).map(([, css]) => css)
+  return Object.assign({}, colorsOf(look), linesOf(look), ...flags)
+}
+
+/** The cells of a row, one per column, each with its span's look: where the cursor is drawn. */
+function cellsOf(row: TerminalRow): { text: string; look: TerminalLook | null }[] {
+  const cells: { text: string; look: TerminalLook | null }[] = []
+  for (const span of row) {
+    while (cells.length < span.x) cells.push({ text: ' ', look: null })
+    if (span.wide) {
+      cells.push({ text: span.text, look: span.look }, { text: '', look: span.look })
+      continue
+    }
+    for (const char of charsOf(span.text)) cells.push({ text: char, look: span.look })
+  }
+  return cells
+}
+
+/** A row as spans, the cursor's cell its own span. */
+function Row({ row, cursor }: { readonly row: TerminalRow; readonly cursor: number | null }) {
+  if (cursor === null) {
+    let col = 0
+    return (
+      <>
+        {row.map((span) => {
+          const gap = ' '.repeat(Math.max(0, span.x - col))
+          col = span.x + (span.wide ? 2 : charsOf(span.text).length)
+          return (
+            <span key={span.x}>
+              {gap}
+              <span style={styleOf(span.look)}>{span.text}</span>
+            </span>
+          )
+        })}
+      </>
+    )
+  }
+  const cells = cellsOf(row)
+  while (cells.length <= cursor) cells.push({ text: ' ', look: null })
+  return (
+    <>
+      {cells.map((cell, at) => (
+        // The cells are the row's, in place: a cell's column is what it is.
+        // eslint-disable-next-line react/no-array-index-key
+        <span key={at} className={at === cursor ? 'lx-signin-cursor' : undefined}>
+          <span style={at === cursor ? undefined : styleOf(cell.look)}>{cell.text}</span>
+        </span>
+      ))}
+    </>
+  )
+}
+
+const cursorAt = (cursor: TerminalCursor | null, y: number): number | null =>
+  cursor?.y === y ? cursor.x : null
+
+export function TerminalScreen({
+  screen,
+  label,
+  type,
+}: {
+  readonly screen: Screen
+  readonly label: string
+  /** What the person typed; none while the program does not take keys. */
+  readonly type: ((keys: readonly TerminalKey[]) => void) | null
+}) {
+  const lines: ReactNode[] = screen.lines.map((row, y) => (
+    // The rows are the screen's, in place: a row's index is what it is.
+    // eslint-disable-next-line react/no-array-index-key
+    <span key={y} className="lx-signin-row">
+      <Row row={row} cursor={type ? cursorAt(screen.cursor, y) : null} />
+    </span>
+  ))
+  const onKeyDown = (event: KeyboardEvent) => {
+    const key = type ? keyOf(event) : null
+    if (key === null || type === null) return
+    event.preventDefault()
+    type([key])
+  }
+  const onPaste = (event: ClipboardEvent) => {
+    const text = event.clipboardData.getData('text/plain')
+    if (type === null || text === '') return
+    event.preventDefault()
+    type([{ type: 'paste', text }])
+  }
+  const style = { '--lx-term-cols': screen.cols } as CSSProperties
+  return (
+    <div className="lx-signin-term" style={style}>
+      <pre
+        className="lx-signin-screen"
+        role="log"
+        aria-live="polite"
+        aria-label={label}
+        tabIndex={type ? 0 : -1}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+      >
+        {lines}
+      </pre>
+    </div>
+  )
+}

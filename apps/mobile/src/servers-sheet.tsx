@@ -33,7 +33,7 @@ export interface ServersSheetProps {
   readonly add: () => void
 }
 
-const NO_LOCAL: LocalState = { servers: [], signIns: {} }
+const NO_LOCAL: LocalState = { servers: [] }
 const noLocal = () => () => undefined
 const noSnapshot = () => NO_LOCAL
 

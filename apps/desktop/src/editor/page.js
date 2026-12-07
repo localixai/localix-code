@@ -12,8 +12,8 @@
 "use strict";
 const post = (text) => window.ipc && window.ipc.postMessage(text);
 const say = (what) => post("k" + JSON.stringify(what));
-const { EditorState, Compartment, Text: Doc, Transaction, Prec } = CM.pkg["@codemirror/state"];
-const { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars, rectangularSelection, dropCursor } = CM.pkg["@codemirror/view"];
+const { EditorState, Compartment, Text: Doc, Transaction, Prec, StateEffect, StateField } = CM.pkg["@codemirror/state"];
+const { EditorView, Decoration, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars, rectangularSelection, dropCursor } = CM.pkg["@codemirror/view"];
 const { syntaxHighlighting, HighlightStyle, indentOnInput, bracketMatching, indentUnit } = CM.pkg["@codemirror/language"];
 const { tags } = CM.pkg["@lezer/highlight"];
 // A language's words, coloured by the page's own tokens: light and dark are the sheet's.
@@ -254,14 +254,37 @@ function take(byPerson) {
 function conflict(words) {
     tell(words, ["Reload", () => { take(true); settle(); }], ["Keep Mine", () => { }]);
 }
-// Line `n` shown, the cursor at its column `col` (from 1), else at its start: a line is of the
-// text, so the text is what shows.
+// The line the desk took the person to, lit a moment as any place gone to is (`.revealed` of
+// frame.css, page/reveal.ts): a line decoration, so the editor keeps it as it draws its lines.
+const LIT_MS = 1600; // `.revealed`'s length in frame.css
+const litLine = StateEffect.define();
+const litField = StateField.define({
+    create: () => Decoration.none,
+    update(marks, tr) {
+        for (const effect of tr.effects) {
+            if (!effect.is(litLine))
+                continue;
+            return effect.value === null ? Decoration.none
+                : Decoration.set([Decoration.line({ class: "revealed" }).range(effect.value)]);
+        }
+        return marks.map(tr.changes);
+    },
+    provide: (field) => EditorView.decorations.from(field),
+});
+let litTimer = 0;
+// Line `n` shown, the cursor at its column `col` (from 1), else at its start, and the line lit:
+// a line is of the text, so the text is what shows.
 function show(n, col) {
     if (reading)
         read(false);
     const line = view.state.doc.line(Math.max(1, Math.min(n, view.state.doc.lines)));
     const at = line.from + Math.max(0, Math.min((col || 1) - 1, line.length));
-    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    const effects = [EditorView.scrollIntoView(at, { y: "center" }), litLine.of(line.from)];
+    if (!view.state.field(litField, false))
+        effects.push(StateEffect.appendConfig.of(litField));
+    view.dispatch({ selection: { anchor: at }, effects });
+    clearTimeout(litTimer);
+    litTimer = setTimeout(() => view.dispatch({ effects: litLine.of(null) }), LIT_MS);
 }
 window.L = show;
 // The file opened: `told.text` is the disk's, `told.draft` what the person left unsaved (and

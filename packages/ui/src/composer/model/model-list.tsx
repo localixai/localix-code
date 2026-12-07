@@ -1,82 +1,17 @@
 /**
- * The model picker's two columns: the rail (Favourites, then a tab per harness by its mark, a
- * harness that cannot run greyed) and the list of the tab's models, each row its name, a dim
- * description, the check on the current one and a star that shows on hover (always, once
- * starred). The focus stays in the search field; the active row and tab follow the keys and the
- * pointer, and `aria-activedescendant` names the row.
+ * The model picker's list: the tab's models under their providers' names, each header staying at
+ * the top while its models scroll under it; each row its name, a dim description, the check on
+ * the current one and a star that shows on hover (always, once starred). The focus stays in the
+ * search field; the active row follows the keys and the pointer, and `aria-activedescendant`
+ * names it. The side beside it is `model-sidebar.tsx`.
  */
 import { useEffect, useRef } from 'react'
 
-import { HarnessIcon } from '../../controls/harness-icon.tsx'
 import { Codicon } from '../../icons/icon.tsx'
-import type { HarnessTab, ModelEntry } from './model-catalog.ts'
+import type { ModelEntry } from './model-catalog.ts'
 import type { ModelRows } from './model-rows.ts'
-import { FAVOURITES } from './model-rows.ts'
 
 export const rowId = (prefix: string, index: number): string => `${prefix}-m${index}`
-
-export interface RailProps {
-  readonly tabs: readonly string[]
-  readonly harnesses: readonly HarnessTab[]
-  readonly selected: number
-  /** The keys are on the rail. */
-  readonly focused: boolean
-  readonly select: (index: number) => void
-  /** Opens the agents panel, to add or sign in an agent; none where no panels are drawn. */
-  readonly manage?: (() => void) | null
-}
-
-export function ModelRail({ tabs, harnesses, selected, focused, select, manage }: RailProps) {
-  return (
-    <div className="lx-model-rail">
-      <div
-        className="lx-model-tabs"
-        role="tablist"
-        aria-label="Harnesses"
-        aria-orientation="vertical"
-      >
-        {tabs.map((id, index) => {
-          const harness = harnesses.find((each) => each.id === id)
-          const name = harness?.name ?? 'Favourites'
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              tabIndex={-1}
-              className="lx-model-tab"
-              aria-selected={index === selected}
-              aria-label={name}
-              title={harness?.hint ?? name}
-              data-focused={focused && index === selected ? '' : undefined}
-              data-off={harness && !harness.available ? '' : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => select(index)}
-            >
-              {id === FAVOURITES ? (
-                <Codicon name={index === selected ? 'star-full' : 'star-empty'} size={15} />
-              ) : (
-                <HarnessIcon svg={harness?.icon ?? null} name={name} size={16} />
-              )}
-            </button>
-          )
-        })}
-      </div>
-      {manage ? (
-        <button
-          type="button"
-          className="lx-model-tab lx-model-manage"
-          aria-label="Manage Agents"
-          title="Manage Agents"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={manage}
-        >
-          <Codicon name="add" size={15} />
-        </button>
-      ) : null}
-    </div>
-  )
-}
 
 export interface ListProps {
   readonly rows: ModelRows
@@ -89,6 +24,8 @@ export interface ListProps {
   readonly pick: (entry: ModelEntry) => void
   /** Stars a model; null where the host keeps no favourites, and no star is drawn. */
   readonly star: ((entry: ModelEntry, on: boolean) => void) | null
+  /** Whether picking a row starts a new chat, said on the row where its tab does not say it. */
+  readonly starts?: (entry: ModelEntry) => boolean
 }
 
 interface RowProps {
@@ -98,9 +35,17 @@ interface RowProps {
   readonly list: ListProps
 }
 
+/** A row's tooltip: what keeps it off, that it starts a new chat, else what it is. */
+function rowTitle(entry: ModelEntry, off: boolean, starts: boolean): string | undefined {
+  if (off) return entry.tab.hint ?? undefined
+  if (starts) return `${entry.name}: starts a new chat with ${entry.tab.name}`
+  return entry.description ?? entry.name
+}
+
 function ModelRowView({ entry, suffix, index, list }: RowProps) {
   const starred = list.favourites.includes(entry.value)
   const off = !entry.tab.available
+  const starts = list.starts?.(entry) === true
   return (
     <div
       id={rowId(list.idPrefix, index)}
@@ -109,7 +54,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
       aria-disabled={off || undefined}
       className="lx-model-row"
       data-active={index === list.active ? '' : undefined}
-      title={off ? (entry.tab.hint ?? undefined) : (entry.description ?? entry.name)}
+      title={rowTitle(entry, off, starts)}
       onMouseMove={() => (index === list.active ? undefined : list.setActive(index))}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => list.pick(entry)}
@@ -119,6 +64,7 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
         <span className="lx-model-desc">{entry.description}</span>
       ) : null}
       {suffix ? <span className="lx-model-suffix">{suffix}</span> : null}
+      {starts ? <span className="lx-model-suffix">New chat</span> : null}
       {list.star ? (
         <button
           type="button"
@@ -160,7 +106,12 @@ export function ModelList(list: ListProps) {
     <div ref={box} className="lx-model-list" role="listbox" aria-label="Models">
       {list.rows.groups.map((group) => (
         <div key={group.name ?? ''} role="group" aria-label={group.name ?? undefined}>
-          {group.name ? <div className="lx-model-group">{group.name}</div> : null}
+          {group.name ? (
+            <div className="lx-model-group">
+              <span>{group.name}</span>
+              <span className="lx-model-group-count">{group.rows.length}</span>
+            </div>
+          ) : null}
           {group.rows.map((row) => {
             const at = index
             index += 1

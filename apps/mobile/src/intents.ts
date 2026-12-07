@@ -36,7 +36,14 @@ export const phoneReaders = (log: Log): ContextReaders => ({ log: (text) => log.
 
 const none = (): void => undefined
 
-/** What a problem's buttons do on a phone: try again, or change where the daemon is. */
+/**
+ * What a phone does about a problem with localixd: try again, or change where it is. It has no
+ * install of its own (a server of the phone takes localixd through its updates) and no log to
+ * show, so those buttons are not drawn (`HostView.daemon`).
+ */
+export const PHONE_DAEMON_ACTIONS = ['retry', 'settings'] as const satisfies readonly Action[]
+
+/** What a problem's buttons do on a phone; the ones it does not do are never drawn. */
 function daemonActions(deps: PhoneIntentDeps): Readonly<Record<Action, () => void>> {
   const retry = (): void => deps.feed({ kind: 'retry' })
   return {

@@ -60,7 +60,7 @@ describe('a sign-in that asks', () => {
     })
     // Opened: the sign-in goes on in the browser, the agent still busy signing in.
     expect(driver.view.agents.asking).toBeNull()
-    expect(driver.view.agents.busy).toEqual({ id: CLAUDE, action: 'signin' })
+    expect(driver.view.agents.busy).toEqual({ [CLAUDE]: 'signin' })
   })
 
   test('the request is numbered on the wire, not by the core: the running sign-in takes it', () => {
@@ -117,6 +117,52 @@ describe('a sign-in that asks a key', () => {
       result: { action: 'accept', content: { key: 'sk-or-1' } },
     })
     expect(driver.view.agents.asking).toBeNull()
+  })
+})
+
+const open = (driver: Driver) =>
+  driver.intent({
+    type: 'answer',
+    session: null,
+    ask: must(askId('e-1')),
+    answer: { kind: 'accept' },
+  })
+
+describe('a sign-in page the person opened', () => {
+  test('its agent waits for the browser, with the page kept to open again', () => {
+    const { driver, login } = signingIn()
+    driver.line(link(login))
+    open(driver)
+    expect(driver.view.agents.asking).toBeNull()
+    expect(driver.view.agents.waiting).toEqual({
+      id: CLAUDE,
+      url: 'https://openrouter.ai/auth?x=1',
+    })
+  })
+
+  test('the login’s end, or the person cancelling, ends the wait', () => {
+    const ended = signingIn()
+    ended.driver.line(link(ended.login))
+    open(ended.driver)
+    ended.driver.answer('auth/login', {})
+    expect(ended.driver.view.agents.waiting).toBeNull()
+    const cancelled = signingIn()
+    cancelled.driver.line(link(cancelled.login))
+    open(cancelled.driver)
+    cancelled.driver.intent({ type: 'agent.signin.cancel', id: CLAUDE })
+    expect(cancelled.driver.view.agents.waiting).toBeNull()
+  })
+
+  test('a page declined is not waited on', () => {
+    const { driver, login } = signingIn()
+    driver.line(link(login))
+    driver.intent({
+      type: 'answer',
+      session: null,
+      ask: must(askId('e-1')),
+      answer: { kind: 'decline' },
+    })
+    expect(driver.view.agents.waiting).toBeNull()
   })
 })
 

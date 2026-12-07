@@ -18,8 +18,17 @@
 @media (prefers-contrast:more){:root{--warn:#8f3f06}}
 @media (prefers-contrast:more) and (prefers-color-scheme: dark){:root{--warn:#ffb340}}
 html:not([data-glass]) body{background:var(--ground)}
-body{margin:0;cursor:default;user-select:none;-webkit-user-select:none;overflow:auto!important}
+body{margin:0;cursor:default;user-select:none;-webkit-user-select:none;overflow:auto!important;container-type:inline-size}
 main{max-width:680px;margin:0 auto;padding:26px 28px 48px}
+/* Narrower than a row on one line (a label of 160 beside its reset and its 196 pop-up, the
+   gaps and margins: 488, split.rs DOCS_BESIDE_CHAT), the control goes under its label at the
+   row's width, and the page's margins narrow: a label never wraps a word to a line. */
+@container (max-width:487px){
+  main{padding:20px 16px 40px}
+  .row{flex-wrap:wrap;row-gap:6px;padding:8px 12px}
+  .row .l{flex:1 0 100%}
+  .row select{flex:1;width:auto;min-width:0}
+}
 h1{font-size:22px;line-height:26px;font-weight:600;text-wrap:balance;margin:0 0 4px}
 .lead{text-wrap:pretty;color:var(--ink-2);margin:0 0 22px}
 h2{font-size:15px;line-height:20px;font-weight:600;text-wrap:balance;color:var(--fg);margin:28px 4px 8px}
@@ -111,6 +120,7 @@ input[type=text],input:not([type]),input[type=search]{cursor:text}
 // A change shows at once, here, and the answer overwrites it: a change turned down snaps back.
 const post = (change) => window.ipc && window.ipc.postMessage("k" + JSON.stringify(change));
 /*SETTINGS_REACT*/
+/*REVEAL_JS*/
 const preferences = window.mountPreferences(document.getElementById("preferences"), post);
 const RESET = ["M3.5 8a4.5 4.5 0 1 0 1.4-3.3", "M3.5 3v2.2h2.2"];
 // What the page shows of the settings, ahead of the answer, and what the person was last asking.

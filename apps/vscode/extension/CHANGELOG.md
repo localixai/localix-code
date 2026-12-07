@@ -5,6 +5,15 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Starred models live in localixd, the same in every client of it (the app, the phone): the
+  ones in `localix.favoriteModels` are carried there once on the first connection, and the
+  setting is cleared.
+- A model of another agent in a chat that has started lists with its agent and starts a new
+  chat with it when picked, in the chat's folder, in place of the button that only offered one.
+
+- A place gone to is shown, as in the app: Open Daemon Settings shows the daemon's settings
+  alone (its path and automatic install), and a file the chat opens at its lines lights those
+  lines for a moment in the editor's own colour for a place it goes to.
 - Signing an agent in follows ACP for every agent: the agents panel offers the ways the agent
   names, several as one Sign In with a list to pick from; what the agent asks while it signs in
   (a page to open, a key to give) shows under its row and is answered there. A way that is a

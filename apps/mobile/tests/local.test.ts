@@ -10,7 +10,7 @@ import { describe, expect, test } from 'bun:test'
 import { addConnection, localConnection, readConnections, syncLocal } from '../src/connections.ts'
 import type { Shell } from '../src/local.ts'
 import { createLocal, megabytes } from '../src/local.ts'
-import { catalogOf, openedOf, serverOf, signInOf } from '../src/local-wire.ts'
+import { catalogOf, openedOf, serverOf } from '../src/local-wire.ts'
 import type { Shelf } from '../src/settings.ts'
 
 const installing = {
@@ -87,17 +87,12 @@ describe('reading what the shell says', () => {
     expect(server?.job?.steps[0]?.why).toBe('port')
   })
 
-  test('only a web address is opened, and a sign-in keeps its lines', () => {
+  test('only a web address is opened', () => {
     expect(openedOf({ id: 'a', url: 'https://claude.ai/oauth' })).toEqual({
       id: 'a',
       url: 'https://claude.ai/oauth',
     })
     expect(openedOf({ id: 'a', url: 'file:///etc/passwd' })).toBeNull()
-    expect(signInOf({ id: 'a', lines: ['Open', 3], ended: null })).toEqual({
-      id: 'a',
-      lines: ['Open'],
-      ended: null,
-    })
   })
 
   test('the catalog lists the agents and keys offered', () => {

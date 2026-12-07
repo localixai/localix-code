@@ -49,7 +49,7 @@ describe('intent router', () => {
       ...(s === null || key === null
         ? []
         : [{ type: 'prompt' as const, session: s, key, parts: [] }]),
-      { type: 'session.new', harness: null, cwd: null, prompt: null },
+      { type: 'session.new', harness: null, cwd: null, prompt: null, model: null },
       { type: 'file.open', path: '/a', lines: { start: 3, end: 3 }, side: false },
       { type: 'file.reveal', path: '/a' },
       { type: 'ref.show', ref: { kind: 'terminal', terminal: 'zsh' } },
@@ -58,17 +58,11 @@ describe('intent router', () => {
       { type: 'code.insert', text: 'x' },
       { type: 'code.file', text: 'x', language: 'ts' },
       { type: 'code.terminal', text: 'ls' },
-      {
-        type: 'agent.signin.run' as const,
-        id: 'claude-acp' as never,
-        command: { argv: ['claude', 'auth', 'login'], env: [] },
-      },
       { type: 'copy', text: 'x' },
       ...(s === null ? [] : [{ type: 'session.pop' as const, id: s }]),
       { type: 'chat.pop' as const },
       { type: 'pick' as const, request: 1, what: 'folder' as const, session: null, option: null },
       { type: 'daemon', action: 'retry' as const },
-      { type: 'model.favorite' as const, value: 'opus', on: true },
       { type: 'problems.fix' as const },
       { type: 'changes.review' as const },
       { type: 'branch.pick' as const, at: { x: 0, y: 0 } },
@@ -82,10 +76,18 @@ describe('intent router', () => {
 
   test('every other intent goes to the core with its page', () => {
     const { handlers, host, core } = setup()
-    const intent = decodeIntent({ type: 'cancel', session: 's1' })
-    if (intent === null) throw new Error('decode')
-    routeIntent(handlers, view, intent)
-    expect(core).toEqual([{ view, intent: { type: 'cancel', session: 's1' } as CoreIntent }])
+    for (const raw of [
+      { type: 'cancel', session: 's1' },
+      { type: 'model.favorite', value: 'opus', on: true },
+    ]) {
+      const intent = decodeIntent(raw)
+      if (intent === null) throw new Error('decode')
+      routeIntent(handlers, view, intent)
+    }
+    expect(core).toEqual([
+      { view, intent: { type: 'cancel', session: 's1' } as CoreIntent },
+      { view, intent: { type: 'model.favorite', value: 'opus', on: true } },
+    ])
     expect(host).toEqual([])
   })
 

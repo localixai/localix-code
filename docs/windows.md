@@ -293,6 +293,28 @@ share }`, the branch at `path` giving its children before `at` that share. The d
 tree only when every pane of it has a key, so a path the window read names the same branch in
 the store. It is restored when the project or app opens again.
 
+### A narrow window
+
+As the window narrows, each part gives way only when the next has reached its least
+(`deck_size.rs`):
+
+1. The sidebar narrows to its least (200 points), then becomes the 52-point rail. It counts
+   the documents' least beside a chat, not only the chat's.
+2. The documents and the chat narrow to their leasts: the chat 320 points, the documents
+   beside it 488 together (a row of Settings on one line; `split.rs` `DOCS_BESIDE_CHAT`), each
+   pane of a split 190.
+3. Narrower still, the session's documents and its chat become **one pane with one row of
+   tabs**, its documents first and its chats after them (`session::stacks`, `split::merged`).
+   The pane in use stays in sight; the next-pane keys go round all of the session's panes.
+   The layout is not changed: widened 24 points past the width that merged them (so a live
+   resize does not flicker across the line), the two stand side by side again at the shares
+   they had.
+4. One pane narrows to the chat's least; the window is never narrower than the rail and it,
+   372 points (`placement::LEAST`).
+
+A page fits the pane it is drawn in, not the window: a row of Settings narrower than one line
+puts its control under its label at the row's width, and a label never wraps a word to a line.
+
 ### A new pane
 
 Split Right (⌘D) and Split Down (⇧⌘D) ask the desk for a terminal on that side of the pane in

@@ -6,7 +6,8 @@
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
-import type { Action, Route, SignInCommand } from './state.ts'
+import type { Action, Route } from './state.ts'
+import type { TerminalKey } from './terminal.ts'
 import type {
   ActiveEditor,
   ContextRef,
@@ -133,11 +134,13 @@ export const INTENTS = [
   'history.older',
   'usage.refresh',
   'agents.catalog',
+  'agents.status',
   'agent.add',
   'agent.define',
   'agent.remove',
   'agent.signin',
-  'agent.signin.run',
+  'agent.signin.keys',
+  'agent.signin.cancel',
   'agent.signout',
   'mentions',
   'links',
@@ -159,6 +162,16 @@ export const INTENTS = [
   'daemon',
   'copy',
 ] as const
+/**
+ * A model of another harness picked in chat `from`, which can no longer move: the new chat starts
+ * in that chat's folder with this value of the model option `option` alone.
+ */
+export interface StartModel {
+  readonly from: SessionId
+  readonly option: string
+  readonly value: string
+}
+
 export type IntentType = (typeof INTENTS)[number]
 
 export type Intent =
@@ -176,6 +189,8 @@ export type Intent =
       /** Absolute folder; null for the workspace's first. */
       readonly cwd: string | null
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly DraftPart[] } | null
+      /** A model of another harness picked in a started chat (`StartModel`); null: the draft's. */
+      readonly model: StartModel | null
     }
   | { readonly type: 'session.open'; readonly id: SessionId }
   | { readonly type: 'session.delete'; readonly id: SessionId }
@@ -270,6 +285,8 @@ export type Intent =
   | { readonly type: 'usage.refresh' }
   /** Fetch the ACP registry's list of agents for the agents panel (`ViewState.agents`). */
   | { readonly type: 'agents.catalog' }
+  /** Ask each running agent whose sign-in is not known yet how it stands (`agents.signedIn`). */
+  | { readonly type: 'agents.status' }
   /** Install one of the registry's agents as a harness; `force` installs it again. */
   | { readonly type: 'agent.add'; readonly id: HarnessId; readonly force: boolean }
   /** Add an agent the registry does not list by the command that starts it (`commandWords`). */
@@ -281,13 +298,24 @@ export type Intent =
     }
   /** Take away a harness added from the registry or by its command. */
   | { readonly type: 'agent.remove'; readonly id: HarnessId }
-  /** Sign a harness in by one of its ways (`HarnessView.signIn`). */
-  | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
   /**
-   * Run a harness's own sign-in program (ACP's terminal way, its command as localixd gives it) where
-   * the host can show it, a terminal of the editor; the host asks the harnesses again when it ends.
+   * Sign a harness in by one of its ways (`HarnessView.signIn`): one the agent does itself is
+   * asked of it; its own program (a `terminal` way) the daemon runs on a terminal of its own,
+   * whose screen the view keeps (`AgentsView.terminal`).
    */
-  | { readonly type: 'agent.signin.run'; readonly id: HarnessId; readonly command: SignInCommand }
+  | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
+  /** What the person typed into the agent's sign-in program, in order. */
+  | {
+      readonly type: 'agent.signin.keys'
+      readonly id: HarnessId
+      readonly keys: readonly TerminalKey[]
+    }
+  /**
+   * Stop a harness's sign-in that has not ended (a browser page closed, a key not given): its
+   * `auth/login` is cancelled at the daemon and its questions answered as cancelled. The person
+   * stopping it is no failure, so nothing is said.
+   */
+  | { readonly type: 'agent.signin.cancel'; readonly id: HarnessId }
   | { readonly type: 'agent.signout'; readonly id: HarnessId }
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
@@ -366,4 +394,5 @@ export type CoreIntent =
       readonly harness: HarnessId | null
       readonly cwd: string | null
       readonly prompt: { readonly key: PromptKey; readonly parts: readonly PromptPart[] } | null
+      readonly model: StartModel | null
     }

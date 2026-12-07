@@ -10,7 +10,7 @@ export interface Edges {
   readonly end: boolean
 }
 
-export function useEdges(row: React.RefObject<HTMLDivElement | null>): Edges {
+export function useEdges(row: React.RefObject<HTMLElement | null>): Edges {
   const [edges, setEdges] = useState<Edges>({ start: false, end: false })
   useEffect(() => {
     const node = row.current

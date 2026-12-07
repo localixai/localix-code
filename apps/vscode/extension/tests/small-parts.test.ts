@@ -112,7 +112,6 @@ describe('attachAs', () => {
 describe('workspace info', () => {
   test('settings with their defaults; only local folders', () => {
     expect(readSettings({ get: (_key, fallback) => fallback }, ['m1'])).toEqual({
-      favoriteModels: [],
       recentModels: ['m1'],
       enterSends: true,
       showThoughts: false,

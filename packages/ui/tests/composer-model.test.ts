@@ -49,7 +49,7 @@ const select = (id: string, category: string | null, values: readonly string[]):
       {
         id: null,
         name: null,
-        values: values.map((v) => ({ value: v, name: v, description: null })),
+        values: values.map((v) => ({ value: v, name: v, description: null, provider: null })),
       },
     ],
   },
@@ -107,7 +107,7 @@ const HARNESSES: HarnessView[] = [
   },
 ]
 
-const value = (v: string, name: string) => ({ value: v, name, description: null })
+const value = (v: string, name: string) => ({ value: v, name, description: null, provider: null })
 
 const MODEL: OptionView = {
   kind: 'select',
@@ -211,4 +211,29 @@ test('on the rail the arrows change the tab, → Tab or Enter go back to the lis
   expect(pickerKey(at('rail', 2, 0), 'tab', room)?.focus.zone).toBe('list')
   expect(pickerKey(at('rail', 2, 0), 'enter', room)).toEqual({ focus: at('list', 2, 0), act: null })
   expect(pickerKey(at('rail', 2, 0), 'escape', room)?.act).toBe('close')
+})
+
+test('a provider the harness says is the entry’s, and its model’s own name the row’s', () => {
+  const said: OptionView = {
+    ...MODEL,
+    value: 'claude/x',
+    choices: {
+      groups: [
+        {
+          id: 'claude',
+          name: 'Claude Code',
+          values: [
+            {
+              value: 'claude/openai/sol',
+              name: 'OpenAI · GPT-6.2 Sol',
+              description: null,
+              provider: { name: 'OpenAI', model: 'GPT-6.2 Sol' },
+            },
+          ],
+        },
+      ],
+    },
+  }
+  const entry = catalogOf(said, HARNESSES, null).entries[0]
+  expect(entry).toMatchObject({ provider: 'OpenAI', name: 'GPT-6.2 Sol', short: 'GPT-6.2 Sol' })
 })

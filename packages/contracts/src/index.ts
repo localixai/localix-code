@@ -3,6 +3,7 @@
  * state), the ops that change it, the bridge between host and page, and the decoders that parse
  * what crosses an edge. No logic beyond each shape's own rules.
  */
+export * from './agents-busy.ts'
 export * from './brand.ts'
 export * from './context.ts'
 export * from './bridge.ts'
@@ -12,6 +13,7 @@ export * from './ops.ts'
 export * from './own-agent.ts'
 export * from './session.ts'
 export * from './state.ts'
+export * from './terminal.ts'
 export * from './transcript.ts'
 export * from './window-tool.ts'
 export * from './git-view.ts'

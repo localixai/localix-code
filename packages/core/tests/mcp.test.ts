@@ -34,7 +34,7 @@ function withFolder(driver: Driver): Driver {
 }
 
 const newChat = (driver: Driver): void =>
-  void driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })
+  void driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
 
 describe('the host sets no servers', () => {
   test('a new chat and an opened one are sent an empty list', () => {

@@ -10,10 +10,11 @@
  *
  *   node scripts/update-manifest.mjs --key <private key> --apk <file> --version <x.y.z>
  *     --code <versionCode> --url <where the APK is published> --out <folder>
- *     [--pins <pins.json>] [--serial <n>] [--agents claude=2.1.30,codex=0.9.0]
+ *     [--pins <pins.json>] [--serial <n>] [--dev true] [--agents claude=2.1.30,codex=0.9.0]
  *     [--min-app <v>] [--min-localixd <v>] [--min-node <v>] [--min-ubuntu <v>] [--min-system <v>]
  *     [--min-agent claude=2.1.0,...]
  *
+ * A dev build's APK is refused unless `--dev true` (scripts/dev-updates.mjs), and a prod one with it.
  * An urgent patch is a release whose `min` is raised: servers below it show it as urgent. The
  * serial (seconds since the epoch unless given) only grows: the app refuses an older manifest.
  */
@@ -53,6 +54,12 @@ function need(given, name) {
   return value
 }
 
+/** Whether `apk` is the dev channel's app: its manifest names the package `ai.localix.code.test`. */
+const isDevBuild = (apk) =>
+  execFileSync('unzip', ['-p', apk, 'AndroidManifest.xml']).includes(
+    Buffer.from('ai.localix.code.test', 'utf16le'),
+  )
+
 /** A field set only when given. */
 const withMin = (layer, min) => (min === undefined ? layer : { ...layer, min })
 
@@ -64,6 +71,11 @@ function main() {
   const pins = JSON.parse(
     readFileSync(given.pins ?? resolve(here, '../src-tauri/pins.json'), 'utf8'),
   )
+  // A dev build (LOCALIX_CODE_CHANNEL=dev) is the app `ai.localix.code.test`, which trusts a test
+  // key and reads a Mac: it is never signed into a release's manifest.
+  if (isDevBuild(apk) !== (given.dev === 'true')) {
+    throw new Error(given.dev === 'true' ? `${apk} is not a dev build` : `${apk} is a dev build`)
+  }
   const sha256 = createHash('sha256').update(readFileSync(apk)).digest('hex')
   const code = Number(need(given, 'code'))
   if (!Number.isSafeInteger(code) || code <= 0) throw new Error('--code is a whole number')

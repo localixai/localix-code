@@ -689,7 +689,8 @@
             "type": "string"
           },
           "default": [],
-          "markdownDescription": "Models starred in the model picker."
+          "markdownDescription": "Models starred before 0.6: carried into localixd once, then cleared.",
+          "markdownDeprecationMessage": "Starred models live in localixd now, the same in every client: star them in the model picker."
         },
         "localix.autoInstall": {
           "type": "boolean",

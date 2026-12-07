@@ -1,0 +1,161 @@
+/**
+ * An agent signing in by its own program (a `terminal` way), as every host sees it: the daemon
+ * runs it on a terminal of its own (`terminals/open`, source `signIn`, no folder named), its frames
+ * become the screen in the view, what the person types goes back as key events, Cancel closes it,
+ * and a program that ends with 0 has the agent asked how it stands. One way of the agent's own is
+ * still asked of the agent.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import { harnessId, rowText } from '@localix-code/contracts'
+
+import { Driver, must } from './support/driver.ts'
+
+const CLI = must(harnessId('localix-cli'))
+
+const withWays = {
+  jsonrpc: '2.0',
+  method: '_ai.localix/harnesses/changed',
+  params: {
+    changed: [],
+    harnesses: [
+      {
+        id: 'localix-cli',
+        name: 'Localix CLI',
+        state: 'ready',
+        authMethods: [
+          { id: 'openrouter', name: 'OpenRouter', kind: 'agent' },
+          { id: 'cli', name: 'In a terminal', kind: 'terminal' },
+        ],
+      },
+    ],
+  },
+}
+
+const frame = (terminalId: string, full: boolean, lines: unknown[]) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/terminals/frame',
+  params: {
+    terminalId,
+    cols: 60,
+    rows: 20,
+    full,
+    lines,
+    styles: [{ fg: '#ff0000', bold: true }],
+    cursor: { x: 2, y: 1, shape: 'block', blinking: false },
+    alternate: false,
+    scroll: { total: 20, offset: 0, len: 20 },
+  },
+})
+
+const exited = (terminalId: string, code: number) => ({
+  jsonrpc: '2.0',
+  method: '_ai.localix/terminals/exited',
+  params: { terminalId, code },
+})
+
+/** A program way taken and the daemon's terminal opened as `t-1`. */
+function running(): Driver {
+  const driver = new Driver().ready()
+  driver.line(withWays)
+  driver.intent({ type: 'agent.signin', id: CLI, method: 'cli' })
+  driver.answer('_ai.localix/terminals/open', { terminalId: 't-1' })
+  return driver
+}
+
+describe('an agent’s sign-in program on the daemon’s terminal', () => {
+  test('a terminal way is opened by the daemon, with no folder; an own way asks the agent', () => {
+    const driver = new Driver().ready()
+    driver.line(withWays)
+    driver.intent({ type: 'agent.signin', id: CLI, method: 'cli' })
+    expect(driver.last('_ai.localix/terminals/open')?.params).toEqual({
+      source: { kind: 'signIn', harnessId: 'localix-cli', methodId: 'cli' },
+      cols: 60,
+      rows: 20,
+    })
+    expect(driver.count('auth/login')).toBe(0)
+    expect(driver.view.agents.terminal?.state).toEqual({ at: 'opening' })
+    driver.intent({ type: 'agent.signin', id: CLI, method: 'openrouter' })
+    expect(driver.count('auth/login')).toBe(1)
+  })
+
+  test('its frames are its screen: a full one, then the rows that changed, looks resolved', () => {
+    const driver = running()
+    driver.line(frame('t-1', true, [{ y: 0, spans: [{ x: 0, text: 'Provider' }] }]))
+    driver.line(frame('t-1', false, [{ y: 1, spans: [{ x: 2, text: 'OpenAI', style: 0 }] }]))
+    const screen = must(driver.view.agents.terminal).screen
+    expect(screen.lines.map(rowText).slice(0, 2)).toEqual(['Provider', '  OpenAI'])
+    expect(screen.lines[1]?.[0]?.look).toEqual({ fg: '#ff0000', bold: true })
+    expect(screen.cursor).toEqual({ x: 2, y: 1, shape: 'block', blinking: false })
+    // Another terminal's frame is not this one's.
+    driver.line(frame('t-9', true, []))
+    expect(rowText(must(driver.view.agents.terminal).screen.lines[0] ?? [])).toBe('Provider')
+  })
+
+  test('what the person types goes to the program as key events', () => {
+    const driver = running()
+    const mods = { shift: false, ctrl: true, alt: false, meta: false }
+    driver.intent({
+      type: 'agent.signin.keys',
+      id: CLI,
+      keys: [
+        { type: 'text', text: 'sk-1' },
+        { type: 'key', code: 'KeyC', text: 'c', mods },
+      ],
+    })
+    expect(driver.last('_ai.localix/terminals/input')?.params).toEqual({
+      terminalId: 't-1',
+      events: [
+        { type: 'text', text: 'sk-1' },
+        { type: 'key', code: 'KeyC', text: 'c', mods: { ctrl: true } },
+      ],
+    })
+  })
+})
+
+describe('an agent’s sign-in program put away or ended', () => {
+  test('Cancel closes its terminal and puts it away', () => {
+    const driver = running()
+    driver.intent({ type: 'agent.signin.cancel', id: CLI })
+    expect(driver.last('_ai.localix/terminals/close')?.params).toEqual({ terminalId: 't-1' })
+    expect(driver.view.agents.terminal).toBeNull()
+  })
+
+  test('cancelled before the daemon answered, the terminal it opens is closed', () => {
+    const driver = new Driver().ready()
+    driver.line(withWays)
+    driver.intent({ type: 'agent.signin', id: CLI, method: 'cli' })
+    driver.intent({ type: 'agent.signin.cancel', id: CLI })
+    driver.answer('_ai.localix/terminals/open', { terminalId: 't-2' })
+    expect(driver.last('_ai.localix/terminals/close')?.params).toEqual({ terminalId: 't-2' })
+    expect(driver.view.agents.terminal).toBeNull()
+  })
+
+  test('ended with 0, the agent is asked how it stands; its last screen stays', () => {
+    const driver = running()
+    driver.line(exited('t-1', 0))
+    expect(driver.view.agents.terminal?.state).toEqual({
+      at: 'ended',
+      terminal: 't-1',
+      end: { code: 0, signal: null },
+    })
+    expect(driver.last('auth/status')?.params).toEqual({
+      _meta: { 'ai.localix/harness': { id: 'localix-cli' } },
+    })
+  })
+
+  test('ended otherwise, nobody is asked; one the daemon refused says why', () => {
+    const driver = running()
+    const asked = driver.count('auth/status')
+    driver.line(exited('t-1', 1))
+    expect(driver.count('auth/status')).toBe(asked)
+    const refused = new Driver().ready()
+    refused.line(withWays)
+    refused.intent({ type: 'agent.signin', id: CLI, method: 'cli' })
+    refused.fail('_ai.localix/terminals/open', -32602, 'not a terminal sign-in method')
+    expect(refused.view.agents.terminal?.state).toEqual({
+      at: 'failed',
+      why: 'not a terminal sign-in method',
+    })
+  })
+})

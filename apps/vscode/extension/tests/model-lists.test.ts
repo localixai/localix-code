@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { OptionView, SessionId, ViewState } from '@localix-code/contracts'
 
-import { pickedModel, stringList, withFavorite, withRecent } from '../src/settings/model-lists.ts'
+import { ModelLists, pickedModel, stringList, withRecent } from '../src/settings/model-lists.ts'
 
 const select = (id: string, category: string | null): OptionView =>
   ({
@@ -32,10 +32,24 @@ describe('model lists', () => {
     expect(withRecent(full, 'x')).toEqual(['x', '1', '2', '3', '4', '5', '6', '7'])
   })
 
-  test('favourites: added at the end once, removed anywhere', () => {
-    expect(withFavorite(['a'], 'b', true)).toEqual(['a', 'b'])
-    expect(withFavorite(['a', 'b'], 'a', true)).toEqual(['b', 'a'])
-    expect(withFavorite(['a', 'b'], 'a', false)).toEqual(['b'])
+  test('the stars kept in the setting go to localixd once, in order, and the setting clears', () => {
+    let kept: unknown = ['a', 'b']
+    const starred: string[] = []
+    const lists = new ModelLists({
+      state: () => state([]),
+      recentStore: { get: () => undefined, update: () => Promise.resolve() },
+      favorites: () => kept,
+      writeFavorites: (list) => {
+        kept = list
+        return Promise.resolve()
+      },
+      changed: () => undefined,
+      warn: () => undefined,
+    })
+    lists.carryFavorites((value) => starred.push(value))
+    lists.carryFavorites((value) => starred.push(value))
+    expect(starred).toEqual(['a', 'b'])
+    expect(kept).toEqual([])
   })
 
   test('stored values that are not string lists read as empty', () => {

@@ -22,13 +22,22 @@ import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
 import { call, log, meta } from './tx.ts'
 import type { Obj } from './wire.ts'
-import { bool, child, knownTag, list, obj, str } from './wire.ts'
+import { bool, child, knownTag, list, metaOf, obj, str } from './wire.ts'
 
 function valuesOf(entries: readonly Obj[]): Choices['groups'][number]['values'] {
   return entries.flatMap((entry) => {
     const value = str(entry, 'value')
     if (value === null) return []
-    return [{ value, name: str(entry, 'name') ?? value, description: str(entry, 'description') }]
+    const said = metaOf('SessionConfigSelectOption', entry, 'ai.localix/provider')
+    const provider = said ? { name: said.name, model: said.model } : null
+    return [
+      {
+        value,
+        name: str(entry, 'name') ?? value,
+        description: str(entry, 'description'),
+        provider,
+      },
+    ]
   })
 }
 

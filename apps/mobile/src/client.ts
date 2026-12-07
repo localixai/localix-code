@@ -26,7 +26,7 @@ import type { Transport } from '@localix-ai/localixd-sdk'
 
 import { daemonPort } from './daemon.ts'
 import { daemonFiles } from './files.ts'
-import { phoneIntents, phoneReaders } from './intents.ts'
+import { PHONE_DAEMON_ACTIONS, phoneIntents, phoneReaders } from './intents.ts'
 
 /** The screen's one view: the phone shows one chat page. */
 const SCREEN = viewId('phone') as ViewId
@@ -112,7 +112,12 @@ export function createClient(deps: ClientDeps): Client {
   into.feed = (event) => loop.feed(event)
   loop.feed({
     kind: 'host',
-    host: hostAbilities({ answers, readers: phoneReaders(log), ports: {} }),
+    host: hostAbilities({
+      answers,
+      readers: phoneReaders(log),
+      ports: {},
+      own: { daemon: PHONE_DAEMON_ACTIONS },
+    }),
   })
   loop.feed(workspaceOf(deps.folder))
   for (const event of queued.splice(0)) loop.feed(event)

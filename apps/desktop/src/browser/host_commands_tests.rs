@@ -113,6 +113,7 @@ fn unnamed_too() -> Vec<(Cmd, Route, Drawn)> {
         (Cmd::Noted(noted), Route::Current, Drawn::Itself),
         (Cmd::Strip, Route::All, Drawn::Told),
         (Cmd::Go(String::new()), Route::Current, Drawn::Settles),
+        (Cmd::Light(Key::Term(1)), Route::Current, Drawn::Itself),
         (Cmd::Arranged(vec![], vec![]), Route::All, Drawn::Settles),
         (Cmd::NewWindow(2), Route::Current, Drawn::Itself),
         (Cmd::Adopt, Route::Current, Drawn::Settles),

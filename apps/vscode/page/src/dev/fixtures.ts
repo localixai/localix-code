@@ -16,6 +16,7 @@ import type {
   ViewState,
 } from '@localix-code/contracts'
 import {
+  ACTIONS,
   CONTEXT_KINDS,
   harnessId,
   HOST_SHOWN_INTENTS,
@@ -49,9 +50,7 @@ const HARNESSES: readonly HarnessView[] = [
     icon: ICON_A,
     source: 'installed',
     removable: true,
-    signIn: [
-      { id: 'claude-login', name: 'Sign in', description: null, kind: 'agent', command: null },
-    ],
+    signIn: [{ id: 'claude-login', name: 'Sign in', description: null, kind: 'agent' }],
   },
   {
     id: must(harnessId('codex')),
@@ -69,6 +68,15 @@ const HARNESSES: readonly HarnessView[] = [
     icon: null,
     source: 'detected',
     removable: false,
+    signIn: [],
+  },
+  {
+    id: must(harnessId('localix-cli')),
+    name: 'Localix CLI',
+    state: 'ready',
+    icon: null,
+    source: 'installed',
+    removable: true,
     signIn: [],
   },
   {
@@ -91,6 +99,7 @@ export const EDITOR_HOST: HostView = {
     'localix.addSelection': { key: 'ctrl+shift+alt+k', mac: 'ctrl+cmd+k' },
   },
   dropHint: 'Hold Shift while dragging files from VS Code',
+  daemon: ACTIONS,
 }
 
 const READY: ConnectionView = {
@@ -153,9 +162,9 @@ export function listState(now: number): ViewState {
       commands: [],
       loading: false,
     },
+    favourites: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],
     settings: {
       ...EMPTY_STATE.settings,
-      favoriteModels: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],
       recentModels: [
         'claude/sonnet',
         'codex/gpt-6.2-sol',

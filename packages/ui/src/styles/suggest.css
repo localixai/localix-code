@@ -174,13 +174,19 @@
   align-items: center;
   gap: 2px;
   height: 22px;
-  padding: 0 6px 0 2px;
-  overflow: hidden;
+  padding: 0 0 0 2px;
   border-bottom: 1px solid var(--lx-suggest-border);
   color: var(--lx-fg-faint);
   font-family: var(--lx-font);
   font-size: var(--lx-text-xs);
   white-space: nowrap;
+}
+
+/* The steps after the back arrow, in one line that scrolls sideways (`.lx-across`). */
+.lx-sw-crumb-row {
+  flex: 1;
+  gap: 2px;
+  padding-right: 6px;
 }
 
 .lx-sw-back,
@@ -197,6 +203,7 @@
 }
 
 .lx-sw-back {
+  flex: none;
   width: 18px;
   justify-content: center;
   padding: 0;

@@ -1,24 +1,20 @@
 /**
  * The model in the composer's toolbar: its harness's mark, its short name and the effort dimmed,
  * in the form the row has room for (`toolbar-fit.ts`: with the effort, or without; past that the
- * name is cut, never the mark). A press, a tag, or Cmd/Ctrl+. in the field opens the picker above
- * it (`model-panel.tsx`); a right press opens the recent models instead (`recent-menu.tsx`).
+ * name is cut, never the mark). A press, a tag, or Cmd/Ctrl+. in the field opens the picker in the
+ * drawer from the bottom (`model-panel.tsx`); a right press opens the recent models instead (`recent-menu.tsx`).
  */
 import type { SessionId } from '@localix-code/contracts'
 import type { FC } from 'react'
-import type { RefObject } from 'react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import { HarnessIcon } from '../../controls/harness-icon.tsx'
-import type { PanelPlace } from '../../controls/popover.tsx'
 import { Popover } from '../../controls/popover.tsx'
 import { Icon } from '../../icons/icon.tsx'
 import type { ModelFace } from '../picker-face.ts'
 import type { Form } from '../toolbar-fit.ts'
 import { ModelPanel } from './model-panel.tsx'
-import { panelPlace } from './panel-place.ts'
 import { RecentMenu } from './recent-menu.tsx'
-import { touchFirst } from '../../lib/caret.ts'
 import { PickerFrame } from './picker-frame.tsx'
 
 const Body: FC<{ readonly face: ModelFace; readonly effort: boolean }> = ({ face, effort }) => (
@@ -50,26 +46,6 @@ export interface ModelChipProps {
   readonly restore: () => void
 }
 
-/** The picker's place, measured once each time it opens (`panel-place.ts`); null while shut. */
-function usePlace(root: RefObject<HTMLDivElement | null>, open: boolean): PanelPlace | null {
-  const [place, setPlace] = useState<PanelPlace | null>(null)
-  useLayoutEffect(() => {
-    const node = root.current
-    if (!open || !node) {
-      setPlace(null)
-      return
-    }
-    const trigger = node.getBoundingClientRect()
-    const composer = node.closest('.lx-composer')?.getBoundingClientRect() ?? trigger
-    const app = node.closest('.lx-app')?.getBoundingClientRect()
-    const page = app ?? { left: 0, right: document.documentElement.clientWidth, top: 0 }
-    setPlace(
-      panelPlace({ trigger, composer, page, pageHeight: window.innerHeight, touch: touchFirst() }),
-    )
-  }, [root, open])
-  return place
-}
-
 export function ModelChip(props: ModelChipProps) {
   const { session, face, favourites, recents, form, open, setOpen, restore } = props
   const root = useRef<HTMLDivElement>(null)
@@ -79,7 +55,6 @@ export function ModelChip(props: ModelChipProps) {
     restore()
   }, [setOpen, restore])
   const closeRecent = useCallback(() => setRecent(false), [])
-  const place = usePlace(root, open)
   return (
     <div ref={root} className="lx-model-chip">
       <button
@@ -103,11 +78,12 @@ export function ModelChip(props: ModelChipProps) {
       </button>
       <PickerFrame
         open={open}
-        place={place}
+        place={null}
         close={close}
         anchor={root}
         title="Model"
-        className="lx-model-pop"
+        className="lx-model-drawer"
+        drawer
       >
         <ModelPanel session={session} face={face} favourites={favourites} close={close} />
       </PickerFrame>

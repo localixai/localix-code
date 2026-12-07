@@ -391,6 +391,7 @@ pub(super) fn page(marks: &str) -> String {
     PAGE.replacen("/*STRIP_REACT*/", include_str!("strip.bundle.js"), 1)
         .replacen("/*RESIZE_HANDLES*/", include_str!("resize.js"), 1)
         .replacen("/*ACROSS_JS*/", include_str!("../page/across.js"), 1)
+        .replacen("/*REVEAL_JS*/", include_str!("../page/reveal.js"), 1)
         .replacen("/*DIALOG_CSS*/", include_str!("dialog.css"), 1)
         .replacen("/*TREE_JS*/", include_str!("tree.js"), 1)
         .replacen("/*TREE_ROWS_JS*/", include_str!("tree_rows.js"), 1)

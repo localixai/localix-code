@@ -34,13 +34,13 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
    and the tabs' row's are filled in from strip.rs): beside the window's buttons, where the shown tab
    is, as crumbs: its project (a folder), then the tab; each a button whose menu is the system's
    (host_project.rs): every project and Open Folder, or the project's tabs. A dot on the project's
-   crumb: something happened in another one, out of sight. Then the window's own buttons. */
-#cr{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;white-space:nowrap}
-#cr .c{flex:0 1 auto;display:flex;align-items:center;gap:5px;min-width:0;height:24px;padding:0 6px;border-radius:6px;font-size:12px;line-height:15px;font-weight:400;color:var(--ink-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+   crumb: something happened in another one, out of sight. Then the window's own buttons. More
+   than fit is never cut or squeezed: the crumbs scroll sideways (`across`), the tab's in view. */
+#cr{display:flex;align-items:center;gap:2px;min-width:0;white-space:nowrap}
+#cr .c{flex:none;display:flex;align-items:center;gap:5px;min-width:0;height:24px;padding:0 6px;border-radius:6px;font-size:12px;line-height:15px;font-weight:400;color:var(--ink-2);transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
 #cr .c:hover{color:var(--ink);background:var(--ov-2);transition:none}
 #cr .c:active{background:var(--ov-3);transition:none}
-#cr .c .n{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#cr .c.here{flex:0 2 auto;font-size:12px;line-height:15px;font-weight:500;color:var(--fg)}
+#cr .c.here{font-size:12px;line-height:15px;font-weight:500;color:var(--fg)}
 #cr .c svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
 #cr .c .mk{display:flex}
 #cr .c .mk svg{fill:currentColor;stroke:none}
@@ -49,10 +49,14 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 #cr .sep{flex:none;padding:0 1px;font-size:12px;line-height:15px;color:var(--ink-3)}
 #lead>.b{width:24px;min-width:24px;height:24px;border-radius:var(--r-2)}
 #lead>.b svg{width:14px;height:14px}
-/* The bar: the crumbs, then the window's own buttons at the end. The crumbs give way when the
+/* The bar: the crumbs, then the window's own buttons at the end. The crumbs scroll sideways if the
    window is narrow, and with less room still the buttons go into "»" (fit). */
 #bar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;height:{{bar}}px;padding:0 8px;box-sizing:border-box}
 #lead{display:flex;align-items:center;gap:4px;min-width:0}
+/* The search open lies over the bar (search/style.ts): the crumbs and the buttons under it step
+   aside until it closes, still where they were, so nothing moves or shows through its glass. */
+#lead,#end{transition:opacity var(--t-out) var(--ease)}
+#bar:has(.sx-field.open) :is(#lead,#end){opacity:0;pointer-events:none}
 /* A button fit() puts into "»" is hidden. */
 /* Back, forward and reload, bare as in Safari's toolbar. */
 #nav{flex:none;display:flex;align-items:center;gap:2px}
@@ -478,6 +482,7 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 /*STRIP_REACT*/
 /*RESIZE_HANDLES*/
 /*ACROSS_JS*/
+/*REVEAL_JS*/
 // The strip's small pictures, drawn as the buttons are; never text characters. Built element by
 // element, as everything on the strip is: no markup is ever parsed. Lines that meet are one
 // path: the ink is not opaque, and two shapes that cross are painted twice where they do.
@@ -854,10 +859,15 @@ function crumbs(shown, places, project, zoomed) {
     parts.push(sep, crumb("tabs", { icon, name, mark }, title, true));
   }
   trail.replaceChildren(...parts);
+  rowInView(trail, trail.querySelector(".c.here"));
+  rowEdges(trail);
   // The project's crumb is what the projects key (⌃⌘P) opens: its hint is told with its title.
   parts[0].id = "pj";
   titled(parts[0], place ? place.folder : "Projects");
 }
+// The crumbs scroll sideways when the bar is too narrow for them, the tab's crumb kept in view.
+const trailRow = document.getElementById("cr");
+if (trailRow) across(trailRow, ".c.here");
 // A tab's row, in the strip or the side: a click shows it, its × closes it, and its menu is the
 // system's (host_tab_menu.rs), where the person clicked.
 function wire(item, close, key, outer = false) {

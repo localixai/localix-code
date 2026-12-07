@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -92,66 +92,6 @@ pub fn run(command: &proot::Command, line: &mut dyn FnMut(&str)) -> io::Result<R
         status,
         said: said.into(),
     })
-}
-
-/// A running program with its input open: a sign-in, which may ask for a code.
-pub struct Talking {
-    /// Its process group's leader.
-    pub pid: u32,
-    /// Where a line the person types goes.
-    pub stdin: ChildStdin,
-}
-
-/// Reads `from` as it comes, in pieces (a prompt may end with no newline), into `to`.
-fn pieces(mut from: impl Read + Send + 'static, to: Sender<String>) {
-    thread::spawn(move || {
-        let mut buf = [0u8; 4096];
-        while let Ok(n) = from.read(&mut buf) {
-            if n == 0
-                || to
-                    .send(String::from_utf8_lossy(&buf[..n]).into_owned())
-                    .is_err()
-            {
-                break;
-            }
-        }
-    });
-}
-
-/// Starts `command` with its input open; `text` hears what it writes as it comes, `ended` its
-/// end once (whether it succeeded).
-pub fn talk(
-    command: &proot::Command,
-    text: impl Fn(String) + Send + 'static,
-    ended: impl FnOnce(bool) + Send + 'static,
-) -> io::Result<Talking> {
-    let mut child = spawned(command, Stdio::piped())?;
-    let stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| io::Error::other("no input"))?;
-    let (tx, rx) = mpsc::channel();
-    if let Some(out) = child.stdout.take() {
-        pieces(out, tx.clone());
-    }
-    if let Some(err) = child.stderr.take() {
-        pieces(err, tx);
-    }
-    let pid = child.id();
-    thread::spawn(move || {
-        for piece in rx {
-            text(piece);
-        }
-        ended(child.wait().is_ok_and(|status| status.success()));
-    });
-    Ok(Talking { pid, stdin })
-}
-
-/// Writes a line to a talking program.
-pub fn answer(stdin: &mut ChildStdin, text: &str) -> io::Result<()> {
-    stdin.write_all(text.as_bytes())?;
-    stdin.write_all(b"\n")?;
-    stdin.flush()
 }
 
 /// What a starting serve says.

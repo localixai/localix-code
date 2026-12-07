@@ -129,7 +129,7 @@ fn a_session_takes_its_own_documents_and_loose_ones_and_no_other_pane() {
 
 #[test]
 fn the_documents_row_lies_over_the_one_in_sight() {
-    let stacks = stacks([&arranged()]);
+    let stacks = stacks([&arranged()], false);
     assert_eq!(stacks, [vec![file(1), file(2)], vec![Key::Web(3), file(4)]]);
     let term = Key::Term(1);
     // A split session: over its document's half, whichever is in use.
@@ -309,4 +309,29 @@ fn what_the_person_shows_in_a_session_is_kept_as_its_focus_whatever_it_holds() {
         ..alone
     };
     assert!(tells_focus(&beside, "w2", None));
+}
+
+#[test]
+fn a_session_merged_lists_its_documents_then_its_chats_in_one_row() {
+    crate::kind::install(vec![crate::acp::Agents::open(|| None)]);
+    let mut arranged = arranged();
+    let chat = |name: &str| Key::parse(name).unwrap();
+    arranged.tabs[0].all.extend(keys(&["c1", "c2"]));
+    let apart = stacks([&arranged], false);
+    assert_eq!(apart[0], [file(1), file(2)]);
+    assert_eq!(apart[1], [chat("c1"), chat("c2")]);
+    let one = stacks([&arranged], true);
+    assert_eq!(one[0], [file(1), file(2), chat("c1"), chat("c2")]);
+    // The chat shown and the document shown each find the one row.
+    assert_eq!(
+        row(&one, Some(chat("c2")), &[chat("c2")], true),
+        Some((chat("c2"), &one[0]))
+    );
+    assert_eq!(row(&one, Some(chat("c2")), &[chat("c2")], false), None);
+    assert_eq!(
+        row(&one, Some(file(1)), &[file(1)], false),
+        Some((file(1), &one[0]))
+    );
+    // The tab shown after the last document closes is the first chat.
+    assert_eq!(next(&one, file(2)), Some(chat("c1")));
 }

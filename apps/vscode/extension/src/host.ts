@@ -7,8 +7,8 @@ import { readFile } from 'node:fs/promises'
 
 import type { HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
-import type { SessionId, ViewState } from '@localix-code/contracts'
-import { decodeIntent } from '@localix-code/contracts'
+import type { SessionId, ViewId, ViewState } from '@localix-code/contracts'
+import { decodeIntent, viewId } from '@localix-code/contracts'
 import type { DaemonLink } from '@localix-code/runtime'
 import { createLoop, effectHandlers, runEffect } from '@localix-code/runtime'
 import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
@@ -47,6 +47,8 @@ import { readSettings } from './workspace-info.ts'
 import { WorkspaceWatch } from './context/workspace-watch.ts'
 
 const FOCUS_COMMAND = 'localix.focus'
+/** The view the host's own intents come from, none of them a page's (the stars carried over). */
+const HOST_VIEW = viewId('host') as ViewId
 
 interface Parts {
   readonly hub: ViewHub
@@ -141,18 +143,19 @@ interface Adapters {
   readonly guard: ProtocolGuard
   readonly updates: DaemonUpdates
   readonly openSession: (session: SessionId | null) => void
+  /** localixd answered and speaks our protocol: what waited for it goes now. */
+  readonly ready: () => void
 }
 
 /** After each post: a daemon that greeted may want an update; one that speaks another protocol, a fix. */
-function watchDaemon(
-  connection: ViewState['connection'],
-  updates: DaemonUpdates,
-  guard: ProtocolGuard,
-): void {
+function watchDaemon(connection: ViewState['connection'], adapters: Adapters): void {
+  const { updates, guard } = adapters
   const { daemon } = connection
   if (daemon === null) return
-  if (connection.phase === 'ready') updates.daemonReady(daemon.version)
-  else if (daemon.protocol !== LOCALIX_PROTOCOL) guard.mismatch(daemon.version, daemon.protocol)
+  if (connection.phase === 'ready') {
+    updates.daemonReady(daemon.version)
+    adapters.ready()
+  } else if (daemon.protocol !== LOCALIX_PROTOCOL) guard.mismatch(daemon.version, daemon.protocol)
 }
 
 function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effectHandlers> {
@@ -169,7 +172,7 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
     link,
     post: (view, message) => {
       features.decorations.observe(message)
-      watchDaemon(features.decorations.viewState().connection, adapters.updates, adapters.guard)
+      watchDaemon(features.decorations.viewState().connection, adapters)
       hub.postFromCore(view, message)
     },
     timer: (at) => timer.set(at),
@@ -220,9 +223,8 @@ function editorAnswers(parts: {
   readonly icons: ReturnType<typeof pagePorts>['icons']
   readonly picks: ReturnType<typeof pagePorts>['picks']
   readonly installer: ReturnType<typeof daemonParts>['installer']
-  readonly models: ReturnType<typeof modelListsOf>
 }): HostIntents {
-  const { context, feed, hub, pages, log, chat, features, icons, picks, installer, models } = parts
+  const { context, feed, hub, pages, log, chat, features, icons, picks, installer } = parts
   return hostIntents({
     feed,
     hub,
@@ -238,7 +240,6 @@ function editorAnswers(parts: {
     icons: (view) => icons.send(view),
     pick: (view, intent) => picks.pick(view, intent),
     install: () => installer.installNow(),
-    favorite: (value, on) => models.lists.favorite(value, on),
     repositories: () => features.git.repositories(),
     extensionId: context.extension.id,
   })
@@ -270,8 +271,12 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const chat = chatOf({ hub, pages, daemon, updates, timer, log, feed })
   const openSession = (session: SessionId | null): void =>
     void chat.reveal(session === null ? null : { kind: 'session', session })
+  // The stars this extension kept before localixd kept them go there, on its first answer.
+  const star = (value: string): void =>
+    feed({ kind: 'intent', view: HOST_VIEW, intent: { type: 'model.favorite', value, on: true } })
+  const ready = (): void => models.lists.carryFavorites(star)
   const handlers = effectTable(
-    { context, feed, hub, ...parts, timer, log, features, openSession },
+    { context, feed, hub, ...parts, timer, log, features, openSession, ready },
     diff,
   )
   const loop = createLoop({
@@ -281,7 +286,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     onError: (effect, error) => log.error(`carrying out ${effect.kind}: ${describeError(error)}`),
   })
   queue.feed = (event) => loop.feed(event)
-  const own = { context, feed, hub, pages, log, chat, features, icons, picks, installer, models }
+  const own = { context, feed, hub, pages, log, chat, features, icons, picks, installer }
   const answers = editorAnswers(own)
   route.intents = intentHandlers(
     answers,

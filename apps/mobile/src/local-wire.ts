@@ -105,14 +105,6 @@ export interface LocalServer {
   readonly waiting: boolean
 }
 
-/** An agent's sign-in on a server. */
-export interface SignIn {
-  readonly id: string
-  readonly lines: readonly string[]
-  /** Null while it runs; then whether it succeeded. */
-  readonly ended: boolean | null
-}
-
 /** What a new server downloads, the agents and the keys offered. */
 export interface Catalog {
   readonly base: number
@@ -238,18 +230,6 @@ export function serverOf(value: unknown): LocalServer | null {
 
 export function serversOf(value: unknown): LocalServer[] {
   return Array.isArray(value) ? value.map(serverOf).filter((s): s is LocalServer => s !== null) : []
-}
-
-export function signInOf(value: unknown): SignIn | null {
-  const at = obj(value)
-  const id = str(at?.['id'])
-  if (at === null || id === null || !Array.isArray(at['lines'])) return null
-  const ended = at['ended']
-  return {
-    id,
-    lines: at['lines'].filter((line): line is string => typeof line === 'string'),
-    ended: typeof ended === 'boolean' ? ended : null,
-  }
 }
 
 export function catalogOf(value: unknown): Catalog | null {

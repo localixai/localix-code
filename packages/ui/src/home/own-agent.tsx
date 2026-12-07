@@ -6,6 +6,7 @@
  * (`checkOwnAgent`). The fields empty once the daemon lists the agent.
  */
 import type { AgentsView, HarnessId, HarnessView } from '@localix-code/contracts'
+import { busyWith, installRunning } from '@localix-code/contracts'
 import type { KeyboardEvent } from 'react'
 import { useEffect, useState } from 'react'
 
@@ -34,8 +35,8 @@ export function OwnAgent({
       setSent(null)
     }
   }, [harnesses, sent])
-  const { intent, why } = checkOwnAgent(name, line, harnesses, agents.busy)
-  const adding = sent !== null && agents.busy?.action === 'add' && agents.busy.id === sent
+  const { intent, why } = checkOwnAgent(name, line, harnesses, installRunning(agents) !== null)
+  const adding = sent !== null && busyWith(agents, sent) === 'add'
   const add = () => {
     if (!intent) return
     setSent(intent.id)

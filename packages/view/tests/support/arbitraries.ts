@@ -145,7 +145,6 @@ export const op: fc.Arbitrary<ViewOp> = fc.oneof(
       enterSends,
       showThoughts: false,
       implicitContext,
-      favoriteModels: [],
       recentModels: [],
     },
   })),

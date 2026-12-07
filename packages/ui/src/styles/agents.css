@@ -292,3 +292,178 @@
   justify-content: flex-end;
   gap: var(--lx-space-2);
 }
+
+/*
+ * One agent's sign-in (`agent-sign-in.tsx`), the same in the agents panel and the model picker:
+ * a lead line, why the last sign-in failed, and the ways, each a row tapped whole.
+ */
+.lx-signin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+/* The quiet second line under a sign-in's state: what the person does next. */
+.lx-signin-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+.lx-signin-lead {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.lx-signin-lead code {
+  font-family: var(--lx-mono);
+  color: var(--lx-fg);
+}
+
+.lx-signin-why {
+  margin: 0;
+  color: var(--lx-error);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The rows' text lines up with the lead above them; their pressed veil reaches past it. */
+.lx-signin-ways {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--lx-space-2));
+  padding: 0;
+  list-style: none;
+}
+
+.lx-signin-ways > li + li {
+  border-top: 1px solid var(--lx-line);
+}
+
+/* A way to sign in: the whole row is its button, with a chevron where it leads. */
+.lx-signin-way {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--lx-space-2) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-signin-way:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-signin-way:active {
+  background: var(--lx-veil-3);
+}
+
+.lx-signin-way:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-signin-way-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-signin-way-name {
+  overflow: hidden;
+  color: var(--lx-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-signin-way-about {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The code a sign-in page gave, typed into the agent's own sign-in program. */
+.lx-signin-code {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-signin-code .lx-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A sign-in program's screen: its rows fitted to the width the sign-in has (a monospace cell is
+   about 0.6 of its size wide), no larger than the small text. */
+.lx-signin-term {
+  container-type: inline-size;
+  padding: var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+}
+
+.lx-signin-screen {
+  margin: 0;
+  overflow: hidden;
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: min(var(--lx-text-sm), calc(100cqi / var(--lx-term-cols) / 0.6));
+  line-height: 1.3;
+  white-space: pre;
+}
+
+.lx-signin-row {
+  display: block;
+  min-height: 1.3em;
+}
+
+.lx-signin-cursor {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+}
+
+/* The keys a phone's keyboard lacks: one row, each a touch target. */
+.lx-signin-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-1);
+}
+
+.lx-signin-keys .lx-button {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  font-family: var(--lx-mono);
+}
+
+/* A sign-in program's own lines, folded under Details. */
+.lx-signin-lines {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

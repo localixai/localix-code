@@ -28,7 +28,7 @@ its checks here and in CONTRIBUTING.md.
 
 `localixd/` is the daemon every client of this repository speaks to, and a product of its own: a
 Cargo workspace apart from the app's (its own `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`
-and `target/`), its own guide ([localixd/AGENTS.md](localixd/AGENTS.md), rules R, P, E5, D, S, V,
+and `target/`), its own guide ([localixd/AGENTS.md](localixd/AGENTS.md), rules R, P, E5, D, M, S, V,
 C), checks (`localixd/scripts/check`), site, CHANGELOG, licence (MIT), npm packages and releases
 (a `localixd-v<version>` tag, `.github/workflows/localixd-*.yml`). It moved here with its history
 on 2026-12-06 from `localixai/localixd`, now archived. Work inside it by its guide, never this

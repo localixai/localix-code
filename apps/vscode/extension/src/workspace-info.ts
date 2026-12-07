@@ -7,8 +7,6 @@ import { sep } from 'node:path'
 import type { GitView, SettingsView, WorkspaceView } from '@localix-code/contracts'
 import { gitViewOf } from '@localix-code/contracts'
 
-import { stringList } from './settings/model-lists.ts'
-
 export interface ConfigReader {
   get<T>(key: string, fallback: T): T
 }
@@ -21,7 +19,6 @@ export interface FolderLike {
 /** `recentModels` is kept by the host (`settings/model-lists.ts`), not in the settings. */
 export function readSettings(config: ConfigReader, recentModels: readonly string[]): SettingsView {
   return {
-    favoriteModels: stringList(config.get<unknown>('favoriteModels', [])),
     recentModels,
     enterSends: config.get('enterSends', true),
     showThoughts: config.get('showThoughts', false),

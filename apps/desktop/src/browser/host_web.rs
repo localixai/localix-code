@@ -187,6 +187,7 @@ pub(super) fn on_browser(
         | Cmd::Restyle
         | Cmd::Strip
         | Cmd::Go(_)
+        | Cmd::Light(_)
         | Cmd::Arranged(..)
         | Cmd::Tree(..)
         | Cmd::Git(..)

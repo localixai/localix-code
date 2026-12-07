@@ -36,16 +36,14 @@ export interface CornerProps {
   readonly forms: { open: (shown: 'edit' | 'add') => void }
   /** The server of this phone whose sheet opens as the page starts (its install runs). */
   readonly showLocal?: string | null
-  /** Where the agents panel asks for an agent's sign-in on this phone's server. */
-  readonly signIns: { open: (harness: string) => void }
-  /** The page's intents, for a sheet that asks localixd itself (an agent's sign-in). */
+  /** The page's intents, for what asks localixd itself (reconnecting). */
   readonly act: (intent: Intent) => void
   /** The app's updates, for the settings; null in a browser. */
   readonly updates: Updates | null
 }
 
 export function PhoneCorner(props: CornerProps) {
-  const { store, request, folder, openFolder, daemons, version, forms, signIns } = props
+  const { store, request, folder, openFolder, daemons, version, forms } = props
   const { showLocal = null } = props
   const [drawer, setDrawer] = useState(false)
   const [file, setFile] = useState<string | null>(null)
@@ -55,7 +53,6 @@ export function PhoneCorner(props: CornerProps) {
   const sheets = useServerSheets(daemons, showLocal)
   useEffect(() => {
     forms.open = sheets.edit
-    signIns.open = sheets.setSignIn
   })
   const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
   const { act } = props
@@ -100,7 +97,7 @@ export function PhoneCorner(props: CornerProps) {
         connection={view.connection.phase}
         reconnect={reconnect}
       />
-      <ServerSheets store={store} daemons={daemons} sheets={sheets} act={props.act} />
+      <ServerSheets store={store} daemons={daemons} sheets={sheets} />
       <ChatSheets store={store} question={question} close={() => setQuestion(null)} />
       <SettingsSheet
         store={store}

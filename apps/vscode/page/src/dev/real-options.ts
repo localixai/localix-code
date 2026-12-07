@@ -25,7 +25,12 @@ const select = (head: Head, value: string, values: readonly Choice[]): OptionVie
       {
         id: null,
         name: null,
-        values: values.map(([v, n, about]) => ({ value: v, name: n, description: about ?? null })),
+        values: values.map(([v, n, about]) => ({
+          value: v,
+          name: n,
+          description: about ?? null,
+          provider: null,
+        })),
       },
     ],
   },

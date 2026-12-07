@@ -24,6 +24,9 @@ const layers = createRequire(import.meta.url)('../config/layers.cjs') as Record<
 const MANIFEST = new RegExp(`${WORKSPACE.source}package\\.json$`)
 const manifests = workspaceFiles().filter((file) => MANIFEST.test(file))
 
+/** Packages of the other products in this repository, taken by `workspace:` from their folder. */
+const PRODUCTS = new Set(['@localix-ai/localixd-sdk'])
+
 const found: string[] = []
 for (const file of manifests) {
   const manifest = (await Bun.file(file).json()) as Manifest
@@ -36,7 +39,10 @@ for (const file of manifests) {
   const deps = { ...manifest.dependencies, ...manifest.devDependencies }
   for (const [dep, version] of Object.entries(deps)) {
     const other = layers[dep]
-    if (version.startsWith('workspace:')) {
+    // The daemon's SDK (localixd/sdk) is another product's package in this repository: taken
+    // from its folder by `workspace:`, allowed where the workspace lists it among its npm ones.
+    const product = PRODUCTS.has(dep) && (place.npm === '*' || place.npm.includes(dep))
+    if (version.startsWith('workspace:') && !product) {
       if (!other || !place.uses.includes(dep) || other.layer >= place.layer) {
         found.push(`${name} depends on ${dep}, not a lower workspace it uses (LS-ARCH-2)`)
       }

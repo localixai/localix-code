@@ -37,7 +37,7 @@ test("what floats over the chat stands on the window's glass, framed like the co
   expect(glass).toContain('--lx-suggest-border: var(--surface-edge);')
   const page = readFileSync(join(import.meta.dir, 'page.css'), 'utf8')
   expect(page).toMatch(
-    /html\[data-glass\]:not\(\[data-reduced\]\) :is\(\.lx-popover, \.lx-sw, \.lx-drop-note, \.lx-jump\) \{[^}]*backdrop-filter: var\(--glass-blur\)/,
+    /html\[data-glass\]:not\(\[data-reduced\]\) :is\(\.lx-popover, \.lx-drawer, \.lx-sw, \.lx-drop-note, \.lx-jump\) \{[^}]*backdrop-filter: var\(--glass-blur\)/,
   )
   // The `/` and `@` list is the window's own, in the interface's face: a token, not a rule.
   expect(tokens).toContain('--lx-suggest-font: var(--lx-font);')

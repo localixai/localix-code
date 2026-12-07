@@ -70,6 +70,7 @@ describe('session actions', () => {
       harness: must(harnessId('claude-acp')),
       cwd: null,
       prompt: null,
+      model: null,
     })
     expect(driver.last('session/new')?.params).toEqual({
       cwd: '/home/ana/shop',
@@ -97,7 +98,7 @@ describe('session actions', () => {
 
   test('with no folder open, a new session is refused with a word to the person', () => {
     const driver = new Driver().ready()
-    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })
+    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
     expect(driver.count('session/new')).toBe(0)
     expect(driver.of('notify').length).toBe(1)
   })
@@ -157,7 +158,7 @@ describe('session options', () => {
         git: null,
       },
     })
-    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null })
+    driver.intent({ type: 'session.new', harness: null, cwd: null, prompt: null, model: null })
     driver.answer('session/new', NEW_RESULT)
     driver.intent({ type: 'option', session: SID, option: 'model', value: 'claude-acp/smart' })
     expect(driver.last('session/set_config_option')?.params).toEqual({

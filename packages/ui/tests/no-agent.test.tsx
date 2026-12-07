@@ -64,7 +64,6 @@ const installed: HarnessView = {
       name: 'Sign in with a browser',
       description: null,
       kind: 'agent',
-      command: null,
     },
   ],
 }

@@ -1,19 +1,34 @@
 /**
- * The model picker's panel, its size fixed by its place (`panel-place.ts`) so nothing inside moves
- * it: the rail beside the search field and the list (`model-list.tsx`). The model's settings have
- * a chip of their own beside it (`settings-chip.tsx`). The search field takes the focus on open
- * and keeps it: typing searches every agent, the keys move through the rail and the list
- * (`use-model-picker.ts`). Escape closes.
+ * The model picker's panel, in the drawer from the bottom (the phone's sheet on a phone): the
+ * search across its top, then the side of every agent on the machine
+ * (`agent-tabs.ts`, `model-sidebar.tsx`) beside the tab's pane (`pane.ts`): its models
+ * (`model-list.tsx`) under a row of its providers (`model-providers.tsx`), in a chat that keeps its
+ * agent the other agents' too, each starting a new chat (`elsewhere.ts`), or what the agent needs first, signing in or
+ * installing it, done here (`model-panes.tsx`); the last tab adds an agent. The model's settings
+ * have a chip of their own beside it (`settings-chip.tsx`). The search field takes the focus on
+ * open and keeps it: typing searches every agent's models, the keys move through the rail and the
+ * list (`use-model-picker.ts`). Escape or a click outside closes it (on a phone, a swipe down); there is
+ * no Close button, the drawer's edge is enough.
  */
 import type { SessionId } from '@localix-code/contracts'
-import type { KeyboardEvent } from 'react'
-import { useEffect, useId } from 'react'
+import type { FC, KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useId, useMemo } from 'react'
 
-import { useShowAgents } from '../../home/history.tsx'
+import { useAgents } from '../../agents-context.tsx'
+import { installing } from '../../home/agent-install.tsx'
 import { Codicon } from '../../icons/icon.tsx'
 import type { ModelFace } from '../picker-face.ts'
-import { ModelList, ModelRail, rowId } from './model-list.tsx'
-import { FAVOURITES } from './model-rows.ts'
+import { ModelList, rowId } from './model-list.tsx'
+import { ModelProviders } from './model-providers.tsx'
+import { ModelSidebar } from './model-sidebar.tsx'
+import { withAgents } from './agent-tabs.ts'
+import type { Fresh } from './elsewhere.ts'
+import { withElsewhere } from './elsewhere.ts'
+import { PANES } from './model-panes.tsx'
+import type { PaneProps } from './model-panes.tsx'
+import { countsOf, FAVOURITES } from './model-rows.ts'
+import type { Pane } from './pane.ts'
+import { paneOf } from './pane.ts'
 import type { ModelPicker } from './use-model-picker.ts'
 import { useModelPicker } from './use-model-picker.ts'
 import { offerCaret } from '../../lib/caret.ts'
@@ -36,11 +51,27 @@ interface BrowserProps {
   readonly picker: ModelPicker
   readonly face: ModelFace
   readonly favourites: readonly string[]
-  readonly manage: (() => void) | null
+  readonly close: () => void
+  readonly fresh: Fresh | null
 }
 
-/** The rail, the search field and the list. */
-function Browser({ picker, face, favourites, manage }: BrowserProps) {
+/** Over a tab whose models start a new chat, the one quiet line that says so. */
+function FreshNote({ picker, face, fresh }: Pick<BrowserProps, 'picker' | 'face' | 'fresh'>) {
+  if (!fresh?.tabs.has(picker.tab) || picker.query.trim() !== '') return null
+  const name = face.catalog.tabs.find((tab) => tab.id === picker.tab)?.name ?? picker.tab
+  return <p className="lx-model-fresh">A model of {name} starts a new chat</p>
+}
+
+/** The pane the tab shows, or the models while a search runs. */
+function usePane(picker: ModelPicker, face: ModelFace): Pane {
+  const { agents, harnesses } = useAgents()
+  const models = face.catalog.entries.filter((entry) => entry.tab.id === picker.tab).length
+  if (picker.query.trim() !== '') return { kind: 'models' }
+  return paneOf({ tab: picker.tab, agents, harnesses, models })
+}
+
+/** The search across the top, the side and the tab's pane. */
+function Browser({ picker, face, favourites, close, fresh }: BrowserProps) {
   const prefix = useId()
   const { field, focus, rows } = picker
   useEffect(() => {
@@ -49,19 +80,14 @@ function Browser({ picker, face, favourites, manage }: BrowserProps) {
     return () => cancelAnimationFrame(frame)
   }, [field])
   const active = rows.models.length > 0 ? rowId(prefix, focus.row) : undefined
+  const pane = usePane(picker, face)
+  const counts = useMemo(() => countsOf(face.catalog), [face.catalog])
+  const searching = picker.query.trim() !== ''
   return (
-    <div className="lx-model-body">
-      <ModelRail
-        tabs={picker.tabs}
-        harnesses={face.catalog.tabs}
-        selected={picker.query.trim() === '' ? focus.tab : -1}
-        focused={focus.zone === 'rail'}
-        select={picker.showTab}
-        manage={manage}
-      />
-      <div className="lx-model-main">
+    <>
+      <div className="lx-model-head">
         <label className="lx-model-search">
-          <Codicon name="search" size={13} />
+          <Codicon name="search" size={14} />
           <input
             ref={field}
             type="text"
@@ -70,39 +96,82 @@ function Browser({ picker, face, favourites, manage }: BrowserProps) {
             aria-autocomplete="list"
             aria-activedescendant={focus.zone === 'list' ? active : undefined}
             aria-label="Search models"
-            placeholder="Search models"
+            placeholder="Search every agent’s models"
             spellCheck={false}
             value={picker.query}
             onChange={(event) => picker.setQuery(event.target.value)}
             onKeyDown={picker.onKeyDown}
           />
         </label>
-        <ModelList
-          rows={rows}
-          active={focus.zone === 'list' ? focus.row : -1}
-          current={face.entry?.value ?? null}
-          favourites={favourites}
-          idPrefix={prefix}
-          empty={emptyText(picker.tab, picker.query, face)}
-          setActive={picker.setRow}
-          pick={picker.pick}
-          star={picker.star}
-        />
       </div>
-    </div>
+      <div className="lx-model-body">
+        <ModelSidebar
+          tabs={picker.tabs}
+          harnesses={face.catalog.tabs}
+          counts={counts}
+          selected={searching ? -1 : focus.tab}
+          focused={focus.zone === 'rail'}
+          select={picker.showTab}
+        />
+        <div className="lx-model-main">
+          <Shown pane={pane} close={close}>
+            <FreshNote picker={picker} face={face} fresh={fresh} />
+            <ModelProviders
+              providers={searching ? [] : picker.providers}
+              provider={picker.provider}
+              select={picker.showProvider}
+            />
+            <ModelList
+              rows={rows}
+              active={focus.zone === 'list' ? focus.row : -1}
+              current={face.entry?.value ?? null}
+              favourites={favourites}
+              idPrefix={prefix}
+              empty={emptyText(picker.tab, picker.query, face)}
+              setActive={picker.setRow}
+              pick={picker.pick}
+              star={picker.star}
+              starts={(entry) =>
+                fresh?.tabs.has(entry.tab.id) === true && entry.tab.id !== picker.tab
+              }
+            />
+          </Shown>
+        </div>
+      </div>
+    </>
   )
 }
 
+/** The pane drawn by its kind; the models pane draws the list it is given. */
+function Shown(props: {
+  readonly pane: Pane
+  readonly close: () => void
+  readonly children: ReactNode
+}) {
+  const Draw = PANES[props.pane.kind] as FC<PaneProps<Pane['kind']>>
+  return <Draw pane={props.pane} models={props.children} close={props.close} />
+}
+
+/**
+ * The face with every agent of the machine on its rail, and, in a chat that keeps its agent, the
+ * other agents' models (`elsewhere.ts`), which start a new chat.
+ */
+function useAgentsFace(face: ModelFace): {
+  readonly face: ModelFace
+  readonly fresh: Fresh | null
+} {
+  const { agents, harnesses, draftModel } = useAgents()
+  return useMemo(() => {
+    const all = withAgents(face.catalog, agents, harnesses, installing(agents, harnesses))
+    const { catalog, fresh } = withElsewhere(all, draftModel, harnesses)
+    return { face: { ...face, catalog }, fresh }
+  }, [face, agents, harnesses, draftModel])
+}
+
 export function ModelPanel(props: ModelPanelProps) {
-  const { session, face, favourites, close } = props
-  const picker = useModelPicker({ session, face, favourites, close })
-  const showAgents = useShowAgents()
-  const manage = showAgents
-    ? () => {
-        close()
-        showAgents()
-      }
-    : null
+  const { session, favourites, close } = props
+  const { face, fresh } = useAgentsFace(props.face)
+  const picker = useModelPicker({ session, face, favourites, close, fresh })
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
     event.preventDefault()
@@ -110,9 +179,7 @@ export function ModelPanel(props: ModelPanelProps) {
   }
   return (
     <div className="lx-model-panel" role="dialog" aria-label="Model" onKeyDown={onKeyDown}>
-      <div className="lx-model-lower">
-        <Browser picker={picker} face={face} favourites={favourites} manage={manage} />
-      </div>
+      <Browser picker={picker} face={face} favourites={favourites} close={close} fresh={fresh} />
     </div>
   )
 }

@@ -140,7 +140,7 @@ impl On<'_> {
                 }
                 return;
             }
-            Keyed::Settings => return self.settings(),
+            Keyed::Settings(place) => return self.settings_at(place),
             Keyed::Projects => return open.keyed_in_strip("projects"),
             Keyed::Search => return open.keyed_in_strip("search"),
             Keyed::OpenFolder => return self.open_folder(),

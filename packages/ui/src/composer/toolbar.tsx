@@ -10,6 +10,7 @@
  */
 import type { HarnessView, SessionView, SettingsView } from '@localix-code/contracts'
 
+import { useAgents } from '../agents-context.tsx'
 import { useHost } from '../host.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
 import { AddMenu } from './add-menu.tsx'
@@ -121,6 +122,7 @@ const itemsOf = (plan: ToolbarPlan): RowItems => ({
 
 export function Toolbar(props: ToolbarProps) {
   const { session, harnesses, settings, send, model, restore, draft, folder } = props
+  const { favourites } = useAgents()
   const plan = toolbarPlan(session.options, { harnesses, own: session.harness })
   const loading = draft?.loading === true && session.options.length === 0
   const items = itemsOf(plan)
@@ -147,7 +149,7 @@ export function Toolbar(props: ToolbarProps) {
           <ModelChip
             session={session.id}
             face={plan.model}
-            favourites={settings.favoriteModels}
+            favourites={favourites}
             recents={settings.recentModels}
             form={form(modelAt)}
             open={model.open}

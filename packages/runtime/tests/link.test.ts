@@ -10,6 +10,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { HostEvent } from '@localix-code/core'
 import type { ClientCapabilities, TransportListener } from '@localix-ai/localixd-sdk'
+import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 
 import { DaemonLink, watched } from '../src/link.ts'
 
@@ -18,8 +19,8 @@ const S = '6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03'
 const GREETING = {
   protocolVersion: 2,
   info: { name: 'localixd', version: '0.1.2' },
-  capabilities: { _meta: { 'ai.localix/protocol': 4 } },
-  _meta: { 'ai.localix/daemon': { version: '0.1.2', protocol: 4, harnesses: [] } },
+  capabilities: { _meta: { 'ai.localix/protocol': LOCALIX_PROTOCOL } },
+  _meta: { 'ai.localix/daemon': { version: '0.1.2', protocol: LOCALIX_PROTOCOL, harnesses: [] } },
 }
 
 const quiet = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
@@ -88,14 +89,19 @@ describe('the connection', () => {
     expect(hello?.params).toEqual({
       protocolVersion: 2,
       info: { name: 'test', version: '0.0.0' },
-      capabilities: { elicitation: { form: {}, url: {} }, _meta: { 'ai.localix/protocol': 4 } },
+      capabilities: {
+        elicitation: { form: {}, url: {} },
+        _meta: { 'ai.localix/protocol': LOCALIX_PROTOCOL },
+      },
     })
     expect(events).toEqual([{ kind: 'connected', answer: GREETING }])
   })
 
   test('a host that shows no forms says so: its own capabilities go to initialize', async () => {
     const { hello } = await connected(() => {}, {})
-    expect(hello?.params?.['capabilities']).toEqual({ _meta: { 'ai.localix/protocol': 4 } })
+    expect(hello?.params?.['capabilities']).toEqual({
+      _meta: { 'ai.localix/protocol': LOCALIX_PROTOCOL },
+    })
   })
 
   test('a request of the host’s own goes out apart from the core and comes back to it', async () => {
@@ -105,6 +111,26 @@ describe('the connection', () => {
     expect(asked?.method).toBe('_ai.localix/files/search')
     say({ id: asked?.id, result: { matches: [], truncated: false } })
     expect(await answered).toEqual({ matches: [], truncated: false })
+    expect(events.map((event) => event.kind)).toEqual(['connected'])
+  })
+
+  test('a request the core gives up is cancelled on the wire and its answer is not fed', async () => {
+    const { events, written, link, say } = await connected()
+    link.call({
+      kind: 'call',
+      call: 7,
+      method: 'auth/login',
+      params: { methodId: 'openrouter', _meta: { 'ai.localix/harness': { id: 'localix-cli' } } },
+    })
+    const asked = written.at(-1)
+    link.abandon({ kind: 'abandon', call: 7 })
+    expect(written.at(-1)).toEqual({
+      jsonrpc: '2.0',
+      method: '$/cancel_request',
+      params: { requestId: asked?.id },
+    })
+    say({ id: asked?.id, error: { code: -32800, message: 'the request was cancelled' } })
+    await turn()
     expect(events.map((event) => event.kind)).toEqual(['connected'])
   })
 

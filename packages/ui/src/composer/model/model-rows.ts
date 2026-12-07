@@ -1,6 +1,7 @@
 /**
  * What the model picker's list shows for its tab and query: on a harness tab its models under
- * their providers' names (when they carry a `Provider/` prefix); on the Favourites tab the starred
+ * their providers' names (when it says them), or one provider's alone when one is chosen
+ * (`providersOf` lists them with their counts); on the Favourites tab the starred
  * models in the order starred; and with a query, the matches from every harness, each with its
  * provider's or harness's name as a dim suffix. `models` is the list in reading order, the keys
  * move along it. Pure.
@@ -80,4 +81,37 @@ export function rowsFor(
     return mixed(starred)
   }
   return byProvider(catalog.entries.filter((entry) => entry.tab.id === tab))
+}
+
+/** A harness tab's rows narrowed to one provider's; all of them when none is chosen. */
+export function onlyProvider(rows: ModelRows, provider: string | null): ModelRows {
+  if (provider === null) return rows
+  const groups = rows.groups.filter((group) => group.name === provider)
+  return { groups, models: groups.flatMap((group) => group.rows.map((row) => row.entry)) }
+}
+
+export interface ProviderCount {
+  readonly name: string
+  readonly count: number
+}
+
+/**
+ * A harness tab's providers in the order each first appears, with how many models each serves;
+ * none when its models come from one provider or say none, as there is nothing to choose then.
+ */
+export function providersOf(catalog: Catalog, tab: string): readonly ProviderCount[] {
+  const counts = new Map<string, number>()
+  for (const entry of catalog.entries) {
+    if (entry.tab.id !== tab || entry.provider === null) continue
+    counts.set(entry.provider, (counts.get(entry.provider) ?? 0) + 1)
+  }
+  if (counts.size < 2) return []
+  return [...counts].map(([name, count]) => ({ name, count }))
+}
+
+/** How many models each tab offers, by its id. */
+export function countsOf(catalog: Catalog): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>()
+  for (const entry of catalog.entries) counts.set(entry.tab.id, (counts.get(entry.tab.id) ?? 0) + 1)
+  return counts
 }

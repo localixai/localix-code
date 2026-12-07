@@ -11,6 +11,6 @@ export const agent = (id: string, extra: Partial<HarnessSummary> = {}): HarnessS
 export const hello = (harnesses: readonly HarnessSummary[] = []) => ({
   protocolVersion: 2,
   info: { name: 'localixd', title: 'Localix', version: '0.1.2' },
-  capabilities: { _meta: { 'ai.localix/protocol': 4 } },
-  _meta: { 'ai.localix/daemon': { version: '0.1.2', protocol: 4, harnesses } },
+  capabilities: { _meta: { 'ai.localix/protocol': 5 } },
+  _meta: { 'ai.localix/daemon': { version: '0.1.2', protocol: 5, harnesses } },
 })

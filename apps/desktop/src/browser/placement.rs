@@ -20,9 +20,11 @@ pub(super) struct Rect {
     pub height: f64,
 }
 
-/// The smallest a window the person sees is made: its bar, and room for a page under it.
+/// The smallest a window the person sees is made: its bar, and room for a page under it. As
+/// narrow as its rail (52 pt) and the narrowest pane a session must hold, its chat (320 pt):
+/// narrower than its documents beside the chat, the two are one pane (split.rs `merged`).
 pub(super) const LEAST: tao::dpi::LogicalSize<f64> = tao::dpi::LogicalSize {
-    width: 480.0,
+    width: 372.0,
     height: 192.0,
 };
 

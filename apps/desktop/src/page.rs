@@ -90,6 +90,12 @@ pub fn json(data: &Value) -> String {
         .replace('\u{2029}', "\\u2029")
 }
 
+/// The page's call that takes the person to its place `name` (`page/reveal.ts`): brought into
+/// view and lit, now or as soon as the page draws it.
+pub fn reveal(name: &str) -> String {
+    format!("revealTarget({})", json(&Value::from(name)))
+}
+
 /// The SHA-384 of `script`, as a page's policy names the one script it runs.
 #[cfg(test)]
 pub fn digest(script: &str) -> String {

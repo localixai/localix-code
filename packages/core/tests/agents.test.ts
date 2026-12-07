@@ -44,17 +44,8 @@ const ADDED = {
       state: 'ready',
       authMethods: [
         { id: 'browser', name: 'Sign in with a browser', kind: 'agent' },
-        {
-          id: 'own-login',
-          name: 'In a terminal',
-          kind: 'terminal',
-          terminal: {
-            command: '/agents/other/bin/other',
-            args: ['auth', 'login'],
-            env: [{ name: 'OTHER_HOME', value: '/agents/other' }],
-          },
-        },
-        { id: 'no-program', name: 'Elsewhere', kind: 'terminal' },
+        { id: 'own-login', name: 'In a terminal', kind: 'terminal' },
+        { id: 'someday', name: 'Someday', kind: 'future-kind' },
       ],
     },
   ],
@@ -120,38 +111,18 @@ describe('the agents panel, adding', () => {
       id: 'other-agent',
       force: false,
     })
-    expect(plain(driver.view.agents.busy)).toEqual({ id: 'other-agent', action: 'add' })
+    expect(plain(driver.view.agents.busy)).toEqual({ 'other-agent': 'add' })
     driver.answer('_ai.localix/harnesses/add', ADDED)
-    expect(driver.view.agents.busy).toBeNull()
+    expect(driver.view.agents.busy).toEqual({})
     expect(driver.view.connection.harnesses.map((harness) => harness.id)).toContain(OTHER)
     expect(driver.view.agents.available.find((agent) => agent.id === OTHER)?.added).toBe(true)
     expect(driver.view.agents.notes).toEqual(['It drives a CLI you install and sign in to.'])
     const added = driver.view.connection.harnesses.find((harness) => harness.id === OTHER)
     expect(plain(added?.signIn)).toEqual([
-      {
-        id: 'browser',
-        name: 'Sign in with a browser',
-        description: null,
-        kind: 'agent',
-        command: null,
-      },
-      {
-        id: 'own-login',
-        name: 'In a terminal',
-        description: null,
-        kind: 'terminal',
-        command: {
-          argv: ['/agents/other/bin/other', 'auth', 'login'],
-          env: [{ name: 'OTHER_HOME', value: '/agents/other' }],
-        },
-      },
-      {
-        id: 'no-program',
-        name: 'Elsewhere',
-        description: null,
-        kind: 'terminal',
-        command: null,
-      },
+      { id: 'browser', name: 'Sign in with a browser', description: null, kind: 'agent' },
+      { id: 'own-login', name: 'In a terminal', description: null, kind: 'terminal' },
+      // A kind this client does not know is one it cannot start.
+      { id: 'someday', name: 'Someday', description: null, kind: 'other' },
     ])
   })
 
@@ -164,7 +135,7 @@ describe('the agents panel, adding', () => {
       force: false,
       command: { name: 'Localix CLI', argv: ['llx', 'acp'] },
     })
-    expect(plain(driver.view.agents.busy)).toEqual({ id: 'localix-cli', action: 'add' })
+    expect(plain(driver.view.agents.busy)).toEqual({ 'localix-cli': 'add' })
   })
 
   test('one change at a time: a second while one runs is not sent', () => {
@@ -178,7 +149,7 @@ describe('the agents panel, adding', () => {
     const driver = catalogued()
     driver.intent({ type: 'agent.add', id: OTHER, force: false })
     driver.fail('_ai.localix/harnesses/add', -32602, 'other-agent is added already')
-    expect(driver.view.agents.busy).toBeNull()
+    expect(driver.view.agents.busy).toEqual({})
     expect(plain(driver.view.agents.failed)).toEqual({
       id: 'other-agent',
       message: 'other-agent is added already',

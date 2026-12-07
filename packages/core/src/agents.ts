@@ -19,12 +19,15 @@ import type {
 } from '@localix-code/contracts'
 import { harnessId, PREP_STATES } from '@localix-code/contracts'
 
-import { dropSignInAsks } from './asks.ts'
+import { blocked, SIGNS_IN, withBusy, withoutBusy } from './agent-busy.ts'
+import { cancelSignInAsks, dropSignInAsks } from './asks.ts'
 import { harnessViews } from './daemon.ts'
+import { cancelSignInTerminal, openSignInTerminal } from './sign-in-terminal.ts'
 import type { CallError } from './link.ts'
 import { harnessesChanged } from './draft.ts'
+import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
-import { call, emit, log } from './tx.ts'
+import { call, effect, emit, log, settle, waitingCall } from './tx.ts'
 import type { Obj } from './wire.ts'
 import { bool, child, list, obj, str } from './wire.ts'
 
@@ -129,6 +132,15 @@ export function onCatalogResult(tx: Tx, result: unknown): void {
 
 /** A daemon older than these methods answers that it has none (JSON-RPC's method not found). */
 const NOT_OFFERED = -32601
+/** JSON-RPC's "request cancelled": the answer to a sign-in the person stopped. */
+const CANCELLED = -32800
+
+/** Whether a waiting request is `id`'s sign-in: an agent change (the one tag with an action). */
+function isSignInOf(tag: Tag, id: HarnessId): boolean {
+  return 'action' in tag && tag.id === id && Object.hasOwn(SIGNS_IN, tag.action)
+    ? SIGNS_IN[tag.action as AgentAction]
+    : false
+}
 const TOO_OLD = 'Update localixd to 0.3.0 or later to add agents here.'
 
 export function onCatalogFailed(tx: Tx, error: CallError): void {
@@ -136,14 +148,38 @@ export function onCatalogFailed(tx: Tx, error: CallError): void {
   put(tx, { catalog: 'failed', catalogError: said })
 }
 
-/** Starts one change; a second while one runs is not sent (the daemon would queue it unseen). */
+/**
+ * Starts one change on `id`, as `agent-busy.ts` allows: not while it waits on another, and a
+ * sign-in in place of another agent's, which is cancelled first. A failure said of `id` before
+ * goes; another agent's stays.
+ */
 function begin(tx: Tx, id: HarnessId, action: AgentAction): boolean {
-  if (agents(tx).busy) {
-    log(tx, 'debug', `${action} ${id} waits: ${agents(tx).busy?.action} runs`)
+  const { waits, replaces } = blocked(agents(tx).busy, id, action)
+  if (waits !== null) {
+    log(tx, 'debug', `${action} ${id} waits: ${waits}`)
     return false
   }
-  put(tx, { busy: { id, action }, notes: [], failed: null })
+  if (replaces !== null) onSignInCancel(tx, replaces)
+  const failed = agents(tx).failed?.id === id ? null : agents(tx).failed
+  put(tx, { busy: withBusy(agents(tx).busy, id, action), notes: [], failed })
   return true
+}
+
+/**
+ * The person stops `id`'s sign-in: its `auth/login` is given up (the SDK cancels it at the daemon,
+ * which cancels it at the agent, and drops a late answer), what it asked is answered as cancelled,
+ * and the agent is free again. Stopping is no failure: nothing is said.
+ */
+export function onSignInCancel(tx: Tx, id: HarnessId): void {
+  if (cancelSignInTerminal(tx, id)) return
+  if (!SIGNS_IN[agents(tx).busy[id] ?? 'add']) return
+  const login = waitingCall(tx, (tag) => isSignInOf(tag, id))
+  if (login !== null) {
+    settle(tx, login)
+    effect(tx, { kind: 'abandon', call: login })
+  }
+  cancelSignInAsks(tx, id)
+  put(tx, { busy: withoutBusy(agents(tx).busy, id) })
 }
 
 export function onAgentAdd(tx: Tx, id: HarnessId, force: boolean): void {
@@ -170,7 +206,7 @@ export function onAgentRemove(tx: Tx, id: HarnessId): void {
 }
 
 export function onSignIn(tx: Tx, id: HarnessId, method: string): void {
-  if (!begin(tx, id, 'signin')) return
+  if (openSignInTerminal(tx, id, method) || !begin(tx, id, 'signin')) return
   call(
     tx,
     'auth/login',
@@ -199,7 +235,7 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
       ? { ...agent, added: action === 'add' }
       : agent,
   )
-  put(tx, { busy: null, notes, available })
+  put(tx, { busy: withoutBusy(agents(tx).busy, id), notes, available })
   if (action === 'signin') dropSignInAsks(tx, id)
   if (action === 'signin' || action === 'signout') {
     call(tx, 'auth/status', about(id), { kind: 'signedIn', id })
@@ -209,7 +245,10 @@ export function onAgentResult(tx: Tx, id: HarnessId, action: AgentAction, result
 export function onAgentFailed(tx: Tx, id: HarnessId, action: AgentAction, error: CallError): void {
   log(tx, 'warn', `${action} ${id} failed: ${error.message}`)
   if (action === 'signin') dropSignInAsks(tx, id)
-  put(tx, { busy: null, failed: { id, message: error.message } })
+  const busy = withoutBusy(agents(tx).busy, id)
+  // A sign-in the person stopped is answered as cancelled: nothing failed.
+  if (error.code === CANCELLED) return put(tx, { busy })
+  put(tx, { busy, failed: { id, message: error.message } })
 }
 
 /** One account as the harness said it; none without a label, which is all a person reads. */

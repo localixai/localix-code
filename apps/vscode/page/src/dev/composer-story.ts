@@ -4,10 +4,11 @@
  * with argument hints, so the toolbar's folding, the Options menu and the popups can be seen. `composer-chips` starts
  * with a draft of every chip kind.
  */
-import type { CommandView } from '@localix-code/contracts'
+import type { AgentsView, CommandView, HarnessView } from '@localix-code/contracts'
+import { harnessId } from '@localix-code/contracts'
 import type { Draft } from '@localix-code/ui'
 
-import { CWD, listState, session, user } from './fixtures.ts'
+import { CWD, listState, must, session, user } from './fixtures.ts'
 import { OPTIONS } from './real-options.ts'
 import type { Story } from './story-types.ts'
 
@@ -71,8 +72,60 @@ function composerStory(now: number, draft: Draft | null): Story {
   }
 }
 
+const LLX = must(harnessId('localix-cli'))
+
+/** Localix CLI as localixd lists it before a sign-in: two ways (OpenRouter in the browser, a key). */
+const LOCALIX_CLI: HarnessView = {
+  id: LLX,
+  name: 'Localix CLI',
+  state: 'ready',
+  icon: null,
+  source: 'installed',
+  removable: true,
+  signIn: [
+    {
+      id: 'openrouter',
+      name: 'OpenRouter',
+      description: 'Sign in with your OpenRouter account in the browser',
+      kind: 'agent',
+    },
+    {
+      id: 'openrouter-key',
+      name: 'OpenRouter API key',
+      description: 'Paste a key from openrouter.ai/keys',
+      kind: 'agent',
+    },
+  ],
+}
+
+/** The composer with Localix CLI on the rail, signed out; `agents` says where its sign-in is. */
+function signInStory(now: number, agents: Partial<AgentsView>): Story {
+  const base = composerStory(now, null)
+  const { connection } = base.state
+  return {
+    ...base,
+    state: {
+      ...base.state,
+      connection: { ...connection, harnesses: [...connection.harnesses, LOCALIX_CLI] },
+      agents: {
+        ...base.state.agents,
+        signedIn: { ...base.state.agents.signedIn, [LLX]: 'unauthenticated' },
+        ...agents,
+      },
+    },
+  }
+}
+
 export const COMPOSER_STORIES: Readonly<Record<string, (now: number) => Story>> = {
   composer: (now) => composerStory(now, null),
+  'picker-signin': (now) => signInStory(now, {}),
+  'picker-waiting': (now) =>
+    signInStory(now, {
+      busy: { [LLX]: 'signin' },
+      waiting: { id: LLX, url: 'https://openrouter.ai/auth?callback_url=http://127.0.0.1:53121' },
+    }),
+  'picker-failed': (now) =>
+    signInStory(now, { failed: { id: LLX, message: 'The browser did not come back in time' } }),
   'composer-chips': (now) => composerStory(now, CHIPS),
   'draft-loading': (now) => ({
     state: {

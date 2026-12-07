@@ -46,6 +46,7 @@ describe('promptChain', () => {
       harness: null,
       cwd: '/w',
       prompt: { key: first, parts: [{ kind: 'text', text: 'slow start' }] },
+      model: null,
     })
     chain.prompt(view, {
       type: 'prompt',
@@ -60,6 +61,7 @@ describe('promptChain', () => {
         harness: null,
         cwd: '/w',
         prompt: { key: first, parts: [{ kind: 'text', text: 'SLOW START' }] },
+        model: null,
       },
       { type: 'prompt', session, key: second, parts: [{ kind: 'text', text: 'NEXT' }] },
     ])
@@ -72,9 +74,17 @@ describe('promptChain', () => {
       toCore: (_view, intent) => seen.push(intent),
       log: silent,
     })
-    chain.sessionNew(view, { type: 'session.new', harness: null, cwd: null, prompt: null })
+    chain.sessionNew(view, {
+      type: 'session.new',
+      harness: null,
+      cwd: null,
+      prompt: null,
+      model: null,
+    })
     await chain.idle()
-    expect(seen).toEqual([{ type: 'session.new', harness: null, cwd: null, prompt: null }])
+    expect(seen).toEqual([
+      { type: 'session.new', harness: null, cwd: null, prompt: null, model: null },
+    ])
   })
 
   test('a failed resolve is logged and does not stop the next one', async () => {

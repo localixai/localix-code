@@ -1,10 +1,10 @@
 /**
  * The sheets about servers, opened from the drawer, Settings and a problem's Settings button: the
  * list of servers, a server's form (one on another machine), and for the servers this phone runs,
- * adding one, its own sheet, an agent's sign-in and the agents' keys. The connected server's
+ * adding one, its own sheet and the agents' keys. The connected server's
  * "edit" is its form, or its own sheet when this phone runs it.
  */
-import type { HarnessId, Intent, SignInState } from '@localix-code/contracts'
+import type { HarnessId, SignInState } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -15,7 +15,6 @@ import { ServersSheet } from './servers-sheet.tsx'
 import { AddServerSheet } from './add-server-sheet.tsx'
 import { LocalSheet } from './local-sheet.tsx'
 import { KeysSheet } from './local-signin.tsx'
-import { AgentSignIn } from './agent-signin.tsx'
 import { HARNESS_OF } from './local-status.ts'
 import type { AgentKey } from './local-wire.ts'
 import type { Local } from './local.ts'
@@ -82,9 +81,6 @@ export interface SheetsState {
   readonly adding: boolean
   readonly setAdding: (open: boolean) => void
   readonly edit: (shown: FormShown) => void
-  /** The agent being signed in, by its harness's id: from a server's sheet, a chat, the panel. */
-  readonly signIn: string | null
-  readonly setSignIn: (harness: string | null) => void
 }
 
 export function useServerSheets(daemons: Daemons, showLocal: string | null): SheetsState {
@@ -92,7 +88,6 @@ export function useServerSheets(daemons: Daemons, showLocal: string | null): She
   const [form, setForm] = useState<FormShown>(null)
   const [manage, setManage] = useState<string | null>(showLocal)
   const [adding, setAdding] = useState(false)
-  const [signIn, setSignIn] = useState<string | null>(null)
   const edit = (shown: FormShown) => {
     const mine = daemons.current.local
     if (shown === 'edit' && mine !== undefined) setManage(mine)
@@ -108,8 +103,6 @@ export function useServerSheets(daemons: Daemons, showLocal: string | null): She
     adding,
     setAdding,
     edit,
-    signIn,
-    setSignIn,
   }
 }
 
@@ -117,9 +110,8 @@ export function ServerSheets(props: {
   readonly store: PageStore
   readonly daemons: Daemons
   readonly sheets: SheetsState
-  readonly act: (intent: Intent) => void
 }) {
-  const { store, daemons, sheets, act } = props
+  const { store, daemons, sheets } = props
   const { signedIn } = useSyncExternalStore(store.subscribe, store.snapshot).view.agents
   return (
     <>
@@ -139,14 +131,6 @@ export function ServerSheets(props: {
         }}
       />
       <ConnectionSheet shown={sheets.form} close={() => sheets.setForm(null)} daemons={daemons} />
-      <AgentSignIn
-        store={store}
-        local={daemons.local}
-        current={daemons.current}
-        harness={sheets.signIn}
-        act={act}
-        close={() => sheets.setSignIn(null)}
-      />
       {daemons.local === null ? null : (
         <LocalSheets
           local={daemons.local}

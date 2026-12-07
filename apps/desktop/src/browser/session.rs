@@ -224,8 +224,12 @@ pub(super) fn takes(tabs: &[Arranging], shown: Key, beside: Key) -> bool {
     mine.docs.is_empty() && other.docs.is_empty()
 }
 
-/// The documents of each tab of the projects `arranged`, in their order.
-pub(super) fn stacks<'a>(arranged: impl IntoIterator<Item = &'a Arranged>) -> Vec<Vec<Key>> {
+/// The documents of each tab of the projects `arranged`, in their order: a session's centre
+/// and its chats two rows, or one row, the centre's first, while they are one pane (`merged`).
+pub(super) fn stacks<'a>(
+    arranged: impl IntoIterator<Item = &'a Arranged>,
+    merged: bool,
+) -> Vec<Vec<Key>> {
     (arranged.into_iter())
         .flat_map(|arranged| &arranged.tabs)
         .flat_map(|tab| {
@@ -241,7 +245,10 @@ pub(super) fn stacks<'a>(arranged: impl IntoIterator<Item = &'a Arranged>) -> Ve
                 .filter_map(|key| Key::parse(key))
                 .filter(|key| chat(*key))
                 .collect();
-            [centre, chats]
+            match merged {
+                true => [[centre, chats].concat(), Vec::new()],
+                false => [centre, chats],
+            }
         })
         .filter(|docs: &Vec<Key>| !docs.is_empty())
         .collect()

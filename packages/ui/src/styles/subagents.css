@@ -110,14 +110,10 @@
   padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
 }
 
+/* One line that scrolls sideways when wider than the bar (`.lx-across`), never cut. */
 .lx-subagent-trail {
-  display: flex;
   flex: 1;
-  align-items: center;
   gap: var(--lx-space-1);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
@@ -126,12 +122,9 @@
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
-  min-width: 0;
 }
 
 .lx-subagent-crumb [aria-current] {
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--lx-fg);
   font-weight: 600;
 }

@@ -11,6 +11,7 @@ import type { FC } from 'react'
 import { useRef } from 'react'
 
 import { AbilitiesProvider } from './abilities.tsx'
+import { AgentsProvider } from './agents-context.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider, useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
@@ -21,6 +22,7 @@ import { HistoryProvider } from './home/history.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
 import { Corner, SlotsProvider } from './slots.tsx'
+import { placeOptions } from './lib/session-facts.ts'
 
 type RouteViews = {
   readonly [K in Route['kind']]: FC<{
@@ -71,20 +73,28 @@ export interface AppProps {
 }
 
 export function App({ state, route, host, place, slots = {} }: AppProps) {
+  const draftModel = placeOptions(state.draft.options).model
   return (
     <MotionConfig reducedMotion="user">
       <HostProvider value={host}>
         <AbilitiesProvider value={state.host}>
           <PlaceProvider value={place}>
             <SlotsProvider value={slots}>
-              <IconThemeProvider>
-                <div className="lx-app">
-                  <Corner />
-                  <HistoryProvider state={state} route={route}>
-                    <Screen state={state} route={route} />
-                  </HistoryProvider>
-                </div>
-              </IconThemeProvider>
+              <AgentsProvider
+                agents={state.agents}
+                harnesses={state.connection.harnesses}
+                draftModel={draftModel}
+                favourites={state.favourites}
+              >
+                <IconThemeProvider>
+                  <div className="lx-app">
+                    <Corner />
+                    <HistoryProvider state={state} route={route}>
+                      <Screen state={state} route={route} />
+                    </HistoryProvider>
+                  </div>
+                </IconThemeProvider>
+              </AgentsProvider>
             </SlotsProvider>
           </PlaceProvider>
         </AbilitiesProvider>

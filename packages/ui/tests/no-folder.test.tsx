@@ -44,7 +44,7 @@ function recording(posted: Intent[]): UiHost {
 async function draw(can: readonly OptionalHostIntent[], posted: Intent[]): Promise<HTMLElement> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
-  const host = { intents: can, context: [], bindings: {}, dropHint: null }
+  const host = { intents: can, context: [], bindings: {}, dropHint: null, daemon: [] }
   await act(async () => {
     createRoot(root as unknown as Element).render(
       <HostProvider value={recording(posted)}>

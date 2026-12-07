@@ -5,11 +5,11 @@
  * offered only when the host can read it, and keys and hints are the host's own words. Nothing
  * here asks which host the page runs in.
  */
-import type { HostAbility, HostView, KeyBinding } from '@localix-code/contracts'
+import type { Action, HostAbility, HostView, KeyBinding } from '@localix-code/contracts'
 import { createContext, useContext } from 'react'
 
 /** Until the host says, it does nothing optional: nothing is drawn that might not work. */
-const NOTHING: HostView = { intents: [], context: [], bindings: {}, dropHint: null }
+const NOTHING: HostView = { intents: [], context: [], bindings: {}, dropHint: null, daemon: [] }
 
 const AbilitiesContext = createContext<HostView>(NOTHING)
 
@@ -23,6 +23,11 @@ export function useAbilities(): HostView {
 /** Whether the host answers this optional intent, or can show this intent's result. */
 export function useCan(intent: HostAbility): boolean {
   return useContext(AbilitiesContext).intents.includes(intent)
+}
+
+/** Which of a problem's actions the host does: a button for any other would do nothing. */
+export function useDaemonActions(): readonly Action[] {
+  return useContext(AbilitiesContext).daemon
 }
 
 /** The keys the host binds its own commands to, by command; none for a host with none. */

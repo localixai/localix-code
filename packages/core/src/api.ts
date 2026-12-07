@@ -178,6 +178,11 @@ export type Effect =
   | { readonly kind: 'kill' }
   /** Send a request (`method`, `params`); its answer comes back as `result` or `error`. */
   | ({ readonly kind: 'call'; readonly call: number } & DaemonCall)
+  /**
+   * Give up the request numbered `call`: the link tells the daemon (`$/cancel_request`) and drops
+   * its answer. The core has already forgotten it.
+   */
+  | { readonly kind: 'abandon'; readonly call: number }
   /** Send a notification (`method`, `params`). */
   | ({ readonly kind: 'tell' } & DaemonTell)
   /** Answer the daemon's question `ask` with this result. */

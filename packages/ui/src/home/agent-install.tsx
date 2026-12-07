@@ -12,6 +12,7 @@ import type {
   PrepStep,
   RegistryAgentView,
 } from '@localix-code/contracts'
+import { installRunning } from '@localix-code/contracts'
 
 import { HarnessIcon } from '../controls/harness-icon.tsx'
 import { ShimmerText } from '../motion/shimmer-text.tsx'
@@ -43,7 +44,7 @@ export function installing(
   agents: AgentsView,
   harnesses: readonly HarnessView[],
 ): RegistryAgentView | null {
-  const busy = agents.busy
+  const busy = installRunning(agents)
   if (!busy || !ADDS[busy.action]) return null
   if (harnesses.some((harness) => harness.id === busy.id)) return null
   return agents.available.find((agent) => agent.id === busy.id) ?? null

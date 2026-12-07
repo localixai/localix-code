@@ -32,7 +32,7 @@ fn localixd_says_its_version_and_where_it_is_from_and_leads_to_settings() {
             "daemon",
             "localixd 0.4.0",
             Tone::Quiet,
-            "key settings"
+            "key settings localixd"
         )
     );
     assert_eq!(
@@ -66,7 +66,7 @@ fn the_bar_is_told_its_items_as_one_list() {
     let item = localixd(&told(Some(Version(0, 4, 0)), None, None)).unwrap();
     assert_eq!(
         script(&[item]),
-        r#"ST([{"id":"localixd","glyph":"daemon","words":"localixd 0.4.0","said":"localixd 0.4.0, kept up to date by Localix Code: open Settings","tone":"quiet","does":"key settings"}])"#
+        r#"ST([{"id":"localixd","glyph":"daemon","words":"localixd 0.4.0","said":"localixd 0.4.0, kept up to date by Localix Code: open Settings","tone":"quiet","does":"key settings localixd"}])"#
     );
     assert_eq!(script(&[]), "ST([])");
 }

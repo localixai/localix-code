@@ -100,6 +100,11 @@ export interface Choices {
       readonly value: string
       readonly name: string
       readonly description: string | null
+      /**
+       * The provider serving it, for a harness that groups its own models (Localix CLI): the
+       * group's name and the model's own name. Null when the harness does not say.
+       */
+      readonly provider: { readonly name: string; readonly model: string } | null
     }[]
   }[]
 }

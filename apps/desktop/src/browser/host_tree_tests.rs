@@ -24,6 +24,7 @@ fn a_menu_offers_what_its_entry_can_do() {
             "New File…",
             "New Folder…",
             "-",
+            "Open as Project",
             "New Terminal Here",
             "-",
             reveal,
@@ -62,7 +63,8 @@ fn a_menu_offers_what_its_entry_can_do() {
         titles("/work/app/src/main.rs", "src/main.rs", false)[..2],
         ["Open in New Tab", "Open in Default App"]
     );
-    // The tree's own folder has no path under itself, and is neither renamed nor trashed.
+    // The tree's own folder is the project already: no path under itself, not opened as one
+    // again, neither renamed nor trashed.
     assert_eq!(
         titles("/work/app", "", true),
         [

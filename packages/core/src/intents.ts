@@ -4,6 +4,7 @@
  * picking context; opening or revealing a file; a code block's actions; the editor's own pickers; copying; popping a
  * session out; the daemon's actions but retry) reach the core only to be logged.
  */
+import { signInKeys } from './sign-in-terminal.ts'
 import type { CoreIntent, ViewId } from '@localix-code/contracts'
 
 import {
@@ -12,6 +13,7 @@ import {
   onAgentRemove,
   onCatalog,
   onSignIn,
+  onSignInCancel,
   onSignOut,
 } from './agents.ts'
 import { onAnswer } from './asks.ts'
@@ -31,9 +33,11 @@ import {
   onQueueResume,
 } from './prompts.ts'
 import { onQueueMerge } from './queue-merge.ts'
+import { askEverySignIn } from './sign-in.ts'
 import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './sessions.ts'
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
+import { onFavouriteIntent } from './favourites.ts'
 import { onChangeUndo } from './undo.ts'
 import { onUsageRefresh } from './usage.ts'
 import { onRoute } from './views.ts'
@@ -81,10 +85,13 @@ const INTENTS: Intents = {
   'history.older': (tx, _view, intent) => requestOlder(tx, intent.session),
   'usage.refresh': (tx) => onUsageRefresh(tx),
   'agents.catalog': (tx) => onCatalog(tx),
+  'agents.status': (tx) => askEverySignIn(tx),
   'agent.add': (tx, _view, intent) => onAgentAdd(tx, intent.id, intent.force),
   'agent.define': (tx, _view, intent) => onAgentDefine(tx, intent.id, intent.name, intent.argv),
   'agent.remove': (tx, _view, intent) => onAgentRemove(tx, intent.id),
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
+  'agent.signin.keys': (tx, _view, intent) => signInKeys(tx, intent.id, intent.keys),
+  'agent.signin.cancel': (tx, _view, intent) => onSignInCancel(tx, intent.id),
   'agent.signout': (tx, _view, intent) => onSignOut(tx, intent.id),
   mentions: hosts,
   links: hosts,
@@ -94,9 +101,8 @@ const INTENTS: Intents = {
   'code.insert': hosts,
   'code.file': hosts,
   'code.terminal': hosts,
-  'agent.signin.run': hosts,
   pick: hosts,
-  'model.favorite': hosts,
+  'model.favorite': (tx, _view, intent) => onFavouriteIntent(tx, intent),
   'problems.fix': hosts,
   'branch.pick': hosts,
   'changes.show': hosts,

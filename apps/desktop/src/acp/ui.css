@@ -2278,6 +2278,9 @@
 
   /* Status tones: glyphs and words, never a fill. */
   --lx-error: #f2706a;
+  /* What reads on the error colour (a dialog's red act), and the veil under a dialog. */
+  --lx-on-error: #fff;
+  --lx-scrim: rgb(0 0 0 / 0.42);
   --lx-warning: #e2b450;
   --lx-ok: #72c48b;
 
@@ -2683,17 +2686,21 @@
   color: var(--lx-on-ink);
 }
 
-.lx-button-ink:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+@media (hover: hover) {
+  .lx-button-ink:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lx-ink) 88%, transparent);
+  }
 }
 
 .lx-button-quiet {
   color: var(--lx-fg-soft);
 }
 
-.lx-button-quiet:hover:not(:disabled) {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-button-quiet:hover:not(:disabled) {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-button-theme {
@@ -2701,8 +2708,10 @@
   color: var(--lx-button-fg);
 }
 
-.lx-button-theme:hover:not(:disabled) {
-  background: var(--lx-button-hover);
+@media (hover: hover) {
+  .lx-button-theme:hover:not(:disabled) {
+    background: var(--lx-button-hover);
+  }
 }
 
 .lx-button-danger {
@@ -2762,10 +2771,16 @@
   height: var(--lx-control-sm);
 }
 
-.lx-icon-button:hover,
 .lx-icon-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-icon-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* A small text button under content: Copy, Open diff, Stop this call. */
@@ -2784,9 +2799,11 @@
   white-space: nowrap;
 }
 
-.lx-ghost-button:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-ghost-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-link-button {
@@ -3069,10 +3086,16 @@ button.lx-chooser:hover,
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-button.lx-fold-line:hover,
 .lx-fold[data-open] > .lx-fold-line {
   background: var(--lx-veil-1);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  button.lx-fold-line:hover {
+    background: var(--lx-veil-1);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-fold-mark {
@@ -3145,6 +3168,212 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
+}
+
+/* The ui's dialog (`controls/dialog.tsx`): a veil over the whole screen and one card on it, as
+   wide as a system alert and no taller than its words. The screen under it stays where it was. */
+.lx-dialog {
+  position: fixed;
+  inset: 0;
+  /* Over every sheet and panel a host draws (a phone's sheet sits at 1001), and taking the
+     pointer even where a modal sheet turned it off for the page. */
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: var(--lx-space-4);
+  background: var(--lx-scrim);
+  pointer-events: auto;
+  animation: lx-dialog-veil var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+.lx-dialog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(340px, 100%);
+  padding: var(--lx-space-6) var(--lx-space-5) var(--lx-space-4);
+  border-radius: var(--lx-radius-4);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-fg);
+  text-align: center;
+  animation: lx-dialog-in var(--lx-duration-item) var(--lx-ease-emphasized) both;
+}
+
+.lx-dialog-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--lx-radius-round);
+  box-shadow: inset 0 0 0 1px var(--lx-line);
+  color: var(--lx-fg-soft);
+}
+
+.lx-dialog-card[data-tone='danger'] .lx-dialog-mark {
+  color: var(--lx-error);
+}
+
+.lx-dialog-title {
+  margin: var(--lx-space-3) 0 0;
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lx-dialog-detail {
+  margin: var(--lx-space-1) 0 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.lx-dialog-field {
+  width: 100%;
+  margin-top: var(--lx-space-4);
+}
+
+.lx-dialog-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--lx-space-2);
+  width: 100%;
+  margin-top: var(--lx-space-5);
+}
+
+.lx-dialog-acts > .lx-button {
+  height: auto;
+  min-height: 36px;
+}
+
+.lx-dialog-yes {
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
+}
+
+.lx-dialog-card[data-tone='danger'] .lx-dialog-yes {
+  background: var(--lx-error);
+  color: var(--lx-on-error);
+}
+
+@keyframes lx-dialog-veil {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lx-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-dialog,
+  .lx-dialog-card {
+    animation: none;
+  }
+}
+
+/* The drawer: a sheet from the bottom of the page over the dialog's veil, as wide as the page up
+   to a reading width and most of its height; what it holds scrolls inside it. */
+.lx-app.lx-drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  height: auto;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+.lx-drawer-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--lx-scrim);
+  animation: lx-dialog-veil var(--lx-duration-micro) var(--lx-ease-soft) both;
+}
+
+.lx-drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 960px);
+  height: min(80vh, 680px);
+  max-height: calc(100% - var(--lx-space-6));
+  overflow: hidden;
+  border-radius: var(--lx-radius-4) var(--lx-radius-4) 0 0;
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+  color: var(--lx-popover-fg);
+  animation: lx-drawer-rise var(--lx-duration-section) var(--lx-ease-emphasized) both;
+}
+
+.lx-drawer-grip {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--lx-space-2) auto 0;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-4);
+}
+
+@keyframes lx-drawer-rise {
+  from {
+    opacity: 0;
+    translate: 0 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-drawer,
+  .lx-drawer-veil {
+    animation: none;
+  }
+}
+
+/* One line that scrolls sideways when what it holds is wider than it, never cut and never
+   squeezed: no scrollbar of its own, its items at their own width, and an edge with more past it
+   faded (`useEdges` sets the two marks). */
+.lx-across {
+  --lx-fade: 16px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.lx-across::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-across > * {
+  flex: none;
+}
+
+.lx-across[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
+}
+
+.lx-across[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
+}
+
+.lx-across[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--lx-fade),
+    black calc(100% - var(--lx-fade)),
+    transparent
+  );
 }
 
 /* The home route: the new-chat line over the session list, and the connection screens. */
@@ -3274,8 +3503,10 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-session-button:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-session-button:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-row-main {
@@ -3767,12 +3998,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   color: var(--lx-error);
 }
 
-.lx-retry {
-  display: flex;
-  justify-content: center;
-  margin-top: var(--lx-space-2);
-}
-
 .lx-compaction > .lx-fold-line {
   justify-content: center;
   gap: var(--lx-space-3);
@@ -3970,9 +4195,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   text-overflow: ellipsis;
 }
 
-.lx-place:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-place:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-place-line {
@@ -4182,8 +4409,15 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-style: italic;
 }
 
+/* A fold's chevron follows the time at the row's end: the time alone takes the free space, so it
+   stands at the right edge, not halfway where two automatic margins would split the space. */
+.lx-tool-time ~ .lx-fold-chevron {
+  margin-left: 0;
+}
+
 /* The dock under the conversation: plan, queue, suggestions, the composer. */
 .lx-dock {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -4444,8 +4678,10 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   text-align: left;
 }
 
-button.lx-ask-file:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  button.lx-ask-file:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-ask-file-name {
@@ -4631,9 +4867,11 @@ button.lx-ask-file:hover {
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-suggestion:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-suggestion:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,
@@ -4784,11 +5022,17 @@ button.lx-ask-file:hover {
     color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-foot-chip:hover,
 .lx-foot-chip[aria-expanded='true'],
 .lx-foot-chip[aria-pressed='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-foot-chip:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-foot-chip-text {
@@ -4807,10 +5051,16 @@ button.lx-ask-file:hover {
   color: var(--lx-fg-soft);
 }
 
-.lx-usage-button:hover,
 .lx-usage-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-usage-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-usage-button[data-high] {
@@ -5000,9 +5250,11 @@ button.lx-chip-main:focus-visible {
   color: var(--lx-fg-faint);
 }
 
-.lx-chip-remove:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-chip-remove:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 /* A narrow side bar: the field keeps its text off the edges. */
@@ -5157,10 +5409,16 @@ button.lx-chip-main:focus-visible {
   color: var(--lx-fg-soft);
 }
 
-.lx-foot-icon:hover,
 .lx-foot-icon[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-foot-icon:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-foot-chip[data-form='icon'] {
@@ -5200,9 +5458,11 @@ button.lx-chip-main:focus-visible {
   white-space: nowrap;
 }
 
-.lx-option-tag:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-option-tag:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /* A new chat's options while the daemon is asked: a quiet word where the pickers will be. */
@@ -5351,9 +5611,11 @@ button.lx-chip-main:focus-visible {
   color: var(--lx-fg-faint);
 }
 
-.lx-drop-note-close:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-drop-note-close:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 /*
@@ -5532,13 +5794,19 @@ button.lx-chip-main:focus-visible {
   align-items: center;
   gap: 2px;
   height: 22px;
-  padding: 0 6px 0 2px;
-  overflow: hidden;
+  padding: 0 0 0 2px;
   border-bottom: 1px solid var(--lx-suggest-border);
   color: var(--lx-fg-faint);
   font-family: var(--lx-font);
   font-size: var(--lx-text-xs);
   white-space: nowrap;
+}
+
+/* The steps after the back arrow, in one line that scrolls sideways (`.lx-across`). */
+.lx-sw-crumb-row {
+  flex: 1;
+  gap: 2px;
+  padding-right: 6px;
 }
 
 .lx-sw-back,
@@ -5555,15 +5823,18 @@ button.lx-chip-main:focus-visible {
 }
 
 .lx-sw-back {
+  flex: none;
   width: 18px;
   justify-content: center;
   padding: 0;
 }
 
-.lx-sw-back:hover,
-.lx-sw-crumb:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-suggest-fg);
+@media (hover: hover) {
+  .lx-sw-back:hover,
+  .lx-sw-crumb:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-suggest-fg);
+  }
 }
 
 .lx-sw-crumb[aria-current='location'] {
@@ -5575,8 +5846,8 @@ button.lx-chip-main:focus-visible {
 }
 
 /*
- * The composer's mode and model: their chips in the toolbar, the model's picker (its settings,
- * the rail of harnesses, the search and the list), the recent models and the modes. Every colour
+ * The composer's mode and model: their chips in the toolbar, the model's picker in the drawer
+ * (the search, the side of agents and providers, the list), the recent models and the modes. Every colour
  * is a token; a harness's mark stays monochrome in the theme's icon colour.
  */
 
@@ -5620,26 +5891,15 @@ button.lx-chip-main:focus-visible {
   color: var(--lx-warning);
 }
 
-/* The model's picker: its place and size are set once on open (inline), so it never moves. */
-.lx-popover.lx-model-pop {
-  display: flex;
-  min-width: 0;
-  max-width: none;
-  padding: 0;
-  overflow: hidden;
-}
-
-.lx-popover.lx-model-pop[data-side='top'] {
-  bottom: calc(100% + 6px);
-}
-
 .lx-model-panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   height: 100%;
   font-size: var(--lx-text-md);
+  container: model-panel / inline-size;
 }
 
 .lx-model-settings {
@@ -5667,8 +5927,10 @@ button.lx-chip-main:focus-visible {
   text-align: left;
 }
 
-button.lx-setting:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  button.lx-setting:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-setting-name {
@@ -5690,63 +5952,6 @@ button.lx-setting:hover {
 .lx-setting-chevron {
   flex: none;
   color: var(--lx-fg-faint);
-}
-
-/* The effort: a small caption with the option's name, one segmented control under it. */
-.lx-setting-effort {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px var(--lx-space-2) 6px;
-}
-
-.lx-setting-caption {
-  height: 16px;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  line-height: 16px;
-}
-
-.lx-effort {
-  display: flex;
-  gap: 2px;
-  height: 26px;
-  padding: 2px;
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-veil-1);
-  outline: 0;
-}
-
-.lx-effort:focus-visible {
-  box-shadow: 0 0 0 1px var(--lx-focus);
-}
-
-/* Equal segments; the labels are chosen to fit (`effort-labels.ts`), never cut. */
-.lx-effort-tile {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-xs);
-  white-space: nowrap;
-  transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-.lx-effort-tile:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
-}
-
-.lx-effort-tile[aria-checked='true'] {
-  background: var(--lx-veil-4);
-  color: var(--lx-fg);
 }
 
 /* A boolean as a small switch. */
@@ -5780,14 +5985,6 @@ button.lx-setting:hover {
   background: var(--lx-on-ink);
 }
 
-/* The lower area: the rail and the list, or a select's values, in the same box. */
-.lx-model-lower {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .lx-option-page {
   display: flex;
   flex: 1;
@@ -5812,8 +6009,10 @@ button.lx-setting:hover {
   text-align: left;
 }
 
-.lx-option-back:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-option-back:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-option-values {
@@ -5824,107 +6023,6 @@ button.lx-setting:hover {
   scrollbar-gutter: stable;
 }
 
-/* The rail beside the search and the list. */
-.lx-model-body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.lx-model-rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--lx-space-1);
-  width: 44px;
-  padding: 6px 0;
-  overflow-y: auto;
-  border-right: 1px solid var(--lx-line);
-}
-
-/* The tabs keep the rail's column; the button to manage agents sits under the last. */
-.lx-model-tabs {
-  display: contents;
-}
-
-.lx-model-manage {
-  margin-top: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-}
-
-.lx-model-tab {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: transparent;
-  color: var(--lx-fg);
-  opacity: 0.45;
-  transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    opacity var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-.lx-model-tab:hover {
-  background: var(--lx-veil-2);
-  opacity: 1;
-}
-
-.lx-model-tab[aria-selected='true'] {
-  background: var(--lx-veil-4);
-  opacity: 1;
-}
-
-.lx-model-tab[aria-selected='true'] .lx-harness-mask {
-  background-color: var(--lx-fg);
-}
-
-.lx-model-tab[data-focused] {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
-.lx-model-tab[data-off] {
-  opacity: 0.3;
-}
-
-.lx-model-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.lx-model-search {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--lx-space-2);
-  height: 34px;
-  padding: 0 var(--lx-space-3);
-  border-bottom: 1px solid var(--lx-line);
-  color: var(--lx-fg-faint);
-}
-
-.lx-model-search input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--lx-popover-fg);
-  font: inherit;
-}
-
-.lx-model-search input::placeholder {
-  color: var(--lx-field-placeholder);
-}
-
 .lx-model-list {
   flex: 1;
   min-height: 0;
@@ -5932,15 +6030,6 @@ button.lx-setting:hover {
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
-}
-
-.lx-model-group {
-  padding: var(--lx-space-2) var(--lx-space-2) 2px;
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .lx-model-row {
@@ -6030,9 +6119,11 @@ button.lx-setting:hover {
   color: var(--lx-fg-soft);
 }
 
-.lx-model-star:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-model-star:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-model-check {
@@ -6111,6 +6202,365 @@ button.lx-setting:hover {
   color: var(--lx-fg-soft);
 }
 
+/* The model's settings, a chip of their own beside the model's: a panel of a fixed width whose
+   height is what it holds; a select's values take the settings' place in it. */
+.lx-settings-chip {
+  display: flex;
+  flex: none;
+}
+
+.lx-popover.lx-settings-pop {
+  width: 280px;
+}
+
+.lx-settings-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: min(360px, 60vh);
+  font-size: var(--lx-text-md);
+}
+
+.lx-settings-panel > .lx-model-settings {
+  border-bottom: 0;
+}
+
+.lx-settings-panel > .lx-option-page {
+  overflow-y: auto;
+}
+
+/*
+ * A pane beside the rail when an agent needs something before its models (`model-panes.tsx`):
+ * it fills the list's place, keeps the picker's size and scrolls inside.
+ */
+.lx-model-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  min-height: 0;
+  padding: var(--lx-space-3);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* The Add tab holds the agents panel's catalog, so its rows keep that panel's look. */
+.lx-model-pane.lx-agents {
+  gap: 0;
+}
+
+.lx-model-pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: 0;
+  color: var(--lx-fg);
+  font-weight: 600;
+}
+
+.lx-model-pane-say {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.lx-model-pane-actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--lx-space-2);
+}
+
+.lx-model-pane-manage {
+  align-self: flex-start;
+  margin-top: var(--lx-space-3);
+}
+
+/* What a sign-in asks sits under a row in the agents panel; in a pane it takes the full width. */
+.lx-model-pane .lx-agents-ask {
+  margin: 0;
+}
+
+/* The picker's head: the search across the drawer. */
+.lx-model-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-2) var(--lx-space-3) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-model-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: 36px;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-field-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-field-bg);
+  color: var(--lx-fg-faint);
+}
+
+/* Focused, the field is framed as the composer is; the caret says where typing goes. */
+.lx-model-search:focus-within {
+  border-color: var(--lx-composer-border-focus);
+}
+
+.lx-model-search input,
+.lx-model-search input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lx-field-fg);
+  font: inherit;
+}
+
+.lx-model-search input::placeholder {
+  color: var(--lx-field-placeholder);
+}
+
+/* The side and the list beside it. */
+.lx-model-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.lx-model-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+  width: 216px;
+  padding: var(--lx-space-2);
+  overflow-y: auto;
+  border-right: 1px solid var(--lx-line);
+  overscroll-behavior: contain;
+}
+
+.lx-model-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lx-model-side-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  height: 30px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .lx-model-side-row:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-model-side-row[aria-selected='true'] {
+  background: var(--lx-veil-3);
+}
+
+.lx-model-side-row[data-focused] {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-model-side-row[data-off] {
+  opacity: 0.4;
+}
+
+.lx-model-side-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--lx-fg-soft);
+}
+
+.lx-model-side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-model-side-count,
+.lx-model-provider-count,
+.lx-model-group-count {
+  flex: none;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-model-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Over another agent's models in a chat that keeps its agent: one quiet line, as a pane says what
+   it is (`.lx-model-pane-say`), on the providers' padding: picking one starts a new chat. */
+.lx-model-fresh {
+  flex: none;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+/* The chosen agent's providers over its models: the composer's row of chips (composer-context.css),
+   its fades and hidden scrollbar, set off from the list by a line. */
+.lx-model-providers {
+  flex: none;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  border-bottom: 1px solid var(--lx-line);
+}
+
+.lx-model-provider {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  max-width: 200px;
+  height: 26px;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+  background: transparent;
+  color: var(--lx-popover-fg);
+  font: inherit;
+  font-size: var(--lx-text-sm);
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .lx-model-provider:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-model-provider[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--lx-veil-3);
+}
+
+.lx-model-provider-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A provider's name stays at the top of the list while its models scroll under it. */
+.lx-model-list {
+  padding: 0 var(--lx-space-2) var(--lx-space-2);
+}
+
+.lx-model-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--lx-space-2);
+  padding: var(--lx-space-3) var(--lx-space-2) var(--lx-space-1);
+  background: var(--lx-popover-bg);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lx-model-group-count {
+  letter-spacing: 0;
+}
+
+.lx-model-drawer .lx-model-row {
+  height: 32px;
+}
+
+/* A narrow picker (the phone's sheet, a narrow editor): the agents become a strip of chips over
+   the providers and the list, scrolled sideways as the providers' row is, its edges fading. */
+@container model-panel (max-width: 600px) {
+  .lx-model-body {
+    flex-direction: column;
+  }
+
+  .lx-model-side {
+    gap: var(--lx-space-2);
+    width: auto;
+    padding: var(--lx-space-2) var(--lx-space-3);
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--lx-line);
+  }
+
+  .lx-model-side-list {
+    --lx-fade: 20px;
+    flex-direction: row;
+    gap: var(--lx-space-1);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .lx-model-side-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .lx-model-side-list[data-fade-start] {
+    mask-image: linear-gradient(to right, transparent, black var(--lx-fade));
+  }
+
+  .lx-model-side-list[data-fade-end] {
+    mask-image: linear-gradient(to left, transparent, black var(--lx-fade));
+  }
+
+  .lx-model-side-list[data-fade-start][data-fade-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--lx-fade),
+      black calc(100% - var(--lx-fade)),
+      transparent
+    );
+  }
+
+  .lx-model-side-row {
+    max-width: 180px;
+    padding: 0 var(--lx-space-3);
+    border: 1px solid var(--lx-line);
+    border-radius: var(--lx-radius-2);
+  }
+
+  .lx-model-side-row[aria-selected='true'] {
+    border-color: transparent;
+  }
+}
+
 /* flowdown on the ui's tokens: the editor's ink, faces and code colours. */
 .lx-markdown.flowdown {
   --fd-fg: var(--lx-fg);
@@ -6183,8 +6633,10 @@ button.lx-setting:hover {
   transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
 }
 
-.lx-file-link:hover {
-  background: var(--lx-veil-3);
+@media (hover: hover) {
+  .lx-file-link:hover {
+    background: var(--lx-veil-3);
+  }
 }
 
 .lx-file-link:focus-visible {
@@ -6279,9 +6731,11 @@ button.lx-setting:hover {
   cursor: pointer;
 }
 
-.lx-code-action:hover {
-  background: var(--lx-veil-3);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-code-action:hover {
+    background: var(--lx-veil-3);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-code-action:focus-visible {
@@ -6406,8 +6860,10 @@ button.lx-setting:hover {
   font-family: var(--lx-mono);
 }
 
-.lx-turn-file .lx-file-link:hover {
-  background: var(--lx-veil-2);
+@media (hover: hover) {
+  .lx-turn-file .lx-file-link:hover {
+    background: var(--lx-veil-2);
+  }
 }
 
 .lx-turn-file[data-op='delete'] .lx-file-link-name {
@@ -6523,9 +6979,11 @@ button.lx-setting:hover {
   text-align: left;
 }
 
-.lx-start-row:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-start-row:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-start-row:focus-visible {
@@ -6576,12 +7034,22 @@ button.lx-setting:hover {
   position: relative;
 }
 
-/* What the history covers is put away while it is open: on a window of glass the page has no
+/* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
    no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
    stay, as they open and close it. */
-.lx-app:has(> .lx-history) > :not(.lx-history, .lx-corner) {
+.lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
+}
+
+/* The daemon gone after it answered: its page over the chat, which stays as it was under it. */
+.lx-down {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--lx-bg);
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
@@ -6730,10 +7198,16 @@ img.lx-file-icon {
   color: var(--lx-fg-faint);
 }
 
-.lx-turn-metrics-button:hover,
 .lx-turn-metrics-button[aria-expanded='true'] {
   background: var(--lx-veil-2);
   color: var(--lx-fg);
+}
+
+@media (hover: hover) {
+  .lx-turn-metrics-button:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-turn-metrics-card {
@@ -6947,14 +7421,22 @@ img.lx-file-icon {
   color: var(--lx-error);
 }
 
-/* ─── Near a plan limit, over the composer ─── */
+/* ─── Over the composer: what needs the person (dock/alerts.ts) ─── */
 /* Over the composer, its ends on the composer's row's: the clock on "+", × on Send. */
+/* It lies over the chat's foot, just above the dock, and takes no room of its own: appearing or
+   hidden with ×, it moves nothing. Its ground hides what scrolls under it, fading in at its top. */
 .lx-quota-warning {
+  position: absolute;
+  right: calc(var(--lx-gutter) - 4px);
+  bottom: 100%;
+  left: calc(var(--lx-gutter) - 4px);
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--lx-space-2);
-  margin: 0 0 var(--lx-space-1);
-  padding: 0 calc(1px + var(--lx-space-2));
+  margin: 0;
+  padding: var(--lx-space-3) calc(1px + var(--lx-space-2)) var(--lx-space-1);
+  background: linear-gradient(to top, var(--lx-bg) 70%, transparent);
   color: var(--lx-fg);
   font-size: var(--lx-text-sm);
 }
@@ -6973,14 +7455,64 @@ img.lx-file-icon {
   white-space: nowrap;
 }
 
-/* The reset, dim, takes the room left and is cut first. */
-.lx-quota-warning-resets {
+/* Whatever says it (a sign-in the agent wants, a live failure, a limit near), one line: its words
+   never wrap and never cut, they scroll sideways, an edge with more past it fading; the action
+   and × keep their size at its end. */
+.lx-alert-words {
+  display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: var(--lx-space-2);
   min-width: 0;
-  overflow: hidden;
-  color: var(--lx-fg-faint);
-  text-overflow: ellipsis;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
   white-space: nowrap;
+}
+
+.lx-alert-words::-webkit-scrollbar {
+  display: none;
+}
+
+.lx-alert-words > * {
+  flex: none;
+}
+
+.lx-alert-words[data-fade-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--lx-space-4));
+}
+
+.lx-alert-words[data-fade-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--lx-space-4));
+}
+
+.lx-alert-words[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--lx-space-4),
+    black calc(100% - var(--lx-space-4)),
+    transparent
+  );
+}
+
+.lx-alert-aside {
+  color: var(--lx-fg-faint);
+}
+
+.lx-alert > button {
+  flex: none;
+}
+
+/* One thing over the composer at a time: while the list of commands or context is open, the line
+   steps aside (it comes back as the list shuts), rather than peek out from under it. */
+.lx-dock:has(.lx-sw) .lx-alert {
+  visibility: hidden;
+}
+
+/* An offer is no warning: its glyph is the text's own colour, quiet. */
+.lx-quota-warning[data-level='offer'] > .lx-icon {
+  color: var(--lx-fg-soft);
 }
 
 /* ─── Plan usage, the usage panel's body ─── */
@@ -7053,10 +7585,14 @@ img.lx-file-icon {
   gap: var(--lx-space-1);
 }
 
+/* A row: the mark, the words, then the actions. When the actions do not fit beside words of a
+   readable width they go to the next line, under the words (not under the mark), and their own
+   buttons wrap there: a narrow panel never squeezes a name into a column of letters. */
 .lx-agents-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--lx-space-3);
+  gap: var(--lx-space-1) var(--lx-space-3);
   line-height: var(--lx-agents-line);
 }
 
@@ -7067,7 +7603,7 @@ img.lx-file-icon {
 
 .lx-agents-text {
   display: flex;
-  flex: 1;
+  flex: 1 1 12em;
   flex-direction: column;
   min-width: 0;
 }
@@ -7104,14 +7640,24 @@ img.lx-file-icon {
   font-size: var(--lx-text-xs);
 }
 
-/* As tall as a button and centred on the name, so a word and a glyph sit on one line. */
+/* As tall as a button and centred on the name, so a word and a glyph sit on one line; wrapped
+   under the words, it starts where they start (the mark's width and the gap in). */
 .lx-agents-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--lx-space-1);
-  height: var(--lx-control-md);
+  min-height: var(--lx-control-md);
+  max-width: calc(100% - 16px - var(--lx-space-3));
   margin-top: calc((var(--lx-agents-line) - var(--lx-control-md)) / 2);
+  /* Beside the words, these take nothing (the words grow to the actions); wrapped, the actions
+     start under the words. */
+  margin-left: calc(16px + var(--lx-space-3));
+}
+
+.lx-agents-actions:empty {
+  display: none;
 }
 
 .lx-agents-failed {
@@ -7202,6 +7748,264 @@ img.lx-file-icon {
   margin: 0;
 }
 
+/* An agent being added: a thin bar under its words, filled by the daemon's steps done, or a
+   short stripe that moves while none is known yet. */
+.lx-install-bar {
+  position: relative;
+  display: block;
+  height: 3px;
+  margin-top: var(--lx-space-2);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lx-line);
+}
+
+.lx-install-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lx-fg-soft);
+  transform-origin: left center;
+  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
+}
+
+.lx-install-bar:not([data-known]) .lx-install-fill {
+  width: 32%;
+  animation: lx-install-stripe 1.4s var(--lx-ease-soft) infinite;
+}
+
+@keyframes lx-install-stripe {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-install-fill {
+    transition: none;
+  }
+
+  .lx-install-bar:not([data-known]) .lx-install-fill {
+    width: 100%;
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+/* The fold that opens the form adding an agent by its command, the rarest way, at the end. */
+.lx-agents-more {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-5) 0 var(--lx-space-3);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  font-weight: 600;
+}
+
+/* What an agent asks while it signs in, under its row: the page to open or a key to give. */
+.lx-agents-ask {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-1) 0 var(--lx-space-2) calc(16px + var(--lx-space-3));
+}
+
+.lx-agents-ask-say {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+.lx-agents-ask-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
+}
+
+/*
+ * One agent's sign-in (`agent-sign-in.tsx`), the same in the agents panel and the model picker:
+ * a lead line, why the last sign-in failed, and the ways, each a row tapped whole.
+ */
+.lx-signin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+/* The quiet second line under a sign-in's state: what the person does next. */
+.lx-signin-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+}
+
+.lx-signin-lead {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.lx-signin-lead code {
+  font-family: var(--lx-mono);
+  color: var(--lx-fg);
+}
+
+.lx-signin-why {
+  margin: 0;
+  color: var(--lx-error);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The rows' text lines up with the lead above them; their pressed veil reaches past it. */
+.lx-signin-ways {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--lx-space-2));
+  padding: 0;
+  list-style: none;
+}
+
+.lx-signin-ways > li + li {
+  border-top: 1px solid var(--lx-line);
+}
+
+/* A way to sign in: the whole row is its button, with a chevron where it leads. */
+.lx-signin-way {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--lx-space-2) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lx-signin-way:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
+}
+
+.lx-signin-way:active {
+  background: var(--lx-veil-3);
+}
+
+.lx-signin-way:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-signin-way-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-signin-way-name {
+  overflow: hidden;
+  color: var(--lx-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-signin-way-about {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* The code a sign-in page gave, typed into the agent's own sign-in program. */
+.lx-signin-code {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-signin-code .lx-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A sign-in program's screen: its rows fitted to the width the sign-in has (a monospace cell is
+   about 0.6 of its size wide), no larger than the small text. */
+.lx-signin-term {
+  container-type: inline-size;
+  padding: var(--lx-space-2);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+}
+
+.lx-signin-screen {
+  margin: 0;
+  overflow: hidden;
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: min(var(--lx-text-sm), calc(100cqi / var(--lx-term-cols) / 0.6));
+  line-height: 1.3;
+  white-space: pre;
+}
+
+.lx-signin-row {
+  display: block;
+  min-height: 1.3em;
+}
+
+.lx-signin-cursor {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+}
+
+/* The keys a phone's keyboard lacks: one row, each a touch target. */
+.lx-signin-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lx-space-1);
+}
+
+.lx-signin-keys .lx-button {
+  flex: 1;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  font-family: var(--lx-mono);
+}
+
+/* A sign-in program's own lines, folded under Details. */
+.lx-signin-lines {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  color: var(--lx-fg-soft);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-xs);
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /*
  * Activity: a chain of tool calls as one line in the conversation that unfolds its steps under it,
  * and tools' code bodies with a gutter of line numbers in the editor's font.
@@ -7235,9 +8039,11 @@ img.lx-file-icon {
   max-width: none;
 }
 
-button.lx-activity-line:hover {
-  background: var(--lx-veil-1);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  button.lx-activity-line:hover {
+    background: var(--lx-veil-1);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-activity-facts {
@@ -7460,14 +8266,10 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
 }
 
+/* One line that scrolls sideways when wider than the bar (`.lx-across`), never cut. */
 .lx-subagent-trail {
-  display: flex;
   flex: 1;
-  align-items: center;
   gap: var(--lx-space-1);
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
 }
@@ -7476,12 +8278,9 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
-  min-width: 0;
 }
 
 .lx-subagent-crumb [aria-current] {
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--lx-fg);
   font-weight: 600;
 }
@@ -7615,10 +8414,12 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   text-align: left;
 }
 
-.lx-strip-head:enabled:hover,
-.lx-strip-main:enabled:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-strip-head:enabled:hover,
+  .lx-strip-main:enabled:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-strip-head:disabled,
@@ -7734,10 +8535,12 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   color: var(--lx-fg-soft);
 }
 
-.lx-strip-back:hover,
-.lx-strip-stop:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
+@media (hover: hover) {
+  .lx-strip-back:hover,
+  .lx-strip-stop:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-fg);
+  }
 }
 
 .lx-strip-fold {
@@ -8008,7 +8811,7 @@ body {
 
 /* On glass, what floats over the chat blurs the chat under it, so the window's glass shows
    through its coat as it does round the composer (tokens.css). */
-html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-sw, .lx-drop-note, .lx-jump) {
+html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-drawer, .lx-sw, .lx-drop-note, .lx-jump) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }

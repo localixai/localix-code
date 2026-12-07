@@ -14,7 +14,7 @@ import type {
   SessionId,
   ViewId,
 } from '@localix-code/contracts'
-import { HOST_SHOWN_INTENTS, OPTIONAL_HOST_INTENTS } from '@localix-code/contracts'
+import { ACTIONS, HOST_SHOWN_INTENTS, OPTIONAL_HOST_INTENTS } from '@localix-code/contracts'
 
 import type { EffectPorts } from './handlers.ts'
 import type { ContextReaders } from './resolve-draft.ts'
@@ -53,7 +53,8 @@ export type HostIntents = Pick<IntentHandlers, HostRequired> &
   Partial<Pick<IntentHandlers, OptionalHostIntent>>
 
 /** What a host says of itself beside its answers: its commands' keys and its drag's need. */
-export type HostOwn = Pick<HostView, 'bindings' | 'dropHint'>
+/** What the host says of itself; `daemon` names the problem's actions it does, all by default. */
+export type HostOwn = Partial<Pick<HostView, 'bindings' | 'dropHint' | 'daemon'>>
 
 /** The port that shows each core intent's result. */
 const SHOWN_BY: Readonly<Record<HostShownIntent, 'diff' | 'changes'>> = {
@@ -79,6 +80,7 @@ export function hostAbilities({ answers, readers, ports, own }: HostParts): Host
     context: readableContext(readers),
     bindings: own?.bindings ?? {},
     dropHint: own?.dropHint ?? null,
+    daemon: answers.daemon === undefined ? [] : (own?.daemon ?? ACTIONS),
   }
 }
 
@@ -125,7 +127,11 @@ export function intentHandlers(
     'change.undo': toCore,
     'history.older': toCore,
     'usage.refresh': toCore,
+    'model.favorite': toCore,
     'agents.catalog': toCore,
+    'agents.status': toCore,
+    'agent.signin.keys': toCore,
+    'agent.signin.cancel': toCore,
     'agent.add': toCore,
     'agent.define': toCore,
     'agent.remove': toCore,

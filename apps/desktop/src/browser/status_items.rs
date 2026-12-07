@@ -39,8 +39,8 @@ pub(super) fn now() -> Vec<Item> {
 }
 
 /// localixd, the daemon every chat speaks to: the version the chats use, an install while it
-/// runs, a failed update until the next goes through. None before a chat started it or Settings
-/// looked for it: the app starts no program only to say which.
+/// runs, a failed update until the next goes through. None until the app has looked for it (at
+/// its start, off the window's thread) and found one.
 pub(super) fn localixd(told: &DaemonTold) -> Option<Item> {
     let item = |words: String, said: String, tone| Item {
         id: "localixd",
@@ -48,7 +48,7 @@ pub(super) fn localixd(told: &DaemonTold) -> Option<Item> {
         words,
         said,
         tone,
-        does: "key settings",
+        does: "key settings localixd",
     };
     if let Some(version) = told.installing {
         let said = format!("localixd {version} is being installed: open Settings");

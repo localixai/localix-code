@@ -122,6 +122,11 @@ impl On<'_> {
                 self.announce();
             }
             Cmd::Go(project) => self.go_project(&project),
+            Cmd::Light(key) => {
+                if let Some(open) = self.deck.as_ref() {
+                    open.light(key);
+                }
+            }
             Cmd::Arranged(_, arranged) => self.arranged(arranged),
             Cmd::Tree(project, news) => {
                 if let Some(open) = self.deck.as_ref() {

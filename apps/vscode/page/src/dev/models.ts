@@ -1,7 +1,8 @@
 /**
  * The models a real daemon offers, per harness, the size and shape they come in: Claude Code's
  * fourteen (`Claude …` names, a description each), Codex's ten (`6.2 Sol` …), OpenCode's
- * forty-three with `Provider/Model` names, and Gemini CLI's one. Each value is
+ * forty-three with `Provider/Model` names, Localix CLI's providers (OpenRouter's long list among
+ * them) said by `ai.localix/provider`, and Gemini CLI's one. Each value is
  * `<harness>/<model>`, each group's id the harness's, as the daemon's model select has them.
  */
 import type { Choices } from '@localix-code/contracts'
@@ -9,16 +10,21 @@ import type { Choices } from '@localix-code/contracts'
 type Group = Choices['groups'][number]
 type Value = Group['values'][number]
 
-const value = (
-  harness: string,
-  id: string,
-  name: string,
-  description: string | null = null,
-): Value => ({
+/** A value's description and the provider a harness says serves it, both none by default. */
+interface More {
+  readonly description?: string | null
+  readonly provider?: Value['provider']
+}
+
+const value = (harness: string, id: string, name: string, more: More = {}): Value => ({
   value: `${harness}/${id}`,
   name,
-  description,
+  description: more.description ?? null,
+  provider: more.provider ?? null,
 })
+
+/** OpenRouter's long list: a few names, each in versions. */
+const ROUTED = ['Qwen4 35B-A3B', 'MiniMax-M4', 'Ergo 1.0', 'Kimi K3', 'GLM 5', 'Llama 5 70B']
 
 const CLAUDE: readonly [string, string, string][] = [
   ['default', 'Default (recommended)', 'Opus 5.5 for up to half of usage, then Sonnet 5.5'],
@@ -84,18 +90,39 @@ const OPENCODE: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
+/** Localix CLI's providers as it groups them; OpenRouter's list is long, as it is for real. */
+const LOCALIX: Readonly<Record<string, readonly string[]>> = {
+  OpenAI: [
+    'GPT-6.2 Sol',
+    'GPT-6.2 Sol Mini',
+    'GPT-6.2 Astra',
+    'GPT-6.2 Terra',
+    'GPT-6.1 Sol',
+    'o5',
+  ],
+  Anthropic: ['Claude Fable 5.2', 'Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5'],
+  Google: ['Gemini 4 Neon', 'Gemini 4 Carbon', 'Gemini 3.8 Flash', 'Gemini 3.1 Pro'],
+  OpenRouter: Array.from({ length: 120 }, (_, index) => {
+    const name = ROUTED[index % ROUTED.length] ?? 'Model'
+    return index < ROUTED.length ? name : `${name} v${Math.floor(index / ROUTED.length)}`
+  }),
+  DeepSeek: ['DeepSeek V4.1 Flash', 'DeepSeek V4 Pro'],
+  'Moonshot AI': ['Kimi K3.1 Pro', 'Kimi K3.1 Pro Highspeed', 'Kimi K3'],
+  'Z.AI': ['GLM-5.4', 'GLM-5.3', 'GLM-5.3-Flash'],
+}
+
 const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9.]+/g, '-')
 
 export const GROUPS: readonly Group[] = [
   {
     id: 'claude',
     name: 'Claude Code',
-    values: CLAUDE.map(([id, name, about]) => value('claude', id, name, about)),
+    values: CLAUDE.map(([id, name, about]) => value('claude', id, name, { description: about })),
   },
   {
     id: 'codex',
     name: 'Codex',
-    values: CODEX.map(([id, name, about]) => value('codex', id, name, about)),
+    values: CODEX.map(([id, name, about]) => value('codex', id, name, { description: about })),
   },
   {
     id: 'opencode',
@@ -107,9 +134,22 @@ export const GROUPS: readonly Group[] = [
     ),
   },
   {
+    id: 'localix-cli',
+    name: 'Localix CLI',
+    values: Object.entries(LOCALIX).flatMap(([provider, names]) =>
+      names.map((model) =>
+        value('localix-cli', `${slug(provider)}/${slug(model)}`, `${provider} · ${model}`, {
+          provider: { name: provider, model },
+        }),
+      ),
+    ),
+  },
+  {
     id: 'gemini',
     name: 'Gemini CLI',
-    values: [value('gemini', 'gemini-3.1-pro', 'Gemini 3.1 Pro', 'The CLI’s default')],
+    values: [
+      value('gemini', 'gemini-3.1-pro', 'Gemini 3.1 Pro', { description: 'The CLI’s default' }),
+    ],
   },
 ]
 

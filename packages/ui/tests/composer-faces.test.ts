@@ -69,7 +69,7 @@ const select = (value: string, names: readonly [string, string][]): OptionView =
       {
         id: null,
         name: null,
-        values: names.map(([v, n]) => ({ value: v, name: n, description: null })),
+        values: names.map(([v, n]) => ({ value: v, name: n, description: null, provider: null })),
       },
     ],
   },

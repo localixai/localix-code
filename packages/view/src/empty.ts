@@ -5,7 +5,7 @@
 import type { ViewState } from '@localix-code/contracts'
 
 export const EMPTY_STATE: ViewState = {
-  host: { intents: [], context: [], bindings: {}, dropHint: null },
+  host: { intents: [], context: [], bindings: {}, dropHint: null, daemon: [] },
   connection: { phase: 'starting', daemon: null, problem: null, harnesses: [], denied: [] },
   draft: { harness: null, options: [], commands: [], loading: false },
   sessions: [],
@@ -17,19 +17,21 @@ export const EMPTY_STATE: ViewState = {
     enterSends: true,
     showThoughts: false,
     implicitContext: true,
-    favoriteModels: [],
     recentModels: [],
   },
+  favourites: [],
   agents: {
     catalog: 'idle',
     available: [],
     catalogError: null,
     preparing: [],
-    busy: null,
+    busy: {},
     notes: [],
     failed: null,
     signedIn: {},
     accounts: {},
     asking: null,
+    waiting: null,
+    terminal: null,
   },
 }

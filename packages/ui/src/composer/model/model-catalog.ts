@@ -1,7 +1,8 @@
 /**
  * The model select as the model picker reads it: one tab per harness group (its name, its mark,
- * whether it can run), every value as an entry with its provider split off (`Google/Gemini 3.8
- * Flash`), and the short name the trigger shows. The daemon groups a model select by harness, the
+ * whether it can run), every value as an entry with its provider: the one the harness says
+ * (`ai.localix/provider`), else split off its name (`Google/Gemini 3.8 Flash`); and the short name
+ * the trigger shows. The daemon groups a model select by harness, the
  * group's id being the harness's; a select with one unnamed group is the session's own harness.
  * Pure.
  */
@@ -95,11 +96,14 @@ export function catalogOf(
     const tab = tabOf(group, harnesses, own)
     if (!tabs.some((each) => each.id === tab.id)) tabs.push(tab)
     for (const choice of group.values) {
-      const { provider, rest } = splitProvider(choice.name)
+      // The harness says its provider (`ai.localix/provider`); an older one only names it.
+      const split = splitProvider(choice.name)
+      const provider = choice.provider?.name ?? split.provider
+      const name = choice.provider?.model ?? split.rest
       entries.push({
         value: choice.value,
-        name: rest,
-        short: shortModelName(choice.name, tab.name),
+        name,
+        short: shortModelName(name, tab.name),
         description: choice.description,
         provider,
         tab,

@@ -1,0 +1,41 @@
+/**
+ * Where one agent's sign-in stands, read from the view model alone, so that every place showing
+ * it (the model picker, the agents panel) shows the same: the ways to sign in, with why the last
+ * one failed; starting, until the agent asks anything; what it asks (a page to open, a key);
+ * waiting for the browser once its page was opened; signed in. A sign-in the person cancelled
+ * comes back to its ways with nothing said: stopping is no failure. Pure.
+ */
+import type { AgentAction, AgentsView, Ask, HarnessId, SignInState } from '@localix-code/contracts'
+import { busyWith } from '@localix-code/contracts'
+
+export type SignInStage =
+  | { readonly at: 'ways'; readonly why: string | null }
+  | { readonly at: 'starting' }
+  | { readonly at: 'asked'; readonly ask: Ask }
+  | { readonly at: 'waiting'; readonly url: string }
+  | { readonly at: 'signed' }
+
+const SIGNING: { readonly [A in AgentAction]: boolean } = {
+  add: false,
+  remove: false,
+  signin: true,
+  signout: false,
+}
+
+const SIGNED: { readonly [S in SignInState]: boolean } = {
+  authenticated: true,
+  not_required: true,
+  unauthenticated: false,
+  unknown: false,
+}
+
+export function signInStage(agents: AgentsView, id: HarnessId): SignInStage {
+  const action = busyWith(agents, id)
+  if (action !== null && SIGNING[action]) {
+    if (agents.asking?.id === id) return { at: 'asked', ask: agents.asking.ask }
+    if (agents.waiting?.id === id) return { at: 'waiting', url: agents.waiting.url }
+    return { at: 'starting' }
+  }
+  if (SIGNED[agents.signedIn[id] ?? 'unknown']) return { at: 'signed' }
+  return { at: 'ways', why: agents.failed?.id === id ? agents.failed.message : null }
+}

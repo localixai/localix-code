@@ -4,7 +4,7 @@
  * a missing daemon, restarts with their backoff, a retry, and every open
  * session resumed after its last cursor on a new process.
  */
-import { PeerError, RpcError } from '@localix-ai/localixd-sdk'
+import { LOCALIX_PROTOCOL, PeerError, RpcError } from '@localix-ai/localixd-sdk'
 import { describe, expect, test } from 'bun:test'
 
 import { Driver, SID } from './support/driver.ts'
@@ -31,10 +31,28 @@ describe('connection', () => {
     const answer = { protocolVersion: 2, info: { name: 'an-agent', version: '9.9.9' } }
     driver.event({ kind: 'connected', answer })
     expect(driver.view.connection.problem).toMatchObject({
-      title: 'localixd 9.9.9 is older than this extension needs',
+      title: 'localixd 9.9.9 is older than this client needs',
       actions: ['install', 'logs'],
     })
     expect(driver.sent()).toEqual([])
+  })
+
+  // A daemon newer than the SDK's contract can answer in a shape the SDK refuses: its version is
+  // then not known, and the problem says so rather than naming a version "unknown".
+  test('a greeting the SDK cannot read names no version', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    const answer = {
+      protocolVersion: 2,
+      info: { name: 'localixd', version: '9.9.9' },
+      capabilities: { _meta: { 'ai.localix/protocol': LOCALIX_PROTOCOL } },
+      _meta: { 'ai.localix/daemon': { version: 9 } },
+    }
+    driver.event({ kind: 'connected', answer })
+    const problem = driver.view.connection.problem
+    expect(problem?.title).toBe('This localixd is older than this client needs')
+    expect(problem?.detail).toContain('this localixd speaks no protocol number')
+    expect(problem?.title).not.toContain('unknown')
   })
 
   test('a refused initialize is a problem with a retry', () => {
@@ -63,12 +81,12 @@ describe('connection', () => {
     driver.answer('initialize', initResult())
     const connection = driver.view.connection
     expect(connection.phase).toBe('ready')
-    expect(connection.daemon).toEqual({ version: '0.1.0', protocol: 4 })
+    expect(connection.daemon).toEqual({ version: '0.1.0', protocol: LOCALIX_PROTOCOL })
     expect(connection.harnesses.map((harness) => [harness.id, harness.icon])).toEqual([
       ['claude-acp', '<svg/>'],
       ['codex-acp', null],
     ])
-    expect(connection.denied).toEqual(['sessions.delete'])
+    expect(connection.denied).toEqual(['sessions.delete', 'terminals.shell'])
     expect(driver.last('session/list')?.params).toEqual({})
     expect(driver.count('_ai.localix/usage/list')).toBe(1)
     expect(driver.count('_ai.localix/usage/watch')).toBe(1)
@@ -87,14 +105,16 @@ describe('connection', () => {
 })
 
 describe('a greeting that does not go through', () => {
-  test('a daemon of another protocol is a problem that names protocol 4', () => {
+  test('a daemon of another protocol is a problem that names its own protocol', () => {
     const driver = new Driver()
     driver.event({ kind: 'spawned' })
-    driver.answer('initialize', initResult(5))
+    driver.answer('initialize', initResult(LOCALIX_PROTOCOL + 1))
     expect(driver.view.connection.phase).toBe('failed')
-    expect(driver.view.connection.problem?.detail).toContain('built for protocol 4')
+    expect(driver.view.connection.problem?.detail).toContain(
+      `built for protocol ${LOCALIX_PROTOCOL}`,
+    )
     expect(driver.view.connection.problem).toMatchObject({
-      title: 'localixd 0.1.0 needs a newer Localix Code for VS Code',
+      title: 'localixd 0.1.0 needs a newer client',
       actions: ['update-extension', 'show-extension', 'logs'],
     })
     expect(driver.count('session/list')).toBe(0)
@@ -105,7 +125,7 @@ describe('a greeting that does not go through', () => {
     driver.event({ kind: 'spawned' })
     driver.answer('initialize', initResult(3))
     expect(driver.view.connection.problem).toMatchObject({
-      title: 'localixd 0.1.0 is older than this extension needs',
+      title: 'localixd 0.1.0 is older than this client needs',
       actions: ['install', 'logs'],
     })
   })
