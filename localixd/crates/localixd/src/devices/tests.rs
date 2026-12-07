@@ -111,6 +111,33 @@ fn a_revoke_counts_tokens_and_keys_and_takes_the_entry() {
     );
 }
 
+/// An unlisted `local` may open a shell (S4: only the person's programs reach its socket); a
+/// change to it lists it with what it had, so narrowing one thing does not take the shell away.
+#[test]
+fn local_listed_by_a_change_keeps_its_shell() {
+    use crate::devices_command::RuleList;
+    use localixd_config::access::AccessConfig;
+    use localixd_contracts::access::{Capability, Decision};
+    let home = TempDir::new().unwrap();
+    rule_device(
+        home.path(),
+        "local",
+        RuleList::Deny,
+        &["daemon.update".to_owned()],
+    )
+    .unwrap();
+    let config = AccessConfig::parse(&read(home.path(), ACCESS_FILE)).unwrap();
+    let today = localixd_contracts::time::Date::try_from("2026-12-07".to_owned()).unwrap();
+    let grant = config
+        .local_grant(&today, &|folder| folder.to_owned())
+        .unwrap();
+    assert_eq!(
+        grant.decisions.of(Capability::TerminalsShell),
+        Decision::Allow
+    );
+    assert_eq!(grant.decisions.of(Capability::DaemonUpdate), Decision::Deny);
+}
+
 #[test]
 fn a_device_listed_with_nothing_paired_is_revoked_with_none() {
     let home = TempDir::new().unwrap();

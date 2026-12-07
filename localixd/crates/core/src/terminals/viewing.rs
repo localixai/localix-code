@@ -1,5 +1,6 @@
 //! What a connection does with its own view of a terminal (`view.rs`), once the terminal is
-//! reached (S1): scroll it by rows or to a row, select, copy, find, ask what a cell links to.
+//! reached (S1): scroll it by rows or to a row, select, copy, find, ask what a cell links to and
+//! the stretch of the rows shown it covers.
 //! Only a connection viewing the terminal has a view: another is refused with `-32602`. A change
 //! of a view is drawn at once for that viewer alone; the others are not sent anything by it.
 
@@ -9,6 +10,7 @@ use localixd_contracts::ext::terminal_view::{
 use localixd_contracts::wire::Count;
 use localixd_vt::Engine;
 
+use super::screen::mark;
 use super::{Call, Terminals, empty, invalid};
 use crate::World;
 use crate::machine::Caller;
@@ -66,14 +68,20 @@ impl Terminals {
                 let look = viewer.look(engine);
                 let inside = viewer.cell(engine, x, y).is_some();
                 terminal.show(look);
-                let uri = (inside)
+                let link = (inside)
                     .then(|| {
                         let (x, y) = (u16::try_from(x).ok()?, u16::try_from(y).ok()?);
                         terminal.screen.link_at(x, y)
                     })
-                    .flatten()
-                    .map(|link| link.uri);
-                let result = TerminalsLinkAtResult { uri, meta: None };
+                    .flatten();
+                let stretches = (link.as_ref())
+                    .map(|link| link.spans.iter().copied().filter_map(mark).collect());
+                let uri = link.map(|link| link.uri);
+                let result = TerminalsLinkAtResult {
+                    uri,
+                    stretches,
+                    meta: None,
+                };
                 return world.answer_with(from.conn, from.req, &result);
             }
             Call::Open(_)
@@ -82,6 +90,9 @@ impl Terminals {
             | Call::Detach(_)
             | Call::Input(_)
             | Call::Resize(_)
+            | Call::Text(_)
+            | Call::Snapshot(_)
+            | Call::Wait(_)
             | Call::Close(_) => {}
         }
         world.answer(from.conn, from.req, Ok(empty()));

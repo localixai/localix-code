@@ -2,7 +2,8 @@
 //! folder, its screen (a whole frame at once, then the row its output changed) and its end heard
 //! by the opener, the list saying how it ended, an attach sent the whole screen the daemon kept,
 //! a scroll of a screen with no history, typing into an ended one refused, the close, and a shell
-//! refused to a device not granted `terminals.shell` (S1). The fake's terminal command is a shell
+//! refused to a device not granted `terminals.shell` (S1): `local` listed with the owner profile,
+//! which names no shell (an unlisted `local` may open one). The fake's terminal command is a shell
 //! line that writes two characters at once and exits 3: its one frame is sent when it ends, or
 //! earlier on the frame timer, and the messages are the same either way.
 
@@ -31,7 +32,16 @@ pub(crate) fn prepare(case: &str, home: &Home) -> Result<(), Failure> {
     let harnesses = std::fs::read_to_string(&config).map_err(failed)?;
     let command = serde_json::to_string(command).map_err(|e| Failure(e.to_string()))?;
     let terminal = format!("terminal = [\"/bin/sh\", \"-c\", {command}]\n");
-    std::fs::write(&config, format!("{harnesses}{terminal}")).map_err(failed)
+    std::fs::write(&config, format!("{harnesses}{terminal}")).map_err(failed)?;
+    if case != CASE {
+        return Ok(());
+    }
+    let access = home.path().join("access.toml");
+    std::fs::write(
+        access,
+        "[devices.local]\nname = \"This machine\"\nprofile = \"owner\"\n",
+    )
+    .map_err(|error| Failure(format!("access.toml: {error}")))
 }
 
 /// The terminal's id is the daemon's own; the folder is a path of this machine (its real path in

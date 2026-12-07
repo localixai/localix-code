@@ -25,7 +25,9 @@ only by the device its credential names and what `access.toml` grants that devic
 
 `access.toml` gives each device a profile (`owner`, `full`, `chat`, `approver`, `viewer`, or one
 of the person's own), allow, ask and deny lists over it (deny over ask over allow), and the folders
-and harnesses that narrow it; `local` is the owner unless it is listed. A device sees only the
+and harnesses that narrow it; `local` unlisted may do everything, a shell in a terminal too (only
+the person's own programs reach its socket), and a `devices` command that changes it lists it as
+the owner with `terminals.shell` allowed, so it keeps what it had. A device sees only the
 sessions, updates and questions inside its folders and harnesses.
 
 The file is read on every call and watched: a device revoked or narrowed out loses its

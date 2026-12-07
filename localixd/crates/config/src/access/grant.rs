@@ -71,7 +71,7 @@ impl BuiltIn {
     }
 
     /// Whether it allows `capability`. No profile allows `terminals.shell`: a person names it
-    /// in a device's or a profile's `allow` (S1).
+    /// in a device's or a profile's `allow` (S1); only an unlisted `local` has it unnamed.
     #[must_use]
     pub fn allows(self, capability: Capability) -> bool {
         match self {
@@ -211,15 +211,15 @@ impl AccessConfig {
         })
     }
 
-    /// The grant of the person at this machine (`local`): the owner's while `access.toml` does
-    /// not list it, else what it says, which may be nothing.
+    /// The grant of the person at this machine (`local`): everything while `access.toml` does
+    /// not list it (`DeviceGrant::local`), else what it says, which may be nothing.
     #[must_use]
     pub fn local_grant(&self, today: &Date, real: &dyn Fn(&str) -> String) -> Option<DeviceGrant> {
         let local = DeviceId::local();
         if self.devices.contains_key(&local) {
             return self.grant_for(&local, today, real);
         }
-        Some(DeviceGrant::owner())
+        Some(DeviceGrant::local())
     }
 
     /// Every folder the file names, each once: what the shell reads to its real path.

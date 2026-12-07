@@ -32,6 +32,10 @@ use crate::ext::sessions::{
     SessionsSinceResult,
 };
 use crate::ext::terminal_input::TerminalsInputParams;
+use crate::ext::terminal_read::{
+    TerminalsSnapshotResult, TerminalsTextParams, TerminalsTextResult, TerminalsWaitParams,
+    TerminalsWaitResult,
+};
 use crate::ext::terminal_view::{
     TerminalsCopyResult, TerminalsFindParams, TerminalsFindResult, TerminalsLinkAtParams,
     TerminalsLinkAtResult, TerminalsScrollToParams, TerminalsSelectParams,
@@ -262,6 +266,12 @@ methods! {
     TerminalsFind = "_ai.localix/terminals/find": TerminalsFindParams => TerminalsFindResult;
     /// What a cell this connection is shown links to.
     TerminalsLinkAt = "_ai.localix/terminals/linkAt": TerminalsLinkAtParams => TerminalsLinkAtResult;
+    /// A terminal's text: the screen or the last rows of its history, bounded.
+    TerminalsText = "_ai.localix/terminals/text": TerminalsTextParams => TerminalsTextResult;
+    /// A terminal's whole screen as a full frame, without attaching.
+    TerminalsSnapshot = "_ai.localix/terminals/snapshot": TerminalRef => TerminalsSnapshotResult;
+    /// A wait for a text, a prompt, a command's end or the program's end, with a timeout.
+    TerminalsWait = "_ai.localix/terminals/wait": TerminalsWaitParams => TerminalsWaitResult;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
     /// The models the person starred, in the order they were starred.

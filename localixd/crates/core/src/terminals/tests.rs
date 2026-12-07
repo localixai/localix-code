@@ -4,11 +4,14 @@
 //! (text, colours, wide characters, the other screen, held frames, any bytes); a program's end
 //! is the last thing its viewers hear of it; one whose device may not reach a terminal hears
 //! nothing and is refused (S1); a connection leaving only stops viewing (D6); at most
-//! [`TERMINALS`] are open; `list` says what the model holds; every call is answered once.
+//! [`TERMINALS`] are open, or the limits `daemon.toml` gives; `list` says what the model holds;
+//! every call is answered once.
 
 mod input;
 mod lossless;
+mod reads;
 mod rig;
+mod said;
 mod steps;
 mod view_calls;
 mod viewers;
@@ -19,7 +22,7 @@ use serde_json::{Value, json};
 
 use self::rig::Rig;
 use self::steps::op;
-use super::TERMINALS;
+use super::{TERMINALS, TerminalLimits};
 
 proptest! {
     #![proptest_config(ProptestConfig {
@@ -40,14 +43,21 @@ proptest! {
     }
 }
 
-/// A shell source on a device without `terminals.shell` is no one's but its opener's; the owner's
-/// grant does not allow it by default.
+/// A shell source on a device without `terminals.shell` is no one's but its opener's; the owner
+/// profile does not allow it, and the person at this machine, unlisted, does.
 #[test]
-fn the_owner_grant_does_not_allow_a_shell() {
-    let grant = DeviceGrant::owner();
+fn the_owner_grant_does_not_allow_a_shell_and_this_machine_does() {
     assert_eq!(
-        grant.decisions.of(Capability::TerminalsShell),
+        DeviceGrant::owner()
+            .decisions
+            .of(Capability::TerminalsShell),
         Decision::Deny
+    );
+    assert_eq!(
+        DeviceGrant::local()
+            .decisions
+            .of(Capability::TerminalsShell),
+        Decision::Allow
     );
 }
 
@@ -76,4 +86,38 @@ fn an_unknown_source_kind_in_params_is_refused_naming_the_field() {
         assert!(data.contains("source"), "{source}: {data}");
     }
     assert!(open(json!({ "kind": "shell" })).is_ok());
+}
+
+/// The limits `daemon.toml` gives hold: how many may be open at once, and the rows of history
+/// each keeps.
+#[test]
+fn the_limits_given_hold_how_many_are_open_and_the_history_each_keeps() {
+    use crate::io::{Bytes, TerminalEvent};
+    use localixd_contracts::ids::TerminalId;
+    use localixd_vt::Engine;
+    let mut rig = Rig::new();
+    rig.terminals.limit(TerminalLimits {
+        open: 2,
+        history_lines: 100,
+        history_bytes: 1 << 20,
+    });
+    let params = json!({"source": {"kind": "shell"}, "cwd": "/w", "cols": 20, "rows": 4});
+    let first = rig
+        .call(1, "_ai.localix/terminals/open", params.clone())
+        .unwrap();
+    assert!(
+        rig.call(1, "_ai.localix/terminals/open", params.clone())
+            .is_ok()
+    );
+    assert_eq!(
+        rig.call(1, "_ai.localix/terminals/open", params),
+        Err(-32603),
+        "at most 2"
+    );
+    let id: TerminalId = serde_json::from_value(first["terminalId"].clone()).unwrap();
+    let lines = Bytes::new("x\r\n".repeat(5000).into_bytes());
+    rig.terminals
+        .heard(&mut rig.world, &id, TerminalEvent::Output(lines));
+    let kept = rig.terminals.open[0].screen.scrollbar().total;
+    assert!(kept < 1100, "{kept} rows kept, within a page of 100");
 }

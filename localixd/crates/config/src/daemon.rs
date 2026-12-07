@@ -19,6 +19,11 @@
 //! idle_minutes = 10             # a harness process nothing uses is stopped after this long
 //! adapters = true               # install the ACP adapter of an agent on PATH (the default)
 //! learn = true                  # ask each agent its models, modes and commands (the default)
+//!
+//! [terminals]
+//! open = 16                     # terminals open at once (the default)
+//! history_lines = 10000         # rows of history each keeps (the default)
+//! history_mib = 16              # and the most memory that history takes (the default)
 //! ```
 //!
 //! The link's credential is `link.token` beside this file, never in it. A link names no device.
@@ -33,10 +38,12 @@
 mod allow;
 mod decide;
 mod tcp;
+mod terminals;
 
 pub use allow::{Allow, Allowed};
 pub use decide::{ListenFlags, ListenPlan, Port, Source, Sources, Unprotected};
 pub use tcp::{Host, Tcp};
+pub use terminals::{Terminals, Within};
 
 use localixd_harness::checked_text;
 use localixd_harness::text::{TextError, present};
@@ -222,6 +229,9 @@ pub struct DaemonSettings {
     /// How the harness processes are treated.
     #[serde(default, skip_serializing_if = "Harnesses::is_empty")]
     pub harnesses: Harnesses,
+    /// The terminals the daemon keeps.
+    #[serde(default, skip_serializing_if = "Terminals::is_empty")]
+    pub terminals: Terminals,
 }
 
 impl DaemonSettings {
@@ -234,7 +244,7 @@ impl DaemonSettings {
     }
 
     /// The whole file written afresh: `[listen]` with its socket always said, then `[link]`,
-    /// then `[harnesses]` when it says anything.
+    /// then `[harnesses]` and `[terminals]` when each says anything.
     ///
     /// # Errors
     /// [`ConfigError::Write`], which valid settings never give.
@@ -250,6 +260,13 @@ impl DaemonSettings {
         if !self.harnesses.is_empty() {
             let harnesses = fields_of(&self.harnesses, &["idle_minutes", "adapters", "learn"])?;
             tables.push((vec!["harnesses".to_owned()], harnesses));
+        }
+        if !self.terminals.is_empty() {
+            let order = ["open", "history_lines", "history_mib"];
+            tables.push((
+                vec!["terminals".to_owned()],
+                fields_of(&self.terminals, &order)?,
+            ));
         }
         Ok(fresh(&tables))
     }

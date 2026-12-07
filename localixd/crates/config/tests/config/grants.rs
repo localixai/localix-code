@@ -166,9 +166,9 @@ fn a_grants_folders_are_read_by_their_real_path_once_with_the_file() {
 }
 
 #[test]
-fn the_owner_may_do_everything_but_a_shell_and_local_is_the_owner_until_listed() {
+fn the_owner_may_do_everything_but_a_shell_and_local_may_do_everything_until_listed() {
     let owner = DeviceGrant::owner();
-    // A shell in a terminal is allowed only where a grant names it (S1), the owner's too.
+    // A shell in a terminal is allowed only where a grant names it (S1), the owner profile's too.
     assert!(
         (Capability::ALL.iter())
             .filter(|each| **each != Capability::TerminalsShell)
@@ -178,10 +178,15 @@ fn the_owner_may_do_everything_but_a_shell_and_local_is_the_owner_until_listed()
         owner.decisions.of(Capability::TerminalsShell),
         Decision::Deny
     );
+    // The person at this machine reaches the daemon only through its 0600 socket (S4): what
+    // connects there already runs as them, so a shell is theirs until `access.toml` lists `local`.
     let today = day("2026-11-22");
-    assert_eq!(
-        AccessConfig::default().local_grant(&today, &home),
-        Some(owner)
+    let local = AccessConfig::default().local_grant(&today, &home).unwrap();
+    assert_eq!(local, DeviceGrant::local());
+    assert!(
+        Capability::ALL
+            .iter()
+            .all(|each| local.decisions.of(*each) == Decision::Allow)
     );
     let listed = AccessConfig::parse("[devices.local]\nprofile = \"viewer\"\n").unwrap();
     let viewer = listed.local_grant(&today, &home).unwrap();

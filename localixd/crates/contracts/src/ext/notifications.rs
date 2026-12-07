@@ -6,6 +6,10 @@ use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::models::ModelsFavoritesChanged;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
+use crate::ext::terminal_events::{
+    TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
+    TerminalStatuses, TerminalStep, TerminalTitle,
+};
 use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminals::TerminalExited;
 use crate::ext::usage::UsageChanged;
@@ -60,10 +64,26 @@ notifications! {
     SessionsChangedNote = "_ai.localix/sessions/changed": SessionsChanged;
     /// A harness's sessions were read for the first time.
     SessionsPendingNote = "_ai.localix/sessions/pending": SessionsPending;
+    /// A terminal's program rang the bell.
+    TerminalsBellNote = "_ai.localix/terminals/bell": TerminalBell;
+    /// A terminal's program asked for text on the person's clipboard: to the viewer in focus.
+    TerminalsClipboardNote = "_ai.localix/terminals/clipboard": TerminalClipboard;
     /// A terminal's program ended.
     TerminalsExitedNote = "_ai.localix/terminals/exited": TerminalExited;
+    /// The folder a terminal's shell says it is in.
+    TerminalsFolderNote = "_ai.localix/terminals/folder": TerminalFolder;
+    /// Another process came to the front of a terminal.
+    TerminalsForegroundNote = "_ai.localix/terminals/foreground": TerminalForegroundChanged;
     /// What a terminal shows: its whole screen, or the rows that changed.
     TerminalsFrameNote = "_ai.localix/terminals/frame": TerminalFrame;
+    /// A terminal's program asked the person be told something.
+    TerminalsNoticeNote = "_ai.localix/terminals/notice": TerminalNotice;
+    /// What a terminal's program says it is doing: every record now.
+    TerminalsStatusNote = "_ai.localix/terminals/status": TerminalStatuses;
+    /// A terminal's shell reported a step of a command.
+    TerminalsStepNote = "_ai.localix/terminals/step": TerminalStep;
+    /// A terminal's program set its title.
+    TerminalsTitleNote = "_ai.localix/terminals/title": TerminalTitle;
     /// A harness's usage reads differently now.
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
 }

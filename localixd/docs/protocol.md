@@ -102,8 +102,8 @@ The first request is `initialize`. A v2 client asks for 2 and names the extensio
 capabilities:
 
 ```jsonl acp-v2
-{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":6}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":6},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":6,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"deny","daemon.update":"allow","devices.manage":"allow"}}}}}}
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -129,7 +129,7 @@ extension under `clientCapabilities._meta`:
     "clientCapabilities": {
       "fs": { "readTextFile": false, "writeTextFile": false },
       "terminal": false,
-      "_meta": { "ai.localix/protocol": 6 }
+      "_meta": { "ai.localix/protocol": 5 }
     }
   }
 }
@@ -161,7 +161,7 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 ### The extension
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
-contract's protocol number, 6 today. The daemon puts it in every `initialize` answer
+contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
 (`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
 `harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
@@ -182,7 +182,7 @@ it as it came. What a client sends stays strict: a value the daemon does not kno
 params is refused with `-32602`, and the reason names the field.
 
 ```json localix ai.localix/protocol
-6
+5
 ```
 
 `ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
@@ -193,7 +193,7 @@ client hides what the grant denies.
 ```json localix ai.localix/daemon
 {
   "version": "0.1.0",
-  "protocol": 6,
+  "protocol": 5,
   "harnesses": [
     { "id": "claude-acp", "name": "Claude Code", "source": "installed", "state": "ready" }
   ],
@@ -590,7 +590,9 @@ The built-in profiles: `owner` allows everything but `terminals.shell`; `full` e
 `sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and `usage.read`; `approver`
 allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer` allows
 `sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell does
-anything the person can, so a device gets it only where `access.toml` allows it by name. A
+anything the person can, so a device gets it only where `access.toml` allows it by name. The one
+exception is `local` while the file does not list it: it may do everything, a shell too, since
+only the person's own programs reach the daemon's socket (0600) and they already run as them. A
 person's own profile extends one and lists what it allows, asks and denies (deny over ask over
 allow):
 
@@ -1064,14 +1066,19 @@ last device of the `owner` profile. Needs `devices.manage`.
 ### `_ai.localix/terminals/*`
 
 `open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`, `select`, `copy`,
-`find`, `linkAt` and `close`: programs the daemon
+`find`, `linkAt`, `text`, `snapshot`, `wait` and `close`: programs the daemon
 runs in a pseudo-terminal of their own, which any device that may reach one attaches to. The daemon
 keeps each one's screen: what it shows comes as `_ai.localix/terminals/frame` (the whole screen,
 then the rows that change) and its end as `_ai.localix/terminals/exited`, to the connections
-attached; `input` takes key events, text, pastes, the mouse, the wheel and focus, which the
+attached, and so is what its program says beyond its screen: `terminals/title`, `folder`, `bell`,
+`notice`, `status` and `step` (a shell's prompt and each command's start and end), the process
+in front of it (`foreground`, read from the system), and
+`clipboard` to the one view that has the keyboard; `input` takes key events, text, pastes, the mouse, the wheel and focus, which the
 daemon encodes as the program asked, and a frame follows it at once. Each connection attached
 has its own view: its place in the history (`scroll`, `scrollTo`), its selection (`select`,
-`copy`) and its find (`find`), and asks what a cell it is shown links to (`linkAt`). `open` needs its source's capability (`sessions.start`, `agents.login` or
+`copy`) and its find (`find`), and asks what a cell it is shown links to (`linkAt`). A client reads one without attaching: its
+text (`text`), its whole screen as a frame (`snapshot`), and a wait for a text, a prompt, a
+command's end or the program's end (`wait`). `open` needs its source's capability (`sessions.start`, `agents.login` or
 `terminals.shell`); a call on an open terminal is decided against that same need, for every
 device but the one that opened it; `list` and `detach` are free. All of it is in
 [terminals.md](terminals.md).

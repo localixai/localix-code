@@ -8,6 +8,16 @@ Every change a person who runs localixd would notice. The format is
 
 ### Changed
 
+- The person at this machine (`local`, the daemon's 0600 socket) may open a shell in a terminal
+  while `access.toml` does not list it, as their own app on the same machine expects; a
+  `localixd devices` change to an unlisted `local` lists it as the owner with `terminals.shell`
+  allowed. Every other device, and the `owner` profile, still needs it named.
+- A daemon whose `PATH` holds only the system's folders (started by the system, or by an app
+  opened from the Dock) reads the login shell's `PATH` once as it starts, as a detached `serve`
+  does, so a `shell` terminal and the harnesses find the person's commands; one with no `SHELL`
+  runs the shell a new account gets (`/bin/zsh` on macOS, `/bin/sh` elsewhere) and not `/bin/sh`
+  (`docs/running.md`).
+- The docs say protocol 5, the number the daemon speaks; they said 6.
 - The store's format is 6: `daemon.db` has a table `favorites` for the starred models. A
   `daemon.db` of format 5, written by localixd 0.1.0 to 0.6.1, is migrated in place on the first
   start, with every session id, title and harness fact kept; a copy of it as it was is kept
@@ -32,6 +42,39 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- What a terminal's program says beyond its screen reaches every connection that views it, each
+  as a notification of its own (`docs/terminals.md`, "What a program says"):
+  `_ai.localix/terminals/title` (OSC 0 and 2), `folder` (OSC 7), `bell`, `notice` (a desktop
+  note, OSC 9 and 777), `status` (the program's status records, OSC 7501: state, what a blocked
+  one needs, progress, its app, title and message; at work is over at the next prompt, done is
+  read once the person types or focuses) and `step` (a shell's `prompt`, `commandStarted`,
+  `commandEnded` with its `exit`, OSC 133). `clipboard` (OSC 52) goes to the one view whose last
+  `focus` was on, and nowhere without one. Every string is plain and bounded (1024 characters,
+  256 things per read, 64 status records). `terminals/list` gives each terminal's `title`,
+  `folder` and `status`. The SDK has them typed.
+- A terminal's selection can be a block: `select` with `action: "block"` starts one at a cell
+  (Option and Command held), and `extend` keeps a selection's kind, so a drag after it takes the
+  columns between the corners in every row; `copy` answers those columns, a line per row.
+- A frame says where its connection's find is (`found`: the current match and how many), on every
+  frame while there is one, so the count follows the output without a client asking.
+- `linkAt` answers the `stretches` of the rows shown a link covers with its `uri`, so a client
+  underlines the whole link.
+- Each terminal says which process is in front of it, read from the system a moment after its
+  output: `_ai.localix/terminals/foreground` with its `pid`, `argv` and `cwd` to every connection
+  that views it, and `foreground` in `list` (`docs/terminals.md`, "The process in front").
+- A client reads a terminal without attaching (`docs/terminals.md`, "Reading without viewing"):
+  `_ai.localix/terminals/text` (the screen, or the last rows of its history, at most 1 MiB),
+  `snapshot` (the whole screen as one full frame) and `wait` (for a text on the screen, the
+  shell's next prompt, the end of its next command with its exit status, or the program's end with
+  its exit code, at most ten minutes; at most 64 on a terminal at once). Each needs what attaching
+  needs, and none moves a viewer's place, selection or find.
+- `daemon.toml` sets how many terminals may be open at once and how much history each keeps:
+  `[terminals]` `open` (1 to 256, 16 by default), `history_lines` (100 to 1,000,000, 10,000) and
+  `history_mib` (1 to 1024, 16), read at the daemon's start (`docs/running.md`).
+- A `shell` terminal of zsh or bash marks its prompts, commands, exit statuses and folder by
+  itself: the daemon starts it with a start file of its own folder (`shell/`, 0700, files 0600)
+  that reads the person's own first, and writes nothing into their home. Other shells start as
+  they are.
 - A terminal's frame loses nothing a client draws with (`docs/terminals.md`, "Frames"): each row
   has an `id` it keeps while it is the same row, also as it scrolls into the history, and says
   whether it is `wrapped` and which columns are `selected`; a span says when it is one cell of

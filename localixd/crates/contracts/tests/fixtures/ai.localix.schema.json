@@ -234,6 +234,21 @@
         "result": "#/$defs/TerminalsLinkAtResult",
         "description": "What a cell of the rows this connection is shown links to: an address a program gave its text (OSC 8), or an address or a path written in the cell's line; uri absent when nothing."
       },
+      "_ai.localix/terminals/text": {
+        "request": "#/$defs/TerminalsTextParams",
+        "result": "#/$defs/TerminalsTextResult",
+        "description": "A terminal's text without attaching: the rows on its screen (from screen, the default) or the last lines rows of its history and screen together (from history; lines absent, 1000), a line per row, blanks at the ends of rows and blank rows at the end left out. At most 1 MiB: what comes before is cut, and cut is true."
+      },
+      "_ai.localix/terminals/snapshot": {
+        "request": "#/$defs/TerminalsSnapshotParams",
+        "result": "#/$defs/TerminalsSnapshotResult",
+        "description": "The terminal's whole screen as one full frame, at the bottom of its history with nothing selected, as attach sends it first; the caller is not attached by it, and a viewer's own place, selection and find are not moved."
+      },
+      "_ai.localix/terminals/wait": {
+        "request": "#/$defs/TerminalsWaitParams",
+        "result": "#/$defs/TerminalsWaitResult",
+        "description": "Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602."
+      },
       "_ai.localix/terminals/close": {
         "request": "#/$defs/TerminalsCloseParams",
         "result": "#/$defs/TerminalsCloseResult",
@@ -292,13 +307,45 @@
         "notification": "#/$defs/SessionsPendingNotification",
         "description": "A harness's sessions were read for the first time, after the `created` changes of that read, or its first read failed: the harnesses this client may list that are still read (`pending`, empty when none) and those whose first read failed, with the error (`failed`, absent when none; each is read again by the next list)."
       },
+      "_ai.localix/terminals/bell": {
+        "notification": "#/$defs/TerminalsBellNotification",
+        "description": "A terminal's program rang the bell (BEL), to each connection attached that may reach it. Several in one read of its output are one."
+      },
+      "_ai.localix/terminals/clipboard": {
+        "notification": "#/$defs/TerminalsClipboardNotification",
+        "description": "A terminal's program asked for text on the person's clipboard (OSC 52). Sent only to the one connection whose view of the terminal has the keyboard (its last focus event was on), so no device the person is not at is written to; none when no view has it. The daemon never writes a clipboard itself, and never answers a program's read of one: a client writes its own, and may ask the person first."
+      },
       "_ai.localix/terminals/exited": {
         "notification": "#/$defs/TerminalsExitedNotification",
         "description": "A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen."
       },
+      "_ai.localix/terminals/folder": {
+        "notification": "#/$defs/TerminalsFolderNotification",
+        "description": "The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached that may reach it."
+      },
       "_ai.localix/terminals/frame": {
         "notification": "#/$defs/TerminalsFrameNotification",
         "description": "What a terminal shows, to each connection attached: its size, rows of styled text, the cursor, where the rows shown are in its history and its colours. The daemon keeps the screen, so every client sees the same one. full says lines holds every row of the screen (the first frame after open or attach); otherwise lines holds only the rows that changed since this connection's previous frame, drawn over what the client has. A span names its look by its place in this frame's styles."
+      },
+      "_ai.localix/terminals/notice": {
+        "notification": "#/$defs/TerminalsNoticeNotification",
+        "description": "A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on."
+      },
+      "_ai.localix/terminals/status": {
+        "notification": "#/$defs/TerminalsStatusNotification",
+        "description": "What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached that may reach it."
+      },
+      "_ai.localix/terminals/step": {
+        "notification": "#/$defs/TerminalsStepNotification",
+        "description": "A terminal's shell reported a step of a command (OSC 133), to each connection attached that may reach it. The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted."
+      },
+      "_ai.localix/terminals/title": {
+        "notification": "#/$defs/TerminalsTitleNotification",
+        "description": "A terminal's program set its title (OSC 0, OSC 2), to each connection attached that may reach it: plain text on one line, at most 1024 characters."
+      },
+      "_ai.localix/terminals/foreground": {
+        "notification": "#/$defs/TerminalsForegroundNotification",
+        "description": "Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each."
       },
       "_ai.localix/usage/changed": {
         "notification": "#/$defs/UsageChangedNotification",
@@ -3649,10 +3696,29 @@
         },
         "exited": {
           "$ref": "#/$defs/TerminalEnd"
+        },
+        "title": {
+          "type": "string",
+          "description": "The title its program set (OSC 0, 2); absent while it set none."
+        },
+        "folder": {
+          "type": "string",
+          "description": "The folder its shell says it is in now (OSC 7); absent while it said none."
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalStatus"
+          },
+          "description": "What its program says it is doing, every record; absent when none."
+        },
+        "foreground": {
+          "$ref": "#/$defs/TerminalForeground",
+          "description": "The process in front of it; absent until the daemon has read one, and once its program ended."
         }
       },
       "required": ["terminalId", "source", "cwd", "cols", "rows"],
-      "description": "One open terminal: what it runs, its folder by its real path, its size, and how its program ended once it has. An ended terminal stays until it is closed, so its last screen can still be seen."
+      "description": "One open terminal: what it runs, its folder by its real path, its size, how its program ended once it has, and what its program said of itself: its title, the folder its shell is in, its status. An ended terminal stays until it is closed, so its last screen can still be seen."
     },
     "TerminalSource": {
       "anyOf": [
@@ -4148,6 +4214,25 @@
       },
       "required": ["y", "from", "to"]
     },
+    "TerminalFound": {
+      "description": "Where a connection's find is: the current match counted from the top from 1 (0 for none), and how many there are.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The current match, from 1; 0 for none."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many matches there are."
+        }
+      },
+      "required": ["at", "total"]
+    },
     "TerminalCursor": {
       "description": "The cursor where it is shown.",
       "type": "object",
@@ -4253,6 +4338,87 @@
         }
       },
       "required": ["foreground", "background"]
+    },
+    "TerminalStatus": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The part of its work the record is about (`a`; `a/b` is a part of `a`); absent for the program itself."
+        },
+        "state": {
+          "description": "What it is doing: `idle` at rest, `working`, `done` (finished, for the person to look at), `blocked` (it waits for the person), `error` (it failed and stopped). A state a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "idle"
+            },
+            {
+              "type": "string",
+              "const": "working"
+            },
+            {
+              "type": "string",
+              "const": "done"
+            },
+            {
+              "type": "string",
+              "const": "blocked"
+            },
+            {
+              "type": "string",
+              "const": "error"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "needs": {
+          "description": "What a blocked program needs of the person: a yes, an answer to type, a sign-in. One a client does not know is shown as waiting for the person.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "permission"
+            },
+            {
+              "type": "string",
+              "const": "question"
+            },
+            {
+              "type": "string",
+              "const": "auth"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "progress": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "How far along it is, in percent; absent when it gave no number."
+        },
+        "app": {
+          "type": "string",
+          "description": "The program's stable name for machines (`cargo`), its own or its nearest parent record's: a key to group by, not a label."
+        },
+        "title": {
+          "type": "string",
+          "description": "A short label for people."
+        },
+        "message": {
+          "type": "string",
+          "description": "One line for people of what it does or waits for."
+        }
+      },
+      "required": ["state"],
+      "description": "One record of what a terminal's program says it is doing (OSC 7501): the program itself (no id) or a part of its work. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, never acted on."
     },
     "TerminalsAttachParams": {
       "type": "object",
@@ -4433,6 +4599,10 @@
           "items": {
             "$ref": "#/$defs/TerminalMark"
           }
+        },
+        "found": {
+          "$ref": "#/$defs/TerminalFound",
+          "description": "Where this connection's find is, on every frame while it has one: counted again as output comes."
         },
         "current": {
           "$ref": "#/$defs/TerminalMark",
@@ -4654,7 +4824,7 @@
       "x-method": "_ai.localix/terminals/scroll"
     },
     "TerminalSelect": {
-      "description": "What a viewer does to its own selection, by action: start at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.",
+      "description": "What a viewer does to its own selection, by action: start at a cell, start a block at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.",
       "anyOf": [
         {
           "type": "object",
@@ -4680,7 +4850,29 @@
         },
         {
           "type": "object",
-          "description": "Moves the selection's end to a cell, its start kept.",
+          "description": "Starts a block selection at a cell (Option and Command held): the cell alone; an extend after it takes the columns between its corners in every row.",
+          "properties": {
+            "action": {
+              "const": "block"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The column."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "description": "The row of those shown."
+            }
+          },
+          "required": ["action", "x", "y"]
+        },
+        {
+          "type": "object",
+          "description": "Moves the selection's end to a cell, its start and its kind kept.",
           "properties": {
             "action": {
               "const": "extend"
@@ -5011,6 +5203,13 @@
           "type": "string",
           "description": "What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing."
         },
+        "stretches": {
+          "description": "The stretches of the rows shown that the link covers, so a client underlines it whole; with uri.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalMark"
+          }
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -5021,6 +5220,199 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/linkAt"
+    },
+    "TerminalTextFrom": {
+      "type": "string",
+      "enum": ["screen", "history"],
+      "description": "Which of a terminal's text text reads: the rows on its screen, or the last rows of its history and screen together."
+    },
+    "TerminalWaitFor": {
+      "description": "What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "What to wait for; case counts."
+            }
+          },
+          "required": ["kind", "text"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "prompt"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "commandEnded"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "exited"
+            }
+          },
+          "required": ["kind"]
+        }
+      ]
+    },
+    "TerminalsTextParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/TerminalTextFrom",
+          "description": "What to read; absent, the screen."
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "How many of the last rows history reads; absent, 1000."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/text"
+    },
+    "TerminalsTextResult": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The text, a line per row, blanks at the ends of rows and blank rows at the end left out."
+        },
+        "cut": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` when what came before the last 1 MiB was cut; absent otherwise."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["text"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/text"
+    },
+    "TerminalsSnapshotParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/snapshot"
+    },
+    "TerminalsSnapshotResult": {
+      "type": "object",
+      "properties": {
+        "frame": {
+          "$ref": "#/$defs/TerminalsFrameNotification",
+          "description": "The screen as a full frame, as attach sends it first."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["frame"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/snapshot"
+    },
+    "TerminalsWaitParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "for": {
+          "$ref": "#/$defs/TerminalWaitFor"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600000,
+          "description": "How long to wait at most, in milliseconds."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId", "for", "timeoutMs"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/wait"
+    },
+    "TerminalsWaitResult": {
+      "type": "object",
+      "properties": {
+        "met": {
+          "type": "boolean",
+          "description": "Whether it came: false when the time ran out, or the program ended or the terminal was closed first."
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one)."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["met"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/wait"
     },
     "UsageListParams": {
       "type": "object",
@@ -5246,6 +5638,174 @@
       "required": ["favorites"],
       "x-side": "client",
       "x-method": "_ai.localix/models/favorites_changed"
+    },
+    "TerminalsBellNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/bell"
+    },
+    "TerminalsClipboardNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "The text, plain, at most a mebibyte."
+        }
+      },
+      "required": ["terminalId", "text"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/clipboard"
+    },
+    "TerminalsFolderNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string",
+          "description": "An absolute path; absent when the shell cleared it."
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/folder"
+    },
+    "TerminalsNoticeNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "Absent when the program gave none."
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": ["terminalId", "body"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/notice"
+    },
+    "TerminalsStatusNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalStatus"
+          }
+        }
+      },
+      "required": ["terminalId", "status"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/status"
+    },
+    "TerminalsStepNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "step": {
+          "description": "`prompt`: the shell shows its prompt and waits for a command; `commandStarted`: a command typed at it started; `commandEnded`: that command ended. A step a client does not know is ignored.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "prompt"
+            },
+            {
+              "type": "string",
+              "const": "commandStarted"
+            },
+            {
+              "type": "string",
+              "const": "commandEnded"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "exit": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The command's exit code, on commandEnded when the shell said it."
+        }
+      },
+      "required": ["terminalId", "step"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/step"
+    },
+    "TerminalsTitleNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "Empty when the program cleared it."
+        }
+      },
+      "required": ["terminalId", "title"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/title"
+    },
+    "TerminalsForegroundNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "foreground": {
+          "$ref": "#/$defs/TerminalForeground"
+        }
+      },
+      "required": ["terminalId", "foreground"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/foreground"
+    },
+    "TerminalForeground": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Its process id, its group's."
+        },
+        "argv": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Its arguments, the program first, at most 64 of at most 1024 bytes each; empty when the system would not say them."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "The folder it works in; absent when the system would not say it."
+        }
+      },
+      "required": ["pid", "argv"],
+      "description": "The process in front of a terminal: the leader of the group its terminal gives the keyboard to, as the system says it."
     }
   }
 }

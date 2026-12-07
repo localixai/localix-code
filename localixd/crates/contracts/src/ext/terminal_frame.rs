@@ -82,6 +82,17 @@ pub struct TerminalMark {
     pub to: CellAt,
 }
 
+/// Where a connection's find is: the current match counted from the top from 1 (0 for none),
+/// and how many there are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct TerminalFound {
+    /// The current match, from 1; 0 for none.
+    pub at: Count,
+    /// How many matches there are.
+    pub total: Count,
+}
+
 /// One row of the screen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -224,6 +235,14 @@ pub struct TerminalFrame {
         skip_serializing_if = "Option::is_none"
     )]
     pub matches: Option<Vec<TerminalMark>>,
+    /// Where this connection's find is, on every frame while it has one: counted again as
+    /// output comes, so a client shows the count without asking.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub found: Option<TerminalFound>,
     /// The match this connection's find is at, when it is shown.
     #[serde(
         default,
@@ -285,6 +304,7 @@ fn palette<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<Terminal
 crate::wire::objects!(
     TerminalColumns,
     TerminalMark,
+    TerminalFound,
     TerminalSpan,
     TerminalLine,
     TerminalCursor,

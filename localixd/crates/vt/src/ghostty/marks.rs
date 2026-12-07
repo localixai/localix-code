@@ -25,7 +25,12 @@ unsafe extern "C" fn heard(
         return;
     };
     let step = match event.kind {
-        vt::SemanticPromptKind::PROMPT_START => Step::Prompt,
+        // A prompt on the right, or on a command's next line, is the same prompt going on.
+        vt::SemanticPromptKind::PROMPT_START
+            if event.prompt_kind == vt::SemanticPromptPromptKind::PRIMARY =>
+        {
+            Step::Prompt
+        }
         vt::SemanticPromptKind::INPUT_START => Step::Input,
         vt::SemanticPromptKind::OUTPUT_START => Step::Output,
         vt::SemanticPromptKind::COMMAND_END => {

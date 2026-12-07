@@ -8728,7 +8728,7 @@ export type TerminalEnd = {
 };
 
 /**
- * One open terminal: what it runs, its folder by its real path, its size, and how its program ended once it has. An ended terminal stays until it is closed, so its last screen can still be seen.
+ * One open terminal: what it runs, its folder by its real path, its size, how its program ended once it has, and what its program said of itself: its title, the folder its shell is in, its status. An ended terminal stays until it is closed, so its last screen can still be seen.
  */
 export type TerminalEntry = {
   terminalId: string;
@@ -8737,6 +8737,14 @@ export type TerminalEntry = {
   cols: number;
   rows: number;
   exited?: TerminalEnd;
+  /** The title its program set (OSC 0, 2); absent while it set none. */
+  title?: string;
+  /** The folder its shell says it is in now (OSC 7); absent while it said none. */
+  folder?: string;
+  /** What its program says it is doing, every record; absent when none. */
+  status?: TerminalStatus[];
+  /** The process in front of it; absent until the daemon has read one, and once its program ended. */
+  foreground?: TerminalForeground;
   [key: string]: unknown;
 };
 
@@ -8933,6 +8941,17 @@ export type TerminalMark = {
 };
 
 /**
+ * Where a connection's find is: the current match counted from the top from 1 (0 for none), and how many there are.
+ */
+export type TerminalFound = {
+  /** The current match, from 1; 0 for none. */
+  at: number;
+  /** How many matches there are. */
+  total: number;
+  [key: string]: unknown;
+};
+
+/**
  * The cursor where it is shown.
  */
 export type TerminalCursor = {
@@ -8973,6 +8992,27 @@ export type TerminalColors = {
   cursor?: TerminalColor;
   /** The 256 colours programs name by number, as the program last set them: entry n is the colour of index n. */
   palette?: [TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, TerminalColor, ...TerminalColor[]];
+  [key: string]: unknown;
+};
+
+/**
+ * One record of what a terminal's program says it is doing (OSC 7501): the program itself (no id) or a part of its work. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, never acted on.
+ */
+export type TerminalStatus = {
+  /** The part of its work the record is about (`a`; `a/b` is a part of `a`); absent for the program itself. */
+  id?: string;
+  /** What it is doing: `idle` at rest, `working`, `done` (finished, for the person to look at), `blocked` (it waits for the person), `error` (it failed and stopped). A state a client does not know is shown as it came. */
+  state: "idle" | "working" | "done" | "blocked" | "error" | string;
+  /** What a blocked program needs of the person: a yes, an answer to type, a sign-in. One a client does not know is shown as waiting for the person. */
+  needs?: "permission" | "question" | "auth" | string;
+  /** How far along it is, in percent; absent when it gave no number. */
+  progress?: number;
+  /** The program's stable name for machines (`cargo`), its own or its nearest parent record's: a key to group by, not a label. */
+  app?: string;
+  /** A short label for people. */
+  title?: string;
+  /** One line for people of what it does or waits for. */
+  message?: string;
   [key: string]: unknown;
 };
 
@@ -9048,6 +9088,8 @@ export type TerminalsFrameNotification = {
   mouseTaken?: true;
   /** This connection's find's matches among the rows shown; absent: none. */
   matches?: TerminalMark[];
+  /** Where this connection's find is, on every frame while it has one: counted again as output comes. */
+  found?: TerminalFound;
   /** The match this connection's find is at, when it is shown. */
   current?: TerminalMark;
   /** How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited). */
@@ -9142,10 +9184,17 @@ export type TerminalsScrollResult = {
 };
 
 /**
- * What a viewer does to its own selection, by action: start at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.
+ * What a viewer does to its own selection, by action: start at a cell, start a block at a cell, extend its end to a cell, the word or the line at a cell, all, or clear. Cells are of the rows that connection is shown.
  */
 export type TerminalSelect = {
   action: "start";
+  /** The column. */
+  x: number;
+  /** The row of those shown. */
+  y: number;
+  [key: string]: unknown;
+} | {
+  action: "block";
   /** The column. */
   x: number;
   /** The row of those shown. */
@@ -9286,6 +9335,94 @@ export type TerminalsLinkAtParams = {
 export type TerminalsLinkAtResult = {
   /** What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing. */
   uri?: string;
+  /** The stretches of the rows shown that the link covers, so a client underlines it whole; with uri. */
+  stretches?: TerminalMark[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * Which of a terminal's text text reads: the rows on its screen, or the last rows of its history and screen together.
+ */
+export type TerminalTextFrom = "screen" | "history";
+
+/**
+ * What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.
+ */
+export type TerminalWaitFor = {
+  kind: "text";
+  /** What to wait for; case counts. */
+  text: string;
+  [key: string]: unknown;
+} | {
+  kind: "prompt";
+  [key: string]: unknown;
+} | {
+  kind: "commandEnded";
+  [key: string]: unknown;
+} | {
+  kind: "exited";
+  [key: string]: unknown;
+};
+
+export type TerminalsTextParams = {
+  terminalId: string;
+  /** What to read; absent, the screen. */
+  from?: TerminalTextFrom;
+  /** How many of the last rows history reads; absent, 1000. */
+  lines?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsTextResult = {
+  /** The text, a line per row, blanks at the ends of rows and blank rows at the end left out. */
+  text: string;
+  /** `true` when what came before the last 1 MiB was cut; absent otherwise. */
+  cut?: true;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsSnapshotParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsSnapshotResult = {
+  /** The screen as a full frame, as attach sends it first. */
+  frame: TerminalsFrameNotification;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsWaitParams = {
+  terminalId: string;
+  for: TerminalWaitFor;
+  /** How long to wait at most, in milliseconds. */
+  timeoutMs: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsWaitResult = {
+  /** Whether it came: false when the time ran out, or the program ended or the terminal was closed first. */
+  met: boolean;
+  /** The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one). */
+  exit?: number;
   _meta?: {
     [key: string]: unknown;
   };
@@ -9384,5 +9521,73 @@ export type ModelsFavoriteResult = {
 
 export type ModelsFavoritesChangedNotification = {
   favorites: string[];
+  [key: string]: unknown;
+};
+
+export type TerminalsBellNotification = {
+  terminalId: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsClipboardNotification = {
+  terminalId: string;
+  /** The text, plain, at most a mebibyte. */
+  text: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsFolderNotification = {
+  terminalId: string;
+  /** An absolute path; absent when the shell cleared it. */
+  folder?: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsNoticeNotification = {
+  terminalId: string;
+  /** Absent when the program gave none. */
+  title?: string;
+  body: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsStatusNotification = {
+  terminalId: string;
+  status: TerminalStatus[];
+  [key: string]: unknown;
+};
+
+export type TerminalsStepNotification = {
+  terminalId: string;
+  /** `prompt`: the shell shows its prompt and waits for a command; `commandStarted`: a command typed at it started; `commandEnded`: that command ended. A step a client does not know is ignored. */
+  step: "prompt" | "commandStarted" | "commandEnded" | string;
+  /** The command's exit code, on commandEnded when the shell said it. */
+  exit?: number;
+  [key: string]: unknown;
+};
+
+export type TerminalsTitleNotification = {
+  terminalId: string;
+  /** Empty when the program cleared it. */
+  title: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsForegroundNotification = {
+  terminalId: string;
+  foreground: TerminalForeground;
+  [key: string]: unknown;
+};
+
+/**
+ * The process in front of a terminal: the leader of the group its terminal gives the keyboard to, as the system says it.
+ */
+export type TerminalForeground = {
+  /** Its process id, its group's. */
+  pid: number;
+  /** Its arguments, the program first, at most 64 of at most 1024 bytes each; empty when the system would not say them. */
+  argv: string[];
+  /** The folder it works in; absent when the system would not say it. */
+  cwd?: string;
   [key: string]: unknown;
 };

@@ -1,6 +1,7 @@
 //! A viewer's own calls on what it is shown: what it selects is what it copies and no other
-//! viewer's; its find's matches come in its frames alone and step up and down; a cell's link is
-//! the address written there; a cell outside the rows shown, and a connection that does not view
+//! viewer's, a block its columns; its find's matches and count come in its frames alone, step up
+//! and down, and are counted again as output comes; a cell's link is the address written there,
+//! with the stretch it covers; a cell outside the rows shown, and a connection that does not view
 //! the terminal, are refused with `-32602`, and a device that may not reach it with `-32003`.
 
 use localixd_contracts::ids::TerminalId;
@@ -64,6 +65,56 @@ fn what_a_viewer_selects_is_what_it_copies_and_no_other_viewers() {
 }
 
 #[test]
+fn a_block_is_the_columns_between_its_corners_and_extends_as_a_block() {
+    let (mut rig, id) = viewed("abcdef\r\nghijkl\r\nmnopqr");
+    let block = json!({"select": {"action": "block", "x": 1, "y": 0}});
+    assert_eq!(on(&mut rig, 1, "select", &id, block), Ok(json!({})));
+    let extend = json!({"select": {"action": "extend", "x": 3, "y": 2}});
+    assert_eq!(on(&mut rig, 1, "select", &id, extend), Ok(json!({})));
+    let copied = on(&mut rig, 1, "copy", &id, json!({})).unwrap();
+    assert_eq!(copied["text"], "bcd\nhij\nnop");
+    let seen = &rig.seen[&(1, id.clone())].selected;
+    assert_eq!(
+        seen.values().collect::<Vec<_>>(),
+        [&(1, 3), &(1, 3), &(1, 3)]
+    );
+    let start = json!({"select": {"action": "start", "x": 1, "y": 0}});
+    assert_eq!(on(&mut rig, 1, "select", &id, start), Ok(json!({})));
+    let extend = json!({"select": {"action": "extend", "x": 3, "y": 1}});
+    assert_eq!(on(&mut rig, 1, "select", &id, extend), Ok(json!({})));
+    let copied = on(&mut rig, 1, "copy", &id, json!({})).unwrap();
+    assert_eq!(copied["text"], "bcdef\nghij", "a start extends as text");
+}
+
+#[test]
+fn a_finds_count_comes_in_its_frames_and_follows_the_output() {
+    let (mut rig, id) = viewed("ab\r\nxx");
+    let query = json!({"find": {"type": "query", "text": "ab"}});
+    assert_eq!(
+        on(&mut rig, 1, "find", &id, query),
+        Ok(json!({"at": 1, "total": 1}))
+    );
+    assert_eq!(rig.seen[&(1, id.clone())].found, Some((1, 1)));
+    assert_eq!(
+        rig.seen[&(2, id.clone())].found,
+        None,
+        "2 looks for nothing"
+    );
+    let heard = TerminalEvent::Output(Bytes::new(b"\r\nab".to_vec()));
+    rig.terminals.heard(&mut rig.world, &id, heard);
+    assert_eq!(rig.settle(), Vec::new());
+    rig.flush();
+    assert_eq!(
+        rig.seen[&(1, id.clone())].found,
+        Some((1, 2)),
+        "counted again, the current match kept"
+    );
+    let close = json!({"find": {"type": "close"}});
+    on(&mut rig, 1, "find", &id, close).unwrap();
+    assert_eq!(rig.seen[&(1, id.clone())].found, None);
+}
+
+#[test]
 fn a_viewers_find_is_its_own_and_steps_up_and_down() {
     let (mut rig, id) = viewed("ab\r\nAB\r\nab");
     let query = json!({"find": {"type": "query", "text": "ab"}});
@@ -114,7 +165,11 @@ fn a_cells_link_is_the_address_written_there() {
     let (mut rig, id) = viewed("see https://example.com/x ok");
     let at = json!({"x": 8, "y": 0});
     let link = on(&mut rig, 2, "linkAt", &id, at).unwrap();
-    assert_eq!(link, json!({"uri": "https://example.com/x"}));
+    let stretch = json!([{"y": 0, "from": 4, "to": 24}]);
+    assert_eq!(
+        link,
+        json!({"uri": "https://example.com/x", "stretches": stretch})
+    );
     assert_eq!(
         on(&mut rig, 2, "linkAt", &id, json!({"x": 1, "y": 0})),
         Ok(json!({}))

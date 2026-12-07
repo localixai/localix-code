@@ -1,7 +1,7 @@
 //! `daemon.toml`: where the daemon listens, its link set and taken out, and its edits keeping the
 //! person's text.
 
-use localixd_config::daemon::{DaemonSettings, Host, Link};
+use localixd_config::daemon::{DaemonSettings, Host, Link, Terminals};
 
 const URL: &str = "wss://remote.example.com/daemon/link";
 
@@ -189,4 +189,30 @@ fn learning_the_harnesses_is_on_unless_said_off_and_written_back_as_said() {
     assert!(printed.contains("learn = false"), "{printed}");
     assert_eq!(parse(&printed), off);
     assert!(DaemonSettings::parse("[harnesses]\nlearn = \"no\"\n").is_err());
+}
+
+#[test]
+fn terminals_limits_are_bounded_unset_say_the_daemons_own_and_are_written_back() {
+    let unset = parse("");
+    assert_eq!(unset.terminals, Terminals::default());
+    assert!(!unset.print().unwrap().contains("[terminals]"));
+    let set = parse("[terminals]\nopen = 32\nhistory_lines = 50000\nhistory_mib = 64\n");
+    assert_eq!(set.terminals.open.map(u32::from), Some(32));
+    assert_eq!(set.terminals.history_lines.map(u32::from), Some(50_000));
+    assert_eq!(set.terminals.history_mib.map(u32::from), Some(64));
+    let printed = set.print().unwrap();
+    assert!(printed.contains("[terminals]\nopen = 32"), "{printed}");
+    assert_eq!(parse(&printed), set);
+    for bad in [
+        "open = 0",
+        "open = 257",
+        "history_lines = 99",
+        "history_lines = 1000001",
+        "history_mib = 0",
+        "history_mib = 1025",
+        "kept = 1",
+    ] {
+        let text = format!("[terminals]\n{bad}\n");
+        assert!(DaemonSettings::parse(&text).is_err(), "{bad}");
+    }
 }

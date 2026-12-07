@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 
 use super::pointer::Select;
 use super::wire::types::{
-    Integer, Merged, Merged3, Merged3Object, Merged3Object2, Merged3Object2Action, Merged3Object3,
-    Merged3Object3Action, Merged3Object4, Merged3Object4Action, Merged3Object5,
-    Merged3Object5Action, Merged3Object6, Merged3Object6Action, Merged3ObjectAction, Merged4,
+    Integer, Merged, Merged3, Merged3Object, Merged3Object3, Merged3Object3Action, Merged3Object4,
+    Merged3Object4Action, Merged3Object5, Merged3Object5Action, Merged3Object6,
+    Merged3Object6Action, Merged3Object7, Merged3Object7Action, Merged3ObjectAction, Merged4,
     Merged4Object, Merged4Object2, Merged4Object2Type, Merged4Object3, Merged4Object3Type,
     Merged4Object4, Merged4Object4Type, Merged4ObjectType, MergedObject3, MergedObject3Kind,
     TerminalInput, TerminalsAttachParams, TerminalsCloseParams, TerminalsCopyParams,
@@ -106,8 +106,8 @@ pub(super) fn select(id: &str, select: Select) -> TerminalsSelectParams {
         }
         Select::Extend(x, y) => {
             let (x, y) = cell(x, y);
-            let action = Merged3Object2Action::Extend;
-            Merged3::Object2(Merged3Object2 {
+            let action = Merged3Object3Action::Extend;
+            Merged3::Object3(Merged3Object3 {
                 action,
                 x,
                 y,
@@ -116,8 +116,8 @@ pub(super) fn select(id: &str, select: Select) -> TerminalsSelectParams {
         }
         Select::Word(x, y) => {
             let (x, y) = cell(x, y);
-            let action = Merged3Object3Action::Word;
-            Merged3::Object3(Merged3Object3 {
+            let action = Merged3Object4Action::Word;
+            Merged3::Object4(Merged3Object4 {
                 action,
                 x,
                 y,
@@ -126,20 +126,20 @@ pub(super) fn select(id: &str, select: Select) -> TerminalsSelectParams {
         }
         Select::Line(x, y) => {
             let (x, y) = cell(x, y);
-            let action = Merged3Object4Action::Line;
-            Merged3::Object4(Merged3Object4 {
+            let action = Merged3Object5Action::Line;
+            Merged3::Object5(Merged3Object5 {
                 action,
                 x,
                 y,
                 extra: extra(),
             })
         }
-        Select::All => Merged3::Object5(Merged3Object5 {
-            action: Merged3Object5Action::All,
+        Select::All => Merged3::Object6(Merged3Object6 {
+            action: Merged3Object6Action::All,
             extra: extra(),
         }),
-        Select::Clear => Merged3::Object6(Merged3Object6 {
-            action: Merged3Object6Action::Clear,
+        Select::Clear => Merged3::Object7(Merged3Object7 {
+            action: Merged3Object7Action::Clear,
             extra: extra(),
         }),
     };

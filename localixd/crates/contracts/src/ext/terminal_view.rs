@@ -7,7 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ext::terminal_frame::CellAt;
+use crate::ext::terminal_frame::{CellAt, TerminalMark};
 use crate::ids::TerminalId;
 use crate::wire::{Count, Meta, chars_within, present, text};
 
@@ -33,9 +33,17 @@ pub enum TerminalSelect {
         /// The row of those shown.
         y: CellAt,
     },
-    /// Moves the end of the selection to a cell (the pointer dragged), its start kept; a
-    /// selection from that cell alone when there is none.
+    /// Moves the end of the selection to a cell (the pointer dragged), its start kept and its
+    /// kind (a block stays one); a selection from that cell alone when there is none.
     Extend {
+        /// The column.
+        x: CellAt,
+        /// The row of those shown.
+        y: CellAt,
+    },
+    /// Starts a block selection at a cell (a press with Option and Command held): the cell
+    /// alone, and an `extend` after it takes the columns between its corners in every row.
+    Block {
         /// The column.
         x: CellAt,
         /// The row of those shown.
@@ -180,6 +188,14 @@ pub struct TerminalsLinkAtResult {
         skip_serializing_if = "Option::is_none"
     )]
     pub uri: Option<String>,
+    /// The stretches of the rows shown that the link covers, so a client underlines it whole;
+    /// with `uri`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stretches: Option<Vec<TerminalMark>>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

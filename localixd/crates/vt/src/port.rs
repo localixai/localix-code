@@ -7,7 +7,7 @@ use localixd_contracts::time::Now;
 
 use crate::frame::{
     CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, Place, ScrollTo, Scrollbar, Span, Step,
+    Palette, Place, Said, ScrollTo, Scrollbar, Selecting, Span,
 };
 
 /// What an engine cannot do: a size with no rows or no columns, or the engine's own refusal of
@@ -61,14 +61,10 @@ pub trait Engine: Send + Sized {
     /// position, a device's attributes): bytes to write to the program, in order.
     fn replies(&mut self) -> Vec<u8>;
 
-    /// The last step of a command the shell reported (OSC 133), since it was last asked.
-    fn step(&self) -> Option<Step>;
-
-    /// What the program copied (OSC 52) since it was last asked.
-    fn program_copy(&mut self) -> Option<String>;
-
-    /// Whether the program rang the bell since it was last asked.
-    fn bell_rang(&mut self) -> bool;
+    /// What the program told its terminal beyond the screen since this was last asked, in the
+    /// order it said it (a title, its folder, the bell, a copy, a note, its status, its shell's
+    /// steps, a reset): at most [`SAID_MOST`](crate::SAID_MOST), each string bounded.
+    fn said(&mut self) -> Vec<Said>;
 
     /// The screen's size: rows, then columns.
     fn size(&self) -> (u16, u16);
@@ -91,6 +87,13 @@ pub trait Engine: Send + Sized {
     /// # Errors
     /// The engine refused the size.
     fn resize(&mut self, rows: u16, columns: u16, cell: CellPixels) -> Result<(), Refused>;
+
+    /// Its history is held to `lines` rows and `bytes`, whichever comes first (a new screen
+    /// keeps the engine's own).
+    ///
+    /// # Errors
+    /// No rows or no bytes, or a limit the engine refuses; the limits stay as they were.
+    fn keep_history(&mut self, lines: usize, bytes: usize) -> Result<(), Refused>;
 
     /// The colours the terminal is given, under what a program sets.
     fn set_colors(&mut self, palette: &Palette);
@@ -174,8 +177,9 @@ pub trait Engine: Send + Sized {
     /// Where `anchor` is now; none once its row is gone.
     fn place(&self, anchor: &Self::Anchor) -> Option<Place>;
 
-    /// The selection becomes the cells between two places, both in; none clears it.
-    fn select_between(&mut self, between: Option<(Place, Place)>);
+    /// The selection becomes the cells between two places, both in, run as `selecting` says;
+    /// none clears it.
+    fn select_between(&mut self, between: Option<(Place, Place)>, selecting: Selecting);
 
     /// The word the cell at `at` is part of: its first cell and its last.
     fn word(&self, at: Place) -> Option<(Place, Place)>;

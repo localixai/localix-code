@@ -1,9 +1,9 @@
-//! What a program asks of the terminal beyond its screen that the app decides on: a copy to the
-//! pasteboard (OSC 52, and the other ways a program copies that the core reads the same), kept as
-//! its text when it is plain text no longer than `COPIED_MAX`; and the bell (BEL). The callbacks
-//! only record, on the thread that feeds the core; the window says where a copy may go and
-//! whether a bell is news. A program's read of the pasteboard is never answered: no callback is
-//! set for it, so the core tells the program nothing.
+//! What a program asks of the terminal beyond its screen that a client decides on: a copy to the
+//! person's clipboard (OSC 52, and the other ways a program copies that the core reads the same),
+//! kept as its text when it is plain text no longer than `COPIED_MAX`; and the bell (BEL). The
+//! callbacks only record, into the queue of what a program said (`told.rs`), on the thread that
+//! feeds the core; the daemon says where a copy may go. A program's read of the clipboard is
+//! never answered: no callback is set for it, so the core tells the program nothing.
 
 use std::ffi::c_void;
 
@@ -11,17 +11,11 @@ use ghostty_vt_sys as vt;
 
 use super::Core;
 use super::effects::{heard, set_fn};
+use crate::frame::Said;
 
 /// The most a program puts on the pasteboard at once: more than any selection a person makes in
 /// a terminal, and far less than a program could flood the app with.
 const COPIED_MAX: usize = 1 << 20;
-
-/// What the callbacks heard since it was last taken.
-#[derive(Debug, Default)]
-pub(super) struct Clip {
-    copied: Option<String>,
-    rang: bool,
-}
 
 /// The text of `content`, when it is plain text no longer than `COPIED_MAX`.
 fn plain(content: &vt::ClipboardContent) -> Option<String> {
@@ -62,7 +56,7 @@ unsafe extern "C" fn copied(
     };
     // SAFETY: the user data is the core's `Heard`.
     if let (Some(text), Some(heard)) = (text, unsafe { heard(userdata) }) {
-        heard.clip.borrow_mut().copied = Some(text);
+        heard.told.borrow_mut().push(Said::Copied(text));
     }
     if let Some(reply) = write.reply {
         let answer = vt::ClipboardWriteReply {
@@ -78,7 +72,7 @@ unsafe extern "C" fn copied(
 unsafe extern "C" fn rang(_term: vt::Terminal, userdata: *mut c_void) {
     // SAFETY: the user data is the core's `Heard`.
     if let Some(heard) = unsafe { heard(userdata) } {
-        heard.clip.borrow_mut().rang = true;
+        heard.told.borrow_mut().push(Said::Bell);
     }
 }
 
@@ -101,18 +95,6 @@ pub(super) fn listen(core: &Core) -> Result<(), super::Refused> {
         Err(super::Refused {
             what: "to tell of copies and bells",
         })
-    }
-}
-
-impl Core {
-    /// What the program asked to put on the pasteboard since this was last asked.
-    pub(crate) fn program_copy(&mut self) -> Option<String> {
-        (self.heard()).and_then(|heard| heard.clip.borrow_mut().copied.take())
-    }
-
-    /// Whether the program rang the bell since this was last asked.
-    pub(crate) fn bell_rang(&mut self) -> bool {
-        (self.heard()).is_some_and(|heard| std::mem::take(&mut heard.clip.borrow_mut().rang))
     }
 }
 

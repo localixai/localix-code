@@ -63,7 +63,11 @@ pub(crate) fn terminals_viewed_selected_found(daemon: &mut Daemon) -> Outcome {
     )?;
     let link = on(daemon, "linkAt", &id, json!({ "x": 8, "y": 1 }))?;
     ensure(
-        link["result"] == json!({ "uri": "https://example.com/x" }),
+        link["result"]
+            == json!({
+                "uri": "https://example.com/x",
+                "stretches": [{ "y": 1, "from": 4, "to": 24 }],
+            }),
         || format!("linked: {link}"),
     )?;
     let outside = json!({ "select": { "action": "start", "x": 40, "y": 0 } });

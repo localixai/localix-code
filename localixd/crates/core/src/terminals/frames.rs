@@ -94,6 +94,7 @@ impl Terminal {
             let bar = self.screen.scrollbar();
             let top = look.top.unwrap_or(bar.total.saturating_sub(bar.len));
             (self.frame.matches, self.frame.current) = viewer.marks(&self.screen, top);
+            self.frame.found = viewer.found();
             changed = viewer.screen.update(&self.frame, &mut self.ids);
             viewer.drawn = Some(look);
             viewer.redraw = false;

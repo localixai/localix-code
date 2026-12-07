@@ -10,3 +10,15 @@ pub struct Place {
     /// The column.
     pub column: u16,
 }
+
+/// How a selection between two places runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Selecting {
+    /// As text is read: from the first place to the end of its row, every row between, and the
+    /// last row up to the second place.
+    #[default]
+    Text,
+    /// A block: the columns between the two places, in every row between them (a drag with
+    /// Option and Command held).
+    Block,
+}

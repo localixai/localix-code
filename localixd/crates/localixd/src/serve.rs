@@ -10,21 +10,22 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use localixd_config::daemon::{DaemonSettings, ListenFlags, ListenPlan, Unprotected};
-use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, Store};
-use localixd_core::{Boot, Core, HarnessEntry, Input, Level, Log};
+use localixd_core::{Boot, HarnessEntry, Input, Level, Log};
 use localixd_store::SqliteStore;
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Socket, TransportError};
 use tokio::sync::mpsc;
 
 use crate::access::AccessFile;
 use crate::adapters::{Accepted, Adapters, Mailbox};
+use crate::assembly;
 use crate::boot::{self, BootError};
 use crate::git::GitShell;
 use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
 use crate::shell::{self, MAILBOX, Mail};
+use crate::shell_marks;
 use crate::store::{StoreLink, starred};
 use crate::watch::AccessFollow;
 
@@ -115,9 +116,8 @@ async fn daemon(
         }
     }
     let mut env = env.clone();
-    if env.remove(crate::autostart::DETACHED).is_some() && mode == Mode::Serve {
-        crate::login_path::widen(&mut env, log).await;
-    }
+    let detached = env.remove(crate::autostart::DETACHED).is_some() && mode == Mode::Serve;
+    crate::login_path::prepare(&mut env, detached, log).await;
     // Last: the Node.js and the adapters the daemon installs itself (`warm`).
     crate::node::widen(&mut env, &home);
     serve(&home, &env, log, (mode == Mode::Serve).then_some(flags)).await
@@ -150,9 +150,9 @@ async fn serve(
     let started = boot::boot(&home, env, &mut probes).await?;
     let access = AccessFile::read(&home, env)?;
     let store = crate::store::open(&home.join("daemon.db"), log).map_err(BootError::from)?;
-    let favorites = starred(&store, log);
+    let kept = (starred(&store, log), assembly::terminal_limits(&settings));
     let started = Boot {
-        harness_idle_ms: boot::harness_idle_ms(&settings),
+        harness_idle_ms: assembly::harness_idle_ms(&settings),
         access: access.settings(&home),
         facts: remembered(&store, &started.harnesses, log),
         learn_in: boot::learn_in(&settings, env, &home),
@@ -213,7 +213,7 @@ async fn serve(
         None
     };
     let signals = tokio::spawn(shut_down_on_signal(send));
-    let core = made(started, env, favorites);
+    let core = assembly::core(started, kept, shell_marks::launch(env, &home, log));
     shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
@@ -284,14 +284,6 @@ fn remembered(
         }
     }
     facts
-}
-
-/// The core over what was read at boot: the shell a terminal of the shell source runs, and the
-/// models the person starred.
-fn made(started: Boot, env: &BTreeMap<String, String>, favorites: Vec<ModelValue>) -> Core {
-    Core::new(started)
-        .with_favorites(favorites)
-        .with_shell(Some(boot::shell(env)))
 }
 
 /// `daemon.toml`, and for `serve` where it listens, its `flags` over the file: decided before

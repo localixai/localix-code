@@ -12,7 +12,10 @@ publish.workspace = true
 # `open` of its other end, all safe calls, P5) and `termios` (`tcsetwinsize`, its size), for
 # `pty.rs`. Lost: `libc`'s `openpty` and `ioctl` (`unsafe`), `portable-pty` (a thread per
 # terminal and `unsafe` of its own).
+# `termios`'s `tcgetpgrp` also says which group is in front of a terminal (`pty/front.rs`).
 rustix = { workspace = true, features = ["pty", "termios"] }
+# The arguments and folder of the process in front of a terminal (`pty/front.rs`).
+sysinfo.workspace = true
 thiserror.workspace = true
 # `process` (children, their exit as an event: SIGCHLD, or a pidfd on Linux), `io-util` (reads
 # and writes of their pipes), `time` (one deadline a run), `macros` (`select!` over a harness's

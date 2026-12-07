@@ -9,6 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ids::{HarnessId, TerminalId};
 use crate::wire::{Meta, OpenKind, SafeInt, Signed, Tagged, Whole, present};
 
@@ -144,6 +145,34 @@ pub struct TerminalEntry {
         skip_serializing_if = "Option::is_none"
     )]
     pub exited: Option<TerminalEnd>,
+    /// The title its program set (OSC 0, 2); absent while it set none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub title: Option<String>,
+    /// The folder its shell says it is in now (OSC 7); absent while it said none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub folder: Option<String>,
+    /// What its program says it is doing (OSC 7501), every record; absent when none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub status: Option<Vec<TerminalStatus>>,
+    /// The process in front of it; absent until the daemon has read one, and once it ended.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub foreground: Option<TerminalForeground>,
 }
 
 /// `_ai.localix/terminals/list`'s result.

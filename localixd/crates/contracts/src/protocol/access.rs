@@ -154,6 +154,9 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     ("_ai.localix/terminals/copy", OPEN_TERMINAL),
     ("_ai.localix/terminals/find", OPEN_TERMINAL),
     ("_ai.localix/terminals/linkAt", OPEN_TERMINAL),
+    ("_ai.localix/terminals/text", OPEN_TERMINAL),
+    ("_ai.localix/terminals/snapshot", OPEN_TERMINAL),
+    ("_ai.localix/terminals/wait", OPEN_TERMINAL),
     ("_ai.localix/terminals/close", OPEN_TERMINAL),
     (
         "_ai.localix/models/favorites",

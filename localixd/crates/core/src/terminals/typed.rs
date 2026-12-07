@@ -17,12 +17,14 @@ const CELL: (u32, u32) = (8, 16);
 
 /// What a call's events do: the bytes the program reads, in order; the rows the view is moved
 /// by (a wheel the program does not take, negative toward history); whether any was typing
-/// (text, a key, a paste), which brings the view back to the screen.
+/// (text, a key, a paste), which brings the view back to the screen; the last focus event, if
+/// any (whether the client's view of it has the keyboard now).
 #[derive(Debug, Default)]
 pub(super) struct Typed {
     pub(super) bytes: Vec<u8>,
     pub(super) scroll: isize,
     pub(super) typing: bool,
+    pub(super) focus: Option<bool>,
 }
 
 /// What `events` do to the program of `screen`, in order; `held` is whether a pointer's button
@@ -91,7 +93,10 @@ pub(super) fn typed(screen: &mut Ghostty, events: &[TerminalInput], held: &mut b
                 let mouse = pointer(screen, (x.get(), y.get()), *mods);
                 wheel(screen, &mouse, by, &mut out);
             }
-            TerminalInput::Focus { on } => out.bytes.extend(screen.focus_report(*on)),
+            TerminalInput::Focus { on } => {
+                out.focus = Some(*on);
+                out.bytes.extend(screen.focus_report(*on));
+            }
         }
     }
     out

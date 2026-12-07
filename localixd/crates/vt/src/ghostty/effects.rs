@@ -1,17 +1,18 @@
 //! What the core says back as it reads a program's output, kept for the session to act on (the
 //! core's effects): the answers to a program's queries, which the session writes to the program
 //! (the terminal names itself `localix-code <version>`, its terminfo name is the `TERM` its programs
-//! are given, and its size is its grid and the cell the view drew); and the steps a shell
-//! reports (OSC 133, read in `marks.rs`). The callbacks run inside the core's write, on the thread that feeds it: they
-//! only record what they hear, never write to the terminal, and take no lock but their own.
+//! are given, and its size is its grid and the cell the view drew); and what a program says
+//! beyond its screen, in order (`told.rs`). The callbacks run inside the core's write, on the
+//! thread that feeds it: they only record what they hear, never write to the terminal, and take
+//! no lock but their own.
 
-use std::cell::{RefCell, RefMut};
+use std::cell::RefCell;
 use std::ffi::c_void;
 
 use ghostty_vt_sys as vt;
 
 use super::{Core, Refused, done};
-use crate::frame::Step;
+use crate::frame::{Said, Step};
 
 /// The most bytes of answers kept until they are taken: a program that asks again and again in
 /// one breath is not reading what it is told.
@@ -25,15 +26,10 @@ const NAME: &str = concat!("localix-code ", env!("CARGO_PKG_VERSION"));
 /// the core and freed after its terminal, so no callback outlives it.
 #[derive(Default)]
 pub(super) struct Heard {
-    said: RefCell<Said>,
-    /// A program's copy and its bell (`clip.rs`).
-    pub(super) clip: RefCell<super::clip::Clip>,
-}
-
-#[derive(Default)]
-struct Said {
-    step: Option<Step>,
-    replies: Vec<u8>,
+    /// The answers to the program's queries, in order.
+    replies: RefCell<Vec<u8>>,
+    /// What the program said beyond its screen, in order (`told.rs`).
+    pub(super) told: RefCell<super::told::Told>,
 }
 
 /// The core's record behind `userdata`; none when it is null.
@@ -62,9 +58,9 @@ unsafe extern "C" fn wrote(
     }
     // SAFETY: the library's bytes, `len` of them, valid through the call.
     let bytes = unsafe { std::slice::from_raw_parts(data, len) };
-    let mut said = heard.said.borrow_mut();
-    if said.replies.len() + bytes.len() <= REPLIES_MOST {
-        said.replies.extend_from_slice(bytes);
+    let mut replies = heard.replies.borrow_mut();
+    if replies.len() + bytes.len() <= REPLIES_MOST {
+        replies.extend_from_slice(bytes);
     }
 }
 
@@ -151,26 +147,15 @@ impl Core {
         unsafe { self.heard.as_ref() }
     }
 
-    fn said(&self) -> Option<RefMut<'_, Said>> {
-        self.heard().map(|heard| heard.said.borrow_mut())
-    }
-
     /// Records the step a shell reported (the semantic prompt callback's part).
     pub(super) fn hear_step(heard: &Heard, step: Step) {
-        heard.said.borrow_mut().step = Some(step);
-    }
-
-    /// The last step of a command the shell reported; none before its first mark.
-    #[must_use]
-    pub(crate) fn step(&self) -> Option<Step> {
-        self.said().and_then(|said| said.step)
+        heard.told.borrow_mut().push(Said::Step(step));
     }
 
     /// What the core answered the program's queries with since this was last asked, in order:
     /// the session writes it to the program.
     pub(crate) fn replies(&mut self) -> Vec<u8> {
-        self.said()
-            .map_or_default(|mut said| std::mem::take(&mut said.replies))
+        (self.heard()).map_or_default(|heard| std::mem::take(&mut *heard.replies.borrow_mut()))
     }
 }
 

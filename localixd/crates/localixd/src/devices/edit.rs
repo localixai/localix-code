@@ -7,6 +7,7 @@ use std::path::Path;
 use localixd_config::access::{AccessConfig, AccessProfile, Device, DeviceName, Folder};
 use localixd_config::daemon::DaemonSettings;
 use localixd_config::json::{Sha256Hex, TokenEntry};
+use localixd_contracts::access::Capability;
 use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
 use sha2::{Digest as _, Sha256};
@@ -227,7 +228,8 @@ pub fn add_device(home: &Path, name: &str, changes: &Changes) -> Result<Added, D
     })
 }
 
-/// Changes one device's entry; `local` unlisted starts from the owner's profile.
+/// Changes one device's entry; `local` unlisted starts from what it may do unlisted: the owner's
+/// profile and a shell (`DeviceGrant::local`), so a change lists it without taking that away.
 pub(super) fn change_device(
     home: &Path,
     id: &str,
@@ -243,7 +245,7 @@ pub(super) fn change_device(
                 name: None,
                 profile: AccessProfile::try_from("owner".to_owned())
                     .map_err(|error| refused(&error))?,
-                allow: None,
+                allow: Some(vec![Capability::TerminalsShell]),
                 ask: None,
                 deny: None,
                 folders: None,

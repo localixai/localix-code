@@ -11,11 +11,13 @@ use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
 use crate::ext::sessions::SessionEntry;
 use crate::ext::sign_in::HarnessAuthMethod;
+use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
 use crate::ext::terminal_frame::{
-    TerminalColor, TerminalColors, TerminalColumns, TerminalCursor, TerminalLine, TerminalMark,
-    TerminalScroll, TerminalSpan, TerminalStyle,
+    TerminalColor, TerminalColors, TerminalColumns, TerminalCursor, TerminalFound, TerminalLine,
+    TerminalMark, TerminalScroll, TerminalSpan, TerminalStyle,
 };
 use crate::ext::terminal_input::{TerminalInput, TerminalMods};
+use crate::ext::terminal_read::{TerminalTextFrom, TerminalWaitFor};
 use crate::ext::terminal_view::{TerminalFind, TerminalSelect};
 use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
 use crate::ext::usage::HarnessUsage;
@@ -62,15 +64,20 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TerminalMods>("TerminalMods");
     visit.shape::<TerminalSelect>("TerminalSelect");
     visit.shape::<TerminalFind>("TerminalFind");
+    visit.shape::<TerminalTextFrom>("TerminalTextFrom");
+    visit.shape::<TerminalWaitFor>("TerminalWaitFor");
     visit.shape::<TerminalColor>("TerminalColor");
     visit.shape::<TerminalStyle>("TerminalStyle");
     visit.shape::<TerminalSpan>("TerminalSpan");
     visit.shape::<TerminalLine>("TerminalLine");
     visit.shape::<TerminalColumns>("TerminalColumns");
     visit.shape::<TerminalMark>("TerminalMark");
+    visit.shape::<TerminalFound>("TerminalFound");
     visit.shape::<TerminalCursor>("TerminalCursor");
     visit.shape::<TerminalScroll>("TerminalScroll");
     visit.shape::<TerminalColors>("TerminalColors");
+    visit.shape::<TerminalStatus>("TerminalStatus");
+    visit.shape::<TerminalForeground>("TerminalForeground");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

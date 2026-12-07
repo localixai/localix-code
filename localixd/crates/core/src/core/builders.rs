@@ -6,14 +6,22 @@ use localixd_contracts::ext::models::ModelValue;
 use super::Core;
 use crate::harnesses;
 use crate::models::Models;
-use crate::terminals::Terminals;
+use crate::terminals::TerminalLimits;
 
 impl Core {
     /// The same, running `shell` for a terminal of the shell source (`terminals.shell`); none
     /// (the default), such a terminal is refused.
     #[must_use]
     pub fn with_shell(mut self, shell: Option<harnesses::Launch>) -> Self {
-        self.terminals = Terminals::new(shell);
+        self.terminals.run_shell(shell);
+        self
+    }
+
+    /// The same, with how many terminals may be open at once and the history each keeps, as
+    /// `daemon.toml` says; without, the daemon's own.
+    #[must_use]
+    pub fn with_terminal_limits(mut self, limits: TerminalLimits) -> Self {
+        self.terminals.limit(limits);
         self
     }
 

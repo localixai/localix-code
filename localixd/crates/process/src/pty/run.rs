@@ -1,24 +1,37 @@
 //! A terminal's life, one task: its output read as the runtime says it is ready and handed on,
 //! what is typed written as its end takes it, a new size, its stop, and its program's end, every
-//! wake an event. The only timer is one deadline at a time (E5): the grace between SIGHUP and
-//! SIGKILL of a stop, then the bound on reading what a program left once its group is gone.
+//! wake an event. The timers are one deadline at a time (E5): the grace between SIGHUP and
+//! SIGKILL of a stop, then the bound on reading what a program left once its group is gone; and
+//! one moment to read the process in front, [`SETTLE`] after output.
+//!
+//! The process in front (`front.rs`) changes as a shell gives the terminal to a command, just
+//! after it echoed the line that started it, and back at its end, when it prints its prompt; a
+//! command may print nothing, and a new one needs a moment to become itself (`exec`). So a read
+//! of output arms one moment [`SETTLE`] later, unless one is armed, and then the group in front
+//! and its leader's arguments and folder are read, and the sink told when they are another. The
+//! moment is armed by output alone and never by itself: a terminal that prints nothing is not
+//! looked at, and one that prints without end is read at most once a [`SETTLE`].
 
 use std::io;
 use std::os::fd::OwnedFd;
 use std::process::ExitStatus;
 
 use rustix::process::{Pid, Signal, kill_process};
+use sysinfo::System;
 use tokio::io::unix::AsyncFdReadyGuard;
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 
-use super::{Control, Sink, Terminal, master};
+use super::{Control, Sink, Terminal, front, master};
 use crate::error::ProcessError;
 use crate::group::{Group, STOP_GRACE};
 use crate::program::Exit;
 
 /// The most bytes handed on at once: what a ready end gives is gathered up to this.
 pub const CHUNK: usize = 64 * 1024;
+
+/// How long after a read of output the process in front is read.
+pub const SETTLE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// The most typed bytes kept for a program that does not read them (S6); what comes past it is
 /// dropped, as a terminal whose program reads nothing loses what is typed.
@@ -37,6 +50,11 @@ struct State {
     closing: bool,
     /// What is typed and not written yet.
     pending: Vec<u8>,
+    /// The process in front as last told.
+    front: Option<front::Foreground>,
+    /// When the process in front is read: [`SETTLE`] after the first read of output since it
+    /// was last read.
+    settle: Option<Instant>,
 }
 
 impl Terminal {
@@ -59,7 +77,11 @@ impl Terminal {
             deadline: None,
             closing: false,
             pending: Vec::new(),
+            front: None,
+            settle: None,
         };
+        // None when the system cannot be read at all: the group in front is still told, bare.
+        let mut system = System::new().ok();
         loop {
             if state.ended
                 && let Some(status) = state.exited
@@ -67,7 +89,7 @@ impl Terminal {
                 self.group.disarm();
                 return Ok(Exit::from(status));
             }
-            let deadline = state.deadline;
+            let (deadline, settle) = (state.deadline, state.settle);
             tokio::select! {
                 status = self.child.wait(), if state.exited.is_none() => {
                     let status = status.map_err(|source| ProcessError::Wait {
@@ -91,6 +113,9 @@ impl Terminal {
                     if let Some(chunk) = chunk && !hand_on(&mut sink, chunk).await {
                         hang_up(&self.group, self.leader, &mut state);
                     }
+                    if filled > 0 && state.settle.is_none() {
+                        state.settle = Instant::now().checked_add(SETTLE);
+                    }
                 }
                 ready = self.master.writable(), if !state.pending.is_empty() && !state.ended => {
                     write_ready(ready, &mut state.pending);
@@ -99,6 +124,12 @@ impl Terminal {
                     self.control(message, &mut state);
                     // Its channel closed with that word: a stop, as `Close`.
                     if control.is_none() {
+                        hang_up(&self.group, self.leader, &mut state);
+                    }
+                }
+                () = sleep_until(settle), if settle.is_some() => {
+                    state.settle = None;
+                    if !self.look(&mut sink, &mut state, &mut system).await {
                         hang_up(&self.group, self.leader, &mut state);
                     }
                 }
@@ -113,6 +144,36 @@ impl Terminal {
                 }
             }
         }
+    }
+
+    /// Reads which process is in front, and tells the sink when it is another (another group,
+    /// or its leader's arguments or folder changed). Whether the sink still takes what it is
+    /// told.
+    async fn look(
+        &self,
+        sink: &mut Option<impl Sink>,
+        state: &mut State,
+        system: &mut Option<System>,
+    ) -> bool {
+        if state.exited.is_some() || state.closing {
+            return true;
+        }
+        let Some(group) = front::group(self.master.get_ref()) else {
+            return true;
+        };
+        let now = front::read(system, group);
+        if state.front.as_ref() == Some(&now) {
+            return true;
+        }
+        state.front = Some(now.clone());
+        let Some(taking) = sink else {
+            return true;
+        };
+        if taking.foreground(now).await {
+            return true;
+        }
+        *sink = None;
+        false
     }
 
     /// One word of the owner's: typing kept to be written, a new size, a stop.

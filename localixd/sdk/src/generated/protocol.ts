@@ -471,6 +471,18 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/linkAt": { params: T.TerminalsLinkAtParams; result: T.TerminalsLinkAtResult };
   /**
+   * A terminal's text without attaching: the rows on its screen (from screen, the default) or the last lines rows of its history and screen together (from history; lines absent, 1000), a line per row, blanks at the ends of rows and blank rows at the end left out. At most 1 MiB: what comes before is cut, and cut is true.
+   */
+  "_ai.localix/terminals/text": { params: T.TerminalsTextParams; result: T.TerminalsTextResult };
+  /**
+   * The terminal's whole screen as one full frame, at the bottom of its history with nothing selected, as attach sends it first; the caller is not attached by it, and a viewer's own place, selection and find are not moved.
+   */
+  "_ai.localix/terminals/snapshot": { params: T.TerminalsSnapshotParams; result: T.TerminalsSnapshotResult };
+  /**
+   * Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602.
+   */
+  "_ai.localix/terminals/wait": { params: T.TerminalsWaitParams; result: T.TerminalsWaitResult };
+  /**
    * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
    */
   "_ai.localix/terminals/close": { params: T.TerminalsCloseParams; result: T.TerminalsCloseResult };
@@ -616,13 +628,45 @@ export interface ClientNotifications {
    */
   "_ai.localix/sessions/pending": T.SessionsPendingNotification;
   /**
+   * A terminal's program rang the bell (BEL), to each connection attached that may reach it. Several in one read of its output are one.
+   */
+  "_ai.localix/terminals/bell": T.TerminalsBellNotification;
+  /**
+   * A terminal's program asked for text on the person's clipboard (OSC 52). Sent only to the one connection whose view of the terminal has the keyboard (its last focus event was on), so no device the person is not at is written to; none when no view has it. The daemon never writes a clipboard itself, and never answers a program's read of one: a client writes its own, and may ask the person first.
+   */
+  "_ai.localix/terminals/clipboard": T.TerminalsClipboardNotification;
+  /**
    * A terminal's program ended, with its exit code or the signal that ended it; to each connection attached, after its last frame. The terminal stays until closed, so its last screen can still be seen.
    */
   "_ai.localix/terminals/exited": T.TerminalsExitedNotification;
   /**
+   * The folder a terminal's shell says it is in changed (OSC 7, which the daemon's shell integration sends at each prompt), to each connection attached that may reach it.
+   */
+  "_ai.localix/terminals/folder": T.TerminalsFolderNotification;
+  /**
    * What a terminal shows, to each connection attached: its size, rows of styled text, the cursor, where the rows shown are in its history and its colours. The daemon keeps the screen, so every client sees the same one. full says lines holds every row of the screen (the first frame after open or attach); otherwise lines holds only the rows that changed since this connection's previous frame, drawn over what the client has. A span names its look by its place in this frame's styles.
    */
   "_ai.localix/terminals/frame": T.TerminalsFrameNotification;
+  /**
+   * A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on.
+   */
+  "_ai.localix/terminals/notice": T.TerminalsNoticeNotification;
+  /**
+   * What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached that may reach it.
+   */
+  "_ai.localix/terminals/status": T.TerminalsStatusNotification;
+  /**
+   * A terminal's shell reported a step of a command (OSC 133), to each connection attached that may reach it. The daemon's shell source makes zsh and bash report them; another program may report them itself. commandEnded follows only a commandStarted.
+   */
+  "_ai.localix/terminals/step": T.TerminalsStepNotification;
+  /**
+   * A terminal's program set its title (OSC 0, OSC 2), to each connection attached that may reach it: plain text on one line, at most 1024 characters.
+   */
+  "_ai.localix/terminals/title": T.TerminalsTitleNotification;
+  /**
+   * Another process came to the front of a terminal (the leader of the group its terminal gives the keyboard to: the shell at its prompt, the command it runs, a full-screen program), to each connection attached that may reach it. Read by the daemon from the system a moment after the terminal's output, never from what the program writes; at most 64 arguments of at most 1024 bytes each.
+   */
+  "_ai.localix/terminals/foreground": T.TerminalsForegroundNotification;
   /**
    * A harness's usage reads differently now (`_ai.localix/usage/watch`).
    */

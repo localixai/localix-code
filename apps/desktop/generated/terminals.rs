@@ -219,12 +219,26 @@ pub struct TerminalsFrameNotificationType {
     /// This connection's find's matches among the rows shown; absent: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matches: Option<Vec<TerminalMark>>,
+    /// Where this connection's find is, on every frame while it has one: counted again as output comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<TerminalsFrameNotificationTypeFound>,
     /// The match this connection's find is at, when it is shown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current: Option<TerminalMark>,
     /// How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<TerminalsFrameNotificationTypeEnded>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFrameNotificationTypeFound {
+    /// The current match, from 1; 0 for none.
+    pub at: Integer,
+    /// How many matches there are.
+    pub total: Integer,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -419,6 +433,9 @@ pub struct TerminalsLinkAtResultType {
     /// What the cell links to: an address a program gave its text (OSC 8), or an address or path written in its line; absent when it links to nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uri: Option<String>,
+    /// The stretches of the rows shown that the link covers, so a client underlines it whole; with uri.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stretches: Option<Vec<TerminalMark>>,
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<TerminalsLinkAtResultTypeMeta>,
     /// Every other property.
@@ -823,6 +840,7 @@ pub enum Merged3 {
     Object4(Merged3Object4),
     Object5(Merged3Object5),
     Object6(Merged3Object6),
+    Object7(Merged3Object7),
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -857,8 +875,8 @@ pub struct Merged3Object2 {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Merged3Object2Action {
-    #[serde(rename = "extend")]
-    Extend,
+    #[serde(rename = "block")]
+    Block,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -875,8 +893,8 @@ pub struct Merged3Object3 {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Merged3Object3Action {
-    #[serde(rename = "word")]
-    Word,
+    #[serde(rename = "extend")]
+    Extend,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -893,13 +911,17 @@ pub struct Merged3Object4 {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Merged3Object4Action {
-    #[serde(rename = "line")]
-    Line,
+    #[serde(rename = "word")]
+    Word,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Merged3Object5 {
     pub action: Merged3Object5Action,
+    /// The column.
+    pub x: Integer,
+    /// The row of those shown.
+    pub y: Integer,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -907,8 +929,8 @@ pub struct Merged3Object5 {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Merged3Object5Action {
-    #[serde(rename = "all")]
-    All,
+    #[serde(rename = "line")]
+    Line,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -921,6 +943,20 @@ pub struct Merged3Object6 {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Merged3Object6Action {
+    #[serde(rename = "all")]
+    All,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged3Object7 {
+    pub action: Merged3Object7Action,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged3Object7Action {
     #[serde(rename = "clear")]
     Clear,
 }

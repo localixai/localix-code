@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use localixd_config::daemon::{DaemonSettings, IdleMinutes};
+use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_config::json::Installed;
 use localixd_config::merge::{Sources, merge_definitions};
@@ -95,15 +95,6 @@ pub fn daemon_settings(home: &Path) -> Result<DaemonSettings, BootError> {
     let path = home.join("daemon.toml");
     let text = optional(&path)?.unwrap_or_default();
     DaemonSettings::parse(&text).map_err(|source| BootError::Config { path, source })
-}
-
-/// How long a harness process nothing holds keeps running, as `settings` say.
-#[must_use]
-pub fn harness_idle_ms(settings: &DaemonSettings) -> u64 {
-    settings
-        .harnesses
-        .idle_minutes
-        .map_or(localixd_core::harnesses::IDLE_MS, IdleMinutes::millis)
 }
 
 /// The person's home by its real path, as the system names it on any platform
@@ -330,19 +321,6 @@ pub(crate) fn entry(resolved: &ResolvedHarness) -> HarnessEntry {
         launch,
         sessions_dir: resolved.sessions_dir.clone(),
         checked: checked(resolved),
-    }
-}
-
-/// The shell a terminal of the shell source runs (`terminals.shell`, off unless a device is
-/// granted it): the person's login shell by `SHELL` when it is an absolute path, else `/bin/sh`,
-/// with the base environment alone (S3).
-pub(crate) fn shell(env: &BTreeMap<String, String>) -> Launch {
-    let program = (env.get("SHELL"))
-        .filter(|shell| shell.starts_with('/'))
-        .map_or("/bin/sh", String::as_str);
-    Launch {
-        argv: vec![program.to_owned(), "-l".to_owned()],
-        env: localixd_config::environment::harness_environment(env, &[]),
     }
 }
 

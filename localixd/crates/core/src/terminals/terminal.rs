@@ -1,12 +1,14 @@
 //! One open terminal as the core keeps it: what it runs and where, its size, the need a device
 //! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
 //! program writes; its one drawer), the connections that view it, each with its own view of it
-//! (`view.rs`), and where its program stands. A connection going away only stops viewing (as a client
-//! leaving a session never cancels its turn, D6).
+//! (`view.rs`), where its program stands, and what its program said of itself (its title, its
+//! shell's folder, its status records, `said.rs`). A connection going away only stops viewing (as a
+//! client leaving a session never cancels its turn, D6).
 
 use std::collections::BTreeMap;
 
 use localixd_contracts::access::Decision;
+use localixd_contracts::ext::terminal_events::TerminalForeground;
 use localixd_contracts::ext::terminals::{
     Cells, TerminalEnd, TerminalEntry, TerminalExited, TerminalSource,
 };
@@ -15,8 +17,10 @@ use localixd_contracts::time::Now;
 use localixd_contracts::wire::SafeInt;
 use localixd_vt::{Engine, Frame, Ghostty};
 
+use super::records::Records;
 use super::screen::Ids;
 use super::view::{Look, Viewer};
+use super::waits::Waits;
 use crate::access::{Need, decision_for};
 use crate::input::Ended;
 use crate::{ConnId, World};
@@ -33,6 +37,16 @@ pub(super) enum Life {
     Ended(Ended),
     /// It was closed while it ran: its end is awaited, then the terminal is forgotten.
     Closing,
+}
+
+/// Where a terminal's shell stands between its marks: a command it said started and has not said
+/// ended is running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Command {
+    /// At its prompt, or it set no marks.
+    Idle,
+    /// Running a command.
+    Running,
 }
 
 /// One open terminal.
@@ -64,6 +78,20 @@ pub(super) struct Terminal {
     /// The screen changed since its viewers were last sent a frame.
     pub(super) changed: bool,
     pub(super) life: Life,
+    /// The title its program set; none while it set none.
+    pub(super) title: Option<String>,
+    /// The folder its shell says it is in; none while it said none.
+    pub(super) folder: Option<String>,
+    /// What its program says it is doing.
+    pub(super) records: Records,
+    /// Where its shell stands between the marks it sets.
+    pub(super) command: Command,
+    /// The viewer whose view has the keyboard: its last focus event was on.
+    pub(super) focused: Option<ConnId>,
+    /// The process in front of it, as last told; none before one is and once its program ended.
+    pub(super) foreground: Option<TerminalForeground>,
+    /// The waits on it not yet answered (`waits.rs`).
+    pub(super) waits: Waits,
 }
 
 impl std::fmt::Debug for Terminal {
@@ -84,6 +112,14 @@ impl Terminal {
             let grant = peer.grant();
             grant.device == self.opener || decision_for(grant, &self.need, false) == Decision::Allow
         })
+    }
+
+    /// `conn` no longer views it: its view goes, and the keyboard with it.
+    pub(super) fn unview(&mut self, conn: ConnId) {
+        self.viewers.remove(&conn);
+        if self.focused == Some(conn) {
+            self.focused = None;
+        }
     }
 
     /// `conn` views it from now on, and is sent the whole screen at once. A connection already
@@ -121,15 +157,22 @@ impl Terminal {
             cols: self.cols,
             rows: self.rows,
             exited: self.end(),
+            title: self.title.clone(),
+            folder: self.folder.clone(),
+            status: (!self.records.is_empty()).then(|| self.records.wire()),
+            foreground: self.foreground.clone(),
         }
     }
 
-    /// Its program ended: every viewer is sent the last frame (one it held back included), then
-    /// told.
+    /// Its program ended: every viewer is sent the last frame (one it held back included), what
+    /// was at work is over, then each is told.
     pub(super) fn ended(&mut self, world: &mut World, ended: Ended) {
         self.life = Life::Ended(ended);
+        self.foreground = None;
         Engine::let_go_if_due(&mut self.screen, Now::from_millis(u64::MAX));
         self.send_frames(world);
+        self.over(world);
+        self.waits_end(world);
         let viewers: Vec<ConnId> = self.viewers.keys().copied().collect();
         for conn in viewers {
             self.tell_exited(world, conn);

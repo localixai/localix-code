@@ -109,9 +109,12 @@ tmux new -d -s localixd localixd serve
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
   loses its connections at once.
 - **Terminals that follow you.** An agent's own interactive program, its terminal sign-in, or
-  (where a grant allows it) your shell runs in a terminal the daemon keeps: open it on the laptop,
-  attach from the phone, and the screen is the same: the daemon keeps it and sends each client
-  what changes.
+  your shell (on this machine, or where a grant allows it) runs in a terminal the daemon keeps:
+  open it on the laptop, attach from the phone, and the screen is the same: the daemon keeps it
+  and sends each client what changes, with the title, folder, bell, notes and status its program
+  reports, the process in front, and in zsh and bash where each command starts and ends. An
+  agent's tool reads one without viewing it: its text, its screen, and a wait for a text, a
+  prompt or a command's end.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet
   at rest.
 
@@ -171,7 +174,7 @@ run.
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
-| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing |
+| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says |
 | [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
 | [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |

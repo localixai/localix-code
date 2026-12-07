@@ -1,0 +1,33 @@
+# localixd: a zsh started in one of the daemon's terminals reads this file in place of the
+# person's .zshenv (the daemon sets ZDOTDIR to its own folder; nothing of the person's is
+# written). It puts ZDOTDIR back as it was, reads their .zshenv, and has the shell say that its
+# prompt is ready, when a command starts and how it ended (OSC 133), and the folder it is in
+# (OSC 7), so the daemon can tell its clients.
+if [[ -n ${LOCALIXD_ZDOTDIR+x} ]]; then
+  export ZDOTDIR=$LOCALIXD_ZDOTDIR
+  unset LOCALIXD_ZDOTDIR
+else
+  unset ZDOTDIR
+fi
+if [[ -r ${ZDOTDIR-$HOME}/.zshenv ]]; then
+  builtin source -- ${ZDOTDIR-$HOME}/.zshenv
+fi
+if [[ -o interactive ]]; then
+  _localixd_preexec() {
+    _localixd_ran=1
+    builtin print -n '\e]133;C\a'
+  }
+  _localixd_precmd() {
+    builtin local code=$?
+    [[ -n $_localixd_ran ]] && builtin print -n "\e]133;D;$code\a"
+    _localixd_ran=
+    # The folder as an address: every byte but the plain ones escaped.
+    builtin emulate -L zsh -o extendedglob
+    builtin local LC_ALL=C
+    builtin print -n "\e]7;file://${HOST}${PWD//(#m)[^A-Za-z0-9\/._~-]/%${(l:2::0:)$(( [##16] #MATCH ))}}\a"
+    builtin print -n '\e]133;A\a'
+  }
+  builtin typeset -ga preexec_functions precmd_functions
+  preexec_functions+=(_localixd_preexec)
+  precmd_functions=(_localixd_precmd $precmd_functions)
+fi

@@ -10,7 +10,7 @@ use std::ptr;
 use ghostty_vt_sys as vt;
 
 use super::{Core, done};
-use crate::frame::Place;
+use crate::frame::{Place, Selecting};
 
 /// A place in a terminal's history that follows its cell.
 pub struct Anchor {
@@ -79,13 +79,13 @@ impl Core {
     }
 
     /// The selection becomes the cells from `between.0` to `between.1`, both in; none clears it.
-    pub(crate) fn select_between(&mut self, between: Option<(Place, Place)>) {
+    pub(crate) fn select_between(&mut self, between: Option<(Place, Place)>, selecting: Selecting) {
         let cells = between.and_then(|(from, to)| Some((self.cell_at(from)?, self.cell_at(to)?)));
         match cells {
             Some((start, end)) => self.set_selection(Some(&vt::Selection {
                 start,
                 end,
-                rectangle: false,
+                rectangle: selecting == Selecting::Block,
             })),
             None => self.set_selection(None),
         }

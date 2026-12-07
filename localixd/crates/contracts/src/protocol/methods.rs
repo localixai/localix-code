@@ -282,6 +282,18 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         done("an OSC 8 address, or an address or path written in the cell's line"),
     ),
     (
+        "_ai.localix/terminals/text",
+        done("the screen or the history's last rows, 1 MiB"),
+    ),
+    (
+        "_ai.localix/terminals/snapshot",
+        done("a full frame, nothing selected"),
+    ),
+    (
+        "_ai.localix/terminals/wait",
+        done("a text, prompt, command end or exit, or timeout"),
+    ),
+    (
         "_ai.localix/terminals/close",
         done("its process group stopped; attached clients told `exited`"),
     ),

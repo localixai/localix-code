@@ -22,5 +22,5 @@ pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
 pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
 pub use harness_change::{ChangeFailure, HarnessChange};
 pub use machine_facts::MachineFacts;
-pub use terminal::{Bytes, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
+pub use terminal::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use watch::{WatchCall, WatchEvent};

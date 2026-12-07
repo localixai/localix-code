@@ -6,16 +6,19 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::acp::Error;
+use localixd_contracts::ext::terminal_input::TerminalsInputParams;
 use localixd_contracts::ext::terminals::TerminalsOpenResult;
 use localixd_contracts::ext::terminals::{TerminalsListResult, TerminalsOpenParams};
 use localixd_contracts::ids::TerminalId;
 use localixd_vt::{CellPixels, Engine, Frame, Ghostty};
 use serde_json::json;
 
+use super::records::Records;
 use super::screen::Ids;
 use super::source::run_of;
-use super::terminal::{Life, Terminal};
-use super::{Call, HARNESS_NEEDS, Opening, TERMINALS, Terminals, Waiting};
+use super::terminal::{Command, Life, Terminal};
+use super::waits::Waits;
+use super::{Call, HARNESS_NEEDS, Opening, Terminals, Waiting};
 use super::{empty, invalid, need_of, typed};
 use crate::io::{Bytes, ReadCall, TerminalCall, TerminalOpen, TerminalSize};
 use crate::machine::{self, Caller};
@@ -39,7 +42,12 @@ impl Terminals {
         };
         let Opening { params, run, .. } = opening;
         let size = size(params.cols.get(), params.rows.get());
+        let limits = self.limits;
         let made = Ghostty::new(size.rows, size.cols)
+            .and_then(|mut screen| {
+                Engine::keep_history(&mut screen, limits.history_lines, limits.history_bytes)?;
+                Ok(screen)
+            })
             .and_then(|screen| Ok((Engine::view(&screen)?, screen)));
         let Ok((view, screen)) = made else {
             let error = Error::internal_error().data(json!({
@@ -78,6 +86,13 @@ impl Terminals {
             viewers: BTreeMap::new(),
             changed: false,
             life: Life::Running,
+            title: None,
+            folder: None,
+            records: Records::default(),
+            command: Command::Idle,
+            focused: None,
+            foreground: None,
+            waits: Waits::default(),
         };
         let result = TerminalsOpenResult {
             terminal_id: id,
@@ -99,30 +114,7 @@ impl Terminals {
                 terminal.view(world, from.conn);
                 return terminal.tell_exited(world, from.conn);
             }
-            Call::Input(p) => match terminal.life {
-                Life::Running => {
-                    let typed = typed::typed(&mut terminal.screen, &p.events, &mut terminal.held);
-                    // Typing brings the typist's view back to the screen, as at a terminal; a
-                    // wheel the program does not take moves it.
-                    if let Some(viewer) = terminal.viewers.get_mut(&from.conn) {
-                        if typed.typing {
-                            viewer.scroll_to(&terminal.screen, None);
-                        }
-                        if typed.scroll != 0 {
-                            let by = i64::try_from(typed.scroll).unwrap_or(0);
-                            viewer.scroll_by(&terminal.screen, by);
-                        }
-                    }
-                    if !typed.bytes.is_empty() {
-                        let bytes = Bytes::new(typed.bytes);
-                        world.terminal(TerminalCall::Input(terminal.id.clone(), bytes));
-                        terminal.typed = true;
-                    }
-                    world.answer(from.conn, from.req, Ok(empty()));
-                    return self.at_once(world, at);
-                }
-                Life::Ended(_) | Life::Closing => Err(invalid(&p.terminal_id, "it has ended")),
-            },
+            Call::Input(p) => return self.input(world, from, at, &p),
             Call::Resize(p) => {
                 let size = size(p.cols.get(), p.rows.get());
                 if terminal
@@ -149,6 +141,9 @@ impl Terminals {
             | Call::Copy(_)
             | Call::Find(_)
             | Call::LinkAt(_)) => return self.on_view(world, from, at, call),
+            call @ (Call::Text(_) | Call::Snapshot(_) | Call::Wait(_)) => {
+                return self.on_read(world, from, at, call);
+            }
             Call::Close(_) => {
                 if terminal.life == Life::Running {
                     world.terminal(TerminalCall::Close(terminal.id.clone()));
@@ -163,11 +158,56 @@ impl Terminals {
         world.answer(from.conn, from.req, answer);
     }
 
+    /// `input` on the open terminal at `at`: encoded as its program asked and sent to it.
+    fn input(&mut self, world: &mut World, from: Caller, at: usize, p: &TerminalsInputParams) {
+        let Some(terminal) = self.open.get_mut(at) else {
+            return;
+        };
+        match terminal.life {
+            Life::Running => {
+                let typed = typed::typed(&mut terminal.screen, &p.events, &mut terminal.held);
+                // Typing brings the typist's view back to the screen, as at a terminal; a
+                // wheel the program does not take moves it.
+                match typed.focus {
+                    Some(true) => terminal.focused = Some(from.conn),
+                    Some(false) if terminal.focused == Some(from.conn) => {
+                        terminal.focused = None;
+                    }
+                    Some(false) | None => {}
+                }
+                if typed.typing || typed.focus == Some(true) {
+                    terminal.seen(world);
+                }
+                if let Some(viewer) = terminal.viewers.get_mut(&from.conn) {
+                    if typed.typing {
+                        viewer.scroll_to(&terminal.screen, None);
+                    }
+                    if typed.scroll != 0 {
+                        let by = i64::try_from(typed.scroll).unwrap_or(0);
+                        viewer.scroll_by(&terminal.screen, by);
+                    }
+                }
+                if !typed.bytes.is_empty() {
+                    let bytes = Bytes::new(typed.bytes);
+                    world.terminal(TerminalCall::Input(terminal.id.clone(), bytes));
+                    terminal.typed = true;
+                }
+                world.answer(from.conn, from.req, Ok(empty()));
+                self.at_once(world, at);
+            }
+            Life::Ended(_) | Life::Closing => {
+                let error = invalid(&p.terminal_id, "it has ended");
+                world.answer(from.conn, from.req, Err(error));
+            }
+        }
+    }
+
     /// `open`: bounded, its source read, then its folder's real path asked for.
     pub(super) fn open(&mut self, world: &mut World, from: Caller, params: TerminalsOpenParams) {
-        if self.open.len().saturating_add(self.opening) >= TERMINALS {
+        let most = self.limits.open;
+        if self.open.len().saturating_add(self.opening) >= most {
             let error = Error::internal_error().data(json!({
-                "reason": "at most 16 terminals are open at once: close one",
+                "reason": format!("at most {most} terminals are open at once: close one"),
             }));
             return world.answer(from.conn, from.req, Err(error));
         }

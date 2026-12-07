@@ -5,8 +5,9 @@
 //! a shell said of its commands (`core/marks.rs`, OSC 133). It gets the program's output whole,
 //! but for a frame the program holds back, kept until it lets go (`core/frames.rs`), and
 //! answers its queries itself (`core/effects.rs`), into a queue the session writes to the
-//! program; a program's copy and its bell are only recorded, for the window to decide on
-//! (`core/clip.rs`), and its title is the session's filter's, never the core's.
+//! program; what a program says beyond its screen (its title, its folder, a copy, the bell, a
+//! note, its status, its shell's steps) is only recorded, in order, for the daemon to decide on
+//! (`told.rs`, `clip.rs`, `marks.rs`).
 //!
 //! These files are the only ones that name the crate: the rest of the tree holds a `Core` and
 //! never the library's own types, so the library's C ABI stays behind one wall.
@@ -37,6 +38,7 @@ mod scroll;
 mod select;
 mod style;
 mod text;
+mod told;
 
 pub(crate) use anchor::Anchor;
 pub(crate) use render::Render;
@@ -111,8 +113,7 @@ impl Core {
             found: find::Found::default(),
             kept: frames::Kept::default(),
         };
-        core.set(vt::TerminalOption::SCROLLBACK_MAX_LINES, &HISTORY_LINES)?;
-        core.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &HISTORY_BYTES)?;
+        core.keep_history(HISTORY_LINES, HISTORY_BYTES)?;
         // Characters of several codepoints take the columns Unicode gives them (mode 2027), as
         // the programs that draw beside them count them; it is the mode a reset comes back to,
         // and a program may still turn it off.
@@ -126,7 +127,22 @@ impl Core {
         effects::listen(&core)?;
         clip::listen(&core)?;
         marks::listen(&core)?;
+        told::listen(&core)?;
         Ok(core)
+    }
+
+    /// Its history is held to `lines` rows and `bytes`, whichever comes first.
+    ///
+    /// # Errors
+    /// No rows or no bytes (the library reads 0 as no limit), or a limit it refuses.
+    pub(crate) fn keep_history(&mut self, lines: usize, bytes: usize) -> Result<(), Refused> {
+        if lines == 0 || bytes == 0 {
+            return Err(Refused {
+                what: "a history of no rows or no bytes",
+            });
+        }
+        self.set(vt::TerminalOption::SCROLLBACK_MAX_LINES, &lines)?;
+        self.set(vt::TerminalOption::SCROLLBACK_MAX_BYTES, &bytes)
     }
 
     /// Sets the terminal's `option` to what `value` points to.

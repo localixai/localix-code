@@ -84,6 +84,14 @@ tokio-tungstenite = { version = "=0.30.0", default-features = false, features = 
 # (`killpg` is `unsafe`), `nix` (the same safe call over a second binding of the C library, and
 # more of it than one call needs).
 rustix = { version = "=1.1.6", default-features = false, features = ["std", "process"] }
+# The process in front of a terminal, its arguments and its folder (`localixd-process`,
+# `pty/front.rs`), read from the system by its id: macOS keeps them behind `proc_pidinfo` and the
+# `KERN_PROCARGS2` sysctl, both `unsafe` C calls (P5), which this crate makes behind a safe API;
+# on Linux it reads `/proc`. Only `system`, no default feature. Lost: `libproc` 0.15.0 (no
+# arguments, a bindgen build), `darwin-libproc` 0.2.0 (unmaintained since 2020, no arguments),
+# `ps` and `lsof` run as programs (a process per read, `ps` joins the arguments with spaces so
+# they cannot be told apart, `lsof` takes tenths of a second).
+sysinfo = { version = "=0.40.5", default-features = false, features = ["system"] }
 # The command line is read and its help printed by `localixd`'s own `cli` (commander 15.1.0's
 # rules over the commands as data), held to the Bun daemon's text by `tests/cli.rs`. Lost: clap
 # (4.6.10): its help, usage line, wrapping and error words are its own, so every line of the Bun

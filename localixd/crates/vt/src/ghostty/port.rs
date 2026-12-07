@@ -6,7 +6,7 @@ use localixd_contracts::time::Now;
 use super::{Anchor, Core, Render};
 use crate::frame::{
     CellPixels, Content, Count, Edge, FindStep, Frame, Geometry, Key, Link, Mouse, OptionMeta,
-    Palette, Place, ScrollTo, Scrollbar, Span, Step,
+    Palette, Place, Said, ScrollTo, Scrollbar, Selecting, Span,
 };
 use crate::port::{Engine, Refused, View};
 
@@ -42,16 +42,8 @@ impl Engine for Core {
         self.replies()
     }
 
-    fn step(&self) -> Option<Step> {
-        self.step()
-    }
-
-    fn program_copy(&mut self) -> Option<String> {
-        self.program_copy()
-    }
-
-    fn bell_rang(&mut self) -> bool {
-        self.bell_rang()
+    fn said(&mut self) -> Vec<Said> {
+        self.said()
     }
 
     fn size(&self) -> (u16, u16) {
@@ -76,6 +68,10 @@ impl Engine for Core {
 
     fn resize(&mut self, rows: u16, columns: u16, cell: CellPixels) -> Result<(), Refused> {
         self.resize(rows, columns, cell)
+    }
+
+    fn keep_history(&mut self, lines: usize, bytes: usize) -> Result<(), Refused> {
+        self.keep_history(lines, bytes)
     }
 
     fn set_colors(&mut self, palette: &Palette) {
@@ -182,8 +178,8 @@ impl Engine for Core {
         anchor.place()
     }
 
-    fn select_between(&mut self, between: Option<(Place, Place)>) {
-        self.select_between(between);
+    fn select_between(&mut self, between: Option<(Place, Place)>, selecting: Selecting) {
+        self.select_between(between, selecting);
     }
 
     fn word(&self, at: Place) -> Option<(Place, Place)> {

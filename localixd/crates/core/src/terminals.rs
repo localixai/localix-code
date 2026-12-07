@@ -7,6 +7,9 @@
 //! ([`Input::Terminal`](crate::Input::Terminal)). What a person types is encoded as the program
 //! asked (`typed.rs`). What a source runs is data (`source.rs`, D1).
 //!
+//! What its program says beyond the screen (a title, its folder, the bell, a copy, a note, its
+//! status, its shell's steps) is told its viewers as notifications of their own (`said.rs`).
+//!
 //! Access (S1): `open` passes the gate by its source's need; a call on an open terminal is
 //! decided here, against the terminal's own need, for every device but the one that opened it.
 //! A connection going away only stops viewing (D6). Everything is bounded (S6): [`TERMINALS`]
@@ -16,6 +19,9 @@ mod call;
 mod calls;
 mod frames;
 mod looks;
+mod reads;
+mod records;
+mod said;
 mod screen;
 mod source;
 mod terminal;
@@ -31,6 +37,7 @@ mod tests;
 mod typed;
 mod view;
 mod viewing;
+mod waits;
 
 use localixd_contracts::access::{Capability, RefusalReason};
 use localixd_contracts::acp::Error;
@@ -52,10 +59,12 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::{ConnId, HarnessConn, Level, Log, World};
 use localixd_vt::Engine;
 
-/// The most terminals open at once, those still opening counted.
+/// The most terminals open at once, those still opening counted, unless `daemon.toml` says.
 pub const TERMINALS: usize = 16;
-/// The bytes kept of each terminal's output, for a client attaching later.
-pub const KEPT: usize = 256 * 1024;
+/// The rows of history each terminal keeps above its screen, unless `daemon.toml` says.
+pub const HISTORY_LINES: usize = 10_000;
+/// The most bytes that history takes, whichever limit comes first, unless `daemon.toml` says.
+pub const HISTORY_BYTES: usize = 16 << 20;
 /// The most bytes typed in one `input`.
 pub const INPUT: usize = 64 * 1024;
 /// The capability opening a harness's own command needs: the `open` row's (`contracts::protocol`).
@@ -78,6 +87,8 @@ pub enum Waiting {
 pub enum Due {
     /// The viewers of the terminals whose screen changed are sent their frames.
     Frames,
+    /// The wait with this key ran out of time (`waits.rs`).
+    Wait(u64),
 }
 
 /// A terminal asked for while its folder is read.
@@ -89,11 +100,35 @@ pub struct Opening {
     run: Run,
 }
 
+/// How many terminals may be open at once and how much history each keeps (S6): the
+/// daemon's own, or what `daemon.toml`'s `[terminals]` says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TerminalLimits {
+    /// Open at once, those still opening counted.
+    pub open: usize,
+    /// Rows of history above each screen.
+    pub history_lines: usize,
+    /// Bytes that history takes, whichever limit comes first.
+    pub history_bytes: usize,
+}
+
+impl Default for TerminalLimits {
+    fn default() -> Self {
+        Self {
+            open: TERMINALS,
+            history_lines: HISTORY_LINES,
+            history_bytes: HISTORY_BYTES,
+        }
+    }
+}
+
 /// The terminals family's machine.
 #[derive(Debug, Default)]
 pub struct Terminals {
-    /// The open terminals, oldest first; at most [`TERMINALS`].
+    /// The open terminals, oldest first; at most `limits.open`.
     open: Vec<Terminal>,
+    /// How many may be open, and the history each keeps.
+    limits: TerminalLimits,
     /// Opens waiting for their folder's real path.
     opening: usize,
     /// The shell `shell` sources run, as the composition root found it; none, no shell.
@@ -102,6 +137,8 @@ pub struct Terminals {
     epoch: Option<u64>,
     /// Terminals opened so far.
     opened: u64,
+    /// Waits begun so far: the next one's key.
+    waited: u64,
     /// When [`Due::Frames`] is armed; none, not armed.
     due: Option<localixd_contracts::time::Now>,
 }
@@ -114,6 +151,16 @@ impl Terminals {
             shell,
             ..Self::default()
         }
+    }
+
+    /// Its limits become `limits`, for the terminals opened from now on.
+    pub fn limit(&mut self, limits: TerminalLimits) {
+        self.limits = limits;
+    }
+
+    /// Runs `shell` for a shell source from now on; none, such a terminal is refused.
+    pub fn run_shell(&mut self, shell: Option<Launch>) {
+        self.shell = shell;
     }
 
     /// How many terminals are open, those being closed counted.
@@ -143,6 +190,8 @@ impl Terminals {
                     let reply = TerminalCall::Input(id.clone(), Bytes::new(replies));
                     world.terminal(reply);
                 }
+                terminal.hear(world);
+                terminal.met_by_screen(world);
                 // The first output after a client typed is its echo: drawn at once.
                 if std::mem::take(&mut terminal.typed) {
                     return self.at_once(world, at);
@@ -162,6 +211,7 @@ impl Terminals {
                 self.end(world, at, ended);
             }
             TerminalEvent::Exited(ended) => self.end(world, at, ended),
+            TerminalEvent::Foreground(front) => terminal.fronted(world, front),
         }
     }
 
@@ -226,7 +276,7 @@ impl Machine for Terminals {
             // Leaving is always allowed, and leaving one already gone is done (D6).
             Call::Detach(p) => {
                 for terminal in self.open.iter_mut().filter(|t| t.id == p.terminal_id) {
-                    terminal.viewers.remove(&from.conn);
+                    terminal.unview(from.conn);
                 }
                 world.answer(from.conn, from.req, Ok(empty()));
             }
@@ -239,6 +289,9 @@ impl Machine for Terminals {
             | Call::Copy(_)
             | Call::Find(_)
             | Call::LinkAt(_)
+            | Call::Text(_)
+            | Call::Snapshot(_)
+            | Call::Wait(_)
             | Call::Close(_)) => {
                 let Some(id) = call.terminal().cloned() else {
                     return;
@@ -278,14 +331,16 @@ impl Machine for Terminals {
     fn due(&mut self, world: &mut World, due: Due) {
         match due {
             Due::Frames => self.frames_due(world),
+            Due::Wait(key) => self.wait_due(world, key),
         }
     }
 
     fn event(&mut self, _world: &mut World, _event: &machine::Event) {}
 
-    fn closed(&mut self, _world: &mut World, conn: ConnId) {
+    fn closed(&mut self, world: &mut World, conn: ConnId) {
         for terminal in &mut self.open {
-            terminal.viewers.remove(&conn);
+            terminal.unview(conn);
+            terminal.unwait(world, conn);
         }
     }
 }

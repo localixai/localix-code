@@ -1,7 +1,8 @@
-//! The login shell's `PATH`, read once when a detached `serve` boots. Harnesses are found on the
-//! daemon's `PATH` and start with it (S3's base set), and the `PATH` of an editor started from the
-//! Dock is the system's short one, without the version managers' folders a terminal has. So the
-//! person's login shell is asked for its own (`$SHELL -lc 'printf %s "$PATH"'`, literal arguments,
+//! The login shell's `PATH`, read once when a detached `serve`, or a daemon with a bare
+//! environment, boots. Harnesses are found on the daemon's `PATH` and start with it (S3's base
+//! set), and so does a `shell` terminal (`shell_marks.rs`); the `PATH` of a daemon started by the
+//! system or by an app opened from the Dock is the system's short one, without the version
+//! managers' folders a terminal has. So the person's login shell is asked for its own (`$SHELL -lc 'printf %s "$PATH"'`, literal arguments,
 //! one deadline, its output bounded) and its folders the daemon lacks are added after its own. A
 //! shell that fails, is late or prints no path changes nothing, said in the log.
 
@@ -18,6 +19,36 @@ const SHELL_WITHIN: Duration = Duration::from_secs(3);
 
 /// The most of the shell's output read: a `PATH` with a banner before it.
 const SHELL_OUTPUT_BYTES: usize = 64 * 1024;
+
+/// The shell a new account gets on this system, named for a daemon whose environment names none.
+const DEFAULT_SHELL: &str = if cfg!(target_os = "macos") {
+    "/bin/zsh"
+} else {
+    "/bin/sh"
+};
+
+/// The folders a `PATH` holds when the system gave it and nobody's shell added to it.
+const SYSTEM_PATH: [&str; 4] = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
+/// Readies the daemon's environment `env` before anything is started with it. One that names no
+/// absolute `SHELL` is given the shell a new account gets. A bare one (a `PATH` of the system's
+/// folders alone, or none: the daemon was started by the system, or by an app opened from the
+/// Dock) is given the login shell's `PATH` after its own, and so is one of a `serve` started
+/// `detached`. One started from a terminal is kept as it is.
+pub async fn prepare(env: &mut BTreeMap<String, String>, detached: bool, log: Logger) {
+    let named = env.get("SHELL").is_some_and(|shell| shell.starts_with('/'));
+    if !named {
+        env.insert("SHELL".to_owned(), DEFAULT_SHELL.to_owned());
+    }
+    if detached || system_path(env.get("PATH").map_or("", String::as_str)) {
+        widen(env, log).await;
+    }
+}
+
+/// Whether `path` holds only the system's folders, or none.
+fn system_path(path: &str) -> bool {
+    (path.split(':').filter(|dir| !dir.is_empty())).all(|dir| SYSTEM_PATH.contains(&dir))
+}
 
 /// Adds the login shell's `PATH` folders that `env`'s `PATH` lacks, after its own.
 pub async fn widen(env: &mut BTreeMap<String, String>, log: Logger) {
@@ -81,7 +112,14 @@ fn merge(own: &str, shell: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{merge, parse};
+    use super::{merge, parse, system_path};
+
+    #[test]
+    fn a_path_of_the_systems_folders_alone_is_bare() {
+        assert!(system_path("/usr/bin:/bin:/usr/sbin:/sbin"));
+        assert!(system_path(""));
+        assert!(!system_path("/opt/homebrew/bin:/usr/bin:/bin"));
+    }
 
     #[test]
     fn the_last_line_is_the_path_and_a_banner_before_it_is_left() {

@@ -170,8 +170,19 @@ pub struct DeviceGrant {
 }
 
 impl DeviceGrant {
-    /// The grant of the person at this machine when `access.toml` says nothing of them:
-    /// everything but a shell in a terminal, which a person grants themselves (S1).
+    /// The grant of the person at this machine (`local`) when `access.toml` says nothing of
+    /// them: everything, a shell in a terminal too. `local` is the daemon's 0600 socket, which
+    /// only the person's own programs reach (S4), and those already run as them.
+    #[must_use]
+    pub fn local() -> Self {
+        Self {
+            decisions: Decisions::all(Decision::Allow),
+            ..Self::owner()
+        }
+    }
+
+    /// The built-in `owner` profile as a grant of this machine: everything but a shell in a
+    /// terminal, which a grant names (S1) for any device but an unlisted `local`.
     #[must_use]
     pub fn owner() -> Self {
         Self {

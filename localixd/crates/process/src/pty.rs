@@ -6,7 +6,8 @@
 //! its literal argv with the environment it was given and nothing else (S3).
 //!
 //! The terminal's end is read and written as the runtime says it is ready (tokio's `AsyncFd`):
-//! no thread per terminal, no timer but one deadline a stop (E5). What a program prints is handed
+//! no thread per terminal, no timer but one deadline a stop and one look at the process in front
+//! once its output settles (E5, `run.rs`). What a program prints is handed
 //! on in chunks of at most [`CHUNK`] bytes, and handing it on is the backpressure: a reader that
 //! waits leaves the program blocked on its next write (S6). Nothing here logs what crosses (S7).
 
@@ -27,10 +28,12 @@ use crate::error::ProcessError;
 use crate::group::Group;
 use crate::spawn::{Spawned, spawn};
 
+mod front;
 mod master;
 mod run;
 
-pub use run::CHUNK;
+pub use front::{ARGS, Foreground};
+pub use run::{CHUNK, SETTLE};
 
 /// The hidden command of the daemon's binary that becomes the program in a terminal ([`exec`]).
 pub const EXEC_COMMAND: &str = "__pty-exec";
@@ -75,6 +78,13 @@ pub trait Sink {
     /// Hands on one chunk; waiting here holds the program's output back. `false`: nobody takes
     /// output any more, and the terminal is closed.
     fn output(&mut self, bytes: Vec<u8>) -> impl Future<Output = bool> + Send;
+
+    /// Another process came to the terminal's front; a sink that does not care takes it and
+    /// drops it. `false`, as for output: nobody takes it any more, and the terminal is closed.
+    fn foreground(&mut self, front: Foreground) -> impl Future<Output = bool> + Send {
+        drop(front);
+        std::future::ready(true)
+    }
 }
 
 /// A started terminal: its end, its program and the program's group, killed when dropped.

@@ -4,7 +4,7 @@
 
 use super::{Core, HISTORY_LINES};
 use crate::frame::CellPixels;
-use crate::frame::{Content, Step};
+use crate::frame::{Content, Said, Step};
 use localixd_contracts::time::Now;
 
 fn core(rows: u16, columns: u16) -> Core {
@@ -129,6 +129,28 @@ fn history_is_held_to_its_limit_however_much_is_written() {
 }
 
 #[test]
+fn history_is_held_to_the_limit_it_is_given() {
+    let line = format!("{:>118}\r\n", "x");
+    let kept = |lines: usize, bytes: usize| {
+        let mut core = core(40, 120);
+        assert!(core.keep_history(lines, bytes).is_ok());
+        for _ in 0..10 {
+            core.feed(line.repeat(1000).as_bytes(), Now::default());
+        }
+        core.history()
+    };
+    let rows = kept(2000, 64 << 20);
+    assert!(rows.abs_diff(2000) < 1000, "{rows} rows by the rows' limit");
+    let rows = kept(100_000, 1 << 20);
+    assert!(rows < 2000, "{rows} rows by the bytes' limit");
+    let mut small = core(4, 10);
+    assert!(
+        small.keep_history(0, 1 << 20).is_err(),
+        "no rows is no limit"
+    );
+}
+
+#[test]
 fn a_grid_of_no_rows_or_no_columns_is_refused() {
     assert!(Core::new(0, 80).is_err());
     assert!(Core::new(24, 0).is_err());
@@ -175,15 +197,17 @@ fn the_modes_a_program_set_are_read() {
 #[test]
 fn the_steps_a_shell_reports_are_heard_and_divide_the_cells() {
     let mut core = core(4, 20);
-    assert_eq!(core.step(), None);
+    assert_eq!(core.said(), Vec::new());
     core.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07", Now::default());
-    assert_eq!(core.step(), Some(Step::Input));
+    let steps = [Said::Step(Step::Prompt), Said::Step(Step::Input)];
+    assert_eq!(core.said(), steps, "each step, in order");
     assert!(core.at_prompt());
     core.feed(b"ls\r\n\x1b]133;C\x07out\r\n", Now::default());
-    assert_eq!(core.step(), Some(Step::Output));
+    assert_eq!(core.said(), [Said::Step(Step::Output)]);
     assert!(!core.at_prompt());
-    core.feed(b"\x1b]133;D;2\x07", Now::default());
-    assert_eq!(core.step(), Some(Step::Ended(Some(2))));
+    core.feed(b"\x1b]133;D;2\x07\x1b]133;D\x07", Now::default());
+    let ended = [Step::Ended(Some(2)), Step::Ended(None)].map(Said::Step);
+    assert_eq!(core.said(), ended);
     assert_eq!(core.content(0, 0), Some(Content::Prompt));
     assert_eq!(core.content(0, 2), Some(Content::Input));
     assert_eq!(core.content(1, 0), Some(Content::Output));

@@ -15,7 +15,7 @@ What to run is the terminal's `source`, one of three:
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `{"kind":"harness","harnessId":…}`             | the harness's own interactive command: its definition's `terminal` ([harnesses](harnesses.md)) | `sessions.start` for the folder and harness |
 | `{"kind":"signIn","harnessId":…,"methodId":…}` | the program of one of the harness's terminal sign-in methods (`authMethods`)                   | `agents.login` for the harness              |
-| `{"kind":"shell"}`                             | the person's login shell (`SHELL`, else `/bin/sh`)                                             | `terminals.shell` for the folder            |
+| `{"kind":"shell"}`                             | the person's login shell (`SHELL`, else the system's default, [running](running.md)), marked ([The shell's marks](#the-shells-marks)) | `terminals.shell` for the folder            |
 
 Every program runs from its literal argv, never through a shell but the shell source's own, with
 the base environment, the variables its harness's definition sets or passes, and
@@ -31,8 +31,10 @@ A `signIn` terminal is how a client runs a harness's `terminal` sign-in method: 
 the harness's own program with the method's arguments, and a zero exit status is a sign-in made,
 which `auth/status` then says. The client never learns the program's argv or environment.
 
-No built-in profile allows `terminals.shell`, the owner's neither: a shell does anything the person
-can, so `access.toml` allows it by name for the devices that should have it.
+A shell does anything the person can. The person at this machine, `local` (the daemon's socket,
+which only their own programs reach), may open one while `access.toml` does not list `local`. No
+built-in profile allows `terminals.shell`, the owner's neither, so `access.toml` allows it by name
+for every other device that should have it, and for `local` once the file lists it.
 
 ```toml access
 [devices.laptop]
@@ -94,7 +96,8 @@ where the rows shown are in the terminal's history: `total` rows in all, the fir
 `offset`, `len` rows shown. `colors` is the terminal's own `foreground`, `background` and `cursor`
 colour, with its whole `palette` of 256 colours as the program set them, sent with a full frame
 and when they change. `matches` are the stretches of text on screen that a search found, each a
-row `y` and its columns `from` to `to`, and `current` the one the search is on. `ended` says how
+row `y` and its columns `from` to `to`, `current` the one the search is on, and `found` where it
+is: the current match from 1 (`at`, 0 for none) and how many there are (`total`). `ended` says how
 the program ended (its `code` or `signal`), on a full frame once it has, so a client that attaches
 to an ended terminal knows it from the frame; one attached before hears `exited`.
 
@@ -163,9 +166,11 @@ A connection's selection and find are its own too, and so are the cells they nam
 and a row `y` of the rows it is shown. A cell outside them is refused with `-32602`, and so is
 any of these calls from a connection that does not view the terminal (attach first).
 
-`select` takes one `action`: `start` at a cell (a press), `extend` its end to a cell (a drag; its
-start kept), the `word` or the `line` at a cell (a double or triple click; a line that wrapped is
-one line), `all` of the history and screen, or `clear`. A selection is pinned to its cells as
+`select` takes one `action`: `start` at a cell (a press), `block` at a cell (a press with Option
+and Command held: the selection is the columns between its two corners, in every row between
+them), `extend` its end to a cell (a drag; its start and its kind kept), the `word` or the `line`
+at a cell (a double or triple click; a line that wrapped is one line), `all` of the history and
+screen, or `clear`. A selection is pinned to its cells as
 output scrolls them; the rows it covers carry `selected` in that connection's frames, and a frame
 follows at once. `copy` answers the selected `text` as it is copied: a wrapped line joined, the
 blanks a row ends with left out; `text` is absent when nothing is selected. The daemon never
@@ -184,8 +189,10 @@ newest match current; `next` goes up to the one before, toward older output, and
 each around the ends; `close` ends the find. It answers where the find is, the current match
 counted from the top from 1 (`at`, 0 for none) and how many there are (`total`); the view moves to
 show the current match when it is out of view, and that connection's frames carry the matches in
-view (`matches`) and the current one (`current`). Output that comes later is looked in again, and
-the current match stays the one it was.
+view (`matches`) and the current one (`current`), and every frame of it says where the find is
+(`found`, the same `at` and `total`). Output that comes later is looked in again, the current
+match stays the one it was, and the next frame carries the new count: a client shows it without
+asking.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":8,"method":"_ai.localix/terminals/find","params":{"terminalId":"5f1c2a9e0b7d4c31-1","find":{"type":"query","text":"src"}}}
@@ -193,17 +200,117 @@ the current match stays the one it was.
 ```
 
 `linkAt` answers what a cell links to, as `uri`: the address a program gave its text (OSC 8), or
-an address or a path written in the cell's line; `uri` is absent when it links to nothing. The
+an address or a path written in the cell's line; `uri` is absent when it links to nothing. With
+it, `stretches` are the columns `from` to `to` of each row `y` shown that the link covers, so a
+client underlines the whole link and not the one cell. The
 daemon opens nothing: the client decides what to do with it.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":9,"method":"_ai.localix/terminals/linkAt","params":{"terminalId":"5f1c2a9e0b7d4c31-1","x":4,"y":1}}
-{"jsonrpc":"2.0","id":9,"result":{"uri":"README.md"}}
+{"jsonrpc":"2.0","id":9,"result":{"uri":"README.md","stretches":[{"y":1,"from":0,"to":8}]}}
 ```
 
 These calls need what attaching needs: the terminal's own need for a device other than the one
 that opened it, read anew on each call. They show that device nothing it could not see by
 attaching and scrolling.
+
+## What a program says
+
+Besides its screen, a program tells its terminal things a client shows elsewhere: a title for its
+tab, the folder it is in, a bell, a note for the desktop, its status, and, in a shell, where each
+command starts and ends. Each is a notification of its own to every connection that views the
+terminal and may reach it now, as its frames are:
+
+| Notification                     | Carries                                     | From the program's                                  |
+| -------------------------------- | ------------------------------------------- | --------------------------------------------------- |
+| `_ai.localix/terminals/title`    | `title`, empty when it has none             | window title (OSC 0 and 2)                          |
+| `_ai.localix/terminals/folder`   | `folder`, an absolute path; absent when unknown | working folder (OSC 7, `file://host/path`)      |
+| `_ai.localix/terminals/bell`     | nothing more                                | bell (BEL)                                          |
+| `_ai.localix/terminals/notice`   | `body`, and its `title` when it gave one    | desktop note (OSC 9, OSC 777 `notify`)              |
+| `_ai.localix/terminals/status`   | `status`, every status it reports now       | status reports (OSC 7501)                           |
+| `_ai.localix/terminals/step`     | `step`: `prompt`, `commandStarted`, `commandEnded` with its `exit` | shell marks (OSC 133)    |
+| `_ai.localix/terminals/clipboard`| `text` to copy                              | clipboard write (OSC 52)                            |
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","method":"_ai.localix/terminals/title","params":{"terminalId":"5f1c2a9e0b7d4c31-1","title":"vim README.md"}}
+{"jsonrpc":"2.0","method":"_ai.localix/terminals/step","params":{"terminalId":"5f1c2a9e0b7d4c31-1","step":"commandEnded","exit":0}}
+```
+
+The words are the program's: control characters become spaces, each string is at most 1024
+characters, and at most 256 things are kept from one read of its output. A title or a folder is
+told when it changes; a reset of the terminal clears both and the status. A client shows them as
+text and acts on none.
+
+A status is one of a program's records, each by its `id` (absent for the program's one record; an
+`id` with `/` is part of the record before it): its `state` (`idle`, `working`, `done`, `blocked`,
+`error`), what a `blocked` one `needs` (`permission`, `question`, `auth`), its `progress` from 0 to
+100, the `app` that reports it, a `title` and a `message`. Every `status` notification holds them
+all, the program's first; at most 64 are kept. What was at work or waiting (`working`, `blocked`)
+is over at the shell's next prompt and when the program ends; what was `done` or failed (`error`)
+is read once a client types into the terminal or its view gains the keyboard.
+
+A copy for the clipboard goes to one connection alone: the one whose view has the keyboard, its
+last `focus` input `on`. With no view in focus it goes nowhere, so a program never writes the
+clipboard of a device the person is not at; the daemon never writes one itself.
+
+### The process in front
+
+The daemon also says which process is in front of a terminal: the leader of the group its
+terminal gives the keyboard to, the shell at its prompt, the command it runs, a full-screen
+program. `_ai.localix/terminals/foreground` carries it as `foreground`: its `pid`, its `argv` (at
+most 64 arguments of at most 1024 bytes each; empty when the system would not say them) and its
+`cwd` when the system says it. This is read from the system, never from what the program writes:
+a moment (100 ms) after the terminal's output, so a command that prints nothing is seen once
+the line that started it was echoed, and at most once in that moment for one that prints without
+end. It is told when the process, its arguments or its folder are other than last told; a
+terminal whose program has ended has none.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","method":"_ai.localix/terminals/foreground","params":{"terminalId":"5f1c2a9e0b7d4c31-1","foreground":{"pid":4120,"argv":["vim","README.md"],"cwd":"/home/ana/shop"}}}
+```
+
+`list` gives each terminal's `title`, `folder`, `status` and `foreground` as they are, so a client
+that attaches late knows them before the next change.
+
+### The shell's marks
+
+A `shell` terminal of zsh or bash says its steps without the person setting anything up: the
+daemon starts it with a small start file of its own, from its folder (`shell/zsh`, `shell/bash`,
+0700, its files 0600), which reads the person's own start files first and then marks the prompt,
+the command's start, its end with the exit status, and the folder (OSC 133, OSC 7). zsh is started
+as a login shell with `ZDOTDIR` pointing there (the person's own `ZDOTDIR` is kept and restored),
+bash with `--rcfile`. Nothing is written into the person's home. Any other shell starts as it is,
+as a login shell, and says only what it says itself.
+
+## Reading without viewing
+
+An agent's tool, or any client, reads a terminal without attaching to it. `text` answers its
+text: the rows on its screen (`from` absent or `screen`), or the last `lines` rows of its history
+and screen together (`from: "history"`, `lines` 1 to 10,000, absent 1000), a line per row, blanks
+at the ends of rows and blank rows at the end left out. At most 1 MiB comes back: past it, the
+newest whole lines that fit, and `cut` is `true`. `snapshot` answers the whole screen as one full
+`frame`, as `attach` sends it first: at the bottom of the history, nothing selected, no find's
+marks. Neither attaches the caller, and neither moves the place, selection or find of a
+connection that views the terminal.
+
+`wait` waits, at most `timeoutMs` (1 to 600,000), for something to happen in it, and answers
+`met`. `for` is a `text` on its screen (case counts, a row that wraps joined to the next; looked
+for after each read of the program's output, and met at once when it shows already), the shell's
+next `prompt`, the end of its next command (`commandEnded`, with the command's exit status as
+`exit`), both by [the shell's marks](#the-shells-marks), or the program's end (`exited`, with its
+exit code as `exit`, met at once when it has ended). `met` is `false` when the time runs out, or
+when the program ends, or the terminal is closed, before it comes. A terminal holds at most 64
+waits at once: one more is `-32602`. A connection that goes away is answered nothing, and its
+waits go. An agent types a command, waits for `commandEnded`, then reads the `text`:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":13,"method":"_ai.localix/terminals/wait","params":{"terminalId":"5f1c2a9e0b7d4c31-1","for":{"kind":"commandEnded"},"timeoutMs":60000}}
+{"jsonrpc":"2.0","id":13,"result":{"met":true,"exit":0}}
+{"jsonrpc":"2.0","id":14,"method":"_ai.localix/terminals/text","params":{"terminalId":"5f1c2a9e0b7d4c31-1","from":"history","lines":50}}
+{"jsonrpc":"2.0","id":14,"result":{"text":"$ make test\nok: 42 passed\n$"}}
+```
+
+These need what attaching needs, as the view's calls do.
 
 ## Attaching from another device
 
@@ -237,5 +344,6 @@ process it started (SIGHUP, then SIGKILL after 3 s); the terminal goes once the 
 {"jsonrpc":"2.0","id":12,"result":{}}
 ```
 
-At most 16 terminals are open at once. Terminals live with the daemon: when it stops or restarts,
+At most 16 terminals are open at once, and each keeps 10,000 rows of history (at most 16 MiB of
+it); `daemon.toml`'s `[terminals]` changes both ([running](running.md)). Terminals live with the daemon: when it stops or restarts,
 their programs are stopped with it.

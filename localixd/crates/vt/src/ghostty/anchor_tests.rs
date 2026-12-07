@@ -5,7 +5,7 @@
 
 use localixd_contracts::time::Now;
 
-use crate::frame::{CellPixels, Place};
+use crate::frame::{CellPixels, Place, Selecting};
 use crate::ghostty::Core;
 
 fn at(row: u64, column: u16) -> Place {
@@ -65,10 +65,22 @@ fn a_word_a_line_and_everything_are_known_by_their_ends() {
 #[test]
 fn what_is_selected_between_two_places_is_what_is_copied() {
     let mut core = core(3, 20, "one two three");
-    core.select_between(Some((at(0, 4), at(0, 6))));
+    core.select_between(Some((at(0, 4), at(0, 6))), Selecting::Text);
     assert_eq!(core.selection_text().as_deref(), Some("two"));
-    core.select_between(None);
+    core.select_between(None, Selecting::Text);
     assert_eq!(core.selection_text(), None);
+}
+
+#[test]
+fn a_block_between_two_places_is_their_columns_in_each_row() {
+    let mut core = core(3, 20, "abcdef\r\nghijkl\r\nmnopqr");
+    core.select_between(Some((at(0, 1), at(2, 3))), Selecting::Block);
+    assert_eq!(core.selection_text().as_deref(), Some("bcd\nhij\nnop"));
+    core.select_between(Some((at(0, 1), at(2, 3))), Selecting::Text);
+    assert_eq!(
+        core.selection_text().as_deref(),
+        Some("bcdef\nghijkl\nmnop")
+    );
 }
 
 #[test]

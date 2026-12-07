@@ -62,9 +62,12 @@ the lock of `daemon.pid`, the `serve` that loses says the other is running and e
 replaced.
 
 A `serve` started by `acp` reads the login shell's `PATH` once as it starts (`$SHELL -lc`, at most
-3 seconds) and adds its folders after its own: the harnesses it starts find their commands on that
-`PATH`, and an editor started from the Dock has a short one. A `serve` started by hand uses the
-`PATH` of the shell it was started from. It keeps running once started; to keep one under your own
+3 seconds) and adds its folders after its own: the harnesses it starts, and the shell of a
+terminal, find their commands on that `PATH`, and an editor started from the Dock has a short one.
+So does any daemon whose `PATH` holds only the system's folders (`/usr/bin`, `/bin`, `/usr/sbin`,
+`/sbin`), as one started by the system or by an app opened from the Dock has; one with no `SHELL`
+names the shell a new account gets (`/bin/zsh` on macOS, `/bin/sh` elsewhere). A `serve` started
+by hand uses the `PATH` of the shell it was started from. It keeps running once started; to keep one under your own
 supervisor, run `localixd serve` in tmux (`tmux attach -t localixd` shows its log), screen or a
 service manager before any `acp` starts one.
 
@@ -81,6 +84,17 @@ these ended or from the last such `session/options`. `daemon.toml` sets that tim
 idle_minutes = 30   # 1 to 10080 (a week); absent, 10
 adapters = false    # absent, the adapter of an agent on PATH is installed (harnesses.md)
 learn = false       # absent, each agent is asked what it offers before any session (harnesses.md)
+```
+
+At most 16 terminals are open at once, and each keeps 10,000 rows of history above its screen,
+or 16 MiB of it when that comes first ([terminals](terminals.md)). `daemon.toml` sets them, for
+the terminals opened after the daemon's next start:
+
+```toml daemon
+[terminals]
+open = 32           # 1 to 256; absent, 16
+history_lines = 50000  # 100 to 1000000; absent, 10000
+history_mib = 64    # 1 to 1024; absent, 16
 ```
 
 `serve` refuses a `daemon.toml` it cannot read. `acp --embedded`, and `acp` serving on its own,

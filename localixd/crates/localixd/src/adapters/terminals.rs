@@ -1,6 +1,6 @@
 //! The terminals' PTYs as the shell drives them (`localixd_process::pty`): one task per terminal,
 //! no thread and no poll (E5). The core's calls reach a terminal's task through its bounded
-//! control channel; its output comes back as mail, and a full mailbox holds the program's output
+//! control channel; its output, and the process in front of it, come back as mail, and a full mailbox holds the program's output
 //! back (S6). Closing drops the channel, which stops the program's group (SIGHUP, then SIGKILL);
 //! the daemon ending aborts the tasks, and each terminal's group goes with it (S3).
 
@@ -9,7 +9,8 @@ use std::path::PathBuf;
 
 use localixd_contracts::ids::TerminalId;
 use localixd_core::{
-    Bytes, Ended, Input, Level, Log, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize,
+    Bytes, Ended, Foreground, Input, Level, Log, TerminalCall, TerminalEvent, TerminalOpen,
+    TerminalSize,
 };
 use localixd_process::Exit;
 use localixd_process::pty::{self, Control, Opening, Sink, Size};
@@ -39,6 +40,16 @@ struct ToCore {
 impl Sink for ToCore {
     async fn output(&mut self, bytes: Vec<u8>) -> bool {
         let heard = Input::Terminal(self.id.clone(), TerminalEvent::Output(Bytes::new(bytes)));
+        self.mailbox.send(Mail::Input(heard)).await.is_ok()
+    }
+
+    async fn foreground(&mut self, front: pty::Foreground) -> bool {
+        let front = Foreground {
+            pid: front.pid,
+            argv: front.argv,
+            cwd: front.cwd,
+        };
+        let heard = Input::Terminal(self.id.clone(), TerminalEvent::Foreground(front));
         self.mailbox.send(Mail::Input(heard)).await.is_ok()
     }
 }

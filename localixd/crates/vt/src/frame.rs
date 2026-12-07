@@ -6,12 +6,14 @@
 mod code;
 mod input;
 mod place;
+mod said;
 
 pub use input::{
     Button, Count, Edge, FindStep, Geometry, Key, KeyAction, KeyCode, Mods, Mouse, MouseAction,
     OptionMeta, Routed, ScrollTo,
 };
-pub use place::Place;
+pub use place::{Place, Selecting};
+pub use said::{Needs, Notice, SAID_MOST, Said, Status, StatusState, Step, WORDS_MOST, words};
 
 /// A colour, 8 bits a channel.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -297,6 +299,9 @@ pub struct Frame {
     pub matches: Vec<Span>,
     /// The match the find is at.
     pub current: Option<Span>,
+    /// Where the find is: the current match counted from the top from 1 (0 for none), and how
+    /// many there are; none without a find. The view's own, which the terminal never fills.
+    pub found: Option<(u64, u64)>,
     /// The link the pointer is on with Command held, underlined: the view's own, which the
     /// terminal never fills.
     pub link: Vec<Span>,
@@ -317,19 +322,6 @@ pub struct CellPixels {
     pub width: u32,
     /// Its height.
     pub height: u32,
-}
-
-/// A step of a command, as the shell reports it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    /// A prompt is drawn (`A`).
-    Prompt,
-    /// What follows is typed at it (`B`).
-    Input,
-    /// The command runs, and what follows is its output (`C`).
-    Output,
-    /// The command ended (`D`), with its exit code when the shell gave one.
-    Ended(Option<i32>),
 }
 
 /// What a cell holds, as the shell's marks divide the screen.

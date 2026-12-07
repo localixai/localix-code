@@ -1,0 +1,63 @@
+# localixd: a bash started in one of the daemon's terminals reads this file (the daemon starts it
+# with --rcfile; nothing of the person's is written). It reads the files a login bash reads
+# (/etc/profile, then the person's first of .bash_profile, .bash_login, .profile), and has the
+# shell say that its prompt is ready, when a command starts and how it ended (OSC 133), and the
+# folder it is in (OSC 7), so the daemon can tell its clients. The shell itself is not a login
+# one: it ends with `exit`, not `logout`, and reads no .bash_logout.
+if [ -r /etc/profile ]; then
+  . /etc/profile
+fi
+for _localixd_file in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+  if [ -r "$_localixd_file" ]; then
+    . "$_localixd_file"
+    break
+  fi
+done
+unset _localixd_file
+# A shell with a DEBUG trap of its own is left as it is: there is one such trap.
+if [[ $- == *i* && -z $(trap -p DEBUG) ]]; then
+  # Set from the start, and read as `${name-}`: a profile may make an unset name an error.
+  _localixd_ran=
+  _localixd_armed=
+  # First at each prompt: the command the person ran, if one, ended with this code.
+  _localixd_prompt() {
+    local code=$?
+    [[ -n ${_localixd_ran-} ]] && builtin printf '\e]133;D;%s\a' "$code"
+    _localixd_ran=
+    return "$code"
+  }
+  # Last at each prompt: the folder as an address (every byte but the plain ones escaped), then
+  # the prompt is ready and the next command to run is the person's.
+  _localixd_arm() {
+    local LC_ALL=C folder=$PWD out= ch byte i
+    for ((i = 0; i < ${#folder}; i++)); do
+      ch=${folder:i:1}
+      case $ch in
+        [A-Za-z0-9/._~-]) out+=$ch ;;
+        # A byte's value, held to 0-255: an older bash reads one above 127 as negative.
+        *) builtin printf -v byte '%d' "'$ch" && builtin printf -v ch '%%%02X' $((byte & 255)) && out+=$ch ;;
+      esac
+    done
+    builtin printf '\e]7;file://%s%s\a\e]133;A\a' "${HOSTNAME-}" "$out"
+    _localixd_armed=1
+  }
+  # Before each command. The first after a prompt is the person's, unless it is the next
+  # prompt's own: Enter alone ran nothing. A line that is one subshell alone, `( … )`, runs no
+  # command here, and is not said to start or end.
+  _localixd_debug() {
+    [[ -z ${_localixd_armed-} || -n ${COMP_LINE-} ]] && return
+    _localixd_armed=
+    [[ $BASH_COMMAND == _localixd_prompt ]] && return
+    _localixd_ran=1
+    builtin printf '\e]133;C\a'
+  }
+  if [[ $(declare -p PROMPT_COMMAND 2>/dev/null) == "declare -a"* ]]; then
+    PROMPT_COMMAND=(_localixd_prompt "${PROMPT_COMMAND[@]}" _localixd_arm)
+  else
+    # Each on a line of its own: the person's may end in `;` or a newline.
+    PROMPT_COMMAND="_localixd_prompt${PROMPT_COMMAND:+
+$PROMPT_COMMAND}
+_localixd_arm"
+  fi
+  trap '_localixd_debug "$_"' DEBUG
+fi

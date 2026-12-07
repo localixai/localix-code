@@ -5,7 +5,7 @@
 //! drawn, copied or asked a link for (`frames.rs`), so viewers never move each other's view.
 
 use localixd_contracts::ext::terminal_view::{TerminalFind, TerminalSelect};
-use localixd_vt::{Engine, Ghostty, Place, ScrollTo, Span};
+use localixd_vt::{Engine, Ghostty, Place, ScrollTo, Selecting, Span};
 
 use super::screen::{Screen, Told};
 
@@ -13,27 +13,30 @@ use super::screen::{Screen, Told};
 type Anchor = <Ghostty as Engine>::Anchor;
 
 /// What the engine is set to for a viewer's drawing: the first row shown (none: the screen,
-/// following the output) and the cells selected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+/// following the output), the cells selected and how the selection runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Look {
     pub(super) top: Option<u64>,
     pub(super) selected: Option<(Place, Place)>,
+    pub(super) selecting: Selecting,
 }
 
 impl Look {
     /// Sets the engine to this look.
     pub(super) fn show(&self, engine: &mut Ghostty) {
         engine.scroll_to(self.top.map_or(ScrollTo::Bottom, ScrollTo::Row));
-        engine.select_between(self.selected);
+        engine.select_between(self.selected, self.selecting);
     }
 }
 
-/// A selection: its two ends, and the screen it was made on (the other screen has its own
-/// cells; a selection made on one is not shown on the other).
+/// A selection: its two ends, how it runs between them (as text, or a block), and the screen
+/// it was made on (the other screen has its own cells; a selection made on one is not shown on
+/// the other).
 #[derive(Debug)]
 struct Selection {
     start: Anchor,
     end: Anchor,
+    selecting: Selecting,
     alternate: bool,
 }
 
@@ -77,8 +80,10 @@ impl Viewer {
         if top.is_none() {
             self.top = None;
         }
-        let selected = (self.selection.as_ref())
-            .filter(|selection| selection.alternate == engine.alternate())
+        let shown =
+            (self.selection.as_ref()).filter(|selection| selection.alternate == engine.alternate());
+        let selecting = shown.map_or(Selecting::Text, |selection| selection.selecting);
+        let selected = shown
             .and_then(|selection| {
                 Some((
                     engine.place(&selection.start)?,
@@ -92,7 +97,11 @@ impl Viewer {
                     (start, end)
                 }
             });
-        Look { top, selected }
+        Look {
+            top,
+            selected,
+            selecting,
+        }
     }
 
     /// The first row it is shown now: its pinned one, else the screen's first.
@@ -132,18 +141,24 @@ impl Viewer {
     /// is shown.
     pub(super) fn select(&mut self, engine: &Ghostty, select: &TerminalSelect) -> bool {
         let at = |viewer: &mut Self, x: &_, y: &_| viewer.cell(engine, cell_of(*x), cell_of(*y));
+        let mut selecting = Selecting::Text;
         let between = match select {
-            TerminalSelect::Start { x, y } => {
+            TerminalSelect::Start { x, y } | TerminalSelect::Block { x, y } => {
                 let Some(at) = at(self, x, y) else {
                     return false;
                 };
+                if matches!(select, TerminalSelect::Block { .. }) {
+                    selecting = Selecting::Block;
+                }
                 Some((at, at))
             }
             TerminalSelect::Extend { x, y } => {
                 let Some(to) = at(self, x, y) else {
                     return false;
                 };
-                let from = (self.selection.as_ref()).and_then(|s| engine.place(&s.start));
+                let kept = self.selection.as_ref();
+                selecting = kept.map_or(Selecting::Text, |kept| kept.selecting);
+                let from = kept.and_then(|s| engine.place(&s.start));
                 Some((from.unwrap_or(to), to))
             }
             TerminalSelect::Word { x, y } => {
@@ -165,6 +180,7 @@ impl Viewer {
             Some(Selection {
                 start: engine.anchor(from)?,
                 end: engine.anchor(to)?,
+                selecting,
                 alternate: engine.alternate(),
             })
         });
@@ -231,6 +247,16 @@ impl Viewer {
         if let Some(find) = self.find.as_mut() {
             find.stale = true;
         }
+    }
+
+    /// Where its find is: the current match from 1 (0 for none), and how many; none without
+    /// one. Its matches as they were last looked for (`marks` looks again first).
+    pub(super) fn found(&self) -> Option<(u64, u64)> {
+        let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+        (self.find.as_ref()).map(|find| {
+            let at = find.at.map_or(0, |at| at.saturating_add(1));
+            (count(at), count(find.hits.len()))
+        })
     }
 
     /// Its find's matches among the `lines` rows from `top`, `columns` wide, and the current one.

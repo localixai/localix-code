@@ -48,6 +48,8 @@ pub(super) struct Seen {
     pub(super) selected: BTreeMap<u64, (u64, u64)>,
     /// Its find's matches in view: row, first column, last.
     pub(super) matches: Vec<(u64, u64, u64)>,
+    /// Where its find is, as its last frame said: the current match from 1, and how many.
+    pub(super) found: Option<(u64, u64)>,
 }
 
 impl Seen {
@@ -85,6 +87,7 @@ impl Seen {
         self.matches = (frame.matches.iter().flatten())
             .map(|mark| (mark.y.get(), mark.from.get(), mark.to.get()))
             .collect();
+        self.found = (frame.found.as_ref()).map(|found| (found.at.get(), found.total.get()));
         self.cursor = frame.cursor.clone();
         self.size = (frame.cols.get(), frame.rows.get());
         // A screen made smaller has no rows past its height.
@@ -103,6 +106,8 @@ pub(super) struct Rig {
     pub(super) sent: Vec<u8>,
     /// The frames heard, in order.
     pub(super) frames: Vec<TerminalFrame>,
+    /// What else each connection heard of a terminal's program, in order: its method and params.
+    pub(super) events: Vec<(u64, String, Value)>,
 }
 
 impl Rig {
@@ -137,11 +142,25 @@ impl Rig {
             req: 0,
             sent: Vec::new(),
             frames: Vec::new(),
+            events: Vec::new(),
         }
     }
 
     /// Makes `method` from `conn`; answers its folder read; checks what was sent; gives its answer.
     pub(super) fn call(&mut self, conn: u64, method: &str, params: Value) -> Result<Value, i32> {
+        let answers = self.send(conn, method, params);
+        assert_eq!(answers.len(), 1, "{method} answered once");
+        answers.into_iter().next().unwrap()
+    }
+
+    /// Makes `method` from `conn` and gives what was answered by now: none for a call that
+    /// answers later (a wait).
+    pub(super) fn send(
+        &mut self,
+        conn: u64,
+        method: &str,
+        params: Value,
+    ) -> Vec<Result<Value, i32>> {
         self.req += 1;
         let Parsed::Mine(Ok(call)) = Call::parse(method, params) else {
             panic!("{method} does not parse");
@@ -151,13 +170,17 @@ impl Rig {
             req: ReqId::new(self.req),
         };
         self.terminals.call(&mut self.world, from, call);
-        let answers = self.settle();
-        assert_eq!(answers.len(), 1, "{method} answered once");
-        answers.into_iter().next().unwrap()
+        self.settle()
     }
 
     /// Fires every due moment, in order, at its moment, until none is armed.
     pub(super) fn flush(&mut self) {
+        assert_eq!(self.flush_answers(), Vec::new());
+    }
+
+    /// Fires every due moment as `flush` does, and gives what was answered by them.
+    pub(super) fn flush_answers(&mut self) -> Vec<Result<Value, i32>> {
+        let mut answers = Vec::new();
         while let Some(at) = self.world.deadlines.next() {
             self.world.now = self.world.now.max(at);
             let Some(due) = self.world.deadlines.take_due(self.world.now) else {
@@ -167,8 +190,9 @@ impl Rig {
                 panic!("only the terminals arm here")
             };
             self.terminals.due(&mut self.world, due);
-            assert_eq!(self.settle(), Vec::new());
+            answers.extend(self.settle());
         }
+        answers
     }
 
     /// Takes every effect: a folder read is answered with its real path, each notification is
@@ -229,6 +253,17 @@ impl Rig {
                 self.frames.push(frame);
             }
             "_ai.localix/terminals/exited" => {}
+            "_ai.localix/terminals/title"
+            | "_ai.localix/terminals/folder"
+            | "_ai.localix/terminals/bell"
+            | "_ai.localix/terminals/clipboard"
+            | "_ai.localix/terminals/notice"
+            | "_ai.localix/terminals/status"
+            | "_ai.localix/terminals/step"
+            | "_ai.localix/terminals/foreground" => {
+                self.events.push((conn, method.to_owned(), params.clone()));
+                return;
+            }
             other => panic!("{other} is not the terminals'"),
         }
         seen.last = Some(method.to_owned());

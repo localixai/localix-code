@@ -88,4 +88,18 @@ pub enum TerminalEvent {
     Exited(Ended),
     /// It could not be opened; what the system said, for the log and the person.
     Failed(String),
+    /// Another process came to its front (the group its terminal gives the keyboard to), as the
+    /// system says it.
+    Foreground(Foreground),
+}
+
+/// The process in front of a terminal, as the system says it: the leader of its foreground group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Foreground {
+    /// Its process id, its group's.
+    pub pid: u32,
+    /// Its arguments, the program first; empty when the system would not say them.
+    pub argv: Vec<String>,
+    /// The folder it works in, when the system says it.
+    pub cwd: Option<String>,
 }

@@ -10,8 +10,8 @@
 use std::collections::{BTreeSet, HashMap};
 
 use localixd_contracts::ext::terminal_frame::{
-    CellAt, TerminalColors, TerminalColumns, TerminalFrame, TerminalLine, TerminalMark,
-    TerminalScroll, TerminalSpan,
+    CellAt, TerminalColors, TerminalColumns, TerminalFound, TerminalFrame, TerminalLine,
+    TerminalMark, TerminalScroll, TerminalSpan,
 };
 use localixd_contracts::ext::terminals::{Cells, TerminalEnd};
 use localixd_contracts::ids::TerminalId;
@@ -83,6 +83,7 @@ struct Rest {
     mouse: bool,
     matches: Vec<Span>,
     current: Option<Span>,
+    found: Option<(u64, u64)>,
 }
 
 /// The screen as last drawn, kept for the viewers it is sent to.
@@ -155,6 +156,7 @@ impl Screen {
             mouse: frame.mouse_taken,
             matches: frame.matches.clone(),
             current: frame.current,
+            found: frame.found,
         };
         if rest != self.rest || self.colors != frame.colors || self.wire_colors.is_none() {
             if self.colors != frame.colors || self.wire_colors.is_none() {
@@ -210,6 +212,12 @@ impl Screen {
             colors,
             mouse_taken: rest.mouse.then_some(True),
             matches: (!matches.is_empty()).then_some(matches),
+            found: rest.found.and_then(|(at, total)| {
+                Some(TerminalFound {
+                    at: Count::new(at).ok()?,
+                    total: Count::new(total).ok()?,
+                })
+            }),
             current: rest.current.and_then(mark),
             ended: ended.filter(|_| full),
         })
