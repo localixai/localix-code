@@ -1,7 +1,8 @@
 /**
  * The model picker's list: the tab's models under their providers' names, each header staying at
  * the top while its models scroll under it; each row its name, a dim description, the check on
- * the current one and a star that shows on hover (always, once starred). The focus stays in the
+ * the current one and a star that shows on hover (always, once starred), the star beside the
+ * row's option so assistive tools can press it. The focus stays in the
  * search field; the active row follows the keys and the pointer, and `aria-activedescendant`
  * names it. The side beside it is `model-sidebar.tsx`.
  */
@@ -46,25 +47,33 @@ function ModelRowView({ entry, suffix, index, list }: RowProps) {
   const starred = list.favourites.includes(entry.value)
   const off = !entry.tab.available
   const starts = list.starts?.(entry) === true
+  // The row is no item of its own to assistive tools: it holds the option and, beside it, the
+  // star, since what an option holds is read as its words and never offered as a control.
   return (
     <div
-      id={rowId(list.idPrefix, index)}
-      role="option"
-      aria-selected={entry.value === list.current}
-      aria-disabled={off || undefined}
+      role="none"
       className="lx-model-row"
       data-active={index === list.active ? '' : undefined}
-      title={rowTitle(entry, off, starts)}
+      data-off={off ? '' : undefined}
       onMouseMove={() => (index === list.active ? undefined : list.setActive(index))}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => list.pick(entry)}
     >
-      <span className="lx-model-name">{entry.name}</span>
-      {entry.description && !suffix ? (
-        <span className="lx-model-desc">{entry.description}</span>
-      ) : null}
-      {suffix ? <span className="lx-model-suffix">{suffix}</span> : null}
-      {starts ? <span className="lx-model-suffix">New chat</span> : null}
+      <div
+        id={rowId(list.idPrefix, index)}
+        role="option"
+        aria-selected={entry.value === list.current}
+        aria-disabled={off || undefined}
+        className="lx-model-option"
+        title={rowTitle(entry, off, starts)}
+      >
+        <span className="lx-model-name">{entry.name}</span>
+        {entry.description && !suffix ? (
+          <span className="lx-model-desc">{entry.description}</span>
+        ) : null}
+        {suffix ? <span className="lx-model-suffix">{suffix}</span> : null}
+        {starts ? <span className="lx-model-suffix">New chat</span> : null}
+      </div>
       {list.star ? (
         <button
           type="button"

@@ -36,12 +36,12 @@ export const searchStyle = `
 .sx-drop{position:fixed;z-index:9;box-sizing:border-box;padding:4px;border:1px solid var(--surface-focus);border-top:.5px solid var(--line);
   border-radius:0 0 var(--r-4) var(--r-4);box-shadow:0 12px 28px rgba(0,0,0,.16);
   background:var(--surface-base);color:var(--ink);font:13px/16px var(--ui-font,var(--ui-sys));overflow:hidden}
-.sx-scopes{position:relative;display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:.5px solid var(--ov-3);overflow-x:auto;scrollbar-width:none}
-.sx-scope{position:relative;display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:0;border-radius:var(--r-2);background:transparent;
+.sx-scopes{position:relative;display:flex;gap:2px;padding:2px 2px 4px;margin-bottom:2px;border-bottom:.5px solid var(--ov-3)}
+.sx-scope{position:relative;flex:none;display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:0;border-radius:var(--r-2);background:transparent;
   color:var(--ink-3);font:12px/16px var(--ui-font,var(--ui-sys));white-space:nowrap;outline:none}
 .sx-scope:hover{color:var(--ink)}
 .sx-scope[aria-selected=true]{color:var(--ink)}
-.sx-scope:focus-visible{box-shadow:0 0 0 2px var(--focus)}
+.sx-scope:focus-visible{box-shadow:inset 0 0 0 2px var(--focus)}
 .sx-scope-on{position:absolute;top:2px;left:0;height:22px;border-radius:var(--r-2);background:var(--ov-2)}
 .sx-scope>span{position:relative}
 .sx-count{color:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}

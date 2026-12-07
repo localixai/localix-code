@@ -29,9 +29,13 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 async function page() {
   const { window, close } = open<StripPage>()
   const asset = (name: string) => source(`browser/${name}`)
-  const [bundle, html, sheet] = await Promise.all([asset('strip.bundle.js'), asset('strip.html'), asset('tree.css')])
+  const [bundle, html, sheet, across] = await Promise.all([
+    asset('strip.bundle.js'), asset('strip.html'), asset('tree.css'), source('page/across.js'),
+  ])
   const posted: string[] = []
   window.ipc = { postMessage: (text) => posted.push(text) }
+  // The pages' sideways row, which the strip's script holds beside the bundle.
+  window.eval(across)
   window.eval(bundle)
   const { document } = window
   const style = document.createElement('style')
@@ -236,6 +240,41 @@ test('a project of several repositories shows one, picked from the system menu a
     // One repository: no picker.
     git.tell('p', state(2, { repos: repos.slice(0, 1), at: '' }))
     expect(body.querySelector('.git-repo')).toBe(null)
+  } finally {
+    await close()
+  }
+})
+
+test('a narrow side scrolls the branch row sideways: the names whole, the sync and More in place', async () => {
+  const { window, document, close } = await page()
+  try {
+    const body = document.createElement('div')
+    document.body.append(body)
+    const git = window.mountGit(body, (name) => `#fi-${name}`)
+    const repos = [
+      { folder: '', name: 'localix-workspace', branch: 'main', changes: 0 },
+      { folder: 'code', name: 'localix-code', branch: 'feature/narrow-sidebar', changes: 2 },
+    ]
+    git.project('p')
+    git.visible(true)
+    git.tell('p', state(1, { repos, at: 'code', branch: 'feature/narrow-sidebar' }))
+    const row = one(body, '.git-branch-row')
+    // The repository and the branch are the pages' one sideways row (`across`): no bar of its
+    // own, an edge with more past it fades, a wheel turned up and down moves it.
+    const names = one(row, '.git-names')
+    expect(names.classList.contains('across')).toBe(true)
+    expect(all(names, ':scope > button').map((item) => item.className))
+      .toEqual(['btn plain git-repo', 'btn plain git-branch'])
+    expect(one(names, '.git-repo-name').textContent).toBe('localix-code')
+    expect(one(names, '.git-branch-name').textContent).toBe('feature/narrow-sidebar')
+    // Neither name is cut, and neither gives up its width: the row scrolls instead.
+    for (const name of all(names, '.git-repo-name, .git-branch-name'))
+      expect(window.getComputedStyle(name).textOverflow).not.toBe('ellipsis')
+    for (const item of all(names, ':scope > button'))
+      expect(window.getComputedStyle(item).flexShrink).toBe('0')
+    // The sync and More stay at the row's end, out of what scrolls.
+    expect(all(row, ':scope > button').map((item) => item.className))
+      .toEqual(['btn plain git-sync', 'btn plain ico git-more'])
   } finally {
     await close()
   }

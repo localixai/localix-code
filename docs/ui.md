@@ -152,9 +152,10 @@ person's accent and the system's selection and focus colours, never a site's fix
 - **The status bar** is the window's foot, 24 pt (`strip::STATUS`), under the side and the
   panes, a hairline over it; a window with no side (GTK's column) has none. It is a page of the
   strip's (`data-part="status"`), told its project's own Git from the first, whether or not
-  the side shows its Git view. Every part is a quiet button of
-  20 pt, a 14 pt glyph and 11 pt words in `--ink-2`, `--ov-2` pointed at, its tooltip saying
-  where it goes, with its key where it has one:
+  the side shows its Git view. Its parts are one sideways row (`.across`): in a narrow window
+  it scrolls, and no part narrows or loses its words. Every part is a quiet button of
+  20 pt, a 14 pt glyph and 11 pt words in `--ink-2`, `--ov-2` pointed at, the keyboard's ring
+  inside it, its tooltip saying where it goes, with its key where it has one:
   - on the left, the cup (Buy Us a Coffee: the lab's tip page in the person's browser, as the
     app menu's item; the one place in the window that asks for support) and Settings, both
     `.btn.plain.ico`; then the shown project's branch (its name, else HEAD's commit; ↑ to push,
@@ -452,7 +453,13 @@ define colours of its own beyond its `--ground`.
 - **A row that holds more than fits scrolls sideways** (`.across`): it has no bar of its own,
   an edge with more past it fades over 24 pt, a wheel turned up and down moves it, and the
   chosen item is kept in view. A row never wraps, narrows its items or puts the rest under a
-  menu. The window's row of documents and the Store's tabs, categories and facts are this row.
+  menu, and a name in it is never cut. The window's row of documents, the status bar's items,
+  the side's bands (the Git view's repository and branch, the Files view's folder), the offer
+  bar's sentence, the search's scopes, the chat's Git chips and the Store's tabs, categories
+  and facts are this row. What a row's place acts on stays put at its end, out of what
+  scrolls (the Git view's sync and More, an offer's buttons, a status line's). A button in
+  the row draws the keyboard's ring inside itself, since the row clips what is outside it,
+  and a hairline over or under the row is its holder's, so it never fades with the items.
 - **Elevation** has three steps, each with the hairline:
   - `--sh-hair` for every floating surface;
   - `--sh-pop` for popovers;

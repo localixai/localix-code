@@ -25,6 +25,8 @@ beforeAll(() => {
     HTMLElement: page.HTMLElement,
     Element: page.Element,
     Node: page.Node,
+    ResizeObserver: page.ResizeObserver,
+    MutationObserver: page.MutationObserver,
     IS_REACT_ACT_ENVIRONMENT: true,
   })
 })
@@ -116,4 +118,15 @@ test('a host that does neither gets no chips; no repository, no row', async () =
 test('nothing changed: the branch alone', async () => {
   const root = await draw(space(GIT, 0), ['branch.pick', 'changes.show'])
   expect(root.querySelectorAll('button').length).toBe(1)
+})
+
+test('a narrow chat scrolls the chips sideways, the branch named whole', async () => {
+  const long = { ...GIT, branch: 'feature/a-branch-named-at-length' }
+  const root = await draw(space(long, 5), ['branch.pick', 'changes.show'])
+  const row = root.querySelector('.lx-git-chips')
+  // The ui's one sideways row: no chip gives up its width, an edge with more past it fades.
+  expect(row?.classList.contains('lx-across')).toBe(true)
+  expect(row?.querySelector('.lx-git-chip-name')?.textContent).toBe(
+    'feature/a-branch-named-at-length',
+  )
 })

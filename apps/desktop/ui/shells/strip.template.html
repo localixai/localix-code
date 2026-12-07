@@ -18,7 +18,9 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 #offer{display:none;height:36px;padding:0 8px 8px;box-sizing:border-box}
 #offer.on{display:block}
 #offer .card{height:100%;display:flex;align-items:center;gap:12px;padding:0 2px 0 10px;border-radius:var(--r-3);font-size:12px;line-height:15px;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
-#offer .says{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+/* The sentence is the sideways row (`.across`): in a narrow window it scrolls between the card's
+   edge and its buttons, as the composer's status line does, never cut. */
+#offer .says{flex:1;min-width:0;white-space:nowrap;color:var(--ink)}
 @keyframes offer-in{from{opacity:0}to{opacity:1}}
 #offer.on .card{animation:offer-in var(--t-out) var(--ease)}
 #offer button{flex:none;border:0;color:inherit;font:500 12px/24px var(--ui-font,var(--ui-sys));transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
@@ -324,16 +326,21 @@ html[data-part=side] #head,html[data-part=side] #back{display:none}
 html[data-part=status] body>*:not(#status):not(#fp){display:none!important}
 html[data-part=status],html[data-part=status] body{height:100%;overflow:hidden}
 html[data-part=status]:not([data-glass]) body{background:var(--ground)}
-html[data-part=status] #status{display:flex;align-items:center;justify-content:space-between;gap:8px;height:100%;padding:0 6px;box-sizing:border-box;box-shadow:inset 0 .5px 0 var(--line)}
+html[data-part=status] #status{display:flex;height:100%;box-sizing:border-box;box-shadow:inset 0 .5px 0 var(--line)}
 @media (prefers-contrast:more){html[data-part=status] #status{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
-#status .st-side{display:flex;align-items:center;gap:2px;min-width:0}
-#status .st{display:inline-flex;align-items:center;gap:5px;min-width:0;height:20px;padding:0 6px;border:0;border-radius:var(--r-2);outline:0;background:none;color:var(--ink-2);font:11px/14px var(--ui-font,var(--ui-sys));font-variant-numeric:tabular-nums;white-space:nowrap;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
+/* Its items are the sideways row (`.across`) inside the bar, so the bar's hairline never fades
+   with them: in a narrow window the row scrolls, and no item narrows or loses its words. */
+#str{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px}
+#str>.st-side{flex:none}
+#status .st-side{display:flex;align-items:center;gap:2px}
+#status .b{width:20px;min-width:20px;height:20px}
+#status .b svg{width:14px;height:14px}
+#status :is(.st,.b):focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#status .st{flex:none;display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border:0;border-radius:var(--r-2);background:none;color:var(--ink-2);font:11px/14px var(--ui-font,var(--ui-sys));font-variant-numeric:tabular-nums;white-space:nowrap;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
 #status .st[hidden]{display:none}
 #status .st:hover{color:var(--ink);background:var(--ov-2);transition:none}
 #status .st:active{background:var(--ov-3)}
-#status .st:focus-visible{box-shadow:var(--focus)}
-#status .st .n{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#status .st svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+#status .st svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 #status .st .dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 #status :is(#stw[data-waits],.st[data-tone=warn]) .dot{background:var(--orange)}
 #status .st .ring{flex:none;width:8px;height:8px}
@@ -361,7 +368,7 @@ html[data-part=side] #side{display:flex;flex-direction:column;gap:4px;height:100
    it heads starts on the same ground under it, as the chat does under its corner. */
 .side-band{flex:none;display:flex;align-items:center;gap:4px;height:var(--pane-tools);margin:-4px -8px 0;padding:0 8px;box-sizing:border-box}
 .side-band>#sk{flex:1}
-#fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;user-select:none;-webkit-user-select:none}
+#fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;cursor:default;user-select:none;-webkit-user-select:none}
 #sk{flex:none;min-width:0;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--r-2);box-sizing:border-box;cursor:text}
 /* Typed in, the field shows its line, as the address field does (frame.css, --field-on). */
 #sk:focus-within{box-shadow:var(--field-on)}
@@ -1339,6 +1346,7 @@ if (document.documentElement.dataset.part === "side") {
 // (told `Git`, as the side's Git view is), its sessions at work or waiting on the person, and a
 // terminal in one click. Each part is a button that goes where it says.
 if (document.documentElement.dataset.part === "status") {
+  across(document.getElementById("str"));
   const settings = document.getElementById("sg"), cup = document.getElementById("cf");
   settings.append(glyph("settings"));
   cup.append(glyph("coffee"));
@@ -1965,6 +1973,7 @@ function O(bar) {
   later.title = bar.later || "";
   later.setAttribute("aria-label", bar.later || "Close");
 }
+across(document.querySelector("#offer .says"));
 document.querySelector("#offer .take").addEventListener("click", () => window.ipc.postMessage("offer take"));
 document.querySelector("#offer .later").addEventListener("click", () => window.ipc.postMessage("offer later"));
 // The list in the menu now, as it was drawn (the history's or the Events'), and whether a menu or

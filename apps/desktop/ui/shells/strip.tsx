@@ -56,6 +56,7 @@ export function Strip() {
   <div id="git-view" className="side-body" role="tabpanel" aria-labelledby="sv-git" />
 </div>
 <div id="status" role="toolbar" aria-label="Status">
+  <div id="str">
   <div className="st-side">
     <button type="button" className="btn plain ico b" id="cf" aria-label="Buy Us a Coffee" title="Buy Us a Coffee"></button>
     <button type="button" className="btn plain ico b" id="sg" aria-label="Settings" title="Settings"></button>
@@ -66,6 +67,7 @@ export function Strip() {
     <div className="st-side" id="sp"></div>
     <button type="button" className="st" id="stw" hidden></button>
     <button type="button" className="st" id="stt" aria-label="Show Terminal" title="Show Terminal"></button>
+  </div>
   </div>
 </div>
 <svg id="fp" aria-hidden="true"></svg>

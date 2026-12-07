@@ -1,6 +1,8 @@
 //! The Git view's branch row: the repository picked (when the project holds several), the branch
-//! and its menu, the sync or Publish button, and More.
-import React from 'react'
+//! and its menu, the sync or Publish button, and More. The names are the pages' sideways row
+//! (`across`): in a narrow side they scroll whole, never cut, while the sync and More keep their
+//! place at the row's end.
+import React, { useEffect, useRef } from 'react'
 import { Glyph } from './git-glyphs'
 import type { State } from './git-model'
 
@@ -53,14 +55,18 @@ export function BranchRow({ state, busy, does, list, setList, refresh, amend, pi
   }
   const sync = state.upstream ? syncing(state) : null
   const moving = !!busy && NETWORK.has(busy)
+  const names = useRef<HTMLDivElement>(null)
+  useEffect(() => names.current ? observeAcross(names.current) : undefined, [])
   return <div className="git-branch-row side-band">
-    {picker}
-    <button type="button" className="btn plain git-branch" aria-haspopup="menu" disabled={off}
-      title={doing ? `${name}, ${doing.toLowerCase()}` : name} onClick={branches}>
-      <Glyph name="branch" />
-      <span className="git-branch-name">{name}</span>
-      {doing && <span className="git-branch-doing">{doing}</span>}
-    </button>
+    <div ref={names} className="git-names across">
+      {picker}
+      <button type="button" className="btn plain git-branch" aria-haspopup="menu" disabled={off}
+        title={doing ? `${name}, ${doing.toLowerCase()}` : name} onClick={branches}>
+        <Glyph name="branch" />
+        <span className="git-branch-name">{name}</span>
+        {doing && <span className="git-branch-doing">{doing}</span>}
+      </button>
+    </div>
     {sync ? <button type="button" className="btn plain git-sync" disabled={off} aria-busy={moving || undefined}
       aria-label={sync.name} title={sync.name} onClick={() => does(sync.op)}>
       {moving ? <Glyph name="sync" className="glyph git-turning" />

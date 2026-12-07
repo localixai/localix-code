@@ -34,7 +34,7 @@ async function side() {
     'const glyph = () => document.createElementNS("http://www.w3.org/2000/svg", "svg");'
   // The pages' kit after the strip's own helpers, as the strip has it: its strict directive is a
   // plain statement there, and the tree runs as it does on the page.
-  const scripts = ['page/kit.js', 'page/reveal.js', 'browser/tree.js', 'browser/tree_rows.js', 'browser/tree_keys.js', 'browser/tree_carry.js']
+  const scripts = ['page/kit.js', 'page/across.js', 'page/reveal.js', 'browser/tree.js', 'browser/tree_rows.js', 'browser/tree_keys.js', 'browser/tree_carry.js']
   window.eval(helpers + (await Promise.all(scripts.map(source))).join('\n'))
   return { window, document, box: one(document, '#ft'), close }
 }

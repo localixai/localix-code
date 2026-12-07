@@ -17,11 +17,13 @@ html[data-inactive] .git-body .glyph,html[data-inactive] .gr .fi{opacity:.6}
 .git-branch-row{min-width:0}
 /* The band under the side's tabs is the view's first row; the rows under it keep their own gap. */
 .git-body>.side-band{margin-bottom:-4px}
-.git-branch.btn{flex:0 1 auto;min-width:0;height:28px;gap:4px;padding:0 8px 0 4px;color:var(--ink)}
-.git-branch-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* The repository picked, before the branch, when the project holds several: it gives way first. */
-.git-repo.btn{flex:0 3 auto;min-width:0;height:28px;gap:4px;padding:0 8px 0 4px;color:var(--ink)}
-.git-repo-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The repository picked (when the project holds several) and the branch: the sideways row
+   (`.across`), as tall as the band so nothing is clipped, each name whole at its own width; where
+   the side is narrow they scroll, an edge with more past it fading. A ring sits inside its
+   button, since the row clips what is outside it. */
+.git-names{flex:0 1 auto;min-width:0;height:100%;display:flex;align-items:center;gap:4px}
+.git-names>.btn{flex:none;height:28px;gap:4px;padding:0 8px 0 4px;color:var(--ink);white-space:nowrap}
+.git-names>.btn:focus-visible{outline-offset:-2px}
 .git-branch-doing{flex:none;color:var(--ink-2);font-size:11px;line-height:14px;font-weight:400}
 .git-sync.btn{flex:none;margin-left:auto;height:28px;gap:2px;padding:0 6px;font-size:12px;line-height:15px;font-variant-numeric:tabular-nums}
 .git-more.btn{flex:none;margin-left:auto}

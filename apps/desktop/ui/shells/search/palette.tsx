@@ -66,9 +66,14 @@ function Scopes({ scopes, scope, choose, counted, still }: {
     const tab = row.current?.querySelector<HTMLElement>(`[data-scope="${scope}"]`)
     if (tab) setPlace({ x: tab.offsetLeft, width: tab.offsetWidth })
   }, [scope, scopes, counted])
+  // The pages' sideways row: a narrow window scrolls the scopes, the chosen one kept in view.
+  useEffect(() => row.current ? observeAcross(row.current, '[aria-selected="true"]') : undefined, [])
+  useEffect(() => {
+    if (row.current) rowInView(row.current, row.current.querySelector('[aria-selected="true"]'))
+  }, [scope])
   const first = !moved.current
   if (place) moved.current = true
-  return <div ref={row} className="sx-scopes" role="tablist" aria-label="Search in">
+  return <div ref={row} className="sx-scopes across" role="tablist" aria-label="Search in">
     {place && <m.span className="sx-scope-on" aria-hidden="true" initial={false} animate={place}
       transition={still || first ? { duration: 0 } : POP} />}
     {scopes.map((one) => <button key={one} type="button" role="tab" aria-selected={one === scope} className="sx-scope"

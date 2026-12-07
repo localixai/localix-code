@@ -3,15 +3,18 @@
  * its uncommitted changes, as the host reads them (`WorkspaceView.git`). The branch opens the
  * host's own picker (a switch, or a new branch), the changes its own Git view. A chip is drawn
  * only where the host does what it opens (`branch.pick`, `changes.show`), and the row only where
- * the workspace is a repository. Quiet buttons framed as the composer under them is.
+ * the workspace is a repository. Quiet buttons framed as the composer under them is, in the ui's
+ * sideways row: a narrow chat scrolls them, never narrows them.
  */
 import type { WorkspaceView } from '@localix-code/contracts'
-import { memo } from 'react'
+import type { ReactNode } from 'react'
+import { memo, useRef } from 'react'
 
 import { useCan } from '../abilities.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { gitChips } from '../lib/git-chips.ts'
+import { useEdges } from '../lib/use-edges.ts'
 
 export const GitChips = memo(function GitChips({
   workspace,
@@ -26,7 +29,7 @@ export const GitChips = memo(function GitChips({
   if (chips === null || (!picks && changes === null)) return null
   const { branch } = chips
   return (
-    <div className="lx-git-chips" role="group" aria-label="Git">
+    <GitRow>
       {picks ? (
         <button
           type="button"
@@ -59,6 +62,24 @@ export const GitChips = memo(function GitChips({
           {changes.removed !== null ? <span className="lx-removed">−{changes.removed}</span> : null}
         </button>
       ) : null}
-    </div>
+    </GitRow>
   )
 })
+
+/** The row itself, mounted only with its chips, so its edges are measured from its first frame. */
+function GitRow({ children }: { readonly children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  const edges = useEdges(row)
+  return (
+    <div
+      ref={row}
+      className="lx-git-chips lx-across"
+      role="group"
+      aria-label="Git"
+      data-fade-start={edges.start ? '' : undefined}
+      data-fade-end={edges.end ? '' : undefined}
+    >
+      {children}
+    </div>
+  )
+}

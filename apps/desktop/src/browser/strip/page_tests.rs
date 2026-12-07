@@ -188,3 +188,35 @@ fn the_status_bar_draws_the_apps_items_where_its_right_side_begins() {
     assert!(items.is_some() && items < sessions);
     assert!(page.contains("window.ST = (told) => items.replaceChildren("));
 }
+
+#[test]
+fn the_status_bar_scrolls_sideways_and_cuts_no_item() {
+    let page = page("{}");
+    let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
+    // Its items are one row inside the bar, so the bar's hairline never fades with them.
+    assert!(bar.trim_start().contains("<div id=\"str\">"));
+    assert!(page.contains("across(document.getElementById(\"str\"))"));
+    // A narrow window scrolls the row: no item narrows and no name is cut.
+    assert!(PAGE.contains("#str>.st-side{flex:none}"));
+    assert!(!PAGE.contains("#status .st .n{min-width:0;overflow:hidden;text-overflow:ellipsis}"));
+    // Every part is a 20 pt button that fits the 24 pt bar, its keyboard ring inside it.
+    assert!(PAGE.contains("#status .b{width:20px;min-width:20px;height:20px}"));
+    assert!(PAGE.contains("#status :is(.st,.b):focus-visible{outline:2px solid var(--focus);"));
+}
+
+#[test]
+fn the_strips_other_rows_of_words_scroll_sideways_rather_than_cut() {
+    let page = page("{}");
+    // The offer bar's sentence scrolls between its edge and its buttons, as the composer's
+    // status line does; the Files view's band names the folder whole, beside its menu.
+    assert!(page.contains("across(document.querySelector(\"#offer .says\"))"));
+    assert!(page.contains("across(folderName)"));
+    for cut in [
+        "#offer .says{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
+        "#fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
+    ] {
+        assert!(!PAGE.contains(cut), "{cut}");
+    }
+    // The search's scopes are the same row, the chosen one kept in view.
+    assert!(page.contains("sx-scopes across"));
+}

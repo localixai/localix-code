@@ -5,7 +5,7 @@
 #   apps/desktop/scripts/e2e-twin.sh [--update] [dark|light]
 # It takes the same arguments as e2e.sh, builds this tree's app unless `E2E_APP` names one,
 # puts it in the twin with the demo project, the Store's index from your app and
-# `agent-desktop` when you have it, runs e2e.sh there at a Retina 1512x982, and brings the
+# `agent-desktop` when you have it and this tree's localixd, runs e2e.sh there at a Retina 1512x982, and brings the
 # pictures back to target/e2e (with `--update`, the README's to assets/ as well).
 # It needs `twin` (localix-twin) on the PATH and its ready image: `TWIN_IMAGE`, `tahoe` unless
 # set (`twin image list`; one is made by `twin image prepare`). The twin, `TWIN` or
@@ -57,13 +57,22 @@ if [ -f "$mine/catalog.sqlite" ]; then
   twin put "$name" "$mine/catalog.sqlite" /Users/twin/.local/share/localix-code/catalog.sqlite >/dev/null
   [ ! -d "$mine/catalog" ] || twin put "$name" "$mine/catalog" /Users/twin/.local/share/localix-code/catalog >/dev/null
 fi
+# The chat's daemon is this tree's localixd (`E2E_LOCALIXD` names another), built when it is not,
+# so a change to the daemon is seen with the app's; on the guest's PATH, where the app looks.
+daemon=${E2E_LOCALIXD:-$PWD/localixd/target/release/localixd}
+if [ -z "${E2E_LOCALIXD:-}" ]; then
+  (cd localixd && cargo build --release --quiet -p localixd)
+fi
+[ -x "$daemon" ] || { echo "e2e-twin: no localixd at $daemon" >&2; exit 2; }
+twin put "$name" "$daemon" /tmp/localixd >/dev/null
+twin sh "$name" --sudo -- 'install -m 755 /tmp/localixd /usr/local/bin/localixd' >/dev/null
 if desktop=$(command -v agent-desktop); then
   twin put "$name" "$(readlink -f "$desktop")" /tmp/agent-desktop >/dev/null
   twin sh "$name" --sudo -- 'install -m 755 /tmp/agent-desktop /usr/local/bin/agent-desktop' >/dev/null
 fi
 
 status=0
-twin sh "$name" --timeout 1200000 --env "E2E_APP=$guest/Localix Code.app" -- \
+twin sh "$name" --timeout 1200000 --env "E2E_APP=$guest/Localix Code.app,E2E_LOCALIXD=/usr/local/bin/localixd" -- \
   "cd $guest && bash apps/desktop/scripts/e2e.sh $*" || status=$?
 
 mkdir -p target

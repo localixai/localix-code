@@ -53,8 +53,11 @@ demo="$work/acme-shop"
 touch "$work/others"
 # Where the app under test keeps its socket, its data and its settings: it and each command
 # sent to it are given these, and nothing else of this shell's.
+# `E2E_LOCALIXD` names the chat's localixd (the tree's own, in a twin), so no other copy found or
+# installed stands in for it.
 apart=(env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin "LOCALIX_CODE_RUNTIME=$work/run"
-  "LOCALIX_CODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config" "LOCALIXD_HOME=$work/localixd")
+  "LOCALIX_CODE_DATA=$work/data" "XDG_CONFIG_HOME=$work/config" "LOCALIXD_HOME=$work/localixd"
+  ${E2E_LOCALIXD:+"LOCALIX_CODE_LOCALIXD=$E2E_LOCALIXD"})
 # The chat's localixd keeps its home here, and its one agent is a stand-in that plays a written
 # turn (apps/desktop/e2e/agent): the chat's pictures cost nothing and are the same each run.
 apps/desktop/e2e/agent/home.sh "$work/localixd"
@@ -150,8 +153,19 @@ press_named() {
   [ -n "$ref" ] && agent-desktop click "$ref" >/dev/null 2>&1
 }
 
+# A control pressed by its name as assistive tools press it, in sight or not (a row's control
+# that shows only when the row is pointed at).
+press_any() {
+  command -v agent-desktop >/dev/null || return 1
+  local ref
+  ref=$(agent-desktop find --app "Localix Code" --name "$1" 2>/dev/null |
+    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
+  [ -n "$ref" ] && agent-desktop click "$ref" >/dev/null 2>&1
+}
+
 # The control named `$1` clicked by the pointer at its middle, as a person clicks it: for what a
-# press of assistive tools does not reach. With `move` as `$2`, the pointer only comes to it.
+# press of assistive tools does not reach. With `move` as `$2`, the pointer only comes to it;
+# with `right`, it is clicked with the secondary button, for the control's menu.
 point_click() {
   command -v agent-desktop >/dev/null || return 1
   local ref box
@@ -165,11 +179,22 @@ point_click() {
   w=$(grep -oE '"width":[0-9.]+' <<<"$box" | cut -d: -f2)
   h=$(grep -oE '"height":[0-9.]+' <<<"$box" | cut -d: -f2)
   [ -n "$x" ] && [ -n "$y" ] && [ -n "$w" ] && [ -n "$h" ] || return 1
-  local kinds='$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp'
+  local kinds='$.kCGEventLeftMouseDown, $.kCGEventLeftMouseUp' button=0
   [ "${2:-}" != move ] || kinds='$.kCGEventMouseMoved'
+  [ "${2:-}" != right ] || { kinds='$.kCGEventRightMouseDown, $.kCGEventRightMouseUp'; button=1; }
   osascript -l JavaScript -e "ObjC.import('CoreGraphics'); const at = {x: $x + $w / 2, y: $y + $h / 2};
     for (const kind of [$kinds])
-      \$.CGEventPost(\$.kCGHIDEventTap, \$.CGEventCreateMouseEvent(null, kind, at, 0))" >/dev/null
+      \$.CGEventPost(\$.kCGHIDEventTap, \$.CGEventCreateMouseEvent(null, kind, at, $button))" >/dev/null
+}
+
+# The width in points of the control named exactly `$1`, as assistive tools measure it; 0 when
+# none is in sight.
+width_of() {
+  local ref
+  ref=$(agent-desktop find --app "Localix Code" --name "$1" --exact --state offscreen=false 2>/dev/null |
+    grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4)
+  [ -n "$ref" ] || { echo 0; return; }
+  agent-desktop get "$ref" --property bounds 2>/dev/null | grep -oE '"width":[0-9]+' | head -1 | cut -d: -f2
 }
 
 # AppleScript lines told to the app under test, as System Events knows it: by its process, since
@@ -346,6 +371,25 @@ scenes() {
   sleep 2
   if command -v agent-desktop >/dev/null; then
     has "a file made on disk shows in the tree" "$(offered)" "NOTES.md"
+    # A folder of the tree opens as a project of its own from its menu, as Open Folder… would,
+    # and the window goes to it; then back to the demo project.
+    local folder
+    folder=$(agent-desktop find --app "Localix Code" --name "src" --state offscreen=false 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+    [ -z "$folder" ] || agent-desktop right-click "$folder" >/dev/null 2>&1 || true
+    sleep 1
+    local open_as
+    open_as=$(agent-desktop find --app "Localix Code" --surface menu --name "Open as Project" 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+    has "a folder's menu offers Open as Project" "${open_as:+offered}" "offered"
+    tell_app -e "set frontmost to true" >/dev/null 2>&1 || true
+    screencapture -x -R "$x,$y,$width,$height" "$out/tree-menu-$theme.png" 2>/dev/null || true
+    if [ -n "$open_as" ]; then agent-desktop click "$open_as" >/dev/null 2>&1; else press 53; fi
+    sleep 2
+    has "Open as Project shows the folder's own files" "$(offered)" "cart.test.ts"
+    shot folder-project
+    goto "$demo"
+    sleep 1
     # The side shows one view at a time: its sessions (Search Sessions, its key), each row named
     # for assistive tools with what it holds, name the board.
     press 0 'shift down, command'
@@ -509,6 +553,25 @@ scenes() {
   # model picker.
   press_named "Sonnet" || true
   sleep 1
+  # Starred models are kept by localixd, the same in every client: the picker has Favourites, a
+  # model starred there lists in it.
+  has "the model picker has Favourites" "$(offered)" "Favourites"
+  # A row's star shows when the row is pointed at: pressed as assistive tools press it, in or
+  # out of sight.
+  press_any "Add to favourites" || true
+  sleep 1
+  has "a model starred shows its star" "$(offered)" "Remove from favourites"
+  press_named "Favourites" tab || true
+  sleep 1
+  has "Favourites lists the model starred" "$(offered)" "Remove from favourites"
+  tell_app -e "set frontmost to true" >/dev/null 2>&1 || true
+  screencapture -x -R "$x,$y,$width,$height" "$out/favourites-$theme.png" 2>/dev/null || true
+  press_any "Remove from favourites" || true
+  sleep 1
+  # The picker shut and opened again, as the person comes back to it.
+  press 53
+  press_named "Sonnet" || true
+  sleep 1
   local manage
   manage=$(agent-desktop find --app "Localix Code" --surface menu --name "Manage Agents" 2>/dev/null |
     grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
@@ -594,6 +657,22 @@ scenes() {
     press_named "${chip:-no changes chip}" button || true
     sleep 1
     has "the changes chip shows the side's Git" "$(offered)" "Commit message"
+    # A branch longer than the side is wide: the Git view's branch row scrolls sideways, the
+    # name whole at its own width, never cut; then the window at its least, the status bar and
+    # the composer's rows whole too.
+    local long=feature/narrow-sidebar-scrolls-sideways
+    git -C "$demo" checkout -q -b "$long"
+    sleep 2
+    has "the Git view names a long branch whole" "$(offered)" "\"name\":\"$long\""
+    has "the branch keeps its width in a narrow side" "$(( $(width_of "$long") > 248 ))" "1"
+    shot git-long-branch
+    tell_app -e "set frontmost to true" -e "set size of window 1 to {372, $height}" >/dev/null
+    sleep 1.5
+    has "the narrowest window still names the branch whole" "$(offered)" "Branch $long"
+    screencapture -x -R "$x,$y,372,$height" "$out/narrowest-$theme.png" 2>/dev/null || true
+    tell_app -e "set size of window 1 to {$width, $height}" >/dev/null
+    git -C "$demo" checkout -q master
+    sleep 1
     # A card of the board run in a chat: In a Chat in its Run menu opens a new chat beside the
     # board, whose first message gives the card to the chat's agent as its worker.
     local board chats

@@ -16,6 +16,6 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["chat/**/*.ts", "chat/**/*.tsx", "shells/**/*.ts", "shells/**/*.tsx", "shared/**/*.ts", "shared/**/*.tsx", "board/**/*.ts", "board/**/*.tsx", "*.d.ts", "../src/page/kit.ts", "../src/page/find.ts"],
+  "include": ["chat/**/*.ts", "chat/**/*.tsx", "shells/**/*.ts", "shells/**/*.tsx", "shared/**/*.ts", "shared/**/*.tsx", "board/**/*.ts", "board/**/*.tsx", "*.d.ts", "../src/page/kit.ts", "../src/page/across.ts", "../src/page/find.ts"],
   "exclude": ["**/*.test.ts", "**/*.test.tsx", "chat/test-page.ts", "build.ts", "shells/build.tsx"]
 }

@@ -8,6 +8,14 @@
   generated from the daemon's schema. Its pixels are held to the app's own terminal's, and a
   benchmark measures a key to its frame on both.
 
+- A narrow side or window no longer cuts a row of names: the Git view's repository and branch,
+  the Files view's folder, the status bar's items, the offer bar's sentence, the search's
+  scopes and the chat's Git chips scroll sideways instead, each name whole, an edge with more
+  past it fading; the Git view's sync and More, and an offer's buttons, keep their place. The
+  status bar's buttons fit its 24 points and show the keyboard's ring, which they lacked.
+- The model picker's star is a control assistive tools see: VoiceOver can star a model and
+  take its star away.
+
 - A folder in the tree of files opens as a project of its own: Open as Project in its menu, as
   Open Folder… would open it, and the window goes to it.
 - A model of another agent in a chat that has started: its agent's tab lists its models, under

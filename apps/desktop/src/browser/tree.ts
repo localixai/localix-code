@@ -337,8 +337,10 @@ if (document.documentElement.dataset.part === "side") {
     const item = side.itemOf(event.target);
     if (item && !item.dir) say("act " + item.p);
   });
-  // The view's band names the project's folder; its button opens that folder's menu, under it.
+  // The view's band names the project's folder, whole: in a narrow side the name scrolls
+  // sideways (`across`) beside its button, which opens that folder's menu under it.
   const folderName = byId("fhn", HTMLElement), folderMenu = byId("fhm", HTMLButtonElement);
+  across(folderName);
   folderMenu.addEventListener("click", () => {
     if (!side.model) return;
     unsaid();

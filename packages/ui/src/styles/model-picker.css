@@ -201,9 +201,20 @@
   background: var(--lx-veil-3);
 }
 
-.lx-model-row[aria-disabled='true'] {
+.lx-model-row[aria-disabled='true'],
+.lx-model-row[data-off] {
   opacity: 0.3;
   cursor: not-allowed;
+}
+
+/* A starred list's row holds its option (the words) and, beside it, the star and the check. */
+.lx-model-option {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-width: 0;
+  height: 100%;
 }
 
 .lx-model-name {
@@ -234,10 +245,6 @@
   max-width: 45%;
   margin-left: auto;
   padding-left: var(--lx-space-2);
-}
-
-.lx-model-suffix + .lx-model-star {
-  margin-left: 0;
 }
 
 .lx-model-star,
