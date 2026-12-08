@@ -71,6 +71,8 @@ pub(crate) struct Rig {
     pub(crate) harness_caps: Value,
     /// What the core answered the harness's own requests, by their number.
     pub(crate) harness_answers: BTreeMap<ReqId, Result<Value, i32>>,
+    /// What the core answered the messages posted to its MCP bridge, in order.
+    pub(crate) mcp: Vec<(localixd_core::McpCallId, localixd_core::McpReply)>,
 }
 
 pub(crate) const CWD: &str = "/work";
@@ -164,6 +166,15 @@ impl Rig {
             stops: 0,
             harness_caps: Value::Null,
             harness_answers: BTreeMap::new(),
+            mcp: Vec::new(),
+        }
+    }
+
+    /// The same, with an MCP bridge at `base` (`Core::with_mcp_bridge`), before any client.
+    pub(crate) fn bridged(self, base: &str) -> Self {
+        Self {
+            core: self.core.with_mcp_bridge(Some(base.to_owned())),
+            ..self
         }
     }
 
@@ -234,6 +245,7 @@ impl Rig {
                     self.printed.push(path);
                     stored.push(Input::Read(ask, ReadAnswer::Print(print)));
                 }
+                Effect::Mcp(call, reply) => self.mcp.push((call, reply)),
                 // The sessions' rig reads no other files, git or machine: nothing answers.
                 Effect::CloseClient(_)
                 | Effect::Terminal(_)
@@ -342,17 +354,5 @@ impl Rig {
                 result: Ok(result),
             },
         ));
-    }
-
-    /// A session made through the harness: its id and the harness's own id of it.
-    pub(crate) fn new_session(&mut self, conn: ConnId, theirs: &str) -> String {
-        let req = self.request(conn, "session/new", json!({ "cwd": CWD, "mcpServers": [] }));
-        let asked = self.take("session/new");
-        self.answer(&asked, json!({ "sessionId": theirs, "configOptions": [] }));
-        let got = self.drain(conn);
-        Self::answer_to(&got, req).unwrap()["sessionId"]
-            .as_str()
-            .unwrap()
-            .to_owned()
     }
 }

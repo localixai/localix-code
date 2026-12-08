@@ -44,6 +44,8 @@ tokio = { workspace = true, features = [
   "sync",
   "macros",
   "fs",
+  # The `mcp` script posts to an MCP server over HTTP, as a harness does.
+  "net",
 ] }
 
 [dev-dependencies]

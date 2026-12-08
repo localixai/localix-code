@@ -10,6 +10,8 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+mod body;
+mod native;
 mod wss;
 
 use futures::{SinkExt as _, StreamExt as _};

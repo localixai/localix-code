@@ -155,6 +155,16 @@ impl Socket {
     /// [`TransportError::Io`] when nothing listens; [`TransportError::Upgrade`] when the
     /// handshake fails.
     pub async fn connect(path: &Path, most: usize) -> Result<Lines, TransportError> {
+        Self::connect_to(path, "ws://localhost/acp", most).await
+    }
+
+    /// Connects to the daemon listening on `path` at `url`, as [`Socket::connect`] does: the
+    /// address may ask for a narrower device than `local` (`ws://localhost/acp?device=browser`).
+    ///
+    /// # Errors
+    /// [`TransportError::Io`] when nothing listens; [`TransportError::Upgrade`] when the
+    /// handshake fails or the daemon refuses the device.
+    pub async fn connect_to(path: &Path, url: &str, most: usize) -> Result<Lines, TransportError> {
         let stream = Native::dial(path)
             .await
             .map_err(|source| TransportError::Io {
@@ -165,7 +175,7 @@ impl Socket {
             .max_message_size(Some(most))
             .max_frame_size(Some(most));
         let (socket, _answer) =
-            tokio_tungstenite::client_async_with_config("ws://localhost/acp", stream, Some(config))
+            tokio_tungstenite::client_async_with_config(url, stream, Some(config))
                 .await
                 .map_err(TransportError::Upgrade)?;
         Ok(client_lines(socket))

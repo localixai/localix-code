@@ -10,7 +10,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Windows;
-use crate::places::{PathStyle, Places};
+use crate::places::{BrowserFolder, PathStyle, Places};
 
 /// The variables every program the daemon starts for the person sees (S3).
 const BASE: [&str; 33] = [
@@ -102,6 +102,11 @@ impl Places for Windows {
 
     fn real(path: &Path) -> io::Result<PathBuf> {
         std::fs::canonicalize(path).map(|real| plain(&real))
+    }
+
+    /// None: on Windows a Chromium browser finds a native messaging host through the registry.
+    fn browser_folders(_person: &Path) -> Vec<BrowserFolder> {
+        Vec::new()
     }
 }
 

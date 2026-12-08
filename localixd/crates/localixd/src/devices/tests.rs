@@ -213,5 +213,5 @@ fn an_expired_device_is_not_let_in() {
         .unwrap()
         .grants();
     let ids: Vec<&str> = grants.iter().map(|grant| grant.device.as_str()).collect();
-    assert_eq!(ids, ["local", "phone"]);
+    assert_eq!(ids, ["local", "browser", "phone"]);
 }

@@ -122,7 +122,6 @@ impl Sessions {
         let mcp = world
             .serialized(&request.mcp_servers)
             .unwrap_or_else(|_| json!([]));
-        let made = json!({ "cwd": cwd, "mcpServers": mcp });
         let initial = request
             .config_options
             .iter()
@@ -143,6 +142,8 @@ impl Sessions {
             );
             return self.keep_spare(world, &harness, &cwd);
         }
+        // A client's own (`acp`) servers reach the harness through the bridge (`bridge.rs`).
+        let made = json!({ "cwd": cwd, "mcpServers": self.bridged_new(world, from, &mcp) });
         let waiting = Wait::Made {
             from,
             harness: harness.clone(),
@@ -197,6 +198,7 @@ impl Sessions {
         else {
             return;
         };
+        self.bridge.made(from, &id);
         let mut live = Live::new(harness.clone(), harness_session.clone(), cwd.clone());
         live.switchable = true;
         live.open = true;

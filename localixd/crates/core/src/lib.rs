@@ -50,6 +50,7 @@ pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
     GitFailure, GitOp, MachineFacts, Print, ReadAnswer, ReadCall, WatchCall, WatchEvent,
 };
+pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;
 pub use machine::{Caller, Due, Event, HarnessCaller, Machine, Reply, Unfilled, Waiting};
 pub use peers::{Peer, Peers, Speaks, Takes};

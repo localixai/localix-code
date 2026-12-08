@@ -186,6 +186,40 @@ impl DeviceGrant {
         }
     }
 
+    /// The grant of this machine's browser (`browser`) when `access.toml` says nothing of it:
+    /// chats and their files inside `folder` alone, where each chat gets a folder of its own. It
+    /// starts, reads, writes to, configures and deletes those chats and makes their folders; it
+    /// never browses the machine, changes git, opens a shell, signs an agent in, names a local
+    /// MCP server, updates the daemon or manages devices. What a page shows the agent is written
+    /// by whoever made the page, so the agent it talks to is kept to that folder.
+    #[must_use]
+    pub fn browser(folder: String) -> Self {
+        let allowed = [
+            Capability::SessionsRead,
+            Capability::SessionsPrompt,
+            Capability::SessionsApprove,
+            Capability::SessionsCancel,
+            Capability::SessionsStart,
+            Capability::SessionsConfigure,
+            Capability::SessionsDelete,
+            Capability::FilesRead,
+            Capability::FilesWrite,
+            Capability::UsageRead,
+        ];
+        let decisions = (allowed.into_iter())
+            .fold(Decisions::all(Decision::Deny), |decisions, capability| {
+                decisions.with(capability, Decision::Allow)
+            });
+        Self {
+            device: DeviceId::browser(),
+            name: "This machine's browser".to_owned(),
+            decisions,
+            folders: Some(vec![folder]),
+            harnesses: None,
+            paths: PathFlavor::default(),
+        }
+    }
+
     /// The built-in `owner` profile as a grant of this machine: everything but a shell in a
     /// terminal, which a grant names (S1) for any device but an unlisted `local`.
     #[must_use]

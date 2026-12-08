@@ -15,7 +15,7 @@ use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::HarnessFacts;
 pub use localixd_contracts::store::SessionKey;
 
-use crate::io::{GitCall, ReadCall, TerminalCall, WatchCall};
+use crate::io::{GitCall, McpCallId, McpReply, ReadCall, TerminalCall, WatchCall};
 use crate::{ConnId, HarnessConn};
 
 /// One command for the shell.
@@ -51,6 +51,8 @@ pub enum Effect {
     /// A terminal's PTY opened, typed into, resized or closed (`terminals`); what it writes and
     /// its end come back as [`Input::Terminal`](crate::Input::Terminal).
     Terminal(TerminalCall),
+    /// The answer to a message posted to the MCP bridge ([`Input::Mcp`](crate::Input::Mcp)).
+    Mcp(McpCallId, McpReply),
 }
 
 /// A harness process to start: its literal argv and its whole environment (S3).

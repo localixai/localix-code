@@ -8,6 +8,18 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- Localix Code for Chrome starts localixd itself, with no port or token: `localixd browsers`
+  lets each Chromium browser here run it as a native messaging host (through the one `serve`),
+  and `install.sh` runs it. The browser is the device `browser`, a narrower `local` asked for on
+  the socket (`?device=browser`): while `access.toml` does not list it, it reaches only its chats'
+  folder `~/.localix/chrome`, a folder for each chat, and no shell, git, folder browsing, sign-in,
+  local MCP server, update or device management.
+- A client may serve an MCP server itself and give it to a chat (ACP's `acp` MCP servers,
+  `session.mcp.acp`): the agent is given it as a loopback `http` server of the daemon, whose calls
+  go to the client that last declared it as `mcp/message`, and the client's answer comes back. It
+  needs no `mcp.local`. While no client serves it (the chat's browser panel closed), a tool call
+  reads that the panel is closed and the agent's turn goes on; a client that does not answer in
+  120 seconds fails the call (`docs/protocol.md`, "MCP servers a client serves").
 - localixd builds on Windows (from source; no release yet), and its daemon starts, answers ACP and
   opens sessions there: its folder is `%LOCALAPPDATA%\localixd`, owned by an access list that
   names only its owner, the socket is a named pipe no other user or machine may open, a harness's
@@ -21,6 +33,11 @@ Every change a person who runs localixd would notice. The format is
   (`PATHEXT`: `claude.cmd`, `codex.cmd`): npm's own `.cmd` shim is run as the Node.js script it
   names, with no command interpreter between, and any other batch file through `cmd.exe` with
   every argument quoted and escaped for it, so an argument is never a command.
+
+### Security
+
+- serde_json 1.0.157, past RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (a raw value read from a map
+  unchecked; a crafted input past the nesting limit).
 
 ### Changed
 

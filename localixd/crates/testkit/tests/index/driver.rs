@@ -168,6 +168,7 @@ impl Daemon {
 
             | Effect::Terminal(_)            | Effect::Exit
             | Effect::Devices(..)
+            | Effect::Mcp(..)
             // The index's cases call no files, git or machine and follow no root's files.
             | Effect::Git(..)
             | Effect::Read(_, ReadCall::Files(_)

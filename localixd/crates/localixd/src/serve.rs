@@ -25,7 +25,6 @@ use crate::git::GitShell;
 use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
 use crate::shell::{self, MAILBOX, Mail};
-use crate::shell_marks;
 use crate::store::{StoreLink, starred};
 use crate::watch::AccessFollow;
 
@@ -40,6 +39,8 @@ enum RunError {
     Unprotected(#[from] Unprotected),
     #[error("the bridge to `localixd serve`: {0}")]
     Bridge(#[source] std::io::Error),
+    #[error("no localixd serve could be reached or started for the browser")]
+    NotReached,
     #[error("the runtime: {0}")]
     Runtime(#[source] std::io::Error),
     #[error("{0}")]
@@ -55,6 +56,9 @@ pub enum Mode {
     Embedded,
     /// `acp`: through a running `serve`, else as `Embedded`.
     Acp,
+    /// A browser's native messaging host (`crate::browsers`): through a running `serve`, started
+    /// when none runs; never on its own, as the sessions a browser shows are the machine's.
+    Native,
 }
 
 /// Runs the daemon in `mode`, `serve` listening as `flags` and `daemon.toml` say; its exit code.
@@ -88,7 +92,7 @@ pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
 fn logger(mode: Mode, env: &BTreeMap<String, String>, home: &Path) -> Logger {
     match mode {
         Mode::Serve => Logger::from_settings(env).with_access_log(home),
-        Mode::Embedded | Mode::Acp => Logger::from_settings(env),
+        Mode::Embedded | Mode::Acp | Mode::Native => Logger::from_settings(env),
     }
 }
 
@@ -102,9 +106,21 @@ async fn daemon(
     let log = logger(mode, env, &home);
     match mode {
         Mode::Acp => {
-            if let Some(daemon) = crate::autostart::reach(&home, &socket, env, log).await {
+            if let Some(daemon) =
+                crate::autostart::reach(&home, &socket, crate::autostart::LOCAL_URL, env, log).await
+            {
                 return bridge(daemon).await;
             }
+        }
+        Mode::Native => {
+            let chats = crate::browsers::chats_folder(&home, env).map_err(RunError::Bridge)?;
+            let url = crate::browsers::BROWSER_URL;
+            let Some(daemon) = crate::autostart::reach(&home, &socket, url, env, log).await else {
+                return Err(RunError::NotReached);
+            };
+            return crate::browsers::host(daemon, env, &chats)
+                .await
+                .map_err(RunError::Bridge);
         }
         Mode::Embedded => {}
         // Before anything is read or probed: a `serve` started while one runs says which, at once.
@@ -213,7 +229,7 @@ async fn serve(
         None
     };
     let signals = tokio::spawn(shut_down_on_signal(send));
-    let core = assembly::core(started, kept, shell_marks::launch(env, &home, log), env);
+    let core = assembly::core(started, kept, (env, &home, log), &mut adapters).await;
     shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
@@ -250,20 +266,6 @@ async fn serve_harnesses(
     drop(mailbox.send(Mail::Input(Input::Started { path })).await);
 }
 
-/// `daemon.toml` for a daemon on stdio: `acp --embedded` and `acp`'s fallback serve exactly when
-/// `serve` cannot, and `serve` refuses a file it cannot read, so here such a file is said in the
-/// log and the defaults are used (a harness unused for `IDLE_MS` is stopped).
-fn stdio_settings(home: &Path, log: Logger) -> DaemonSettings {
-    boot::daemon_settings(home).unwrap_or_else(|error| {
-        log.write(
-            &Log::new(Level::Warn, "daemon_toml.ignored")
-                .with("file", home.join("daemon.toml").display())
-                .with("error", error),
-        );
-        DaemonSettings::default()
-    })
-}
-
 /// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
 /// read starts with none, said in the log.
 fn remembered(
@@ -295,7 +297,7 @@ fn decided(
     serving: Option<&ListenFlags>,
 ) -> Result<(DaemonSettings, Option<ListenPlan>), RunError> {
     let Some(flags) = serving else {
-        return Ok((stdio_settings(home, log), None));
+        return Ok((assembly::stdio_settings(home, log), None));
     };
     let settings = boot::daemon_settings(home)?;
     let plan = settings.listen.decide(flags)?;

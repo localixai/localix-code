@@ -115,6 +115,9 @@ tmux new -d -s localixd localixd serve
   reports, the process in front, and in zsh and bash where each command starts and ends. An
   agent's tool reads one without viewing it: its text, its screen, and a wait for a text, a
   prompt or a command's end.
+- **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
+  and every agent reaches it as a server on this machine; while the client is closed, the agent
+  is told so and its turn goes on.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet
   at rest.
 
@@ -123,6 +126,7 @@ tmux new -d -s localixd localixd serve
 | From                             | How                                                                                            | Read                                                                                  |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
+| Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
 | a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
 | your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |

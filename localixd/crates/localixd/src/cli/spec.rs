@@ -203,6 +203,16 @@ pub(crate) const ROOT: Spec = Spec {
             |_| Command::Stop,
         ),
         leaf(
+            "browsers",
+            "let the Chromium browsers here start localixd for Localix Code for Chrome (install.sh \
+             does this)",
+            &[],
+            &[flag("--remove", "take that away again")],
+            |given| Command::Browsers {
+                remove: given.flag("--remove"),
+            },
+        ),
+        leaf(
             "harnesses",
             "the agents it knows and whether each can run here",
             &[],

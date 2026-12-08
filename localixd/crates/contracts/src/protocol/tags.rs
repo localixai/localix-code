@@ -115,7 +115,7 @@ pub const AGENT_CAPABILITIES_V2: &[(&str, Support)] = &[
     ("session.title", todo("see `session/set_title`")),
     (
         "session.mcp.acp",
-        todo("MCP over ACP, from devices granted `mcp.local` (S1)"),
+        done("from any device: given to the harness as the loopback bridge's `http` server"),
     ),
     ("session.prompt.skill.inline", UNSTABLE),
     ("providers", UNSTABLE),

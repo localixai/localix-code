@@ -118,7 +118,8 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Terminal(_)
             | Effect::Log(_)
             | Effect::Exit
-            | Effect::Devices(..) => continue,
+            | Effect::Devices(..)
+            | Effect::Mcp(..) => continue,
         };
         run(core, next, answers);
     }

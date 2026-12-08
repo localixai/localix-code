@@ -69,15 +69,19 @@ pub enum NotStarted {
     Said(String),
 }
 
-/// The `serve` reached on `socket`: the one that answers, else one started; none when neither,
-/// said in the log, and `acp` serves on its own.
+/// Where a client of this machine reaches `serve` on its socket, as the device `local`.
+pub const LOCAL_URL: &str = "ws://localhost/acp";
+
+/// The `serve` reached on `socket` at `url`: the one that answers, else one started; none when
+/// neither, said in the log, and `acp` serves on its own.
 pub async fn reach(
     home: &Path,
     socket: &Path,
+    url: &str,
     env: &BTreeMap<String, String>,
     log: Logger,
 ) -> Option<Lines> {
-    if let Ok(daemon) = Socket::connect(socket, CLIENT_MESSAGE_BYTES).await {
+    if let Ok(daemon) = Socket::connect_to(socket, url, CLIENT_MESSAGE_BYTES).await {
         return Some(daemon);
     }
     let said = match start(home, socket, env).await {
@@ -93,7 +97,7 @@ pub async fn reach(
         "serve.started"
     };
     log.write(&Log::new(Level::Info, event).with("said", &said));
-    match Socket::connect(socket, CLIENT_MESSAGE_BYTES).await {
+    match Socket::connect_to(socket, url, CLIENT_MESSAGE_BYTES).await {
         Ok(daemon) => Some(daemon),
         Err(error) => {
             log.write(&Log::new(Level::Warn, "serve.unreachable").with("error", error));

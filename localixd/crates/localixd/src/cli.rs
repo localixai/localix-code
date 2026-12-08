@@ -31,6 +31,11 @@ pub enum Command {
     },
     /// `stop`.
     Stop,
+    /// `browsers [--remove]`.
+    Browsers {
+        /// Take the host files away.
+        remove: bool,
+    },
     /// `harnesses [--json]`.
     Harnesses {
         /// As JSON.
@@ -111,6 +116,15 @@ pub fn run(args: impl IntoIterator<Item = impl Into<OsString>>) -> ExitCode {
         write(true, &format!("localixd: {failed}\n"));
         return ExitCode::from(127);
     }
+    // A browser starts its native messaging host with the extension's origin as the first
+    // argument (`crate::browsers`): never typed by a person, so in no help.
+    if args.first().is_some_and(|first| {
+        first
+            .to_string_lossy()
+            .starts_with(crate::browsers::ORIGIN_PREFIX)
+    }) {
+        return crate::serve::run(crate::serve::Mode::Native, &ListenFlags::default());
+    }
     let args: Vec<String> = args
         .into_iter()
         .map(|arg| arg.to_string_lossy().into_owned())
@@ -162,6 +176,7 @@ fn dispatch(command: Command) -> ExitCode {
             crate::serve::run(mode, &ListenFlags::default())
         }
         Command::Stop => crate::stop::run(),
+        Command::Browsers { remove } => crate::browsers::run(remove),
         Command::Harnesses { json } => crate::listing::run(json),
         Command::Harness(Harness::Check { id }) => crate::check::run(&id),
         Command::Harness(Harness::Available) => crate::added::run(&crate::added::Added::Available),

@@ -1,7 +1,8 @@
 //! The port of where things are: the person's home, the daemon's own folder and the cache, read
 //! from the daemon's environment as this system names them, and which of its variables every
 //! program the daemon starts for the person is given (S3's base set). The pure crates are handed
-//! these as data, never the names of the variables.
+//! these as data, never the names of the variables. And where the person's Chromium browsers keep
+//! their own folders, for a native messaging host's file (Localix Code for Chrome).
 
 use std::collections::BTreeMap;
 use std::io;
@@ -53,4 +54,19 @@ pub trait Places {
     /// # Errors
     /// What reading the path fails with: nothing there, no access.
     fn real(path: &Path) -> io::Result<PathBuf>;
+
+    /// The folders the person's Chromium browsers keep their settings in on this system, each
+    /// with the browser's name, `person` being their home: a browser looks for a native messaging
+    /// host's file in `NativeMessagingHosts` there. Each browser this system has a folder for,
+    /// installed or not; none where browsers find hosts another way (Windows: the registry).
+    fn browser_folders(person: &Path) -> Vec<BrowserFolder>;
+}
+
+/// A Chromium browser's own folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BrowserFolder {
+    /// How the person knows it: `Google Chrome`, `Brave`.
+    pub name: &'static str,
+    /// Its folder, inside the person's home.
+    pub folder: PathBuf,
 }

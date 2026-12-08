@@ -73,7 +73,7 @@ pub const AGENT_METHODS_V2: &[(&str, Support)] = &[
     ("providers/disable", UNSTABLE),
     (
         "mcp/message",
-        todo("MCP over ACP: the harness would reach the client; see `session.mcp.acp`"),
+        done("a harness's call of an `acp` server, to the client that last declared it"),
     ),
 ];
 
@@ -96,7 +96,10 @@ pub const CLIENT_METHODS_V2: &[(&str, Support)] = &[
         done("to the watchers of the link's session, or the client of a tied link"),
     ),
     ("auth/status_update", UNSTABLE),
-    ("mcp/message", todo("see `AGENT_METHODS_V2`")),
+    (
+        "mcp/message",
+        todo("harnesses are given the bridge's `http` server"),
+    ),
 ];
 
 /// The methods both sides handle.

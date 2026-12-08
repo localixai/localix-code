@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::Unix;
-use crate::places::{PathStyle, Places};
+use crate::places::{BrowserFolder, PathStyle, Places};
 
 /// The variables every program the daemon starts for the person sees (S3). `BROWSER` is the
 /// browser the person chose, which a program that signs in through one opens where no desktop
@@ -33,6 +33,31 @@ const BASE: [&str; 20] = [
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
     "NODE_EXTRA_CA_CERTS",
+];
+
+/// The Chromium browsers' own folders on macOS, under `~/Library/Application Support`.
+const MACOS_BROWSERS: [(&str, &str); 10] = [
+    ("Google Chrome", "Google/Chrome"),
+    ("Google Chrome Beta", "Google/Chrome Beta"),
+    ("Google Chrome Dev", "Google/Chrome Dev"),
+    ("Google Chrome Canary", "Google/Chrome Canary"),
+    ("Google Chrome for Testing", "Google/Chrome for Testing"),
+    ("Chromium", "Chromium"),
+    ("Brave", "BraveSoftware/Brave-Browser"),
+    ("Microsoft Edge", "Microsoft Edge"),
+    ("Arc", "Arc/User Data"),
+    ("Vivaldi", "Vivaldi"),
+];
+
+/// The Chromium browsers' own folders on Linux and the other Unix systems, under `~/.config`.
+const LINUX_BROWSERS: [(&str, &str); 7] = [
+    ("Google Chrome", "google-chrome"),
+    ("Google Chrome Beta", "google-chrome-beta"),
+    ("Google Chrome Dev", "google-chrome-unstable"),
+    ("Chromium", "chromium"),
+    ("Brave", "BraveSoftware/Brave-Browser"),
+    ("Microsoft Edge", "microsoft-edge"),
+    ("Vivaldi", "vivaldi"),
 ];
 
 impl Places for Unix {
@@ -70,5 +95,19 @@ impl Places for Unix {
 
     fn real(path: &Path) -> io::Result<PathBuf> {
         std::fs::canonicalize(path)
+    }
+
+    fn browser_folders(person: &Path) -> Vec<BrowserFolder> {
+        let (under, browsers): (&str, &[(&'static str, &str)]) = if cfg!(target_os = "macos") {
+            ("Library/Application Support", &MACOS_BROWSERS)
+        } else {
+            (".config", &LINUX_BROWSERS)
+        };
+        (browsers.iter())
+            .map(|(name, folder)| BrowserFolder {
+                name,
+                folder: person.join(under).join(folder),
+            })
+            .collect()
     }
 }

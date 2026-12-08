@@ -14,6 +14,9 @@ localixd-os = { path = "../os" }
 # The link's TLS (`wss`): ring and the system's verifier, the copies ureq links (root Cargo.toml).
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
+# A native messaging piece is JSON (`native`).
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 # `net` (the Unix socket, the link's TCP), `io-std` (stdio), `io-util`, `fs` (the socket's folder
 # and mode), `rt`, `sync` and `macros` (a link stream's one task, its bounded channels and the

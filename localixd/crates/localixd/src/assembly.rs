@@ -3,12 +3,30 @@
 //! history each keeps), the models the person starred, and the shell a `shell` terminal runs.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use localixd_config::daemon::{DaemonSettings, IdleMinutes};
 use localixd_contracts::ext::models::ModelValue;
 use localixd_core::terminals::TerminalLimits;
-use localixd_core::{Boot, Core, Launch};
+use localixd_core::{Boot, Core, Level, Log};
 use localixd_os::{Native, Places as _};
+
+use crate::adapters::Adapters;
+use crate::log::Logger;
+
+/// `daemon.toml` for a daemon on stdio: `acp --embedded` and `acp`'s fallback serve exactly when
+/// `serve` cannot, and `serve` refuses a file it cannot read, so here such a file is said in the
+/// log and the defaults are used (a harness unused for `IDLE_MS` is stopped).
+pub(crate) fn stdio_settings(home: &Path, log: Logger) -> DaemonSettings {
+    crate::boot::daemon_settings(home).unwrap_or_else(|error| {
+        log.write(
+            &Log::new(Level::Warn, "daemon_toml.ignored")
+                .with("file", home.join("daemon.toml").display())
+                .with("error", error),
+        );
+        DaemonSettings::default()
+    })
+}
 
 /// How long a harness process nothing holds keeps running, as `settings` say.
 #[must_use]
@@ -36,21 +54,25 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
 }
 
 /// The core over what was read at boot: the models the person starred, the terminals' limits
-/// `daemon.toml` gives, the shell a terminal of the shell source runs, and the person's home in
-/// the daemon's environment `env`, where a terminal named no folder starts (the system's,
-/// `localixd_os::Places::home`, R6).
-pub(crate) fn core(
+/// `daemon.toml` gives, the shell a terminal of the shell source runs (`crate::shell_marks`, from
+/// the daemon's environment `env` and its folder `home`), the person's home in `env`, where a
+/// terminal named no folder starts (the system's, `localixd_os::Places::home`, R6), and the MCP
+/// bridge `adapters` start for it, through which a harness reaches a client's own servers
+/// (`crate::mcp`).
+pub(crate) async fn core(
     started: Boot,
     kept: (Vec<ModelValue>, TerminalLimits),
-    shell: Launch,
-    env: &BTreeMap<String, String>,
+    (env, home, log): (&BTreeMap<String, String>, &Path, Logger),
+    adapters: &mut Adapters,
 ) -> Core {
     let (favorites, limits) = kept;
+    let shell = crate::shell_marks::launch(env, home, log);
     Core::new(started)
         .with_favorites(favorites)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
         .with_home(Native::home(env).map(str::to_owned))
+        .with_mcp_bridge(adapters.serve_mcp().await)
 }
 
 #[cfg(test)]

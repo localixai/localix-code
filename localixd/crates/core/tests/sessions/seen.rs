@@ -1,4 +1,5 @@
-//! The rig's fake store, and how a test reads what a client was sent.
+//! The rig's fake store, a session made through it, and how a test reads what a client was
+//! sent.
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::frame::{Inbound, ReqId};
@@ -7,9 +8,21 @@ use localixd_contracts::store::SessionRecord;
 use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
 use serde_json::{Value, json};
 
-use crate::rig::{Asked, Got, NO_ANSWER, Rig};
+use crate::rig::{Asked, CWD, Got, NO_ANSWER, Rig};
 
 impl Rig {
+    /// A session made through the harness: its id and the harness's own id of it.
+    pub(crate) fn new_session(&mut self, conn: ConnId, theirs: &str) -> String {
+        let req = self.request(conn, "session/new", json!({ "cwd": CWD, "mcpServers": [] }));
+        let asked = self.take("session/new");
+        self.answer(&asked, json!({ "sessionId": theirs, "configOptions": [] }));
+        let got = self.drain(conn);
+        Self::answer_to(&got, req).unwrap()["sessionId"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
     pub(crate) fn store(&mut self, call: StoreCall) -> StoreAnswer {
         match call {
             StoreCall::IdFor {

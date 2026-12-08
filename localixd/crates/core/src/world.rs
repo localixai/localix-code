@@ -63,6 +63,9 @@ pub struct World {
     pub(crate) paths: PathFlavor,
     /// The wall clock at [`Now`] zero, in milliseconds since the Unix epoch (`Boot::wall_ms`).
     wall_ms: u64,
+    /// Where the shell's MCP bridge listens, `http://127.0.0.1:<port>/mcp/<secret>`; none, no
+    /// bridge, and no client is offered `acp` MCP servers (`Core::with_mcp_bridge`).
+    pub(crate) mcp_bridge: Option<String>,
 }
 
 impl World {
@@ -81,6 +84,7 @@ impl World {
             version,
             paths: PathFlavor::Posix,
             wall_ms,
+            mcp_bridge: None,
         }
     }
 
@@ -116,6 +120,18 @@ impl World {
     #[must_use]
     pub fn version(&self) -> &str {
         &self.version
+    }
+
+    /// Where the MCP bridge listens, when there is one: what an `acp` server's `http` stand-in
+    /// is addressed under.
+    #[must_use]
+    pub fn mcp_bridge(&self) -> Option<&str> {
+        self.mcp_bridge.as_deref()
+    }
+
+    /// Answers a message posted to the MCP bridge.
+    pub fn mcp_reply(&mut self, id: crate::io::McpCallId, reply: crate::io::McpReply) {
+        self.out.push(Effect::Mcp(id, reply));
     }
 
     /// The client connections and their grants.

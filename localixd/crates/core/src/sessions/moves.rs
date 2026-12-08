@@ -101,7 +101,9 @@ impl Sessions {
             .clone()
             .or_else(|| live.mcp_servers.clone())
             .unwrap_or_else(|| json!([]));
-        let params = json!({ "cwd": live.cwd, "mcpServers": mcp });
+        let chat = super::bridge::Chat::Session(id.clone());
+        let servers = self.bridge.servers(world.mcp_bridge(), &chat, &mcp);
+        let params = json!({ "cwd": live.cwd, "mcpServers": servers });
         live.moving = true;
         let waiting = Wait::Moved {
             from,

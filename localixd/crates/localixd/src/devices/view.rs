@@ -45,7 +45,9 @@ impl AccessView {
     #[must_use]
     pub fn admitted(&self, device: &DeviceId) -> Option<DeviceGrant> {
         let grant = self.grants.iter().find(|grant| &grant.device == device)?;
-        let holds = if *device == DeviceId::local() {
+        // This machine's browser comes through the socket as `local` does, a narrower `local`:
+        // it holds while `local` would.
+        let holds = if *device == DeviceId::local() || *device == DeviceId::browser() {
             self.local_admitted
         } else {
             self.tokens

@@ -79,6 +79,11 @@ impl Sessions {
             return;
         }
         let mcp = self.spares.servers(harness);
+        // A spare is made before any client says it serves a server, so none would answer its
+        // harness's first MCP calls (`bridge.rs`): chats with a client's own servers take none.
+        if super::bridge::has_acp(&mcp) {
+            return self.let_spare_go(world, harness);
+        }
         if let Some(spare) = self.spares.kept.get(harness) {
             if spare.cwd == cwd && spare.mcp == mcp {
                 return;
@@ -164,6 +169,17 @@ impl Sessions {
         match self.spares.kept.remove(harness)?.state {
             State::Made(made) => Some(made),
             State::Making => None,
+        }
+    }
+
+    /// `harness` keeps no spare from now: one made is closed in it.
+    fn let_spare_go(&mut self, world: &mut World, harness: &HarnessId) {
+        if let Some(Spare {
+            state: State::Made(made),
+            ..
+        }) = self.spares.kept.remove(harness)
+        {
+            close(world, harness, &made["sessionId"]);
         }
     }
 

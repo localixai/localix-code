@@ -212,6 +212,27 @@ fn local_mcp_servers_need_mcp_local() {
     );
 }
 
+/// A server the client serves itself (`acp`) is neither started nor dialled here: a device
+/// without mcp.local may name it, beside a web server, but not beside a local one.
+#[test]
+fn a_clients_own_mcp_server_needs_no_mcp_local() {
+    let mut daemon = Daemon::new();
+    let phone = daemon.client(chat(None, None));
+    let own = json!({ "type": "acp", "name": "browser", "serverId": "srv-1" });
+    let web =
+        json!({ "type": "http", "name": "w", "url": "https://mcp.example.com/", "headers": [] });
+    let stdio = json!({ "type": "stdio", "name": "x", "command": "/bin/x", "args": [], "env": [] });
+    assert!(
+        daemon
+            .new_session_with(phone, &json!({ "mcpServers": [own, web] }))
+            .is_ok()
+    );
+    let error = daemon
+        .new_session_with(phone, &json!({ "mcpServers": [own, stdio] }))
+        .unwrap_err();
+    assert_eq!(refused(&error), ("not-granted", "mcp.local"));
+}
+
 /// A call on a session access does not know waits for the store's record, and is decided by its
 /// folder.
 #[test]

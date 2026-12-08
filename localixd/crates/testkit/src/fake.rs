@@ -92,8 +92,9 @@ impl FakeWorld {
         }
         match effect {
             Effect::Client(conn, frame) => self.sent_client(conn, frame, open),
-            // The simulation runs no terminal's PTY: it opens none and hears none.
-            Effect::CloseClient(_) | Effect::Log(_) | Effect::Terminal(_) => {}
+            // The simulation runs no terminal's PTY and no MCP bridge: it opens none, posts
+            // nothing and hears none.
+            Effect::CloseClient(_) | Effect::Log(_) | Effect::Terminal(_) | Effect::Mcp(..) => {}
             Effect::Spawn(spawn) => {
                 let twice = self.harness_of.iter().any(|(conn, harness)| {
                     self.running.contains(conn) && *harness == spawn.harness

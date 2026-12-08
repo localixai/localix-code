@@ -159,6 +159,7 @@ impl Core {
             }
             Input::Grants(grants) => self.regranted(&grants),
             Input::Terminal(id, event) => self.terminals.heard(&mut self.world, &id, event),
+            Input::Mcp(call) => self.sessions.mcp(&mut self.world, call),
             Input::Due => {
                 while let Some(due) = self.world.deadlines.take_due(self.world.now) {
                     self.due(due);

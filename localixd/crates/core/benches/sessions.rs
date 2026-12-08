@@ -146,7 +146,8 @@ impl Rig {
                 | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit
-                | Effect::Devices(..) => None,
+                | Effect::Devices(..)
+                | Effect::Mcp(..) => None,
             };
             if let Some(input) = next {
                 self.feed(input);

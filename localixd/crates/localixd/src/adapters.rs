@@ -115,6 +115,9 @@ pub struct Adapters {
     devices: crate::devices::DevicesLink,
     /// The terminals' PTYs.
     terminals: TerminalsLink,
+    /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
+    /// listens.
+    mcp: Option<crate::mcp::McpLink>,
 }
 
 impl Adapters {
@@ -139,7 +142,17 @@ impl Adapters {
             files: None,
             groups: crate::groups::Keeper::default(),
             catalog: None,
+            mcp: None,
         }
+    }
+
+    /// Starts the MCP bridge (`crate::mcp`): the base of its addresses, for the core; none when
+    /// it could not listen.
+    pub async fn serve_mcp(&mut self) -> Option<String> {
+        let (link, base) =
+            crate::mcp::start(&mut self.tasks, self.mailbox.clone(), self.log).await?;
+        self.mcp = Some(link);
+        Some(base)
     }
 
     /// Follows `access.toml` from now on: each change reaches the core as each device's grant.
@@ -232,6 +245,11 @@ impl Executor for Adapters {
             Effect::Exit => {}
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
+            Effect::Mcp(call, reply) => {
+                if let Some(mcp) = &self.mcp {
+                    mcp.reply(call, reply).await;
+                }
+            }
         }
     }
 
@@ -296,7 +314,8 @@ impl Executor for Adapters {
             | Input::Shutdown
             | Input::Retire
             | Input::Started { .. }
-            | Input::Preparing(_) => {}
+            | Input::Preparing(_)
+            | Input::Mcp(_) => {}
         }
     }
 }

@@ -188,7 +188,7 @@
         },
         "x-side": "client"
       },
-      "why": "real drift: the Rust crate (a newer revision of the specification) adds sessionId and toolCallId to the mcp/message request a client is sent (x-side client), with toolCallId requiring sessionId; the TypeScript SDK has neither. mcp/message is todo in AGENT_METHODS_V2, so nothing the daemon serves carries it"
+      "why": "real drift: the Rust crate (a newer revision of the specification) adds sessionId and toolCallId to the mcp/message request a client is sent (x-side client), with toolCallId requiring sessionId; the TypeScript SDK has neither. the daemon sends it with neither (sessions/bridge_calls.rs), as the clients' SDK has it"
     },
     "ProxyNotification": {
       "only": "ts",

@@ -1,7 +1,7 @@
 //! What a turn does, by its prompt's first word (TypeScript `fake-script.ts`): `say`, `think`,
 //! `tool`, `permit`, `background [ms]`, `ask`, `link`, `slow [n] [gapMs]`, `edit`, `plan`,
-//! `notice [title]`, `meta`, `usage`, `limit <window> <used> [resets]`, `subagent`, `crash`,
-//! `fail`; anything else is echoed. An error is the turn's failure, which its runner reports in the idle
+//! `notice [title]`, `meta`, `usage`, `limit <window> <used> [resets]`, `subagent`,
+//! `mcp <name> <method>`, `crash`, `fail`; anything else is echoed. An error is the turn's failure, which its runner reports in the idle
 //! `state_update`.
 
 use super::background::background;
@@ -96,6 +96,7 @@ pub(super) async fn run(turn: &Turn, text: &str) -> Result<Stop, RpcError> {
         }
         "limit" => limit(turn, rest).await,
         "subagent" => super::subagent::subagent(turn).await,
+        "mcp" => super::mcp::mcp(turn, rest).await,
         "crash" => {
             // A process exits 3 mid-turn: nothing more of this turn is sent.
             turn.agent.crashed.abort();

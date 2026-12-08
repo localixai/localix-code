@@ -55,6 +55,35 @@ the command `localixd`, the arguments `["acp"]`.
 text frame per message. Whoever can open the socket is the person at the machine, the device
 `local`. A request to another path is answered 404; a request to `/acp` that is no upgrade, 426.
 
+### A browser on this machine
+
+Localix Code for Chrome needs no port and no token: the browser starts `localixd` itself through
+its native messaging. `localixd browsers` (which `install.sh` runs) writes the host file
+`ai.localix.localixd.json` into `NativeMessagingHosts` under each Chromium browser's folder that
+exists for this user, naming the program (`~/.local/bin/localixd`, which follows every update) and
+the one extension that may start it; `--remove` takes the files away. The browser starts
+`localixd chrome-extension://<id>/`, which reaches the `serve` of its folder as `localixd acp`
+does, starting one when none runs.
+
+It is not `local` but the narrower device `browser`, which any client of the socket may ask to be
+(`ws://localhost/acp?device=browser`; any other device asked for there is refused `403`). What a
+page shows an agent is written by whoever made the page, so while `access.toml` does not list
+`browser` its grant keeps it to its chats' folder, `~/.localix/chrome` (made by the host when
+missing): it may start, read, prompt, approve, configure and delete the sessions there, and read
+and write their files, `files/mkdir` making a folder for each new chat; it may not browse the
+machine, change git, open a shell, sign an agent in, name a local MCP server, update the daemon or
+manage devices. A person lets it do more by listing `[devices.browser]` in `access.toml`, as any
+device. It connects while `local` would.
+
+Each message, either way, is a 32-bit length in the machine's byte order and that much JSON. The
+first toward the browser is
+`{"hello": {"home": "/Users/me", "chats": "/Users/me/.localix/chrome", "version": "0.7.0"}}`: the
+person's home, the chats' folder by its real path, and the daemon's version. Every message
+after it, either way, is a piece of an ACP line, `{"text": "…", "more": true}` and the last with
+`"more": false`: a browser takes at most 1 MiB in one message from its host, so a piece holds at
+most 128 KiB of the line, cut on a character's edge. A line past 32 MiB, or a message that is no
+piece, ends the connection.
+
 ### The TCP port
 
 `serve --listen` or `daemon.toml` may open a TCP port as well (flags over the file,
@@ -103,7 +132,7 @@ capabilities:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -308,6 +337,58 @@ or one at a loopback or private address. It is refused with:
 | `-32003` | the device may not start a session there (`data`: the capability and why)                                                                                                                                       |
 | `-32602` | the folder is relative, missing or the daemon's own; `no such harness` (`data.harness`); the harness needs a command that is not installed (`data.missing`); it speaks neither ACP v1 nor v2 (`data.supported`) |
 | `-32603` | the harness did not start, or the daemon is stopping (`data.harness`)                                                                                                                                           |
+
+### MCP servers a client serves (`acp`)
+
+A client may serve an MCP server itself, a browser's tools say, and give it to a session as an
+`acp` server: `initialize` offers `session.mcp.acp`, and `session/new` and `session/resume` take
+one in `mcpServers` beside the others. The daemon starts and dials nothing for it, so it needs no
+`mcp.local`; the rest of the list still needs what it needs.
+
+```json acp-v2 McpServerAcp
+{ "type": "acp", "name": "browser", "serverId": "srv-1" }
+```
+
+A harness is given it as an `http` server of the daemon's MCP bridge, one loopback port per run of
+the daemon, at an address that holds a secret of 256 bits drawn at the start, the chat and the
+server's name (percent-encoded):
+`http://127.0.0.1:<port>/mcp/<secret>/<chat>/<name>`, with no headers. The chat is the session's
+id; a session being made has no id until its harness answers, and its harness may call before
+that, so `session/new` names it `new-` and 16 hex digits drawn for it, which stands for the session
+from then on. A chat with an `acp` server takes no spare: a spare's harness would call before any
+client said it serves the server. A daemon that could not take a port offers no `acp` and leaves
+such servers out of what a harness is given.
+
+A request the harness posts there goes as `mcp/message` to the one connection that last declared
+the server for that session (by `session/new` or `session/resume`), never to the other watchers;
+a later declaration takes over, and a connection's close forgets its own:
+
+```json acp-v2 MessageMcpRequest
+{ "serverId": "srv-1", "requestId": "localixd-7", "method": "tools/list", "params": {} }
+```
+
+The client answers with the MCP result or the MCP error, which the harness reads as the response
+to its request, under its own id; an ACP error is read as an MCP error of the same code and
+message. The notifications and responses the harness posts are taken and not passed on, and so
+are a client's own `mcp/message` notifications: the bridge keeps no stream back to a harness.
+
+```json acp-v2 MessageMcpResponse
+{ "result": { "tools": [{ "name": "snapshot", "inputSchema": { "type": "object" } }] } }
+```
+
+When no open connection serves the server (the chat's browser panel was closed), the bridge
+answers itself so the agent's turn goes on: `tools/call` with a result whose `isError` is true and
+whose text says the browser panel of this chat is closed; `tools/list` and `initialize` with the
+last result a client gave for that server (kept for 64 servers, 1 MiB each), else an error; `ping`
+with `{}`; anything else with an error. A client that does not answer within 120 seconds is sent
+`$/cancel_request` for it, and the harness reads an error (`-32603`); at most 256 calls wait for
+clients at once.
+
+The bridge is HTTP as MCP's streamable transport needs it and no more: a POST of one JSON-RPC
+message, a request answered `200` with JSON and a notification or a response `202` with no body;
+GET and DELETE `405` (no stream, no MCP session); an address it did not give `404`; a body with no
+`content-length` `411` and one over 4 MiB `413`; a `host` other than `127.0.0.1`, `localhost` or
+`[::1]`, or any `origin` (a page in a browser), `403`. It serves 64 connections at once.
 
 ### The model select, and moving a session
 

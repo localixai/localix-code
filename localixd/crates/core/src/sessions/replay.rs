@@ -32,8 +32,10 @@ impl Sessions {
             self.streams
                 .counted(id, super::stream::Stream::forget_history);
         }
+        let chat = super::bridge::Chat::Session(id.clone());
+        let servers = self.bridge.servers(world.mcp_bridge(), &chat, &mcp);
         let mut request =
-            json!({ "sessionId": live.harness_session, "cwd": cwd, "mcpServers": mcp });
+            json!({ "sessionId": live.harness_session, "cwd": cwd, "mcpServers": servers });
         if replay {
             request["replayFrom"] = json!({ "type": "start" });
             let tail = match &work {

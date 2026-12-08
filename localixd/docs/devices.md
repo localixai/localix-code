@@ -11,7 +11,10 @@ every capability, the profiles and the refusal codes, is in
 There is one wire, ACP over WebSocket, one text frame per message. A client differs from another
 only by the device its credential names and what `access.toml` grants that device:
 
-- the Unix socket (`daemon.sock`, 0600) is the device `local`;
+- the Unix socket (`daemon.sock`, 0600) is the device `local`, or `browser` when the address asks
+  for it (`?device=browser`): this machine's browser, which the daemon runs for Localix Code for
+  Chrome, kept to its chats' folder `~/.localix/chrome` while `access.toml` does not list it
+  ([protocol.md](protocol.md#a-browser-on-this-machine));
 - the TCP port, when `serve --listen` or `daemon.toml` sets one (`[listen] tcp = "127.0.0.1:7787"`,
   `allowed_origins`), takes `Authorization: Bearer <token>` (a token of `devices add --token`, or
   the owner's `token`) or a browser's `?ticket=`, traded for its token by `POST /ticket`

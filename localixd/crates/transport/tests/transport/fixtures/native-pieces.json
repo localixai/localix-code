@@ -1,0 +1,32 @@
+[
+  { "line": "", "piece": 8, "pieces": [{ "text": "", "more": false }] },
+  { "line": "{\"a\":1}", "piece": 8, "pieces": [{ "text": "{\"a\":1}", "more": false }] },
+  {
+    "line": "{\"text\":\"hello\"}",
+    "piece": 8,
+    "pieces": [
+      { "text": "{\"text\":", "more": true },
+      { "text": "\"hello\"}", "more": false }
+    ]
+  },
+  {
+    "line": "привет мир",
+    "piece": 5,
+    "pieces": [
+      { "text": "пр", "more": true },
+      { "text": "ив", "more": true },
+      { "text": "ет ", "more": true },
+      { "text": "ми", "more": true },
+      { "text": "р", "more": false }
+    ]
+  },
+  {
+    "line": "a😀b",
+    "piece": 4,
+    "pieces": [
+      { "text": "a", "more": true },
+      { "text": "😀", "more": true },
+      { "text": "b", "more": false }
+    ]
+  }
+]

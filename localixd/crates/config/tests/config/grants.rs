@@ -218,6 +218,56 @@ fn the_owner_may_do_everything_but_a_shell_and_local_may_do_everything_until_lis
 }
 
 #[test]
+fn this_machines_browser_has_chats_in_its_folder_alone_until_the_file_lists_it() {
+    let today = day("2026-11-22");
+    let chats = "/home/me/.localix/chrome";
+    let browser = AccessConfig::default()
+        .browser_grant(&today, POSIX, chats)
+        .unwrap();
+    assert_eq!(browser, DeviceGrant::browser(chats.to_owned()));
+    assert_eq!(browser.device, DeviceId::browser());
+    let inside = folder("/home/me/.localix/chrome/2026-12-07-a1b2");
+    for allowed in [
+        Capability::SessionsStart,
+        Capability::SessionsPrompt,
+        Capability::FilesWrite,
+    ] {
+        assert_eq!(
+            browser.decide(allowed, &inside),
+            Decision::Allow,
+            "{allowed:?}"
+        );
+        assert_eq!(
+            browser.decide(allowed, &folder("/home/me")),
+            Decision::Deny,
+            "{allowed:?} outside its folder"
+        );
+    }
+    for refused in [
+        Capability::TerminalsShell,
+        Capability::FsBrowse,
+        Capability::GitWrite,
+        Capability::AgentsLogin,
+        Capability::McpLocal,
+        Capability::DaemonUpdate,
+        Capability::DevicesManage,
+    ] {
+        assert_eq!(
+            browser.decide(refused, &inside),
+            Decision::Deny,
+            "{refused:?}"
+        );
+    }
+    // The person may narrow it, or let it do more, in `access.toml` as any device.
+    let listed = AccessConfig::parse("[devices.browser]\nprofile = \"viewer\"\n").unwrap();
+    let viewer = listed.browser_grant(&today, POSIX, chats).unwrap();
+    assert_eq!(
+        viewer.decisions.of(Capability::SessionsStart),
+        Decision::Deny
+    );
+}
+
+#[test]
 fn the_ask_timeout_is_the_files_or_a_minute() {
     assert_eq!(AccessConfig::default().ask_timeout_seconds(), 60);
     let set = AccessConfig::parse("[defaults]\nask_timeout_seconds = 5\n").unwrap();

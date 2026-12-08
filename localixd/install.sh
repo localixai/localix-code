@@ -146,6 +146,8 @@ mkdir -p "${link%/*}"
 ln -sfn "$bins/localixd-$version" "$link.new"
 mv -f "$link.new" "$link"
 say "Installed localixd $version: $link -> $bins/localixd-$version"
+# Localix Code for Chrome starts localixd itself in each Chromium browser this writes a file for.
+"$link" browsers >&2 || say "Localix Code for Chrome: run localixd browsers to let a browser start it"
 case ":$PATH:" in
   *":${link%/*}:"*) ;;
   *) say "Add ${link%/*} to your PATH to run localixd by name" ;;

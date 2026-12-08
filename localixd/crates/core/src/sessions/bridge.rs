@@ -1,0 +1,283 @@
+//! The MCP bridge's state: a client's own MCP servers (`acp`, ACP's MCP over ACP) reached by a
+//! harness that speaks only `http` ones. Each `acp` server a client names is given to the harness
+//! as an `http` server of the daemon's loopback bridge, `<base>/<chat>/<name>`, where `base` is
+//! `http://127.0.0.1:<port>/mcp/<secret>` (the shell's, `World::mcp_bridge`). The address names
+//! the chat and the server's name, never the client's `serverId`: a harness keeps the servers it
+//! was first given while it holds a session open (`replay.rs`), and a client that comes back
+//! declares its server under a new id, so the address outlives every connection, for the run.
+//!
+//! The chat is the daemon's session id. A session `session/new` is making has none yet (the store
+//! names it once the harness answered, `made.rs`), so its address names a number the bridge drew,
+//! `new-<16 hex>`, kept with the session's id once the store gives it ([`Bridge::made`]).
+//!
+//! Who serves a server is the client connection that last declared it, by its name, in a
+//! `session/new` or `session/resume` of that chat, with the `serverId` it said: replaced by the
+//! next declaration (another connection's, or the same one's again) and forgotten when that
+//! connection closes. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use localixd_contracts::acp::{McpServer, McpServerAcpId, McpServerHttp};
+use localixd_contracts::ids::SessionId;
+use serde_json::Value;
+
+use super::bridge_calls::InFlight;
+use super::bridge_rpc::Kind;
+use super::lru::Lru;
+use crate::ConnId;
+use crate::io::McpCallId;
+use crate::machine::Caller;
+
+/// The most addresses kept, chats being made and servers' holders: past it the oldest go, and a
+/// harness that still calls one is answered `404`.
+pub(super) const MOST_ADDRESSES: usize = 4096;
+/// The most `initialize` and `tools/list` answers kept for a closed client to stand in for.
+const MOST_REMEMBERED: usize = 64;
+/// The largest answer kept so (its JSON's bytes): a larger one is relayed, not kept.
+const REMEMBERED_BYTES: usize = 1 << 20;
+
+/// A chat as a bridge address names it.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Chat {
+    /// A session with the daemon's id.
+    Session(SessionId),
+    /// A session `session/new` is making, by the number the bridge drew for it.
+    New(u64),
+}
+
+/// What an address of a session being made starts with; a session id (a UUID) never does.
+const NEW: &str = "new-";
+
+impl Chat {
+    /// The chat an address's segment names: `new-` and 16 hex digits, else a session id.
+    pub(super) fn parse(segment: &str) -> Option<Self> {
+        if let Some(hex) = segment.strip_prefix(NEW) {
+            let drawn = u64::from_str_radix(hex, 16).ok();
+            return drawn.filter(|_| hex.len() == 16).map(Self::New);
+        }
+        (!segment.is_empty()).then(|| Self::Session(SessionId::new(segment.to_owned())))
+    }
+
+    /// Its segment in an address.
+    fn segment(&self) -> String {
+        match self {
+            Self::Session(id) => id.as_str().to_owned(),
+            Self::New(drawn) => format!("{NEW}{drawn:016x}"),
+        }
+    }
+}
+
+/// The client connection that serves a server now, and its id for it there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Holder {
+    pub(super) conn: ConnId,
+    pub(super) server: McpServerAcpId,
+}
+
+/// A chat's server: the key of every map below.
+type Server = (Chat, String);
+
+/// The bridge's state, kept by the sessions.
+#[derive(Debug, Default)]
+pub(super) struct Bridge {
+    /// Every address given to a harness.
+    given: Lru<Server, ()>,
+    /// The chats `session/new` is making, by their number: the session once the store named it.
+    making: Lru<u64, Option<SessionId>>,
+    /// The `session/new` requests whose session is not made yet, with their chat's number.
+    asked: Lru<Caller, u64>,
+    /// Who serves each server now.
+    holders: Lru<Server, Holder>,
+    /// The last `initialize` and `tools/list` results relayed for each server.
+    remembered: Lru<(Server, Kind), Value>,
+    /// The calls relayed to clients, waiting for their answers (`bridge_calls.rs`).
+    pub(super) calls: BTreeMap<McpCallId, InFlight>,
+}
+
+impl Bridge {
+    /// The servers a harness is given for `chat`: each `acp` one as the bridge's `http` server
+    /// under `base`, every other as it came; with no bridge, the `acp` ones are left out (no
+    /// client was offered them). Each address given is kept, so its messages are taken.
+    pub(super) fn servers(&mut self, base: Option<&str>, chat: &Chat, mcp: &Value) -> Value {
+        let Some(entries) = mcp.as_array() else {
+            return mcp.clone();
+        };
+        let mut given = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let Some(acp) = acp_of(entry) else {
+                given.push(entry.clone());
+                continue;
+            };
+            let Some(base) = base else { continue };
+            let url = format!("{base}/{}/{}", encoded(&chat.segment()), encoded(&acp.name));
+            let http = McpServer::Http(McpServerHttp::new(acp.name.clone(), url));
+            if let Ok(mut http) = serde_json::to_value(http) {
+                // Said even when empty, as every harness's schema asks of an `http` server.
+                if let Some(fields) = http.as_object_mut() {
+                    fields
+                        .entry("headers")
+                        .or_insert_with(|| Value::Array(Vec::new()));
+                }
+                given.push(http);
+            }
+            self.given.put((chat.clone(), acp.name), ());
+        }
+        self.given.bound(MOST_ADDRESSES);
+        Value::Array(given)
+    }
+
+    /// A `session/new` (`from`) names `acp` servers: its chat, by the number `drawn`, until the
+    /// store names its session ([`Bridge::made`]).
+    pub(super) fn new_chat(&mut self, from: Caller, drawn: u64) -> Chat {
+        self.making.put(drawn, None);
+        self.making.bound(MOST_ADDRESSES);
+        self.asked.put(from, drawn);
+        self.asked.bound(MOST_ADDRESSES);
+        Chat::New(drawn)
+    }
+
+    /// The store named the session `from` made: its chat is that session from now, and what was
+    /// declared and kept for it while it was being made moves with it.
+    pub(super) fn made(&mut self, from: Caller, id: &SessionId) {
+        let Some(drawn) = self.asked.remove(&from) else {
+            return;
+        };
+        if let Some(made) = self.making.get_mut(&drawn) {
+            *made = Some(id.clone());
+        }
+        let (was, now) = (Chat::New(drawn), Chat::Session(id.clone()));
+        let moving: Vec<Server> = self
+            .holders
+            .keys()
+            .filter(|(chat, _)| *chat == was)
+            .cloned()
+            .collect();
+        for (chat, name) in moving {
+            if let Some(holder) = self.holders.remove(&(chat, name.clone())) {
+                self.holders.put((now.clone(), name), holder);
+            }
+        }
+        let kept: Vec<(Server, Kind)> = self
+            .remembered
+            .keys()
+            .filter(|((chat, _), _)| *chat == was)
+            .cloned()
+            .collect();
+        for ((chat, name), kind) in kept {
+            if let Some(result) = self.remembered.remove(&((chat, name.clone()), kind)) {
+                self.remembered.put(((now.clone(), name), kind), result);
+            }
+        }
+    }
+
+    /// `conn` named `mcp` in a request on `chat`: it serves each `acp` server there from now.
+    pub(super) fn declare(&mut self, chat: &Chat, conn: ConnId, mcp: &Value) {
+        for acp in mcp.as_array().into_iter().flatten().filter_map(acp_of) {
+            let holder = Holder {
+                conn,
+                server: acp.server_id,
+            };
+            self.holders.put((chat.clone(), acp.name), holder);
+        }
+        self.holders.bound(MOST_ADDRESSES);
+    }
+
+    /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
+    pub(super) fn closed(&mut self, conn: ConnId) {
+        let held: Vec<Server> = self
+            .holders
+            .keys()
+            .filter(|server| self.holders.get(server).is_some_and(|it| it.conn == conn))
+            .cloned()
+            .collect();
+        for server in held {
+            self.holders.remove(&server);
+        }
+        let asked: Vec<Caller> = self
+            .asked
+            .keys()
+            .filter(|from| from.conn == conn)
+            .copied()
+            .collect();
+        for from in asked {
+            self.asked.remove(&from);
+        }
+    }
+
+    /// The chat a message to the address `<segment>/<name>` is for, when that address was given:
+    /// a session being made is that session once the store named it.
+    pub(super) fn route(&self, segment: &str, name: &str) -> Option<Chat> {
+        let chat = Chat::parse(segment)?;
+        if !self.given.contains(&(chat.clone(), name.to_owned())) {
+            return None;
+        }
+        match chat {
+            Chat::New(drawn) => match self.making.get(&drawn)? {
+                Some(id) => Some(Chat::Session(id.clone())),
+                None => Some(chat),
+            },
+            Chat::Session(_) => Some(chat),
+        }
+    }
+
+    /// Who serves `name` in `chat` now.
+    pub(super) fn holder(&self, chat: &Chat, name: &str) -> Option<&Holder> {
+        self.holders.get(&(chat.clone(), name.to_owned()))
+    }
+
+    /// Keeps a result relayed for `name` in `chat`, when it is one a closed client stands in for
+    /// and small enough.
+    pub(super) fn remember(&mut self, server: (&Chat, &str), kind: Kind, result: &Value) {
+        if !kind.remembered() {
+            return;
+        }
+        let small = serde_json::to_vec(result).is_ok_and(|bytes| bytes.len() <= REMEMBERED_BYTES);
+        let key = ((server.0.clone(), server.1.to_owned()), kind);
+        if small {
+            self.remembered.put(key, result.clone());
+            self.remembered.bound(MOST_REMEMBERED);
+        } else {
+            self.remembered.remove(&key);
+        }
+    }
+
+    /// The last result of `kind` relayed for `name` in `chat`.
+    pub(super) fn remembered(&self, chat: &Chat, name: &str, kind: Kind) -> Option<&Value> {
+        self.remembered
+            .get(&((chat.clone(), name.to_owned()), kind))
+    }
+}
+
+/// Whether `mcp` names an `acp` server.
+pub(super) fn has_acp(mcp: &Value) -> bool {
+    mcp.as_array()
+        .into_iter()
+        .flatten()
+        .any(|entry| acp_of(entry).is_some())
+}
+
+/// The `acp` server an entry of `mcpServers` is, read as the schema's type (never by its text).
+fn acp_of(entry: &Value) -> Option<localixd_contracts::acp::McpServerAcp> {
+    if let McpServer::Acp(acp) = serde_json::from_value::<McpServer>(entry.clone()).ok()? {
+        return Some(acp);
+    }
+    None
+}
+
+/// A path segment with every byte but the unreserved ones (RFC 3986) percent-encoded.
+fn encoded(segment: &str) -> String {
+    let mut out = String::with_capacity(segment.len());
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            let _written = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "bridge_tests.rs"]
+mod tests;

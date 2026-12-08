@@ -48,11 +48,16 @@ pub struct Reach {
 
 /// Whether an MCP server a request names runs as a program here or reaches this machine's own
 /// or private addresses (S1): a stdio server is a program the daemon would start, and a kind v2
-/// adds later counts as one until it is decided.
+/// adds later counts as one until it is decided. An `acp` server is the client's own, reached
+/// only over its own connection (the daemon's bridge asks that client, `sessions/bridge.rs`):
+/// nothing here is started or dialled for it, so it never needs `mcp.local`.
 #[must_use]
 pub fn reaches_here(server: &McpServer) -> bool {
     if let McpServer::Http(http) = server {
         return reaches_this_machine(&http.url);
+    }
+    if let McpServer::Acp(_) = server {
+        return false;
     }
     true
 }

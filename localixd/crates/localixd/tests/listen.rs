@@ -3,8 +3,9 @@
 //! --token` connects and a wrong one is turned away with the recorded status and words, a
 //! browser's ticket is good once, and a revoke closes the device's connections `4403`; the
 //! socket's `local` revoked by `access.toml`, closed and then refused; `devices add` handing a
-//! browser's invite to the running `serve`; and what `access.log` says of each. `network`: `serve`'s
-//! flags and protected mode.
+//! browser's invite to the running `serve`; and what `access.log` says of each. `browser`: this
+//! machine's browser asking the socket for its own narrower device. `network`: `serve`'s flags
+//! and protected mode.
 
 #![allow(
     clippy::unwrap_used,
@@ -13,6 +14,8 @@
     reason = "test code: a broken fixture is the test's failure"
 )]
 
+#[path = "listen/browser.rs"]
+mod browser;
 #[path = "listen/network.rs"]
 mod network;
 // The token file widened to 0644 and narrowed back, its old mode in the warning: Unix's modes.

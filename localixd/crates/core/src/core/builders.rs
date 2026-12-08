@@ -40,4 +40,13 @@ impl Core {
         self.models = Models::new(favorites);
         self
     }
+
+    /// The same, with the shell's MCP bridge at `base` (`http://127.0.0.1:<port>/mcp/<secret>`):
+    /// `initialize` offers `session.mcp.acp`, and each `acp` server a client names reaches its
+    /// harness as an `http` one under it (`sessions/bridge.rs`). None (the default), no bridge.
+    #[must_use]
+    pub fn with_mcp_bridge(mut self, base: Option<String>) -> Self {
+        self.world.mcp_bridge = base;
+        self
+    }
 }

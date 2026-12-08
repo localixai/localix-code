@@ -79,6 +79,9 @@ impl Sessions {
         let mcp = world
             .serialized(&request.mcp_servers)
             .unwrap_or_else(|_| json!([]));
+        // The client serves its own (`acp`) servers of this chat from now (`bridge.rs`).
+        let chat = super::bridge::Chat::Session(id.clone());
+        self.bridge.declare(&chat, from.conn, &mcp);
         let work = Work::Open {
             from,
             how,

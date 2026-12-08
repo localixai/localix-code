@@ -134,12 +134,14 @@ async fn new(agent: &Agent, params: &Value, cancel: &Abort) -> Result<Value, Rpc
     apply_initial(&mut session.borrow_mut(), &params["configOptions"], enabled);
     agent.persist().await?;
     let session = session.borrow();
+    super::mcp::given(agent, &session.id, &params["mcpServers"]);
     Ok(json!({ "sessionId": session.id, "configOptions": fake_options(&session) }))
 }
 
 async fn resume(agent: &Agent, params: &Value) -> Result<Value, RpcError> {
     let session = session_of(agent, params)?;
     supported_mcp_servers(&params["mcpServers"])?;
+    super::mcp::given(agent, &session.borrow().id, &params["mcpServers"]);
     let from = &params["replayFrom"];
     if !from.is_null() {
         if from["type"] != "start" {

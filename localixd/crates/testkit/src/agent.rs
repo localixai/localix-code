@@ -14,6 +14,7 @@ mod error;
 pub mod fault;
 mod handlers;
 mod lane;
+mod mcp;
 mod options;
 mod questions;
 mod rpc;
@@ -237,6 +238,8 @@ struct Agent {
     released: Abort,
     /// What the v1 lane keeps of the connection; unused by a v2 agent.
     v1: v1::V1,
+    /// Each session's `http` MCP servers by name, as it was last given them (`mcp.rs`).
+    mcp: RefCell<HashMap<String, HashMap<String, String>>>,
 }
 
 /// Runs the fake agent on stdio until its input ends, its output closes or it crashes. Must run
@@ -254,6 +257,7 @@ pub async fn serve(mut options: Options) -> Ended {
         crashed: Abort::default(),
         released: Abort::default(),
         v1: v1::V1::default(),
+        mcp: RefCell::default(),
     });
     tokio::task::spawn_local(rpc::write_all(
         Rc::clone(&peer),

@@ -123,7 +123,8 @@ fn settle(
                 | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit
-                | Effect::Devices(..) => continue,
+                | Effect::Devices(..)
+                | Effect::Mcp(..) => continue,
             };
             if let Some(asked) = world.asks.remove(&ask)
                 && let machine::Waiting::Sessions(waiting) = asked.waiting

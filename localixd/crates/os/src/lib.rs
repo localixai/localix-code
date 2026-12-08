@@ -31,7 +31,7 @@ pub mod windows;
 
 pub use files::{FileId, PrivateFiles};
 pub use machine::{Machine, MachineSaid};
-pub use places::{PathStyle, Places};
+pub use places::{BrowserFolder, PathStyle, Places};
 pub use shell::{Marked, Shell};
 
 /// Every port as this system implements it, chosen once, here.

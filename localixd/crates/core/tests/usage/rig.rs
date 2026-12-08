@@ -214,6 +214,7 @@ impl Rig {
                 | Effect::Watch(_)
                 | Effect::Devices(..)
                 | Effect::Terminal(_)
+                | Effect::Mcp(..)
                 | Effect::Exit => {}
             }
         }

@@ -9,8 +9,8 @@
 
 use localixd_contracts::ProtocolVersion;
 use localixd_contracts::acp::{
-    AgentCapabilities, Implementation, InitializeRequest, InitializeResponse, McpCapabilities,
-    McpHttpCapabilities, McpStdioCapabilities, PromptCapabilities,
+    AgentCapabilities, Implementation, InitializeRequest, InitializeResponse, McpAcpCapabilities,
+    McpCapabilities, McpHttpCapabilities, McpStdioCapabilities, PromptCapabilities,
     PromptEmbeddedContextCapabilities, PromptImageCapabilities, SessionCapabilities,
     SessionDeleteCapabilities, SessionOptionsCapabilities,
 };
@@ -140,6 +140,8 @@ fn initialize_response(
     };
     let mut meta = serde_json::Map::new();
     meta.insert(DAEMON.to_owned(), world.serialized(&daemon)?);
+    // A client's own MCP servers (`acp`) only when the shell's bridge listens to carry them.
+    let acp = world.mcp_bridge().map(|_| McpAcpCapabilities::new());
     let session = SessionCapabilities::new()
         .prompt(
             PromptCapabilities::new()
@@ -149,7 +151,8 @@ fn initialize_response(
         .mcp(
             McpCapabilities::new()
                 .stdio(McpStdioCapabilities::new())
-                .http(McpHttpCapabilities::new()),
+                .http(McpHttpCapabilities::new())
+                .acp(acp),
         )
         .delete(SessionDeleteCapabilities::new())
         .options(SessionOptionsCapabilities::new());

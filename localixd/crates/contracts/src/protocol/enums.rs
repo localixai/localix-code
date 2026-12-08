@@ -83,7 +83,10 @@ pub const ENUMS_V2: &[(&str, EnumDecision)] = &[
         "IdleStateUpdate",
         move_on("the stop reason of a turn, to every watcher"),
     ),
-    ("McpServer", move_on("stdio local only, http checked (S1)")),
+    (
+        "McpServer",
+        move_on("stdio local only, http checked (S1), acp through the bridge"),
+    ),
     ("MultiSelectItems", PASSED_ON),
     ("NoticeSeverity", PASSED_ON),
     ("PermissionOptionKind", PASSED_ON),

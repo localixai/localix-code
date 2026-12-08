@@ -4,9 +4,11 @@
 //! reads and writes HTTP and nothing else. A connection closed for its device's revocation closes
 //! `4403` ([`Request::upgrade`]'s `revoked`).
 
+mod body;
 mod head;
 pub(crate) mod outgoing;
 
+pub use body::Body;
 pub use head::Head;
 
 use std::fmt::Write as _;
@@ -79,14 +81,19 @@ impl Response {
 const fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
+        202 => "Accepted",
         204 => "No Content",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        411 => "Length Required",
+        413 => "Content Too Large",
         426 => "Upgrade Required",
         431 => "Request Header Fields Too Large",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
         _ => "Status",
     }
 }

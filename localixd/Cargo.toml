@@ -39,10 +39,12 @@ agent-client-protocol = { git = "https://github.com/agentclientprotocol/rust-sdk
 # The schema crate that revision pins exactly (=1.22.0), so Cargo.lock holds one copy. Of the
 # draft's unstable pieces, exactly those `contracts/src/protocol/` calls done: `session/options`
 # and initial `configOptions` (`unstable_session_options`, advertised at `initialize`), and the
-# sign-in calls passed through to a harness (`auth/status` and its updates, `providers/*`).
+# sign-in calls passed through to a harness (`auth/status` and its updates, `providers/*`), and
+# MCP servers a client serves itself (`unstable_mcp_over_acp`: `acp` servers and `mcp/message`).
 agent-client-protocol-schema = { version = "=1.22.0", default-features = false, features = [
   "unstable_auth_status",
   "unstable_llm_providers",
+  "unstable_mcp_over_acp",
   "unstable_protocol_v2",
   "unstable_session_options",
 ] }
@@ -51,7 +53,7 @@ serde = { version = "=1.0.229", features = ["derive"] }
 # The `Sink` and `Stream` traits the ACP SDK's `Lines` is made of (`localixd-acp`, and the
 # transports that make lines): the copy the SDK already links, no feature of its own beyond std.
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The terminal library behind crates/vt (AGENTS.md P5, R2): libghostty-vt 1.0.1 through its raw
 # bindings, linked statically. Its build fetches the release's library where one is published
 # (macOS) and holds it to the sha256 the crate pins, or builds it from the pinned source with Zig

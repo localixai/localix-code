@@ -5,7 +5,7 @@
 //! program's. Each refusal has its own status and words, and is what `access.log` says of it.
 
 use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::ids::DeviceId;
+use localixd_contracts::ids::{BROWSER_DEVICE, DeviceId};
 use localixd_transport::{Head, Response};
 use sha2::{Digest as _, Sha256};
 
@@ -126,6 +126,20 @@ impl Gate<'_> {
             .ok_or((403, "this device may not connect"))
     }
 
+    /// The device behind the Unix socket: `local`, or this machine's browser when the address
+    /// asks for it (`?device=browser`). Whoever reaches the socket could be `local`, so asking to
+    /// be the narrower device is theirs to do; no other device is reached so.
+    fn by_socket(&self, head: &Head) -> Result<DeviceGrant, (u16, &'static str)> {
+        let device = match head.param("device") {
+            None => DeviceId::local(),
+            Some(BROWSER_DEVICE) => DeviceId::browser(),
+            Some(_) => return Err((403, "the socket is this machine or its browser")),
+        };
+        self.view
+            .admitted(&device)
+            .ok_or((403, "this device may not connect"))
+    }
+
     /// The device behind a WebSocket upgrade: a ticket in the address, else a bearer token.
     fn by_upgrade(
         &self,
@@ -159,10 +173,7 @@ impl Gate<'_> {
         }
         if head.path() == ACP_PATH {
             let verdict = match self.way {
-                Way::Socket => self
-                    .view
-                    .admitted(&DeviceId::local())
-                    .ok_or((403, "this device may not connect")),
+                Way::Socket => self.by_socket(head),
                 Way::Tcp(_) => self.by_upgrade(head, tickets, now),
             };
             return match verdict {

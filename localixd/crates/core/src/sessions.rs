@@ -12,6 +12,9 @@
 
 mod asks;
 mod book;
+mod bridge;
+mod bridge_calls;
+mod bridge_rpc;
 mod call;
 mod close;
 mod commands;
@@ -70,6 +73,7 @@ use localixd_contracts::meta::TurnState;
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
+pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
@@ -112,6 +116,9 @@ pub enum Due {
     Merge,
     /// The harness learned before any session took too long (`learning.rs`).
     Learn,
+    /// A call relayed to a client through the MCP bridge waited as long as it may
+    /// (`bridge_calls.rs`).
+    Mcp(crate::io::McpCallId),
 }
 
 /// What the sessions tell the other machines.
@@ -189,6 +196,8 @@ pub struct Sessions {
     seen: BTreeMap<SessionId, outside::Seen>,
     /// What each harness's definition says the sessions read by path (`rules.rs`).
     rules: BTreeMap<HarnessId, Rules>,
+    /// The MCP bridge: the client's own (`acp`) servers each harness reaches (`bridge.rs`).
+    bridge: bridge::Bridge,
 }
 
 impl Sessions {
@@ -349,6 +358,7 @@ impl Machine for Sessions {
         match due {
             Due::Merge => self.merge_due(world),
             Due::Learn => self.learn_due(world),
+            Due::Mcp(call) => self.mcp_due(world, call),
         }
     }
 
@@ -365,6 +375,7 @@ impl Machine for Sessions {
             self.leave(world, &id, conn);
         }
         self.closed.remove(&conn);
+        self.bridge.closed(conn);
     }
 }
 

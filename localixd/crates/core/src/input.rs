@@ -11,7 +11,7 @@ use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::wire::Meta;
 use serde_json::Value;
 
-use crate::io::{GitAnswer, ReadAnswer, TerminalEvent, WatchEvent};
+use crate::io::{GitAnswer, McpCall, ReadAnswer, TerminalEvent, WatchEvent};
 use crate::route::{Call, HarnessCall, HarnessNote, Note};
 use crate::{ConnId, DeviceGrant, HarnessConn};
 
@@ -58,6 +58,10 @@ pub enum Input {
     /// What a terminal's PTY wrote, or its end (an [`Effect::Terminal`](crate::Effect::Terminal)
     /// opened it).
     Terminal(TerminalId, TerminalEvent),
+    /// A message a harness posted to the MCP bridge: a client's `acp` server reached as the
+    /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
+    /// with its id.
+    Mcp(McpCall),
 }
 
 impl Input {
