@@ -1,15 +1,16 @@
 //! A connection's own view of a terminal, as a client drives it: a word selected (its row's
 //! `selected` in the next frame, sent at once) and copied, a find over the screen (its matches in
 //! the next frame, where it is in the answer), the address a cell links to, a cell outside the
-//! rows shown refused, and the screen followed again. The fake's terminal command writes three
-//! lines and exits 0, so the screen does not change under the calls.
+//! rows shown refused, and the screen followed again. The fake's terminal command (the test kit's
+//! `test-program print`) writes three lines and exits 0, so the screen does not change under the
+//! calls.
 
 use localixd_conformance::{Daemon, Outcome, ensure};
 use serde_json::{Value, json};
 
-/// What the program writes: two words, an address, and a word in two cases.
-pub(crate) const PRINTED: &str =
-    "printf 'one two\\r\\nsee https://example.com/x\\r\\nab AB'; exit 0";
+/// What the program writes (its escapes read as `printf` reads them): two words, an address,
+/// and a word in two cases.
+pub(crate) const PRINTED: &str = "one two\\r\\nsee https://example.com/x\\r\\nab AB";
 
 /// `_ai.localix/terminals/<method>` on `id` with `more` params.
 fn on(

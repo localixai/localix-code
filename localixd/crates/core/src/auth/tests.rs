@@ -34,6 +34,7 @@ fn entry(name: &str) -> HarnessEntry {
         sessions_dir: None,
         checked: Checked {
             command: Some(format!("/usr/bin/{name}")),
+            name: Some(name.to_owned()),
             found: Some("1.0.0".to_owned()),
             ..Checked::default()
         },

@@ -58,8 +58,7 @@ pub(super) fn of_state(entry: &HarnessEntry) -> Option<Error> {
         Open::Known(HarnessStateKind::Missing) => {
             // By its name alone, as the harness list tells it (a path names the person's home),
             // with the line that installs it when the definition gives one.
-            let command = entry.checked.command.as_deref().unwrap_or(id);
-            let command = super::command_name(command);
+            let command = entry.checked.name.as_deref().unwrap_or(id);
             let install = entry.checked.install.as_deref();
             let how = install.map_or_else(String::new, |install| format!("; {install}"));
             Some(invalid(

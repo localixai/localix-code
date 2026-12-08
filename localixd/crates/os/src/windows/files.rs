@@ -238,6 +238,19 @@ impl PrivateFiles for Windows {
         super::junction::make(to, at)
     }
 
+    fn link_inside(target: &Path, at: &Path) -> io::Result<u64> {
+        let from = at.parent().unwrap_or_else(|| Path::new(".")).join(target);
+        if fs::metadata(&from)?.is_dir() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "a link to a folder, which Windows makes only with a privilege",
+            ));
+        }
+        // `create_new` first, so a name already there is refused, never written over.
+        drop(OpenOptions::new().write(true).create_new(true).open(at)?);
+        fs::copy(&from, at)
+    }
+
     fn unlink(path: &Path) -> io::Result<()> {
         // A link made as a folder's (a junction, a folder's symbolic link) is a folder's entry.
         let found = fs::symlink_metadata(path)?;

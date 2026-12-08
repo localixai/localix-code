@@ -10,6 +10,7 @@
 //!   stream; [`protocol`]: how the daemon stands to every piece of ACP v2.
 //! - [`ids`], [`wire`], [`time`]: newtypes parsed once at the edge (api-parse-dont-validate,
 //!   type-newtype-ids), and the one clock value the core is given (P1).
+//! - [`archive`]: a build's archive as its members are listed before any is written.
 //! - [`store`]: the store port and its records; [`frame`]: one ACP message as it crosses between
 //!   the `acp` adapter and the core, its envelope taken off.
 //!
@@ -22,6 +23,7 @@ pub use agent_client_protocol_schema::ProtocolVersion;
 pub use agent_client_protocol_schema::v2 as acp;
 
 pub mod access;
+pub mod archive;
 pub mod ext;
 pub mod frame;
 pub mod ids;

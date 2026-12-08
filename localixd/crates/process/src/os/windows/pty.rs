@@ -26,6 +26,7 @@ use crate::pty::{Control, Opening, Sink};
 
 mod front;
 mod run;
+mod title;
 
 /// A started terminal: its console, its program and the program's job, which ends them all when
 /// dropped.
@@ -35,6 +36,8 @@ pub(crate) struct Terminal {
     process: Process,
     job: Job,
     program: String,
+    /// The console's own title, taken out of its output (`title.rs`).
+    title: title::ConsoleTitle,
 }
 
 impl Pty for Terminal {
@@ -88,10 +91,12 @@ async fn open(opening: &Opening) -> Result<Terminal, ProcessError> {
     let process = console
         .start(&launch, &opening.env, &opening.cwd, &job)
         .map_err(start)?;
+    let title = title::ConsoleTitle::new(&launch.program);
     Ok(Terminal {
         console,
         process,
         job,
         program,
+        title,
     })
 }

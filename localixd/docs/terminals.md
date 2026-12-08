@@ -219,7 +219,8 @@ attaching and scrolling.
 Besides its screen, a program tells its terminal things a client shows elsewhere: a title for its
 tab, the folder it is in, a bell, a note for the desktop, its status, and, in a shell, where each
 command starts and ends. Each is a notification of its own to every connection that views the
-terminal and may reach it now, as its frames are:
+terminal and may reach it now, as its frames are. On Windows the title a console gives itself
+(its program's path) is not sent: only a title the program sets.
 
 | Notification                     | Carries                                     | From the program's                                  |
 | -------------------------------- | ------------------------------------------- | --------------------------------------------------- |

@@ -156,6 +156,16 @@ pub trait PrivateFiles {
     /// What the system said.
     fn link_folder(to: &Path, at: &Path) -> io::Result<()>;
 
+    /// A new name `at` for what `target`, relative to `at`'s folder, leads to, kept when the
+    /// folder that holds both moves whole (an unpacked build's own links): a relative symbolic
+    /// link on Unix; on Windows, where a symbolic link needs a privilege a person rarely has, a
+    /// copy of the file it leads to (one leading to a folder is refused). `at` must not be there.
+    /// The bytes it wrote: none for a link, the file's for a copy.
+    ///
+    /// # Errors
+    /// What the system said.
+    fn link_inside(target: &Path, at: &Path) -> io::Result<u64>;
+
     /// Removes the file or link at `path`, a link as a link (never what it leads to), a link to a
     /// folder too, which Windows removes as a folder.
     ///

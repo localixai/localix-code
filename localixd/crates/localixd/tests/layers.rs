@@ -51,7 +51,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     // 3: the app
     ("localixd", None),
     // tests
-    ("testkit", Some(&["contracts", "core"])),
+    // `test-program`'s raw console input on Windows is `os`'s (P5).
+    ("testkit", Some(&["contracts", "core", "os"])),
     // The live check speaks the contract's typed values, never a hand-written shape; a folder is
     // named as the system writes it (`os`'s `Places::real`), as a client names one.
     ("conformance", Some(&["contracts", "process", "os"])),

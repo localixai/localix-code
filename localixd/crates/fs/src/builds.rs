@@ -2,8 +2,8 @@
 //! the unpacked tree checked to hold nothing
 //! outside it (a link, written or resolved, or a hard link) and no more than its limit in bytes,
 //! the command found inside it, and the finished folder moved into place. Every check is of the
-//! files as they are on disk after the system's `tar` or `unzip` wrote them: the tool's own idea
-//! of what it wrote is not taken on trust. Synchronous: the shell runs these off the async threads.
+//! files as they are on disk after `archive::unpack` wrote them, a second line behind the checks
+//! of the archive's listing. Synchronous: the shell runs these off the async threads.
 
 use std::fs;
 use std::io::Write as _;
@@ -24,6 +24,21 @@ pub enum Unpacked {
     /// More bytes than the limit.
     #[error("the archive unpacks to more than {0} bytes")]
     TooLarge(u64),
+    /// More members than the limit.
+    #[error("the archive holds more than {0} entries")]
+    TooMany(usize),
+    /// A member's name that is absolute or climbs out.
+    #[error("the archive holds {}, outside its folder", quoted(.0))]
+    Outside(String),
+    /// A member to be written under a link, or in a link's or a folder's place.
+    #[error("the archive writes {} through a link", quoted(.0))]
+    Through(String),
+    /// A member that is not a file, a folder or a link (a device, a pipe, a sparse file).
+    #[error("the archive holds {}, which is not a file, a folder or a link", quoted(.0))]
+    NotAMember(String),
+    /// The archive is not one this reads (damaged, or packed by a method it does not know).
+    #[error("the archive cannot be read: {0}")]
+    Unreadable(String),
     /// The command is not in it.
     #[error("its command {} is not in the archive", quoted(.0))]
     NotInArchive(String),

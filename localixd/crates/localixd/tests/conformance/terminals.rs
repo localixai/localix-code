@@ -3,35 +3,39 @@
 //! by the opener, the list saying how it ended, an attach sent the whole screen the daemon kept,
 //! a scroll of a screen with no history, typing into an ended one refused, the close, and a shell
 //! refused to a device not granted `terminals.shell` (S1): `local` listed with the owner profile,
-//! which names no shell (an unlisted `local` may open one). The fake's terminal command is a shell
-//! line that writes two characters at once and exits 3: its one frame is sent when it ends, or
-//! earlier on the frame timer, and the messages are the same either way.
+//! which names no shell (an unlisted `local` may open one). The fake's terminal command is the test
+//! kit's `test-program print`, which writes two characters at once and exits 3 on every system:
+//! its one frame is sent when it ends, or earlier on the frame timer, and the messages are the
+//! same either way.
 
-use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure};
+use localixd_conformance::{Daemon, Failure, Home, Outcome, ensure, test_program};
+
+use crate::terminal_view::PRINTED;
 use serde_json::json;
 
 const CASE: &str = "terminals_opened_attached_closed";
 const INPUT: &str = "terminals_input_encoded_and_frames_whole";
 const VIEW: &str = "terminals_viewed_selected_found";
 
-/// A program that asks for the mouse (SGR) and focus reports, echoes nothing, shows one letter in
-/// a palette colour, then prints in hex, at once, the one line it reads, and exits 0.
-const READER: &str = "stty -echo; printf '\\033[?1000h\\033[?1006h\\033[?1004h\\033[38;5;208mo\\033[0m'; \
-    IFS= read -r line; x=$(printf '%s' \"$line\" | od -An -tx1 | tr -d ' \\n'); printf '%s' \"$x\"";
+/// What `test-program hex` writes before it reads: it asks for the mouse (SGR) and focus
+/// reports and shows one letter in a palette colour; then it prints in hex, at once, the one line
+/// it reads (echoing nothing), and exits 0.
+const READER: &str = "\\e[?1000h\\e[?1006h\\e[?1004h\\e[38;5;208mo\\e[0m";
 
 /// The fake's definition gets its terminal command.
 pub(crate) fn prepare(case: &str, home: &Home) -> Result<(), Failure> {
-    let command = match case {
-        CASE => "printf hi; exit 3",
-        INPUT => READER,
-        VIEW => crate::terminal_view::PRINTED,
+    let program = test_program().display().to_string();
+    let argv: Vec<String> = match case {
+        CASE => vec![program, "print".into(), "hi".into(), "3".into()],
+        INPUT => vec![program, "hex".into(), READER.into()],
+        VIEW => vec![program, "print".into(), PRINTED.into(), "0".into()],
         _ => return Ok(()),
     };
     let config = home.path().join("harnesses.toml");
     let failed = |error: std::io::Error| Failure(format!("harnesses.toml: {error}"));
     let harnesses = std::fs::read_to_string(&config).map_err(failed)?;
-    let command = serde_json::to_string(command).map_err(|e| Failure(e.to_string()))?;
-    let terminal = format!("terminal = [\"/bin/sh\", \"-c\", {command}]\n");
+    let argv = serde_json::to_string(&argv).map_err(|e| Failure(e.to_string()))?;
+    let terminal = format!("terminal = {argv}\n");
     std::fs::write(&config, format!("{harnesses}{terminal}")).map_err(failed)?;
     if case != CASE {
         return Ok(());

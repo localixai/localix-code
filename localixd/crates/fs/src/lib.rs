@@ -1,5 +1,6 @@
 //! The file system adapter, layer 2 (AGENTS.md R3): this machine's files as the daemon reads and
-//! watches them, depending on `localixd-contracts` and its vendors only (tokio, notify, sha2).
+//! watches them, depending on `localixd-contracts` and its vendors only (tokio, notify, sha2; tar, flate2, bzip2
+//! and zip for a build's archive).
 //!
 //! - [`bounded`]: every read off the async threads (async-spawn-blocking), given up on at its
 //!   deadline (the daemon's 2 s), so a path that never answers holds only its caller.
@@ -19,12 +20,15 @@
 //!   `access.log`).
 //! - [`builds`]: the folders `harness add` unpacks a build into: made fresh and private, checked
 //!   to hold nothing outside them, moved into place; a private file replaced whole.
+//! - [`archive`]: a build's archive, its members listed for the registry's checks, then
+//!   unpacked by the daemon itself, never through a link.
 //!
 //! What any answer means (paths kept inside a root, the order of a listing, text or binary,
 //! lines out of bytes, events folded into changes and their due moments) is `localixd-files`'s:
 //! the shell composes the two.
 
 pub mod append;
+pub mod archive;
 mod bounded;
 pub mod builds;
 pub mod command;

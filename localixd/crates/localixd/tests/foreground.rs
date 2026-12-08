@@ -84,7 +84,14 @@ fn shell() -> (Vec<String>, BTreeMap<String, String>, Vec<String>) {
              Write-Host -NoNewline back; $null = Read-Host"
         );
         let path = format!(r"{root}\System32;{root}\System32\WindowsPowerShell\v1.0");
-        let env = BTreeMap::from([("PATH".to_owned(), path), ("SYSTEMROOT".to_owned(), root)]);
+        // The names a program has, as the daemon's base environment passes them: without them
+        // PowerShell takes `PING.EXE` for a document and runs nothing in front.
+        let pathext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_owned());
+        let env = BTreeMap::from([
+            ("PATH".to_owned(), path),
+            ("PATHEXT".to_owned(), pathext),
+            ("SYSTEMROOT".to_owned(), root),
+        ]);
         let argv = own(&[
             "powershell.exe",
             "-NoLogo",

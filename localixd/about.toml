@@ -18,6 +18,7 @@ accepted = [
   "CC0-1.0",
   "ISC",
   "CDLA-Permissive-2.0",
+  "bzip2-1.0.6",
 ]
 # The release targets (`.github/workflows/release.yml`), not the machine that runs it:
 # FSEvents' crates on macOS and inotify's on Linux are both named, wherever it is generated.

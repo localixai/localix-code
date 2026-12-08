@@ -159,6 +159,21 @@ argon2 = { version = "=0.5.3", default-features = false, features = ["alloc"] }
 # `loop { ... std::thread::sleep(tick) }`, a period, src/lib.rs); watchman (an outside daemon);
 # fsevent-sys and inotify by hand (two backends of our own for what notify already does).
 notify = { version = "=9.0.0", default-features = false, features = ["macos_fsevent"] }
+# A build's archive read by the daemon itself (`localixd-fs`'s `archive`, S6, 2026-12-08): every
+# member's kind, name and link target is read and checked before any is written, and the writer
+# makes no member through a link, on every system. Lost: the system's own `tar` and `unzip` (they
+# report a member's kind only in a listing whose layout differs by tool; Windows' bsdtar wrote a
+# file through an archive's link to outside the folder before the tree could be checked; Windows
+# has no `unzip`). tar 0.4.46 (headers, GNU and pax names) without its `xattr` feature; flate2
+# 1.1.11 on miniz_oxide, the 0.9.1 already linked; bzip2 0.6.1 on its pure-Rust decoder (the
+# registry's format allows `.tar.bz2`); zip 9.9.0 with deflate alone (stored and deflated members,
+# the ones a build is packed with; another method is refused by name). Lost for zip: one of our
+# own (a parser of outside input to fuzz and keep); rc-zip 5.4.1 (sans-IO, but a hundredth of
+# zip's use: 2.7 million downloads against 383 million, crates.io, 2026-12-08).
+tar = { version = "=0.4.46", default-features = false }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+bzip2 = { version = "=0.6.1" }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 # A machine's name cut where a person sees a character end (`localixd`'s `machine/name.rs`, Bun
 # `machine-name.ts`'s `Intl.Segmenter`): the copy the ACP schema's derive already links, no
 # `unsafe`, no dependency. Lost: a cut by `char` (it splits a flag or a letter and its accent);

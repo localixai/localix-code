@@ -64,6 +64,10 @@ impl Terminal {
             if state.ended
                 && let Some(code) = state.exited
             {
+                let rest = self.title.rest();
+                if !rest.is_empty() {
+                    hand_on(&mut sink, &rest).await;
+                }
                 return Ok(exit(code));
             }
             let (deadline, settle) = (state.deadline, state.settle);
@@ -87,8 +91,9 @@ impl Terminal {
                         state.ended = true;
                         0
                     };
-                    let chunk = scratch.get(..filled).filter(|chunk| !chunk.is_empty());
-                    if let Some(chunk) = chunk && !hand_on(&mut sink, chunk).await {
+                    let read = scratch.get(..filled).unwrap_or_default();
+                    let chunk = self.title.fold(read);
+                    if !chunk.is_empty() && !hand_on(&mut sink, &chunk).await {
                         self.hang_up(&mut state);
                     }
                     if filled > 0 && state.settle.is_none() {

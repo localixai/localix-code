@@ -46,6 +46,10 @@ allow = [
   # daemon, whose trust is the system's; the graph here spans every target. A permissive licence
   # for data that asks only that its terms travel with it, as MIT does.
   "CDLA-Permissive-2.0",
+  # bzip2's own licence (`libbz2-rs-sys`, the pure-Rust bzip2 a `.tar.bz2` build is read with,
+  # `localixd-fs`'s `archive`): BSD-style, asking that the notice travel with the binary and
+  # that an altered source say so, no more than BSD-3-Clause asks.
+  "bzip2-1.0.6",
 ]
 
 [bans]

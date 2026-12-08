@@ -121,7 +121,7 @@ async fn install(home: &Path, env: &BTreeMap<String, String>) -> Result<(), Node
         target: &target,
         digest: &digest,
     };
-    let node = install_build(build, &dir, &client, Limits::default(), env).await?;
+    let node = install_build(build, &dir, &client, Limits::default()).await?;
     let target_bin = node.parent().map_or_else(|| dir.clone(), Path::to_path_buf);
     link(&bin(home), &target_bin)
 }

@@ -4,8 +4,9 @@
 //! and run with `node`), what a downloaded build may be and hold ([`archive`]), the registry's
 //! cache in the daemon's home ([`cache`]), and which agents are installed already, decided over a
 //! snapshot of PATH and the folders it leads to ([`detect`], [`look`]) that the shell reads with
-//! `localixd-fs` (every read bounded at 2 s). Fetching is `localixd-http`'s, unpacking the
-//! system's `tar` and `unzip` through `localixd-process`, both driven by the shell.
+//! `localixd-fs` (every read bounded at 2 s). Fetching is `localixd-http`'s, reading and
+//! unpacking an archive `localixd-fs`'s (its members checked here first), both driven by the
+//! shell.
 //!
 //! Agents submitted to the registry and not listed yet are added to what it reads ([`extra`]).
 //! Which registry agents are an adapter for an agent installed on its own is data

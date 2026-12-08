@@ -755,8 +755,9 @@ it; a `root` is an absolute path to a folder that exists and is not the daemon's
 
 ### `_ai.localix/harnesses/list`
 
-Every harness the daemon knows, as it last checked them: the command it looks for, the version
-found and the one it was tested with, and lines to install or upgrade it for a person to copy (the
+Every harness the daemon knows, as it last checked them: the command it looks for (by its name
+alone, never its folders, and without the extension Windows runs it by: `my-agent`, not
+`my-agent.cmd`), the version found and the one it was tested with, and lines to install or upgrade it for a person to copy (the
 daemon never runs them). Free.
 
 ```jsonl acp-v2

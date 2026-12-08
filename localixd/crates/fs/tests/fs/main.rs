@@ -15,6 +15,7 @@
     reason = "test code: a failed assertion is the test's failure"
 )]
 
+mod archive;
 mod bounded;
 mod guard;
 mod hub;

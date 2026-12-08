@@ -8,6 +8,7 @@ SQLite, compiled into the binary through libsqlite3-sys, is in the public domain
 - ghostty-vt-sys 0.9.0+ghostty-vt.1.0.1
 - ureq-proto 0.7.1
 - zeroize 1.9.2
+- zeroize_derive 1.5.0
 
 
                                  Apache License
@@ -1136,6 +1137,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 == Apache License 2.0 (Apache-2.0)
+- crc32fast 1.5.6
 - fallible-iterator 0.3.0
 - fallible-streaming-iterator 0.1.9
 
@@ -2784,6 +2786,7 @@ limitations under the License.
 == Apache License 2.0 (Apache-2.0)
 - base64 0.23.1
 - bitflags 2.13.2
+- bzip2 0.6.1
 - cfg-if 1.0.5
 - core-foundation-sys 0.8.7
 - core-foundation 0.10.1
@@ -2791,7 +2794,9 @@ limitations under the License.
 - equivalent 1.0.3
 - errno 0.3.15
 - fastrand 2.5.0
+- filetime 0.2.30
 - fixedbitset 0.5.9
+- flate2 1.1.11
 - futures-lite 2.6.1
 - hashbrown 0.17.2
 - heck 0.5.0
@@ -2814,6 +2819,7 @@ limitations under the License.
 - signal-hook-registry 1.4.8
 - smallvec 1.16.6
 - socket2 0.6.5
+- tar 0.4.46
 - tungstenite 0.30.0
 - unicode-segmentation 1.13.3
 - unicode-xid 0.2.6
@@ -4474,6 +4480,7 @@ limitations under the License.
 - agent-client-protocol 5.6.1
 - agent-client-protocol-schema 1.22.0
 - anyhow 1.0.105
+- constant_time_eq 0.6.2
 - ident_case 1.0.1
 - itoa 1.0.19
 - libc 0.2.191
@@ -4497,6 +4504,7 @@ limitations under the License.
 - syn 3.0.10
 - thiserror-impl 2.0.21
 - thiserror 2.0.21
+- typed-path 0.13.0
 - unicode-ident 1.0.27
 - utf8-zero 0.8.1
 
@@ -5759,6 +5767,32 @@ SOFTWARE.
 
 
 == MIT License (MIT)
+- simd-adler32 0.3.10
+
+MIT License
+
+Copyright (c) [2021] [Marvin Countryman]
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+== MIT License (MIT)
 - zmij 1.0.23
 
 Permission is hereby granted, free of charge, to any
@@ -5811,6 +5845,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 == MIT License (MIT)
 - tracing-core 0.1.36
+- zip 9.9.0
 
 The MIT License (MIT)
 
@@ -5842,6 +5877,32 @@ SOFTWARE.
 The MIT License (MIT)
 
 Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+== MIT License (MIT)
+- nix 0.32.0
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Carl Lerche + nix-rust Authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -6063,3 +6124,56 @@ the following restrictions:
     misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
+
+== bzip2 and libbzip2 License v1.0.6 (bzip2-1.0.6)
+- libbz2-rs-sys 0.2.7
+
+
+--------------------------------------------------------------------------
+
+The original program, "bzip2", the associated library "libbzip2", and all
+documentation, are
+
+Copyright (C) 1996-2021 Julian R Seward.
+Copyright (C) 2019-2020 Federico Mena Quintero
+Copyright (C) 2021 Micah Snyder
+
+This Rust translation, "libbzip2-rs" is a derived work based on "bzip2" and
+"libbzip2", and is Copyright (C) 2024-2025 Trifecta Tech Foundation and contributors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. The origin of this software must not be misrepresented; you must
+   not claim that you wrote the original software.  If you use this
+   software in a product, an acknowledgment in the product
+   documentation would be appreciated but is not required.
+
+3. Altered source versions must be plainly marked as such, and must
+   not be misrepresented as being the original software.
+
+4. The name of the author may not be used to endorse or promote
+   products derived from this software without specific prior written
+   permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Julian Seward, jseward@acm.org
+bzip2/libbzip2 version 1.1.0 of 6 September 2010
+
+--------------------------------------------------------------------------
+

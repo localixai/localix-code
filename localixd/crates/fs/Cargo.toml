@@ -11,12 +11,17 @@ publish.workspace = true
 localixd-contracts = { path = "../contracts" }
 # The system's files (R6): who may use one, which file a path is, reads at an offset, programs.
 localixd-os = { path = "../os" }
+# A build's archive, read and written member by member (`archive`): tar, gzip, bzip2, zip.
+bzip2.workspace = true
+flate2.workspace = true
 notify.workspace = true
 # The hash `files/read` and a session file's anchor carry (SHA-256, hex), the copy e2e links.
 sha2.workspace = true
+tar.workspace = true
 thiserror.workspace = true
 # The blocking pool and the deadline of every read, and the bounded mailbox watches report into.
 tokio = { workspace = true, features = ["rt", "time", "sync"] }
+zip.workspace = true
 
 [dev-dependencies]
 localixd-bench = { path = "../../benches" }

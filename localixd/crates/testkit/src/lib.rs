@@ -10,6 +10,7 @@
 //! - [`simulate`]: a seeded run of the core alone on a fake clock, from boot to exit.
 //! - [`agent`]: the scripted fake ACP v2 agent and the misbehaving one, run by the daemon as
 //!   harness processes (the binaries `fake-agent` and `fault-agent`).
+//! - [`terminal`]: a terminal's input made raw for `test-program hex`, each system's way.
 
 pub mod agent;
 mod boot;
@@ -20,6 +21,7 @@ mod fake_store;
 mod log;
 mod rng;
 mod sim;
+pub mod terminal;
 
 pub use boot::{WALL_MS, boot};
 pub use fake::FakeWorld;

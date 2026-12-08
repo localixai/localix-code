@@ -224,6 +224,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
+name = "bzip2"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
+dependencies = [
+ "libbz2-rs-sys",
+]
+
+[[package]]
 name = "cast"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1416,6 +1425,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "libbz2-rs-sys"
+version = "0.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5314d1d545fce0307c770d791adf20d997e0b63b64e1ffeed8a920e290eabe4"
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1603,6 +1618,8 @@ dependencies = [
 name = "localixd-fs"
 version = "0.6.1"
 dependencies = [
+ "bzip2",
+ "flate2",
  "localixd-bench",
  "localixd-contracts",
  "localixd-files",
@@ -1610,9 +1627,11 @@ dependencies = [
  "notify",
  "proptest",
  "sha2 0.11.3",
+ "tar",
  "tempfile",
  "thiserror",
  "tokio",
+ "zip",
 ]
 
 [[package]]
@@ -1738,6 +1757,7 @@ dependencies = [
  "localixd-conformance",
  "localixd-contracts",
  "localixd-core",
+ "localixd-os",
  "proptest",
  "serde",
  "serde_json",

@@ -18,6 +18,8 @@ use localixd_os::{Native, Places as _, PrivateFiles as _};
 
 use crate::probes::Probes;
 
+mod named;
+
 /// Why the daemon could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum BootError {
@@ -350,6 +352,7 @@ fn checked(resolved: &ResolvedHarness) -> localixd_core::Checked {
     };
     localixd_core::Checked {
         command: Some(checked.command.clone()),
+        name: Some(named::command_name(&checked.command)),
         found: checked.found.clone().map(String::from),
         tested: checked.tested.clone().map(String::from),
         install: checked.install.clone().map(String::from),

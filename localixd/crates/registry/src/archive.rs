@@ -1,7 +1,10 @@
-//! What a downloaded build may be and hold: its kind by its address, the names an archive lists,
-//! and the limits on what is fetched and unpacked. Unpacking is the system's own `tar` and `unzip`,
-//! run by the shell with literal arguments; this decides from their answers, before anything is
-//! written.
+//! What a downloaded build may be and hold: its kind by its address, the members an archive lists
+//! (`members`), and the limits on what is fetched and unpacked. The file adapter reads and writes
+//! the archive; this decides from its listing, before anything is written.
+
+mod members;
+
+pub use members::check_members;
 
 /// A build's archive is refused above 256 MiB.
 pub const ARCHIVE_MAX_BYTES: u64 = 256 * 1024 * 1024;
@@ -39,6 +42,24 @@ pub enum ArchiveError {
     /// A name that is absolute or climbs out.
     #[error("the archive holds {}, outside its folder", crate::names::quoted(.0))]
     Outside(String),
+    /// More bytes unpacked than the limit.
+    #[error("the archive unpacks to more than {0} bytes")]
+    TooLarge(u64),
+    /// A link that leads, or through the archive's other links resolves, outside the folder.
+    #[error("the archive holds a link out of its folder: {}", crate::names::quoted(.0))]
+    LinkOut(String),
+    /// A hard link: it may name a file outside the folder.
+    #[error("the archive holds a hard link: {}", crate::names::quoted(.0))]
+    HardLink(String),
+    /// A member under one of its links, or in a link's place.
+    #[error("the archive writes {} through a link", crate::names::quoted(.0))]
+    Through(String),
+    /// A device, a pipe, a sparse file.
+    #[error("the archive holds {}, which is not a file, a folder or a link", crate::names::quoted(.0))]
+    NotAFile(String),
+    /// A name Windows keeps for a device.
+    #[error("the archive holds {}, a device's name on Windows", crate::names::quoted(.0))]
+    Device(String),
 }
 
 const TAR: [&str; 4] = [".tar.gz", ".tgz", ".tar.bz2", ".tbz2"];
@@ -76,34 +97,17 @@ pub fn archive_kind(url: &str) -> Result<ArchiveKind, ArchiveError> {
     Ok(ArchiveKind::Raw)
 }
 
+/// A name that is absolute on some system: from a root, either separator, or a drive (`C:`).
+fn absolute(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    name.starts_with('/') || name.starts_with('\\') || drive
+}
+
 /// A member name that is absolute or climbs out with `..`, on either kind of separator.
 #[must_use]
 pub fn unsafe_name(name: &str) -> bool {
-    let bytes = name.as_bytes();
-    let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
-    name.starts_with('/')
-        || name.starts_with('\\')
-        || drive
-        || name.split(['/', '\\']).any(|part| part == "..")
-}
-
-/// The names an archive's listing gives (`tar -t`, `unzip -Z1`: one a line), checked before
-/// anything is unpacked: at most `entries` of them, none outside the archive's folder.
-///
-/// # Errors
-/// [`ArchiveError::TooMany`] or [`ArchiveError::Outside`].
-pub fn check_listing(listing: &str, entries: usize) -> Result<(), ArchiveError> {
-    let names: Vec<&str> = listing
-        .split('\n')
-        .filter(|name| !name.is_empty())
-        .collect();
-    if names.len() > entries {
-        return Err(ArchiveError::TooMany(entries));
-    }
-    match names.into_iter().find(|name| unsafe_name(name)) {
-        Some(bad) => Err(ArchiveError::Outside(bad.to_owned())),
-        None => Ok(()),
-    }
+    absolute(name) || name.split(['/', '\\']).any(|part| part == "..")
 }
 
 /// A cap's size as a person reads it: whole MiB from 1 MiB, else KiB.
@@ -147,19 +151,13 @@ mod tests {
     }
 
     #[test]
-    fn names_outside_the_folder_and_too_many_are_refused() {
+    fn names_outside_the_folder_are_unsafe() {
         for bad in ["/etc/x", "../x", "a/../../x", "a\\..\\x", "C:x", "\\x"] {
             assert!(unsafe_name(bad), "{bad}");
         }
         for good in ["bin/agent", "bin/", "a..b", "./x"] {
             assert!(!unsafe_name(good), "{good}");
         }
-        assert_eq!(check_listing("a\nb\n", 2), Ok(()));
-        assert_eq!(check_listing("a\nb\nc\n", 2), Err(ArchiveError::TooMany(2)));
-        assert_eq!(
-            check_listing("bin/\n../escape\n", 10).map_err(|error| error.to_string()),
-            Err("the archive holds \"../escape\", outside its folder".to_owned())
-        );
     }
 
     #[test]

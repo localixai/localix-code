@@ -16,7 +16,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use tokio::net::windows::named_pipe::NamedPipeServer;
 use windows_sys::Win32::System::Console::{
-    COORD, ClosePseudoConsole, CreatePseudoConsole, HPCON, ResizePseudoConsole,
+    COORD, ClosePseudoConsole, CreatePseudoConsole, ENABLE_VIRTUAL_TERMINAL_INPUT, GetStdHandle,
+    HPCON, ResizePseudoConsole, STD_INPUT_HANDLE, SetConsoleMode,
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
@@ -30,6 +31,20 @@ use super::handle::{check, wide, wide_path};
 use super::job::Job;
 use super::pipe::{self, Way};
 use super::process::Process;
+
+/// This process's own console input made raw, as a full-screen program makes it: what is typed
+/// comes as the terminal sends it (virtual terminal input: a key, the pointer and focus as their
+/// sequences), not echoed, not edited as a line. A program in a terminal of the daemon's that
+/// reads a client's input as it was sent (the test kit's) asks for it.
+///
+/// # Errors
+/// What the system said: the input is not a console.
+pub fn raw_input() -> io::Result<()> {
+    // SAFETY: takes no pointer; the handle it returns, or an invalid one, is only passed on.
+    let input = unsafe { GetStdHandle(STD_INPUT_HANDLE) };
+    // SAFETY: a handle of this process and a mode word; an invalid handle is refused, not used.
+    check(unsafe { SetConsoleMode(input, ENABLE_VIRTUAL_TERMINAL_INPUT) })
+}
 
 /// The consoles this process made, for a pipe name no other has.
 static MADE: AtomicU64 = AtomicU64::new(0);

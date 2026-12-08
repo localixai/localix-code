@@ -40,6 +40,7 @@ fn entry(name: &str, state: HarnessStateKind, found: &str) -> HarnessEntry {
         sessions_dir: None,
         checked: Checked {
             command: Some(format!("/usr/bin/{name}")),
+            name: Some(name.to_owned()),
             found: Some(found.to_owned()),
             ..Checked::default()
         },

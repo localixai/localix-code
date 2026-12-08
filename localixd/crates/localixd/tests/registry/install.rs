@@ -12,7 +12,7 @@ use localixd_registry::{Platform, parse_entry};
 use serde_json::json;
 
 use super::server::serve;
-use super::tar::{Member, sha256, tar_gz};
+use super::tar::{Member, PACKS, sha256, tar_gz, zip};
 
 /// The build's command: a script that says its first argument, in the form this system runs.
 #[cfg(unix)]
@@ -205,24 +205,8 @@ async fn installs_a_raw_binary_as_its_command() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn unpacks_a_zip() {
-    if std::process::Command::new("zip")
-        .arg("-v")
-        .output()
-        .is_err()
-    {
-        // The product unpacks a zip with the system's `unzip`; with no `zip` to make one, this cannot run.
-        return;
-    }
     let scratch = Scratch::new();
-    let made = scratch.folder.path().join("made");
-    std::fs::create_dir_all(made.join("bin")).unwrap();
-    std::fs::write(made.join("bin").join(AGENT), SCRIPT).unwrap();
-    std::process::Command::new("zip")
-        .args(["-q", "-r", "../agent.zip", "bin"])
-        .current_dir(&made)
-        .status()
-        .unwrap();
-    let bytes = std::fs::read(scratch.folder.path().join("agent.zip")).unwrap();
+    let bytes = zip(&good());
     let server = serve(routes("/agent.zip", &bytes)).await;
     let change = json!({ "archive": "https://example.com/agent.zip" });
     let argv = install(
@@ -232,4 +216,27 @@ async fn unpacks_a_zip() {
     .await
     .unwrap();
     assert_eq!(ran(&argv).await, "installed-agent acp\n");
+}
+
+/// A link that stays inside its folder is kept, from a tar and from a zip: Node's own archives
+/// link `bin/npm` to the script under `lib/`, and a command may be one.
+#[tokio::test(flavor = "multi_thread")]
+async fn keeps_a_link_inside_its_folder_and_runs_a_command_through_it() {
+    for (path, pack) in PACKS {
+        let scratch = Scratch::new();
+        let mut members = good();
+        // On Windows a program is one by its name's extension, so the link keeps it.
+        let alias = AGENT.replace("agent", "alias");
+        members.push(Member::Link(format!("bin/{alias}"), AGENT.to_owned()));
+        let bytes = pack(&members);
+        let server = serve(routes(path, &bytes)).await;
+        let change = json!({ "archive": format!("https://example.com{path}"), "cmd": format!("./bin/{alias}") });
+        let argv = install(
+            &plan_for(&scratch, &bytes, &change, &server.base),
+            Limits::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(ran(&argv).await, "installed-agent acp\n", "{path}");
+    }
 }

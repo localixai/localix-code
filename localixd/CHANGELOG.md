@@ -41,7 +41,10 @@ Every change a person who runs localixd would notice. The format is
   Agents installed with npm are found on Windows' `PATH` by the names a program has there
   (`PATHEXT`: `claude.cmd`, `codex.cmd`): npm's own `.cmd` shim is run as the Node.js script it
   names, with no command interpreter between, and any other batch file through `cmd.exe` with
-  every argument quoted and escaped for it, so an argument is never a command.
+  every argument quoted and escaped for it, so an argument is never a command. The harness list
+  names such an agent as on Unix, without the extension it runs by (`claude`, not `claude.cmd`),
+  and a terminal does not send the title a console gives itself (its program's path, after
+  `Administrator: ` when elevated): a client hears a program's own title alone, as on Unix.
 
 ### Security
 
@@ -220,6 +223,13 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- Security: an agent's build from the registry could write outside its folder on Windows, where
+  the system's `tar` wrote a file through a link the archive held before the unpacked tree was
+  checked. The daemon now reads and unpacks a build's archive itself (tar, gzip, bzip2, zip):
+  every member's name, kind and link target is checked from the archive's listing before any is
+  written, a hard link, a device, an absolute or `..` name, a link leading out (through the
+  archive's other links too) and a member under a link are refused, and nothing is written
+  through a link, on every system. A zip build installs where there is no `unzip` (Windows).
 - `_ai.localix/terminals/scroll` moved the view the wrong way: a negative `by` went toward newer
   rows, not older ones as the docs say. It now goes toward older ones, and moves only the view of
   the connection that asked; a connection that does not view the terminal is refused (`-32602`).

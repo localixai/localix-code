@@ -11,7 +11,8 @@
 )]
 
 use localixd_contracts::access::PathFlavor;
-use localixd_registry::archive::{archive_kind, check_listing, unsafe_name};
+use localixd_contracts::archive::{Member, MemberKind};
+use localixd_registry::archive::{archive_kind, check_members, unsafe_name};
 use localixd_registry::cache::RegistryCache;
 use localixd_registry::definition::{InstallPlan, definition_for};
 use localixd_registry::names::{PackageKind, is_npm_name, npm_name, pinned_package, pypi_name};
@@ -89,10 +90,26 @@ pub(crate) fn registry_names(data: &[u8]) {
     }
     assert!(text.starts_with(pypi_name(text)));
     drop(archive_kind(text));
-    if unsafe_name(text) {
-        assert!(check_listing(text, usize::MAX).is_err() || text.contains('\n'));
+    // Each line a member: a file, or a link to the rest of the line after ` -> `.
+    let members: Vec<Member> = text
+        .split('\n')
+        .map(|line| match line.split_once(" -> ") {
+            Some((name, target)) => Member {
+                name: name.to_owned(),
+                kind: MemberKind::Link {
+                    target: target.to_owned(),
+                },
+            },
+            None => Member {
+                name: line.to_owned(),
+                kind: MemberKind::File { bytes: 1 },
+            },
+        })
+        .collect();
+    if members.iter().any(|member| unsafe_name(&member.name)) {
+        assert!(check_members(&members, usize::MAX, u64::MAX).is_err());
     }
-    drop(check_listing(text, 100));
+    drop(check_members(&members, 100, 100));
 }
 
 /// A shim's text: every path named is absolute and through `node_modules`.

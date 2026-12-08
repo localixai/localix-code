@@ -66,8 +66,12 @@ pub struct HarnessEntry {
 /// `harnesses/remove` takes it away.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Checked {
-    /// The command, as found (a found agent's absolute path); a client is told its name alone.
+    /// The command, as found (a found agent's absolute path).
     pub command: Option<String>,
+    /// The command as a client is told it, the shell's word: its name alone (a path names the
+    /// person's home), without the extension its system runs a program by (`agent.cmd` is
+    /// `agent` on Windows), so a client sees one name on every system.
+    pub name: Option<String>,
     /// The version found.
     pub found: Option<String>,
     /// The version the definition was tested with.
@@ -90,12 +94,6 @@ pub struct Checked {
     pub terminal: Option<Vec<String>>,
 }
 
-/// A command as the harness list tells it: its name alone, after the last folder of either
-/// system's form (`/` or `\`), since its path names the person's home.
-pub(crate) fn command_name(command: &str) -> &str {
-    command.rsplit(['/', '\\']).next().unwrap_or(command)
-}
-
 impl HarnessEntry {
     /// The harness as `_ai.localix/harnesses/list` tells it: the command by its name, never its
     /// path (a found agent's path names the person's home folder).
@@ -104,10 +102,7 @@ impl HarnessEntry {
         let checked = &self.checked;
         HarnessDetail {
             summary: self.summary.clone(),
-            command: checked
-                .command
-                .as_deref()
-                .map(|command| command_name(command).to_owned()),
+            command: checked.name.clone(),
             found: checked.found.clone(),
             tested: checked.tested.clone(),
             install: checked.install.clone(),

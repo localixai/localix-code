@@ -48,6 +48,10 @@ tokio = { workspace = true, features = [
   "net",
 ] }
 
+# `test-program hex` makes its console's input raw on Windows (`localixd_os::windows::console`).
+[target.'cfg(windows)'.dependencies]
+localixd-os = { path = "../os" }
+
 [dev-dependencies]
 localixd-conformance = { path = "../conformance" }
 proptest.workspace = true

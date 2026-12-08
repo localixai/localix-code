@@ -2,6 +2,7 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::{Read as _, Write as _};
+use std::path::Path;
 
 use localixd_os::{Native, PrivateFiles as _};
 
@@ -89,7 +90,7 @@ fn a_file_is_the_same_by_any_name_and_another_file_is_not() {
     let (one, other) = (dir.path().join("one"), dir.path().join("other"));
     fs::write(&one, b"1").unwrap();
     fs::write(&other, b"2").unwrap();
-    let id = |path: &std::path::Path| Native::file_id(path).unwrap();
+    let id = |path: &Path| Native::file_id(path).unwrap();
     assert_ne!(id(&one), id(&other));
     assert_eq!(Native::links(&one).unwrap(), 1);
     assert_eq!(id(&one), Native::entry_id(&one).unwrap());
@@ -112,8 +113,7 @@ fn a_file_is_the_same_by_any_name_and_another_file_is_not() {
 #[test]
 fn a_file_marked_executable_says_so_and_a_text_file_is_not_one() {
     let dir = tempfile::tempdir().unwrap();
-    let executable =
-        |path: &std::path::Path| Native::is_executable(path, &fs::metadata(path).unwrap());
+    let executable = |path: &Path| Native::is_executable(path, &fs::metadata(path).unwrap());
     let notes = dir.path().join("notes.txt");
     fs::write(&notes, b"words").unwrap();
     assert!(!executable(&notes));
@@ -190,4 +190,23 @@ fn a_link_to_a_folder_is_removed_as_a_link_and_the_folder_stays() {
     Native::unlink(&link).unwrap();
     assert!(fs::symlink_metadata(&link).is_err());
     assert_eq!(fs::read(folder.join("inside")).unwrap(), b"kept");
+}
+
+#[test]
+fn a_link_inside_a_folder_reads_as_its_file_after_the_folder_moves_and_takes_no_name_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("build");
+    fs::create_dir_all(folder.join("lib")).unwrap();
+    fs::create_dir(folder.join("bin")).unwrap();
+    fs::write(folder.join("lib").join("cli.js"), b"the script").unwrap();
+    let at = folder.join("bin").join("cli");
+    let wrote = Native::link_inside(Path::new("../lib/cli.js"), &at).unwrap();
+    assert!(wrote == 0 || wrote == 10, "a link, or a copy of the file");
+    assert!(Native::link_inside(Path::new("../lib/cli.js"), &at).is_err());
+    let moved = dir.path().join("moved");
+    fs::rename(&folder, &moved).unwrap();
+    assert_eq!(
+        fs::read(moved.join("bin").join("cli")).unwrap(),
+        b"the script"
+    );
 }
