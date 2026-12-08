@@ -5,6 +5,13 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Install, for a localixd older than this extension needs, no longer reinstalls the same release
+  in a loop: when the latest release is no newer than the copy found, the panel says "No localixd
+  release speaks this client's protocol yet. Update localixd when one is out, or install the
+  matching version by hand." and offers Show logs.
+- Each install and update of localixd ends with `localixd browsers`, as its own installer does,
+  so Localix Code for Chrome can start it. A failure is only logged: a localixd older than that
+  command does not know it.
 - A chat opened again shows the files, lines and context you attached as their chips, not as the
   agent's text (`[@name](file://…)`, `<context ref>` blocks).
 - On a system localixd has no build for yet (Windows today), the panel says so once and calmly:

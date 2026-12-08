@@ -248,3 +248,82 @@ fn an_update_is_told_while_it_installs() {
     assert_eq!(daemon.told().installing, None);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// What a test release's program runs (given as what `published` echoes first): each run's
+/// program and arguments written to `record`, its version said, and `browsers` refused with an
+/// error unless it `knows` that command (a release older than it).
+fn recording(version: &str, record: &Path, knows: bool) -> String {
+    let refuse = if knows {
+        ""
+    } else {
+        "[ \"$1\" = browsers ] && exit 2\n"
+    };
+    let record = record.display();
+    format!("\"\" >/dev/null\necho \"$0 $*\" >> '{record}'\n{refuse}echo {version}")
+}
+
+/// The `browsers` runs `record` holds, as `<program> browsers`.
+fn browsers_ran(record: &Path) -> Vec<String> {
+    let ran = std::fs::read_to_string(record).unwrap_or_default();
+    (ran.lines())
+        .filter(|line| line.ends_with(" browsers"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Each install and update the app makes ends as localixd's own installer ends: the program a
+/// chat starts is run with `browsers`, so Localix Code for Chrome can start it too. A release
+/// older than that command refuses it, and the install stands.
+#[test]
+fn each_install_and_update_lets_the_browsers_start_the_copy() {
+    let dir = folder("daemon-browsers");
+    let (private, public) = key(&dir);
+    let record = dir.join("ran");
+    let says = recording("0.1.0", &record, false);
+    let releases = published(&dir, "0.1.0", &says, &private);
+    let home = dir.join("home");
+    let daemon = keeper(&home, &releases, &public);
+    let found = daemon.ready(None, &|_| {}).unwrap();
+    assert_eq!(found.version, Some(Version(0, 1, 0)));
+    let link = home.join(".localixd/bin/localixd");
+    let through_link = format!("{} browsers", link.display());
+    assert_eq!(browsers_ran(&record), vec![through_link.clone()]);
+    published(&dir, "0.1.1", &recording("0.1.1", &record, true), &private);
+    daemon.update();
+    assert_eq!(daemon.told().failed, None);
+    assert_eq!(
+        browsers_ran(&record),
+        vec![through_link.clone(), through_link]
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// An update the person asks for (a chat's Install for a localixd too old for it) says what it
+/// came to: a newer copy installed, or none newer than the copy kept, so nothing to install.
+#[test]
+fn an_update_asked_for_says_whether_a_newer_copy_was_installed() {
+    let dir = folder("daemon-update-now");
+    let (private, public) = key(&dir);
+    let home = dir.join("home");
+    let releases = published(&dir, "0.1.0", "0.1.0", &private);
+    let daemon = keeper(&home, &releases, &public);
+    // Nothing kept yet: the next link installs it.
+    assert_eq!(daemon.update(), Updated::NotKept);
+    daemon.ready(None, &|_| {}).unwrap();
+    assert_eq!(daemon.update(), Updated::Newest(Version(0, 1, 0)));
+    published(&dir, "0.1.1", "0.1.1", &private);
+    assert_eq!(daemon.update(), Updated::Installed(Version(0, 1, 1)));
+    // A release that is not the key's is not installed, and the chat is told why.
+    let strange = dir.join("stranger");
+    std::fs::create_dir_all(&strange).unwrap();
+    let (stranger, _) = key(&strange);
+    published(&dir, "0.1.2", "0.1.2", &stranger);
+    let Updated::Failed(why) = daemon.update() else {
+        panic!("a release of another key is installed");
+    };
+    assert!(
+        why.starts_with("localixd 0.1.2 could not be installed: "),
+        "{why}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

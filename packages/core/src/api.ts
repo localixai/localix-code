@@ -47,6 +47,7 @@ export const EVENT_KINDS = [
   'exited',
   'missing',
   'unsupported',
+  'newest',
   'due',
   'retry',
   'intent',
@@ -101,6 +102,11 @@ export type HostEvent =
       readonly system: string
       readonly systems: readonly string[]
     }
+  /**
+   * The host looked for a newer localixd for one that speaks an older protocol, and the latest
+   * release is no newer: installing it would bring the same one back.
+   */
+  | { readonly kind: 'newest' }
   /** The moment the last `timer` effect named has come. */
   | { readonly kind: 'due' }
   /** The person asked to try the daemon again. */

@@ -298,3 +298,29 @@ fn a_link_begun_again_says_so_to_the_page() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A chat's Install, for a localixd too old for it, updates the copy the app keeps at once; with
+/// no newer release the page is told so (`newest`) and nothing is linked again.
+#[test]
+fn an_install_asked_with_no_newer_release_tells_the_page_so() {
+    let (dir, tab, painted) = echoing("newest");
+    let bins = dir.join("home/.localixd/bin");
+    std::fs::create_dir_all(&bins).unwrap();
+    std::fs::write(bins.join("localixd-0.1.0"), "").unwrap();
+    let releases = dir.join("releases");
+    std::fs::create_dir_all(&releases).unwrap();
+    std::fs::write(releases.join("latest"), "0.1.0\n").unwrap();
+    let daemon = Daemon::new(crate::update::DaemonGiven {
+        home: Some(dir.join("home")),
+        releases: format!("file://{}", releases.display()),
+        key: String::new(),
+        system: None,
+        named: None,
+    });
+    let agents = Agents::with(no_path, Arc::new(daemon));
+    agents.posted("\"update\"", &tab);
+    let frames = painted.until("\"newest\"");
+    assert_eq!(frames, vec!["A(\"newest\",{})".to_string()]);
+    assert_eq!(agents.summary(), "0 linked to localixd");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

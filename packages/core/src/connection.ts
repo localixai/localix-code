@@ -55,6 +55,24 @@ function mismatchProblem(daemon: string, newer: boolean) {
       }
 }
 
+/** Why an older daemon is offered no install: the latest release is no newer than it. */
+const NO_NEWER_RELEASE =
+  "No localixd release speaks this client's protocol yet. Update localixd when one is out, or install the matching version by hand."
+
+/**
+ * The host found no release newer than the daemon that is too old: the problem keeps its title,
+ * says why, and offers the logs alone, since an install would bring the same daemon back. Told
+ * with no problem shown (the daemon is ready), it changes nothing.
+ */
+export function onNewest(tx: Tx): void {
+  const { problem } = tx.state.view.connection
+  if (problem === null) return
+  log(tx, 'info', 'the latest localixd release is no newer than the one that is too old')
+  setConnection(tx, {
+    problem: { title: problem.title, detail: NO_NEWER_RELEASE, actions: ['logs'] },
+  })
+}
+
 /** The daemon as a sentence names it: by its version when it said one. */
 const named = (version: string | null, start: boolean): string =>
   version === null ? `${start ? 'This' : 'this'} localixd` : `localixd ${version}`

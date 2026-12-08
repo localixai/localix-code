@@ -45,6 +45,9 @@ export interface ClientDeps {
   readonly send: (ask: Record<string, unknown>) => void
   /** Asks the window for a new link: the core restarts localixd after it stopped. */
   readonly relink: () => void
+  /** Asks the window to bring the localixd it keeps up to date now, then link again (a
+   *  problem's Install); it answers `newest` when no release is newer. */
+  readonly update: () => void
   /** Text for the clipboard. */
   readonly copy: (text: string) => void
   /** The window's own menu, its foot at the page's point `x`, `y` (the pages' kit). */
@@ -162,7 +165,7 @@ export function createClient(deps: ClientDeps) {
     const matches = (found as { readonly matches?: unknown }).matches
     return Array.isArray(matches) ? matches.filter(isFound) : []
   }
-  const intentDeps = { window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, menu: deps.menu, log,
+  const intentDeps = { window, send: deps.send, post: deps.post, search, folder: () => project, copy: deps.copy, menu: deps.menu, log, update: deps.update,
     toCore: (view: ViewId, intent: CoreIntent) => feed({ kind: 'intent', view, intent }) }
   const answers = appIntents(intentDeps)
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
@@ -178,7 +181,9 @@ export function createClient(deps: ClientDeps) {
   }
   loop.start(init(null, clock()))
   feedLoop = loop.feed
-  loop.feed({ kind: 'host', host: hostAbilities({ answers, readers: appReaders(intentDeps), ports: compare }) })
+  // Of a problem with localixd, the window does only the install: it keeps localixd itself.
+  const own = { daemon: ['install' as const] }
+  loop.feed({ kind: 'host', host: hostAbilities({ answers, readers: appReaders(intentDeps), ports: compare, own }) })
   for (const event of queued.splice(0)) loop.feed(event)
   return {
     link,
@@ -193,6 +198,10 @@ export function createClient(deps: ClientDeps) {
         const prompt = (data as { readonly prompt?: unknown } | null)?.prompt
         start = typeof prompt === 'string' && prompt !== '' ? prompt : null
         startDue()
+        return true
+      }
+      if (name === 'newest') {
+        feed({ kind: 'newest' })
         return true
       }
       if (name === 'dropped') {

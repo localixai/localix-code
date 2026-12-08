@@ -28,6 +28,7 @@ function rig(search: (query: string) => Promise<readonly { path: string; kind: '
     folder: () => '/p',
     copy: (text) => copied.push(text),
     menu: (x, y, entries) => menus.push({ x, y, entries }),
+    update: () => {},
     log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
   }), toCore)
   const act = (intent: Intent) => routeIntent(handlers, TAB, intent)

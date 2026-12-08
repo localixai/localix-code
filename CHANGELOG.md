@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Chrome can start the localixd the app or VS Code installed: each install and update a client
+  makes ends as localixd's own installer does, with `localixd browsers`, so Localix Code for
+  Chrome finds the daemon. Its failure never stops the install and is only logged (a localixd
+  older than that command does not know it).
+
+- A chat whose localixd is older than the chat needs offers Install, which updates the copy the
+  app keeps at once and links again. When the latest release is no newer, the chat says so in
+  place of reinstalling the same version: "No localixd release speaks this client's protocol
+  yet. Update localixd when one is out, or install the matching version by hand." VS Code does
+  the same for its Install, where it used to reinstall the same release in a loop.
+
 - A welcome, the same in every place Localix Code is (the app, VS Code, Chrome, the phone),
   shown once after the place first reaches localixd: what this place does, in its own words and
   picture, then the four places drawn side by side, this one marked "You’re here" and the others

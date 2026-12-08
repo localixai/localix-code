@@ -2,7 +2,8 @@
  * The installer's ports on this machine: the system name (with Rosetta asked through `sysctl`),
  * downloads (`download.ts`), the signature checked by `ssh-keygen -Y verify` against the release
  * key, SHA-256, gunzip, a private work folder (removed after), the new executable run once with
- * a home of its own, and the placement plan carried out step by step. No shell anywhere.
+ * a home of its own, the placement plan carried out step by step, and the placed program's
+ * `browsers` run; and what a localixd already installed says its version is. No shell anywhere.
  */
 import { createHash } from 'node:crypto'
 import {
@@ -24,7 +25,7 @@ import { gunzip } from 'node:zlib'
 import { download } from './download.ts'
 import type { Step } from './placement.ts'
 import { binsOf, linkOf, placementPlan } from './placement.ts'
-import { NAMESPACE, signersLine, systemName } from './release.ts'
+import { NAMESPACE, parseVersion, signersLine, systemName } from './release.ts'
 import type { InstallPorts } from './run-install.ts'
 import { InstallError } from './run-install.ts'
 import { runLiteral } from './spawn-literal.ts'
@@ -55,6 +56,12 @@ async function translated(): Promise<boolean> {
     timeoutMs: TOOL_TIMEOUT_MS,
   })
   return ran.stdout.trim() === '1'
+}
+
+/** The version the localixd at `path` says to `--version`; null when it does not run or say one. */
+export async function installedVersion(path: string): Promise<string | null> {
+  const ran = await runLiteral(path, ['--version'], { timeoutMs: TOOL_TIMEOUT_MS })
+  return ran.code === 0 ? parseVersion(ran.stdout) : null
 }
 
 /** The ports and the work folder they use; `dispose` removes it. */
@@ -119,6 +126,11 @@ export async function nodePorts(
       })
       await applySteps(plan.steps)
       return plan.link
+    },
+    browsers: async (path) => {
+      const ran = await runLiteral(path, ['browsers'], { timeoutMs: TOOL_TIMEOUT_MS })
+      if (ran.failed !== null) throw new InstallError(`${path} browsers did not run: ${ran.failed}`)
+      if (ran.code !== 0) throw new InstallError(`${path} browsers exited with ${String(ran.code)}`)
     },
     progress,
   }

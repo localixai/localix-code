@@ -66,6 +66,19 @@ pub struct Told {
     pub installing: Option<Version>,
 }
 
+/// What bringing the copy the app keeps up to date came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Updated {
+    /// This newer release installed: the next link starts it.
+    Installed(Version),
+    /// The latest release is no newer than the copy kept, which is this version.
+    Newest(Version),
+    /// The latest release could not be read or installed: why, in the person's words.
+    Failed(String),
+    /// localixd's home keeps no copy: none is installed yet, or the person's own is used.
+    NotKept,
+}
+
 /// localixd as the app finds, installs and keeps it.
 pub struct Daemon {
     given: Given,
@@ -264,7 +277,8 @@ impl Daemon {
     }
 
     /// `version` installed into `bins`, `~/.local/bin/localixd` pointed at it where it pointed
-    /// into `bins`, and the copies but it and the one used before removed. Holds the install.
+    /// into `bins`, the copies but it and the one used before removed, and the browsers let
+    /// start the program a chat starts. Holds the install.
     fn put(&self, home: &Path, bins: &Path, version: Version) -> Result<PathBuf, String> {
         let system = (self.given.system).ok_or("there is no build of localixd for this system")?;
         let before = find::newest(bins).map(|(_, copy)| copy);
@@ -284,42 +298,53 @@ impl Daemon {
         fetched::prune(bins, &keep);
         log::info!("localixd {version} installed at {}", program.display());
         // Started through the app's link, which a daemon follows to the next version.
-        match fetched::point(bins, &program) {
-            Ok(()) => Ok(find::own_link(bins)),
+        let started = match fetched::point(bins, &program) {
+            Ok(()) => find::own_link(bins),
             Err(why) => {
                 log::warn!("localixd: {why}");
-                Ok(program)
+                program
             }
-        }
+        };
+        fetched::browsers(&started);
+        Ok(started)
     }
 
     /// The copy in localixd's home brought up to the latest release, when there is one there:
-    /// part of the app's update check, at its moments and under its setting. A chat already
-    /// linked keeps its process; the next link starts the new copy. Only a failure to install
-    /// is told; a host out of reach is logged, as the app's own check says it.
-    pub(crate) fn update(&self) {
+    /// part of the app's update check, at its moments and under its setting, and what a chat's
+    /// Install asks for at once. A chat already linked keeps its process; the next link starts
+    /// the new copy. Only a failure to install is told to Settings; a host out of reach is
+    /// logged, as the app's own check says it.
+    pub fn update(&self) -> Updated {
         *crate::lock(&self.checked) = Some(Instant::now());
         let Some(home) = self.given.home.clone() else {
-            return;
+            return Updated::NotKept;
         };
         let bins = find::bins(&home);
         let Some((have, _)) = find::newest(&bins) else {
-            return;
+            return Updated::NotKept;
         };
         let _held = crate::lock(&self.installing);
         let latest = match fetched::latest(&self.given.releases, &bins) {
             Ok(latest) => latest,
-            Err(why) => return log::warn!("localixd: no update check: {why}"),
+            Err(why) => {
+                log::warn!("localixd: no update check: {why}");
+                return Updated::Failed(format!("no newer localixd could be looked for: {why}"));
+            }
         };
         if latest <= have {
-            return self.tell(|told| told.failed = None);
+            self.tell(|told| told.failed = None);
+            return Updated::Newest(have);
         }
         match self.put(&home, &bins, latest) {
-            Ok(_) => self.tell(|told| told.failed = None),
+            Ok(_) => {
+                self.tell(|told| told.failed = None);
+                Updated::Installed(latest)
+            }
             Err(why) => {
                 log::warn!("localixd {latest}: {why}");
                 let why = format!("localixd {latest} could not be installed: {why}");
-                self.tell(|told| told.failed = Some(why));
+                self.tell(|told| told.failed = Some(why.clone()));
+                Updated::Failed(why)
             }
         }
     }

@@ -19,7 +19,10 @@ use std::time::Duration;
 
 #[cfg(test)]
 pub(crate) use localixd::Given as DaemonGiven;
-pub use localixd::{Daemon, Found, INSTALL, Origin, Told as DaemonTold, ask as ask_localixd};
+pub use localixd::{
+    Daemon, Found, INSTALL, Origin, Told as DaemonTold, Updated as DaemonUpdated,
+    ask as ask_localixd,
+};
 pub use place::Again;
 pub use release::REPO;
 pub use release::{Release, Version};

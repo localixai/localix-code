@@ -257,3 +257,29 @@ describe('restarts', () => {
     expect(driver.view.connection.phase).toBe('starting')
   })
 })
+
+describe('an older daemon with no newer release', () => {
+  // The host found that the latest release is no newer than the daemon that is too old: an
+  // install would bring the same one back, so the problem says why and offers no install.
+  test('an older daemon that is already the latest release offers no install', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(3))
+    driver.event({ kind: 'newest' })
+    expect(driver.view.connection.problem).toEqual({
+      title: 'localixd 0.1.0 is older than this client needs',
+      detail:
+        "No localixd release speaks this client's protocol yet. Update localixd when one is out, or install the matching version by hand.",
+      actions: ['logs'],
+    })
+  })
+
+  test('the latest release told while localixd is ready changes nothing', () => {
+    const driver = new Driver()
+    driver.event({ kind: 'spawned' })
+    driver.answer('initialize', initResult(LOCALIX_PROTOCOL))
+    const before = driver.view.connection
+    driver.event({ kind: 'newest' })
+    expect(driver.view.connection).toEqual(before)
+  })
+})

@@ -2,7 +2,8 @@
 //! runtime). A message's chips are read as it goes (`resolveDraft` over the window's sources and
 //! the editor's selection); the `@` list is the window's sources and localixd's search of the
 //! project, as every host builds it (`mentions.ts`); written paths are linked through the window;
-//! a file opens in the project; a review puts the uncommitted changes in the field. What the app does not do (a second panel, a folder
+//! a file opens in the project; a review puts the uncommitted changes in the field; a problem's
+//! Install asks the window to update the localixd it keeps. What the app does not do (a second panel, a folder
 //! picker, the editor's commands, problems, a branch's or GitHub's text) it has no answer or
 //! reader for, so the pages do not draw it (`hostAbilities`).
 import type { CoreIntent, HostMessage, LinkHit, ViewId } from '@localix-code/contracts'
@@ -26,6 +27,8 @@ export interface AppIntentDeps {
   readonly copy: (text: string) => void
   /** The window's own menu, its foot at the page's point `x`, `y`. */
   readonly menu: (x: number, y: number, entries: readonly MenuEntry[]) => void
+  /** Asks the window to bring the localixd it keeps up to date now, then link again. */
+  readonly update: () => void
   readonly log: Log
 }
 
@@ -88,6 +91,10 @@ export function appIntents(deps: AppIntentDeps): HostIntents {
       if (git) deps.menu(intent.at.x, intent.at.y, branchMenu(git, (op) => deps.send({ llx: 'git', op })))
     },
     'changes.show': () => deps.send({ llx: 'show', what: 'git' }),
+    // The one action of a problem the window does (`own.daemon` in the client): Install.
+    daemon: (_view, intent) => {
+      if (intent.action === 'install') deps.update()
+    },
     'changes.review': () => {
       const sources = deps.window.sources()
       if (sources.changes === 0) return

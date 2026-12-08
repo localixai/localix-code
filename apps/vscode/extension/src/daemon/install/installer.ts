@@ -6,7 +6,10 @@
  * `npx` is there, the daemon runs through npx meanwhile (never in place of an installed one).
  * A release with no build for this system is neither: the pages say where localixd runs, once,
  * and nothing is run or retried (the next window's start reads the release again).
- * Updates are `daemon-updates.ts`'s.
+ * Where a localixd is found (one too old for this client), an install goes ahead only when the
+ * latest release is newer than it: the same version would speak the same protocol, so the pages
+ * are told there is nothing newer instead (the core's `newest`). Each install ends with the
+ * placed program's `browsers`, whose failure is logged. Updates are `daemon-updates.ts`'s.
  */
 import { homedir } from 'node:os'
 
@@ -14,7 +17,7 @@ import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
 import type { Found } from '../find-binary.ts'
-import { nodePorts } from './node-ports.ts'
+import { installedVersion, nodePorts } from './node-ports.ts'
 import { latestRelease } from './download.ts'
 import type { Runner } from './install-kind.ts'
 import { chooseRunner } from './install-kind.ts'
@@ -23,6 +26,7 @@ import { linkOf } from './placement.ts'
 import type { Installed } from './run-install.ts'
 import { NoBuild, runInstall } from './run-install.ts'
 import { installInTerminal } from './terminal.ts'
+import { releaseHelps } from './update-policy.ts'
 
 export interface InstallerDeps {
   readonly log: Log
@@ -40,6 +44,8 @@ export interface InstallerDeps {
   readonly useFallback: (
     fallback: { readonly command: string; readonly args: readonly string[] } | null,
   ) => void
+  /** No release is newer than the daemon that is too old (the core's `newest`). */
+  readonly newest: () => void
 }
 
 type Fallback = { readonly command: string; readonly args: readonly string[] }
@@ -90,6 +96,7 @@ export class DaemonInstaller {
   }
 
   private async install(title: string, searched: readonly string[]): Promise<void> {
+    if (!(await this.newerThanFound())) return
     try {
       const installed = await this.download(null, vscode.ProgressLocation.Notification, title)
       this.deps.log.info(`localixd ${installed.version} installed: ${installed.path}`)
@@ -99,6 +106,23 @@ export class DaemonInstaller {
     } catch (error) {
       await this.failed(error, searched)
     }
+  }
+
+  /**
+   * Whether an install can bring a newer localixd than the one found: always when none is found
+   * or it says no version; else only when the latest release is newer, and if not, says so.
+   */
+  private async newerThanFound(): Promise<boolean> {
+    const found = await this.deps.locate()
+    const have = found.found ? await installedVersion(found.path) : null
+    if (have === null) return true
+    const latest = await latestRelease().catch(() => null)
+    if (releaseHelps(latest, have)) return true
+    this.deps.log.warn(
+      `localixd ${have} is found and the latest release is ${String(latest)}: nothing newer to install`,
+    )
+    this.deps.newest()
+    return false
   }
 
   /** The signed download of `version` (null: the latest), placed; the progress where asked. */
@@ -121,7 +145,7 @@ export class DaemonInstaller {
           try {
             const work = await nodePorts(abort.signal, report)
             try {
-              return await runInstall(work.ports, version)
+              return this.browsersLogged(await runInstall(work.ports, version))
             } finally {
               await work.dispose()
             }
@@ -132,6 +156,15 @@ export class DaemonInstaller {
         },
       ),
     )
+  }
+
+  /** `installed`, its `browsers` failure logged: Localix Code for Chrome cannot start it. */
+  private browsersLogged(installed: Installed): Installed {
+    if (installed.browsers !== null)
+      this.deps.log.warn(
+        `localixd ${installed.version}: the browsers cannot start it (${installed.browsers}); a localixd older than its browsers command does not know it`,
+      )
+    return installed
   }
 
   /** Asks, then installs ours and points `localix.daemonPath` at its link (relinking it). */

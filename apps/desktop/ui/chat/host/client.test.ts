@@ -17,6 +17,7 @@ function tab() {
   const sent: Sent[] = []
   const asks: Record<string, unknown>[] = []
   const relinks: number[] = []
+  const updates: number[] = []
   const notices: Notice[] = []
   // What the page's store would show: the view the core's ops add up to, its route and setup.
   const shown = { view: EMPTY_STATE as ViewState, route: { kind: 'home' } as Route, setup: null as string | null }
@@ -33,6 +34,7 @@ function tab() {
     wire: (text) => sent.push(JSON.parse(text) as Sent),
     send: (ask) => asks.push(ask),
     relink: () => relinks.push(relinks.length),
+    update: () => updates.push(updates.length),
     menu: () => {},
     copy: () => {},
     log: quiet,
@@ -41,8 +43,39 @@ function tab() {
     const asked = sent.findLast((message) => message.method === method)
     client.frame('batch', [{ jsonrpc: '2.0', id: asked?.id, result }], link)
   }
-  return { client, sent, asks, relinks, answer, shown, notices, posted }
+  return { client, sent, asks, relinks, updates, answer, shown, notices, posted }
 }
+
+/** localixd's `initialize` answer from a release that speaks protocol 4, older than the chat's. */
+const older = () => ({ ...hello(), capabilities: { _meta: { 'ai.localix/protocol': 4 } } })
+
+describe('a localixd older than the chat', () => {
+  // The window keeps localixd up to date: the chat's Install asks it to update now and link
+  // again, the one action of a problem the chat draws.
+  test('offers the window’s update as its one action', async () => {
+    const { client, answer, shown, updates } = tab()
+    client.frame('begun', { folder: '/w/shop' }, 1)
+    answer('initialize', older())
+    await settle()
+    expect(shown.view.host.daemon).toEqual(['install'])
+    expect(shown.view.connection.problem?.actions).toContain('install')
+    client.act({ type: 'daemon', action: 'install' })
+    expect(updates).toEqual([0])
+  })
+
+  test('says so plainly when the window has no newer release to install', async () => {
+    const { client, answer, shown } = tab()
+    client.frame('begun', { folder: '/w/shop' }, 1)
+    answer('initialize', older())
+    await settle()
+    expect(client.frame('newest', {})).toBe(true)
+    await settle()
+    expect(shown.view.connection.problem?.detail).toBe(
+      "No localixd release speaks this client's protocol yet. Update localixd when one is out, or install the matching version by hand.",
+    )
+    expect(shown.view.connection.problem?.actions).toEqual(['logs'])
+  })
+})
 
 describe('the client over the window’s pipe', () => {
   test('a link that began connects as Localix Code and the chat is ready', async () => {

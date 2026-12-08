@@ -2,7 +2,8 @@
  * When to look for a newer localixd and what to do about a protocol the daemon does not share,
  * pure: a check is due at most once per six hours (asked on events, never on a timer, S9); a
  * daemon older than this extension's protocol is updated when it is ours and explained when it
- * is not; a newer one needs a newer extension. And whether the extension itself was updated.
+ * is not; a newer one needs a newer extension. Whether the latest release can help a daemon that
+ * is too old, and whether the extension itself was updated.
  */
 import type { InstallKind } from './install-kind.ts'
 import { isNewer } from './release.ts'
@@ -32,6 +33,15 @@ export function protocolMove(daemon: number | null, ours: number, kind: InstallK
   if (daemon === ours) return 'none'
   if (daemon !== null && daemon > ours) return 'client'
   return OLDER[kind]
+}
+
+/**
+ * Whether installing the latest release can help a daemon of `older` version that speaks an older
+ * protocol: only a newer release can, since the same version speaks the same protocol. A latest
+ * that is not known is tried, and the install says what went wrong.
+ */
+export function releaseHelps(latest: string | null, older: string): boolean {
+  return latest === null || isNewer(latest, older)
 }
 
 /** Whether the extension was updated since the last run; a first install is not an update. */

@@ -140,7 +140,8 @@ Alt+L opens it, and the page's right-click menu asks it about the page or a sele
 ![Localix Code for Chrome beside a booking form the agent filled in and submitted](apps/chrome/docs/shots/form.jpg)
 
 Chrome starts localixd for it, so there is
-nothing to set up beyond installing localixd, and it works only on this computer. It is also
+nothing to set up beyond installing localixd (by its installer, the app or VS Code: each lets
+Chrome start the copy it puts in place), and it works only on this computer. It is also
 where the app's agents open and work web pages: without it, an agent asked for a page says to
 install it, and the window offers it once a run. Add it from the
 [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp); [its README](apps/chrome/README.md) says how it is built.

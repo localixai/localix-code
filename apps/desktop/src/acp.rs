@@ -10,7 +10,9 @@
 //!
 //! The page's own asks (`{"llx": …}`: a file it names opened, which paths are there, what a
 //! source it attached holds, a source's chip followed) are the window's and never reach localixd
-//! (asks.rs); what the desk tells a session's companion (the file in sight and its selection,
+//! (asks.rs); so is `update`, a problem's Install for a localixd too old for the chat: the copy
+//! the app keeps brought up to date at once and linked again, or the page told `newest` when no
+//! release is newer; what the desk tells a session's companion (the file in sight and its selection,
 //! the sources it can attach, files let go over the page, the pictures of files) is painted as
 //! the page's frames, from the link's `begun` on.
 //!
@@ -35,7 +37,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::kind::{About, Kind, Said, Tab, Told};
-use crate::update::{Daemon, Version};
+use crate::update::{Daemon, DaemonUpdated, Version};
 use pipe::{Pipe, Said as Heard};
 
 /// What the agent's tab says of itself, read without opening it (the guide's topic `chat`).
@@ -207,6 +209,38 @@ impl Agents {
         }
     }
 
+    /// The copy of localixd the app keeps brought up to date now, on a thread of its own, as a
+    /// chat's Install asks for a localixd too old for it: linked again once a newer one is in
+    /// place (or none is kept, so the link installs it), the page told `newest` when no release
+    /// is newer. A failure is Settings' to tell, as the update check's is; the link begins again.
+    fn update(&self, tab: &Arc<dyn Tab>) {
+        let (agents, waiting) = (self.clone(), Arc::downgrade(tab));
+        let updating = std::thread::Builder::new()
+            .name("chat-update".into())
+            .spawn(move || {
+                let updated = agents.daemon.update();
+                let Some(tab) = waiting.upgrade() else {
+                    return;
+                };
+                match updated {
+                    DaemonUpdated::Newest(version) => {
+                        log::info!("localixd {version} is the latest release: nothing to install");
+                        tab.paint(&page::told("newest", "{}"));
+                    }
+                    DaemonUpdated::Failed(why) => {
+                        log::warn!("localixd: {why}");
+                        agents.connect(&tab, false);
+                    }
+                    DaemonUpdated::Installed(_) | DaemonUpdated::NotKept => {
+                        agents.connect(&tab, false);
+                    }
+                }
+            });
+        if let Err(why) = updating {
+            log::warn!("localixd: not updated (no thread: {why})");
+        }
+    }
+
     /// The links `which` picks, taken out: the caller drops them once the lock is let go.
     fn take(&self, which: impl Fn(&str, &Link) -> bool) -> Vec<Link> {
         let mut links = crate::lock(&self.links);
@@ -238,7 +272,7 @@ impl Kind for Agents {
 
     fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
         // The page's own asks, beside the messages it relays: of the window (`llx`), link
-        // again, or follow a web address (a link in an answer, the place localixd is installed
+        // again, update localixd, or follow a web address (a link in an answer, the place localixd is installed
         // from) in the person's Chrome.
         if let Some(ask) = asks::read(body) {
             asks::answer(ask, tab);
@@ -246,6 +280,10 @@ impl Kind for Agents {
         }
         if body == "\"relink\"" {
             self.connect(tab, false);
+            return;
+        }
+        if body == "\"update\"" {
+            self.update(tab);
             return;
         }
         if let Some(address) = web_address(body) {

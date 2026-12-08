@@ -54,6 +54,7 @@ export function daemonParts(
     missing: (searched) => feed({ kind: 'missing', searched }),
     unsupported: (system, systems) => feed({ kind: 'unsupported', system, systems }),
     useFallback: (fallback) => daemon.useFallback(fallback),
+    newest: () => feed({ kind: 'newest' }),
   })
   const daemon = new DaemonProcess({
     locate,
