@@ -1,6 +1,7 @@
 //! A terminal's tab: starting a program in a session, typing into it, reading its screen.
 
 mod daemon;
+pub(super) use daemon::shared as daemon_client;
 mod listen;
 mod room;
 

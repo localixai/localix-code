@@ -63,7 +63,6 @@ pub(super) fn desk() -> Arc<Desk> {
 pub(super) fn desk_on(store: Arc<crate::store::Store>) -> Arc<Desk> {
     Desk::new(
         None,
-        false,
         std::env::temp_dir().join("desk-test-shots"),
         Arc::new(Quiet),
         store,
@@ -118,15 +117,23 @@ fn another_owner_neither_sees_nor_reaches_a_tab() {
 }
 
 #[test]
-fn a_page_needs_a_window_and_a_bad_action_says_what_is_known() {
+fn a_page_with_chrome_not_reached_says_what_to_install_and_a_bad_action_says_what_is_known() {
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let no_window = desk.window(
+    let no_chrome = desk.window(
         &me,
         &json!({"action": "open", "kind": "browser", "url": "https://example.com"}),
     );
-    assert!(no_window.unwrap().contains("no window here"));
+    // `open` says of each tab asked whether it opened.
+    let why = no_chrome.unwrap();
+    assert!(
+        why.starts_with("not opened: ")
+            && why.contains("Localix Code for Chrome is not connected")
+            && why.contains("https://code.localix.ai/chrome")
+            && why.contains("Tell the person"),
+        "{why}"
+    );
     let Err(Failure::Failed(why)) = desk.window(&me, &json!({"action": "dance"})) else {
         panic!("an unknown action was taken");
     };

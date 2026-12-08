@@ -9,10 +9,8 @@ mod glass;
 
 #[test]
 fn a_click_names_a_tab_and_what_to_do_with_it() {
-    assert_eq!(click("show w3"), Some(Click::Show(Key::Web(3))));
-    assert_eq!(click("show t1"), Some(Click::Show(Key::Term(1))));
-    assert_eq!(click("close t2"), Some(Click::Close(Key::Term(2))));
-    assert_eq!(click("close w1"), Some(Click::Close(Key::Web(1))));
+    assert_eq!(click("show t1"), Some(Click::Show(Key(1))));
+    assert_eq!(click("close t2"), Some(Click::Close(Key(2))));
 }
 
 #[test]
@@ -32,18 +30,15 @@ fn anything_else_from_the_strip_is_ignored() {
 }
 
 #[test]
-fn the_toolbar_and_the_history_button_say_what_they_are() {
-    assert_eq!(click("back"), Some(Click::Back));
-    assert_eq!(click("forward"), Some(Click::Forward));
+fn the_bar_and_the_history_button_say_what_they_are() {
     assert_eq!(click("history"), Some(Click::History));
     assert_eq!(click("visit 2"), Some(Click::Visit(2)));
-    assert_eq!(click("comment"), Some(Click::Comment));
     assert_eq!(click("drag"), Some(Click::Drag));
     assert_eq!(click("zoom"), Some(Click::Zoom));
     assert_eq!(click("collapse"), Some(Click::Collapse));
     assert_eq!(click("quit"), Some(Click::Quit));
     for junk in [
-        "back w1",
+        "history t1",
         "visit",
         "visit x",
         "visit -1",
@@ -56,19 +51,12 @@ fn the_toolbar_and_the_history_button_say_what_they_are() {
 
 #[test]
 fn the_toolbar_buttons_are_clicks() {
-    assert_eq!(click("reload"), Some(Click::Reload));
     assert_eq!(click("new 812 40"), Some(Click::NewTab(812, 40)));
-    assert_eq!(click("frame 760 40"), Some(Click::Frame(760, 40)));
-    assert_eq!(click("frame 760"), None);
     let held = Tool::History.bit();
     assert_eq!(click("more 700 40 hs"), Some(Click::More(700, 40, held)));
     // The window is put away by its yellow button and ⌘M: the bar has no button of its own.
     assert_eq!(click("more 700 40 mn"), None);
-    assert_eq!(
-        click("more 700 40 fs"),
-        None,
-        "the page's tools are its toolbar's"
-    );
+    assert_eq!(click("more 700 40 fs"), None, "a button it does not hold");
     assert_eq!(click("more 700 40"), None, "nothing held");
     // The Event Center's button folds into "»" after history's, and is in its menu first.
     let both = Tool::Events.bit() | held;
@@ -93,20 +81,30 @@ fn the_toolbar_buttons_are_clicks() {
 }
 
 #[test]
-fn the_address_field_open_and_shut_are_clicks() {
-    assert_eq!(click("typing on"), Some(Click::Typing(true)));
-    assert_eq!(click("typing off"), Some(Click::Typing(false)));
-    assert_eq!(click("typing maybe"), None);
+fn the_built_in_browser_s_clicks_are_gone() {
+    for gone in [
+        "back",
+        "forward",
+        "reload",
+        "outside",
+        "comment",
+        "send",
+        "frame 760 40",
+        "typing on",
+        "show w1",
+    ] {
+        assert_eq!(click(gone), None, "{gone:?}");
+    }
 }
 
 #[test]
 fn a_tabs_menu_is_asked_for_by_its_key_and_where() {
     assert_eq!(
-        click("menu w3 120 40"),
-        Some(Click::Menu(Key::Web(3), 120, 40))
+        click("menu f3 120 40"),
+        Some(Click::Menu(Key(FILE + 3), 120, 40))
     );
-    assert_eq!(click("menu t1 0 7"), Some(Click::Menu(Key::Term(1), 0, 7)));
-    assert_eq!(click("menu w3 120"), None);
+    assert_eq!(click("menu t1 0 7"), Some(Click::Menu(Key(1), 0, 7)));
+    assert_eq!(click("menu f3 120"), None);
     assert_eq!(click("menu x3 1 2"), None);
 }
 
@@ -149,16 +147,16 @@ fn the_side_says_what_the_strip_says_its_menus_placed_below_the_strip() {
         click("side-width usual done"),
         Some(Click::SideWidth(248, true))
     );
-    // The side's points and the browser's toolbar's, said as the window's.
+    // The side's points and the view's under the strip, said as the window's.
     assert_eq!(moved("menu t3 40 12", (0.0, 38.0)), "menu t3 40 50");
     assert_eq!(moved("new 200 30", (0.0, 84.4)), "new 200 114");
-    assert_eq!(moved("show w2", (0.0, 38.0)), "show w2");
+    assert_eq!(moved("show f2", (0.0, 38.0)), "show f2");
     assert_eq!(moved("menu t3 40 no", (0.0, 38.0)), "menu t3 40 no");
     assert_eq!(moved("frame 100 30", (264.0, 38.0)), "frame 364 68");
     assert_eq!(moved("tabs 10 20", (5.0, 5.0)), "tabs 15 25");
     let drawn = script(
-        &[item(Key::Web(1), "Docs", "proj")],
-        Key::Web(1),
+        &[item(Key(FILE + 1), "Docs", "proj")],
+        Key(FILE + 1),
         Some(false),
         &none(),
     );
@@ -194,13 +192,13 @@ fn every_shortcut_is_a_click_the_strip_knows() {
 #[test]
 fn a_dragged_tab_says_where_it_goes() {
     assert_eq!(
-        click("move w2 t3"),
-        Some(Click::Move(Key::Web(2), Some(Key::Term(3))))
+        click("move f2 t3"),
+        Some(Click::Move(Key(FILE + 2), Some(Key(3))))
     );
-    assert_eq!(click("move t3 end"), Some(Click::Move(Key::Term(3), None)));
+    assert_eq!(click("move t3 end"), Some(Click::Move(Key(3), None)));
     // Carried over the pages, it is the carry's (carry.rs), not a click of the window's.
-    assert_eq!(click("drop-over w1 400 120"), None);
-    assert_eq!(click("drop w1 400 120"), None);
+    assert_eq!(click("drop-over f1 400 120"), None);
+    assert_eq!(click("drop f1 400 120"), None);
     // A divider says which of the tree's it is.
     for (said, heard) in [
         ("split-move 1 9 done", Some(Click::SplitMove(1, 9, true))),
@@ -211,56 +209,19 @@ fn a_dragged_tab_says_where_it_goes() {
     ] {
         assert_eq!(click(said), heard, "{said}");
     }
-    assert_eq!(click("move w2"), None);
+    assert_eq!(click("move f2"), None);
     // A document carried along its row is placed in it: before another, or last.
     assert_eq!(
-        click("place w2 w1"),
-        Some(Click::Place(Key::Web(2), Some(Key::Web(1))))
+        click("place f2 f1"),
+        Some(Click::Place(Key(FILE + 2), Some(Key(FILE + 1))))
     );
-    assert_eq!(click("place w2 end"), Some(Click::Place(Key::Web(2), None)));
-    assert_eq!(click("place w2"), None);
+    assert_eq!(
+        click("place f2 end"),
+        Some(Click::Place(Key(FILE + 2), None))
+    );
+    assert_eq!(click("place f2"), None);
     // The side's points are the window's once moved down by the bar.
-    assert_eq!(moved("menu w1 400 120", (0.0, 38.0)), "menu w1 400 158");
-}
-
-#[test]
-fn what_is_typed_in_the_address_field_goes_to_an_address_or_a_search() {
-    let went = |typed: &str| went(&format!("go {typed}"));
-    assert_eq!(went("apple.com").as_deref(), Some("https://apple.com"));
-    assert_eq!(
-        went("https://habr.com/ru/post/210288/").as_deref(),
-        Some("https://habr.com/ru/post/210288/")
-    );
-    assert_eq!(
-        went("localhost:3000/x").as_deref(),
-        Some("http://localhost:3000/x")
-    );
-    assert_eq!(
-        went("rust borrow checker").as_deref(),
-        Some("https://www.google.com/search?q=rust+borrow+checker")
-    );
-    assert_eq!(
-        went("hotmail").as_deref(),
-        Some("https://www.google.com/search?q=hotmail")
-    );
-    assert_eq!(
-        went("a&b=c?").as_deref(),
-        Some("https://www.google.com/search?q=a%26b%3Dc%3F")
-    );
-}
-
-#[test]
-fn only_web_addresses_are_gone_to_from_the_field() {
-    assert_eq!(
-        went("go javascript:alert(1)").as_deref(),
-        Some("https://www.google.com/search?q=javascript%3Aalert%281%29")
-    );
-    assert_eq!(
-        went("go file:///etc/passwd").as_deref(),
-        Some("https://www.google.com/search?q=file%3A%2F%2F%2Fetc%2Fpasswd")
-    );
-    assert_eq!(went("go    "), None);
-    assert_eq!(went("show w1"), None);
+    assert_eq!(moved("menu f1 400 120", (0.0, 38.0)), "menu f1 400 158");
 }
 
 #[test]

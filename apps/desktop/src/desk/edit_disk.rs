@@ -18,9 +18,9 @@ use crate::projects::ProjectId;
 #[derive(Debug)]
 pub(super) struct NotOpened {
     pub(super) why: String,
-    /// It is there, and not text an editor takes: a page's to show (a picture, a film), or
-    /// to say in a line that nothing shows it.
-    pub(super) page: bool,
+    /// It is there, and not text an editor takes (a picture, a film, an archive): the app the
+    /// system opens it with shows it.
+    pub(super) outside: bool,
 }
 
 /// A file edited in a tab.
@@ -133,7 +133,7 @@ pub(super) fn within(path: &Path, root: &Path) -> Result<(), NotOpened> {
                 path.display(),
                 root.display()
             ),
-            page: false,
+            outside: false,
         }),
     }
 }
@@ -141,7 +141,7 @@ pub(super) fn within(path: &Path, root: &Path) -> Result<(), NotOpened> {
 /// Why `asked` is not read as text, in words for whoever asked for its tab.
 pub(super) fn not_opened(asked: &Path, why: &Unread) -> NotOpened {
     let said = asked.display();
-    let (why, page) = match why {
+    let (why, outside) = match why {
         Unread::Gone => (format!("there is no file {said}"), false),
         Unread::Folder => (
             format!("{said} is a folder: an editor's tab holds one file"),
@@ -161,7 +161,7 @@ pub(super) fn not_opened(asked: &Path, why: &Unread) -> NotOpened {
         ),
         Unread::Failed(why) => (format!("{said} could not be read: {why}"), false),
     };
-    NotOpened { why, page }
+    NotOpened { why, outside }
 }
 
 /// The folder of the file at `path` heard: each change in it is `work`'s to look at.

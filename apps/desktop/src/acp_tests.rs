@@ -28,7 +28,6 @@ impl Tab for Painted {
         crate::lock(&self.frames).push(frame.to_owned());
         self.more.notify_all();
     }
-    fn browse(&self, _url: &str) {}
     fn ask(&self, _question: &crate::kind::Question) -> Option<crate::kind::Given> {
         None
     }

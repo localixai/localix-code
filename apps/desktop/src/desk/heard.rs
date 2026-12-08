@@ -4,27 +4,17 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::browser::{Asked, HOME, Heard, Side, Went};
+use crate::browser::{Asked, Heard, Side};
 
 use super::{Call, Desk};
 
 impl Desk {
-    /// What the person did in the window: a comment, a closed tab, a terminal asked for.
+    /// What the person did in the window: a closed tab, a terminal asked for.
     pub(super) fn heard(self: &Arc<Self>, key: &str, heard: Heard<'_>) {
         match heard {
-            // What became of what the person sent is said back in the browser's toolbar: a
-            // session that listens has it, or it waits for the agent's next call.
-            Heard::Sent(words) => {
-                if let (Some(sent), Some(browser)) = (self.kept(key, words), &self.browser) {
-                    browser.sent(sent);
-                }
-            }
-            Heard::Did(words) => {
-                self.kept(key, words);
-            }
             // A tab the person closed is no news worth waking the agent for: it hears it with its
             // next call; one the person opened themselves is no news to an agent at all. A board
-            // is kept; a page is gone and let go; a terminal is gone, its session still the
+            // is kept; a terminal is gone, its session still the
             // desk's (its owner and project are what make room for a new one).
             Heard::Closed(words) => {
                 let person = crate::lock(&self.registry).persons(key);
@@ -47,27 +37,7 @@ impl Desk {
                         desk.forget_file(&file);
                     });
                 }
-                if let Some(id) = key.strip_prefix('w').and_then(|n| n.parse::<u32>().ok()) {
-                    crate::lock(&self.registry).release(key);
-                    self.forget_page(id, 1);
-                }
                 self.closed_later(key, owner, true);
-            }
-            Heard::Went(went) => {
-                let (desk, key) = (Arc::clone(self), key.to_string());
-                let (url, title, group) = (
-                    went.url.to_string(),
-                    went.title.to_string(),
-                    went.group.to_string(),
-                );
-                self.write_later(move || {
-                    let went = Went {
-                        url: &url,
-                        title: &title,
-                        group: &group,
-                    };
-                    desk.went(&key, &went);
-                });
             }
             Heard::Folder(folder) => self.open_folder(folder),
             Heard::Showing => {
@@ -219,12 +189,6 @@ impl Desk {
     ) -> Result<(), String> {
         let call = *call;
         match asked {
-            Asked::Page(url) => {
-                let url = url.as_deref().unwrap_or(HOME);
-                (self.open(&call, &json!({"kind": "browser", "url": url})))
-                    .map(|_| ())
-                    .map_err(|failure| failure.message().to_string())
-            }
             Asked::Terminal(folder) => {
                 // Only a folder of the project (a crumb's), as it really is: no `..` or link
                 // leads out of it.

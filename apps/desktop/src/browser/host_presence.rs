@@ -1,9 +1,6 @@
 //! Applies the window's presence (presence.rs) on the event loop: the deck concealed or
 //! revealed, the keys given back to the app the person was in when they put it away, and where
-//! they left it remembered. The agent's acts reach it as events, and nothing here brings the
-//! window back but the person's click.
-
-use std::sync::Arc;
+//! they left it remembered. Nothing here brings the window back but the person's click.
 
 use tao::event::WindowEvent;
 
@@ -11,12 +8,10 @@ use super::super::deck::Deck;
 use super::super::placement::Rect;
 use super::super::platform;
 use super::super::presence::{Effect, Event, Presence, State, Support};
-use super::Shared;
 
 /// What an effect is applied with.
 pub(super) struct Stage<'a> {
     pub deck: &'a mut Option<Deck>,
-    pub shared: &'a Arc<Shared>,
 }
 
 pub(super) struct Presenter {
@@ -75,12 +70,6 @@ impl Presenter {
     fn apply(effect: Effect, stage: &mut Stage<'_>) {
         match effect {
             Effect::Enter(state) => Self::enter(state, stage),
-            Effect::Busy(on) => {
-                stage.shared.turn.acting(on);
-                if let Some(deck) = stage.deck.as_ref() {
-                    deck.refresh(stage.shared);
-                }
-            }
         }
     }
 
@@ -88,11 +77,6 @@ impl Presenter {
         let Some(deck) = stage.deck.as_mut() else {
             return;
         };
-        // Out of sight, the person points at nothing: commenting ends, and the agent's actions
-        // that waited for them go. Comments not sent yet are kept for Send.
-        if state != State::Expanded {
-            deck.stop_commenting(stage.shared);
-        }
         match state {
             State::Hidden => {}
             // Out of sight and still drawing, so what the agent does goes on; the keys go back
@@ -106,7 +90,7 @@ impl Presenter {
     }
 
     /// The person moved or sized the expanded window: that is its frame next time.
-    pub(super) fn deck_moved(&self, deck: &Deck, event: &WindowEvent<'_>, shared: &Shared) {
+    pub(super) fn deck_moved(&self, deck: &Deck, event: &WindowEvent<'_>, shared: &super::Shared) {
         let moved = matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_));
         if !moved || self.presence.state() != State::Expanded {
             return;

@@ -2,17 +2,15 @@
 //! command's string (`crate::short`, the command line's own table). Every step is checked before
 //! the first runs; they run in order, each on the tab of its kind the step before used; the first
 //! that fails or misses stops the rest. The answer is a line a step and, once, the tab of the last
-//! step run, told against what the caller last read: a step's own reads are not the caller's.
+//! step run. A page's step with no tab is Chrome's to place: it works in the page the extension
+//! used last.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::actions::parse;
 use super::args::{check, text};
-use super::changes::Seen;
 use super::tab::unread;
 use super::{Call, Desk, Failure, Output};
 
@@ -31,18 +29,14 @@ const ACTIONS: [&str; 7] = [
     "guide",
 ];
 /// The fields of `interact` only a page takes: a step with one works in a page.
-const PAGE_ONLY: [&str; 11] = [
+const PAGE_ONLY: [&str; 7] = [
     "url",
     "click",
     "fill",
     "select",
-    "script",
     "read",
     "offset",
-    "size",
     "key_delay_ms",
-    "dialog",
-    "dialog_text",
 ];
 
 impl Desk {
@@ -52,7 +46,6 @@ impl Desk {
         let steps = self.planned(given)?;
         let total = steps.len();
         let started = Instant::now();
-        let seen = self.seen_by(call.owner);
         let mut lines: Vec<String> = vec![];
         let mut before = Output::default();
         for (at, step) in steps.iter().enumerate() {
@@ -64,9 +57,6 @@ impl Desk {
                     missed: true,
                     ..before
                 });
-            }
-            if at > 0 {
-                self.seen_again(call.owner, &seen);
             }
             let done = (self.with_tab(call, step).map_err(Failure::from))
                 .and_then(|step| self.act(call, &step));
@@ -161,17 +151,13 @@ impl Desk {
         if !tabbed || text(step, "tab").is_some() {
             return Ok(step.clone());
         }
-        let letter = match (
-            PAGE_ONLY.iter().any(|field| step.get(*field).is_some()),
-            step.get("input"),
-        ) {
-            (true, _) => Some('w'),
-            (false, Some(_)) => Some('t'),
-            (false, None) => None,
-        };
+        // A page's step with no tab goes to Chrome as it is, which works in its page used last.
+        if on_a_page(step) {
+            return Ok(step.clone());
+        }
+        let letter = step.get("input").map(|_| 't');
         let last = crate::lock(&self.registry).last_used(call.owner, letter);
         let key = last.ok_or_else(|| match letter {
-            Some('w') => "you have no page open: the step `open URL` opens one".to_string(),
             Some(_) => "you have no terminal open: the step `term [CMD]` opens one".to_string(),
             None => "you have no tab open: `open` one first".to_string(),
         })?;
@@ -179,39 +165,11 @@ impl Desk {
         step["tab"] = Value::String(key);
         Ok(step)
     }
+}
 
-    /// What `owner` has read of its pages, as it is now.
-    fn seen_by(&self, owner: &str) -> HashMap<u32, Seen> {
-        let held: Vec<(u32, Arc<Mutex<Seen>>)> = {
-            let seen = crate::lock(&self.seen);
-            (self.pages_of(owner).into_iter())
-                .filter_map(|id| Some((id, Arc::clone(seen.get(&id)?))))
-                .collect()
-        };
-        (held.into_iter())
-            .map(|(id, page)| (id, crate::lock(&page).clone()))
-            .collect()
-    }
-
-    /// `owner`'s pages known again as `before` had them: one it has not read is not known.
-    fn seen_again(&self, owner: &str, before: &HashMap<u32, Seen>) {
-        let pages = self.pages_of(owner);
-        let mut seen = crate::lock(&self.seen);
-        for id in pages {
-            match before.get(&id) {
-                Some(was) => seen.insert(id, Arc::new(Mutex::new(was.clone()))),
-                None => seen.remove(&id),
-            };
-        }
-    }
-
-    /// The ids of `owner`'s pages.
-    fn pages_of(&self, owner: &str) -> Vec<u32> {
-        let keys = crate::lock(&self.registry).tabs_of(owner);
-        (keys.iter())
-            .filter_map(|key| key.strip_prefix('w')?.parse().ok())
-            .collect()
-    }
+/// Whether `step` is a page's, by a field only a page takes.
+pub(super) fn on_a_page(step: &Value) -> bool {
+    PAGE_ONLY.iter().any(|field| step.get(*field).is_some())
 }
 
 /// The line that says the steps after step `at` of `total` were not done.

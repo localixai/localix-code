@@ -44,10 +44,20 @@ export const BROWSER_FIELDS: Readonly<Record<string, object>> = {
     type: 'string',
     description: 'screenshot: crop it to the first element this CSS selector matches.',
   },
+  beside: {
+    type: 'boolean',
+    description:
+      "open: a second page in a tab of yours beside the chat's, side by side, to compare or work in while the person keeps theirs.",
+  },
+  tabs: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'close: several of your tabs by key.',
+  },
   ids: {
     type: 'array',
     items: { type: 'integer' },
-    description: "group, ungroup: the person's tabs by id, as `tabs` lists them.",
+    description: "group, ungroup, close: the person's tabs by id, as `tabs` lists them.",
   },
   group: {
     type: 'integer',

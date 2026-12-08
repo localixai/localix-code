@@ -20,10 +20,13 @@ describe('the guide', () => {
   test('names the tab beside the chat, so a first read needs no list', () => {
     expect(description(true)).toContain('`w1` is the tab this chat is beside')
     expect(description(false)).not.toContain('`w1` is the tab')
+    expect(description(false)).toContain('in tabs you open')
   })
 
   test('offers nothing Chrome cannot do', () => {
-    const all = ['window', 'pages', 'commands'].map(guide).join('\n')
+    const all = ['window', 'pages', 'commands', 'tabs']
+      .flatMap((topic) => [guide(topic, true), guide(topic, false)])
+      .join('\n')
     for (const missing of [
       '"script"',
       '`script`',

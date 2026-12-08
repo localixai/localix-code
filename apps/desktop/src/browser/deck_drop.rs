@@ -41,7 +41,7 @@ impl Deck {
 
     /// The panes' part of the window, as one rectangle.
     pub(in super::super) fn pages_rect(&self) -> Rect {
-        let (size, left, top) = self.area(false);
+        let (size, left, top) = self.area();
         Rect::new(left, top, size.width, size.height)
     }
 

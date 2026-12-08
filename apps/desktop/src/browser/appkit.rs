@@ -180,6 +180,47 @@ pub(super) fn open_outside(address: &str) -> bool {
     opened.as_bool()
 }
 
+/// Google Chrome's bundle: web pages open there, as the agents' pages do (Localix Code for
+/// Chrome), so the person and their agents look at one browser.
+const CHROME: &str = "com.google.Chrome";
+
+/// The web page at `address` opened in Google Chrome when it is installed, else by the app the
+/// person chose for it; whether the system took it.
+pub(super) fn open_web(address: &str) -> bool {
+    use block2::RcBlock;
+    let (Some(text), Some(bundle)) = (string(address), string(CHROME)) else {
+        return false;
+    };
+    // SAFETY: NSURL's class method takes an NSString and answers an NSURL, or nil.
+    let url: Option<Retained<AnyObject>> =
+        unsafe { msg_send![class!(NSURL), URLWithString: &*text] };
+    let Some(url) = url else {
+        return false;
+    };
+    let workspace = workspace();
+    // SAFETY: the workspace takes a bundle identifier as an NSString and answers the
+    // application's NSURL, or nil when no such application is installed.
+    let chrome: Option<Retained<AnyObject>> =
+        unsafe { msg_send![&*workspace, URLForApplicationWithBundleIdentifier: &*bundle] };
+    let Some(chrome) = chrome else {
+        return open_outside(address);
+    };
+    // SAFETY: NSArray's class method takes one object and answers an array of it.
+    let urls: Retained<AnyObject> = unsafe { msg_send![class!(NSArray), arrayWithObject: &*url] };
+    // SAFETY: the class method answers a new configuration with the system's defaults.
+    let configuration: Retained<AnyObject> =
+        unsafe { msg_send![class!(NSWorkspaceOpenConfiguration), configuration] };
+    // What the system says when Chrome took it or refused is not waited for: it opens as the
+    // person's own click would, and a refusal is the system's to show.
+    let done = RcBlock::new(|_app: *mut AnyObject, _error: *mut AnyObject| {});
+    // SAFETY: an array of NSURLs, the application's NSURL, a configuration and a block of
+    // `void (^)(NSRunningApplication *, NSError *)`, which the workspace copies; returns nothing.
+    let _: () = unsafe {
+        msg_send![&*workspace, openURLs: &*urls, withApplicationAtURL: &*chrome, configuration: &*configuration, completionHandler: &*done]
+    };
+    true
+}
+
 /// The file or folder at `path` moved to the Trash, where the person can take it back from.
 pub(super) fn trash(path: &std::path::Path) -> Result<(), String> {
     let no = || format!("“{}” could not be moved to the Trash", path.display());

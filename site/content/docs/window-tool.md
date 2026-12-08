@@ -1,6 +1,6 @@
 # Agents in the window
 
-The agent in the app's chat works in the window through one tool, `window`: it opens what you would open and acts in it while you watch. What it does is its `action` (`open`, `interact`, `screenshot`, `list`, `close`…), and what it works on is the tab's `kind` (a page, a terminal, a file, the board). `list` says what is open beside the chat and ends with a version; asked again with that version, it says only what changed.
+The agent in the app's chat works in the window through one tool, `window`: it opens what you would open and acts in it while you watch. What it does is its `action` (`open`, `interact`, `screenshot`, `list`, `close`…), and what it works on is the tab's `kind` (a terminal, a file, the board, or a page in your Chrome). `list` says what is open beside the chat and ends with a version; asked again with that version, it says only what changed.
 
 ## How an agent reaches it
 
@@ -16,11 +16,7 @@ Several actions go in one call as `steps`, each an action or a short step writte
 
 ## Pages
 
-An agent opens a page beside its terminal: a dev server, a file of the project served as a site, or any address. It reads the page as an outline in which each control has a ref, and clicks, fills and picks options by those refs or by a control's exact name, never by where they are on the screen; it waits for the text that says something worked.
-
-A script it runs in the page returns a value, cheaper and surer than a picture; a screenshot is for how it looks. It can frame the page as a phone or a tablet, as [⇧⌘M](browser.md#sizes) does for you.
-
-What the page told besides its content comes back with it: a dialog and how it was answered (a page's `confirm` and `prompt` get Cancel unless the agent said to accept), a toast that came and went, a field that refused what was typed. A field the page refused reads `[invalid: why]`.
+An agent opens a page in your Chrome, through [Localix Code for Chrome](chrome.md): a dev server, a file of the project served as a site, or any address, each in a tab of its own in a tab group named Localix ([Web pages](browser.md)). It reads the page as an outline in which each control has a ref, and clicks, fills and picks options by those refs or by a control's exact name, never by where they are on the screen; it waits for the text that says something worked, and takes a screenshot for how it looks. A field the page refused reads `[invalid: why]`. Without the extension, the tool says what is missing and where to get it.
 
 ## Terminals
 

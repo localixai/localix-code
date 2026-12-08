@@ -67,7 +67,7 @@ impl Store {
             "browse" => {
                 let url = text("url");
                 if url.starts_with("https://") || url.starts_with("http://") {
-                    tab.browse(url);
+                    tab.follow(url);
                 }
                 Ok(())
             }

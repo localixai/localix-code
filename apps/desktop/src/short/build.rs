@@ -128,16 +128,11 @@ impl<'a> Given<'a> {
         Ok((!words.is_empty()).then(|| words.join(" ")))
     }
 
-    /// The action `name` on the tab given, with the page's flags.
+    /// The action `name` on the tab given.
     fn action(&self, name: &str) -> Map<String, Value> {
         let mut action = Map::from_iter([("action".to_string(), json!(name))]);
         if let Some(tab) = &self.tab {
             action.insert("tab".into(), json!(tab));
-        }
-        for (flag, field) in [("dialog", "dialog"), ("answer", "dialog_text")] {
-            if let Some(value) = self.flag(flag) {
-                action.insert(field.into(), json!(value));
-            }
         }
         action
     }
@@ -242,16 +237,6 @@ pub(super) fn read(given: &mut Given) -> Result<Value, String> {
         ("read", given.has("text").then_some(json!(true))),
         ("offset", offset),
     ]))
-}
-
-pub(super) fn eval(given: &mut Given) -> Result<Value, String> {
-    let script = given.text(0)?.map(Value::from);
-    Ok(given.interact(&[("script", script)]))
-}
-
-pub(super) fn size(given: &mut Given) -> Result<Value, String> {
-    let size = given.text(0)?.map(Value::from);
-    Ok(given.interact(&[("size", size)]))
 }
 
 pub(super) fn ask(given: &mut Given) -> Result<Value, String> {

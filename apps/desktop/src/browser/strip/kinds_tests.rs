@@ -9,7 +9,7 @@ fn its_tabs_keys_are_its_letter_and_read_back_as_its_panels() {
     let _echo = Echo::installed();
     let panel = made(0, 3).unwrap();
     assert!(panel > MADE);
-    let key = Key::Term(panel);
+    let key = Key(panel);
     assert_eq!(key.name(), "x3");
     assert_eq!(key.kind(), "echo");
     assert_eq!(Key::parse("x3"), Some(key));
@@ -20,9 +20,11 @@ fn its_tabs_keys_are_its_letter_and_read_back_as_its_panels() {
 #[test]
 fn the_keys_there_always_were_are_what_they_were() {
     let _echo = Echo::installed();
-    for key in ["w1", "t7", "s1", "b2", "f9"] {
+    for key in ["t7", "s1", "b2", "f9"] {
         assert_eq!(Key::parse(key).map(Key::name).as_deref(), Some(key));
     }
+    // A page's tab is gone with the window's own browser: its key names nothing now.
+    assert_eq!(Key::parse("w1"), None);
 }
 
 #[test]

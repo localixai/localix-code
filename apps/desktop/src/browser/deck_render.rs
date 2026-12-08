@@ -1,4 +1,4 @@
-//! The deck's current state rendered as data for its strip, side and page toolbar.
+//! The deck's current state rendered as data for its strip, side and the view under the strip.
 
 use super::super::alerts;
 use super::super::host::Shared;
@@ -9,8 +9,8 @@ use super::{Deck, Menu, Part, Shown};
 use crate::WindowTab;
 
 impl Deck {
-    /// Every tab as the strip shows them: a project's together, the browser's first in each; its
-    /// key, its kind, its title, what it holds and its group.
+    /// Every tab as the strip shows them, a project's together: its key, its kind, its title,
+    /// what it holds and its group.
     pub(crate) fn listing(&self, shared: &Shared) -> Vec<WindowTab> {
         self.listed(shared, &shared.arranged_here())
     }
@@ -25,27 +25,9 @@ impl Deck {
         let group = |key: Key| groups.get(&key.name()).cloned().unwrap_or_default();
         let details = crate::lock(&shared.details).clone();
         let mut out = vec![];
-        if let Some(web) = &self.web {
-            let (ids, active) = web.listed();
-            let known = crate::lock(&shared.tabs).clone();
-            for id in ids {
-                let tab = known.iter().find(|tab| tab.id == id);
-                let (title, url) =
-                    tab.map_or_else(Default::default, |tab| (tab.name(), tab.url.clone()));
-                out.push(WindowTab {
-                    id: Key::Web(id).name(),
-                    kind: "browser".into(),
-                    title,
-                    detail: url,
-                    shown: self.shown == Shown::Web && id == active,
-                    acted_on: id == active,
-                    group: group(Key::Web(id)),
-                });
-            }
-        }
         for open in self.terms.iter().filter(|open| open.held == Held::Live) {
             let title = open.title.strip_prefix("desk · ").unwrap_or(&open.title);
-            let key = Key::Term(open.id);
+            let key = Key(open.id);
             out.push(WindowTab {
                 id: key.name(),
                 kind: match key.kind() {
@@ -56,8 +38,7 @@ impl Deck {
                 title: title.to_string(),
                 detail: details.get(&key.name()).cloned().unwrap_or_default(),
                 shown: self.shown == Shown::Term(open.id),
-                acted_on: false,
-                group: group(Key::Term(open.id)),
+                group: group(Key(open.id)),
             });
         }
         // In the layout's order (each tab's panes left to right, a session's documents as it
@@ -101,16 +82,8 @@ impl Deck {
         // The session's documents and chat side by side or one pane, as the tab now drawn fits.
         self.fit();
         self.layout();
-        // The page shown comments as the strip says: told again once another tab is shown, or
-        // its page loaded again (its load finished counts it).
-        if let Some(web) = &self.web {
-            let id = web.listed().1;
-            let loaded = (crate::lock(&shared.loads).get(&id)).map_or(0, |loads| loads.finished);
-            let script = strip::comment(&shared.key, self.commenting, self.sent);
-            self.tell((None, web.active()), "comment", &script, (id, loaded));
-        }
-        // And its find, as the toolbar's row holds it (deck_find.rs).
-        self.refind(shared);
+        // The shown terminal's find, as its row holds it (deck_find.rs).
+        self.refind();
         let Some(strip) = &self.strip else {
             return;
         };
@@ -124,7 +97,7 @@ impl Deck {
             .find(|tab| tab.shown)
             .map(|tab| tab.id.clone());
         let items = Self::items(listed, &arranged, shown.as_deref(), shared);
-        let shown = shown.and_then(|id| Key::parse(&id)).unwrap_or(Key::Web(0));
+        let shown = shown.and_then(|id| Key::parse(&id)).unwrap_or(Key(0));
         let side = self.side.as_ref().map(|_| self.side_open);
         let places = crate::lock(&shared.places).clone();
         let scope = crate::lock(&shared.scope).clone();
@@ -155,17 +128,7 @@ impl Deck {
         for (part, view) in parts {
             let Some(view) = view else { continue };
             self.say((part, view), "split", &split);
-            if part == Part::Nav
-                && let Some(browser) = self.visible_browser().filter(|key| *key != shown)
-            {
-                self.say(
-                    (part, view),
-                    "drawn",
-                    &strip::script(&items, browser, side, &projects),
-                );
-            } else {
-                self.say((part, view), "drawn", &drawn);
-            }
+            self.say((part, view), "drawn", &drawn);
         }
         self.tell_docs();
         self.tell_frame();
@@ -173,7 +136,7 @@ impl Deck {
         self.tell_menus(strip, shared);
         self.tell_dialog(strip);
         if let Some(nav) = &self.nav {
-            self.tell_nav(shared, nav);
+            self.tell_nav(nav);
         }
         self.tell_status();
     }

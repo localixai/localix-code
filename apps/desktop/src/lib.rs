@@ -50,7 +50,6 @@ pub mod store;
 pub mod surface;
 pub mod terminal;
 pub mod update;
-pub mod view;
 pub mod wire;
 
 #[cfg(test)]
@@ -63,15 +62,13 @@ use std::time::Duration;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowTab {
     pub id: String,
-    /// What it is (`browser`, `terminal`), as the window names it.
+    /// What it is (`terminal`, `board`, `file`), as the window names it.
     pub kind: String,
     pub title: String,
-    /// What it holds beside its title (a page's address), if anything.
+    /// What it holds beside its title (a terminal's folder), if anything.
     pub detail: String,
     /// It fills the window now.
     pub shown: bool,
-    /// The tab the browser acts on.
-    pub acted_on: bool,
     /// What it was opened for (a project), as whoever holds the window names it.
     pub group: String,
 }

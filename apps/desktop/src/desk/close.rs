@@ -16,7 +16,10 @@ impl Desk {
                 .to_string()
                 .into());
         }
-        let said: Vec<String> = keys
+        // Pages are Chrome's: closed there, in one call, after the window's own.
+        let (pages, keys): (Vec<String>, Vec<String>) = (keys.into_iter())
+            .partition(|key| parse(key, &self.made.kinds).is_some_and(|tab| tab.kind == Kind::Web));
+        let mut said: Vec<String> = keys
             .iter()
             .map(|key| {
                 let done = self
@@ -25,20 +28,24 @@ impl Desk {
                 done.unwrap_or_else(|why| format!("{key}: {why}"))
             })
             .collect();
+        if !pages.is_empty() {
+            let closed = self.in_chrome(&serde_json::json!({"action": "close", "tabs": pages}));
+            said.push(match closed {
+                Ok(out) => out.report,
+                Err(why) => why.message().to_string(),
+            });
+        }
         Ok(said.join("\n").into())
     }
 
-    /// Close tab `key` and forget it. A page is let go once the window has closed it (one the
-    /// window lost is let go by `prune_pages`); a terminal or a board first, since its row of the
-    /// ledger keeps the screen of a session that closing then takes away.
+    /// Close tab `key` and forget it: let go of first, since its row of the ledger keeps the
+    /// screen of a session that closing then takes away. A page is Chrome's to close.
     pub(super) fn close_tab(&self, key: &str) -> Result<String, String> {
         let tab = parse(key, &self.made.kinds).ok_or_else(|| format!("`{key}` is not a tab id"))?;
         match tab.kind {
-            Kind::Web => {
-                let closed = self.close_web(tab.id)?;
-                self.let_go(&tab.key);
-                Ok(closed)
-            }
+            Kind::Web => Err(format!(
+                "{key} is a page in Chrome: `close` closes it there"
+            )),
             Kind::Term => {
                 self.let_go(&tab.key);
                 self.close_term(tab.id)

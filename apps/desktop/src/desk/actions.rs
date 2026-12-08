@@ -1,5 +1,5 @@
 //! The `window` tool's actions: open, interact, screenshot, close, show and list, over
-//! the owner's tabs.
+//! the owner's tabs; a page's are made in the person's Chrome (chrome.rs).
 
 use serde_json::{Value, json};
 
@@ -18,7 +18,7 @@ impl Desk {
             Some("screenshot") => {
                 let tab = self.tab(call, text(args, "tab"))?;
                 Ok(match tab.kind {
-                    Kind::Web => self.shoot_web(tab.id, text(args, "selector"))?,
+                    Kind::Web => return self.in_chrome(args),
                     Kind::Term => self.shoot_term(tab.id)?,
                     Kind::Board => Output {
                         report: "A board is read as text: it is below.".into(),
@@ -43,6 +43,10 @@ impl Desk {
             Some("close") => self.close(call, args),
             Some("show") => {
                 let tab = self.tab(call, text(args, "tab"))?;
+                // A page is shown in Chrome, where it is.
+                if tab.kind == Kind::Web {
+                    return self.in_chrome(args);
+                }
                 // A board shown is opened again when the window went with its tab.
                 if tab.kind == Kind::Board {
                     return self.board(call, &json!({"op": "show"}));
@@ -75,15 +79,10 @@ impl Desk {
                     .collect();
                 Ok(super::args::guide(text(args, "topic"), &kinds)?.into())
             }
-            // The window is the person's: where it is and how large stay theirs. A page takes a
-            // size of its own instead, framed in it.
-            Some("resize") => Err(
-                "the window is the person's and keeps its size: give a page a \
-                 size of its own with `interact` and `size` (`mobile`, `tablet`, `Desktop`, \
-                 `393x852`; `window` to fill it again)"
-                    .to_string()
-                    .into(),
-            ),
+            // The window is the person's: where it is and how large stay theirs.
+            Some("resize") => Err("the window is the person's and keeps its size"
+                .to_string()
+                .into()),
             _ => Err(
                 "`action` is one of open, interact, screenshot, close, show, list, steps, guide"
                     .to_string()
@@ -97,8 +96,9 @@ impl Desk {
         let key = key.ok_or("`tab` is needed: an id from `open` or `list`")?;
         let tab = parse(key, &self.made.kinds)
             .ok_or_else(|| format!("`{key}` is not a tab id: they look like w1, t2"))?;
+        // A page is Chrome's: Chrome says whether it has it.
         if tab.kind == Kind::Web {
-            self.prune_pages();
+            return Ok(tab);
         }
         let owner = crate::lock(&self.registry).owner_named(&tab.key);
         let found = match owner {
@@ -126,10 +126,10 @@ impl Desk {
     /// Tab `tab` as it is now.
     pub(super) fn read(&self, tab: &Tab) -> Result<Output, String> {
         match tab.kind {
-            Kind::Web => {
-                let read = self.in_tab(tab.id, &json!({}), None)?;
-                Ok(self.read_whole(tab.id, read))
-            }
+            Kind::Web => Err(format!(
+                "{} is a page in Chrome: `interact` reads it",
+                tab.key
+            )),
             Kind::Term => Ok(Output {
                 state: Some(self.session(tab.id)?.snapshot()),
                 ..Output::default()
@@ -151,8 +151,7 @@ impl Desk {
         }
     }
 
-    /// Acting in a tab, a page answering its dialogs as the call asks; what the page told
-    /// during the call after the report.
+    /// Acting in a tab: a page's act made in Chrome, the others here.
     fn interact(&self, call: &Call, args: &Value) -> Result<Output, Failure> {
         // An ask with no tab: the session waits for the person.
         if text(args, "tab").is_none() && args.get("ask").is_some() {
@@ -163,6 +162,11 @@ impl Desk {
             return Ok(self
                 .agent_said(call, session.as_str().unwrap_or_default())?
                 .into());
+        }
+        // A page's act with no tab is Chrome's to place, in the page it used last.
+        if text(args, "tab").is_none() && super::steps::on_a_page(args) {
+            unread(Kind::Web, args)?;
+            return self.interact_in_chrome(call, args);
         }
         let tab = self.tab(call, text(args, "tab"))?;
         unread(tab.kind, args)?;
@@ -197,15 +201,13 @@ impl Desk {
             Kind::File => self.read(tab)?,
             // What a kind that draws itself is told is its own to answer.
             Kind::Made(about) => return self.made(call, about, args),
+            // Chrome's answer names its tab itself.
             Kind::Web => {
-                let mark = self.told_mark();
-                let answering = self.answering(tab.id, args)?;
-                let mut done = self.interact_web(call, tab.id, args)?;
-                drop(answering);
-                if let Some(told) = self.told(tab.id, mark) {
-                    done.report = format!("{}\n\n{told}", done.report);
+                let mut forwarded = args.clone();
+                if let Some(given) = forwarded.as_object_mut() {
+                    given.remove("ask");
                 }
-                done
+                return self.interact_in_chrome(call, &forwarded);
             }
         };
         done.report = match done.report.is_empty() {

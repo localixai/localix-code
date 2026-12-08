@@ -239,7 +239,7 @@ impl Kind for Agents {
     fn posted(&self, body: &str, tab: &Arc<dyn Tab>) {
         // The page's own asks, beside the messages it relays: of the window (`llx`), link
         // again, or follow a web address (a link in an answer, the place localixd is installed
-        // from) where the window opens links.
+        // from) in the person's Chrome.
         if let Some(ask) = asks::read(body) {
             asks::answer(ask, tab);
             return;

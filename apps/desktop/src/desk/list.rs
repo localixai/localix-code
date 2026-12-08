@@ -1,6 +1,7 @@
 //! What is open: an owner's tabs, a line each, with what the window says of each and where it
 //! lies; for a chat's agent, the window as it stands (`snapshot.rs`), then the session its chat
-//! is in and the tabs it opened, under a version (`list`); and the window and every owner's tabs
+//! is in and the tabs it opened, under a version (`list`), followed by the pages open in the
+//! person's Chrome when it is reached (chrome.rs); and the window and every owner's tabs
 //! (`app/status`).
 
 use std::fmt::Write as _;
@@ -18,7 +19,15 @@ impl Desk {
     /// `this chat`, its own `yours`), then its tabs elsewhere, under a version: given that
     /// version back as `since`, it reads only what changed (`listed.rs`).
     pub(super) fn list(&self, call: &Call, since: Option<u64>) -> String {
-        self.prune_pages();
+        let listed = self.window_list(call, since);
+        match self.chrome_list() {
+            Some(chrome) => format!("{listed}\n\nIn Chrome:\n{chrome}"),
+            None => listed,
+        }
+    }
+
+    /// What is open in the window, as `call`'s caller reads it.
+    fn window_list(&self, call: &Call, since: Option<u64>) -> String {
         let window = self.window_listing();
         let Some(from) = call.from else {
             let keys = crate::lock(&self.registry).tabs_of(call.owner);
@@ -112,7 +121,7 @@ impl Desk {
                 .session(tab.id)
                 .map(|s| s.command().to_string())
                 .unwrap_or_default(),
-            (Kind::Web, None) => String::new(),
+            (Kind::Web, None) => "in Chrome".to_string(),
         };
         let shown = if known.is_some_and(|w| w.shown) {
             " [shown]"
@@ -128,12 +137,12 @@ impl Desk {
 
     /// The window and every owner's tabs, for `app/status`.
     pub fn status(&self) -> String {
-        let window = match (&self.page, &self.browser) {
-            (Some(page), _) if page.is_open() || self.panels_open() => "open",
+        let window = match &self.browser {
+            Some(_) if self.panels_open() => "open",
             // Shown with no tab in it: the window's start of a new tab.
-            (Some(_), Some(browser)) if browser.shown() => "open, no tab",
-            (Some(_), _) => "not open yet",
-            (None, _) => "none (no display, or --no-window)",
+            Some(browser) if browser.shown() => "open, no tab",
+            Some(_) => "not open yet",
+            None => "none (no display, or --no-window)",
         };
         let registry = crate::lock(&self.registry);
         let mut out = format!(

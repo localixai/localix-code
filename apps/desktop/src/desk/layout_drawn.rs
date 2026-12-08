@@ -2,14 +2,13 @@
 //! current: its layout, each project's past and the projects it lists.
 
 use super::Desk;
-use crate::browser::{Ledger, Past, TabKind, Visited};
+use crate::browser::{Ledger, Past, TabKind};
 use crate::feed::Entity;
 use crate::layout::{self, WindowId};
 use crate::ledger::{self, Kind, Row};
 use crate::projects::{self, ProjectId};
 
-/// How many of a project's panes the history menu lists, and of its pages the address field
-/// suggests.
+/// How many of a project's panes the history menu lists.
 const LISTED: usize = 50;
 
 impl Desk {
@@ -60,18 +59,17 @@ impl Desk {
     }
 
     /// The window told project `project`'s past: its panes, the latest first, each open one with
-    /// its key; and its pages. Only the window's consumer of the feed calls it.
+    /// its key. A page of the built-in browser that was is not listed: pages open in Chrome now.
+    /// Only the window's consumer of the feed calls it.
     pub(super) fn tell_ledger(&self, project: ProjectId) {
         let Some(browser) = self.browser.as_ref() else {
             return;
         };
-        let read = self.feed.store().read(|db| {
-            Ok((
-                ledger::past(db, project, LISTED)?,
-                ledger::visits(db, project, LISTED)?,
-            ))
-        });
-        let (tabs, visits) = match read {
+        let read = self
+            .feed
+            .store()
+            .read(|db| ledger::past(db, project, LISTED));
+        let tabs = match read {
             Ok(read) => read,
             Err(why) => return log::warn!("the ledger could not be read: {why}"),
         };
@@ -86,30 +84,27 @@ impl Desk {
             .collect();
         let key_of = |row: Row| open.get(&row).cloned();
         let tabs = (tabs.into_iter())
-            .map(|tab| Past {
-                row: tab.row,
-                kind: match tab.kind {
-                    Kind::Page => TabKind::Page,
+            .filter_map(|tab| {
+                let kind = match tab.kind {
+                    Kind::Page => return None,
                     Kind::Terminal => TabKind::Terminal,
                     Kind::Board => TabKind::Board,
                     Kind::File => TabKind::File,
                     Kind::Made(name) => TabKind::Made(name),
-                },
-                // A page's address; another tab's folder or file (what a chat keeps is no detail).
-                detail: (tab.url.clone().filter(|_| tab.kind == Kind::Page))
-                    .or_else(|| tab.cwd.as_ref().map(|cwd| cwd.display().to_string()))
-                    .unwrap_or_default(),
-                key: key_of(tab.row).filter(|_| tab.closed.is_none()),
-                title: tab.title,
+                };
+                Some(Past {
+                    row: tab.row,
+                    kind,
+                    // Its folder or file (what a chat keeps is no detail).
+                    detail: (tab.cwd.as_ref())
+                        .map(|cwd| cwd.display().to_string())
+                        .unwrap_or_default(),
+                    key: key_of(tab.row).filter(|_| tab.closed.is_none()),
+                    title: tab.title,
+                })
             })
             .collect();
-        let visited = (visits.into_iter())
-            .map(|visit| Visited {
-                title: visit.title,
-                url: visit.url,
-            })
-            .collect();
-        browser.ledger(&projects::key(project), Ledger { tabs, visited });
+        browser.ledger(&projects::key(project), Ledger { tabs });
     }
 }
 
@@ -138,7 +133,7 @@ fn arranging(
 
 /// The feed's consumer that keeps the window current, and the one part that tells it what follows:
 /// each change of a window, a workspace, a tab or a pane's key, and it is told the layout again;
-/// of a project's ledger, that project's past (its history menu, its address field); of the
+/// of a project's ledger, that project's past (its history menu); of the
 /// projects, the switcher's list; of a project's files, what changed in its tree. It pulls; the
 /// notice carries nothing of it. One change says several of these at once (a tab opened: its
 /// pane, its tab, its workspace, its ledger): each is owed until the notices are handled, and

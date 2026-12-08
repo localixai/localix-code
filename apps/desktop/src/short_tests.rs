@@ -102,14 +102,6 @@ fn each_verb_that_reads_or_shows_is_one_window_action() {
             json!({"action": "interact", "tab": "w1", "read": true, "offset": 6000}),
         ),
         (
-            &["eval", "w1", "document.title"],
-            json!({"action": "interact", "tab": "w1", "script": "document.title"}),
-        ),
-        (
-            &["size", "iPhone 15 Pro"],
-            json!({"action": "interact", "size": "iPhone 15 Pro"}),
-        ),
-        (
             &["ask", "w1", "Sign in, then press Done."],
             json!({"action": "interact", "tab": "w1", "ask": "Sign in, then press Done."}),
         ),
@@ -131,10 +123,6 @@ fn each_verb_that_reads_or_shows_is_one_window_action() {
             json!({"action": "close", "tabs": ["w1", "t2"]}),
         ),
         (&["list"], json!({"action": "list"})),
-        (
-            &["click", "e6", "--dialog", "accept", "--answer", "yes"],
-            json!({"action": "interact", "click": "e6", "dialog": "accept", "dialog_text": "yes"}),
-        ),
     ];
     for (argv, expected) in cases {
         assert_eq!(one(argv), expected, "{argv:?}");
@@ -198,12 +186,12 @@ fn a_plus_joins_steps_and_a_dash_reads_a_text_from_stdin() {
             json!({"action": "interact"}),
         ]
     );
-    // A script's text from stdin, where quoting it would be the work.
-    let argv = ["eval".to_string(), "w1".to_string(), "-".to_string()];
-    let script = steps(&argv, &mut || Ok("document.title\n".to_string())).unwrap();
+    // A text from stdin, where quoting it would be the work.
+    let argv = ["type".to_string(), "t1".to_string(), "-".to_string()];
+    let typed = steps(&argv, &mut || Ok("it's \"done\"\n".to_string())).unwrap();
     assert_eq!(
-        script,
-        [json!({"action": "interact", "tab": "w1", "script": "document.title"})]
+        typed,
+        [json!({"action": "interact", "tab": "t1", "input": "it's \"done\""})]
     );
 }
 

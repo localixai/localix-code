@@ -21,7 +21,6 @@ fn served_while(allowed: Allowed) -> (Scratch, Arc<Desk>, Arc<Agents>) {
     std::fs::create_dir_all(scratch.path().join("shop/.git")).unwrap();
     let desk = Desk::new(
         None,
-        true,
         scratch.path().join("shots"),
         Arc::new(crate::desk::Quiet),
         Arc::new(crate::store::Store::memory().unwrap()),

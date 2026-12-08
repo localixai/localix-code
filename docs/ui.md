@@ -30,17 +30,16 @@ Safari or System Settings side by side when no number decides.
 
 The window has two layers, and nothing mixes them.
 
-- **Content.** Web pages are opaque. Their colours are their own, and the chrome never tints
-  them: what an agent sees in a screenshot never depends on the glass. The app's own panes (a
-  terminal, the board, Settings) may lie clear on the glass, with their words held to the same
-  contrast as the chrome's.
+- **Content.** The app's own panes (a terminal, the board, Settings, a chat) may lie clear on
+  the glass, with their words held to the same contrast as the chrome's. Web pages are not
+  drawn in the window: they open in the person's Chrome.
 - **Chrome.** The strip, the side, the nav and the menus float over the content, on the
   window's glass. Chrome is always in the window's theme, never in a page's colours.
 - No glass on glass. A thing on the chrome (a row, a field, a button) uses a fill, never another
   material or blur.
 - **What the strip lifts over the pages stands on the window's own glass** (owner, 2026-12-03:
   the dialogs were "grey", unlike the composer): the dialog's card, the search's list, the
-  strip's menus and the Event Center, the address field's suggestions. The window's ground is
+  strip's menus and the Event Center. The window's ground is
   laid again under it natively, the same material and coat (`pane.rs`, `frame::Glass`), so it
   is exactly the window's tone, as the composer is, in light and dark, at every transparency
   and solid where the window is; the page draws it clear and frames it with the composer's line
@@ -111,7 +110,7 @@ person's accent and the system's selection and focus colours, never a site's fix
   in it and keeps them there through every resize. The strip draws the toolbar's contents under
   it.
   - `fullSizeContentView`, a transparent titlebar, a hidden title, no separator.
-  - The strip's bar is 38 pt (`strip::BAR`). The nav is 40 pt (`strip::NAV`).
+  - The strip's bar is 38 pt (`strip::BAR`). A pane's second row is 40 pt (`strip::TOOLS`).
 - **The window's buttons** are the system's: 14 pt, 23 pt apart, 12 pt from the left edge in a
   compact toolbar. The strip keeps 78 pt clear for them (`html[data-glass] #bar`). Never cover
   them with a page that takes their clicks.
@@ -134,11 +133,11 @@ person's accent and the system's selection and focus colours, never a site's fix
   - a hairline closes the row; the row is not there when the session has no document;
   - the side header, centre tabs, and chat tabs share the 32 pt band (`--pane-tabs`). A
     terminal or file starts right under its tabs, without an empty band or a second hairline.
-    Every other pane's second row is one height, `--pane-tools` (a browser's toolbar, 40 pt),
+    Every other pane's second row is one height, `--pane-tools` (a toolbar's, 40 pt),
     so its controls line up across the window: the side's first row (the sessions' search; the
     project's folder with its menu, "⋯"; the branch), a diff's header, and the chat's corner of
-    quiet conversation actions. A row that heads tools over other content (a browser's
-    toolbar, a diff's header) is closed by the tabs' hairline (`.pane-seam`); the side's first
+    quiet conversation actions. A row that heads tools over other content (a diff's
+    header) is closed by the tabs' hairline (`.pane-seam`); the side's first
     row and the chat's corner have none, since what they head (a list, a tree, the
     conversation) starts on the same ground under them;
   - a tab that shows a file (an editor's, a page named for a file, a diff) has that file's
@@ -190,7 +189,7 @@ define colours of its own beyond its `--ground`.
   Text up to 17 pt keeps 4.5:1 against what is behind it; aim for 7:1 for small text.
 - **Fills** mix `currentColor`, so one rule suits light and dark: `--ov-1` 5% to `--ov-4` 20%.
 - **A control is framed, not filled** (owner, 2026-12-03: "like our composer, not grey"): a
-  push button (`.btn`), a text field (`.field`, the address bar, Settings' search), a pop-up, a
+  push button (`.btn`), a text field (`.field`, the window's search, Settings' search), a pop-up, a
   chip, an event's button, the dialog's card and a floating menu's frame stand on what is behind
   them with no fill: one point of `--surface-edge` at rest, `--surface-hover` pointed at, a
   field's `--field-on` typed in, and `--ov-1` while pressed, as the chat's composer is framed.
@@ -552,7 +551,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **Shortcuts** show in the menu bar's menus, never in context menus, and in the window's search
   beside the commands it finds (below).
 - **The window's search** (⌘P, the field in the bar's centre; `apps/desktop/ui/shells/search/`) takes
-  what is typed in that field, as the address field does, and its list drops under it drawn as a
+  what is typed in that field, and its list drops under it drawn as a
   menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
   picture of each type (the side's own: a session's agent mark or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
@@ -621,11 +620,6 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   in 4m 12s", "Failed with 2 after 45s" or "Ended after 1h 1m" beside it. A newer one of the
   same terminal takes its place, and it goes once the person types there. It is decided once,
   as the shell says the command ended; nothing waits on a timer.
-- **Comments sent** are said back where the browser toolbar says whose turn it is, quietly in
-  the address field ("Agent is working"): "Sent to the agent" when an agent's session that
-  listens has them, "Kept for the agent" when they wait for its next call, the why in the
-  tooltip. It stays until the next turn (the agent acting on a page, the person commenting
-  again); no timer takes it away.
 - **A question is a dialog**, the window's own (`dialog.rs`), one look for everything the app
   asks or announces: a mark (its glyph in an outlined circle), a title, a sentence, and two buttons, or three
   for a question that offers a second act beside the one it asks about. With the window away
@@ -636,9 +630,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   - the default button names the act (Quit, Restart, Close), never OK or Yes, and is the
     dialog's one accent; the other is quiet, second, and Esc;
   - a second act, where a question offers one, is a quiet button apart on the left, as the
-    system's alert puts its third, and takes neither Return nor Esc: a web link Command-clicked
-    in a terminal or clicked in a chat's answer asks "Open Link?" with its address, Open in Tab,
-    Open in Browser and Cancel, unless Settings → Terminal → Open links chose one place;
+    system's alert puts its third, and takes neither Return nor Esc;
   - asked again while it is up, it is not stacked; another waits its turn behind it;
   - one the person asked for takes the keys, on its default button. One the app raises on its
     own leaves the keys where they are, so a Return typed into a terminal never answers it;
@@ -658,7 +650,10 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   day, and Settings always has it.
 - **What else can wait is never a dialog.** An offer: a row under the toolbar (the offer bar),
   one at a time, with the button that does it and Not Now. It fades in, takes no focus, and
-  comes back later when put off.
+  comes back later when put off. Chrome's is of a run: the first time an agent's page finds
+  Localix Code for Chrome not connected, "Agents use Chrome for web pages." with Install Localix
+  Code for Chrome (its page, in Chrome) and Not Now; either answer ends it until the app opens
+  again, and nothing of it is kept.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;
@@ -686,16 +681,11 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   Session 2 only. Show all cards"). It is pressed (`aria-pressed`, the grey `--ov-2` fill, the
   text colour, never the accent) while the filter is on, which it is each time the board comes
   into a session; off, every card shows. A board in no session has no such button.
-- **A page that never came is such a place**: the tab shows "Could Not Load" and the host
-  asked for (with a port that is not the scheme's own), on the app's ground, in a document
-  titled with that host. The tab keeps the address, and Reload asks for it again. Nothing
-  else is drawn: no glyph, no button, no reason guessed at.
-- **A file no page shows is such a place too** (an archive, a program, picked in the tree or
-  answered by an address): "No Preview for" and the file's name, in a document titled with
-  that name. The app downloads nothing and opens no other app unasked.
+- **A file no tab shows** (a picture, a film, a PDF, an archive, picked in the tree) opens in
+  the app the system opens it with, as the person picked it; the window draws no place for it.
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
-  offers what opens a tab, as a menu does: New Page, New Terminal, Board, Open Folder…, each with
+  offers what opens a tab, as a menu does: New Work Session, New Terminal, Board, Open Folder…, each with
   its key as Settings sets it, quiet until pointed at. Under them, the coding agents installed:
   each its mark alone, an icon button whose name is its tooltip, which starts it in a terminal.
 - **The second is a new chat with nothing in it.** Its conversation offers what to start with:
@@ -808,17 +798,12 @@ The tokens (`frame.css`) set the timings; a component never picks its own durati
   above and below, the gutter's 16 pt at the sides; the window's text field (`.field`, 24 pt
   here, as the editor's), the count in Callout and `--ink-2` with a width that does not change
   as it counts, and quiet icon buttons (`.btn.plain.ico`, 24 pt): the previous match, the next,
-  and Close at the end. The screen ends over the row, so it covers no line. It is the browser
-  toolbar's row (below), laid alone across the foot of the terminal's pane with the address
-  hidden (`data-term`); the terminal searches its own screen and history, every script's case
+  and Close at the end. The screen ends over the row, so it covers no line. It is the window's
+  one find row, in the view under the strip, laid across the foot of the terminal's pane: one
+  markup (`page/find.html`), one look (`.finds` in `frame.css`) and one script of words and keys
+  (`page/find.js`), which the chat's row is too, so they never differ. The terminal searches its own screen and history, every script's case
   folded, and counts at once, and again as output comes while the row is open (as the terminal
   says it changed, never on a clock), the match shown kept and nothing scrolled.
-- **A web page's find is the same row under the browser's toolbar**, as a browser's find bar
-  sits under its toolbar: the page is someone else's, so nothing of the window's is drawn in it.
-  The toolbar grows by the row's 40 pt with its hairline under it, and the page starts below.
-  The row is one markup (`page/find.html`), one look (`.finds` in `frame.css`) and one script of
-  words and keys (`page/find.js`) for both, so they never differ. Each tab keeps its row and
-  query; a new document of the tab is searched again as it finishes loading, nothing scrolled.
 - **The chat finds in its own page**: the same row (`page::bundled_finding`), above the chat
   with its hairline under it, its field giving up width first in a narrow chat. What is
   searched is the conversation's words as they read, a match running across bold, code or a
@@ -827,8 +812,8 @@ The tokens (`frame.css`) set the timings; a component never picks its own durati
   most, the match shown kept, nothing scrolled), and Esc gives the keys back to where they were.
 - **Every match is lit** in the accent over the terminal's ground at 25% (as `--acc-2`), the one
   shown at 60% (as `--acc-4`) with the accent as its edge; in an inactive window the accent's
-  grey. A page's matches are the same two steps of the accent over its own colours, drawn as
-  highlights (the CSS Custom Highlight API): the page's DOM is never changed, and the one shown
+  grey. The chat's matches are the same two steps of the accent over its own colours, drawn as
+  highlights (the CSS Custom Highlight API): its DOM is never changed, and the one shown
   is brought into view only when it is out of it. The count says "3 of 12", "No results", or
   "1,000+" past the most it lights.
 - **The keys stay in the row** while it is open: Return and ⇧Return walk the matches, Esc closes
@@ -875,12 +860,10 @@ when its gap is closed.
   its text) are keys of its page alone: none has a home in the menu bar yet, and none is in
   the shortcut table, so Settings cannot change them.
 - A document drawn from a Markdown file has no Find: ⌘F answers only over the text.
-- A web page's find reads the top document's text only: what is in a frame or a shadow root is
-  not searched, and a match that runs across two elements ("need<b>le</b>") is not found.
 - Over a file, the editor's own ⌘D (the next match added to the selection) and ⌥⌘↑ ⌥⌘↓ (a
   cursor added above or below) are given up to the Pane menu, and have no key of their own yet.
 - No pane of a split says it is the one in use but by its caret (a terminal's is hollow out of
-  focus) and the browser's toolbar over a page in use; with three panes or more this is to be
+  focus); with three panes or more this is to be
   looked at again on screen.
 - The editor's Find is CodeMirror's own row and keys, not the Edit menu's: over an editor the
   menu's Find is greyed, while ⌘F in its text still opens its row.

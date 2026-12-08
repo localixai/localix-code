@@ -5,17 +5,15 @@ mod bounds;
 #[path = "platform_views.rs"]
 mod views;
 
-pub(super) use bounds::bound;
+pub(super) use bounds::{bound, pin, place};
 #[cfg(target_os = "macos")]
 pub(super) use views::filling;
 pub(super) use views::{Follow, OVER_PAGES, follow};
 pub(super) use views::{
-    Pane, clear, has_keys, keep_rendering, keep_tab_rendering, loading, reparent, see_through,
-    stack, system_appearance, to_front,
+    Pane, clear, has_keys, keep_tab_rendering, reparent, stack, system_appearance, to_front,
 };
 
 use tao::event_loop::EventLoopWindowTarget;
-use tao::window::WindowBuilder;
 
 /// With `DESK_WINDOWS=unseen` a shown window is everything it is, strip,
 /// glass and panels, but on screen it is what a headless one is: clear, passing clicks through,
@@ -159,23 +157,6 @@ pub(super) fn watch_presses(proxy: &tao::event_loop::EventLoopProxy<super::host:
 #[cfg(not(target_os = "macos"))]
 pub(super) fn watch_presses(_proxy: &tao::event_loop::EventLoopProxy<super::host::Cmd>) {}
 
-/// Where a headless window goes. macOS keeps it on screen and makes it invisible afterwards
-/// ([`keep_rendering`]): WebKit marks an off-screen window hidden and stops its animation frames
-/// and timers, so a page there would never settle. Elsewhere it goes off screen.
-#[cfg(target_os = "macos")]
-pub(super) fn conceal(builder: WindowBuilder) -> WindowBuilder {
-    builder
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn conceal(builder: WindowBuilder) -> WindowBuilder {
-    let size = super::viewport::Viewport::DESKTOP;
-    builder.with_position(tao::dpi::LogicalPosition::new(
-        -size.width * 4.0,
-        -size.height * 4.0,
-    ))
-}
-
 /// The person picks one of `items` from the system's menu at `at` of `view`, the one at `marked`
 /// checked: the index picked.
 pub(super) fn choose(
@@ -233,7 +214,7 @@ pub(super) fn paste_into(done: impl FnOnce(String) + 'static) {
 
 /// `address` opened by the person's own app for it (their default browser); whether it was.
 #[cfg(target_os = "macos")]
-pub(super) use super::appkit::{open_outside, pick_file, pick_folder, reveal};
+pub(super) use super::appkit::{open_outside, open_web, pick_file, pick_folder, reveal};
 
 /// A folder the person picks, as GTK asks; `done` takes it, or none when they cancel.
 #[cfg(not(target_os = "macos"))]
@@ -284,6 +265,13 @@ pub(super) fn open_outside(address: &str) -> bool {
     gtk::gio::AppInfo::launch_default_for_uri(address, none).is_ok()
 }
 
+/// The web page at `address` opened in the person's default browser (Chrome where it is set so);
+/// whether it was.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn open_web(address: &str) -> bool {
+    open_outside(address)
+}
+
 /// What showing a folder in the system's file manager is called.
 pub(super) const REVEAL: &str = if cfg!(target_os = "macos") {
     "Show in Finder"
@@ -319,36 +307,4 @@ pub(super) fn copy(text: &str) {
 #[cfg(not(target_os = "macos"))]
 pub(super) fn copy(text: &str) {
     gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_text(text);
-}
-
-/// The installed Safari's user agent. A plain WKWebView omits the `Version/… Safari/…` tokens,
-/// and sites such as Google then serve a legacy page.
-#[cfg(target_os = "macos")]
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "one signature on every system: elsewhere there is none"
-)]
-pub(super) fn user_agent() -> Option<String> {
-    /// Read once: Safari's version does not change in a run, and every tab asks.
-    static AGENT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    let agent = AGENT.get_or_init(|| {
-        let plist = std::fs::read_to_string("/Applications/Safari.app/Contents/Info.plist").ok();
-        let version = plist
-            .as_deref()
-            .and_then(|plist| plist.split("<key>CFBundleShortVersionString</key>").nth(1))
-            .and_then(|rest| rest.split("<string>").nth(1))
-            .and_then(|rest| rest.split("</string>").next())
-            .filter(|version| !version.is_empty() && version.len() < 16)
-            .unwrap_or("26.0");
-        format!(
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 \
-             (KHTML, like Gecko) Version/{version} Safari/605.1.15"
-        )
-    });
-    Some(agent.clone())
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn user_agent() -> Option<String> {
-    None
 }

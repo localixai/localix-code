@@ -1,4 +1,5 @@
-//! Tests of the tree's menu: what it offers for a folder, a file a page renders, and any other.
+//! Tests of the tree's menu: what it offers for a folder, a web page's file (its text in a tab,
+//! or the default app) and any other.
 
 use std::path::Path;
 
@@ -41,7 +42,6 @@ fn a_menu_offers_what_its_entry_can_do() {
         titles("/work/app/site/Index.HTML", "site/Index.HTML", false),
         [
             "Open in New Tab",
-            "Open as Page",
             "Open in Default App",
             "-",
             reveal,

@@ -20,7 +20,9 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::wire::{self, Incoming, TerminalsExitedNotification, TerminalsFrameNotification};
+use super::wire::{
+    self, Incoming, Refused, TerminalsExitedNotification, TerminalsFrameNotification,
+};
 use super::ws;
 use crate::lock;
 
@@ -56,7 +58,7 @@ struct Inner {
     /// Held while a connection is made, so two callers never make two.
     connecting: Mutex<()>,
     next: AtomicU64,
-    waiting: Mutex<BTreeMap<u64, SyncSender<Result<Value, String>>>>,
+    waiting: Mutex<BTreeMap<u64, SyncSender<Result<Value, Refused>>>>,
     heard: Mutex<BTreeMap<String, Weak<dyn Listener>>>,
 }
 
@@ -104,14 +106,26 @@ impl Client {
         params: &impl Serialize,
         within: Duration,
     ) -> Result<Value, String> {
+        self.refusable(method, params, within)
+            .map_err(|refused| refused.message)
+    }
+
+    /// Request `method` and wait for its answer `within` at most, an error as the daemon
+    /// answered it: what a caller tells apart by its code or its reason.
+    pub(super) fn refusable(
+        &self,
+        method: &str,
+        params: &impl Serialize,
+        within: Duration,
+    ) -> Result<Value, Refused> {
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed);
         let line = wire::request(id, method, params).ok_or("a request that is no JSON")?;
         let (answer, answered) = sync_channel(1);
         lock(&self.inner.waiting).insert(id, answer);
-        let sent = self.send(line);
+        let sent = self.send(line).map_err(Refused::from);
         let said = sent.and_then(|()| {
             (answered.recv_timeout(within))
-                .map_err(|why| format!("localixd did not answer {method}: {why}"))?
+                .map_err(|why| Refused::from(format!("localixd did not answer {method}: {why}")))?
         });
         lock(&self.inner.waiting).remove(&id);
         said
@@ -180,7 +194,7 @@ impl Inner {
                 .map_err(|w| w.to_string())
         });
         lock(&self.waiting).remove(&id);
-        let greeted = said.and_then(|said| said)?;
+        let greeted = said.and_then(|said| said.map_err(|refused| refused.message))?;
         if let Some(problem) = wire::greeted(&greeted) {
             return Err(problem);
         }
@@ -199,7 +213,9 @@ impl Inner {
                 let waits = lock(&self.waiting).remove(&id);
                 match (waits, said) {
                     (Some(waits), said) => drop(waits.try_send(said)),
-                    (None, Err(why)) => log::warn!("localixd refused a terminal's input: {why}"),
+                    (None, Err(why)) => {
+                        log::warn!("localixd refused a terminal's input: {}", why.message);
+                    }
                     (None, Ok(_)) => {}
                 }
             }
@@ -229,7 +245,7 @@ impl Inner {
         }
         let waiting = std::mem::take(&mut *lock(&self.waiting));
         for (_, waits) in waiting {
-            drop(waits.try_send(Err("the connection to localixd ended".into())));
+            drop(waits.try_send(Err(Refused::from("the connection to localixd ended"))));
         }
         let shown: Vec<(String, Arc<dyn Listener>)> = (lock(&self.heard).iter())
             .filter_map(|(id, listener)| Some((id.clone(), listener.upgrade()?)))

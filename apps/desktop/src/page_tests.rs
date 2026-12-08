@@ -71,10 +71,10 @@ fn a_row_that_scrolls_sideways_is_written_once() {
 
 #[test]
 fn every_page_that_finds_takes_the_one_find_row() {
-    // The browser's toolbar draws the shared markup, and runs its words and keys before its
-    // own steps; it keeps a copy of neither.
+    // The strip draws the shared markup (a terminal's find row), and runs its words and keys;
+    // it keeps a copy of neither.
     let pages = [(
-        "toolbar",
+        "strip",
         include_str!("browser/strip.html"),
         "<!--FIND_ROW-->",
     )];
@@ -86,20 +86,11 @@ fn every_page_that_finds_takes_the_one_find_row() {
         );
     }
     assert!(FIND_ROW.contains("id=\"find-q\"") && FIND_ROW.contains("class=\"finds\""));
-    let joined = [("toolbar", include_str!("browser/strip.rs"))];
+    let joined = [("strip", include_str!("browser/strip.rs"))];
     for (page, module) in joined {
         assert!(
             module.contains("page/find.js\")"),
             "{page} runs the row's script"
         );
-    }
-    for script in [include_str!("browser/page_find.js")] {
-        for given in [
-            "function counted(",
-            "function findText(",
-            "addEventListener(\"keydown\"",
-        ] {
-            assert!(!script.contains(given), "a page defines {given} again");
-        }
     }
 }

@@ -40,17 +40,12 @@ pub(super) struct Cost {
 }
 
 impl Deck {
-    /// The views of pane `key`: a page's, or a panel's (a terminal or a page).
-    fn views_of(&self, key: Key) -> Vec<Moved<'_>> {
-        let view = match key {
-            Key::Web(id) => (self.web.as_ref())
-                .and_then(|web| web.at(Some(id)))
-                .map(Moved::Page),
-            Key::Term(id) => self.term(id).map(|open| match &open.face {
-                Face::Page(page) => Moved::Page(page),
-                Face::Term(view) => Moved::Term(view),
-            }),
-        };
+    /// The views of pane `key`: a panel's (a terminal or a page).
+    fn views_of(&self, Key(id): Key) -> Vec<Moved<'_>> {
+        let view = self.term(id).map(|open| match &open.face {
+            Face::Page(page) => Moved::Page(page),
+            Face::Term(view) => Moved::Term(view),
+        });
         view.into_iter().collect()
     }
 
@@ -76,7 +71,7 @@ impl Deck {
     /// so none is made while the tab is carried over the panes.
     pub(in super::super) fn ready_to_land(&mut self) {
         let now = self
-            .panes_in(self.area(false))
+            .panes_in(self.area())
             .map_or(0, |panes| panes.dividers.len());
         self.lines_for(now + 1);
     }

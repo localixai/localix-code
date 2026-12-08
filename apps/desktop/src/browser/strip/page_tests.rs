@@ -84,16 +84,15 @@ fn rule_height(page: &str, selector: &str) -> Option<String> {
 #[test]
 fn the_page_draws_its_bars_as_tall_as_the_window_lays_them_out() {
     let page = page("{}");
-    // The bar is a compact toolbar's height, the browser's toolbar `NAV`'s, the tabs' row the
-    // rest of the strip.
+    // The bar is a compact toolbar's height, the tabs' row the rest of the strip; a pane's
+    // second row (`TOOLS`) is a toolbar's.
     let px = |points: f64| Some(format!("{points}px"));
     assert_eq!(rule_height(&page, "#bar"), px(BAR));
-    assert_eq!(rule_height(&page, "html[data-part=nav] #browse"), px(NAV));
     assert_eq!(rule_height(&page, "#tabs"), px(HEIGHT - BAR));
     // The documents' row is that row of tabs again, filling its own view.
     assert_eq!(DOCS, HEIGHT - BAR);
     assert!(page.contains("\nhtml[data-part=docs] #tabs{padding:0 8px;height:var(--pane-tabs);"));
-    assert_eq!((BAR, NAV, HEIGHT), (38.0, 40.0, 70.0));
+    assert_eq!((BAR, TOOLS, HEIGHT), (38.0, 40.0, 70.0));
 }
 
 #[test]
@@ -139,7 +138,7 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
         .unwrap_or_default();
     for (id, words) in [
         ("new-work-session", "key new work session"),
-        ("new-page", "key new page"),
+        ("new-terminal", "key new terminal"),
         ("board", "key new board"),
         ("open-folder", "key open folder"),
     ] {

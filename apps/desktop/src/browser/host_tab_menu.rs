@@ -1,7 +1,6 @@
 //! The menus a right click opens, as the system's (menu.rs). A tab's, where the person clicked
-//! (the side, or the documents' row): what its kind can do (a page's address, reloaded,
-//! duplicated or opened in the person's own browser), its place shown in the Finder (a file's
-//! own, else its project's folder), and closing. "Other" and "to the right" are the tabs it
+//! (the side, or the documents' row): what its kind can do, its place shown in the Finder (a
+//! file's own, else its project's folder), and closing. "Other" and "to the right" are the tabs it
 //! stands among: a document's are the documents of its row, any other tab's the rows of the
 //! side of its project, so one project's menu never closes another's tabs, a file's never a
 //! terminal, and a session's never its own documents. And a panel's, in it, of the items its
@@ -19,10 +18,6 @@ use crate::browser::{Asked, Heard};
 /// What the menu offers, and for which tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
-    Reload,
-    Duplicate,
-    Outside,
-    CopyAddress,
     NewTerminal,
     Reveal,
     Split,
@@ -62,13 +57,9 @@ impl Item {
     /// The shortcut that does the same, if one does.
     const fn shortcut(self) -> Option<&'static str> {
         match self {
-            Self::Reload => Some("reload"),
             Self::Close => Some("close-tab"),
             Self::Unsplit => Some("pane-out"),
-            Self::Duplicate
-            | Self::Outside
-            | Self::CopyAddress
-            | Self::NewTerminal
+            Self::NewTerminal
             | Self::Reveal
             | Self::Split
             | Self::CloseOthers
@@ -78,10 +69,6 @@ impl Item {
 
     fn title(self) -> &'static str {
         match self {
-            Self::Reload => "Reload",
-            Self::Duplicate => "Duplicate Tab",
-            Self::Outside => "Open in Default Browser",
-            Self::CopyAddress => "Copy Address",
             Self::NewTerminal => "New Terminal Here",
             Self::Reveal => platform::REVEAL,
             Self::Split => "Open in Split View",
@@ -104,22 +91,11 @@ struct Around {
     split: Option<bool>,
 }
 
-/// The menu's groups for a tab of `key`'s kind, at `url` (a page's), with `around` it: none of
-/// an item it cannot do, a line between groups.
-fn groups(key: Key, url: &str, around: Around) -> Vec<Vec<Item>> {
-    let page = matches!(key, Key::Web(_));
-    let web = page && crate::browser::guard::outside(url);
+/// The menu's groups for a tab, with `around` it: none of an item it cannot do, a line between
+/// groups.
+fn groups(around: Around) -> Vec<Vec<Item>> {
     let mut groups = vec![];
-    if page {
-        groups.push(vec![Item::Reload, Item::Duplicate]);
-    }
-    if web {
-        groups.push(vec![Item::Outside, Item::CopyAddress]);
-    }
-    let mut project = vec![];
-    if !page {
-        project.push(Item::NewTerminal);
-    }
+    let mut project = vec![Item::NewTerminal];
     if around.folder {
         project.push(Item::Reveal);
     }
@@ -178,7 +154,7 @@ impl On<'_> {
             .collect();
         let stack = open.stack_of(key);
         let (others, right) = beside(key, stack.as_deref(), &rows);
-        let url = listed[this].detail.clone();
+        let detail = listed[this].detail.clone();
         // A terminal's own folder (where its shell is now), else its project's.
         let folder = (crate::lock(&self.shared.folders).get(&key.name()).cloned()).or_else(|| {
             (crate::lock(&self.shared.places).iter())
@@ -187,7 +163,7 @@ impl On<'_> {
         });
         // A file's own place, while it is there: the Finder selects it, and a terminal "here"
         // opens in its folder.
-        let file = own_file(key, folder.as_deref(), &url).filter(|file| file.is_file());
+        let file = own_file(key, folder.as_deref(), &detail).filter(|file| file.is_file());
         let here = file
             .as_deref()
             .and_then(Path::parent)
@@ -218,7 +194,7 @@ impl On<'_> {
             right: !right.is_empty(),
             split,
         };
-        let groups = groups(key, &url, around);
+        let groups = groups(around);
         let entries = entries(&groups, Some(key) == shown);
         let items: Vec<Item> = groups.into_iter().flatten().collect();
         let at = (f64::from(at.0), f64::from(at.1));
@@ -226,21 +202,6 @@ impl On<'_> {
             return;
         };
         match picked {
-            Item::Reload => {
-                if let (Key::Web(id), Some(web)) = (key, open.web.as_ref())
-                    && let Some(page) = web.at(Some(id))
-                {
-                    crate::browser::unloaded::reload(page, id, self.shared);
-                }
-            }
-            Item::Duplicate => {
-                self.shared
-                    .heard(&group, Heard::Asked(Asked::Page(Some(url))));
-            }
-            Item::Outside => {
-                platform::open_outside(&url);
-            }
-            Item::CopyAddress => platform::copy(&url),
             Item::NewTerminal => {
                 let asked = Asked::Terminal(here.or(folder));
                 self.shared.heard(&group, Heard::Asked(asked));

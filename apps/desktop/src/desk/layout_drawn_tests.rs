@@ -6,7 +6,6 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::super::tests::{caller, desk_on};
-use crate::browser::Went;
 use crate::testing::Scratch;
 
 /// How many notices of `kind` the feed holds for project `project` (none: of no project).
@@ -53,12 +52,6 @@ fn every_write_of_a_projects_history_or_the_projects_is_a_notice_the_window_read
     });
     wrote("a terminal retitled", &|| desk.retitled("t1", "building"));
     let group = crate::projects::key(mine.project.id);
-    let went = Went {
-        url: "https://example.com/",
-        title: "Example",
-        group: &group,
-    };
-    wrote("a page that went elsewhere", &|| desk.went("t1", &went));
     wrote("a pane closed", &|| {
         desk.window(&mine.call(), &json!({"action": "close", "tab": "t1"}))
             .unwrap();

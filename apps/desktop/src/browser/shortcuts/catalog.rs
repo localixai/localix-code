@@ -1,4 +1,4 @@
-//! The one catalog of shortcuts, their default chords and page-only actions.
+//! The one catalog of shortcuts, their default chords and the actions only some tabs take.
 
 /// A shortcut: what it is called, where Settings lists it, its chord unless the person changed
 /// it, and the strip's click it does (sent by macOS's menus and by the window's search).
@@ -74,7 +74,6 @@ const SHORTCUTS: &[Shortcut] = &[
         "cmd+n",
         "key new window",
     ),
-    at("new-page", "New Page", "Tabs", "cmd+t", "key new page"),
     at(
         "new-work-session",
         "New Work Session",
@@ -137,26 +136,6 @@ const SHORTCUTS: &[Shortcut] = &[
         "cmd+shift+g",
         "key find previous",
     ),
-    at("address", "Open Location", "Page", "cmd+l", "key address"),
-    at("reload", "Reload Page", "Page", "cmd+r", "reload"),
-    at(
-        "outside",
-        "Open in Default Browser",
-        "Page",
-        "cmd+shift+o",
-        "outside",
-    ),
-    at("back", "Back", "Page", "cmd+[", "back"),
-    at("forward", "Forward", "Page", "cmd+]", "forward"),
-    at("page-size", "Page Size", "Page", "cmd+shift+m", "key size"),
-    at(
-        "comment",
-        "Comment on the Page",
-        "Page",
-        "cmd+shift+c",
-        "comment",
-    ),
-    at("send", "Send Comments", "Page", "cmd+enter", "send"),
     at(
         "sidebar",
         "Show or Hide the Sidebar",
@@ -213,21 +192,8 @@ pub(in super::super) fn every() -> Vec<&'static Shortcut> {
         .collect()
 }
 
-/// What only a web page shown can do: walk its history, load it again, size it, comment on it.
-/// Over a terminal, the board or the settings these are off (their menu items greyed).
-#[cfg(any(target_os = "macos", test))]
-pub(super) const OF_PAGE: [&str; 6] = [
-    "reload", "outside", "back", "forward", "key size", "comment",
-];
-
-/// Whether what a shortcut `does` needs a web page shown.
-#[cfg(any(target_os = "macos", test))]
-pub(in super::super) fn of_page(does: &str) -> bool {
-    OF_PAGE.contains(&does)
-}
-
 /// What only a tab that finds in what it shows can do: Find, Find Next and Find Previous. Over
-/// a tab with no find (a web page, the board, Settings) these are off (`Deck::finds`).
+/// a tab with no find (the board, Settings) these are off (`Deck::finds`).
 #[cfg(any(target_os = "macos", test))]
 pub(super) const OF_FIND: [&str; 3] = ["key find text", "key find next", "key find previous"];
 

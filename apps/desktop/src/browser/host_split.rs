@@ -203,7 +203,7 @@ impl On<'_> {
             crate::browser::settings_in::kept(&mut kept);
         }
         if crate::browser::settings_in::place().is_none() {
-            let key = Key::Term(crate::browser::strip::SETTINGS).name();
+            let key = Key(crate::browser::strip::SETTINGS).name();
             if let Some(group) = crate::lock(&self.shared.groups).get_mut(&key) {
                 group.clear();
             }

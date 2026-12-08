@@ -1,24 +1,21 @@
 //! Find in what the window shows (Find…, Find Next, Find Previous of the Edit menu), through the
-//! one find row, the browser toolbar's, told the step to take (`findText`). Over a web page it
-//! lies under the address: the page is someone else's, so nothing of ours is drawn in it. Under
-//! a terminal it lies alone across the foot of its pane, the terminal over it. The toolbar says
-//! each step of its row back (`Seek`): a page's probe finds and answers what it found (`Found`);
-//! a terminal finds in its own text and counts at once. The window keeps each tab's query and
-//! count while its row is open: a tab shown again shows its row as it was, and a new document of
-//! a page is searched again as it finishes loading.
+//! one find row, told the step to take (`findText`). Under a terminal it lies alone across the
+//! foot of its pane, the terminal over it; it says each step back (`Seek`), and the terminal
+//! finds in its own text and counts at once. A page of a kind that finds in itself (the chat) has
+//! its own row. The window keeps each terminal's query and count while its row is open: a tab
+//! shown again shows its row as it was.
 
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
 use super::{Deck, Held, Part, Shown};
-use crate::browser::host::Shared;
-use crate::browser::strip::{self, Finding, Found, Key, NAV, Seek, Seeking};
+use crate::browser::strip::{Finding, Key, Seek, Seeking};
 use crate::layout::geometry::Rect;
 use crate::surface::{Count, FindStep};
 
-/// How tall the find row is (frame.css `.finds`): the toolbar grows by it over a page, and a
-/// terminal's screen gives it the foot of its pane.
+/// How tall the find row is (frame.css `.finds`): a terminal's screen gives it the foot of its
+/// pane.
 const FIND_ROW: f64 = 40.0;
 
 /// What finds in the tab shown.
@@ -26,30 +23,25 @@ const FIND_ROW: f64 = 40.0;
 enum Finder {
     /// A terminal: the row under it, its own text searched.
     Panel(u32),
-    /// The page shown, through the browser's toolbar over it.
-    Page,
     /// A page that finds in itself (the chat): its own find row, over what it shows.
     Own(u32),
 }
 
 /// Which finds for what is `shown`: a terminal live in its tab (`panel`: how its view is held,
-/// its kind, and whether that kind's page finds in itself), a page of a kind that does, or a
-/// page with the browser's toolbar over it (`toolbar`). Not a board, not Settings, not a tab
-/// closed or ended, not a headless window's page.
-fn finder(shown: Shown, panel: Option<(Held, &str, bool)>, toolbar: bool) -> Option<Finder> {
+/// its kind, and whether that kind's page finds in itself), or a page of a kind that does. Not a
+/// board, not Settings, not a tab closed or ended.
+fn finder(shown: Shown, panel: Option<(Held, &str, bool)>) -> Option<Finder> {
     match shown {
         Shown::Term(id) => match panel {
             Some((Held::Live, "term", _)) => Some(Finder::Panel(id)),
             Some((Held::Live, _, true)) => Some(Finder::Own(id)),
             _ => None,
         },
-        Shown::Web => toolbar.then_some(Finder::Page),
         Shown::Nothing => None,
     }
 }
 
-/// A tab's find while its row is open: what the row holds, and what was last found of it (none
-/// yet for a query a page has not answered).
+/// A terminal's find while its row is open: what the row holds, and what was last counted of it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Sought {
     query: String,
@@ -67,27 +59,16 @@ impl Sought {
         accent.clone_into(&mut self.accent);
     }
 
-    /// What the page found, kept when it is of the query the row holds now (not one typed over).
-    fn found(&mut self, found: &Found) -> bool {
-        let now = found.query == self.query;
-        if now {
-            self.counted = Some((found.at, found.of));
-        }
-        now
-    }
-
     /// What a terminal's find counted: the match shown (from 1, none: 0) of how many.
     fn counted(&mut self, count: Count) {
         let at = i64::try_from(count.at).unwrap_or(i64::MAX) - 1;
         self.counted = Some((at, u32::try_from(count.total).unwrap_or(u32::MAX)));
     }
 
-    /// What the toolbar is told of the row of tab `tab`: under a terminal (`term`) it shows the
-    /// row alone.
+    /// What the row of terminal `tab` is told: it shows alone, across the foot of its pane.
     fn told(&self, tab: Key) -> Value {
         let (at, of) = self.counted.unzip();
-        let term = matches!(tab, Key::Term(_));
-        json!({ "tab": tab.name(), "term": term, "query": self.query, "at": at, "of": of })
+        json!({ "tab": tab.name(), "term": true, "query": self.query, "at": at, "of": of })
     }
 }
 
@@ -119,13 +100,13 @@ impl Deck {
     fn finder(&self) -> Option<Finder> {
         let panel = match self.shown {
             Shown::Term(id) => self.term(id).map(|open| {
-                let kind = Key::Term(id).kind();
+                let kind = Key(id).kind();
                 let own = crate::kind::named(kind).is_some_and(|made| made.finds());
                 (open.held, kind, own)
             }),
-            Shown::Web | Shown::Nothing => None,
+            Shown::Nothing => None,
         };
-        finder(self.shown, panel, self.page_shown() && self.nav.is_some())
+        finder(self.shown, panel)
     }
 
     /// Whether what is shown can find: what the menu's Find items are valid for.
@@ -134,8 +115,8 @@ impl Deck {
     }
 
     /// One step of Find in the tab shown, given the keys first (its find row's field takes
-    /// them): a terminal's page, or the toolbar over a page. Nothing while a menu or a dialog
-    /// has the window.
+    /// them): a terminal's row, or the page's own. Nothing while a menu or a dialog has the
+    /// window.
     pub(in super::super) fn find_text(&self, step: Finding) {
         if self.covered() {
             return;
@@ -151,18 +132,6 @@ impl Deck {
         }
     }
 
-    /// How tall the browser's toolbar is over the page shown: its bar, and its find row while
-    /// that page's is open; nothing where there is no toolbar (a headless window).
-    pub(super) fn toolbar(&self) -> f64 {
-        let open = (self.web.as_ref())
-            .is_some_and(|web| self.finds.contains_key(&Key::Web(web.active_id())));
-        match (self.nav.is_some(), open) {
-            (false, _) => 0.0,
-            (true, false) => NAV,
-            (true, true) => NAV + FIND_ROW,
-        }
-    }
-
     /// Where the find row of the terminal shown lies while it is open: across the foot of its
     /// pane (`pane`, else the tabs' `whole` part).
     pub(super) fn term_row(&self, pane: Option<Rect>, whole: Rect) -> Option<Rect> {
@@ -170,31 +139,25 @@ impl Deck {
             return None;
         };
         self.finds
-            .contains_key(&Key::Term(id))
+            .contains_key(&Key(id))
             .then(|| row_under(pane.unwrap_or(whole)))
     }
 
     /// How much of terminal `id`'s pane its find row takes from its screen.
     pub(super) fn find_under(&self, id: u32) -> f64 {
         let open = self.finder() == Some(Finder::Panel(id));
-        match open && self.finds.contains_key(&Key::Term(id)) {
+        match open && self.finds.contains_key(&Key(id)) {
             true => FIND_ROW,
             false => 0.0,
         }
     }
 
-    /// A step of the toolbar's find row in the tab shown, with the run's call `key`: its query
-    /// kept for the tab, the row laid out as it opens, or the row shut (its marks gone, the keys
-    /// back in the page or the terminal).
-    pub(in super::super) fn seek(&mut self, seek: Seek, key: &str) {
+    /// A step of the find row in the tab shown: its query kept for the tab, the row laid out as
+    /// it opens, or the row shut (its marks gone, the keys back in the terminal).
+    pub(in super::super) fn seek(&mut self, seek: Seek) {
         let terms: Vec<u32> = self.terms.iter().map(|open| open.id).collect();
-        let web = self.web.as_ref();
-        self.finds.retain(|tab, _| match tab {
-            Key::Web(id) => web.is_some_and(|web| web.has(*id)),
-            Key::Term(id) => terms.contains(id),
-        });
+        self.finds.retain(|Key(id), _| terms.contains(id));
         match self.finder() {
-            Some(Finder::Page) => self.seek_page(seek, key),
             Some(Finder::Panel(id)) => self.seek_term(id, seek),
             // Its row and its steps are the page's own: the window keeps nothing of them.
             Some(Finder::Own(_)) | None => return,
@@ -202,39 +165,10 @@ impl Deck {
         self.tell_find();
     }
 
-    /// A step of the row over the page shown.
-    fn seek_page(&mut self, seek: Seek, key: &str) {
-        let Some(web) = self.web.as_ref() else {
-            return;
-        };
-        let (id, page) = (web.active_id(), web.active());
-        let opening = !self.finds.contains_key(&Key::Web(id));
-        match seek {
-            Seek::Close => {
-                self.finds.remove(&Key::Web(id));
-                let _ = page.evaluate_script(&strip::find(key, id, "clear", "", ""));
-                self.layout();
-                let _ = page.focus();
-            }
-            Seek::Step {
-                step,
-                accent,
-                query,
-            } => {
-                let sought = self.finds.entry(Key::Web(id)).or_default();
-                sought.asked(&query, &accent);
-                let _ = page.evaluate_script(&strip::find(key, id, step.word(), &query, &accent));
-                if opening {
-                    self.layout();
-                }
-            }
-        }
-    }
-
     /// A step of the row under terminal `id`: found in its text, which lights its matches in the
     /// system's accent, and counted at once; shut, its marks go and it has the keys again.
     fn seek_term(&mut self, id: u32, seek: Seek) {
-        let tab = Key::Term(id);
+        let tab = Key(id);
         let opening = !self.finds.contains_key(&tab);
         let Some(view) = self.term(id).and_then(|open| open.face.term()) else {
             return;
@@ -269,7 +203,7 @@ impl Deck {
     /// counted, the one shown kept, and the row told the count when it changed. Asked as the
     /// terminal says it changed, never on a clock.
     pub(in super::super) fn recount(&mut self, id: u32) {
-        let tab = Key::Term(id);
+        let tab = Key(id);
         if self.finder() != Some(Finder::Panel(id)) || !self.finds.contains_key(&tab) {
             return;
         }
@@ -287,32 +221,9 @@ impl Deck {
         }
     }
 
-    /// What a page found: its row shows the count, if it is still open and on that query.
-    pub(in super::super) fn found(&mut self, found: &Found) {
-        let page = self.finds.get_mut(&Key::Web(found.tab));
-        if page.is_some_and(|sought| sought.found(found)) {
-            self.tell_find();
-        }
-    }
-
-    /// The toolbar told the page shown's find (its row, or none), and the page told it again
-    /// once another tab is shown or a new document of it loaded (`again`: nothing moves).
-    pub(super) fn refind(&self, shared: &Shared) {
+    /// The find row told the shown terminal's find (its row, or none), as another tab is shown.
+    pub(super) fn refind(&self) {
         self.tell_find();
-        let Some(web) = self
-            .web
-            .as_ref()
-            .filter(|_| self.finder() == Some(Finder::Page))
-        else {
-            return;
-        };
-        let id = web.active_id();
-        let Some(sought) = self.finds.get(&Key::Web(id)) else {
-            return;
-        };
-        let loaded = (crate::lock(&shared.loads).get(&id)).map_or(0, |loads| loads.finished);
-        let again = strip::find(&shared.key, id, "again", &sought.query, &sought.accent);
-        self.tell((None, web.active()), "find", &again, (id, loaded));
     }
 
     fn tell_find(&self) {
@@ -320,8 +231,7 @@ impl Deck {
             return;
         };
         let tab = match self.finder() {
-            Some(Finder::Page) => self.web.as_ref().map(|web| Key::Web(web.active_id())),
-            Some(Finder::Panel(id)) => Some(Key::Term(id)),
+            Some(Finder::Panel(id)) => Some(Key(id)),
             Some(Finder::Own(_)) | None => None,
         };
         let state = tab.and_then(|tab| self.finds.get(&tab).map(|sought| sought.told(tab)));

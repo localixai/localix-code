@@ -342,7 +342,7 @@ scenes() {
   has "an agent with a card in Doing is not given a second" "$said" "c1"
   has "the board is written to the project" "$(cat "$demo/.localix/board.json" 2>&1)" "Free delivery from"
 
-  # The session: an agent in a terminal, a file and a page as its documents.
+  # The session: an agent in a terminal and a file as its documents; a page opens in Chrome.
   if agent=$(/bin/zsh -lic 'command -v claude' 2>/dev/null | tail -1) && [ -x "$agent" ]; then
     call "{\"action\":\"open\",\"kind\":\"terminal\",\"command\":\"$agent\",\"yield_ms\":8000}" >/dev/null
     # Its question about the folder, the first time, is answered yes; then what a person would
@@ -359,15 +359,34 @@ scenes() {
   said=$(call '{"action":"open","kind":"file","path":"src/cart.ts"}')
   has "a file of the project opens in an editor" "$said" "f1"
   has "the editor holds the file's text" "$(call '{"action":"interact","tab":"f1"}')" "export function total"
+  # Pages open in the person's Chrome, through Localix Code for Chrome and localixd. Where it
+  # is connected the page opens there and is closed again; where not (a twin has no Chrome), the
+  # agent is told what to install and to tell the person, and the window offers it once a run.
   said=$(call "{\"action\":\"open\",\"kind\":\"browser\",\"url\":\"$demo/index.html\"}")
-  has "a page of the project opens" "$said" "Acme Shop"
-  said=$(call '{"action":"interact","tab":"w1","script":"document.querySelectorAll(\"article\").length + \" products, dark: \" + matchMedia(\"(prefers-color-scheme: dark)\").matches"}')
-  has "the page is drawn" "$said" "3 products"
-  has "the page follows the window's theme" "$said" "dark: $([ "$theme" = dark ] && echo true || echo false)"
+  chrome_offered=''
+  if grep -qF "Acme Shop" <<<"$said"; then
+    has "a page of the project opens in Chrome" "$said" "Acme Shop"
+    call '{"action":"close","tab":"w1"}' >/dev/null
+  else
+    has "a page with Chrome not reached says so" "$said" "Chrome"
+    if grep -qF "code.localix.ai/chrome" <<<"$said"; then
+      has "the agent is told to tell the person" "$said" "Tell the person."
+      chrome_offered=1
+    fi
+  fi
   said=$(call '{"action":"list"}')
   has "the project's tabs are listed" "$said" "t1 (terminal)"
   sleep 1
   shot window
+  if [ -n "$chrome_offered" ] && command -v agent-desktop >/dev/null; then
+    said=$(offered)
+    has "the window offers Localix Code for Chrome" "$said" "Agents use Chrome for web pages."
+    has "the offer's button installs it" "$said" "Install Localix Code for Chrome"
+    # Put off, it goes for this run: the scenes after are pictured without it.
+    press_named "Not Now" >/dev/null || true
+    sleep 1
+    has "the offer put off is gone" "$(offered | grep -c 'Install Localix Code for Chrome' || true)" "0"
+  fi
   if command -v agent-desktop >/dev/null; then
     said=$(offered)
     has "the side names the project's files" "$said" "index.html"
@@ -447,9 +466,12 @@ scenes() {
   fi
 
   # A tab closed is gone from the list, and the others stay.
-  call '{"action":"close","tab":"w1"}' >/dev/null
+  local spare
+  spare=$(call '{"action":"open","kind":"terminal"}' | grep -o 't[0-9][0-9]*' | head -1)
+  call "{\"action\":\"close\",\"tab\":\"$spare\"}" >/dev/null
   said=$(call '{"action":"list"}')
   has "the other tabs stay when one is closed" "$said" "f1 (file)"
+  has "the closed tab is gone from the list" "$(grep -c "^$spare " <<<"$said" || true)" "0"
 
   # The editor: what an agent outside the window opens goes into the session its first pane
   # started. An agent whose first pane is a shell has its file there, and the file closes with

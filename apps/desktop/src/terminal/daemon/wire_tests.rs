@@ -149,13 +149,30 @@ fn each_method_is_named_as_the_schema_names_it() {
 }
 
 #[test]
+fn an_error_keeps_its_code_and_the_reason_its_data_names() {
+    let error = read(
+        r#"{"jsonrpc":"2.0","id":6,"error":{"code":-32000,"message":"none","data":{"reason":"no_browser"}}}"#,
+    );
+    let Incoming::Answer {
+        id: 6,
+        said: Err(refused),
+    } = error
+    else {
+        panic!("not an error");
+    };
+    assert_eq!(refused.code, Some(-32000));
+    assert_eq!(refused.reason.as_deref(), Some("no_browser"));
+    assert_eq!(refused.message, "none");
+}
+
+#[test]
 fn an_answer_an_error_a_frame_and_an_exit_read_as_they_are() {
     let answer = read(r#"{"jsonrpc":"2.0","id":4,"result":{"terminalId":"t-1"}}"#);
     assert!(
         matches!(answer, Incoming::Answer { id: 4, said: Ok(ref v) } if v["terminalId"] == "t-1")
     );
     let error = read(r#"{"jsonrpc":"2.0","id":5,"error":{"code":-32003,"message":"no"}}"#);
-    assert!(matches!(error, Incoming::Answer { id: 5, said: Err(ref why) } if why == "no"));
+    assert!(matches!(error, Incoming::Answer { id: 5, said: Err(ref why) } if why.message == "no"));
     let frame = json!({"jsonrpc": "2.0", "method": FRAME, "params": {
         "terminalId": "t-1", "cols": 4, "rows": 1, "full": true, "styles": [],
         "lines": [{"id": 9, "y": 0, "spans": [{"x": 0, "text": "ok"}]}],

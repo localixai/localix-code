@@ -1,24 +1,20 @@
 //! What the loop does with the person's clicks and the window's presence: a tab shown or closed,
-//! the history menu's entry, a page's answer, an event of the window's state.
-
-use std::sync::Arc;
+//! the history menu's entry, an event of the window's state.
 
 use serde_json::Value;
 
 use super::super::presence::{Presenter, Stage};
-use super::super::{Asked, Cmd, Heard, Shared, WINDOW_CLOSED};
+use super::super::{Asked, Heard, Shared};
 use super::On;
-use crate::browser::deck::{Deck, Revisit, Shown};
+use crate::browser::deck::{Deck, Revisit};
 use crate::browser::presence::Event as Presence;
-use crate::browser::sizes;
-use crate::browser::strip::{Click, Key, Tool, click, went};
+use crate::browser::strip::{Click, Key, Tool, click};
 
 impl On<'_> {
     /// The window's presenter, and the stage it works on: the window in use.
     fn staged(&mut self) -> (&mut Presenter, Stage<'_>) {
         let stage = Stage {
             deck: &mut *self.deck,
-            shared: self.shared,
         };
         (&mut *self.presenter, stage)
     }
@@ -64,9 +60,6 @@ impl On<'_> {
         if self.work_clicked(said) {
             return;
         }
-        if let Some(url) = went(said) {
-            return self.go(url);
-        }
         if let Some((answer, given)) = crate::browser::dialog::said(said) {
             return self.dialog_answered(answer, &given);
         }
@@ -75,7 +68,7 @@ impl On<'_> {
         }
         #[cfg(target_os = "macos")]
         if said == crate::browser::app_menu::SUPPORT {
-            crate::browser::appkit::open_outside(crate::browser::app_menu::SUPPORT_URL);
+            crate::browser::platform::open_web(crate::browser::app_menu::SUPPORT_URL);
             return;
         }
         if let Some((key, words)) = crate::browser::strip::naming(said) {
@@ -121,7 +114,6 @@ impl On<'_> {
                 let held = (self.deck.as_mut()).and_then(|open| open.split_even(at));
                 return self.split_sized(held);
             }
-            Some(Click::Frame(x, y)) => return self.size_menu(x, y),
             Some(Click::More(x, y, held)) => return self.more_menu(x, y, held),
             // GTK lays the strip and the pages in a column, so the strip's own list could only
             // take the pages' place: the history is the system's menu there.
@@ -191,26 +183,6 @@ impl On<'_> {
         }
     }
 
-    /// What the person typed in the address field: the page shown goes there (a terminal shown,
-    /// a new page of theirs does), and whoever works in it is told.
-    fn go(&mut self, url: String) {
-        let Some(open) = self.deck.as_ref() else {
-            return;
-        };
-        let web = open.web.as_ref().filter(|_| open.shown == Shown::Web);
-        let Some(web) = web else {
-            // Of the project shown, whatever tab (the settings, of none) shows in it.
-            let group = crate::lock(&self.shared.scope).shown().to_string();
-            self.shared
-                .heard(&group, Heard::Asked(Asked::Page(Some(url))));
-            return;
-        };
-        let _ = web.active().load_url(&url);
-        let id = web.active_id();
-        let said = format!("The person went to {url} in this browser tab.");
-        self.shared.heard(&Key::Web(id).name(), Heard::Did(&said));
-    }
-
     /// "»": the system's menu under it, the buttons the strip had no room for; the one picked
     /// does as its button would, its own menu (if any) under "»".
     fn more_menu(&mut self, x: u32, y: u32, held: u8) {
@@ -230,39 +202,6 @@ impl On<'_> {
             Some(Tool::History) => self.clicked("history"),
             None => {}
         }
-    }
-
-    /// The size button: the system's menu under it, the sizes to pick from; the page shown takes
-    /// the one picked, and whoever works in it is told.
-    fn size_menu(&mut self, x: u32, y: u32) {
-        let Some(open) = self.deck.as_ref() else {
-            return;
-        };
-        let Some(web) = open.web.as_ref().filter(|_| open.shown == Shown::Web) else {
-            return;
-        };
-        let now = web.frame(None).cloned();
-        let (items, marked) = sizes::menu(now.as_ref());
-        let titles: Vec<&str> = items.iter().map(String::as_str).collect();
-        let at = (f64::from(x), f64::from(y));
-        let Some(frame) = open
-            .choose(at, &titles, marked)
-            .and_then(|at| sizes::picked(at, now.as_ref()))
-            .map(sizes::Picked::frame)
-        else {
-            return;
-        };
-        let id = web.active_id();
-        let said = match &frame {
-            Some(frame) => format!(
-                "The person set this tab's page size to {} ({}).",
-                frame.name,
-                frame.sides()
-            ),
-            None => "The person let this tab's page fill the window again.".to_string(),
-        };
-        let _ = self.proxy.send_event(Cmd::Frame(Some(id), frame));
-        self.shared.heard(&Key::Web(id).name(), Heard::Did(&said));
     }
 
     /// The history as the system's menu, newest first; an entry picked is shown again.
@@ -304,7 +243,7 @@ impl On<'_> {
         let past = (crate::lock(&self.shared.ledgers).get(&project))
             .and_then(|ledger| ledger.tabs.iter().find(|past| past.row == at).cloned());
         let again = match past {
-            Some(past) => open.revisit(&past, self.shared),
+            Some(past) => open.revisit(&past),
             None => Revisit::Again(at),
         };
         if let Revisit::Again(row) = again {
@@ -313,20 +252,28 @@ impl On<'_> {
         open.refresh(self.shared);
     }
 
-    /// `script` in a panel's page, or in the strip's (`STRIP`, for checks).
-    pub(super) fn eval_panel(&self, id: u64, script: &str, panel: u32) {
-        let answer = Arc::clone(self.shared);
-        let reply = move |value: String| {
+    /// For checks: `script` in a panel's page, or in a part of the strip's (`STRIP`…), its
+    /// value the reply.
+    pub(super) fn peek(
+        &self,
+        panel: u32,
+        script: &str,
+        reply: &std::sync::mpsc::SyncSender<Result<Value, String>>,
+    ) {
+        let answer = reply.clone();
+        let answered = move |value: String| {
             let value = serde_json::from_str(&value).unwrap_or(Value::String(value));
-            answer.answer(id, Ok(value));
+            let _ = answer.send(Ok(value));
         };
-        match self.deck.as_ref().and_then(|open| open.page(panel)) {
-            Some(page) => {
-                if let Err(why) = page.evaluate_script_with_callback(script, reply) {
-                    self.shared.answer(id, Err(why.to_string()));
-                }
-            }
-            None => self.shared.answer(id, Err(WINDOW_CLOSED.into())),
+        let refused = match self.deck.as_ref().and_then(|open| open.page(panel)) {
+            Some(page) => page
+                .evaluate_script_with_callback(script, answered)
+                .err()
+                .map(|why| why.to_string()),
+            None => Some("the window is closed".to_string()),
+        };
+        if let Some(why) = refused {
+            let _ = reply.send(Err(why));
         }
     }
 }

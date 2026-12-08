@@ -10,7 +10,7 @@ fn keys(names: &[&str]) -> Vec<String> {
 }
 
 /// A session of terminal `t1` with files `f1` and `f2` (`f2` in sight, on the right), a lone
-/// terminal `t2`, the loose documents `w3` and `f4` (`f4` in sight), and a board.
+/// terminal `t2`, the loose documents `f3` and `f4` (`f4` in sight), and a board.
 fn arranged() -> Arranged {
     // The panes in sight side by side, the documents a stack showing the one in sight.
     let tab = |panes: &[&str], docs: &[&str], all: &[&str]| {
@@ -50,7 +50,7 @@ fn arranged() -> Arranged {
         tabs: vec![
             tab(&["t1", "f2"], &["f1", "f2"], &["t1", "f1", "f2"]),
             tab(&["t2"], &[], &["t2"]),
-            tab(&["f4"], &["w3", "f4"], &["w3", "f4"]),
+            tab(&["f4"], &["f3", "f4"], &["f3", "f4"]),
             tab(&["b1"], &[], &["b1"]),
         ],
     }
@@ -66,15 +66,15 @@ fn a_session_is_listed_by_its_terminal_and_loose_documents_by_the_one_in_sight()
     let of = |key: &str| led.get(key).map(String::as_str);
     assert_eq!(of("f1"), Some("t1"));
     assert_eq!(of("f2"), Some("t1"));
-    assert_eq!(of("w3"), Some("f4"));
+    assert_eq!(of("f3"), Some("f4"));
     // What stands for its tab is listed itself.
     for own in ["t1", "t2", "f4", "b1"] {
         assert_eq!(of(own), None, "{own}");
     }
     // The window shows a loose document the layout has not heard of yet: that one is listed.
-    let led = super::led(&arranged(), Some("w3"));
-    assert_eq!(led.get("f4").map(String::as_str), Some("w3"));
-    assert_eq!(led.get("w3"), None);
+    let led = super::led(&arranged(), Some("f3"));
+    assert_eq!(led.get("f4").map(String::as_str), Some("f3"));
+    assert_eq!(led.get("f3"), None);
 }
 
 #[test]
@@ -83,16 +83,16 @@ fn a_document_the_layout_has_not_told_of_is_no_row_of_the_side() {
     let of = |key: &str, shown: Option<&str>| stands_for(Some(&arranged), key, shown);
     // A page just opened, the session it opens in in sight: that session stands for it, by
     // its terminal whichever of its panes the window shows.
-    assert_eq!(of("w9", Some("t1")).as_deref(), Some("t1"));
+    assert_eq!(of("f9", Some("t1")).as_deref(), Some("t1"));
     assert_eq!(of("f9", Some("f1")).as_deref(), Some("t1"));
     // Shown itself, or with nothing in sight: no row is lit, and it is still none itself.
-    assert_eq!(of("w9", Some("w9")).as_deref(), Some("w9"));
-    assert_eq!(of("w9", None).as_deref(), Some("w9"));
+    assert_eq!(of("f9", Some("f9")).as_deref(), Some("f9"));
+    assert_eq!(of("f9", None).as_deref(), Some("f9"));
     // A project the layout says nothing of has no session to wait for: its tab is listed as
     // it comes (a window with no layout lists every tab).
-    assert_eq!(stands_for(None, "w9", None), None);
+    assert_eq!(stands_for(None, "f9", None), None);
     // What the layout holds is listed as it says, and a terminal always is.
-    for placed in ["f1", "f4", "w3", "t1", "t9"] {
+    for placed in ["f1", "f4", "f3", "t1", "t9"] {
         assert_eq!(of(placed, Some("t1")), None, "{placed}");
     }
     // The board is a document of a session: for the moment before the layout holds it, the
@@ -114,10 +114,10 @@ fn a_session_takes_its_own_documents_and_loose_ones_and_no_other_pane() {
     assert!(takes("f1", "t1"));
     // Two documents of one stack are never side by side.
     assert!(!takes("f1", "f2"));
-    assert!(!takes("w3", "f4"));
+    assert!(!takes("f3", "f4"));
     // A loose document joins a session, or a terminal alone.
     assert!(takes("t1", "f4"));
-    assert!(takes("w3", "t2"));
+    assert!(takes("f3", "t2"));
     // A session takes a terminal alone (one stack for the tab's terminals) and the board, a
     // document of it; terminals alone pair as before.
     assert!(takes("t1", "t2"));
@@ -130,8 +130,8 @@ fn a_session_takes_its_own_documents_and_loose_ones_and_no_other_pane() {
 #[test]
 fn the_documents_row_lies_over_the_one_in_sight() {
     let stacks = stacks([&arranged()], false);
-    assert_eq!(stacks, [vec![file(1), file(2)], vec![Key::Web(3), file(4)]]);
-    let term = Key::Term(1);
+    assert_eq!(stacks, [vec![file(1), file(2)], vec![file(3), file(4)]]);
+    let term = Key(1);
     // A split session: over its document's half, whichever is in use.
     let row = row(&stacks, Some(term), &[term, file(2)], false);
     assert_eq!(row, Some((file(2), &stacks[0])));
@@ -139,13 +139,13 @@ fn the_documents_row_lies_over_the_one_in_sight() {
     assert_eq!(row.map(|row| row.0), Some(file(1)));
     // Whole: over the document shown; a terminal alone has none.
     assert_eq!(
-        super::row(&stacks, Some(Key::Web(3)), &[Key::Web(3)], false).map(|row| row.0),
-        Some(Key::Web(3))
+        super::row(&stacks, Some(file(3)), &[file(3)], false).map(|row| row.0),
+        Some(file(3))
     );
     assert_eq!(super::row(&stacks, Some(term), &[term], false), None);
     // The one next to a document closed: the one after it, else the one before.
     assert_eq!(next(&stacks, file(1)), Some(file(2)));
-    assert_eq!(next(&stacks, file(4)), Some(Key::Web(3)));
+    assert_eq!(next(&stacks, file(4)), Some(file(3)));
     assert_eq!(next(&stacks, term), None);
 }
 
@@ -263,15 +263,15 @@ fn a_work_session_is_one_row_whatever_it_holds() {
 #[test]
 fn what_the_person_shows_in_a_session_is_kept_as_its_focus_whatever_it_holds() {
     let stack = |shown: &str| Tree::Stack {
-        panes: keys(&["t1", "f1", "w2"]),
+        panes: keys(&["t1", "f1", "f2"]),
         shown: shown.to_string(),
     };
     // A session of a terminal and its documents, no chat beside them: one pane in sight.
     let mut alone = Arranging {
         tree: stack("t1"),
         focused: Some("t1".into()),
-        docs: keys(&["t1", "f1", "w2"]),
-        all: keys(&["t1", "f1", "w2"]),
+        docs: keys(&["t1", "f1", "f2"]),
+        all: keys(&["t1", "f1", "f2"]),
         whole: false,
         work: Some(1),
         named: None,
@@ -305,10 +305,10 @@ fn what_the_person_shows_in_a_session_is_kept_as_its_focus_whatever_it_holds() {
             ],
         },
         focused: Some("c1".into()),
-        all: keys(&["t1", "f1", "w2", "c1"]),
+        all: keys(&["t1", "f1", "f2", "c1"]),
         ..alone
     };
-    assert!(tells_focus(&beside, "w2", None));
+    assert!(tells_focus(&beside, "f2", None));
 }
 
 #[test]

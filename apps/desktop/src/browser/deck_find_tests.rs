@@ -1,12 +1,11 @@
-//! Tests of find in what the window shows: which tab finds, and what a page tab's row keeps.
+//! Tests of find in what the window shows: which tab finds, and what a terminal's row keeps.
 
 use super::*;
 
 #[test]
-fn a_live_terminal_finds_in_its_page_and_a_page_through_the_toolbar() {
+fn a_live_terminal_finds_in_its_text() {
     let live = Some((Held::Live, "term", false));
-    assert_eq!(finder(Shown::Term(2), live, false), Some(Finder::Panel(2)));
-    assert_eq!(finder(Shown::Web, None, true), Some(Finder::Page));
+    assert_eq!(finder(Shown::Term(2), live), Some(Finder::Panel(2)));
 }
 
 #[test]
@@ -14,61 +13,29 @@ fn a_page_that_finds_in_itself_takes_the_window_s_find() {
     // The chat: its own find row, over what it shows; closed or out of the window, nothing.
     let chat = |held| Some((held, "chat", true));
     assert_eq!(
-        finder(Shown::Term(9), chat(Held::Live), false),
+        finder(Shown::Term(9), chat(Held::Live)),
         Some(Finder::Own(9))
     );
-    assert_eq!(finder(Shown::Term(9), chat(Held::Hidden), true), None);
-    assert_eq!(finder(Shown::Term(9), chat(Held::Ended), true), None);
+    assert_eq!(finder(Shown::Term(9), chat(Held::Hidden)), None);
+    assert_eq!(finder(Shown::Term(9), chat(Held::Ended)), None);
 }
 
 #[test]
 fn nothing_else_finds() {
     // A board or Settings (their own kinds), a terminal closed or ended, one not in the window,
-    // a page with no toolbar over it (a headless window's), no tab at all.
+    // no tab at all.
     let board = Some((Held::Live, "board", false));
-    assert_eq!(finder(Shown::Term(1 << 24), board, true), None);
+    assert_eq!(finder(Shown::Term(1 << 24), board), None);
     assert_eq!(
-        finder(Shown::Term(2), Some((Held::Ended, "term", false)), true),
+        finder(Shown::Term(2), Some((Held::Ended, "term", false))),
         None
     );
     assert_eq!(
-        finder(Shown::Term(2), Some((Held::Hidden, "term", false)), true),
+        finder(Shown::Term(2), Some((Held::Hidden, "term", false))),
         None
     );
-    assert_eq!(finder(Shown::Term(2), None, true), None);
-    assert_eq!(finder(Shown::Web, None, false), None);
-    assert_eq!(finder(Shown::Nothing, None, true), None);
-}
-
-fn found(query: &str, at: i64, of: u32) -> Found {
-    Found {
-        tab: 3,
-        query: query.into(),
-        at,
-        of,
-    }
-}
-
-#[test]
-fn a_row_counts_what_its_page_found_of_the_query_it_holds_now() {
-    let mut sought = Sought::default();
-    sought.asked("nee", "#0a84ff");
-    sought.asked("needle", "#0a84ff");
-    // The count of a query typed over comes late: it is not this one's.
-    assert!(!sought.found(&found("nee", 0, 9)));
-    let page = Key::Web(3);
-    assert_eq!(sought.told(page)["of"], Value::Null);
-    assert!(sought.found(&found("needle", 2, 12)));
-    assert_eq!(
-        sought.told(page),
-        json!({ "tab": "w3", "term": false, "query": "needle", "at": 2, "of": 12 })
-    );
-    // The same query again (a step, another accent) keeps its count until the page says more;
-    // another query has none yet.
-    sought.asked("needle", "#8e8e93");
-    assert_eq!(sought.told(page)["of"], 12);
-    sought.asked("needles", "#8e8e93");
-    assert_eq!(sought.told(page)["at"], Value::Null);
+    assert_eq!(finder(Shown::Term(2), None), None);
+    assert_eq!(finder(Shown::Nothing, None), None);
 }
 
 #[test]
@@ -90,7 +57,7 @@ fn a_terminals_row_counts_what_its_own_find_says_at_once() {
         FindStep::Needle("пока".into())
     );
     sought.counted(Count { at: 2, total: 7 });
-    let term = Key::Term(5);
+    let term = Key(5);
     assert_eq!(
         sought.told(term),
         json!({ "tab": "t5", "term": true, "query": "привет", "at": 1, "of": 7 })
@@ -112,7 +79,7 @@ fn a_terminals_find_row_lies_across_the_foot_of_its_pane() {
 }
 
 #[test]
-fn the_toolbar_grows_by_the_find_rows_own_height() {
+fn the_row_is_as_tall_as_the_sheet_draws_it() {
     let sheet = include_str!("frame.css");
     assert!(sheet.contains(&format!(":where(.finds){{height:{FIND_ROW}px;")));
 }

@@ -147,14 +147,9 @@ impl Desk {
             ..*call
         };
         match tab.kind {
-            Kind::Page => {
-                let url = (tab.url.as_deref())
-                    .filter(|url| !url.is_empty())
-                    .unwrap_or(crate::browser::HOME);
-                (self.open(call, &serde_json::json!({"kind": "browser", "url": url})))
-                    .map(|_| ())
-                    .map_err(|failure| failure.message().to_string())
-            }
+            // A page of the built-in browser there was: pages open in Chrome now, and the app
+            // keeps none of them.
+            Kind::Page => Ok(()),
             Kind::Terminal => {
                 let plan = resume.then(|| self.resume_plan(call, tab.row)).flatten();
                 let folder = plan.as_ref().and_then(|plan| plan.folder.clone());

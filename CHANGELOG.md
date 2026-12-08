@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- The window has no browser of its own any more: web pages open in Chrome. An agent's page
+  (`open` with kind `browser`, a `w…` tab, the pages in `list`) opens and is worked in the
+  person's Chrome through Localix Code for Chrome, each call one call of its `window` tool
+  carried by localixd (`_ai.localix/browser/call`). When Chrome is not reached the agent is told
+  that Localix Code for Chrome is not connected, to install it from code.localix.ai/chrome, open
+  Chrome and try again, and to tell the person; a localixd too old to carry the call is named
+  too. The window says so once a run in its offer bar, "Agents use Chrome for web pages.", with
+  Install Localix Code for Chrome. Gone with the built-in browser: page tabs, the address field
+  and its suggestions, back, forward and reload, the page sizes, comments on a page and their
+  turn, find in a page, New Page (⌘T), Open as Page in the tree's menu and Settings › Terminal ›
+  Open links with its Open Link? question. A link Command-clicked in a terminal or in a chat's
+  answer opens in Chrome, else the default browser; a file no tab takes (a picture, a PDF, a
+  film) opens in the app the system opens it with. A page tab kept from before is skipped as the
+  app opens.
+
 - A chat opened again shows what the person attached as the chips they sent, in every place the
   chat is (the app, the editor, the phone, Chrome): an agent that keeps a prompt as text gives it
   back as `[@name](file://…)` links, bare context addresses and `<context ref>` blocks, and these
@@ -22,9 +37,19 @@
   steps at once, a screenshot). It acts in the tab the chat is beside, where an address it opens
   loads too, so the person sees each page with the chat next to it and Back returns; it never
   reads or acts inside the person's other tabs, and needs no debugger, so Chrome shows no bar.
+  A second page it needs opens beside the chat's tab (`open` with `beside`), side by side in
+  Chrome's split view where Chrome has it, else as the next tab, and `close` ends it.
   Asked to tidy the window, it lists the tabs' titles and addresses and puts them in tab groups,
-  names, colours and folds them, or takes them out; a group the person is on is never folded.
-  A screenshot of a window Chrome does not draw (covered or minimized) says so within 10 s.
+  names, colours and folds them, takes them out, or closes the ones the person named; a new group
+  with no colour asked takes one the window lacks, a group the person is on is never folded, and
+  the chat's own tab is never closed. A screenshot of a window Chrome does not draw (covered or
+  minimized) says so within 10 s. Alt+L opens the chat beside the tab in front, and the page's
+  right-click menu has **Ask Localix Code about this page** and **about** the selection, which
+  open the chat with them in the draft. It asks Chrome for no `tabs` permission.
+  The extension's worker also serves the machine's browser (`_ai.localix/browser/serve`): the
+  person's other clients on this computer, such as the app's agents, open pages in this Chrome,
+  in tabs of their own gathered in a tab group named Localix. `apps/chrome/docs` holds the Chrome
+  Web Store listing, the permissions and privacy page, and the release checklist.
   When localixd is not installed, or too old, the panel shows one screen with the one command to
   paste and how to open Terminal, and opens the chat by itself once localixd answers. Chrome 123
   or later.

@@ -1,8 +1,8 @@
 //! The ledger of a project's panes, kept in the store: every pane the window opened for it (a
-//! page, a terminal, the board), open or closed, and the pages it showed. A closed pane is the
-//! project's history; the panes open when the app quit are the ones it opens again; the pages
-//! shown are what the address field suggests. The desk writes it (desk/ledger.rs); nothing here
-//! knows the window. Where a pane is shown (its tab) is the layout's (layout.rs).
+//! terminal, the board, a file, a chat), open or closed. A closed pane is the project's history;
+//! the panes open when the app quit are the ones it opens again. A page of the built-in browser
+//! there was is still read (`Kind::Page`) and opened no more. The desk writes it
+//! (desk/ledger.rs); nothing here knows the window. Where a pane is shown (its tab) is the layout's (layout.rs).
 
 mod agents;
 mod kept;
@@ -20,16 +20,12 @@ pub use kept::{keep_screen, moved, screen, shows};
 /// A pane's row.
 pub type Row = i64;
 
-/// How many closed panes a project keeps, and how many pages shown.
+/// How many closed panes a project keeps.
 const CLOSED_KEPT: usize = 200;
-const VISITS_KEPT: usize = 1000;
-
-/// How many visits are kept between two trims of a project's oldest.
-const TRIM_EVERY: i64 = 64;
-
 /// What a pane is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
+    /// A page of the built-in browser there was: read from an older ledger, opened no more.
     Page,
     Terminal,
     Board,
@@ -91,13 +87,6 @@ pub struct Opened<'a> {
     pub url: Option<&'a str>,
     pub cwd: Option<&'a Path>,
     pub command: Option<&'a str>,
-}
-
-/// A page the project showed: what the address field suggests.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Visit {
-    pub url: String,
-    pub title: String,
 }
 
 const COLUMNS: &str = "id, project, kind, agent, title, url, cwd, command, opened, closed";
@@ -180,92 +169,6 @@ pub fn titled(tx: &Transaction<'_>, row: Row, title: &str) -> Result<bool, Strin
     Ok(changed > 0)
 }
 
-/// Page `row` showed `url`, titled `title`, `now`: its address and title, and a visit of its
-/// project's when it is a web page or a file; whether that is news.
-///
-/// # Errors
-/// The store refused it.
-pub fn went(
-    tx: &Transaction<'_>,
-    row: Row,
-    url: &str,
-    title: &str,
-    now: u64,
-) -> Result<bool, String> {
-    let before: Option<(ProjectId, Option<String>, String)> = tx
-        .query_row(
-            "SELECT project, url, title FROM panes WHERE id = ?1",
-            [row],
-            |found| Ok((found.get(0)?, found.get(1)?, found.get(2)?)),
-        )
-        .optional()
-        .map_err(|why| failed(&why))?;
-    let Some((project, was, titled)) = before else {
-        return Ok(false);
-    };
-    let moved = was.as_deref() != Some(url);
-    if !moved && titled == title {
-        return Ok(false);
-    }
-    tx.execute(
-        "UPDATE panes SET url = ?2, title = ?3, shown = ?4 WHERE id = ?1",
-        params![row, url, title, now],
-    )
-    .map_err(|why| failed(&why))?;
-    if visited(url) {
-        remember(tx, project, row, url, title, now, moved)?;
-    }
-    Ok(true)
-}
-
-/// Whether `url` is a page worth suggesting again: a web page or a file, not a blank one.
-fn visited(url: &str) -> bool {
-    ["http://", "https://", "file://"]
-        .iter()
-        .any(|scheme| url.starts_with(scheme))
-}
-
-/// The visit of `url` kept: a new one when the page `moved` to it, else the last one titled.
-fn remember(
-    tx: &Transaction<'_>,
-    project: ProjectId,
-    row: Row,
-    url: &str,
-    title: &str,
-    now: u64,
-    moved: bool,
-) -> Result<(), String> {
-    let retitled = match moved {
-        true => 0,
-        false => tx
-            .execute(
-                "UPDATE visits SET title = ?3 WHERE id =
-                 (SELECT MAX(id) FROM visits WHERE pane = ?1 AND url = ?2)",
-                params![row, url, title],
-            )
-            .map_err(|why| failed(&why))?,
-    };
-    if retitled == 0 {
-        tx.prepare_cached(
-            "INSERT INTO visits (project, pane, url, title, at) VALUES (?1, ?2, ?3, ?4, ?5)",
-        )
-        .and_then(|mut insert| insert.execute(params![project, row, url, title, now]))
-        .map_err(|why| failed(&why))?;
-        // The oldest go now and then, not with every visit: `visits` reads the newest
-        // `VISITS_KEPT` alone, so the few kept past them meanwhile are never suggested.
-        if tx.last_insert_rowid() % TRIM_EVERY != 0 {
-            return Ok(());
-        }
-        tx.execute(
-            "DELETE FROM visits WHERE project = ?1 AND id NOT IN
-             (SELECT id FROM visits WHERE project = ?1 ORDER BY id DESC LIMIT ?2)",
-            params![project, VISITS_KEPT],
-        )
-        .map_err(|why| failed(&why))?;
-    }
-    Ok(())
-}
-
 /// Pane `row` closed `now`; its project keeps the newest closed panes only. The agent it ran
 /// is let go of: what the person closed is never resumed.
 ///
@@ -345,30 +248,6 @@ pub fn left_open(db: &Connection, project: ProjectId) -> Result<Vec<Pane>, Strin
         .map_err(|why| failed(&why))?;
     let rows = statement
         .query_map([project], pane)
-        .map_err(|why| failed(&why))?;
-    rows.collect::<Result<_, _>>().map_err(|why| failed(&why))
-}
-
-/// The pages project `project` showed, the latest first, each once: `most` of them.
-///
-/// # Errors
-/// The store could not be read.
-pub fn visits(db: &Connection, project: ProjectId, most: usize) -> Result<Vec<Visit>, String> {
-    let mut statement = db
-        .prepare_cached(
-            "SELECT url, title FROM visits WHERE id IN
-             (SELECT MAX(id) FROM (SELECT id, url FROM visits WHERE project = ?1
-                 ORDER BY id DESC LIMIT ?3) GROUP BY url)
-             ORDER BY id DESC LIMIT ?2",
-        )
-        .map_err(|why| failed(&why))?;
-    let rows = statement
-        .query_map(params![project, most, VISITS_KEPT], |row| {
-            Ok(Visit {
-                url: row.get(0)?,
-                title: row.get(1)?,
-            })
-        })
         .map_err(|why| failed(&why))?;
     rows.collect::<Result<_, _>>().map_err(|why| failed(&why))
 }

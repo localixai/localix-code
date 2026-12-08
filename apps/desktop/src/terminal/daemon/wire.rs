@@ -98,13 +98,41 @@ pub(super) fn greeted(answer: &Value) -> Option<String> {
     }
 }
 
+/// Why a request came to nothing: the error the daemon answered (its words, its JSON-RPC code,
+/// and the reason its data names), or the connection's own failure, which has no code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Refused {
+    pub(crate) message: String,
+    pub(crate) code: Option<i64>,
+    pub(crate) reason: Option<String>,
+}
+
+impl From<String> for Refused {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            code: None,
+            reason: None,
+        }
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(message: &str) -> Self {
+        Self::from(message.to_owned())
+    }
+}
+
+/// JSON-RPC's code for a method the daemon does not have: an older localixd.
+pub(crate) const NO_SUCH_METHOD: i64 = -32601;
+
 /// One message from the daemon, read.
 #[derive(Debug)]
 pub(super) enum Incoming {
-    /// The answer to request `id`: its result, or its error's message.
+    /// The answer to request `id`: its result, or its error.
     Answer {
         id: u64,
-        said: Result<Value, String>,
+        said: Result<Value, Refused>,
     },
     Frame(Box<TerminalsFrameNotification>),
     Exited(TerminalsExitedNotification),
@@ -120,7 +148,11 @@ pub(super) fn read(text: &str) -> Incoming {
     };
     if let (Some(id), None) = (message["id"].as_u64(), message.get("method")) {
         let said = match message.get_mut("error") {
-            Some(error) => Err(error["message"].as_str().unwrap_or("an error").to_owned()),
+            Some(error) => Err(Refused {
+                message: error["message"].as_str().unwrap_or("an error").to_owned(),
+                code: error["code"].as_i64(),
+                reason: error["data"]["reason"].as_str().map(str::to_owned),
+            }),
             None => Ok(message["result"].take()),
         };
         return Incoming::Answer { id, said };

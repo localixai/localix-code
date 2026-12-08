@@ -1,6 +1,6 @@
 //! A file the person picked in the project's tree, opened as its kind asks: text in an
-//! editor's tab; a picture written as text, and what no editor takes, as a page, which shows
-//! it or says in one line that nothing does. Nothing is handed to another app unasked.
+//! editor's tab; a picture written as text, and what no editor takes, in the app the system
+//! opens it with. Only a file the person picked is handed to another app.
 
 use std::path::Path;
 
@@ -8,10 +8,9 @@ use crate::desk::{Call, Desk};
 
 impl Desk {
     /// The file at `path` opened for the person, who picked it in the project's tree: text in
-    /// an editor's tab; a picture written as text, and what no editor takes (a picture, a film,
-    /// an archive), as a page, which shows it or says in a line that nothing does. It joins the
-    /// session they look at (beside.rs), where their call names no pane. Text opens at place
-    /// `at` when one is named.
+    /// an editor's tab, which joins the session they look at (beside.rs) where their call names
+    /// no pane, at place `at` when one is named; a picture written as text, and what no editor
+    /// takes (a picture, a film, an archive), in the app the system opens it with.
     pub(in crate::desk) fn person_file(
         &self,
         call: &Call,
@@ -19,18 +18,18 @@ impl Desk {
         at: Option<crate::editor::At>,
     ) -> Result<(), String> {
         let inside = (path.canonicalize()).map_err(|why| format!("{}: {why}", path.display()))?;
-        let page = || {
-            let page = serde_json::json!({"kind": "browser", "url": inside});
-            (self.open(call, &page))
-                .map(drop)
-                .map_err(|failure| failure.message().to_string())
+        let outside = || {
+            if let Some(browser) = self.browser.as_ref() {
+                browser.outside(&inside);
+            }
+            Ok(())
         };
         if crate::browser::drawn(&inside) {
-            return page();
+            return outside();
         }
         match self.open_file(call, &inside, at) {
             Ok(_) => Ok(()),
-            Err(not) if not.page => page(),
+            Err(not) if not.outside => outside(),
             Err(not) => Err(not.why),
         }
     }

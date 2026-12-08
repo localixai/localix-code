@@ -1,9 +1,8 @@
 //! The window's three states on macOS as pure logic: events in, what to do out. Hidden while no
 //! tab is open; the window, an ordinary one, whenever one is; away, when the person puts it out
 //! of sight (the yellow button, ⌘M): nothing is on screen, the tabs stay and keep running, and
-//! only they bring the window back (the app's icon). Nothing the agent does
-//! changes the state: its acts only turn the spinner of whose turn it is. Where the window cannot
-//! be put away ([`Support::WindowOnly`]) it stays the window. The AppKit side
+//! only they bring the window back (the app's icon). Where the window cannot be put away
+//! ([`Support::WindowOnly`]) it stays the window. The AppKit side
 //! (host_presence.rs) applies what this decides.
 
 /// Where the window is, as the person sees it.
@@ -33,10 +32,6 @@ pub(super) enum Event {
     Expand,
     /// The person put the window away: the yellow button, ⌘M.
     Collapse,
-    /// The agent began an action.
-    Acting,
-    /// The agent's action settled.
-    Settled,
 }
 
 /// What to do about it.
@@ -44,21 +39,11 @@ pub(super) enum Event {
 pub(super) enum Effect {
     /// Put the window as this state says.
     Enter(State),
-    /// Whose turn it is: the agent's while it acts.
-    Busy(bool),
-}
-
-/// Whether the agent is in the middle of an action.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Agent {
-    Idle,
-    Acting,
 }
 
 pub(super) struct Presence {
     state: State,
     support: Support,
-    agent: Agent,
 }
 
 impl Presence {
@@ -66,7 +51,6 @@ impl Presence {
         Self {
             state: State::Hidden,
             support,
-            agent: Agent::Idle,
         }
     }
 
@@ -84,8 +68,6 @@ impl Presence {
                 self.enter(State::Expanded, State::Away)
             }
             Event::Collapse => vec![],
-            Event::Acting => self.agent(Agent::Acting),
-            Event::Settled => self.agent(Agent::Idle),
         }
     }
 
@@ -99,7 +81,6 @@ impl Presence {
             return vec![];
         }
         self.state = State::Hidden;
-        self.agent = Agent::Idle;
         vec![Effect::Enter(State::Hidden)]
     }
 
@@ -110,14 +91,6 @@ impl Presence {
         }
         self.state = to;
         vec![Effect::Enter(to)]
-    }
-
-    fn agent(&mut self, now: Agent) -> Vec<Effect> {
-        if self.state == State::Hidden || self.agent == now {
-            return vec![];
-        }
-        self.agent = now;
-        vec![Effect::Busy(now == Agent::Acting)]
     }
 }
 

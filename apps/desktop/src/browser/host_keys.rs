@@ -97,7 +97,6 @@ impl On<'_> {
             Keyed::Next => step(true),
             Keyed::Previous => step(false),
             Keyed::NewWindow => return asked(Asked::Window),
-            Keyed::NewPage => return asked(Asked::Page(None)),
             Keyed::NewTerminal => return asked(Asked::Terminal(None)),
             Keyed::ShowTerminal => return self.show_terminal(),
             Keyed::NewWorkSession => return asked(Asked::WorkSession),
@@ -122,8 +121,6 @@ impl On<'_> {
             }
             Keyed::Find => return open.find_tab(self.shared),
             Keyed::FindText(step) => return open.find_text(step),
-            Keyed::Address => return open.keyed_in_strip("address"),
-            Keyed::Size => return open.keyed_in_strip("size"),
             Keyed::Split => return self.split_view(),
             Keyed::SplitNew(side) => return self.split_new(side, Asked::Terminal(None)),
             Keyed::Toward(side) => return self.pane_to(Some(side), true),

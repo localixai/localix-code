@@ -5,7 +5,7 @@
 use super::super::host::Shared;
 use super::super::panel::Held;
 use super::super::strip::{Key, Row, State};
-use super::super::{Past, TabKind, Visited};
+use super::super::{Past, TabKind};
 use super::{Deck, Shown};
 
 /// What showing an entry of the history again comes to.
@@ -74,45 +74,23 @@ impl Deck {
             .collect()
     }
 
-    /// The pages the project shown showed, newest first: what the address field suggests.
-    pub(in super::super) fn visited(&self, shared: &Shared) -> Vec<Visited> {
-        let project = self.shown_project(shared);
-        (crate::lock(&shared.ledgers).get(&project))
-            .map(|ledger| ledger.visited.clone())
-            .unwrap_or_default()
-    }
-
     /// What became of open tab `key`, while the window has it.
-    fn state(&self, key: Key) -> Option<State> {
-        match key {
-            Key::Web(id) => {
-                let open = self.web.as_ref().filter(|web| web.has(id));
-                open.map(|_| State::Open)
-            }
-            Key::Term(id) => self.term(id).map(|open| match open.held {
-                Held::Live => State::Open,
-                Held::Hidden => State::Hidden,
-                Held::Ended => State::Ended,
-            }),
-        }
+    fn state(&self, Key(id): Key) -> Option<State> {
+        self.term(id).map(|open| match open.held {
+            Held::Live => State::Open,
+            Held::Hidden => State::Hidden,
+            Held::Ended => State::Ended,
+        })
     }
 
     /// Show `past` again, and close the menu: an open tab, a terminal the person closed (a tab
     /// again) or one that ended (its last screen, which is no tab); else it is the app's to
     /// open again.
-    pub(in super::super) fn revisit(&mut self, past: &Past, shared: &Shared) -> Revisit {
+    pub(in super::super) fn revisit(&mut self, past: &Past) -> Revisit {
         self.menu = None;
         let key = past.key.as_deref().and_then(Key::parse);
         match (key, key.and_then(|key| self.state(key))) {
-            (Some(Key::Web(id)), Some(_)) => {
-                let switched = self.web.as_mut().map(|web| web.switch(id, shared));
-                self.show(Shown::Web);
-                match switched {
-                    Some(Ok(())) => Revisit::Shown,
-                    Some(Err(_)) | None => Revisit::Again(past.row),
-                }
-            }
-            (Some(Key::Term(id)), Some(_)) => {
+            (Some(Key(id)), Some(_)) => {
                 self.unhide_term(id);
                 self.shown = Shown::Term(id);
                 Revisit::Shown
@@ -125,7 +103,6 @@ impl Deck {
 /// How the strip names a kind of tab.
 fn kind(kind: TabKind) -> &'static str {
     match kind {
-        TabKind::Page => "web",
         TabKind::Terminal => "term",
         TabKind::Board => "board",
         TabKind::File => "file",

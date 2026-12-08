@@ -1,5 +1,5 @@
-//! Opening tabs: one or several at once, each a page, a terminal, the board or a file, each owned
-//! from the moment it exists.
+//! Opening tabs: one or several at once, each a page in Chrome, a terminal, the board or a file,
+//! each of the window's owned from the moment it exists.
 
 use std::sync::Arc;
 
@@ -139,7 +139,13 @@ impl Desk {
     /// opens out of sight and goes on its side.
     fn open_one(&self, call: &Call, spec: &Value) -> Result<(String, Output), Failure> {
         let kind = kind_of(spec, &self.made.kinds)?;
-        let placed = self.beside_of(call, spec, kind)?;
+        // A page is placed by Chrome, never beside a pane of the window.
+        let placed = match kind {
+            Kind::Web => None,
+            Kind::Term | Kind::Board | Kind::File | Kind::Made(_) => {
+                self.beside_of(call, spec, kind)?
+            }
+        };
         let call = &Call {
             from: placed
                 .as_ref()
@@ -148,7 +154,11 @@ impl Desk {
             ..*call
         };
         let (id, out) = match kind {
-            Kind::Web => return self.open_page(call, spec),
+            // A page opens in the person's Chrome, which names it.
+            Kind::Web => {
+                let out = self.open_in_chrome(call, spec)?;
+                return Ok((kind.name().to_string(), out));
+            }
             Kind::Term => self.open_term(call, spec)?,
             // The owner's one board, shown: opened the first time, the same tab after.
             Kind::Board => {
@@ -190,31 +200,5 @@ impl Desk {
         };
         self.own(&key, call, crate::ledger::Kind::Terminal, facts);
         Ok((format!("{key} ({})", kind.name()), out))
-    }
-
-    /// A page's tab: owned, and in its session, as soon as the window has made it, and read
-    /// once its page has loaded. What the person opens they read themselves: nothing waits
-    /// for its load.
-    fn open_page(&self, call: &Call, spec: &Value) -> Result<(String, Output), Failure> {
-        let mark = self.told_mark();
-        let (id, url) = self.start_web(call, spec)?;
-        let key = format!("w{id}");
-        let facts = Facts {
-            url: text(spec, "url"),
-            ..Facts::default()
-        };
-        self.own(&key, call, crate::ledger::Kind::Page, facts);
-        if let Some(browser) = &self.browser {
-            browser.group(&key, &crate::projects::key(call.project.id));
-        }
-        let label = format!("{key} ({})", Kind::Web.name());
-        if call.person {
-            return Ok((label, Output::from(format!("Opened {url}."))));
-        }
-        let mut out = self.read_new(id, &url)?;
-        if let Some(told) = self.told(id, mark) {
-            out.report = format!("{}\n{told}", out.report);
-        }
-        Ok((label, out))
     }
 }

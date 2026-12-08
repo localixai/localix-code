@@ -116,12 +116,3 @@ fn the_writes_the_window_told_last_are_done_before_the_app_quits() {
     desk.shutdown();
     assert!(done.load(Ordering::SeqCst));
 }
-
-#[test]
-fn a_page_the_person_closed_leaves_no_lock_behind() {
-    let desk = desk_on(Arc::new(Store::memory().unwrap()));
-    drop(desk.tab_lock(7));
-    desk.heard("w7", Heard::Closed("closed"));
-    assert!(!crate::lock(&desk.locks).contains_key(&7));
-    desk.shutdown();
-}

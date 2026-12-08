@@ -218,8 +218,7 @@ impl Desk {
         let command = match asked {
             Asked::Terminal(_) => "",
             Asked::Agent(command) => command,
-            other @ (Asked::Page(_)
-            | Asked::File(_)
+            other @ (Asked::File(_)
             | Asked::Text(_)
             | Asked::Spot { .. }
             | Asked::GitDiff(_)

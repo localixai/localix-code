@@ -18,27 +18,17 @@ impl Deck {
                 self.menu_click(click, shared);
                 return Ok(());
             }
-            Click::Typing(open) => {
-                // The suggestions need the window, which the strip has only where it lies over
-                // the pages (macOS); in GTK's column it would take their place.
-                self.typing = open && cfg!(target_os = "macos");
-                return Ok(());
-            }
-            Click::Back | Click::Forward => {
-                self.walk(click);
-                return Ok(());
-            }
-            // The host opens its page: the tab it needs is built on the event loop.
-            Click::Visit(_) | Click::Offer(_) => return Ok(()),
+            // The host's: what the offer bar's button does.
+            Click::Offer(_) => return Ok(()),
             Click::Drag => {
                 let _ = self.frame.native.drag_window();
                 return Ok(());
             }
-            // The host's: the window's presence, and a tab built on the event loop.
+            // The host's: the window's presence, a tab built on the event loop, the history's entry.
             Click::Collapse
             | Click::Quit
+            | Click::Visit(_)
             | Click::NewTab(..)
-            | Click::Frame(..)
             | Click::Projects(..)
             | Click::Project(_)
             | Click::More(..)
@@ -61,29 +51,15 @@ impl Deck {
             | Click::SplitEven(_)
             | Click::Move(..)
             | Click::Place(..) => return Ok(()),
-            Click::Reload => {
-                if let (Some(web), Shown::Web) = (&self.web, self.shown) {
-                    super::super::unloaded::reload(web.active(), web.active_id(), shared);
-                }
-                return Ok(());
-            }
-            Click::Outside => {
-                self.outside(shared);
-                return Ok(());
-            }
             Click::Zoom => {
                 let native = &self.frame.native;
                 native.set_maximized(!native.is_maximized());
                 return Ok(());
             }
-            Click::Send | Click::Comment => {
-                self.comment_click(&click, shared);
-                return Ok(());
-            }
         };
         self.menu = None;
         // The agent shows a terminal the person closed: a tab again.
-        if let (false, Key::Term(id)) = (closing, key) {
+        if let (false, Key(id)) = (closing, key) {
             self.unhide_term(id);
         }
         if !self.there(key) {
@@ -97,24 +73,12 @@ impl Deck {
         if closing {
             self.stay_by(key, shared);
         }
-        match (closing, key) {
-            (false, Key::Web(id)) => {
-                if let Some(web) = self.web.as_mut() {
-                    web.switch(id, shared)?;
-                }
-                self.show(Shown::Web);
-            }
-            (false, Key::Term(id)) => self.show(Shown::Term(id)),
+        let Key(id) = key;
+        if closing {
             // The last tab closed leaves the window: its start of a new tab shows.
-            (true, Key::Term(id)) => self.hide_term(id),
-            (true, Key::Web(id)) => {
-                let left = self.web.as_mut().map(|web| web.close(id, shared));
-                match left {
-                    Some(Ok(false)) => self.end_web(&[id], shared),
-                    Some(Err(why)) => return Err(why),
-                    _ => {}
-                }
-            }
+            self.hide_term(id);
+        } else {
+            self.show(Shown::Term(id));
         }
         Ok(())
     }
@@ -159,34 +123,26 @@ impl Deck {
             Click::Search => self.menu = Some(Menu::Search),
             // Not a menu's.
             Click::Show(_)
-            | Click::Close(_)
-            | Click::Back
-            | Click::Forward
             | Click::Visit(_)
+            | Click::Close(_)
             | Click::Offer(_)
             | Click::SplitMove(..)
             | Click::SplitEven(_)
             | Click::Move(..)
             | Click::Place(..)
-            | Click::Comment
-            | Click::Send
             | Click::Drag
             | Click::Zoom
             | Click::Collapse
             | Click::Quit
-            | Click::Reload
-            | Click::Outside
             | Click::Side
             | Click::SideGit
             | Click::SideWidth(..)
             | Click::NewTab(..)
-            | Click::Frame(..)
             | Click::Projects(..)
             | Click::Project(_)
             | Click::More(..)
             | Click::Tabs(..)
             | Click::Menu(..)
-            | Click::Typing(_)
             | Click::Key(_)
             | Click::Agent(_)
             | Click::Glass(_) => {}
@@ -218,15 +174,10 @@ impl Deck {
         self.frame.restyle(settings.theme);
     }
 
-    /// A shortcut's doing in the strip's page (`address`, `size`): what a click there would do,
-    /// the keyboard given to the strip first.
+    /// A shortcut's doing in the strip's page: what a click there would do, the keyboard given to
+    /// the strip first.
     pub(crate) fn keyed_in_strip(&self, what: &str) {
-        // The address field and the page's size are the browser's toolbar's, over a page only.
-        let view = match what {
-            "address" | "size" => self.nav.as_ref().filter(|_| self.shown == Shown::Web),
-            _ => self.strip.as_ref(),
-        };
-        if let Some(view) = view {
+        if let Some(view) = &self.strip {
             let _ = view.focus();
             let _ = view.evaluate_script(&format!("K({})", serde_json::json!(what)));
         }
@@ -236,58 +187,6 @@ impl Deck {
     fn toggle(&mut self, menu: Menu) -> bool {
         self.menu = (self.menu != Some(menu)).then_some(menu);
         self.menu.is_some()
-    }
-
-    /// Back or forward in the page shown, when a page is.
-    fn walk(&mut self, click: Click) {
-        self.menu = None;
-        if let (Some(web), Shown::Web) = (&self.web, self.shown) {
-            let script = if click == Click::Back {
-                "history.back()"
-            } else {
-                "history.forward()"
-            };
-            let _ = web.active().evaluate_script(script);
-        }
-    }
-
-    /// The comment button turns commenting on or off; Send hands the comments held to the agent
-    /// and ends it. Either way the turn follows: the agent's actions wait while the person comments.
-    fn comment_click(&mut self, click: &Click, shared: &Shared) {
-        if *click == Click::Send {
-            for (tab, said) in shared.comments.take() {
-                shared.heard(&tab, Heard::Sent(&said));
-            }
-            self.sent = self.sent.wrapping_add(1);
-            // Sent: the agent's turn again, to act on what was said.
-            self.commenting = false;
-        } else {
-            self.commenting = !self.commenting;
-            self.menu = None;
-        }
-        shared.turn.commenting(self.commenting);
-    }
-
-    /// This window's browser is gone, its pages `ids` with it: what the app keeps of them goes
-    /// (no other window's does), and the person is no longer commenting on a page of it.
-    pub(crate) fn end_web(&mut self, ids: &[u32], shared: &Shared) {
-        shared.closed(self.frame.native.id(), ids);
-        self.remove_web();
-        self.stop_commenting(shared);
-    }
-
-    /// Whether the person comments on this window's pages now.
-    pub(crate) fn is_commenting(&self) -> bool {
-        self.commenting
-    }
-
-    /// The window went out of the person's sight: commenting ends, the pages and the strip say so.
-    pub(crate) fn stop_commenting(&mut self, shared: &Shared) {
-        if self.commenting {
-            self.commenting = false;
-            shared.turn.commenting(false);
-            self.refresh(shared);
-        }
     }
 
     /// Panel `id`'s page, or the strip's (`STRIP`).
@@ -302,24 +201,9 @@ impl Deck {
 
     /// The window's glass under what the strip lifts over the pages, or none.
     pub(crate) fn glass(&self, under: Option<super::super::strip::Under>) {
-        // Under what is lifted: the address field's suggestions are the browser's toolbar's,
-        // the dialog, the search and the menus the strip's.
-        let over = if self.typing { &self.nav } else { &self.strip };
-        if let (Some(pane), Some(view)) = (&self.pane, over) {
+        // Under what is lifted: the dialog, the search and the menus, all the strip's.
+        if let (Some(pane), Some(view)) = (&self.pane, &self.strip) {
             pane.place(view, under, &self.frame);
-        }
-    }
-
-    /// The page shown opened in the person's own browser, when it is at an address one opens.
-    fn outside(&self, shared: &Shared) {
-        let (Some(web), Shown::Web) = (&self.web, self.shown) else {
-            return;
-        };
-        let active = web.active_id();
-        let tabs = crate::lock(&shared.tabs);
-        let url = tabs.iter().find(|tab| tab.id == active).map(|tab| &tab.url);
-        if let Some(url) = url.filter(|url| super::super::guard::outside(url)) {
-            super::super::platform::open_outside(url);
         }
     }
 

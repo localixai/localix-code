@@ -85,3 +85,32 @@ fn an_update_taken_is_the_desk_s_to_carry_out_and_one_put_off_waits() {
     assert_eq!(offers.clicked(Some(&bar), false), None);
     assert!(!offers.due("update:0.2.0"));
 }
+
+#[test]
+fn chrome_is_offered_once_a_run_from_the_first_page_that_found_none_until_answered() {
+    let offers = Offers::default();
+    assert_eq!(
+        offers.chrome_bar(),
+        None,
+        "nothing before an agent asked for a page"
+    );
+    assert!(
+        offers.want_chrome(),
+        "the first page with no Chrome brings the bar"
+    );
+    assert!(!offers.want_chrome(), "the next ones change nothing");
+    let bar = offers.chrome_bar().expect("the bar");
+    assert_eq!(bar.says, "Agents use Chrome for web pages.");
+    assert_eq!(bar.take.as_deref(), Some("Install Localix Code for Chrome"));
+    assert_eq!(bar.later.as_deref(), Some("Not Now"));
+    // Taken, the window opens the extension's page; either answer ends it for the run.
+    assert_eq!(offers.clicked(Some(&bar), true), Some(CHROME.to_string()));
+    assert_eq!(offers.chrome_bar(), None);
+    assert!(!offers.want_chrome(), "once a run");
+    let put_off = Offers::default();
+    put_off.want_chrome();
+    let bar = put_off.chrome_bar();
+    assert_eq!(put_off.clicked(bar.as_ref(), false), None);
+    assert_eq!(put_off.chrome_bar(), None);
+    assert!(!put_off.want_chrome(), "put off, not again this run");
+}

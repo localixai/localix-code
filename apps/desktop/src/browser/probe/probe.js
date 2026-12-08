@@ -1977,8 +1977,8 @@ ${stringify(plain(message))}`);
 
   // src/browser/probe/probe.ts
   //! The browser probe, installed in a tab's top window before any script of the page runs: its
-  //! parts started in order, once. ui/build.ts bundles it into `probe.js`, which host.rs
-  //! embeds and tab_view.rs gives the run's secrets.
+  //! parts started in order, once. ui/build.ts bundles it into `probe.js`; the page's hands in
+  //! Chrome (apps/chrome) build it for themselves and give it the run's secrets.
   if (window.top === window && !window.__dloop_call) {
     start();
     watchChanges();

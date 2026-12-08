@@ -21,8 +21,7 @@ pub fn moved(tx: &Transaction<'_>, row: Row, title: Option<&str>, at: &Path) -> 
 }
 
 /// Pane `row`, a tab of a kind that draws itself, shows `shown` now (a chat: its session), none
-/// when it shows nothing of its own yet: what it opens again on after a restart. Never a visit:
-/// the address field suggests only pages.
+/// when it shows nothing of its own yet: what it opens again on after a restart.
 ///
 /// # Errors
 /// The store refused it.

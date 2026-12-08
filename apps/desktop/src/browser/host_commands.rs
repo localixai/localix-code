@@ -5,65 +5,17 @@ use std::sync::mpsc::SyncSender;
 use crate::WindowTab;
 use crate::kind::{Given, Question};
 
-use super::super::strip::{Click, Found, Key, Seek};
+use super::super::strip::{Click, Key, Seek};
 use super::super::windows::Route;
-use super::{Arranged, Clip, Confirm, Dressing, Noted, Shot, Window, panel};
+use super::{Arranged, Confirm, Dressing, Shot, panel};
 
 pub(in super::super) enum Cmd {
-    /// Open the window (once); the reply says whether it opened.
-    Open {
-        window: Window,
-        reply: SyncSender<Result<(), String>>,
-    },
-    /// A script built by the driver that hands a probe call or its promise to the probe; `false`
-    /// or a parse error answers the call at once with `failed` (`probe_not_ready`,
-    /// `script_not_started`).
-    Eval {
-        id: u64,
+    /// For checks: a script run in a panel's page (or a part of the strip's, `host::STRIP`…),
+    /// answered with its value.
+    Peek {
+        panel: u32,
         script: String,
-        failed: &'static str,
-        /// In this panel's page instead, answered with the script's value (for checks).
-        panel: Option<u32>,
-        /// In this browser tab instead of the one acted on.
-        tab: Option<u32>,
-    },
-    /// Load an address: in this tab, else the one acted on. Answered once the load is asked
-    /// for, or at once with why it cannot be (the window or the tab is closed).
-    Navigate {
-        url: String,
-        tab: Option<u32>,
-        reply: SyncSender<Result<(), String>>,
-    },
-    /// Open a tab on `url` and show it. A page's own new window (`target=_blank`, `window.open`)
-    /// comes here with no reply.
-    NewTab {
-        url: String,
-        reply: Option<SyncSender<Result<u32, String>>>,
-        /// The tab whose page asked for it, whose project it is of.
-        opener: Option<u32>,
-    },
-    /// A new tab's page has drawn: the tab draws its own ground again (until then the window's
-    /// showed through it, so a blank view never flashes white over a dark window).
-    Reveal(u32),
-    SwitchTab {
-        id: u32,
-        reply: SyncSender<Result<(), String>>,
-    },
-    /// Close a tab; the reply says whether tabs are left (with none, the window closed).
-    CloseTab {
-        id: u32,
-        reply: SyncSender<Result<bool, String>>,
-    },
-    /// Close the window, as the person would but without stopping the task: it opens again,
-    /// shown or hidden, on its next use.
-    Close,
-    /// Give a tab (the one acted on with none) a size of its own (sizes.rs), or the whole window.
-    Frame(Option<u32>, Option<super::super::sizes::Frame>),
-    /// A screenshot of the page, or of a part of it; the reply comes once WebKit has drawn it.
-    Capture {
-        clip: Option<Clip>,
-        reply: SyncSender<Result<Shot, String>>,
-        tab: Option<u32>,
+        reply: SyncSender<Result<serde_json::Value, String>>,
     },
     /// Open a panel as a tab: its id, title and page, and what it shares with its caller.
     Panel(panel::Opening),
@@ -81,43 +33,32 @@ pub(in super::super) enum Cmd {
     TermShot(u32, SyncSender<Result<Shot, String>>),
     /// A panel's menu, where the person right-clicked in it (`m` of its page).
     PanelMenu(u32, (u32, u32), Vec<super::super::choice::Entry>, bool),
-    /// An address the person opened from a panel's text (`o` of its page).
-    PanelLink(u32, String),
-    /// A web address the person Command-clicked in a terminal: opened where Settings says, or
-    /// where they answer (term_links.rs).
-    TermLink(u32, String),
-    /// A web address the person followed in a tab of project `.0` (a link in a chat's answer):
-    /// opened where Settings › Terminal › Open links says, or where they answer, as a
-    /// terminal's link is.
-    Link(String, String),
+    /// A web address the person followed (Command-clicked in a terminal, opened from a panel's
+    /// text, a link in a chat's answer): opened in their Chrome (`platform::open_web`).
+    Link(String),
+    /// A file the person picked that no tab takes: opened in the app the system opens it with.
+    Outside(std::path::PathBuf),
     /// A command the person typed in a panel's terminal ended, after so long, with its code if
     /// the shell said one: news for them if they were not looking (`panel::unattended`).
     CommandEnded(u32, Option<i32>, std::time::Duration),
-    /// A page tab waits for what was asked of it at this count: does its view still load
-    /// (unloaded.rs)?
-    Unanswered(u32, u64),
     /// A panel's page took a title.
     Titled(u32, String),
     /// What the person clicked on the strip.
     Clicked(String),
     /// What the person clicked in the side: as the strip says it, its points the side's.
     SideClicked(String),
-    /// The person clicked in the browser's toolbar: said as the strip says it, its points the
-    /// toolbar's.
+    /// The person clicked in the view under the strip (the start of a new tab, a find row):
+    /// said as the strip says it, its points the view's.
     NavClicked(String),
     /// The person clicked in the documents' row: said as the strip says it, its points the row's.
     DocsClicked(bool, String),
     /// The person clicked in the status bar: said as the strip says it, its points the bar's.
     StatusClicked(String),
-    /// A step of the toolbar's find row in the page shown (deck_find.rs).
+    /// A step of a terminal's find row (deck_find.rs).
     Seek(Seek),
-    /// What a page found for its tab's find row.
-    Found(Found),
     /// The person's settings changed: the window takes them.
     Restyle,
-    /// A comment the person made on a page: pictured, then held.
-    Noted(Noted),
-    /// Tell the strip what the window holds (a tab's title changed, its page loaded).
+    /// Tell the strip what the window holds (a tab's title changed).
     Strip,
     /// The window goes to the project of this key (one the app just made, the person's pick).
     Go(String),
@@ -136,15 +77,6 @@ pub(in super::super) enum Cmd {
     /// The app opened window `i64` (`Browser::new_window`): the window in use from now on, its
     /// deck made with the first tab it is given.
     NewWindow(i64),
-    /// Take in the popups pages opened (popup.rs), and show the last.
-    #[cfg_attr(
-        all(not(target_os = "macos"), not(test)),
-        expect(
-            dead_code,
-            reason = "elsewhere a page's window opens as a tab of its own"
-        )
-    )]
-    Adopt,
     /// For checks: how the window is dressed, once tinted again.
     Dressed(SyncSender<Option<Dressing>>),
     /// For checks: which of the window's views holds its keys (`nav`, `strip`, `side`, or a
@@ -199,43 +131,22 @@ impl Cmd {
     /// Which window it is for: what names a pane goes to the window it is in, a press to its
     /// window; what changes for all is drawn in every one.
     pub(in super::super) fn route(&self) -> Route {
-        let web = |id: u32| Route::Pane(Key::Web(id).name());
-        let term = |id: u32| Route::Pane(Key::Term(id).name());
+        let term = |id: u32| Route::Pane(Key(id).name());
         match self {
-            Cmd::Eval {
-                panel: Some(id), ..
-            }
+            Cmd::Peek { panel: id, .. }
             | Cmd::Paint(id)
             | Cmd::TermProbe(id, ..)
             | Cmd::TermShot(id, _)
             | Cmd::Unpanel(id)
             | Cmd::PanelMenu(id, ..)
-            | Cmd::PanelLink(id, _)
-            | Cmd::TermLink(id, _)
             | Cmd::CommandEnded(id, ..)
             | Cmd::Titled(id, _) => term(*id),
-            Cmd::Eval { tab: Some(id), .. }
-            | Cmd::Navigate { tab: Some(id), .. }
-            | Cmd::Reveal(id)
-            | Cmd::Unanswered(id, _)
-            | Cmd::SwitchTab { id, .. }
-            | Cmd::CloseTab { id, .. }
-            | Cmd::Frame(Some(id), _)
-            | Cmd::Capture { tab: Some(id), .. } => web(*id),
-            Cmd::Found(found) => web(found.tab),
             Cmd::Act(Click::Show(key) | Click::Close(key), _) => Route::Pane(key.name()),
             Cmd::Pressed(window, ..) => Route::Pressed(*window),
             Cmd::Strip | Cmd::Arranged(..) | Cmd::Tree(..) | Cmd::Git(..) | Cmd::Restyle => {
                 Route::All
             }
-            Cmd::Eval { .. }
-            | Cmd::Navigate { .. }
-            | Cmd::Frame(..)
-            | Cmd::Capture { .. }
-            | Cmd::Act(..)
-            | Cmd::Open { .. }
-            | Cmd::NewTab { .. }
-            | Cmd::Close
+            Cmd::Act(..)
             | Cmd::Panel(_)
             | Cmd::Clicked(_)
             | Cmd::SideClicked(_)
@@ -243,10 +154,8 @@ impl Cmd {
             | Cmd::DocsClicked(..)
             | Cmd::StatusClicked(_)
             | Cmd::Seek(_)
-            | Cmd::Noted(_)
             | Cmd::Go(_)
             | Cmd::Light(_)
-            | Cmd::Adopt
             | Cmd::Dressed(_)
             | Cmd::Keys(_)
             | Cmd::Listing(_)
@@ -258,6 +167,7 @@ impl Cmd {
             | Cmd::Confirm(..)
             | Cmd::Ask(..)
             | Cmd::Link(..)
+            | Cmd::Outside(_)
             | Cmd::Exit(_) => Route::Current,
         }
     }
@@ -275,33 +185,18 @@ impl Cmd {
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
             | Cmd::DocsClicked(..)
-            | Cmd::StatusClicked(_)
-            | Cmd::Close
-            | Cmd::NewTab { .. }
-            | Cmd::Adopt
-            | Cmd::SwitchTab { .. }
-            | Cmd::CloseTab { .. } => Drawn::Settles,
-            Cmd::Open { .. }
-            | Cmd::Eval { .. }
-            | Cmd::Navigate { .. }
-            | Cmd::Reveal(_)
-            | Cmd::Frame(..)
-            | Cmd::Capture { .. }
+            | Cmd::StatusClicked(_) => Drawn::Settles,
+            Cmd::Peek { .. }
             | Cmd::Paint(_)
             | Cmd::TermProbe(..)
             | Cmd::TermShot(..)
             | Cmd::PanelMenu(..)
-            | Cmd::PanelLink(..)
-            | Cmd::TermLink(..)
             | Cmd::CommandEnded(..)
-            | Cmd::Unanswered(..)
             | Cmd::Restyle
             | Cmd::Tree(..)
             | Cmd::Git(..)
-            | Cmd::Noted(_)
             | Cmd::Light(_)
             | Cmd::Seek(_)
-            | Cmd::Found(_)
             | Cmd::NewWindow(_)
             | Cmd::Dressed(_)
             | Cmd::Keys(_)
@@ -314,6 +209,7 @@ impl Cmd {
             | Cmd::Confirm(..)
             | Cmd::Ask(..)
             | Cmd::Link(..)
+            | Cmd::Outside(_)
             | Cmd::Exit(_) => Drawn::Itself,
         }
     }

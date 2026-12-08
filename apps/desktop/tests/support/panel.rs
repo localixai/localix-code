@@ -1,11 +1,9 @@
-//! A panel as a tab of the one window, beside the browser's tabs: a page of the test's own,
-//! painted from this thread, read back from its page.
+//! A panel as a tab of the one window, beside the others: a page of the test's own, painted from
+//! this thread, read back from its page.
 
 use std::time::{Duration, Instant};
 
-use localix_code::browser::{
-    Browser, Driver, Ledger, Panel, Past, Place, TabKind, WebviewDriver, Window,
-};
+use localix_code::browser::{Browser, Ledger, Panel, Past, Place, TabKind};
 use serde_json::{Value, json};
 
 /// A panel's page as the test paints it, titled `title`: `W(text)` shows the text, a line a row;
@@ -68,7 +66,7 @@ fn shown(
     }
 }
 
-pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
+pub(crate) fn scenario(browser: &Browser) {
     let panel = std::sync::Arc::new(browser.panel(1, "session 1 · cat", page("session 1 · cat")));
     let second = Duration::from_secs(1);
     let wait = Duration::from_secs(10);
@@ -88,13 +86,11 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
     );
     let href = read["href"].clone();
 
-    // A tab beside the browser's, shown as it opens.
+    // A tab of the window, shown as it opens.
     let tab = format!("t{}", panel.id());
     let (shown_now, keys) = showing(browser).expect("the window is open");
-    assert_eq!(
-        (shown_now.as_str(), keys),
-        (tab.as_str(), vec!["w1".into(), tab.clone()])
-    );
+    assert_eq!(shown_now, tab);
+    assert!(keys.contains(&tab), "{keys:?}");
 
     // The page goes nowhere else, whatever it is told.
     let _ = browser.peek(&panel, "location.href = 'https://example.com'; 1");
@@ -102,12 +98,12 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
     let read = shown(browser, &panel, second, |read| read["href"] != Value::Null);
     assert_eq!(read["href"], href, "the panel navigated");
 
-    // A burst: all of it runs in order, and the browser still answers.
+    // A burst: all of it runs in order, and the window still answers.
     for n in 0..1000 {
         panel.paint(&frame(&lines(&[&n.to_string()]), None));
     }
     shown(browser, &panel, second, |read| read["rows"][0] == "999");
-    driver.observe().expect("the browser answers after a burst");
+    browser.listing().expect("the window answers after a burst");
 
     // A frame that names an end in the title.
     panel.paint(&frame(&lines(&["bye"]), Some(" · exited 3")));
@@ -115,7 +111,7 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
         read["title"] == "session 1 · cat · exited 3"
     });
 
-    // What the agent does in the browser is shown; a click on the strip shows the terminal again.
+    // A second tab beside it: a click on the strip shows either, and so does the agent.
     let until_shown = |want: &str| {
         let deadline = Instant::now() + wait;
         while showing(browser).map(|s| s.0).as_deref() != Some(want) {
@@ -123,23 +119,24 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
             std::thread::sleep(Duration::from_millis(20));
         }
     };
-    let _ = driver.navigate("about:blank");
-    until_shown("w1");
+    let other = browser.panel(2, "session 2 · sh", page("session 2 · sh"));
+    let beside = format!("t{}", other.id());
+    until_shown(&beside);
     browser.click(&format!("show {tab}"));
     until_shown(&tab);
-    // The agent shows a tab too, and is told when there is none.
-    browser.act("w1", false).unwrap();
-    until_shown("w1");
+    browser.act(&beside, false).unwrap();
+    until_shown(&beside);
     let listed = browser.listing().unwrap();
-    assert_eq!(
-        (listed[0].kind.as_str(), listed[0].acted_on),
-        ("browser", true)
+    let of = |id: &str| listed.iter().find(|listed| listed.id == id).cloned();
+    assert_eq!(of(&tab).map(|listed| listed.kind), Some("terminal".into()));
+    assert!(
+        of(&tab).is_some_and(|listed| listed.title.starts_with("session 1 · cat")),
+        "{listed:?}"
     );
-    assert_eq!(listed[1].kind, "terminal");
-    assert!(listed[1].title.starts_with("session 1 · cat"), "{listed:?}");
+    // The agent is told when there is no such tab.
     let missing = browser.act("t999", false).unwrap_err();
     assert!(
-        missing.starts_with("there is no tab t999: the tabs are w1, t"),
+        missing.starts_with("there is no tab t999: the tabs are "),
         "{missing}"
     );
     browser.act(&tab, false).unwrap();
@@ -157,12 +154,13 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
             .push((key.to_string(), format!("{what:?}")))
     });
     browser.click(&format!("close {tab}"));
-    until_shown("w1");
-    assert_eq!(showing(browser).map(|s| s.1), Some(vec!["w1".to_string()]));
+    until_shown(&beside);
+    let left = showing(browser).map(|s| s.1).unwrap_or_default();
+    assert!(!left.contains(&tab), "{left:?}");
     let heard = heard.lock().unwrap().clone();
-    assert_eq!(heard.len(), 1, "{heard:?}");
-    assert_eq!(heard[0].0, tab);
-    assert!(heard[0].1.contains("its program runs on"), "{heard:?}");
+    let ours: Vec<_> = heard.iter().filter(|(key, _)| *key == tab).collect();
+    assert_eq!(ours.len(), 1, "{heard:?}");
+    assert!(ours[0].1.contains("its program runs on"), "{heard:?}");
     // Out of sight, its page stays live: what is painted still reaches it.
     assert!(panel.paint(&frame(&lines(&["after"]), None)));
     shown(browser, &panel, second, |read| read["rows"][0] == "after");
@@ -170,33 +168,23 @@ pub(crate) fn scenario(browser: &Browser, driver: &WebviewDriver) {
     browser.act(&tab, false).unwrap();
     until_shown(&tab);
 
-    // Gone, and the browser carries on.
+    // Gone, and the window carries on.
+    drop(other);
     drop(panel);
     std::thread::sleep(Duration::from_millis(200));
-    driver
-        .observe()
-        .expect("the browser answers after a panel closed");
+    browser
+        .listing()
+        .expect("the window answers after a panel closed");
 }
 
-/// The shown browser window: glass on macOS behind its titlebar, its page the viewport exactly,
-/// and its pages opaque: a clear page and a white one make the same screenshot.
-pub(crate) fn glass(browser: &Browser, driver: &WebviewDriver, window: &Window, origin: &str) {
-    driver.close();
-    let shown = Window {
-        url: format!("{origin}/blank-white.html"),
-        headless: false,
-        ..window.clone()
-    };
-    let driver = browser.open(shown).expect("a shown window opens");
-    driver.wait_loaded(Duration::from_secs(10)).unwrap();
-    // A page there runs its animation frames, as in any shown window.
-    let state = driver.evaluate("document.visibilityState").unwrap();
-    assert!(
-        state.contains("visible") && !state.contains("hidden"),
-        "{state}"
-    );
-    // Coated as a panel is, so its titlebar and toolbar are not the bare material's grey: in
-    // glass on macOS, opaque where the person (or a CI runner) reduces transparency.
+/// The window's frame: glass on macOS behind its titlebar, opaque where the person (or a CI
+/// runner) reduces transparency; a page in it runs its animation frames and fits the screen.
+pub(crate) fn glass(browser: &Browser) {
+    let panel = browser.panel(3, "session 3 · sh", page("session 3 · sh"));
+    let read = shown(browser, &panel, Duration::from_secs(10), |read| {
+        read["visible"] == "visible" && read["height"].as_f64() > Some(1.0)
+    });
+    // Coated as a panel is, so its titlebar and toolbar are not the bare material's grey.
     let glass = (1, 1, false, true);
     let opaque = (0, -1, true, false);
     let dressed = browser.dressed().map(|d| (d.0, d.1, d.2, d.4));
@@ -205,46 +193,22 @@ pub(crate) fn glass(browser: &Browser, driver: &WebviewDriver, window: &Window, 
     } else {
         vec![Some(opaque)]
     };
-    assert!(looks.contains(&dressed), "the browser's frame: {dressed:?}");
-    // Under an X server with no window manager (xvfb on a CI runner) GTK gives the view its size
-    // a moment after the page loaded: it is read once the view has one, each try a short backoff.
-    let mut size = driver.observe().unwrap().viewport;
-    for _ in 0..30 {
-        if size.h > 1 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-        size = driver.observe().unwrap().viewport;
-    }
-    // A shown window fits the person's screen (960 to 1440 wide, its height), the strip above
-    // the page and, but in GTK's column, the tabs' column (264 points) beside it.
-    let side = if cfg!(target_os = "linux") { 0 } else { 264 };
+    assert!(looks.contains(&dressed), "the window's frame: {dressed:?}");
+    // A shown window fits the person's screen (960 to 1440 wide), the strip above the page and,
+    // but in GTK's column, the tabs' column (264 points) beside it.
+    let side = if cfg!(target_os = "linux") {
+        0.0
+    } else {
+        264.0
+    };
+    let (width, height) = (read["width"].as_f64(), read["height"].as_f64());
     assert!(
-        (960 - side..=1440).contains(&size.w) && size.h >= 600,
-        "{} by {}",
-        size.w,
-        size.h
+        width.is_some_and(|w| (960.0 - side..=1440.0).contains(&w)) && height >= Some(400.0),
+        "{width:?} by {height:?}"
     );
-    if !cfg!(target_os = "macos") {
-        // The glass and a page's picture of it are macOS's alone.
-        driver.close();
-        return;
-    }
-    let white = driver.screenshot(None).unwrap();
-    driver
-        .navigate(&format!("{origin}/blank-transparent.html"))
-        .unwrap();
-    driver.wait_loaded(Duration::from_secs(10)).unwrap();
-    assert_eq!(driver.observe().unwrap().title, "clear");
-    let clear = driver.screenshot(None).unwrap();
-    assert!(
-        clear.jpeg == white.jpeg,
-        "a clear page shows what is behind it"
-    );
-    driver.close();
 }
 
-/// A panel opened before any browser window draws as a shown page does, with animation frames
+/// A panel opened before any window draws as a shown page does, with animation frames
 /// (a page draws in them): WebKit must not take it for a hidden one.
 pub(crate) fn first(browser: &Browser) {
     let panel = browser.panel(9, "session 0 · sh", page("session 0 · sh"));
@@ -320,13 +284,7 @@ pub(crate) fn first(browser: &Browser) {
         detail: String::new(),
         key: Some("t8".into()),
     };
-    browser.ledger(
-        "beta <i>",
-        Ledger {
-            tabs: vec![past],
-            visited: vec![],
-        },
-    );
+    browser.ledger("beta <i>", Ledger { tabs: vec![past] });
     browser.go("beta <i>");
     switcher("beta <i>", false);
     own(1);

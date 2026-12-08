@@ -26,16 +26,8 @@ pub fn schema() -> Value {
         "open: several tabs at once, each an object with `kind` and its fields; close: several tab ids."}),
     );
     put(
-        "dialog",
-        json!({"type": "string", "enum": ["accept", "dismiss"], "description": "browser, open and interact: how the page's confirms and prompts are answered during the call (dismiss when not given)."}),
-    );
-    put(
-        "dialog_text",
-        json!({"type": "string", "description": "browser: what a prompt is answered with, when `dialog` is accept."}),
-    );
-    put(
         "url",
-        json!({"type": "string", "description": "browser: an address to open, or an HTML file's path."}),
+        json!({"type": "string", "description": "browser: an address to open in the person's Chrome, or a project file's path."}),
     );
     put(
         "click",
@@ -58,20 +50,12 @@ pub fn schema() -> Value {
         json!({"type": "integer", "minimum": 0, "maximum": 2000, "description": "browser: ms to wait between `keys`."}),
     );
     put(
-        "script",
-        json!({"type": "string", "description": "browser: JavaScript run in the page: an expression, or statements whose last value is returned (await works)."}),
-    );
-    put(
         "read",
         json!({"type": "boolean", "description": "browser: also the page's whole text."}),
     );
     put(
         "offset",
         json!({"type": "integer", "minimum": 0, "description": "browser, read: where in the page's text to go on from."}),
-    );
-    put(
-        "size",
-        json!({"type": "string", "description": "The page's size, its tab's own: a device (`iPhone SE`, `iPhone 15 Pro`, `Pixel 8`, `iPad Mini`, `Laptop`, `Desktop`; `mobile`, `tablet`), `WIDTHxHEIGHT`, or `window` to fill the window again. The window stays as the person left it: the page is framed in it. Layout only: the user agent stays."}),
     );
     put(
         "selector",
@@ -200,17 +184,15 @@ pub(super) fn picked(args: &Value, fields: &[&str]) -> Value {
 }
 
 /// The fields each kind reads in `interact`, past those of any tab.
-pub(super) const WEB_FIELDS: [&str; 12] = [
+pub(super) const WEB_FIELDS: [&str; 10] = [
     "url",
     "click",
     "fill",
     "select",
     "keys",
     "key_delay_ms",
-    "script",
     "read",
     "offset",
-    "size",
     "wait_for",
     "yield_ms",
 ];

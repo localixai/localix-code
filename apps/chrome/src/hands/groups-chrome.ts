@@ -43,6 +43,9 @@ export function chromeWindowTabs(beside: number | null): WindowTabsPort {
           : { tabIds: listOf(ids), groupId: into },
       ),
     ungroup: (ids) => chrome.tabs.ungroup(listOf(ids)),
+    remove: async (ids) => {
+      await chrome.tabs.remove([...ids])
+    },
     update: async (groupId, change) => {
       await chrome.tabGroups.update(groupId, change)
     },

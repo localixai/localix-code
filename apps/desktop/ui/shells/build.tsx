@@ -39,7 +39,7 @@ export async function shells(
         ['REVEAL_JS', 'page/reveal.js'],
         ['TREE_JS', 'browser/tree.js'], ['TREE_ROWS_JS', 'browser/tree_rows.js'],
         ['TREE_KEYS_JS', 'browser/tree_keys.js'], ['TREE_CARRY_JS', 'browser/tree_carry.js'],
-        ['FIND_ROW_JS', 'page/find.js'], ['PAGE_FIND_JS', 'browser/page_find.js'],
+        ['FIND_ROW_JS', 'page/find.js'],
       ]
       for (const [token, file] of helpers) {
         const helper = await pageScript(file)

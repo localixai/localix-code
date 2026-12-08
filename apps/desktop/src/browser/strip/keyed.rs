@@ -35,7 +35,6 @@ pub(in crate::browser) enum Keyed {
     Next,
     Previous,
     NewWindow,
-    NewPage,
     NewTerminal,
     /// The session's terminal in front, a new one where it has none.
     ShowTerminal,
@@ -55,10 +54,6 @@ pub(in crate::browser) enum Keyed {
     /// Find in what is shown (a terminal's output): the find row opens, or goes a match on or
     /// back.
     FindText(Finding),
-    /// The address field takes the keyboard.
-    Address,
-    /// The page size menu, under its button.
-    Size,
     /// Settings shown, at a place of it when one is named (`key settings localixd`).
     Settings(Option<SettingsPlace>),
 }
@@ -71,7 +66,6 @@ impl Keyed {
             "next" => Self::Next,
             "previous" => Self::Previous,
             "new window" => Self::NewWindow,
-            "new page" => Self::NewPage,
             "new terminal" => Self::NewTerminal,
             "show terminal" => Self::ShowTerminal,
             "new work session" => Self::NewWorkSession,
@@ -85,8 +79,6 @@ impl Keyed {
             "find text" => Self::FindText(Finding::Open),
             "find next" => Self::FindText(Finding::Next),
             "find previous" => Self::FindText(Finding::Previous),
-            "address" => Self::Address,
-            "size" => Self::Size,
             "settings" => Self::Settings(None),
             "projects" => Self::Projects,
             "open folder" => Self::OpenFolder,

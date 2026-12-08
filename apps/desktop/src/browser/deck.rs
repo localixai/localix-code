@@ -1,12 +1,10 @@
-//! One window: the browser's tabs and the terminal sessions' screens are tabs of it, with a
-//! strip along its top (strip.rs) and the tabs listed down its left (the side), which the person
-//! slides shut and open. The app has several (windows.rs), each its own deck. The browser's tabs
-//! are the agent's (tabs.rs): showing a terminal moves them aside, still rendering, and never
-//! changes the tab the agent acts on. A shown window opens with the first of either; a headless
-//! one is the browser's alone, with no strip. A window the person made stays when nothing is
-//! left in it (its start of a new tab shows), and goes when they close it, its tabs with it. A
-//! terminal the person closes stays live out of sight, and one whose session ended keeps its last
-//! screen, both for the history menu (deck_history.rs) to show again.
+//! One window: the terminal sessions' screens, files, boards and chats are tabs of it, each a
+//! panel (panel.rs), with a strip along its top (strip.rs) and the tabs listed down its left (the
+//! side), which the person slides shut and open. The app has several (windows.rs), each its own
+//! deck. A window the person made stays when nothing is left in it (its start of a new tab
+//! shows), and goes when they close it, its tabs with it. A terminal the person closes stays live
+//! out of sight, and one whose session ended keeps its last screen, both for the history menu
+//! (deck_history.rs) to show again. Web pages are not the window's: they open in Chrome.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -15,7 +13,7 @@ use tao::event_loop::EventLoopProxy;
 use wry::WebView;
 
 use super::frame::{Frame, Look};
-use super::host::{Cmd, Shared, Window};
+use super::host::Cmd;
 use super::panel::{self, Held, Open, Opening};
 use super::platform;
 use super::strip::Key;
@@ -57,7 +55,6 @@ mod size;
 mod tear;
 #[path = "deck_tree.rs"]
 mod tree;
-use super::tabs::{self, Tabs};
 pub(super) use dropping::{Landed, Plan};
 pub(super) use history::Revisit;
 
@@ -67,8 +64,6 @@ const ENDED_KEPT: usize = 8;
 /// What fills the window under the strip.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shown {
-    /// The browser's active tab.
-    Web,
     /// A terminal session's screen: its panel's id.
     Term(u32),
     /// No tab: the project shown has none open, whatever the other projects hold out of sight.
@@ -76,12 +71,8 @@ pub(super) enum Shown {
     Nothing,
 }
 
-/// A tab on its way to another window: its page or its panel, with its view as it is (a page's
-/// held apart: a WebKitGTK view is several kilobytes).
-pub(super) enum Carried {
-    Page(Box<tabs::Carried>),
-    Panel(Open),
-}
+/// A tab on its way to another window: its panel, with its view as it is.
+pub(super) type Carried = Open;
 
 /// What the strip's menu shows while it is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,8 +93,7 @@ pub(super) struct Deck {
     /// The tabs' column on the window's left: the strip's page in a view of its own. None where
     /// the pages lie in a column (GTK), and the tabs are a row under the strip.
     side: Option<WebView>,
-    /// The browser's toolbar over the pages (the strip's page again): back, forward, reload, the
-    /// address field, the page's size and comments. It shows over a page only.
+    /// The find row under a terminal (the strip's page again), shown while its find is open.
     nav: Option<WebView>,
     /// The status bar along the window's bottom (the strip's page again), where the side is.
     status: Option<WebView>,
@@ -148,20 +138,13 @@ pub(super) struct Deck {
     said: std::sync::Mutex<said::Said<(Option<Part>, &'static str)>>,
     /// Refreshes held while a command is carried out, drawn once at its end (`Deck::hold`).
     held: said::Held,
-    pub(super) web: Option<Tabs>,
     terms: Vec<Open>,
     pub(super) shown: Shown,
-    /// The menu open, if one is: it takes the window, the pages stand aside.
+    /// The menu open, if one is: it takes the window, the tabs stand aside.
     menu: Option<Menu>,
-    /// The address field is open: its suggestions take the window as the menu does.
-    typing: bool,
     /// What the offer bar under the strip shows now (offer.rs), if anything.
     offer: std::sync::Mutex<Option<super::offer::Bar>>,
-    /// The person comments on the pages (probe/feedback.ts): a click picks, it does not press.
-    commenting: bool,
-    /// How many batches of comments were sent: a page drops the marks of earlier ones.
-    sent: u32,
-    /// Each page tab's find while its row is open (deck_find.rs).
+    /// Each terminal's find while its row is open (deck_find.rs).
     finds: finding::Finds,
     /// The loop's own handle: a tab's picture, drawn later, comes back through it.
     proxy: EventLoopProxy<Cmd>,
@@ -171,31 +154,6 @@ impl Deck {
     /// Whether the window is on the person's screen (it has its strip), not headless.
     pub(super) fn is_shown(&self) -> bool {
         self.strip.is_some()
-    }
-
-    /// Open the browser in the window, and show it.
-    pub(super) fn open_web(
-        &mut self,
-        window: &Window,
-        shared: &Arc<Shared>,
-        proxy: &EventLoopProxy<Cmd>,
-    ) -> Result<(), String> {
-        // A first page that opens beside the terminal shown leaves the window to it.
-        let aside = crate::lock(&shared.scope).opens_aside()
-            && matches!(self.shown, Shown::Term(id) if self.term(id).is_some());
-        let tabs = Tabs::open(&self.frame.native, window, shared, proxy)?;
-        if self.strip.is_none() {
-            // A headless window shows with its first page.
-            self.frame.show(tabs.active());
-        } else {
-            // As every new tab: the window shows through until its page drew, never white first.
-            tabs::see_through_until_drawn(tabs.active(), 1, shared);
-        }
-        self.web = Some(tabs);
-        if !aside {
-            self.shown = Shown::Web;
-        }
-        Ok(())
     }
 
     /// A terminal's (or a board's) tab added, and shown when it is of the project shown.
@@ -258,13 +216,6 @@ impl Deck {
         }
     }
 
-    /// The browser is gone from the window (closed by the agent, or its last tab by the person).
-    /// The window stays, with no tab left too: then its start of a new tab shows.
-    pub(super) fn remove_web(&mut self) {
-        self.web = None;
-        self.settle();
-    }
-
     /// Every terminal's caller is told the window is gone.
     fn let_go(&self) {
         for open in &self.terms {
@@ -278,69 +229,38 @@ impl Deck {
         }
     }
 
-    /// Every pane in this window: its pages, then its terminals and boards.
+    /// Every pane in this window: its terminals, files, boards and chats.
     pub(super) fn keys(&self) -> Vec<Key> {
-        let pages = (self.web.as_ref())
-            .map(|web| web.listed().0)
-            .unwrap_or_default();
-        (pages.into_iter().map(Key::Web))
-            .chain(self.terms.iter().map(|open| Key::Term(open.id)))
-            .collect()
+        self.terms.iter().map(|open| Key(open.id)).collect()
     }
 
     /// Whether pane `key` (`w1`, `t2`, `b1`) is in this window, open or kept.
     pub(super) fn has(&self, key: &str) -> bool {
         match Key::parse(key) {
-            Some(Key::Web(id)) => (self.web.as_ref()).is_some_and(|web| web.has(id)),
-            Some(Key::Term(id)) => self.term(id).is_some(),
+            Some(Key(id)) => self.term(id).is_some(),
             None => false,
         }
     }
 
     /// Tab `key` leaves for another window, its view as it is (docs/windows.md): another tab
     /// is shown in its place when it was the one shown.
-    pub(super) fn take(&mut self, key: Key, shared: &Shared) -> Option<Carried> {
+    pub(super) fn take(&mut self, key: Key) -> Option<Carried> {
         let shown = self.shown_key() == Some(key);
-        let carried = match key {
-            Key::Web(id) => {
-                let web = self.web.as_mut()?;
-                let page = web.take(id, shared)?;
-                if web.is_bare() {
-                    self.web = None;
-                }
-                Carried::Page(Box::new(page))
-            }
-            Key::Term(id) => {
-                let at = (self.terms.iter())
-                    .position(|open| open.id == id && open.held == Held::Live)?;
-                Carried::Panel(self.terms.remove(at))
-            }
-        };
-        if shown && let Some(next) = self.keys().into_iter().find(|other| *other != key) {
-            self.shown = match next {
-                Key::Web(_) => Shown::Web,
-                Key::Term(id) => Shown::Term(id),
-            };
+        let Key(id) = key;
+        let at = (self.terms.iter()).position(|open| open.id == id && open.held == Held::Live)?;
+        let carried = self.terms.remove(at);
+        if shown && let Some(Key(next)) = self.keys().into_iter().find(|other| *other != key) {
+            self.shown = Shown::Term(next);
         }
         Some(carried)
     }
 
     /// A tab come from another window: its view is put in this one as it was, and shown.
-    pub(super) fn take_in(&mut self, carried: Carried, shared: &Shared) {
-        match carried {
-            Carried::Page(page) => {
-                let native = &self.frame.native;
-                let web = (self.web).get_or_insert_with(|| Tabs::empty(native, page.window()));
-                web.take_in(*page, native, shared);
-                self.shown = Shown::Web;
-            }
-            Carried::Panel(open) => {
-                open.face.reparent(&self.frame.native);
-                self.shown = Shown::Term(open.id);
-                self.terms.retain(|kept| kept.id != open.id);
-                self.terms.push(open);
-            }
-        }
+    pub(super) fn take_in(&mut self, open: Carried) {
+        open.face.reparent(&self.frame.native);
+        self.shown = Shown::Term(open.id);
+        self.terms.retain(|kept| kept.id != open.id);
+        self.terms.push(open);
     }
 
     /// Whether `window` (an NSWindow's address) is this window.

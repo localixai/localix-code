@@ -71,11 +71,11 @@ idempotent consumers that reconcile from the owner, and clients that are poked a
 - **The entities.** `Said` (a note on its way to an agent), `Pane` (a pane's key this run),
   `Window`, `Workspace` and `Tab` (the layout), `Board`, `Terminal`, `Ask`, `Room` (a terminal
   not opened for want of room, or one opened after that), `Ledger` (a project's
-  past: its panes' history and the pages they showed) and `Projects` (which projects the desk
+  past: its panes' history) and `Projects` (which projects the desk
   knows, and which was used last).
 - **The window.** One consumer, `window` (`desk/layout_drawn.rs`), tells the window what it draws
-  from the owners: the layout on a notice of it or of a pane, a project's past (its history menu,
-  its address field) on a notice of its ledger, the project switcher on a notice of the projects.
+  from the owners: the layout on a notice of it or of a pane, a project's past (its history menu)
+  on a notice of its ledger, the project switcher on a notice of the projects.
   Nothing else tells the window these (`apps/desktop/tests/architecture.rs` holds it to that). `Ledger` and
   `Projects` are the window's alone: the relay tells subscribers nothing of them, and the Event
   Center does not gather on them.
@@ -102,7 +102,7 @@ memory, keeping nothing.
 | `change_cursors` | the feed             | Each consumer's place.                                            |
 | `projects`       | the desk (`projects.rs`) | Every project: its folder (canonical, the key), its name, when it was made and last opened. Everything below is its, and goes with it. |
 | `panes`          | the ledger           | A project's panes: kind, agent, title, address or folder and program, opened, shown, closed. Closed: the history; open when the app quit: what opens again, the same row. |
-| `visits`         | the ledger           | The pages a project's panes showed: what the address field suggests. |
+| `visits`         | the ledger           | The pages the built-in browser showed, before pages opened in Chrome: kept, read no more. |
 | `screens`        | the ledger           | A terminal's last screen, shown dimmed above the shell that takes its place. |
 | `windows`        | the layout           | Each window and the workspace it shows. Legacy geometry columns remain for migration compatibility; the browser keeps frame and side settings. |
 | `workspaces`     | the layout           | A window × a project: the tab it shows. |

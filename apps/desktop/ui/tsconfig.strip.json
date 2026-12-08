@@ -10,7 +10,6 @@
     "../src/page/across.ts",
     "../src/page/reveal.ts",
     "../src/page/find.ts",
-    "../src/browser/page_find.ts",
     "../src/browser/resize.ts",
     "../src/browser/tree.ts",
     "../src/browser/tree_rows.ts",

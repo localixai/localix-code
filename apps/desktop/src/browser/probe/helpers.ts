@@ -1,6 +1,6 @@
-//! `press` and `sleep`, handed to a caller's script: one expression, which script.rs puts inside
+//! `press` and `sleep`, handed to a caller's script: one expression, which its host puts inside
 //! a call's argument list, so nothing may follow it (ui/scripts.ts emits it so).
-// What a caller's script may use besides the page's own globals (see `script_forms`): `press(key)`
+// What a caller's script may use besides the page's own globals: `press(key)`
 // sends a key the way the `keys` argument does, with the legacy keyCode and which that games read;
 // `sleep(ms)` waits. Passed to the script as arguments, so the page never sees them and a script
 // may declare names of its own. Past the script's time limit both throw: a loop built on them

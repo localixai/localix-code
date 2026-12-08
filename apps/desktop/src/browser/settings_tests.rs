@@ -18,16 +18,19 @@ fn a_change_is_checked_and_a_shortcut_back_on_its_default_is_not_kept() {
     assert!(settings.change(&json!({"ui_font": "comic"})).is_err());
 
     settings
-        .change(&json!({"shortcut": ["reload", "cmd+shift+r"]}))
+        .change(&json!({"shortcut": ["new-terminal", "cmd+shift+r"]}))
         .unwrap();
     settings
         .change(&json!({"shortcut": ["history", null]}))
         .unwrap();
-    assert_eq!(settings.shortcuts["reload"].as_deref(), Some("shift+cmd+r"));
+    assert_eq!(
+        settings.shortcuts["new-terminal"].as_deref(),
+        Some("shift+cmd+r")
+    );
     assert_eq!(settings.shortcuts["history"], None);
     assert!(
         settings
-            .change(&json!({"shortcut": ["reload", "r"]}))
+            .change(&json!({"shortcut": ["new-terminal", "r"]}))
             .is_err()
     );
     assert!(
@@ -36,20 +39,20 @@ fn a_change_is_checked_and_a_shortcut_back_on_its_default_is_not_kept() {
             .is_err()
     );
     settings
-        .change(&json!({"shortcut": ["reload", "cmd+r"]}))
+        .change(&json!({"shortcut": ["new-terminal", "cmd+alt+t"]}))
         .unwrap();
-    assert!(!settings.shortcuts.contains_key("reload"));
+    assert!(!settings.shortcuts.contains_key("new-terminal"));
     settings.change(&json!({"reset": "history"})).unwrap();
     assert!(settings.shortcuts.is_empty());
     settings
-        .change(&json!({"shortcut": ["send", "cmd+l"]}))
+        .change(&json!({"shortcut": ["new-work-session", "cmd+n"]}))
         .unwrap();
     let page = settings.page();
-    let send = (page["shortcuts"].as_array().unwrap().iter())
-        .find(|row| row["id"] == "send")
+    let session = (page["shortcuts"].as_array().unwrap().iter())
+        .find(|row| row["id"] == "new-work-session")
         .unwrap();
-    assert_eq!(send["clash"], true);
-    assert_eq!(send["changed"], true);
+    assert_eq!(session["clash"], true);
+    assert_eq!(session["changed"], true);
     settings.change(&json!({"reset": "all"})).unwrap();
     assert!(settings.shortcuts.is_empty());
 }
@@ -157,7 +160,7 @@ fn a_row_of_places_takes_a_digit_and_a_single_shortcut_does_not() {
     );
     assert!(
         settings
-            .change(&json!({"shortcut": ["reload", "cmd+digit"]}))
+            .change(&json!({"shortcut": ["new-terminal", "cmd+digit"]}))
             .is_err()
     );
 }
@@ -267,26 +270,6 @@ fn a_command_typed_out_of_sight_is_told_after_thirty_seconds_unless_the_person_c
     assert!(settings.change(&json!({"command_notice": 30})).is_err());
     let kept: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).unwrap();
     assert_eq!(kept.command_notice, CommandNotice::After30s);
-}
-
-#[test]
-fn a_link_clicked_in_a_terminal_asks_where_it_opens_unless_the_person_chose_one_place() {
-    let mut settings = Settings::default();
-    assert_eq!(settings.open_links, OpenLinks::Ask);
-    assert_eq!(settings.page()["defaults"]["open_links"], "ask");
-    for (chosen, place) in [
-        ("tab", OpenLinks::Tab),
-        ("browser", OpenLinks::Browser),
-        ("ask", OpenLinks::Ask),
-    ] {
-        settings.change(&json!({"open_links": chosen})).unwrap();
-        assert_eq!(settings.open_links, place);
-        assert_eq!(settings.page()["settings"]["open_links"], chosen);
-    }
-    assert!(settings.change(&json!({"open_links": "window"})).is_err());
-    assert!(settings.change(&json!({"open_links": true})).is_err());
-    let kept: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).unwrap();
-    assert_eq!(kept.open_links, OpenLinks::Ask, "a file from before asks");
 }
 
 #[test]

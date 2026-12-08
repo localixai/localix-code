@@ -115,22 +115,14 @@ impl Deck {
     /// for is open over the pages.
     pub(in super::super) fn panes(&self) -> Option<Panes> {
         let raised = platform::OVER_PAGES;
-        split::under(
-            self.drawn_in(self.area(false)),
-            self.covered() || self.typing,
-            raised,
-        )
+        split::under(self.drawn_in(self.area()), self.covered(), raised)
     }
 
     /// The tree of the tab shown laid out as the layout keeps it, whatever a carried tab
     /// shows meanwhile: none while a list it must stand aside for is open over the pages.
     pub(in super::super) fn panes_kept(&self) -> Option<Panes> {
         let raised = platform::OVER_PAGES;
-        split::under(
-            self.panes_in(self.area(false)),
-            self.covered() || self.typing,
-            raised,
-        )
+        split::under(self.panes_in(self.area()), self.covered(), raised)
     }
 
     /// The panes in sight, the one shown alone when it is not split.
@@ -166,7 +158,7 @@ impl Deck {
     /// window's loop before they are laid out (a view is never made during a drag's frame).
     pub(in super::super) fn lines_enough(&mut self) {
         let wanted = self
-            .panes_in(self.area(false))
+            .panes_in(self.area())
             .map_or(0, |panes| panes.dividers.len());
         self.lines_for(wanted);
     }

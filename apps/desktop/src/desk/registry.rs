@@ -124,14 +124,6 @@ impl Registry {
         self.persons.contains(key)
     }
 
-    /// Every page's key, whoever owns it.
-    pub(super) fn pages(&self) -> Vec<String> {
-        (self.tabs.keys())
-            .filter(|key| key.starts_with('w'))
-            .cloned()
-            .collect()
-    }
-
     /// `owner`'s tabs, pages first, in the order they were opened.
     pub(super) fn tabs_of(&self, owner: &str) -> Vec<String> {
         let mut keys: Vec<String> = (self.tabs.iter())

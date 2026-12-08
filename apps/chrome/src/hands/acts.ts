@@ -12,20 +12,31 @@ import { runInteract, unread } from './interact.ts'
 import type { Shot } from './shot.ts'
 import type { Step } from './steps.ts'
 import { planSteps, runSteps, STEP_ACTIONS } from './steps.ts'
-import type { HandTab } from './tabs.ts'
+import type { HandTab, Made } from './tabs.ts'
 
 /** Where a tab opens when no address is given. */
 const SEARCH_PAGE = 'https://duckduckgo.com/'
 
 type Input = Readonly<Record<string, unknown>>
 
-/** The tab the agent acts in (`tabs.ts`). */
+/** The tabs the agent acts in (`tabs.ts`). */
 interface TabsPort {
   readonly get: (key: unknown) => HandTab
+  readonly forOpen: (key: unknown, beside: boolean) => Promise<{ tab: HandTab; made: Made }>
+  readonly close: (keys: readonly string[]) => Promise<string[]>
+}
+
+/** What `open` adds when it made a tab. */
+const MADE: Readonly<Record<Exclude<Made, null>, string>> = {
+  split: ' It is side by side with w1, so the person sees both.',
+  behind: ' It is a tab behind w1 (this Chrome has no split view): the person sees w1.',
+  own: ' It is a tab of yours, in the tab group Localix.',
 }
 
 /** What the actions reach Chrome through. */
 export interface HandsPorts {
+  /** Whether a chat sits beside the tab `w1`, which is what the guide's overview says. */
+  readonly beside: boolean
   readonly tabs: TabsPort
   readonly page: (tab: HandTab) => PagePort
   /** `url` loaded in `tab`, followed until it is: false when it is still loading. */
@@ -34,7 +45,7 @@ export interface HandsPorts {
 }
 
 /** The name of each action a step or a call may be. */
-export type HandAction = (typeof STEP_ACTIONS)[number] | 'steps'
+export type HandAction = (typeof STEP_ACTIONS)[number] | 'steps' | 'close'
 
 const text = (input: Input, key: string): string | null => {
   const value = input[key]
@@ -51,19 +62,26 @@ export class HandActs {
     open: (input) => this.open(input),
     interact: (input) => this.interact(input),
     screenshot: (input) => this.screenshot(input),
-    guide: async (input) => ({ report: guide(input['topic']), state: null, missed: false }),
+    close: (input) => this.close(input),
+    guide: async (input) => ({
+      report: guide(input['topic'], this.ports.beside),
+      state: null,
+      missed: false,
+    }),
     steps: (input) => this.steps(input),
   }
 
   private async open(input: Input): Promise<Done> {
     const url = webAddress(text(input, 'url') ?? SEARCH_PAGE)
-    const tab = this.ports.tabs.get(input['tab'])
+    const { tab, made } = await this.ports.tabs.forOpen(input['tab'], input['beside'] === true)
     const ready = await this.ports.go(tab, url)
     const read = await runInteract(this.ports.page(tab), {}, null)
     if (read.state !== null) this.seen.set(tab.key, Seen.read(read.state))
-    const opened = ready
-      ? `Opened ${url}.`
-      : `Opening ${url} did not finish cleanly (the page is still loading).`
+    const opened =
+      (ready
+        ? `Opened ${url}.`
+        : `Opening ${url} did not finish cleanly (the page is still loading).`) +
+      (made === null ? '' : MADE[made])
     const report = [opened, read.report].filter((part) => part !== '').join('\n\n')
     return { report: `${tab.key} (browser): ${report}`, state: read.state, missed: false }
   }
@@ -82,6 +100,17 @@ export class HandActs {
       report: done.report === '' ? `${tab.key}:` : `${tab.key}: ${done.report}`,
       state: this.told(tab, done.state),
     }
+  }
+
+  /** Closes tabs of the agent's own: `tab`, or several `tabs`. */
+  private async close(input: Input): Promise<Done> {
+    const many = input['tabs']
+    const keys = Array.isArray(many)
+      ? many.filter((key): key is string => typeof key === 'string')
+      : [this.ports.tabs.get(input['tab']).key]
+    const closed = await this.ports.tabs.close(keys)
+    for (const key of closed) this.seen.delete(key)
+    return { report: `Closed ${closed.join(', ')}.`, state: null, missed: false }
   }
 
   /** The page after an act: its changes since the agent read it whole, or whole again. */

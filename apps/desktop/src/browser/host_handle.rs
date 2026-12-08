@@ -1,11 +1,10 @@
-//! What the work thread asks of the window through [`Browser`]: open it, add a panel, list,
-//! show, close and size its tabs, and hear what the person does in it.
+//! What the work thread asks of the window through [`Browser`]: add a panel, list, show and close
+//! its tabs, and hear what the person does in it.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 
-use crate::view::{ViewError, ViewResult};
 use serde_json::Value;
 
 use crate::WindowTab;
@@ -13,43 +12,12 @@ use crate::kind::{Given, Question};
 
 use super::super::panel::Panel;
 use super::super::strip::{Click, Key};
-use super::super::webview::WebviewDriver;
-use super::{Browser, Cmd, Dressing, GitFor, Heard, NAV_PAGE, STRIP, TABS, Window};
+use super::{Browser, Cmd, Dressing, GitFor, Heard, NAV_PAGE, STRIP, TABS};
 
 impl Browser {
-    /// Open the window on `window.url` and wait for its document. One window per process: the
-    /// browser shows one page.
-    pub fn open(&self, window: Window) -> ViewResult<WebviewDriver> {
-        let (reply, opened) = mpsc::sync_channel(1);
-        self.proxy
-            .send_event(Cmd::Open { window, reply })
-            .map_err(|error| {
-                ViewError::Unavailable(format!("the browser host is gone: {error}"))
-            })?;
-        opened
-            .recv()
-            .map_err(|error| ViewError::Unavailable(format!("the browser host is gone: {error}")))?
-            .map_err(|error| {
-                ViewError::Unavailable(format!("could not open the browser window: {error}"))
-            })?;
-        Ok(WebviewDriver::new(
-            self.proxy.clone(),
-            Arc::clone(&self.shared),
-        ))
-    }
-
-    /// A driver for the window as it is open now, for a client that did not open it (the app
-    /// has one window, and every client of it works in tabs of its own); `None` while it is not.
-    pub fn attach(&self) -> Option<WebviewDriver> {
-        self.shared
-            .open
-            .load(Ordering::SeqCst)
-            .then(|| WebviewDriver::new(self.proxy.clone(), Arc::clone(&self.shared)))
-    }
-
     /// A tab `id` (unique among the panels: a terminal session's id) titled `title` in the window, showing `html` (a page of the caller's, which paints
     /// run frames in), shown once it opens; it closes when the panel is dropped. It opens the
-    /// window when the browser has not.
+    /// window when none is.
     pub fn panel(&self, id: u32, title: &str, html: String) -> Panel {
         let proxy = self.proxy.clone();
         let panel = Panel::new(id, Box::new(move |cmd| proxy.send_event(cmd).is_ok()));
@@ -79,8 +47,8 @@ impl Browser {
             .ok()?
     }
 
-    /// For checks: which of the window's views holds its keys: `nav` (the browser's toolbar),
-    /// `strip`, `side`, or the tab shown's key (`w1`). `None` for none of them.
+    /// For checks: which of the window's views holds its keys: `nav` (the view under the
+    /// strip), `strip`, `side`, or the tab shown's key (`t1`). `None` for none of them.
     #[doc(hidden)]
     pub fn keys(&self) -> Option<String> {
         let (reply, answer) = mpsc::sync_channel(1);
@@ -96,13 +64,6 @@ impl Browser {
         *crate::lock(&self.shared.listener) = Some(Arc::new(listener));
     }
 
-    /// The browser tabs open now (`w1`…), as the window last said: no trip to its loop.
-    pub fn pages(&self) -> Vec<String> {
-        (crate::lock(&self.shared.tabs).iter())
-            .map(|tab| Key::Web(tab.id).name())
-            .collect()
-    }
-
     /// The window's tabs, in the strip's order; `None` while it is closed.
     pub fn listing(&self) -> Option<Vec<WindowTab>> {
         let (reply, answer) = mpsc::sync_channel(1);
@@ -112,7 +73,7 @@ impl Browser {
             .ok()?
     }
 
-    /// Show the tab `id` (`w1`, `t2`), or take it out of the window (`close`).
+    /// Show the tab `id` (`t2`, `b1`), or take it out of the window (`close`).
     pub fn act(&self, id: &str, close: bool) -> Result<(), String> {
         let key = Key::parse(id).ok_or_else(|| format!("there is no tab {id}"))?;
         let click = if close {
@@ -172,10 +133,14 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Opened);
     }
 
-    /// A web address the person followed in a tab of `project` (a link in a chat's answer):
-    /// opened where Settings › Terminal › Open links says, or where they answer.
-    pub fn link(&self, project: &str, url: &str) {
-        let _ = (self.proxy).send_event(Cmd::Link(project.to_string(), url.to_string()));
+    /// A web address the person followed (a link in a chat's answer): opened in their Chrome.
+    pub fn link(&self, url: &str) {
+        let _ = (self.proxy).send_event(Cmd::Link(url.to_string()));
+    }
+
+    /// The file at `path`, which the person picked, opened in the app the system opens it with.
+    pub fn outside(&self, path: &std::path::Path) {
+        let _ = (self.proxy).send_event(Cmd::Outside(path.to_path_buf()));
     }
 
     /// `text` on the system's pasteboard, in place of what was there.
@@ -183,7 +148,7 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Copy(text.to_string()));
     }
 
-    /// For checks: what the person's click on the strip says (`show t1`, `close w2`).
+    /// For checks: what the person's click on the strip says (`show t1`, `close t2`).
     #[doc(hidden)]
     pub fn click(&self, said: &str) {
         let _ = self.proxy.send_event(Cmd::Clicked(said.to_string()));
@@ -203,13 +168,6 @@ impl Browser {
         }
     }
 
-    /// The comments the person just sent on a tab came to `sent`: the browser's toolbar says
-    /// so, quietly, until the next turn (`turn.rs`).
-    pub fn sent(&self, sent: crate::browser::Sent) {
-        self.shared.turn.sent(sent);
-        let _ = self.proxy.send_event(Cmd::Strip);
-    }
-
     /// Terminal `key`'s program says it is at work (none: it is not): its tab is marked so.
     pub fn working(&self, key: &str, working: Option<crate::browser::Working>) {
         let mut marked = crate::lock(&self.shared.working);
@@ -219,6 +177,14 @@ impl Browser {
         };
         drop(marked);
         if changed {
+            let _ = self.proxy.send_event(Cmd::Strip);
+        }
+    }
+
+    /// An agent's page found no Chrome to open in: the window offers Localix Code for Chrome,
+    /// once a run (offer.rs).
+    pub fn chrome_wanted(&self) {
+        if self.shared.offers.want_chrome() {
             let _ = self.proxy.send_event(Cmd::Strip);
         }
     }
@@ -338,13 +304,6 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Go(project.to_string()));
     }
 
-    /// The next tab the app opens is of project `project` (its key): out of sight, and that
-    /// project marked, when the window shows another. `aside`, it opens beside a tab in sight
-    /// (the layout says which) and does not take the window. The app opens one tab at a time.
-    pub fn opening(&self, project: &str, aside: bool) {
-        crate::lock(&self.shared.scope).opening(project, aside);
-    }
-
     /// Terminal or board `key`, about to open, opens beside a tab in sight: it does not take
     /// the window.
     pub fn aside(&self, key: &str) {
@@ -383,26 +342,23 @@ impl Browser {
         self.peek_in(TABS, script)
     }
 
-    /// For checks: what `script` evaluates to in the browser's toolbar's page.
+    /// For checks: what `script` evaluates to in the view under the strip.
     #[doc(hidden)]
     pub fn peek_nav(&self, script: &str) -> Result<Value, String> {
         self.peek_in(NAV_PAGE, script)
     }
 
     fn peek_in(&self, panel: u32, script: &str) -> Result<Value, String> {
-        let call = self.shared.calls.open();
-        let (id, receiver) = (call.id, call.receiver);
+        let (reply, answer) = mpsc::sync_channel(1);
         let script = script.to_string();
-        let panel = Some(panel);
-        let _ = (self.proxy).send_event(Cmd::Eval {
-            id,
-            script,
-            failed: "",
-            panel,
-            tab: None,
-        });
-        let reply = receiver.recv_timeout(std::time::Duration::from_secs(5));
-        self.shared.calls.forget(id);
+        (self.proxy)
+            .send_event(Cmd::Peek {
+                panel,
+                script,
+                reply,
+            })
+            .map_err(gone)?;
+        let reply = answer.recv_timeout(std::time::Duration::from_secs(5));
         reply.unwrap_or_else(|error| Err(format!("no answer: {error}")))
     }
 }

@@ -4,11 +4,13 @@
 //! `serve`'s socket: one connection for every terminal shown (`client.rs`), the daemon's frames
 //! kept and drawn (`screen.rs`, `surface.rs`), the person's keys and pointer told as the contract
 //! names them (`keys.rs`, `pointer.rs`), a link's stretch found in its row (`links.rs`), with the
-//! types generated from the daemon's schema (`wire.rs`, `params.rs`).
+//! types generated from the daemon's schema (`wire.rs`, `params.rs`). The same connection
+//! carries the agents' calls to the person's Chrome (`chrome.rs`).
 //!
 //! The window shows a daemon's terminal only while [`SWITCH`] is set where the app is opened: the
 //! app's own sessions stay what every terminal is until the contract carries what they do.
 
+mod chrome;
 mod client;
 mod keys;
 mod links;
@@ -25,6 +27,7 @@ mod fake;
 
 use std::path::PathBuf;
 
+pub use chrome::Unreached;
 pub use client::{Client, Starter};
 pub use surface::DaemonSurface;
 

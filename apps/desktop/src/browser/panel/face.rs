@@ -45,7 +45,7 @@ impl Face {
     /// `size` large, `x` across and `top` down its window, or out of sight.
     pub(in crate::browser) fn place(&self, x: f64, top: f64, size: LogicalSize<f64>, shown: bool) {
         match self {
-            Self::Page(page) => super::super::tabs::place(page, x, top, size, shown),
+            Self::Page(page) => super::super::platform::place(page, (x, top), size, shown),
             Self::Term(view) => view.place(x, top, size, shown),
         }
     }

@@ -6,7 +6,7 @@ const docs: DocsConfig = {
   index: {
     title: 'Localix Code docs',
     description:
-      'How to install Localix Code, connect your coding agents and work in it: sessions, the browser, the board, the Store, and what agents do there.',
+      'How to install Localix Code, connect your coding agents and work in it: sessions, web pages in Chrome, the board, the Store, and what agents do there.',
   },
   groups: [
     {
@@ -18,6 +18,11 @@ const docs: DocsConfig = {
       title: 'In the window',
       blurb: 'What a project has open, and how each part behaves.',
       pages: ['terminals', 'browser', 'board', 'store', 'files', 'projects', 'shortcuts'],
+    },
+    {
+      title: 'Chrome',
+      blurb: 'The same chat beside the page you are on, and the browser your agents use.',
+      pages: ['chrome'],
     },
     {
       title: 'For agents',

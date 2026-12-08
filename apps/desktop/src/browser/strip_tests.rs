@@ -10,23 +10,20 @@ mod kinds;
 mod marks;
 #[path = "strip/naming_tests.rs"]
 mod naming;
-#[path = "strip/page_calls_tests.rs"]
-mod page_calls;
 #[path = "strip/pictures_tests.rs"]
 mod pictures;
 #[path = "strip/page_tests.rs"]
 mod policy;
 
 use super::*;
-use crate::browser::Visited;
 
 #[test]
 fn the_tabs_reach_the_page_as_data() {
     let items = [
         Item {
-            key: Key::Web(1),
+            key: Key(FILE + 1),
             title: "</script><img src=x onerror=alert(1)>".into(),
-            detail: "https://a.example/\"><b>".into(),
+            detail: "/work/\"><b>".into(),
             group: "proj".into(),
             agent: None,
             marks: Marks::default(),
@@ -35,7 +32,7 @@ fn the_tabs_reach_the_page_as_data() {
             named: None,
         },
         Item {
-            key: Key::Term(2),
+            key: Key(2),
             title: "session 2 · python3".into(),
             detail: String::new(),
             group: "proj".into(),
@@ -46,7 +43,7 @@ fn the_tabs_reach_the_page_as_data() {
             named: None,
         },
     ];
-    let script = script(&items, Key::Term(2), None, &none());
+    let script = script(&items, Key(2), None, &none());
     assert!(
         script.starts_with("S(") && script.ends_with(')'),
         "{script}"
@@ -57,35 +54,23 @@ fn the_tabs_reach_the_page_as_data() {
         .unwrap();
     let data: serde_json::Value = serde_json::from_str(json).unwrap();
     assert_eq!(data["shown"], "t2");
-    assert_eq!(data["tabs"][0]["key"], "w1");
-    assert_eq!(data["tabs"][0]["kind"], "web");
+    assert_eq!(data["tabs"][0]["key"], "f1");
+    assert_eq!(data["tabs"][0]["kind"], "file");
     assert_eq!(
         data["tabs"][0]["title"],
         "</script><img src=x onerror=alert(1)>"
     );
     assert_eq!(data["tabs"][1]["kind"], "term");
-    // What the address field shows: each tab's page. The pages seen are the toolbar's alone.
-    assert_eq!(data["tabs"][0]["detail"], "https://a.example/\"><b>");
-    assert!(data.get("visited").is_none(), "{data}");
+    // What each tab holds beside its title, as data too.
+    assert_eq!(data["tabs"][0]["detail"], "/work/\"><b>");
     // The page sets titles as text, never as markup.
     assert!(PAGE.contains("textContent") && !PAGE.contains("innerHTML"));
 }
 
 #[test]
-fn the_pages_seen_reach_the_toolbar_as_data_of_their_own() {
-    let (title, url) = ("<i>Shop</i>".to_string(), "https://shop.test/a".to_string());
-    let script = visited(&[Visited { title, url }]);
-    let json = (script.strip_prefix("VI(")).and_then(|s| s.strip_suffix(')'));
-    let data: serde_json::Value = serde_json::from_str(json.unwrap()).unwrap();
-    assert_eq!(data[0]["title"], "<i>Shop</i>");
-    assert_eq!(data[0]["url"], "https://shop.test/a");
-    assert!(PAGE.contains("function VI(visited)"));
-}
-
-#[test]
 fn an_empty_title_reads_as_what_the_tab_is() {
     let items = [Item {
-        key: Key::Web(1),
+        key: Key(FILE + 1),
         title: String::new(),
         detail: String::new(),
         group: String::new(),
@@ -95,8 +80,8 @@ fn an_empty_title_reads_as_what_the_tab_is() {
         work: None,
         named: None,
     }];
-    let script = script(&items, Key::Web(1), None, &none());
-    assert!(script.contains("\"title\":\"New tab\""), "{script}");
+    let script = script(&items, Key(FILE + 1), None, &none());
+    assert!(script.contains("\"title\":\"File\""), "{script}");
 }
 
 fn item(key: Key, title: &str, group: &str) -> Item {
@@ -116,21 +101,21 @@ fn item(key: Key, title: &str, group: &str) -> Item {
 #[test]
 fn one_project_draws_as_it_always_has() {
     let items = [
-        item(Key::Web(1), "Docs", "proj"),
-        item(Key::Term(2), "make", "proj"),
+        item(Key(FILE + 1), "Docs", "proj"),
+        item(Key(2), "make", "proj"),
     ];
     assert_eq!(
-        script(&items, Key::Web(1), None, &none()),
-        r#"S({"places":[],"project":"","shown":"w1","side":null,"tabs":[{"detail":"","group":"proj","key":"w1","kind":"web","title":"Docs"},{"detail":"","group":"proj","key":"t2","kind":"term","title":"make"}]})"#
+        script(&items, Key(FILE + 1), None, &none()),
+        r#"S({"places":[],"project":"","shown":"f1","side":null,"tabs":[{"detail":"","group":"proj","key":"f1","kind":"file","picture":"file","title":"Docs"},{"detail":"","group":"proj","key":"t2","kind":"term","title":"make"}]})"#
     );
 }
 
 #[test]
 fn each_tab_says_its_project_and_the_switcher_names_the_one_shown() {
     let items = [
-        item(Key::Web(1), "Docs", "1"),
-        item(Key::Term(2), "make", "2"),
-        item(Key::Web(3), "Issues", "1"),
+        item(Key(FILE + 1), "Docs", "1"),
+        item(Key(2), "make", "2"),
+        item(Key(FILE + 3), "Issues", "1"),
     ];
     let (shop, blog) = (
         crate::browser::Place {
@@ -148,7 +133,7 @@ fn each_tab_says_its_project_and_the_switcher_names_the_one_shown() {
         shown: "1",
         places: vec![(&shop, false), (&blog, true)],
     };
-    let script = script(&items, Key::Web(1), None, &projects);
+    let script = script(&items, Key(FILE + 1), None, &projects);
     let json = script
         .strip_prefix("S(")
         .and_then(|s| s.strip_suffix(')'))
@@ -177,13 +162,13 @@ fn the_history_menu_reaches_the_page_as_data() {
         key,
         kind,
         title: "\"</script><b>x</b>".into(),
-        detail: "https://a.example/".into(),
+        detail: "~/shop".into(),
         state,
         group: "proj".into(),
     };
     let rows = [
-        row(7, Some(Key::Term(2)), "term", State::Hidden),
-        row(3, None, "web", State::Closed),
+        row(7, Some(Key(2)), "term", State::Hidden),
+        row(3, None, "board", State::Closed),
     ];
     let open = menu(Some(&rows));
     let json = open
@@ -196,23 +181,26 @@ fn the_history_menu_reaches_the_page_as_data() {
     assert_eq!(data[0]["kind"], "term");
     assert_eq!(data[0]["state"], "hidden");
     assert_eq!(data[0]["title"], "\"</script><b>x</b>");
-    assert_eq!(data[1]["kind"], "web");
+    assert_eq!(data[1]["kind"], "board");
     assert_eq!(data[1]["key"], serde_json::Value::Null);
     assert_eq!(data[1]["state"], "closed");
-    assert_eq!(data[1]["detail"], "https://a.example/");
+    assert_eq!(data[1]["detail"], "~/shop");
     assert_eq!(menu(None), "M(null)");
 }
 
 #[test]
-fn the_bar_holds_the_projects_and_the_crumbs_and_the_page_its_own_toolbar() {
+fn the_bar_holds_the_projects_and_the_crumbs_and_no_browser_toolbar() {
     let at = |id: &str| PAGE.find(&format!("id=\"{id}\"")).unwrap();
     // The bar (beside the window's buttons): the crumbs, then the window's buttons; nothing
-    // else. The browser's toolbar after it: back, forward, reload, the address, the page's
-    // tools. The tabs' row under them.
-    assert!(at("bar") < at("cr") && at("cr") < at("end") && at("end") < at("browse"));
+    // else. The tabs' row under it. Pages open in Chrome: no address field, no back or forward.
+    assert!(at("bar") < at("cr") && at("cr") < at("end") && at("end") < at("tabs"));
     assert!(!PAGE.contains("id=\"logo\"") && !PAGE.contains("id=\"pt\""));
-    assert!(at("browse") < at("bk") && at("bk") < at("addr") && at("addr") < at("fs"));
-    assert!(at("fs") < at("tabs"));
+    for gone in ["browse", "addr", "url", "bk", "fw", "rl", "fs", "cm", "sug"] {
+        assert!(
+            !PAGE.contains(&format!("id=\"{gone}\"")),
+            "the strip still draws #{gone}"
+        );
+    }
     assert!(PAGE.contains("html[data-glass] #bar{padding-left:78px}"));
 }
 
@@ -250,37 +238,23 @@ fn the_rail_keeps_a_working_ring_as_small_as_the_side_does() {
 }
 
 #[test]
-fn the_strip_shows_whose_turn_it_is() {
-    use super::{Turn, turn};
-    assert_eq!(Turn::of(false, false, 0), Turn::Idle);
-    assert_eq!(Turn::of(true, false, 0), Turn::Acting);
-    // An action under way when the person turned comments on still shows until it settles.
-    assert_eq!(Turn::of(true, true, 0), Turn::Acting);
-    assert_eq!(Turn::of(false, true, 0), Turn::Paused);
-    assert_eq!(Turn::of(false, true, 2), Turn::Waiting);
-    assert_eq!(turn(Turn::Idle), r#"A("")"#);
-    assert_eq!(turn(Turn::Waiting), r#"A("waiting")"#);
-}
-
-#[test]
 fn a_board_is_a_panel_past_the_terminals_named_b() {
     let board = Key::parse("b3").unwrap();
-    assert_eq!(board, Key::Term(BOARD + 3));
+    assert_eq!(board, Key(BOARD + 3));
     assert_eq!((board.name().as_str(), board.kind()), ("b3", "board"));
-    assert_eq!(Key::Term(2).kind(), "term");
+    assert_eq!(Key(2).kind(), "term");
     assert_eq!(Key::parse("b0"), None);
     assert_eq!(Key::parse(&format!("t{}", BOARD + 1)), None);
-    let items = [item(Key::Term(BOARD + 1), "", "proj")];
+    let items = [item(Key(BOARD + 1), "", "proj")];
     assert!(
-        script(&items, Key::Term(BOARD + 1), None, &none())
-            .contains(r#""kind":"board","title":"Board""#)
+        script(&items, Key(BOARD + 1), None, &none()).contains(r#""kind":"board","title":"Board""#)
     );
 }
 
 #[test]
 fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
     let items = [Item {
-        key: Key::Term(3),
+        key: Key(3),
         title: "session 3 · claude --resume".into(),
         detail: "Fix the cart button".into(),
         group: "proj".into(),
@@ -290,7 +264,7 @@ fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
         work: None,
         named: None,
     }];
-    let script = script(&items, Key::Term(3), Some(true), &none());
+    let script = script(&items, Key(3), Some(true), &none());
     let data: serde_json::Value = serde_json::from_str(
         script
             .strip_prefix("S(")

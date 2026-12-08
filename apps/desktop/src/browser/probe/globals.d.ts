@@ -1,9 +1,9 @@
-//! What the probe's page has besides the DOM: the names Rust writes into the script before it
+//! What the probe's page has besides the DOM: the names its host writes into the script before it
 //! runs, and the members of the window that the WebView and the probe itself put there.
 
-/** Whether the window is one nobody sees: `true` or `false`, written in by tab_view.rs. */
+/** Whether the window is one nobody sees: `true` or `false`, written in by the host. */
 declare const __HEADLESS__: boolean
-/** How long a caller's script may run, in milliseconds, written in by script.rs. */
+/** How long a caller's script may run, in milliseconds, written in by the host. */
 declare const __SCRIPT_MS__: number
 
 /** A native message handler: what WebKit or the WebView hands a page to post to the app. */

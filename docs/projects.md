@@ -1,8 +1,8 @@
 # Projects: the scope of everything
 
-A project is a folder. Everything the window holds belongs to exactly one: its tabs (pages,
-terminals, the board), what an agent works in, the history, the Event Center's events, the
-address field's suggestions. The window shows one project at a time; the others go on working
+A project is a folder. Everything the window holds belongs to exactly one: its tabs (terminals,
+files, the board), what an agent works in, the history and the Event Center's events. Web pages
+open in the person's Chrome, not in the window. The window shows one project at a time; the others go on working
 out of sight. This replaces the owner string (a path or a name) and its basename "group".
 
 ## Identity
@@ -20,9 +20,9 @@ out of sight. This replaces the owner string (a path or a name) and its basename
 ## Hierarchy
 
 ```text
-project ─┬─ pane (web | terminal | board)  open, or closed (the history); shown in a tab of a
+project ─┬─ pane (terminal | board | file) open, or closed (the history); shown in a tab of a
          │    │                             window's workspace of the project (docs/windows.md)
-         │    ├─ visits (web: each page it showed)
+         │    ├─ visits (the built-in browser's pages, from before Chrome: kept, read no more)
          │    └─ screen (terminal: its last screen, restored above a new prompt)
          ├─ board                           one per project; shown as a pane of one work session
          │                                  at a time, its cards each of a session (`session`)
@@ -89,7 +89,7 @@ change_events, change_cursors                          -- the feed, as now
   projects (a dot where an agent works or something waits for the person), Open Folder… (⌘O),
   Close Project. Switch with ⌃⌘P; the row of project pills under the bar goes.
 - **Scope**: the side and the tab row list the shown project's tabs; ⌘1…⌘9, Search Sessions, the
-  history menu, the address field's suggestions and New Terminal/Agent ("+", in the project's
+  history menu and New Terminal/Agent ("+", in the project's
   folder) are the project's. The Event Center shows every project's events, each named by its
   project.
 - **An agent in another project** never moves the window: its project's dot lights in the
@@ -128,7 +128,7 @@ do not.
 ## Layers
 
 - `projects.rs` (core): `root_of`, the `Project` row, find-or-make, opened, recent, labels.
-- `ledger.rs` (core): a project's panes, visits and screens in the store; `desk/ledger.rs` keeps it
+- `ledger.rs` (core): a project's panes and screens in the store; `desk/ledger.rs` keeps it
   as panes open, change and close, and tells the window each project's past.
 - `desk/`: every call resolved to a project first; the registry keyed by project and agent; the
   feed's entities carry the project id or the owner (`Pane`, `Terminal`, `Board`, `Said`, `Ask`).

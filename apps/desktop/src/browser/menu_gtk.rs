@@ -186,7 +186,7 @@ pub(super) fn confirm(question: &super::Confirm) -> super::dialog::Answer {
 pub(super) fn quit_through(_proxy: &tao::event_loop::EventLoopProxy<super::host::Cmd>) {}
 
 /// Elsewhere there is no menu bar to grey.
-pub(super) fn showing(_page: bool, _finds: bool) {}
+pub(super) fn showing(_finds: bool) {}
 
 /// Elsewhere there is no menu bar to grey.
 pub(super) fn splitting(_right: bool, _down: bool) {}

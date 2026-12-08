@@ -77,8 +77,8 @@ Public paths stay stable through re-exports; implementation modules stay private
 | Board data and rules | `board/model.rs` is the serializable vocabulary; `board/cards.rs` allocates cards; `board.rs` owns worker transitions. Neither depends on the desk or the UI. |
 | Tool calls and events | `desk/call.rs` renders and masks answers; `tab.rs` validates tab keys and kind-specific fields; `actions.rs` dispatches (`close.rs` and `list.rs` are closing tabs and saying what is open, `snapshot.rs` the window's state a chat's agent reads first: project, work session, Git from `git/line.rs`, what waits for the person from the Event Center; `args/contract.rs` reads the `window` tool's contract every host shares, `packages/contracts/src/window-tool.json`, for its shared fields, actions and words); `steps.rs` checks a call's steps, runs them in order on the tab the step before used and stops at the first that fails or misses (`missed`); `heard.rs` adapts window events; `writes.rs` writes what they change on one writer thread, in order. |
 | Application flows | `desk/board_ops.rs` applies worker operations; `restore.rs` reopens ledger rows; `layout_moves.rs` mutates tab placement; `layout_drawn.rs` projects the kept layout into browser keys. |
-| Page reads and actions | `desk/web_read.rs` labels untrusted snapshots and slices UTF-16 text; `web_controls.rs` finds a control by its ref or its exact name and acts on it; `web_wait.rs` waits in the page for text; `web.rs` orchestrates a call. |
-| Native UI | `browser/host_commands.rs` is the event-loop protocol; `host_events.rs` handles native events; `host_dispatch.rs` carries out commands (a terminal view's, `host_dispatch_term.rs`, a link the person Command-clicked in one among them, opened where `term_links.rs` says: Settings › Terminal › Open links, or the person's answer to the window's dialog); `host_keys.rs`, `host_newtab.rs` and `host_panes.rs` (the Pane menu) adapt user actions. |
+| Pages, in Chrome | `desk/chrome.rs` makes a call of the `window` tool on a page (`open` with kind `browser`, anything on a `w…` tab, the pages in `list`) one MCP `tools/call` of Localix Code for Chrome's `window` tool, carried by localixd (`_ai.localix/browser/call`, `terminal/daemon/chrome.rs`); Chrome's answer is the tool's. Chrome not reached (`Unreached`: no extension connected, a localixd too old to carry it), the agent is told what to install and to tell the person, and the window offers the extension once a run (`browser/offer.rs`). The desk keeps no state of a page. |
+| Native UI | `browser/host_commands.rs` is the event-loop protocol; `host_events.rs` handles native events; `host_dispatch.rs` carries out commands (a terminal view's, `host_dispatch_term.rs`, a web address the person followed among them, opened in their Chrome, else their default browser); `host_keys.rs`, `host_newtab.rs` and `host_panes.rs` (the Pane menu) adapt user actions. |
 | Deck and tabs | `deck_build.rs` constructs views; `deck_layout.rs` places them; `deck_panes.rs` lays a split tab's tree out and holds its dividers' views; `deck_drop.rs` works out what a carried tab's landing beside each pane and side lays out, and drags dividers; `deck_preview.rs` lays the window out as a carried tab's landing would while the tab stands there: the tab's own view where it would land and the panes beside it making room, the views themselves, each terminal keeping its grid until the drop, and nothing told to the layout. `glide.rs` (the geometry; `glide_macos.rs` plays it, `glide_other.rs` elsewhere moves nothing) draws each view a layout moved from where it stood to where it stands, by Core Animation springs added to the view's own layer and played by the system: the view is laid out once, with no timer and no frame callback of the app's. `motion.rs` holds the timings, the token sheet's. What a carried tab's pointer means is `carry.rs` (one state for the gesture, from the side's words) and `carry_zones.rs` (where it lands, from the panes as they lay, with a margin so the target never flips), carried out by the loop in `host_carry.rs`; `deck_side.rs` brings a place of the side to the person, the side opened first (its search, its Git view); `deck_keys.rs` is the keyboard on the panes (a way to a pane, a divider's step, even, whether the pane in use is zoomed, which pane takes the keys); `deck_render.rs` sends state as data; `deck_bars.rs` tells the browser's toolbar and the status bar, whose own items (what runs for the app out of sight: localixd, and each process to come) are one list worded in `status_items.rs`. `tabs_transfer.rs` moves existing views and `tabs_layout.rs` sizes them. |
 | Terminal view | `browser/term_view.rs` draws a terminal from its `surface::Frame`; what every platform shares is beside it: `theme.rs` (a terminal's colours, light and dark: the text colour of the window's tokens in `frame.css`, and its own palette), `layout.rs` (a row as fills, runs of text pinned to columns and lines), `overlay.rs` (the cursor and its blinking, the line under a program that ended, the scrollbar), `boxes.rs` (box drawing and blocks as lines), `draw.rs` (a row, the cursor and the scrollbar as strokes of a platform's `Pen`), `painter.rs` (each row's picture kept by what it shows, `rows.rs`; a whole frame's picture, for an agent's `screenshot` and `apps/desktop/tests/view_pixels.rs`; the platform's canvas is its `Backend`), `acts.rs` (what the person's keys, pointer, wheel, menu and the settings mean, the same on every platform), `spoken.rs` (each row's text kept by its id, and what VoiceOver is told of new output). On macOS: `macos/canvas.rs`, `fonts.rs` and `text.rs` (Core Text into a transparent, premultiplied bitmap; `apps/desktop/tests/view_bench.rs` its speed), `macos/shot.rs`, and the view in the window: `macos/view.rs` (an NSView of its own, placed in its window by `place.rs` and taken out of it with all that calls it as its tab lets it go, a layer per row in view by the row's id, and the cursor's, an input method's, the ended line's and the scrollbar's over them; what it keeps, `state.rs`), `paint.rs` (sized from its pane by the window's layout alone, drawn on the session's change, nothing out of sight, and out of sight once seen its grid kept; the look from the settings, the system's accent, Increase Contrast and Reduce Transparency), `layers.rs` (the cursor's blinking a Core Animation animation, no timer of the app's), `hold.rs` (the grid kept while a divider of its split or its window's edge is held, the rows clipped to the pane and raised to keep the cursor's row in view, the grid told once as it is let go: held while the window's layout says a divider is (`Face::hold` from `deck_layout.rs`) or AppKit says the window is in a live resize, both asked anew each time, so no lost message can leave a grid held), `events.rs` (keys, focus, secure input), `pointer.rs` (selection, mouse reports, the wheel, its menu; a display link only while a selection is dragged past an edge), `links.rs` (the link under the pointer while ⌘ is held, and ⌘-click), `bar.rs` (the scrollbar's fade, pointing and drag), `ime.rs` (NSTextInputClient), `keymap.rs`, `access.rs` (NSAccessibility: a text area of the screen's lines for VoiceOver, new output read out), `ns.rs` (the AppKit messages it sends) and `probe.rs`, `probe_more.rs` (what display checks do to it, `Browser::term_probe`; a window's terminal views counted, `TermProbe::Views`). On Linux: `linux/canvas.rs`, `fonts.rs` and `text.rs` (Pango into a Cairo image surface, fonts through fontconfig), and the view: `linux/view.rs` (a GTK drawing area of its own in the window's box, shown as its tab is, destroyed with its handlers and its timeout as the tab lets it go; to AT-SPI a terminal by role and name, not yet its text; what it keeps, `state.rs`), `paint.rs` (the pictures laid over the solid ground in the draw signal), `events.rs` (keys through GTK's input method, focus), `keymap.rs` (GDK's hardware codes and modifiers), `pointer.rs` (selection, mouse reports, the wheel, its menu; a frame clock callback only while a selection is dragged past an edge), `hover.rs` (links under Super, the scrollbar), `blink.rs` (one timeout of half a period, only while the cursor blinks) and `probe.rs` (checks and the agent's picture). A panel's view is a page or this view (`browser/panel/face.rs`); on other systems `term_view/blank.rs` stands in. |
 | Platform and scripts | `browser/platform.rs` is the platform facade; `platform_views.rs` handles native view behavior; `webview_scripts.rs` waits for scripts across navigation. |
@@ -119,10 +119,9 @@ normal tests in CI.
   `desk/agent_resume.rs` keeps it as it is seen in front, in `agent_sessions`, and
   `desk/agent_relaunch.rs` types the command that resumes its session once the shell says its
   prompt is ready, and only into the shell at a prompt nothing was typed at, built again from
-  the agents' lists, `browser/agents_resume.rs`, `agents_policies.rs` and `agents_words.rs`). The pages each tab showed are `visits`, which the
-  address field suggests. The window is told each project's past as it changes
-  (`Browser::ledger`), and tells the desk what a page showed (`Heard::Went`): the window keeps none
-  of it.
+  the agents' lists, `browser/agents_resume.rs`, `agents_policies.rs` and `agents_words.rs`). A page of the built-in browser an older ledger holds is read and skipped:
+  pages open in Chrome now. The window is told each project's past as it changes
+  (`Browser::ledger`): the window keeps none of it.
 - **`layout.rs`, `desk/layout.rs`** are the layout (`docs/windows.md`): the windows, each window's
   workspace of a project, each workspace's tabs in their places and each tab's tree of panes (a
   split is one tab of several panes; `layout/geometry.rs` is where a tree's panes lie, plain
@@ -132,35 +131,33 @@ normal tests in CI.
   with its notices (`Window`, `Workspace`, `Tab`). `desk/layout_agent.rs` is the layout as the
   window tool reaches it: `open` beside a pane, and where `list` says each pane is.
   `desk/beside.rs` joins panes to a work session, and `desk/sessions.rs` finds a session when
-  no anchor was supplied. `desk/work_surface.rs` puts terminals, pages, and files in the central
+  no anchor was supplied. `desk/work_surface.rs` puts terminals and files in the central
   stack and the agent in the right-hand pane. The layout keeps the session identity apart from
   the panes. A call from a terminal is known by the terminal its program descends
   from (`terminal/lineage.rs`, the connection's process from `wire/peer.rs`), and the links
   between a pane and its terminal kept while both are open (`docs/windows.md`, Agents).
   It outlives the app, so a project opens again with the same tabs, places and splits.
-- **`browser/`** is the window: a `tao` event loop on the main thread, a `wry` WebView per page, a
-  probe script injected in each page for observing and acting (`probe/`: its start, which keeps the
-  builtins it uses as they were at install and answers only the app's calls, the snapshot, the page's own
-  requests, what the page tells, frames, the outline, refs found again, actions, typing, keys, comments,
-  find, evaluate), the strip, comments, screenshots. Find in a page (`probe/find.ts`, `deck_find.rs`)
-  is the browser toolbar's row: the toolbar says each step (`Seek`), the probe lights the matches as
-  highlights over ranges, never changing the page's DOM, and says back, sealed, what it found for the
-  tab the window named (`Found`); the window keeps each page tab's query and count while its row is
-  open. What a page tells besides its content
-  (its dialogs, answered Cancel unless a call armed OK, live-region announcements, a field that refused
-  a value) comes with the probe's replies and is kept per tab across its documents (`notices.rs`).
-  A call names a random id and word (`secret.rs`), and its reply counts only with both and only
-  from the tab it went to (`calls.rs`).
+- **`browser/`** is the window: a `tao` event loop on the main thread, a `wry` WebView for each
+  of the app's own pages (the strip, the side, a panel's page: the board, Settings, a chat), the
+  terminals' views, screenshots. It has no browser of its own: web pages open in the person's
+  Chrome (`desk/chrome.rs`, below). The page probe (`probe/`: its start, which keeps the builtins
+  it uses as they were at install and answers only its host's calls, the snapshot, the page's own
+  requests, what the page tells, frames, the outline, refs found again, actions, typing, keys,
+  find, evaluate) is kept and checked here (`ui/tsconfig.probe.json`, its tests) and built by
+  Localix Code for Chrome (`apps/chrome`), which runs it in Chrome's tabs; the app embeds it no
+  more.
   The window is an ordinary one, put away only when the person asks (`presence.rs`). `host` takes the main thread and runs the server on another; a `Browser` handle sends it
-  commands. Panels are tabs whose page the caller paints (terminals, the board, Settings).
+  commands. Panels are tabs whose page the caller paints (terminals, the board, Settings). A
+  web address the person follows (Command-clicked in a terminal, a link in a chat's answer, the
+  app's own links) opens in their Chrome, else their default browser (`platform::open_web`); a
+  file no tab takes opens in the app the system opens it with (`Cmd::Outside`).
   The window shows one project at a time (`scope.rs`): its tabs are the ones listed, what the person
   opens is of it, its history is the one the menu lists, ⌘1…9 are its tabs. The strip's page is
   drawn in three views of its own (`deck.rs` `Part`): the bar (crumbs of where the shown tab is: its
-  project, its menu every project and Open Folder; the tab, its menu the project's tabs), the side, and the browser's toolbar over a page only (back,
-  forward, reload, the address, the page's size and comments). The switcher's menu
-  (`host_project.rs`) lists the projects the app knows, Open Folder… and Close Project. A tab an agent opens or shows in another project opens out of sight there (the app
-  says which project a page it opens is of, `Browser::opening`), and that project is marked in the
-  switcher until the person goes to it: the window never jumps from what the person looks at.
+  project, its menu every project and Open Folder; the tab, its menu the project's tabs), the side, and the view under the strip (a terminal's find row, the start of a new tab). The
+  switcher's menu
+  (`host_project.rs`) lists the projects the app knows, Open Folder… and Close Project. A tab an agent opens or shows in another project opens out of sight there, and that
+  project is marked in the switcher until the person goes to it: the window never jumps from what the person looks at.
   The side lists the project's tabs; a terminal that runs a coding agent (`agents.rs`, by its
   command) shows the agent's mark. `agents.rs` is the terminal's list of agent programs (a
   command, how it takes a first prompt and goes on with the last session, its mark), which is
@@ -333,13 +330,14 @@ normal tests in CI.
   (`args/guide.rs`, a topic a file in `args/guide/`, and each kind's `About::guide`) is the one
   text of how an agent uses it, a topic at a time (the tool's `guide` action; the `commands`
   topic is the short commands' table); the tool's description is built from it (the overview's
-  lead and a line a topic). A page is acted on by
-  the refs of its outline (`[e12]`: `click`, `fill`, `select`, in `web.rs`), never by coordinates. The registry says who owns which tab (`w1`, `t2`) and holds what the person said about it;
-  nothing acts on a tab its caller does not own. A board and a file are kinds of tab like a page or a terminal (the board a document of a work session, `desk/board_session.rs`):
+  lead and a line a topic). A page lives in
+  the person's Chrome and is acted on there, by the refs of its outline (`[e12]`), never by
+  coordinates (`desk/chrome.rs`). The registry says who owns which tab (`t2`, `f1`) and holds what the person said about it;
+  nothing acts on a tab its caller does not own. A board and a file are kinds of tab like a terminal (the board a document of a work session, `desk/board_session.rs`):
   `open` gives it, `interact` acts on it with an `op`, so the tools stay one surface.
 - **`store.rs`, `store/schema.rs`** are what outlives the app: one SQLite database (`paths::database`), one writer,
   its schema the list of steps it applies in order: `projects`, and under each its `panes` (with
-  their `visits`, terminals' `screens` and the coding agent each ran, `agent_sessions`), its board (`boards`) and its Event Center events
+  their `visits`, the built-in browser's, kept and read no more, terminals' `screens` and the coding agent each ran, `agent_sessions`), its board (`boards`) and its Event Center events
   (`center_events`); the layout (`windows`, `workspaces`, `tabs`, `pane_nodes`); the person's
   `answers` to offers; the change feed. Everything of a project
   goes with it (`ON DELETE CASCADE`).
@@ -369,9 +367,7 @@ normal tests in CI.
   `terminal/lineage.rs`; the words that continue it are a column of the agents' table,
   `browser/agents.rs`) in a terminal of its project, in its own folder.
 - **`surface.rs`, `surface/input.rs`** are what a native terminal view and a terminal say to each other, as plain data: the frame it draws (rows by a stable id, cells, styles, colours, the cursor, the selection, a find's matches, which rows changed), the grid it fits with its cell in pixels, and what the person does in it (keys, text, the pointer, the wheel, focus, a paste, a find step), the link at a cell, and what the program asked of the window (its copy, its bell), which the window takes on each paint and decides on (`panel::copy_where`, the bell by the rule a finished command's notice keeps). The terminal implements `Surface`; the window draws and acts through it, so neither names the other.
-- **`view.rs`** is what a page shows and how it is acted on: an observation with each control's ref,
-  and an action on a ref against the observation's epoch, so it never lands on a newer document.
-- **`served.rs`** serves a project's files on the loopback so a path opens as a site.
+- **`served.rs`** serves a project's files on the loopback so a path opens as a site, in Chrome.
 - **`wire.rs`** is the protocol: JSON-RPC 2.0, one message per line, `initialize` first. A response may
   announce bytes (`binary: {length, mime}`) that follow its line, written with it as one unit
   (`wire/pipe.rs`: a connection's one writer thread and its bounded queue). The methods

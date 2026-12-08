@@ -82,11 +82,12 @@ impl Desk {
         };
         let own_tab = match kind {
             Kind::Made(about) => !about.document,
-            Kind::Web | Kind::Term | Kind::File | Kind::Board => false,
+            Kind::Term | Kind::File | Kind::Board => false,
+            Kind::Web => true,
         };
         if own_tab {
             return Err(format!(
-                "`beside` is for a terminal, a page, a file or a chat: a {} has a tab of its own",
+                "`beside` is for a terminal, a file or a chat: a {} has a place of its own",
                 kind.name()
             ));
         }
@@ -109,7 +110,7 @@ impl Desk {
         let Some((tree, takes)) = read else {
             return Err(format!("{key} is in no tab of the window"));
         };
-        if matches!(kind, Kind::Web | Kind::File | Kind::Board) {
+        if matches!(kind, Kind::File | Kind::Board) {
             if side == Side::Down {
                 return Err(
                     "a document joins the documents of the tab beside, on the right of \
@@ -119,7 +120,7 @@ impl Desk {
             }
             if !takes {
                 return Err(format!(
-                    "{key}'s tab holds no documents: open a page, a file or the board beside a terminal"
+                    "{key}'s tab holds no documents: open a file or the board beside a terminal"
                 ));
             }
         } else {

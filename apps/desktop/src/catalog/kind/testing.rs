@@ -100,7 +100,7 @@ impl Tab for Seen {
         crate::lock(&self.painted).push(frame.to_string());
     }
 
-    fn browse(&self, url: &str) {
+    fn follow(&self, url: &str) {
         crate::lock(&self.browsed).push(url.to_string());
     }
 

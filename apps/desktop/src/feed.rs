@@ -55,8 +55,7 @@ pub enum Entity {
     Ask { owner: String },
     /// The room for terminals: one could not open for want of it, or one opened after that.
     Room,
-    /// A project's ledger: its panes' history and the pages they showed (the history menu, the
-    /// address field's suggestions).
+    /// A project's ledger: its panes' history (the history menu).
     Ledger { project: crate::projects::ProjectId },
     /// The projects the desk knows: which, and which was used last (the project switcher).
     Projects,

@@ -20,6 +20,7 @@ import { chromeInjector, ProbeLink } from './probe-link.ts'
 import { shoot } from './shot.ts'
 import { followed, START_MS } from './tab-load.ts'
 import { HandTabs } from './tabs.ts'
+import { chromeTabs } from './tabs-chrome.ts'
 
 /** A call's report and page, as one text. */
 const textOf = (done: Done): string =>
@@ -35,7 +36,7 @@ async function tabOf(id: number): Promise<chrome.tabs.Tab & { readonly id: numbe
 }
 
 /** The actions a call may be, as the tool lists them: the page's, then the window's tabs'. */
-const ACTIONS: readonly HandAction[] = ['open', 'interact', 'steps', 'screenshot', 'guide']
+const ACTIONS: readonly HandAction[] = ['open', 'interact', 'steps', 'screenshot', 'close', 'guide']
 const TAB_ACTIONS = ['tabs', 'group', 'ungroup'] as const
 type Action = HandAction | (typeof TAB_ACTIONS)[number]
 
@@ -53,8 +54,9 @@ export function browserHands(deps: {
   readonly log: (text: string) => void
 }): WindowHost & { readonly fields: Readonly<Record<string, object>> } {
   const link = new ProbeLink(chromeInjector)
-  const tabs = new HandTabs(deps.panelTab)
+  const tabs = new HandTabs(deps.panelTab, chromeTabs)
   const acts = new HandActs({
+    beside: deps.panelTab !== null,
     tabs,
     page: (tab) => chromePage(tab.id, link, chromeInjector),
     go: (tab, url) => followed(tab.id, () => chrome.tabs.update(tab.id, { url }), START_MS),
@@ -64,6 +66,9 @@ export function browserHands(deps: {
   const groups = new WindowGroups(chromeWindowTabs(deps.panelTab), deps.panelTab)
   const doers: Readonly<Record<Action, (input: Input) => Promise<Done>>> = {
     ...acts.doers,
+    // `ids` are the person's tabs, as `tabs` lists them; without, the agent's own by key.
+    close: (input) =>
+      input['ids'] === undefined ? acts.doers.close(input) : told((i) => groups.close(i))(input),
     tabs: told(() => groups.list()),
     group: told((input) => groups.group(input)),
     ungroup: told((input) => groups.ungroup(input)),

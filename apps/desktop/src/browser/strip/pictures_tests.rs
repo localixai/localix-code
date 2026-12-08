@@ -23,7 +23,7 @@ fn a_tab_that_shows_a_file_is_given_that_files_picture() {
 fn a_shell_running_an_agent_in_front_carries_its_mark() {
     // The person typed `codex` in the shell: the program in front says so, not the title.
     let items = [Item {
-        key: Key::Term(4),
+        key: Key(4),
         title: "session 4 · shell".into(),
         detail: "okak@Mac:~".into(),
         group: "proj".into(),
@@ -33,7 +33,7 @@ fn a_shell_running_an_agent_in_front_carries_its_mark() {
         work: None,
         named: None,
     }];
-    let drawn = script(&items, Key::Term(4), Some(true), &none());
+    let drawn = script(&items, Key(4), Some(true), &none());
     assert!(drawn.contains(r#""agent":"codex""#), "{drawn}");
     assert!(drawn.contains(r#""name":"Codex""#), "{drawn}");
 }

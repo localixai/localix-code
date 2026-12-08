@@ -5,7 +5,7 @@ use crate::browser::strip::Key;
 
 fn over() -> Said<'static> {
     Said::Over {
-        key: Key::Term(2),
+        key: Key(2),
         at: (400.0, 120.0),
         screen: Some((900.0, 300.0)),
     }
@@ -13,7 +13,7 @@ fn over() -> Said<'static> {
 
 fn drop() -> Said<'static> {
     Said::Drop {
-        key: Key::Term(2),
+        key: Key(2),
         at: (400.0, 120.0),
         screen: None,
     }
@@ -39,9 +39,9 @@ fn lift() -> Said<'static> {
 #[test]
 fn the_side_s_words_are_read_with_the_screen_s_point_and_a_tree_entry_s_lift_names_no_pane() {
     assert_eq!(
-        said("drop-over w1 -30 12 400 220"),
+        said("drop-over f1 -30 12 400 220"),
         Some(Said::Over {
-            key: Key::Web(1),
+            key: Key(crate::browser::FILE + 1),
             at: (-30.0, 12.0),
             screen: Some((400.0, 220.0))
         })
@@ -49,18 +49,18 @@ fn the_side_s_words_are_read_with_the_screen_s_point_and_a_tree_entry_s_lift_nam
     assert_eq!(
         said("drop t2 5 6"),
         Some(Said::Drop {
-            key: Key::Term(2),
+            key: Key(2),
             at: (5.0, 6.0),
             screen: None
         })
     );
-    assert_eq!(said("drop-over w1 x 1"), None);
+    assert_eq!(said("drop-over f1 x 1"), None);
     // A file dropped from the tree is the tree's word, not a carried tab's.
     assert_eq!(said("drop 12 34 /work/a.txt"), None);
     assert_eq!(
         lift(),
         Said::Lift {
-            key: Some(Key::Term(2)),
+            key: Some(Key(2)),
             grab: (10.0, 12.0),
             rect: (0.0, 80.0, 240.0, 44.0),
             inner: Some(600.0)

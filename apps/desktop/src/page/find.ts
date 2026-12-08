@@ -1,5 +1,5 @@
 //! The find row (page/find.html), one for every page that has one: the terminal's, under its
-//! screen, the browser toolbar's, over a web page, and the chat's, above it. Its words and its keys
+//! screen, and the chat's, above it. Its words and its keys
 //! are here, so they cannot drift; each page says what showing the row, a step and closing it do
 //! there (`findRow`). The window's Find (⌘F), Find Next (⌘G) and Find Previous (⇧⌘G) call
 //! `findText` with the step. In the field Return and Shift+Return walk the matches and Esc closes

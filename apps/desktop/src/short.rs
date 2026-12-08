@@ -27,25 +27,20 @@ pub struct Verb {
     build: fn(&mut Given) -> Result<Value, String>,
 }
 
-/// The flags of a step on a page: how its dialogs are answered.
-const PAGE: [&str; 2] = ["dialog=", "answer="];
-
 /// Every verb, each one `window` action.
 #[rustfmt::skip]
-pub const VERBS: [Verb; 18] = [
-    verb("open", "open URL|FILE", "a page: an address (localhost:3000) or an HTML file", Tab::No, 1, &PAGE, build::open),
+pub const VERBS: [Verb; 16] = [
+    verb("open", "open URL|FILE", "a page in Chrome: an address (localhost:3000) or an HTML file", Tab::No, 1, &[], build::open),
     verb("term", "term [CMD] [--in DIR] [--wait TEXT] [--ms N] [--beside TAB] [--down]", "a terminal running CMD (your shell with none), returned once TEXT shows", Tab::No, 0, &["in=", "wait=", "ms=", "beside=", "down"], build::term),
     verb("edit", "edit PATH [--line N]", "a text file of the project in the editor", Tab::No, 1, &["line="], build::edit),
-    verb("goto", "goto [TAB] URL", "another address in a page", Tab::Maybe, 1, &PAGE, build::goto),
-    verb("click", "click [TAB] REF…", "click controls in order", Tab::Maybe, 1, &PAGE, build::click),
-    verb("fill", "fill [TAB] REF TEXT [REF TEXT]…", "type TEXT into fields", Tab::Maybe, 1, &PAGE, build::fill),
-    verb("select", "select [TAB] REF OPTION", "pick an option", Tab::Maybe, 2, &PAGE, build::select),
-    verb("press", "press [TAB] KEY… [--delay MS]", "press keys: Enter, Tab, Ctrl+A, Ctrl-C", Tab::Maybe, 1, &["delay=", "dialog=", "answer="], build::press),
+    verb("goto", "goto [TAB] URL", "another address in a page", Tab::Maybe, 1, &[], build::goto),
+    verb("click", "click [TAB] REF…", "click controls in order", Tab::Maybe, 1, &[], build::click),
+    verb("fill", "fill [TAB] REF TEXT [REF TEXT]…", "type TEXT into fields", Tab::Maybe, 1, &[], build::fill),
+    verb("select", "select [TAB] REF OPTION", "pick an option", Tab::Maybe, 2, &[], build::select),
+    verb("press", "press [TAB] KEY… [--delay MS]", "press keys: Enter, Tab, Ctrl+A, Ctrl-C", Tab::Maybe, 1, &["delay="], build::press),
     verb("type", "type [TAB] TEXT [--enter]", "type into a terminal; --enter submits it", Tab::Maybe, 1, &["enter"], build::type_in),
-    verb("wait", "wait [TAB] TEXT [--ms N]", "until TEXT shows, at most N ms", Tab::Maybe, 1, &["ms=", "dialog=", "answer="], build::wait),
-    verb("read", "read [TAB] [--text [--from N]]", "the tab as it is; --text adds a page's whole text", Tab::Maybe, 0, &["text", "from=", "dialog=", "answer="], build::read),
-    verb("eval", "eval [TAB] JS|-", "run JavaScript in a page and get its value", Tab::Maybe, 1, &PAGE, build::eval),
-    verb("size", "size [TAB] SIZE", "a page's size: iPhone SE, mobile, tablet, 393x852, window", Tab::Maybe, 1, &PAGE, build::size),
+    verb("wait", "wait [TAB] TEXT [--ms N]", "until TEXT shows, at most N ms", Tab::Maybe, 1, &["ms="], build::wait),
+    verb("read", "read [TAB] [--text [--from N]]", "the tab as it is; --text adds a page's whole text", Tab::Maybe, 0, &["text", "from="], build::read),
     verb("ask", "ask [TAB] TEXT", "ask the person for what only they can do", Tab::Maybe, 1, &[], build::ask),
     verb("shot", "shot [TAB] [--of CSS]", "a picture of a page, or of what CSS matches", Tab::Maybe, 0, &["of="], build::shot),
     verb("show", "show TAB [--zoom|--unzoom]", "a tab in front of the person; --zoom fills its tab", Tab::Must, 0, &["zoom", "unzoom"], build::show),

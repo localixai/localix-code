@@ -1,0 +1,5 @@
+# Cloudflare Pages: short, stable addresses the app and the Chrome Web Store link to.
+/chrome /docs/chrome 302
+/chrome/ /docs/chrome 302
+/chrome/privacy /chrome-privacy 301
+/chrome/privacy/ /chrome-privacy 301

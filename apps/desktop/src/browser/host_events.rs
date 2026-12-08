@@ -1,16 +1,13 @@
 //! The event loop: it takes the main thread, opens the window when asked, and carries out each
-//! [`Cmd`]: the window's own, a panel's, and the browser's on its tabs.
+//! [`Cmd`]: the window's own and a panel's.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Mutex};
 
 use tao::event::Event;
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 
-use super::super::comments::Comments;
 use super::super::deck::Deck;
-use super::super::guard::token;
 use super::super::windows::{Route, Windows};
 use super::super::{Side, platform};
 use super::presence::{Presenter, Stage};
@@ -128,13 +125,11 @@ impl Looping {
         }
         let mut stage = Stage {
             deck: self.windows.main(),
-            shared: &self.shared,
         };
         self.presenter.sync(&mut stage);
-        // The app menu's page-only and Find items follow the window in use, whichever was drawn
-        // last.
+        // The app menu's Find items follow the window in use, whichever was drawn last.
         if let Some(deck) = self.windows.current().as_ref() {
-            platform::showing(deck.page_shown(), deck.finds());
+            platform::showing(deck.finds());
             platform::splitting(deck.fits(Side::Right), deck.fits(Side::Down));
             platform::zooming(deck.zoomed().is_some());
         }
@@ -276,31 +271,16 @@ impl Looping {
 /// What the loop and the worker share, as it starts.
 pub(super) fn fresh() -> Arc<Shared> {
     Arc::new(Shared {
-        token: token(),
-        key: token(),
-        open: AtomicBool::new(false),
-        calls: Default::default(),
-        loads: Mutex::new(HashMap::new()),
-        loaded: Condvar::new(),
-        active: AtomicU32::new(1),
-        seq: AtomicU64::new(0),
-        tabs: Mutex::new(vec![]),
-        pages: Mutex::default(),
         listener: Mutex::new(None),
         groups: Mutex::new(HashMap::new()),
         places: Mutex::default(),
         scope: Mutex::default(),
         details: Mutex::new(HashMap::new()),
         settings: Mutex::new(None),
-        undrawn: Mutex::default(),
         center: Mutex::default(),
         ledgers: Mutex::default(),
         arranged: Mutex::default(),
         in_use: std::sync::atomic::AtomicI64::new(0),
-        comments: Comments::default(),
-        turn: Default::default(),
-        notices: Default::default(),
-        unloaded: Default::default(),
         kept: Mutex::new(crate::browser::placement::recalled()),
         offers: crate::browser::offer::Offers::default(),
         folders: Mutex::default(),

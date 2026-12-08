@@ -1,25 +1,5 @@
 //! Native WebView rendering, parenting and layout; the platform facade exposes the common surface.
 
-/// WebKit stops animation frames and timers in a window it considers hidden, and a driven window
-/// usually sits behind the terminal that started it. So occlusion detection, a WKWebView switch,
-/// is off ([`keep_tab_rendering`]). A headless window is fully transparent, passes clicks through,
-/// and goes behind every window, as Bun's and WebKit's own test windows do: on screen, so WebKit
-/// sees it shown and the display it is on stays awake, under whatever the person watches. Only
-/// where the switch is missing does it float, so that nothing covers it. (A shown window is
-/// concealed the same way while the person has it put away: nspanel.rs.)
-#[cfg(target_os = "macos")]
-pub(in super::super) fn keep_rendering(webview: &wry::WebView) {
-    use wry::WebViewExtMacOS;
-    let switched = keep_tab_rendering(webview);
-    let window = webview.ns_window();
-    let rendering = if switched {
-        super::super::nspanel::Rendering::Switched
-    } else {
-        super::super::nspanel::Rendering::Floating
-    };
-    super::super::nspanel::conceal_object(window.as_ref(), rendering);
-}
-
 /// A page keeps drawing while covered: WebKit's occlusion detection is off for its WebView.
 /// Whether it is: the switch is private, and a later WebKit may not have it.
 #[cfg(target_os = "macos")]
@@ -49,44 +29,6 @@ pub(in super::super) fn keep_tab_rendering(webview: &wry::WebView) -> bool {
 #[cfg(not(target_os = "macos"))]
 pub(in super::super) fn keep_tab_rendering(_webview: &wry::WebView) -> bool {
     false
-}
-
-/// Whether `webview` lets its window show through where its page draws nothing: a new tab's
-/// view does until its page drew (tabs::see_through_until_drawn). WebKit's switch for it is
-/// private, as wry's own transparency uses it; a WebKit without it draws white as before.
-#[cfg(target_os = "macos")]
-pub(in super::super) fn see_through(webview: &wry::WebView, through: bool) {
-    use objc2::msg_send;
-    use objc2::runtime::{AnyObject, Bool};
-    use wry::WebViewExtMacOS;
-    let view = webview.webview();
-    let key = super::super::appkit::text("drawsBackground");
-    // SAFETY: NSNumber's class method takes a BOOL and returns an autoreleased NSNumber.
-    let draws: *mut AnyObject =
-        unsafe { msg_send![objc2::class!(NSNumber), numberWithBool: Bool::new(!through)] };
-    // SAFETY: the WKWebView is a live NSObject; key-value coding takes an object and an NSString
-    // key, and WKWebView answers `drawsBackground` (wry sets it the same way).
-    let _: () = unsafe { msg_send![&*view, setValue: draws, forKey: &*key] };
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(in super::super) fn see_through(_webview: &wry::WebView, _through: bool) {}
-
-/// Whether `webview` loads a document now. Asked of a tab that waits for a page: nothing
-/// tells the app of a load WebKit gave up, and a view that loads nothing has given up.
-#[cfg(target_os = "macos")]
-pub(in super::super) fn loading(webview: &wry::WebView) -> bool {
-    use objc2::msg_send;
-    use wry::WebViewExtMacOS;
-    let view = webview.webview();
-    // SAFETY: the WKWebView is a live NSObject; `isLoading` takes nothing and answers a BOOL.
-    unsafe { msg_send![&*view, isLoading] }
-}
-
-/// Elsewhere the view shows its own page for a load it gave up: the app has nothing to say.
-#[cfg(not(target_os = "macos"))]
-pub(in super::super) fn loading(_webview: &wry::WebView) -> bool {
-    true
 }
 
 /// Whether `webview` holds its window's keys: the view, or one inside it, is that window's
@@ -150,14 +92,11 @@ pub(in super::super) fn system_appearance(_webview: &wry::WebView) {}
 /// views out itself.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in super::super) enum Follow {
-    /// A page or a terminal: as wide and as tall as the window, under the strip.
+    /// A tab's view: as wide and as tall as the window, under the strip.
     #[cfg(not(target_os = "linux"))]
     Fill,
     /// The strip: as wide as the window, its height kept, held to the window's top.
     Top,
-    /// A page of a size of its own: that size kept, in the middle of the window.
-    #[cfg(not(target_os = "linux"))]
-    Centre,
     /// The side: its width kept, as tall as the window under the strip, held to its left.
     Side,
     /// The status bar: as wide as the window, its height kept, held to the window's bottom.
@@ -226,7 +165,7 @@ pub(in super::super) fn reparent(_webview: &wry::WebView, _native: &tao::window:
 #[cfg(target_os = "macos")]
 pub(in super::super) fn follow(webview: &wry::WebView, follow: Follow) {
     use crate::browser::appkit::masks::{
-        HEIGHT_SIZABLE, MAX_X_MARGIN, MAX_Y_MARGIN, MIN_X_MARGIN, MIN_Y_MARGIN, WIDTH_SIZABLE,
+        HEIGHT_SIZABLE, MAX_Y_MARGIN, MIN_Y_MARGIN, WIDTH_SIZABLE,
     };
     use objc2::msg_send;
     use wry::WebViewExtMacOS;
@@ -234,7 +173,6 @@ pub(in super::super) fn follow(webview: &wry::WebView, follow: Follow) {
     let mask = match follow {
         Follow::Fill => filling(&view),
         Follow::Top => WIDTH_SIZABLE | MIN_Y_MARGIN,
-        Follow::Centre => MIN_X_MARGIN | MAX_X_MARGIN | MIN_Y_MARGIN | MAX_Y_MARGIN,
         Follow::Side => HEIGHT_SIZABLE,
         Follow::Bottom => WIDTH_SIZABLE | MAX_Y_MARGIN,
         Follow::Still => 0,
@@ -325,6 +263,3 @@ impl Pane {
     ) {
     }
 }
-
-#[cfg(not(target_os = "macos"))]
-pub(in super::super) fn keep_rendering(_webview: &wry::WebView) {}

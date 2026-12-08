@@ -45,17 +45,10 @@ impl crate::kind::Tab for Held {
         }
     }
 
-    fn browse(&self, url: &str) {
-        if let Some(desk) = self.desk.upgrade() {
-            desk.person_asked(&self.group, Asked::Page(Some(url.to_string())));
-        }
-    }
-
     fn follow(&self, url: &str) {
         let desk = self.desk.upgrade();
-        match desk.as_ref().and_then(|desk| desk.browser.as_ref()) {
-            Some(browser) => browser.link(&self.group, url),
-            None => self.browse(url),
+        if let Some(browser) = desk.as_ref().and_then(|desk| desk.browser.as_ref()) {
+            browser.link(url);
         }
     }
 

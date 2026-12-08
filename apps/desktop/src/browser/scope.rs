@@ -13,9 +13,6 @@ pub(super) struct Scope {
     last: HashMap<String, String>,
     /// The projects where something happened out of sight.
     marked: HashSet<String>,
-    /// The project of the next tab the app opens (`Browser::opening`), and whether that tab
-    /// opens beside one in sight and so does not take the window.
-    opening: Option<(String, bool)>,
     /// The terminals and boards that open beside a tab in sight, by their keys.
     aside: HashSet<String>,
 }
@@ -71,22 +68,6 @@ impl Scope {
         last.or(kept).or_else(|| open.first()).cloned()
     }
 
-    /// The next tab the app opens is of `project`; `aside`, it opens beside one in sight and
-    /// does not take the window.
-    pub(super) fn opening(&mut self, project: &str, aside: bool) {
-        self.opening = Some((project.to_string(), aside));
-    }
-
-    /// The project of the tab opening now and whether it opens aside, once.
-    pub(super) fn take_opening(&mut self) -> Option<(String, bool)> {
-        self.opening.take()
-    }
-
-    /// Whether the tab opening next opens aside: asked before it is taken.
-    pub(super) fn opens_aside(&self) -> bool {
-        self.opening.as_ref().is_some_and(|(_, aside)| *aside)
-    }
-
     /// Tab `key`, about to open, opens beside one in sight.
     pub(super) fn aside(&mut self, key: &str) {
         self.aside.insert(key.to_string());
@@ -98,8 +79,8 @@ impl Scope {
     }
 
     /// What of this scope is its window's (the project it shows, each project's last tab in
-    /// it) traded with `other`'s: the window in use is another. The marks and
-    /// the project of the tab opening next are the app's, and stay.
+    /// it) traded with `other`'s: the window in use is another. The marks are the app's, and
+    /// stay.
     pub(super) fn trade_window(&mut self, other: &mut Self) {
         std::mem::swap(&mut self.shown, &mut other.shown);
         std::mem::swap(&mut self.last, &mut other.last);

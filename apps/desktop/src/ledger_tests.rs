@@ -1,4 +1,4 @@
-//! Tests of `ledger`: a project's tabs and the pages they showed, in the store.
+//! Tests of `ledger`: a project's tabs, in the store.
 
 use std::path::Path;
 
@@ -69,41 +69,6 @@ fn a_tab_is_kept_open_then_closed_and_its_project_lists_it_latest_first() {
 }
 
 #[test]
-fn the_pages_a_tab_showed_are_suggested_latest_first_each_once() {
-    let store = Store::memory().unwrap();
-    let shop = project(&store, "/work/shop");
-    let row = store
-        .write(|tx| open(tx, &page(shop.id, "about:blank"), 1))
-        .unwrap();
-    let went_to =
-        |url: &str, title: &str, at: u64| store.write(|tx| went(tx, row, url, title, at)).unwrap();
-    assert!(went_to("https://a.example/", "", 2));
-    assert!(went_to("https://a.example/", "A", 3), "titled: news");
-    assert!(!went_to("https://a.example/", "A", 4), "the same: no news");
-    assert!(went_to("https://b.example/", "B", 5));
-    assert!(went_to("https://a.example/", "A again", 6));
-    assert!(went_to("about:blank", "", 7));
-    let visits = store.read(|db| visits(db, shop.id, 10)).unwrap();
-    assert_eq!(
-        visits,
-        [
-            Visit {
-                url: "https://a.example/".into(),
-                title: "A again".into()
-            },
-            Visit {
-                url: "https://b.example/".into(),
-                title: "B".into()
-            },
-        ]
-    );
-    let tab = store.read(|db| get(db, row)).unwrap().unwrap();
-    assert_eq!(tab.url.as_deref(), Some("about:blank"));
-    assert!(store.write(|tx| titled(tx, row, "Blank")).unwrap());
-    assert!(!store.write(|tx| titled(tx, row, "Blank")).unwrap());
-}
-
-#[test]
 fn a_project_keeps_its_newest_closed_tabs_and_forgetting_it_takes_them() {
     let store = Store::memory().unwrap();
     let shop = project(&store, "/work/shop");
@@ -118,37 +83,6 @@ fn a_project_keeps_its_newest_closed_tabs_and_forgetting_it_takes_them() {
     assert_eq!(listed[0].closed, Some(CLOSED_KEPT as u64 + 4));
     store.write(|tx| projects::forget(tx, shop.id)).unwrap();
     assert!(store.read(|db| past(db, shop.id, 10)).unwrap().is_empty());
-}
-
-#[test]
-fn a_page_shown_before_the_newest_kept_visits_is_suggested_no_more() {
-    let store = Store::memory().unwrap();
-    let shop = project(&store, "/work/shop");
-    let row = store
-        .write(|tx| open(tx, &page(shop.id, "about:blank"), 1))
-        .unwrap();
-    let went_to = |url: &str| store.write(|tx| went(tx, row, url, "", 2)).unwrap();
-    went_to("https://old.example/");
-    for at in 0..VISITS_KEPT {
-        went_to(["https://a.example/", "https://b.example/"][at % 2]);
-    }
-    let urls: Vec<String> = (store
-        .read(|db| visits(db, shop.id, 10))
-        .unwrap()
-        .into_iter())
-    .map(|visit| visit.url)
-    .collect();
-    assert_eq!(urls, ["https://b.example/", "https://a.example/"]);
-    let kept: usize = store
-        .read(|db| {
-            db.query_row("SELECT COUNT(*) FROM visits", [], |found| found.get(0))
-                .map_err(|why| why.to_string())
-        })
-        .unwrap();
-    assert!(
-        kept <= VISITS_KEPT + usize::try_from(TRIM_EVERY).unwrap(),
-        "{kept} kept"
-    );
 }
 
 #[test]
@@ -171,6 +105,4 @@ fn a_tab_of_a_kind_keeps_what_it_shows_and_opens_again_on_it() {
     // A chat begun anew and not sent yet shows nothing to open again on.
     store.write(|tx| shows(tx, row, None)).unwrap();
     assert_eq!(store.read(|db| get(db, row)).unwrap().unwrap().url, None);
-    // Nothing a tab shows is a page the project visited.
-    assert!(store.read(|db| visits(db, shop.id, 10)).unwrap().is_empty());
 }

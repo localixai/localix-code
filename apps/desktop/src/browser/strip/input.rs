@@ -89,8 +89,6 @@ fn under(said: &str) -> Option<Under> {
 pub(in super::super) enum Click {
     Show(Key),
     Close(Key),
-    Back,
-    Forward,
     /// The history menu opens or closes.
     History,
     /// The history menu's entry of this number.
@@ -107,10 +105,6 @@ pub(in super::super) enum Click {
     Event(u64, u8),
     /// The Event Center cleared: all it shows dismissed.
     Clear,
-    /// Commenting on the pages turns on or off.
-    Comment,
-    /// The comments held go to whoever listens, and their marks leave the pages.
-    Send,
     /// The strip's empty part is the titlebar: a press moves the window, a double click zooms it.
     Drag,
     Zoom,
@@ -118,10 +112,6 @@ pub(in super::super) enum Click {
     Collapse,
     /// The app quits (asked first while programs run).
     Quit,
-    /// The page shown loads again.
-    Reload,
-    /// The page shown opens in the person's default browser.
-    Outside,
     /// The side, the tabs' column, slides shut or open.
     Side,
     /// The side's Git view brought in front, the side opened first when it is shut (a chat's
@@ -138,10 +128,8 @@ pub(in super::super) enum Click {
     Move(Key, Option<Key>),
     /// The person carried a document along its row: it goes before the other (none: last).
     Place(Key, Option<Key>),
-    /// The centre row's "+": add a page or terminal to the current work session.
+    /// The centre row's "+": add a terminal or a document to the current work session.
     NewTab(u32, u32),
-    /// The size button at these points of the strip: the page's size, as the person picks.
-    Frame(u32, u32),
     /// The project switcher at these points of the strip: a project, as the person picks.
     Projects(u32, u32),
     /// The shown tab's crumb at these points of the strip: the project's tabs, to show another.
@@ -149,13 +137,11 @@ pub(in super::super) enum Click {
     /// "»" at these points of the strip, with the buttons it holds (`Tool::bit`s): one of them,
     /// as the person picks.
     More(u32, u32, u8),
-    /// What the strip lifts over the pages (a dialog's card, the search's list, a menu, the
-    /// address field's suggestions) is here, or nothing is: the window's glass goes under it.
+    /// What the strip lifts over the tabs (a dialog's card, the search's list, a menu) is here,
+    /// or nothing is: the window's glass goes under it.
     Glass(Option<Under>),
     /// A tab's menu (a right click on it), at these points of the strip.
     Menu(Key, u32, u32),
-    /// The address field opens (its suggestions need the window) or shuts.
-    Typing(bool),
     /// A shortcut's doing that no button of the strip does (shortcuts.rs).
     Key(Keyed),
     /// A coding agent's mark where no tab is left: a terminal that runs it (its id, agents.rs).
@@ -197,16 +183,14 @@ fn agent(id: &str) -> Option<Click> {
     Some(Click::Agent(known.id))
 }
 
-/// A message from the strip's page: `show w3`, `close t1`, `back`, `forward`, `history`,
-/// `visit 2`, `comment`, `send`, `drag`, `zoom`, `collapse`. Anything else is nothing.
+/// A message from the strip's page: `show t3`, `close t1`, `history`, `visit 2`, `drag`,
+/// `zoom`, `collapse`. Anything else is nothing.
 pub(in super::super) fn click(body: &str) -> Option<Click> {
     let (verb, rest) = match body.split_once(' ') {
         Some((verb, rest)) => (verb, Some(rest)),
         None => (body, None),
     };
     match (verb, rest) {
-        ("back", None) => Some(Click::Back),
-        ("forward", None) => Some(Click::Forward),
         ("history", None) => Some(Click::History),
         ("events", None) => Some(Click::Events),
         ("events", Some("open")) => Some(Click::Listed),
@@ -220,14 +204,10 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             let (event, action) = at.split_once(' ')?;
             Some(Click::Event(event.parse().ok()?, action.parse().ok()?))
         }
-        ("comment", None) => Some(Click::Comment),
-        ("send", None) => Some(Click::Send),
         ("drag", None) => Some(Click::Drag),
         ("zoom", None) => Some(Click::Zoom),
         ("collapse", None) => Some(Click::Collapse),
         ("quit", None) => Some(Click::Quit),
-        ("reload", None) => Some(Click::Reload),
-        ("outside", None) => Some(Click::Outside),
         ("side", rest) => side(rest),
         ("split-even", Some(at)) => at.parse().ok().map(Click::SplitEven),
         ("split-move", Some(rest)) => {
@@ -255,7 +235,6 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             }
         }
         ("new", Some(at)) => pointed(at, Click::NewTab),
-        ("frame", Some(at)) => pointed(at, Click::Frame),
         ("tabs", Some(at)) => pointed(at, Click::Tabs),
         ("projects", Some(at)) => pointed(at, Click::Projects),
         ("more", Some(rest)) => {
@@ -268,8 +247,6 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             }
             (held != 0).then_some(Click::More(x, y, held))
         }
-        ("typing", Some("on")) => Some(Click::Typing(true)),
-        ("typing", Some("off")) => Some(Click::Typing(false)),
         ("offer", Some("take")) => Some(Click::Offer(true)),
         ("offer", Some("later")) => Some(Click::Offer(false)),
         ("visit", Some(at)) if at.bytes().all(|b| b.is_ascii_digit()) => {
@@ -321,7 +298,7 @@ fn dragged_tab(verb: &str, rest: Option<&str>) -> Option<Click> {
     }
 }
 
-/// What the person clicked in another part of the window (the side, the browser's toolbar), said
+/// What the person clicked in another part of the window (the side, the view under the strip), said
 /// as the strip says it: its points moved by `(x, y)`, where that part lies in the window.
 pub(in super::super) fn moved(body: &str, (x, y): (f64, f64)) -> String {
     let parts: Vec<&str> = body.split(' ').collect();

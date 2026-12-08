@@ -7,7 +7,7 @@ use crate::browser::host::Cmd;
 fn each_part_that_lies_elsewhere_says_whose_points_its_are() {
     // The documents' row lies over a pane, the side under the bar, the toolbar over the pages:
     // a menu asked for at a point of one of them is placed from where that part lies.
-    let said = || "menu w1 30 12".to_string();
+    let said = || "menu f1 30 12".to_string();
     assert!(matches!(
         posted(Part::Docs(false), said()),
         Cmd::DocsClicked(false, _)

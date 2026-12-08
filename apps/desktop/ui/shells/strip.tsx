@@ -1,4 +1,5 @@
-//! The strip WebView's stable mounts for the window, sidebar, and toolbars.
+//! The strip WebView's stable mounts for the window, the sidebar, the view under the strip and the
+//! status bar.
 import React from 'react'
 
 export function Strip() {
@@ -18,25 +19,11 @@ export function Strip() {
     </div>
     </div>
   </div>
-  <div id="browse">
-    <div id="nav">
-      <span className="b" id="bk" title="Go back"><svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg></span>
-      <span className="b" id="fw" title="Go forward"><svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
-      <span className="b" id="rl" title="Reload the page"><svg viewBox="0 0 16 16"><path d="M12.6 8.2a4.6 4.6 0 1 1-1.4-3.5M12.6 3.2v2.6H10" /></svg></span>
-    </div>
-    <div id="addr"><span id="ai"></span><input id="url" spellCheck={false} autoComplete="off" placeholder="Search or enter website name" /><span id="tn"></span></div>
-    <div id="tools">
-      <span className="s" id="sd" title="Send the comments to the agent"></span>
-      <span className="b" id="fs" title="Set the page size: the window"></span>
-      <span className="b" id="cm" title="Comment on the page: click what to change"><svg viewBox="0 0 16 16"><path d="M3.5 4.2c0-.7.5-1.2 1.2-1.2h6.6c.7 0 1.2.5 1.2 1.2v5.1c0 .7-.5 1.2-1.2 1.2H7.6L5 12.8v-2.3h-.3c-.7 0-1.2-.5-1.2-1.2z" /></svg></span>
-    </div>
-  </div>
   <template id="find-row" />
   <div id="blank"></div>
-  <div id="offer"><div className="card"><span className="says"></span><button className="take"></button><button className="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></button></div></div>
+  <div id="offer"><div className="card"><span className="says" role="status"></span><button className="take"></button><button className="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></button></div></div>
   <div id="tabs"></div>
   <div id="menu"></div>
-  <div id="sug"></div>
 </div>
 <div id="back"></div>
 <div id="side">

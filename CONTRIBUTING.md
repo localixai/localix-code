@@ -73,8 +73,9 @@ LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only
   together share its globals, so each page is a project of its own,
   `apps/desktop/ui/tsconfig.<page>.json` (the editor's page is in `apps/desktop/editor/tsconfig.json`, with the editor's packages, which
   `bun install` there brings first); `bun run typecheck` checks them all. One made of modules (the
-  browser probe, `apps/desktop/src/browser/probe/probe.ts`) is bundled from its entry into one script beside
-  it, not minified, and the names Rust replaces in it are checked to come out once. A style
+  page probe, `apps/desktop/src/browser/probe/probe.ts`, which Localix Code for Chrome runs in
+  Chrome's tabs) is bundled from its entry into one script beside it, not minified, and the
+  names its host replaces in it are checked to come out once. A style
   sheet a React page puts in is a `.css` file taken as text (`with { type: 'text' }`), never CSS
   in a string.
 - Edit the WebViews in `apps/desktop/ui`. With Bun 1.4.5, `bun run build` in that directory updates

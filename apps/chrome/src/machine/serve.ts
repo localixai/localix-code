@@ -1,0 +1,56 @@
+/**
+ * The machine's browser, served by the extension's worker: its own connection to localixd
+ * declares that it serves the window tool for the person's other clients on this computer
+ * (`_ai.localix/browser/serve`, localixd's docs/protocol.md), and answers the calls the daemon
+ * relays as `mcp/message`, with the same tools a panel serves its chat. An agent of the app opens
+ * its pages here, in tabs of its own (`hands/tabs-chrome.ts`). The connection asks nothing of a
+ * person: a permission the daemon asks of it is declined.
+ */
+import type {
+  ClientHandlers,
+  ConnectOptions,
+  Connection,
+  Transport,
+} from '@localix-ai/localixd-sdk'
+import type { Toolbox } from '@localix-code/runtime'
+import { respond } from '@localix-code/runtime'
+
+export interface MachineDeps {
+  readonly transport: Transport
+  /** The SDK's `connect`. */
+  readonly connect: (options: ConnectOptions) => Promise<Connection>
+  readonly tools: Toolbox
+  /** The id the daemon relays the calls under: new for each worker. */
+  readonly serverId: string
+  readonly version: string
+  readonly log: (text: string) => void
+}
+
+const CLIENT = { name: 'localix-code-chrome-browser', title: 'Localix Code for Chrome' }
+
+/** What a try came to: served, and when the connection ends; or this daemon has none to serve. */
+export type Served =
+  | { readonly served: true; readonly ended: Promise<unknown> }
+  | { readonly served: false }
+
+/** Connects and serves; not served when this daemon has no machine browser (then it is closed). */
+export async function serveMachine(deps: MachineDeps): Promise<Served> {
+  const relayed: ClientHandlers['mcp/message'] = (params) =>
+    respond(deps.tools, params.method, params.params)
+  const handlers: ClientHandlers = {
+    'session/request_permission': async () => ({ outcome: { outcome: 'cancelled' } }),
+    'mcp/message': relayed,
+  }
+  const connection = await deps.connect({
+    transport: deps.transport,
+    client: { ...CLIENT, version: deps.version },
+    handlers,
+  })
+  if (connection.localix === null || connection.daemon?.browser !== true) {
+    deps.log('localixd offers no machine browser: update it for the app’s agents')
+    connection.close()
+    return { served: false }
+  }
+  await connection.localix.request('_ai.localix/browser/serve', { serverId: deps.serverId })
+  return { served: true, ended: connection.ended }
+}

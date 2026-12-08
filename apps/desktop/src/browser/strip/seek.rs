@@ -24,17 +24,6 @@ pub(in crate::browser) enum Seeking {
     Previous,
 }
 
-impl Seeking {
-    /// The step as the page's find takes it (probe/find.ts).
-    pub(in crate::browser) fn word(self) -> &'static str {
-        match self {
-            Self::Type => "type",
-            Self::Next => "next",
-            Self::Previous => "previous",
-        }
-    }
-}
-
 /// The longest query the row may send, in characters: more is no person's search.
 const QUERY_MOST: usize = 1000;
 

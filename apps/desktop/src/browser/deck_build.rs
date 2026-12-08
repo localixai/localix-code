@@ -1,6 +1,5 @@
 //! Construction of a deck and its four trusted strip views, before tabs are opened.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use tao::dpi::{LogicalPosition, LogicalSize};
@@ -8,33 +7,14 @@ use tao::event_loop::{EventLoopProxy, EventLoopWindowTarget};
 use wry::{WebView, WebViewBuilder};
 
 use super::super::frame::{self, Frame, Look};
-use super::super::host::{Cmd, Shared, Window};
+use super::super::host::{Cmd, Shared};
 use super::super::panel::Opening;
 use super::super::strip::{self, HEIGHT};
 use super::super::tab_view::{build_own, own_page};
-use super::super::viewport::Viewport;
 use super::super::{placement, platform};
 use super::{Deck, LOADS, Part, Shown};
 
 impl Deck {
-    /// The window for the browser, on its first tab.
-    pub(in super::super) fn for_web(
-        (target, steps): (&EventLoopWindowTarget<Cmd>, usize),
-        window: &Window,
-        shared: &Arc<Shared>,
-        proxy: &EventLoopProxy<Cmd>,
-    ) -> Result<Self, String> {
-        let mut deck = Self::build(
-            (target, steps),
-            &window.title,
-            &window.viewport,
-            window.headless,
-            (shared, proxy),
-        )?;
-        deck.open_web(window, shared, proxy)?;
-        Ok(deck)
-    }
-
     /// A window with nothing in it yet, `steps` after the main one (0: the main one): the app
     /// opened with nothing left open, or a tab carried out of a list comes into it
     /// (docs/windows.md).
@@ -43,62 +23,42 @@ impl Deck {
         shared: &Shared,
         proxy: &EventLoopProxy<Cmd>,
     ) -> Result<Self, String> {
-        Self::build(
-            (target, steps),
-            "localix-code",
-            &Viewport::DESKTOP,
-            false,
-            (shared, proxy),
-        )
+        Self::build((target, steps), "localix-code", (shared, proxy))
     }
 
-    /// The window for a terminal session's screen, before the browser opened.
+    /// The window for a terminal session's screen.
     pub(in super::super) fn for_term(
         (target, steps): (&EventLoopWindowTarget<Cmd>, usize),
         opening: Opening,
         shared: &Shared,
         proxy: &EventLoopProxy<Cmd>,
     ) -> Result<Self, String> {
-        let mut deck = Self::build(
-            (target, steps),
-            "localix-code",
-            &Viewport::DESKTOP,
-            false,
-            (shared, proxy),
-        )?;
+        let mut deck = Self::build((target, steps), "localix-code", (shared, proxy))?;
         deck.add_term(opening, true, proxy)?;
         Ok(deck)
     }
 
-    /// The window with nothing in it yet but its strip (when shown), its content `viewport`.
-    /// A window `steps` windows after the main one (0: the main one) opens cascaded that many
-    /// steps from where the main one is kept.
+    /// The window with nothing in it yet but its strip. A window `steps` windows after the main
+    /// one (0: the main one) opens cascaded that many steps from where the main one is kept.
     fn build(
         (target, steps): (&EventLoopWindowTarget<Cmd>, usize),
         title: &str,
-        viewport: &Viewport,
-        headless: bool,
         (shared, proxy): (&Shared, &EventLoopProxy<Cmd>),
     ) -> Result<Self, String> {
-        let look = frame::look(headless, frame::transparency());
-        let (size, at) = opening((target, steps), viewport, headless, shared);
+        let look = frame::look(frame::transparency());
+        let (size, at) = opening((target, steps), shared);
         // Coated in the person's theme: the titlebar and the strip are not the bare material's
-        // grey. The browser's pages paint their own ground over it, opaque.
+        // grey.
         let mut frame = Frame::build(target, (title, size, at), look)?;
-        let strip = match headless {
-            true => None,
-            false => {
-                let strip = strip_page(&frame.native, look, proxy.clone(), Part::Strip)?;
-                // Only the main window is put away by its minimize button (it keeps drawing out
-                // of sight): another window's minimize button is the system's.
-                if steps == 0 {
-                    platform::collapse_button(&frame.native, proxy);
-                }
-                // Shows the window too, without making it the key window.
-                frame.show(&strip);
-                Some(strip)
-            }
-        };
+        let strip = strip_page(&frame.native, look, proxy.clone(), Part::Strip)?;
+        // Only the main window is put away by its minimize button (it keeps drawing out of
+        // sight): another window's minimize button is the system's.
+        if steps == 0 {
+            platform::collapse_button(&frame.native, proxy);
+        }
+        // Shows the window too, without making it the key window.
+        frame.show(&strip);
+        let strip = Some(strip);
         // The tabs' column, where the pages lie side by side with it (not in GTK's column).
         let side = match (&strip, cfg!(target_os = "linux")) {
             (Some(_), false) => Some(strip_page(&frame.native, look, proxy.clone(), Part::Side)?),
@@ -162,14 +122,10 @@ impl Deck {
             pane,
             said: std::sync::Mutex::default(),
             held: super::said::Held::default(),
-            web: None,
             terms: vec![],
-            shown: Shown::Web,
+            shown: Shown::Nothing,
             menu: None,
-            typing: false,
             offer: std::sync::Mutex::default(),
-            commenting: false,
-            sent: 0,
             finds: super::finding::Finds::new(),
             proxy: proxy.clone(),
         })
@@ -235,7 +191,7 @@ fn posted(part: Part, said: String) -> Cmd {
     match part {
         Part::Strip | Part::Line(_) => Cmd::Clicked(said),
         Part::Side => Cmd::SideClicked(said),
-        // A step of the toolbar's find row is no click: it changes no tab, and draws itself.
+        // A step of a terminal's find row is no click: it changes no tab, and draws itself.
         Part::Nav => match strip::Seek::parse(&said) {
             Some(seek) => Cmd::Seek(seek),
             None => Cmd::NavClicked(said),
@@ -245,19 +201,14 @@ fn posted(part: Part, said: String) -> Cmd {
     }
 }
 
-/// Where a window `steps` windows after the main one opens, and how big: a shown window in the
-/// middle of the person's screen, or where they left it, the others cascaded that many steps
-/// from it; a hidden one keeps the page's own size, with no place.
+/// Where a window `steps` windows after the main one opens, and how big: in the middle of the
+/// person's screen, or where they left it, the others cascaded that many steps from it; with no
+/// screen known, a desktop's size with no place.
 fn opening(
     (target, steps): (&EventLoopWindowTarget<Cmd>, usize),
-    viewport: &Viewport,
-    headless: bool,
     shared: &Shared,
 ) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
-    let areas = match headless {
-        true => Vec::new(),
-        false => platform::work_areas(target),
-    };
+    let areas = platform::work_areas(target);
     let placed = (!areas.is_empty()).then(|| {
         let deck = placement::deck(&areas, crate::lock(&shared.kept).deck);
         match steps {
@@ -270,13 +221,7 @@ fn opening(
             LogicalSize::new(at.width, at.height),
             Some(LogicalPosition::new(at.x, at.y)),
         ),
-        None => {
-            let top = if headless { 0.0 } else { HEIGHT };
-            (
-                LogicalSize::new(viewport.width, viewport.height + top),
-                None,
-            )
-        }
+        None => (LogicalSize::new(1280.0, 860.0 + HEIGHT), None),
     }
 }
 

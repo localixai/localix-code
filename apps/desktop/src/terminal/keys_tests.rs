@@ -74,9 +74,28 @@ fn a_single_character_is_that_character() {
     assert_eq!(encode("Enter", false), Some(b"\r".to_vec()));
 }
 
+/// The keys a call names by name (`keys`).
+const NAMED: [&str; 15] = [
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Enter",
+    "Escape",
+    "Tab",
+    "Shift+Tab",
+    "Space",
+    "Backspace",
+    "Delete",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+];
+
 #[test]
 fn every_key_a_call_or_a_goal_names_is_a_terminal_key() {
-    for name in crate::view::KEYS {
+    for name in NAMED {
         assert!(encode(name, false).is_some(), "{name}");
     }
     assert_eq!(encode("ArrowUp", false), encode("Up", false));

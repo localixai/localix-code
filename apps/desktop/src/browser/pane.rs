@@ -1,5 +1,5 @@
 //! The window's glass under what the strip lifts over the pages (macOS): a dialog's card, the
-//! search's list, the strip's menus and the Event Center, the address field's suggestions. Each
+//! search's list, the strip's menus and the Event Center. Each
 //! is drawn by a strip's page over the page shown, and stands on the window's own ground laid
 //! again under it (the same material and coat, `frame::Glass`), so it is the tone of the window
 //! and of the chat's composer, never a grey of its own. The page says where it is and how round

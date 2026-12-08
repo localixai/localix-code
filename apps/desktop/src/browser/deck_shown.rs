@@ -9,10 +9,9 @@ use super::{Deck, Shown};
 
 impl Deck {
     /// Whether no tab is shown: every one closed, or the project shown has none open. The
-    /// window stays, and the browser's toolbar takes the pages' part as the start of a new tab.
+    /// window stays, and the view under the strip takes the tabs' part as the start of a new tab.
     pub(super) fn blank(&self) -> bool {
         match self.shown {
-            Shown::Web => self.web.is_none(),
             Shown::Term(id) => self.term(id).is_none_or(|open| open.held != Held::Live),
             Shown::Nothing => true,
         }
@@ -21,7 +20,6 @@ impl Deck {
     /// Show `shown`, if it is there.
     pub(in super::super) fn show(&mut self, shown: Shown) {
         let there = match shown {
-            Shown::Web => self.web.is_some(),
             Shown::Term(id) => self.term(id).is_some(),
             Shown::Nothing => true,
         };
@@ -40,10 +38,9 @@ impl Deck {
     /// The tab shown, as the strip names it: none while an ended screen shows.
     pub(in super::super) fn shown_key(&self) -> Option<Key> {
         match self.shown {
-            Shown::Web => self.web.as_ref().map(|web| Key::Web(web.active_id())),
             Shown::Term(id) => (self.term(id))
                 .filter(|open| open.held == Held::Live)
-                .map(|_| Key::Term(id)),
+                .map(|_| Key(id)),
             Shown::Nothing => None,
         }
     }
@@ -63,31 +60,21 @@ impl Deck {
         if let Some(part) = part {
             return Some(part.into());
         }
-        let page = (self.web.as_ref())
-            .filter(|web| super::super::platform::has_keys(web.active()))
-            .map(|web| Key::Web(web.active_id()));
-        let panel = || {
-            (self.terms.iter())
-                .find(|open| open.face.has_keys())
-                .map(|open| Key::Term(open.id))
-        };
-        page.or_else(panel).map(|key| key.name())
+        (self.terms.iter())
+            .find(|open| open.face.has_keys())
+            .map(|open| Key(open.id).name())
     }
 
     /// Whether tab `key` is open in the window.
-    pub(super) fn there(&self, key: Key) -> bool {
-        match key {
-            Key::Web(id) => (self.web.as_ref()).is_some_and(|web| web.has(id)),
-            Key::Term(id) => self.term(id).is_some_and(|open| open.held == Held::Live),
-        }
+    pub(super) fn there(&self, Key(id): Key) -> bool {
+        self.term(id).is_some_and(|open| open.held == Held::Live)
     }
 
-    /// What is shown is still a tab: else the newest terminal's, else the browser. (An ended
+    /// What is shown is still a tab: else the newest terminal's, else none. (An ended
     /// screen the history menu showed is let go of here too.) Which project that tab is of is
     /// the host's to keep (`On::settle`); a window that shows none stays so.
     pub(super) fn settle(&mut self) {
         let gone = match self.shown {
-            Shown::Web => self.web.is_none(),
             Shown::Term(id) => self.term(id).is_none_or(|open| open.held != Held::Live),
             Shown::Nothing => false,
         };
@@ -95,7 +82,7 @@ impl Deck {
             let live = self.terms.iter().rev().find(|open| open.held == Held::Live);
             self.shown = match live {
                 Some(open) => Shown::Term(open.id),
-                None => Shown::Web,
+                None => Shown::Nothing,
             };
         }
     }

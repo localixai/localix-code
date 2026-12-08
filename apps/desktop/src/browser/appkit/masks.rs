@@ -16,12 +16,8 @@ pub(in crate::browser) const FULL_SCREEN_PRIMARY: usize = 1 << 7;
 /// NSWindowCollectionBehavior: over a full-screen app.
 pub(in crate::browser) const FULL_SCREEN_AUXILIARY: usize = 1 << 8;
 
-/// NSAutoresizingMaskOptions: the left margin follows the superview.
-pub(in crate::browser) const MIN_X_MARGIN: usize = 1 << 0;
 /// NSAutoresizingMaskOptions: the width follows the superview.
 pub(in crate::browser) const WIDTH_SIZABLE: usize = 1 << 1;
-/// NSAutoresizingMaskOptions: the right margin follows the superview.
-pub(in crate::browser) const MAX_X_MARGIN: usize = 1 << 2;
 /// NSAutoresizingMaskOptions: the bottom margin follows the superview.
 pub(in crate::browser) const MIN_Y_MARGIN: usize = 1 << 3;
 /// NSAutoresizingMaskOptions: the height follows the superview.

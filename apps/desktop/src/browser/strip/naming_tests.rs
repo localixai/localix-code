@@ -6,11 +6,11 @@ use super::*;
 fn a_session_named_in_the_side_is_one_line_of_at_most_sixty_characters() {
     assert_eq!(
         naming("name t3 Release  prep "),
-        Some((Key::Term(3), "Release prep".to_string()))
+        Some((Key(3), "Release prep".to_string()))
     );
     assert_eq!(
         naming("name t3"),
-        Some((Key::Term(3), String::new())),
+        Some((Key(3), String::new())),
         "no words: by its number"
     );
     let long = format!("name t3 {}", "a".repeat(80));

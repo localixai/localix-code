@@ -9,7 +9,8 @@
  * localixd on this machine, the only way the extension reaches it; `scripting` reading a tab's selection and text when a prompt carries it,
  * and the agent's hands in the page beside the chat (the probe in the tab's isolated world,
  * `src/hands/`); `tabGroups` the person's tabs grouped by the agent when they ask it to sort
- * them (titles and addresses only, nothing read inside); `contextMenus` the page's right-click
+ * them (titles and addresses only, nothing read inside), and the group "Localix" that holds the
+ * tabs an agent with no chat beside opens for itself; `contextMenus` the page's right-click
  * items that ask the chat about the page or its selection; `storage` the selection kept in the
  * session's memory until the panel opening for it reads it (`src/asks.ts`). No `debugger`: a page is driven without
  * Chrome's bar that says a tab is being debugged.

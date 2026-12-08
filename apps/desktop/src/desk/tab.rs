@@ -8,6 +8,7 @@ use serde_json::Value;
 /// What a tab is, from its key.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
+    /// A page in the person's Chrome (chrome.rs): its key is Chrome's, and the desk keeps none.
     Web,
     Term,
     Board,
@@ -39,8 +40,7 @@ impl Kind {
     fn takes(self) -> Vec<String> {
         let own = self.fields().iter().map(|field| (*field).to_string());
         match self {
-            Self::Web => own.chain(DIALOG.map(String::from)).collect(),
-            Self::Term | Self::File => own.collect(),
+            Self::Web | Self::Term | Self::File => own.collect(),
             Self::Board => super::args::board_field_names().to_vec(),
             Self::Made(about) => (about.fields.iter())
                 .map(|(name, _)| (*name).to_string())
@@ -53,8 +53,7 @@ impl Kind {
         match self {
             Self::Web => {
                 "A control is acted on by its ref from the outline (`[e12]`): `click` it, `fill` \
-                 fields (`{\"e4\": \"text\"}`), `select` an option; keys are `keys`, anything \
-                 else a `script`."
+                 fields (`{\"e4\": \"text\"}`), `select` an option; keys are `keys`."
             }
             Self::Term => "Text is `input`, keys are `keys` ([\"Enter\"], [\"Ctrl-C\"]).",
             Self::Board => "A board is acted on with an `op`: add, take, review, block, release…",
@@ -71,8 +70,6 @@ impl Kind {
 /// The fields `interact` reads on any tab: which, the ask of the person, and who acts (a
 /// subagent's name, as the caller gives it).
 const ANY_TAB: [&str; 4] = ["action", "tab", "ask", "who"];
-/// How a page's dialogs are answered.
-const DIALOG: [&str; 2] = ["dialog", "dialog_text"];
 
 /// A field `interact` would not read on `kind` is refused, never passed over: a page's
 /// `"op": "click"` did nothing, and read as a page that would not answer a click. An `op` that

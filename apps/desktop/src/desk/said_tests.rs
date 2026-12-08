@@ -2,7 +2,7 @@
 //! terminal the tab was opened from, whatever project the call that opened it named.
 
 use super::*;
-use crate::browser::Sent;
+use crate::desk::Sent;
 
 /// An event told: its name, its owner, the terminal its tab was opened from, its params.
 type Told = (String, Option<String>, Option<String>, Value);
@@ -39,7 +39,6 @@ fn desk_heard(heard: &Arc<Heard>) -> Arc<Desk> {
     let events: Arc<dyn Events> = Arc::<Heard>::clone(heard);
     Desk::new(
         None,
-        false,
         std::env::temp_dir().join("desk-test-shots"),
         events,
         Arc::new(crate::store::Store::memory().unwrap()),

@@ -6,7 +6,7 @@ The project's tree is in the side, under its tabs, live as an agent or you chang
 
 A folder is read when you open it and heard from the system (FSEvents, inotify) while it is in sight, so what an agent or you create, rename or delete shows as it happens, with nothing running while nothing changes. The folders you left open stay open.
 
-A double click or Return opens a file in a tab. Its menu also offers **Open as Page** for HTML, **Open as Text** for SVG, **Open in Default App**, a terminal in a folder, and its path to copy.
+A double click or Return opens a file in a tab. Its menu also offers **Open as Text** for SVG, **Open in Default App**, a terminal in a folder, and its path to copy.
 
 The menu makes a file or a folder, names an entry anew (F2) and moves it to the Trash (⌘⌫), the name written in the row itself. Drag an entry into another folder to move it, or out over a terminal to type its path there. Nothing is ever written over, and what is refused is said under the entry.
 

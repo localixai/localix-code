@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::catalog::{OF_FIND, OF_PAGE};
+use super::catalog::OF_FIND;
 use super::*;
 
 #[test]
@@ -54,9 +54,9 @@ fn every_default_is_a_chord_and_no_two_share_one() {
 #[test]
 fn the_persons_chord_wins_none_takes_it_off_and_a_shared_one_is_named() {
     let changed = BTreeMap::from([
-        ("reload".to_string(), Some("cmd+shift+r".to_string())),
+        ("new-terminal".to_string(), Some("cmd+shift+r".to_string())),
         ("history".to_string(), None),
-        ("send".to_string(), Some("cmd+l".to_string())),
+        ("new-work-session".to_string(), Some("cmd+n".to_string())),
         ("gone".to_string(), Some("cmd+g".to_string())),
     ]);
     let resolved = resolved(&changed);
@@ -64,9 +64,9 @@ fn the_persons_chord_wins_none_takes_it_off_and_a_shared_one_is_named() {
         (resolved.iter().find(|(s, _)| s.id == id))
             .and_then(|(_, chord)| chord.as_ref().map(Chord::text))
     };
-    assert_eq!(chord("reload").as_deref(), Some("shift+cmd+r"));
+    assert_eq!(chord("new-terminal").as_deref(), Some("shift+cmd+r"));
     assert_eq!(chord("history"), None);
-    assert_eq!(clashes(&resolved), ["address", "send"]);
+    assert_eq!(clashes(&resolved), ["new-window", "new-work-session"]);
 }
 
 #[test]
@@ -81,8 +81,8 @@ fn a_row_of_places_is_one_chord_for_each_digit_and_meets_a_single_one() {
     assert!(!row.meets(&Chord::parse("cmd+9").unwrap()));
     assert!(!row.meets(&Chord::parse("ctrl+5").unwrap()));
     // Taking ⌘5 for another shortcut names both.
-    let changed = BTreeMap::from([("reload".to_string(), Some("cmd+5".to_string()))]);
-    assert_eq!(clashes(&resolved(&changed)), ["tab-place", "reload"]);
+    let changed = BTreeMap::from([("new-terminal".to_string(), Some("cmd+5".to_string()))]);
+    assert_eq!(clashes(&resolved(&changed)), ["tab-place", "new-terminal"]);
 }
 
 #[test]
@@ -105,11 +105,14 @@ fn each_group_is_one_menu_listed_once_with_the_apps_own_last() {
 }
 
 #[test]
-fn what_needs_a_page_is_in_the_catalog() {
-    for does in OF_PAGE {
-        assert!(every().iter().any(|s| s.does == does), "{does}");
+fn no_shortcut_is_a_web_page_s() {
+    // Pages open in Chrome: the window has no New Page, Back, Reload or Open Location.
+    for gone in [
+        "new-page", "address", "reload", "back", "forward", "comment", "send",
+    ] {
+        assert!(every().iter().all(|s| s.id != gone), "{gone}");
     }
-    assert!(of_page("reload") && !of_page("key address") && !of_page("send"));
+    assert!(!groups().contains(&"Page"));
 }
 
 #[test]
@@ -130,7 +133,7 @@ fn find_is_three_rows_of_the_edit_menu_for_what_can_find() {
             (shortcut.title, shortcut.group, shortcut.keys, shortcut.does),
             (title, "Edit", keys, does)
         );
-        assert!(OF_FIND.contains(&does) && of_find(does) && !of_page(does));
+        assert!(OF_FIND.contains(&does) && of_find(does));
     }
     // Search Sessions is the side's, not a find in what is shown.
     assert!(!of_find("key find"));
@@ -139,13 +142,13 @@ fn find_is_three_rows_of_the_edit_menu_for_what_can_find() {
 
 #[test]
 fn one_rule_says_what_a_shortcuts_keys_are_for_the_buttons_and_the_menus() {
-    let page = every().into_iter().find(|s| s.id == "new-page").unwrap();
+    let window = every().into_iter().find(|s| s.id == "new-window").unwrap();
     let text =
-        |changed: &BTreeMap<String, Option<String>>| chord_of(changed, page).map(|c| c.text());
-    assert_eq!(text(&BTreeMap::new()).as_deref(), Some("cmd+t"));
-    let set = BTreeMap::from([("new-page".to_string(), Some("cmd+shift+n".to_string()))]);
+        |changed: &BTreeMap<String, Option<String>>| chord_of(changed, window).map(|c| c.text());
+    assert_eq!(text(&BTreeMap::new()).as_deref(), Some("cmd+n"));
+    let set = BTreeMap::from([("new-window".to_string(), Some("cmd+shift+n".to_string()))]);
     assert_eq!(text(&set).as_deref(), Some("shift+cmd+n"));
-    let off = BTreeMap::from([("new-page".to_string(), None)]);
+    let off = BTreeMap::from([("new-window".to_string(), None)]);
     assert_eq!(text(&off), None);
     // A keys the person's file holds for a shortcut the catalog lacks is nobody's.
     assert_eq!(keys_of("gone-for-good"), None);

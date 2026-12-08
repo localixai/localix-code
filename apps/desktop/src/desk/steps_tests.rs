@@ -115,8 +115,13 @@ fn a_step_with_no_tab_and_none_of_its_kind_says_how_to_open_one() {
         "{}",
         why.message()
     );
+    // A page's step is Chrome's to place: with no Chrome, it says what to install.
     let why = desk.call(&me, &steps(&[json!("click e1")])).err().unwrap();
-    assert!(why.message().contains("no page open"), "{}", why.message());
+    assert!(
+        why.message().contains("Localix Code for Chrome"),
+        "{}",
+        why.message()
+    );
     // A step that fails after another was done says what was done, and stops.
     let call = steps(&[json!(ECHO), json!("click e1"), json!("list")]);
     let why = desk.call(&me, &call).err().unwrap();

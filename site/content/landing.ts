@@ -16,6 +16,8 @@ const SHOTS = {
   editor: 'A file of the project in the editor, more open in tabs beside it, with the work sessions in the side',
   git: 'Git in the side: the branch, the commit message, and the staged and changed files as a tree, each with its counts and status',
   chat: 'The chat beside the project’s files: Claude Code looked at how the cart adds up, edited two files and ran the tests, with the two changed files and their lines under its answer and the branch and changes over the composer',
+  chrome:
+    'Localix Code in Chrome’s side panel beside a booking form: the agent filled in the form, picked the destination from its list, submitted it, and reports the confirmation the page shows',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
@@ -60,9 +62,16 @@ const CARDS: Card[] = [
     media: shot('vscode'),
   },
   {
+    tag: 'Chrome',
+    title: 'The same chat beside any page',
+    text: 'Localix Code for Chrome puts the chat in Chrome’s side panel. The page you are on, or what you selected, goes to the chat as context, and the agent can read the page, fill in a form, click, open a page beside yours and sort your tabs into groups when you ask. It is also the browser of the app’s agents: a page they open loads in your Chrome. Chrome starts the same local daemon for it, and each chat works in a folder of its own.',
+    links: [{ href: `${DOCS}/chrome`, label: 'Localix Code for Chrome' }],
+    media: shot('chrome'),
+  },
+  {
     tag: 'Native',
     title: 'No model, no account, no network port',
-    text: 'One small Rust program with the system’s own WebView, no Electron. The agents are the ones you already run; the app takes commands only on a socket of your own user, and serves a page you open from disk on the loopback.',
+    text: 'One small Rust program with the system’s own WebView, no Electron. The agents are the ones you already run; the app takes commands only on a socket of your own user, and serves a project’s page to your Chrome on the loopback.',
     links: [{ href: `${DOCS}/security`, label: 'Security' }],
     media: terminal(
       [
@@ -88,7 +97,7 @@ const landing: LandingContent = {
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     tour: {
-      label: 'The app’s window on a project, and the extension in VS Code, in seven stills',
+      label: 'The app’s window on a project, and the extensions in VS Code and Chrome, in eight stills',
       ...SHOT,
       scenes: [
         { label: 'Sessions', src: '/shots/window.jpg', alt: SHOTS.window },
@@ -98,12 +107,13 @@ const landing: LandingContent = {
         { label: 'Git', src: '/shots/git.jpg', alt: SHOTS.git },
         { label: 'Chat', src: '/shots/chat.jpg', alt: SHOTS.chat },
         { label: 'VS Code', src: '/shots/vscode.jpg', alt: SHOTS.vscode },
+        { label: 'Chrome', src: '/shots/chrome.jpg', alt: SHOTS.chrome },
       ],
     },
   },
   loop: {
     title: 'Built for many tasks at once',
-    aside: 'Six things, in the window and the editor',
+    aside: 'Seven things, in the window, the editor and the browser',
     cards: CARDS,
   },
   docs: { title: 'Documentation' },

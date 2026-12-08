@@ -1,27 +1,17 @@
-# The browser
+# Web pages
 
-Pages open as tabs on the system WebView: the project's own pages, a dev server, or any site. You and an agent look at the same page.
+Localix Code has no browser of its own: web pages open in your Chrome, where your sign-ins, extensions and tabs already are.
 
-## A page
+## Links you follow
 
-A page has its own toolbar: back, forward, reload, the address field, its size and comments. The address field knows the project's pages and its history. ⌘L goes to it, ⌘R reloads, ⇧⌘O opens the page in your default browser.
+An address you ⌘-click in a terminal, or a link in a chat's answer, opens in Google Chrome when it is installed, else in your default browser. A file of the project that no tab of the window takes opens in the app the system gives it.
 
-A page that never comes, such as a dev server that has stopped, says so in one line and keeps its address, so ⌘R tries it again.
+## Pages an agent opens
 
-## Finding in a page
+An agent's pages load in your Chrome through [Localix Code for Chrome](chrome.md). Each page it opens is a tab of its own there (`w1`, `w2`…), gathered in a tab group named Localix in the window you used last, so you see every page it loads and can take over at any moment. It reads a page as an outline, fills in forms, clicks, waits for what it expects and takes screenshots there, with the same [window tool](window-tool.md) and words it uses for terminals and files. Its tabs stay in Chrome when the chat ends; close them as you would any tab.
 
-⌘F opens a find row under the page's toolbar, the same row a terminal has. What you type is searched as you type, with case ignored, in the text of the page you can see. Every match is lit, the one shown more and brought into view, and the row says which it is of how many ("3 of 12"), "No results", or "1,000+" past the most it lights.
+A file of the project asked for as a page (a built site, a report) is served by the app on loopback, under an unguessable prefix, for Chrome to load: no dot-files and nothing outside the project.
 
-Return or ⌘G goes to the next match, ⇧Return or ⇧⌘G to the one before. Esc closes the row and gives the keys back to the page. Each tab keeps its own row and query; a page that loads again, or another page in the tab, is searched again as it loads. The page itself is never changed: its matches are drawn over its text, so its scripts and an agent's look at it see the page as it was.
+## When Chrome is not there
 
-## Sizes
-
-⇧⌘M sets the page's size: a phone, a tablet, or the tab's whole width. An agent sets it with `size` in [the window tool](window-tool.md).
-
-## Comments
-
-⇧⌘C pins a comment to an element of the page; ⌘↩ sends it. The agent hears it after its next call, under "What the person sent from the window", so you can point at what is wrong instead of describing it.
-
-## The project's files
-
-A file or a directory of the project opens as a page, served on loopback under an unguessable prefix: no dot-files, and nothing outside the project. Only `http` and `https` load besides. [Security](security.md) says what a page can and cannot do.
+If Chrome is closed or the extension is not installed, the agent is told so, with where to get it, and asked to tell you. The window says it once a run in its offer bar: "Agents use Chrome for web pages.", with **Install Localix Code for Chrome**. Nothing else in the window changes, and the agent goes on with what does not need a page.

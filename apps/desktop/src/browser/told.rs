@@ -1,14 +1,9 @@
-//! What the browser tells the app, as plain values with nothing of the engine in them: a tab as
-//! the agent reads it, and what the person did in the window.
-
-/// Tabs open at once: each is a WebView with its own web process.
-pub const MAX_TABS: usize = 8;
+//! What the window tells the app, as plain values with nothing of the engine in them: what the
+//! person did in it, and what it knows of each project.
 
 /// What the person did in the window, in words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Heard<'a> {
-    /// They did something in a tab (went to an address): news for whoever works in it.
-    Did(&'a str),
     /// They closed a tab: news for whoever works in it.
     Closed(&'a str),
     /// They asked to quit the app (its menu, the Dock, or closing its main window): the desk
@@ -20,8 +15,6 @@ pub enum Heard<'a> {
     /// They brought the app forward with nothing to show (its Dock icon, opening it again): the
     /// desk gives them a window, empty when nothing was left open.
     Reopened,
-    /// They sent their comments on a page: words for the agent, as a message of theirs.
-    Sent(&'a str),
     /// They asked for a tab of their own ("+"), in the project the key names (a group: the
     /// project of the tab shown, empty when it has none).
     Asked(Asked),
@@ -32,9 +25,6 @@ pub enum Heard<'a> {
     /// They picked a folder to open as a project (Open Folder…): the app makes it one, and the
     /// window goes to it.
     Folder(&'a std::path::Path),
-    /// A page showed an address, or was titled: the ledger keeps it (popups too, which the
-    /// window opened itself).
-    Went(Went<'a>),
     /// They asked for a new pane (`asked`: a terminal, or an agent's program in one) on `side`
     /// of pane `beside`, in its tab, in the project of this key: the desk opens it there, in
     /// the folder of the terminal beside (else the project's), and it takes the keys.
@@ -220,19 +210,9 @@ pub trait Answers: Send + Sync {
     fn answered(&self, id: &str, taken: bool);
 }
 
-/// What a page showed: its address and title, and the project its tab is of (empty: the
-/// window does not know, a popup's).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Went<'a> {
-    pub url: &'a str,
-    pub title: &'a str,
-    pub group: &'a str,
-}
-
 /// What a tab of a project's past is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabKind {
-    Page,
     Terminal,
     Board,
     File,
@@ -241,7 +221,7 @@ pub enum TabKind {
 }
 
 /// A tab of a project's past, as the history menu lists it: its row in the ledger, what it is,
-/// its title and its page (or folder), and its tab's key while it is open.
+/// its title and its folder (or file), and its tab's key while it is open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Past {
     pub row: i64,
@@ -251,18 +231,10 @@ pub struct Past {
     pub key: Option<String>,
 }
 
-/// A page a project showed, which the address field suggests.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Visited {
-    pub title: String,
-    pub url: String,
-}
-
-/// What the window holds of a project's past: its tabs, the latest first, and its pages.
+/// What the window holds of a project's past: its tabs, the latest first.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ledger {
     pub tabs: Vec<Past>,
-    pub visited: Vec<Visited>,
 }
 
 /// A project as the window shows it: the key its tabs are grouped by, what it is called (its
@@ -285,12 +257,9 @@ pub enum CenterDid {
     Cleared,
 }
 
-/// A tab the person asked for: with "+", its keys, the history, the address field.
+/// A tab the person asked for: with "+", its keys, the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
-    /// A page of theirs, at this address, or with none on the search page. The browser opens
-    /// for it when none is open.
-    Page(Option<String>),
     /// A terminal of theirs, in this folder of the project, else in the project's.
     Terminal(Option<std::path::PathBuf>),
     /// Start a separate work session rather than adding another terminal to this one.
@@ -298,9 +267,9 @@ pub enum Asked {
     /// An agent terminal added to the current work session.
     WorkAgent(&'static str),
     /// A file of theirs in a tab: its path. Text opens in an editor; what is not text, and a
-    /// picture written as text, as a page.
+    /// picture written as text, opens as the system opens it.
     File(std::path::PathBuf),
-    /// A file of theirs in an editor's tab, whatever a page would make of it: its path.
+    /// A file of theirs in an editor's tab, whatever else would open it: its path.
     Text(std::path::PathBuf),
     /// A file of theirs at a line of it, and a column of that when one is named (from 1): a
     /// place a chat named that they followed. Opened as `File` is, the editor there.
@@ -350,33 +319,9 @@ pub enum Asked {
     Window,
 }
 
-/// One tab as the agent reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tab {
-    pub id: u32,
-    pub url: String,
-    pub title: String,
-}
-
-impl Tab {
-    /// What the tab is called: its page's title; with none, the file its address names (a
-    /// film, a sound, a drawn picture: the document made for one has no title, and a view
-    /// never says such a document finished loading), else the address.
-    pub(super) fn name(&self) -> String {
-        let title = self.title.trim();
-        if !title.is_empty() {
-            return title.to_owned();
-        }
-        super::guard::file_named(&self.url)
-            .filter(|name| std::path::Path::new(name).extension().is_some())
-            .unwrap_or_else(|| self.url.clone())
-    }
-}
-
 /// What the person's closing a tab of `kind` (a key's) says, to whoever listens.
 pub(super) fn closed(kind: &str) -> &'static str {
     match kind {
-        "web" => "The person closed this browser tab.",
         "board" => {
             "The person closed the board's tab: the board is kept, and `board` shows it again."
         }

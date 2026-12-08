@@ -43,7 +43,7 @@ impl On<'_> {
     /// after. It is the window's own, of no project, and its values the whole app's: it opens in
     /// the work session the person is in (settings_in.rs), and closing that never closes it.
     pub(super) fn settings(&mut self) {
-        let key = Key::Term(SETTINGS);
+        let key = Key(SETTINGS);
         self.settings_placed();
         let alive = crate::lock(&self.shared.settings)
             .as_ref()
@@ -75,7 +75,7 @@ impl On<'_> {
     /// Settings put in the session in sight, a document of it; where there is none (a window
     /// with no tab), of no project. Shown from Settings itself, it stays where it is.
     fn settings_placed(&mut self) {
-        let key = Key::Term(SETTINGS).name();
+        let key = Key(SETTINGS).name();
         let shown = self
             .deck
             .as_ref()
@@ -123,7 +123,7 @@ impl On<'_> {
             }
         }
         settings_in::closed();
-        let key = Key::Term(SETTINGS).name();
+        let key = Key(SETTINGS).name();
         crate::lock(&self.shared.groups).insert(key, String::new());
     }
 
@@ -281,15 +281,16 @@ pub(super) fn watch_updates(shared: &Arc<Shared>, proxy: &tao::event_loop::Event
 }
 
 /// What the person did in the page's Updates: a check, the restart into what is ready, or the
-/// notes of a release, opened as a page of theirs in the project shown.
+/// notes of a release, opened in their Chrome.
 fn update(shared: &Shared, asked: &str) {
     match asked {
         "check" => crate::update::app().check(),
         "apply" => shared.heard("", crate::browser::Heard::Update),
         version => {
-            let group = crate::lock(&shared.scope).shown().to_string();
-            let page = crate::browser::Asked::Page(Some(updates::notes(version)));
-            shared.heard(&group, crate::browser::Heard::Asked(page));
+            let notes = updates::notes(version);
+            if !crate::browser::platform::open_web(&notes) {
+                log::warn!("window: the system did not open {notes}");
+            }
         }
     }
 }

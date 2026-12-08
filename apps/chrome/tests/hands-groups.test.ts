@@ -75,6 +75,9 @@ function fake() {
       calls.push(`ungroup ${ids.join(',')}`)
       for (const tab of tabs) if (ids.includes(tab.id)) tab.groupId = -1
     },
+    remove: async (ids) => {
+      calls.push(`remove ${ids.join(',')}`)
+    },
     update: async (id, change) => {
       calls.push(`update ${id} ${JSON.stringify(change)}`)
       const group = groups.find((one) => one.id === id)
@@ -102,6 +105,13 @@ describe('WindowGroups', () => {
     expect(calls).toEqual(['group 11,14 into new', 'update 8 {"title":"Reading","color":"green"}'])
   })
 
+  test('a new group with no colour asked takes one no other group of the window has', async () => {
+    const { groups, calls } = fake()
+    const report = await groups.group({ ids: [14], title: 'Docs' })
+    expect(report).toBe('Grouped 14 as group 8 "Docs" (red).')
+    expect(calls.at(-1)).toBe('update 8 {"title":"Docs","color":"red"}')
+  })
+
   test('group adds to a group, or changes one with no tabs named', async () => {
     const { groups, calls } = fake()
     expect(await groups.group({ ids: [14], group: 7 })).toBe(
@@ -120,12 +130,19 @@ describe('WindowGroups', () => {
     expect(calls).toEqual(['ungroup 12', 'ungroup 13'])
   })
 
+  test("close ends the person's tabs they named, never the chat's own", async () => {
+    const { groups, calls } = fake()
+    expect(await groups.close({ ids: [14] })).toBe('Closed 14: Docs.')
+    expect(await failure(groups.close({ ids: [11] }))).toContain('the tab this chat is beside')
+    expect(calls).toEqual(['remove 14'])
+  })
+
   test('what cannot or must not be done is refused, and nothing is done', async () => {
     const { groups, calls } = fake()
     expect(await failure(groups.group({ ids: [99] }))).toContain('no tab 99 in this window')
     expect(await failure(groups.group({ ids: [10] }))).toContain('10 is pinned')
     expect(await failure(groups.group({ ids: [11], color: 'gold' }))).toContain(
-      '`color` is one of grey, blue',
+      '`color` is one of blue, red',
     )
     expect(await failure(groups.group({ ids: [11, 14], collapsed: true }))).toContain(
       'the person is on 11',

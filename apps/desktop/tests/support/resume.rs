@@ -50,7 +50,6 @@ pub(crate) fn scenario(browser: &Browser) {
     let desk = |store: &Arc<localix_code::store::Store>| {
         let desk = localix_code::desk::Desk::new(
             Some(browser.clone()),
-            true,
             home.join("shots"),
             Arc::new(localix_code::desk::Quiet),
             Arc::clone(store),

@@ -33,7 +33,7 @@ mod terminal;
 pub(super) use access::AgentAccess;
 pub(super) use notice::CommandNotice;
 pub(super) use place::SettingsPlace;
-pub(super) use terminal::{Ligatures, OpenLinks, OptionMeta};
+pub(super) use terminal::{Ligatures, OptionMeta};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -105,7 +105,6 @@ pub(super) struct Settings {
     pub font_size: u8,
     pub option_meta: OptionMeta,
     pub ligatures: Ligatures,
-    pub open_links: OpenLinks,
     pub updates: super::updates::Updates,
     pub resume_agents: super::agents::Resuming,
     pub command_notice: CommandNotice,
@@ -126,7 +125,6 @@ impl Default for Settings {
             font_size: 13,
             option_meta: OptionMeta::Off,
             ligatures: Ligatures::On,
-            open_links: OpenLinks::Ask,
             updates: super::updates::Updates::Auto,
             resume_agents: super::agents::Resuming::On,
             command_notice: CommandNotice::After30s,
@@ -183,7 +181,6 @@ impl Settings {
         chosen(change, "updates", &mut self.updates)?;
         chosen(change, "option_meta", &mut self.option_meta)?;
         chosen(change, "ligatures", &mut self.ligatures)?;
-        chosen(change, "open_links", &mut self.open_links)?;
         chosen(change, "resume_agents", &mut self.resume_agents)?;
         chosen(change, "command_notice", &mut self.command_notice)?;
         chosen(change, "agent_access", &mut self.agent_access)?;

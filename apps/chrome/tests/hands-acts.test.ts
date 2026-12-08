@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test'
 import type { HandsPorts } from '../src/hands/acts.ts'
 import { HandActs } from '../src/hands/acts.ts'
 import type { PagePort } from '../src/hands/interact.ts'
-import type { HandTab } from '../src/hands/tabs.ts'
+import { HandTabs } from '../src/hands/tabs.ts'
 
 /** What `work` failed with, or `no error`. */
 const failure = (work: Promise<unknown>): Promise<string> =>
@@ -25,7 +25,12 @@ const LINES = [
 ]
 
 function fake() {
-  const tabs = new Map<string, HandTab>([['w1', { key: 'w1', id: 1 }]])
+  let made = 1
+  const tabs = new HandTabs(1, {
+    create: async () => ({ id: (made += 1), split: true }),
+    remove: async () => undefined,
+    watch: () => undefined,
+  })
   let lines = [...LINES]
   const went: string[] = []
   const page = (): PagePort => ({
@@ -50,14 +55,8 @@ function fake() {
     told: () => [],
   })
   const ports: HandsPorts = {
-    tabs: {
-      get: (key) => {
-        const tab = tabs.get(typeof key === 'string' ? key : 'w1')
-        if (tab === undefined)
-          throw new Error(`there is no browser tab \`${typeof key === 'string' ? key : ''}\``)
-        return tab
-      },
-    },
+    beside: true,
+    tabs,
     page,
     go: async (tab, url) => {
       went.push(`${tab.key} ${url}`)
@@ -91,11 +90,21 @@ describe('HandActs', () => {
     expect(done.state).toContain('- - text "0 items"')
   })
 
-  test("there are no tabs of the agent's own to show or close", () => {
+  test('the actions are the page’s and close', () => {
     const { acts } = fake()
     expect(Object.keys(acts.doers).toSorted()).toEqual(
-      ['guide', 'interact', 'open', 'screenshot', 'steps'].toSorted(),
+      ['close', 'guide', 'interact', 'open', 'screenshot', 'steps'].toSorted(),
     )
+  })
+
+  test('open beside makes a tab of its own beside the chat’s, and close ends it', async () => {
+    const { acts, went } = fake()
+    const opened = await acts.doers.open({ url: 'docs.test', beside: true })
+    expect(went).toEqual(['w2 https://docs.test'])
+    expect(opened.report).toStartWith(
+      'w2 (browser): Opened https://docs.test. It is side by side with w1',
+    )
+    expect((await acts.doers.close({ tab: 'w2' })).report).toBe('Closed w2.')
   })
 
   test('a screenshot carries its picture', async () => {
@@ -119,7 +128,7 @@ describe('HandActs', () => {
     expect(overview).toContain('- commands: Short steps')
     expect(overview).toContain('- pages: A site in the tab `w1`')
     expect(await failure(acts.doers.guide({ topic: 'terminals' }))).toContain(
-      'no topic `terminals`: the topics are window, commands, pages.',
+      'no topic `terminals`: the topics are window, commands, pages, tabs.',
     )
   })
 })

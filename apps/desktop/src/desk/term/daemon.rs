@@ -4,6 +4,9 @@
 //! folder, shown over the one connection the app keeps to the daemon's `serve`. The session the
 //! desk started still answers the window tool until the contract carries what it reads. Any
 //! failure (no localixd, a grant without `terminals.shell`) leaves the tab on the app's session.
+//!
+//! The same connection carries the agents' calls to the person's Chrome (`desk/chrome.rs`),
+//! with or without the switch.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -14,9 +17,9 @@ use crate::terminal::daemon::{self, Client, DaemonSurface};
 
 /// How long localixd's `acp` may take to have its `serve` listening: it waits 20 s itself.
 const START_MOST: Duration = Duration::from_secs(25);
-/// The one connection to localixd's terminals for every tab of the app that shows one, made at
-/// the first; none where localixd's folder is not known. The app is one person's, as the daemon
-/// it speaks to is.
+/// The one connection to localixd for every tab of the app that shows one of its terminals and
+/// every call to Chrome, made at the first; none where localixd's folder is not known. The app
+/// is one person's, as the daemon it speaks to is.
 static CLIENT: OnceLock<Option<Client>> = OnceLock::new();
 /// The grid a terminal opens at, before its view says its own.
 const OPENED: (u16, u16) = (80, 24);
@@ -27,7 +30,7 @@ pub(super) fn surface(dir: &Path) -> Option<Arc<DaemonSurface>> {
     if !daemon::switched_on() {
         return None;
     }
-    let client = CLIENT.get_or_init(client).as_ref()?;
+    let client = shared()?;
     match DaemonSurface::open(client, dir, OPENED) {
         Ok(surface) => Some(Arc::new(surface)),
         Err(why) => {
@@ -35,6 +38,11 @@ pub(super) fn surface(dir: &Path) -> Option<Arc<DaemonSurface>> {
             None
         }
     }
+}
+
+/// The app's one connection to localixd, made at its first use.
+pub(in crate::desk) fn shared() -> Option<&'static Client> {
+    CLIENT.get_or_init(client).as_ref()
 }
 
 /// The client of the daemon's socket, its `serve` started by the localixd the app uses.

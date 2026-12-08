@@ -4,13 +4,13 @@
  * changes its title, colour and fold, `ungroup` takes tabs out. Only titles and addresses are
  * seen; nothing is read or done inside a tab but `w1`. Everything a call names is checked before
  * the first change, so a call that is refused changes nothing, and a group holding the tab the
- * person is on is never collapsed, since Chrome would move them off it.
+ * person is on is never collapsed, since Chrome would move them off it. `close` with their ids
+ * closes tabs of the person's they asked to close, never the one the chat is beside.
  */
 import { clipped } from './reading.ts'
 
-/** Chrome's colours for a tab group. */
+/** Chrome's group colours, in the order a new group with none asked takes the first one free. */
 export const GROUP_COLORS = [
-  'grey',
   'blue',
   'red',
   'yellow',
@@ -19,6 +19,7 @@ export const GROUP_COLORS = [
   'purple',
   'cyan',
   'orange',
+  'grey',
 ] as const
 type GroupColor = (typeof GROUP_COLORS)[number]
 
@@ -54,6 +55,7 @@ export interface WindowTabsPort {
   readonly group: (ids: readonly number[], into: number | null, windowId: number) => Promise<number>
   readonly ungroup: (ids: readonly number[]) => Promise<void>
   readonly update: (groupId: number, change: GroupChange) => Promise<void>
+  readonly remove: (ids: readonly number[]) => Promise<void>
 }
 
 type Input = Readonly<Record<string, unknown>>
@@ -109,6 +111,28 @@ function changeOf(input: Input): GroupChange {
   }
 }
 
+/** Refused when the person is on a tab of the group to fold: Chrome would move them off it. */
+function refuseFolding(
+  tabs: readonly TabInfo[],
+  into: number | null,
+  chosen: readonly TabInfo[],
+): void {
+  const front = tabs.find(
+    (tab) => tab.active && ((into !== null && tab.groupId === into) || chosen.includes(tab)),
+  )
+  if (front !== undefined)
+    throw refused(
+      `the person is on ${front.id}, a tab of this group, and a group they are on is never collapsed (Chrome would move them off it), even if they say so: ask them to go to another tab first`,
+    )
+}
+
+/** A new group's change: with no colour asked, one the window's other groups lack, to tell it apart. */
+function coloured(change: GroupChange, groups: readonly GroupInfo[]): GroupChange {
+  if (change.color !== undefined) return change
+  const color = GROUP_COLORS.find((one) => !groups.some((group) => group.color === one))
+  return color === undefined ? change : { ...change, color }
+}
+
 export class WindowGroups {
   constructor(
     private readonly port: WindowTabsPort,
@@ -151,17 +175,10 @@ export class WindowGroups {
       throw refused(`${pinned.id} is pinned, and pinned tabs stay out of groups`)
     if (into !== null && !groups.some((one) => one.id === into))
       throw refused(`there is no group ${into} in this window: \`tabs\` lists them`)
-    if (change.collapsed === true) {
-      const front = tabs.find(
-        (tab) => tab.active && ((into !== null && tab.groupId === into) || chosen.includes(tab)),
-      )
-      if (front !== undefined)
-        throw refused(
-          `the person is on ${front.id}, a tab of this group, and a group they are on is never collapsed (Chrome would move them off it), even if they say so: ask them to go to another tab first`,
-        )
-    }
+    if (change.collapsed === true) refuseFolding(tabs, into, chosen)
     const id = named === null ? (into as number) : await this.port.group(named, into, window)
-    if (Object.keys(change).length > 0) await this.port.update(id, change)
+    const asked = named !== null && into === null ? coloured(change, groups) : change
+    if (Object.keys(asked).length > 0) await this.port.update(id, asked)
     const after = (await this.port.groups(window)).find((one) => one.id === id)
     const name = after === undefined ? '' : ` ${nameOf(after)}`
     if (named === null) return `Group ${id} is now${name}.`
@@ -186,6 +203,19 @@ export class WindowGroups {
     const out = chosen.map((tab) => tab.id)
     await this.port.ungroup(out)
     return `Took ${ids(out)} out of ${out.length === 1 ? 'its group' : 'their groups'}.`
+  }
+
+  /** Closes the person's tabs `ids`, never the one the chat is beside. */
+  async close(input: Input): Promise<string> {
+    const named = idsOf(input['ids'])
+    if (named === null) throw refused("`close` takes `ids`, the person's tabs as `tabs` lists them")
+    const window = await this.port.window()
+    const chosen = this.known(await this.port.tabs(window), named)
+    const own = chosen.find((tab) => tab.id === this.beside)
+    if (own !== undefined)
+      throw refused(`${own.id} is the tab this chat is beside, and it is never closed here`)
+    await this.port.remove(named)
+    return `Closed ${ids(named)}: ${chosen.map((tab) => clipped(tab.title, 40)).join(', ')}.`
   }
 
   /** The tabs `named`, each one in this window. */

@@ -1,7 +1,6 @@
 //! Commands carried out in one native window; every refusal is sent to its caller.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::SyncSender;
 
 use crate::browser::deck::Deck;
@@ -9,9 +8,8 @@ use crate::browser::panel::{self, Opening};
 use crate::browser::strip::{Click, Key};
 use crate::browser::{Heard, frame, platform, strip};
 
+use super::super::Cmd;
 use super::super::commands::Drawn;
-use super::super::web::on_browser;
-use super::super::{Cmd, Window};
 use super::{On, act};
 
 #[path = "host_dispatch_term.rs"]
@@ -23,12 +21,6 @@ impl On<'_> {
             return;
         };
         let at = open.nav_at();
-        if let Some(key) = open
-            .visible_browser()
-            .filter(|key| Some(*key) != open.shown_key())
-        {
-            let _ = act(self.deck, Click::Show(key), self.shared);
-        }
         self.clicked(&strip::moved(said, at));
     }
 
@@ -91,22 +83,18 @@ impl On<'_> {
     fn carry_out(&mut self, command: Cmd) {
         let (shared, proxy) = (self.shared, self.proxy);
         match command {
-            Cmd::Open { window, reply } => self.open(&window, &reply),
             Cmd::Panel(opening) => self.panel(opening),
             Cmd::Paint(id) => self.paint(id),
             Cmd::TermProbe(id, probe, reply) => drop(reply.send(self.term_probe(id, probe))),
             Cmd::TermShot(id, reply) => self.term_shot(id, reply),
             Cmd::PanelMenu(id, at, items, above) => self.panel_menu(id, at, &items, above),
-            Cmd::PanelLink(id, url) => term::in_tab(shared, id, url),
-            Cmd::TermLink(id, url) => self.term_link(id, url),
-            Cmd::Link(project, url) => self.link(Some(project), url),
+            Cmd::Link(url) => term::link(&url),
+            Cmd::Outside(path) => term::outside(&path),
             Cmd::CommandEnded(id, code, took) => self.command_ended(id, code, took),
-            Cmd::Reveal(id) => self.reveal(id),
-            Cmd::Unanswered(id, at) => self.unanswered(id, at),
             Cmd::Unpanel(id) => {
                 if let Some(open) = self.deck.as_mut() {
                     if let Some(gone) = open.end_term(id) {
-                        shared.forget(&[Key::Term(gone)]);
+                        shared.forget(&[Key(gone)]);
                     }
                     open.refresh(shared);
                 }
@@ -155,9 +143,8 @@ impl On<'_> {
             Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),
             Cmd::StatusClicked(said) => self.clicked_below(&said, Deck::status_top),
             Cmd::Restyle => self.restyled(),
-            // Find over a page draws itself: the toolbar's row, the page under it.
-            Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek, &shared.key)),
-            Cmd::Found(found) => self.on_deck(|open| open.found(&found)),
+            // Find in a terminal draws itself: the row, the terminal over it.
+            Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek)),
             Cmd::Act(said, reply) => self.agent_act(said, &reply),
             Cmd::Listing(reply) => {
                 let _ = reply.send(self.deck.as_ref().map(|open| open.listing(shared)));
@@ -171,30 +158,13 @@ impl On<'_> {
                     frame::dressed(&open.frame.native)
                 }));
             }
-            Cmd::Eval {
-                id,
+            Cmd::Peek {
+                panel,
                 script,
-                panel: Some(panel),
-                ..
-            } => self.eval_panel(id, &script, panel),
-            Cmd::Close => {
-                // The agent closed the browser: the terminals stay.
-                if let Some(open) = self.deck.as_mut() {
-                    let pages = open.web.as_ref().map(|tabs| tabs.listed().0);
-                    open.end_web(&pages.unwrap_or_default(), shared);
-                    open.refresh(shared);
-                }
-            }
-            command @ (Cmd::Eval { .. }
-            | Cmd::Navigate { .. }
-            | Cmd::NewTab { .. }
-            | Cmd::Adopt
-            | Cmd::SwitchTab { .. }
-            | Cmd::CloseTab { .. }
-            | Cmd::Frame(..)
-            | Cmd::Capture { .. }
-            | Cmd::Noted(_)
-            | Cmd::Exit(_)) => on_browser(command, self.deck, shared, proxy),
+                reply,
+            } => self.peek(panel, &script, &reply),
+            // The loop ends before it gets here (host_events.rs).
+            Cmd::Exit(_) => {}
         }
     }
 
@@ -213,7 +183,7 @@ impl On<'_> {
         {
             // Its project is not the one shown: the window stays where the person is, and a
             // terminal whose tab they closed is a tab of its project again.
-            if let (Key::Term(id), Some(open)) = (key, self.deck.as_mut()) {
+            if let (Key(id), Some(open)) = (key, self.deck.as_mut()) {
                 open.unhide_term(id);
                 open.refresh(self.shared);
             }
@@ -221,32 +191,6 @@ impl On<'_> {
             return;
         }
         let _ = reply.send(act(self.deck, said, self.shared));
-    }
-
-    /// Page `id` drew: it is seen through no more, and the strip says that it draws.
-    fn reveal(&self, id: u32) {
-        let web = self.deck.as_ref().and_then(|deck| deck.web.as_ref());
-        if let Some(webview) = web.and_then(|tabs| tabs.at(Some(id))) {
-            platform::see_through(webview, false);
-        }
-        let _ = self.proxy.send_event(Cmd::Strip);
-    }
-
-    /// Page tab `id` waits for what was asked of it at `at`, and its view loads nothing any
-    /// more: the page never came, and the tab shows the line for it under the address it keeps.
-    fn unanswered(&self, id: u32, at: u64) {
-        let web = self.deck.as_ref().and_then(|deck| deck.web.as_ref());
-        let Some(view) = web.and_then(|tabs| tabs.at(Some(id))) else {
-            return;
-        };
-        let unloaded = &self.shared.unloaded;
-        if unloaded.waits(id, at)
-            && !platform::loading(view)
-            && unloaded.failed(id, at).is_some()
-            && let Some(line) = unloaded.line(id)
-        {
-            let _ = view.load_html(&line);
-        }
     }
 
     /// A command the person typed in terminal `id` ended: news for them, told to the app, where
@@ -260,26 +204,8 @@ impl On<'_> {
         let active = true;
         let keys = self.deck.as_ref().map(|deck| deck as &dyn panel::Keys);
         if panel::unattended(keys, id, took, after, active) {
-            let key = Key::Term(id).name();
+            let key = Key(id).name();
             (self.shared).heard(&key, Heard::Unattended { code, took });
-        }
-    }
-
-    fn open(&mut self, window: &Window, reply: &SyncSender<Result<(), String>>) {
-        let (shared, proxy) = (self.shared, self.proxy);
-        let opened = match self.deck.as_mut() {
-            Some(open) if open.web.is_some() => Err("the window is already open".into()),
-            Some(open) => open.open_web(window, shared, proxy),
-            None => Deck::for_web((self.target, self.steps), window, shared, proxy).map(|open| {
-                *self.deck = Some(open);
-            }),
-        };
-        // Whether the window is open now: a second open refused leaves the first one open.
-        let web = self.deck.as_ref().is_some_and(|open| open.web.is_some());
-        shared.open.store(web, Ordering::SeqCst);
-        let _ = reply.send(opened.clone());
-        if let (Ok(()), Some(open)) = (opened, self.deck.as_ref()) {
-            open.refresh(shared);
         }
     }
 
@@ -287,7 +213,7 @@ impl On<'_> {
         let alive = Arc::clone(&opening.3);
         // A terminal or a board of a project not shown opens out of sight there; one that opens
         // beside a tab in sight leaves the window to that tab.
-        let key = Key::Term(opening.0).name();
+        let key = Key(opening.0).name();
         let aside = crate::lock(&self.shared.scope).take_aside(&key);
         let shown = !self.out_of_sight(&key) && !aside && self.deck.is_some();
         let opened = match self.deck.as_mut() {
@@ -299,7 +225,9 @@ impl On<'_> {
         };
         match (opened, self.deck.as_ref()) {
             (Ok(()), Some(open)) => open.refresh(self.shared),
-            _ => alive.alive.store(false, Ordering::SeqCst),
+            _ => alive
+                .alive
+                .store(false, std::sync::atomic::Ordering::SeqCst),
         }
     }
 }
@@ -308,7 +236,7 @@ impl On<'_> {
 /// it the key window.
 impl panel::Keys for Deck {
     fn in_sight(&self, id: u32) -> bool {
-        let key = Key::Term(id);
+        let key = Key(id);
         self.shown_key() == Some(key) || self.sight().contains(&key)
     }
 

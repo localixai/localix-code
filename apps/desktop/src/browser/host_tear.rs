@@ -184,7 +184,7 @@ impl Looping {
             return false;
         }
         for one in carried {
-            deck.take_in(one, &self.shared);
+            deck.take_in(one);
         }
         deck.move_to(screen.0 - GRAB.0, screen.1 - GRAB.1);
         deck.layout();

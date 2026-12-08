@@ -1,5 +1,3 @@
-A page's steps also take `--dialog accept|dismiss` and `--answer TEXT`.
-
 TAB (`w1`, `t2`) comes first, and only when what the step needs still follows it: `wait t3
 ready` waits in t3 for "ready", `wait t3` waits for "t3". With none, a step works in the tab of
 its kind the step before used, else the one you used last; each answer starts with its tab's id.
@@ -15,6 +13,6 @@ Enter is `--enter` or `press Enter`. After `--` the rest of the step is values.
 ```
 
 The steps run in order in one call, each checked before the first runs. The first that fails or
-misses (a ref gone, a name no control has, text that never showed, a script that threw) stops
+misses (a ref gone, a name no control has, text that never showed) stops
 the rest, and the call is an error. The answer is a line a step and, once, the last step's tab:
-a page's changes told against what you last read whole. At most 16 steps, a `shot` only last.
+a page as Chrome tells it. At most 16 steps, a `shot` only last.

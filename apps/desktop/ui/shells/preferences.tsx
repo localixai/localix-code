@@ -15,7 +15,6 @@ const options: Choices = [['left', 'Left Option'], ['right', 'Right Option'], ['
 const resumes: Choices = [['on', 'When the App Opens'], ['off', 'Never']]
 const access: Choices = [['on', 'On'], ['off', 'Off']]
 const ligatures: Choices = [['on', 'On'], ['off', 'Off']]
-const links: Choices = [['ask', 'Ask Each Time'], ['tab', 'In a Tab'], ['browser', 'In Default Browser']]
 const notices: Choices = [['10s', 'After 10 Seconds'], ['30s', 'After 30 Seconds'], ['1m', 'After 1 Minute'], ['5m', 'After 5 Minutes'], ['off', 'Never']]
 const fonts = (given: SettingsFrame['ui_fonts']): Choices => (given ?? []).map(({ id, name }) => [id, name] as const)
 
@@ -100,8 +99,6 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
       <Choice {...state} id="option_meta" title="Option key as Meta" choices={options}
         note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters." />
       <Choice {...state} id="ligatures" title="Ligatures" choices={ligatures} note="Letters the code font joins, such as -> and !=, drawn joined." />
-      <Choice {...state} id="open_links" title="Open links" choices={links}
-        note="Where a web link opens, Command-clicked in a terminal or clicked in a chat's answer: asked each time, in a tab of this window, or in the default browser." />
       <Choice {...state} id="resume_agents" title="Resume agents" choices={resumes}
         note="A coding agent left running in a terminal goes on in its session there when the app opens again." />
       <Choice {...state} id="command_notice" title="Finished commands" choices={notices}

@@ -49,19 +49,9 @@ impl Deck {
         }
     }
 
-    /// The browser keeps its toolbar while a neighboring chat has focus.
-    pub(in super::super) fn visible_browser(&self) -> Option<Key> {
-        let key = Key::Web(self.web.as_ref()?.active_id());
-        let focused = self.shown_key();
-        (self.nav.is_some()
-            && (focused == Some(key)
-                || (focused.is_some_and(session::chat) && self.sight().contains(&key))))
-        .then_some(key)
-    }
-
-    /// Where toolbar coordinates begin, independent of the focused pane.
+    /// Where the points of the view under the strip begin: at the pane in focus.
     pub(in super::super) fn nav_at(&self) -> (f64, f64) {
-        let key = self.visible_browser().or_else(|| self.shown_key());
+        let key = self.shown_key();
         let (x, top) = self.pane_origin(key);
         (x, top + self.docs_over(key))
     }

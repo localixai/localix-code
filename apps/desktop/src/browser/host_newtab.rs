@@ -8,7 +8,7 @@ use crate::browser::{Asked, Heard, icons, session};
 
 impl On<'_> {
     /// The title bar's one Create menu adds a work session or content to the current one: a
-    /// terminal, a page, its chat (reached when it has one, as Open Chat does), a tab of each kind
+    /// terminal, the board, its chat (reached when it has one, as Open Chat does), a tab of each kind
     /// a person opens (the Store), an agent's terminal.
     pub(super) fn add_work_content(&mut self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
@@ -45,7 +45,6 @@ impl On<'_> {
             keyed("New Work Session", "term", "new-work-session"),
             Entry::Line { line: true },
             keyed("New Terminal", "term", "new-terminal"),
-            keyed("New Page", "web", "new-page"),
             keyed("Board", "board", "board"),
         ];
         entries.extend(companion.map(|chat| keyed(chat.title, chat.id, chat.id)));
@@ -64,13 +63,12 @@ impl On<'_> {
             },
         ]);
         // The kinds follow the chat's line, when there is one, and the agents follow the kinds.
-        let first_kind = 4 + usize::from(companion.is_some());
+        let first_kind = 3 + usize::from(companion.is_some());
         let first_agent = first_kind + kinds.len();
         let asked = match open.pick(at, &entries) {
             Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
-            Some(2) => Asked::Page(None),
-            Some(3) => Asked::Board,
+            Some(2) => Asked::Board,
             Some(at) if at < first_kind => return self.open_chat(),
             Some(at) if at < first_agent => match kinds.get(at - first_kind) {
                 Some(about) => Asked::Kind(about.id),
@@ -97,7 +95,7 @@ impl On<'_> {
 
     /// The session's terminal in front with the keys (⌃`), or a new one where it has none.
     pub(super) fn show_terminal(&mut self) {
-        let terminal = |key: Key| matches!(key, Key::Term(_)) && !session::chat(key);
+        let terminal = |key: Key| matches!(key, Key(_)) && !session::chat(key);
         if !self.enter(terminal) {
             self.ask(Asked::Terminal(None));
         }

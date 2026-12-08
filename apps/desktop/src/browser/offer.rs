@@ -1,7 +1,8 @@
 //! The window's offer bar: a row under the strip that offers the person something at the moment
-//! it fits, with a button that does it and Not Now (the app keeps their answers: offers.rs). Today
-//! one source: an update that is ready (updates.rs). Another is a function here that says its
-//! offer for the tab shown. The window also keeps here which coding agent each terminal runs in
+//! it fits, with a button that does it and Not Now (the app keeps their answers: offers.rs). Two
+//! sources: an update that is ready (updates.rs), and Localix Code for Chrome, offered once a run
+//! from the first time an agent's page found no Chrome to open in. Another is a function here
+//! that says its offer for the tab shown. The window also keeps here which coding agent each terminal runs in
 //! front, which the side marks it by.
 
 use std::collections::HashMap;
@@ -14,6 +15,12 @@ use serde::Serialize;
 /// the store is the one the app's writers share, so it is not asked each time. Only the person's
 /// own answer changes it, and that is taken at once.
 const DUE_FOR: Duration = Duration::from_secs(5);
+
+/// The offer of Localix Code for Chrome, by its id: the agents' pages open in the person's
+/// Chrome through it.
+pub(crate) const CHROME: &str = "chrome";
+/// Where Localix Code for Chrome is installed from.
+pub const CHROME_PAGE: &str = "https://code.localix.ai/chrome";
 
 /// The bar's height, in points, while it shows.
 pub(super) const ROW: f64 = 36.0;
@@ -40,6 +47,17 @@ pub(super) struct Offers {
     answers: Mutex<Option<Arc<dyn super::Answers>>>,
     /// What the store last said of whether each offer is due, and when.
     dues: Mutex<HashMap<String, (Instant, bool)>>,
+    /// Where the offer of Localix Code for Chrome stands in this run; never kept.
+    chrome: Mutex<Chrome>,
+}
+
+/// The offer of Localix Code for Chrome in a run: not wanted yet, shown, or answered.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Chrome {
+    #[default]
+    Unasked,
+    Wanted,
+    Answered,
 }
 
 impl Offers {
@@ -112,8 +130,13 @@ impl Offers {
         crate::lock(&self.runs).get(key).copied()
     }
 
-    /// The bar for the tab shown now, if any: an update that is ready is offered on any tab.
+    /// The bar for the tab shown now, if any, one at a time: an update that is ready, on any
+    /// tab, else Localix Code for Chrome while it is wanted.
     pub(super) fn bar(&self) -> Option<Bar> {
+        self.update_bar().or_else(|| self.chrome_bar())
+    }
+
+    fn update_bar(&self) -> Option<Bar> {
         let (id, says) = super::updates::offer(&crate::update::app().told())?;
         // Announced in a dialog, it is not said twice at once.
         (self.due(&id) && !super::dialog::up()).then(|| Bar {
@@ -124,10 +147,36 @@ impl Offers {
         })
     }
 
+    /// An agent's page found no Chrome to open in: the offer shows, the first time in a run;
+    /// whether it was not wanted before.
+    pub(super) fn want_chrome(&self) -> bool {
+        let mut chrome = crate::lock(&self.chrome);
+        let first = *chrome == Chrome::Unasked;
+        if first {
+            *chrome = Chrome::Wanted;
+        }
+        first
+    }
+
+    /// The offer of Localix Code for Chrome, while it is wanted and not answered.
+    fn chrome_bar(&self) -> Option<Bar> {
+        (*crate::lock(&self.chrome) == Chrome::Wanted).then(|| Bar {
+            id: CHROME.to_string(),
+            says: "Agents use Chrome for web pages.".to_string(),
+            take: Some("Install Localix Code for Chrome".to_string()),
+            later: Some("Not Now".to_string()),
+        })
+    }
+
     /// The person clicked the bar's button that does it (`take`), or the other: the offer to
     /// take, which is the desk's to carry out (it may ask first); put off, it waits.
     pub(super) fn clicked(&self, bar: Option<&Bar>, take: bool) -> Option<String> {
         let bar = bar?;
+        // Chrome's offer is this run's: either answer ends it, and nothing is kept.
+        if bar.id == CHROME {
+            *crate::lock(&self.chrome) = Chrome::Answered;
+            return take.then(|| bar.id.clone());
+        }
         match (take, bar.take.is_some()) {
             (true, true) => Some(bar.id.clone()),
             (true, false) => None,

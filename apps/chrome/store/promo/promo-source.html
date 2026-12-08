@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- The Chrome Web Store's promo tiles, drawn by Chrome: `#small` 440×280, `#marquee` 1400×560.
+     Render each at its size (README in ../, "Promo tiles"). Dark only, the lab's bird. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Localix Code for Chrome promo tiles</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: #0b0b0b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+      .tile { position: relative; overflow: hidden; color: #f4f4f4;
+        background: radial-gradient(circle at 88% 12%, rgba(120, 150, 255, 0.10), transparent 30%), #0b0b0b; }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .brand img { width: 40px; height: 40px; }
+      .brand-name { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+      .small { width: 440px; height: 280px; padding: 30px 32px; }
+      .small h1 { margin: 44px 0 12px; font-size: 36px; line-height: 1.02; letter-spacing: -0.04em; }
+      .small p { margin: 0; color: #a3a3a3; font-size: 14px; }
+      .marquee { width: 1400px; height: 560px; padding: 66px 72px; }
+      .marquee .copy { width: 520px; }
+      .marquee .brand img { width: 48px; height: 48px; }
+      .marquee .brand-name { font-size: 22px; }
+      .marquee h1 { margin: 64px 0 22px; font-size: 62px; line-height: 0.98; letter-spacing: -0.05em; }
+      .marquee p { margin: 0; color: #a8a8a8; font-size: 20px; line-height: 1.5; }
+      .frame { position: absolute; top: 64px; right: 56px; width: 700px; height: 438px; overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+      .frame img { width: 100%; height: 100%; object-fit: cover; object-position: right top; }
+    </style>
+  </head>
+  <body>
+    <section id="small" class="tile small">
+      <div class="brand"><img src="../../public/logo.svg" alt="" /><div class="brand-name">Localix Code</div></div>
+      <h1>Your coding agent,<br />beside any page.</h1>
+      <p>Claude Code, Codex or any ACP agent, in Chrome.</p>
+    </section>
+    <section id="marquee" class="tile marquee">
+      <div class="copy">
+        <div class="brand"><img src="../../public/logo.svg" alt="" /><div class="brand-name">Localix Code for Chrome</div></div>
+        <h1>Your coding agent,<br />beside any page.</h1>
+        <p>It reads the page you are on, fills in forms, opens a page beside yours and sorts your tabs, through the agents already on your computer.</p>
+      </div>
+      <div class="frame"><img src="../screenshots/01-fill-a-form.jpg" alt="" /></div>
+    </section>
+  </body>
+</html>

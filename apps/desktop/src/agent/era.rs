@@ -23,11 +23,11 @@ const LISTED_FOR: u64 = 300_000;
 /// What the server is for, which a host may keep in view while the tool itself waits to be
 /// looked up: every kind of tab and what one would ask of it, and nothing the tool's own
 /// description says. A server with more tools says more (`agent::INSTRUCTIONS`).
-pub const INSTRUCTIONS: &str = "A window the person watches, holding this project's tabs: web pages \
-    (check a page you build, play a UI flow, size it as a phone, take a screenshot), real \
-    terminals (a REPL, an installer's questions, a login, another agent's interface) and the \
-    project's kanban board of cards (plan work, take a card, hand it in for the person's review). \
-    The one tool, `window`, opens, acts in, pictures and closes them.";
+pub const INSTRUCTIONS: &str = "A window the person watches, holding this project's tabs: real \
+    terminals (a REPL, an installer's questions, a login, another agent's interface), the \
+    project's kanban board of cards (plan work, take a card, hand it in for the person's review), \
+    and web pages in the person's Chrome (check a page you build, play a UI flow, take a \
+    screenshot). The one tool, `window`, opens, acts in, pictures and closes them.";
 
 /// The era a request is served in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

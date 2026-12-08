@@ -69,7 +69,7 @@ impl Deck {
             return false;
         };
         let laid = self.panes().unwrap_or_else(|| {
-            let (size, left, top) = self.area(false);
+            let (size, left, top) = self.area();
             let area = Rect::new(left, top, size.width, size.height);
             Laid {
                 panes: vec![(shown, area)],

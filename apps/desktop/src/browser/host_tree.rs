@@ -18,7 +18,6 @@ enum Item {
     NewFile,
     NewFolder,
     OpenTab,
-    OpenPage,
     OpenText,
     OpenOutside,
     OpenProject,
@@ -37,7 +36,6 @@ impl Item {
             Self::NewFile => "New File…",
             Self::NewFolder => "New Folder…",
             Self::OpenTab => "Open in New Tab",
-            Self::OpenPage => "Open as Page",
             Self::OpenText => "Open as Text",
             Self::OpenOutside => "Open in Default App",
             Self::OpenProject => "Open as Project",
@@ -56,13 +54,10 @@ impl Item {
 /// itself), a folder or a file: what it opens or holds, its place and name, its path given to
 /// the terminal in sight, and its path copied.
 fn groups(path: &Path, rel: &str, dir: bool) -> Vec<Vec<Item>> {
-    // A file opens in a tab whatever it is (the app says how: an editor, a page). Markup has a
-    // second way: the page it renders, or, for a picture a pick shows drawn, its text.
-    let second = match (guard::renders(path), guard::drawn(path)) {
-        (true, false) => Some(Item::OpenPage),
-        (true, true) => Some(Item::OpenText),
-        (false, _) => None,
-    };
+    // A file opens whatever it is (the app says how: an editor, else the app the system opens
+    // it with). A picture written as text, which a pick shows drawn, has its text as a second
+    // way.
+    let second = guard::drawn(path).then_some(Item::OpenText);
     // A folder under the project opens as a project of its own, as Open Folder… would; the
     // tree's own folder is the project already.
     let mut groups = match dir {
@@ -240,12 +235,6 @@ impl On<'_> {
             }
             Item::OpenTab => (self.shared).heard(project, Heard::Asked(Asked::File(at))),
             Item::OpenText => (self.shared).heard(project, Heard::Asked(Asked::Text(at))),
-            Item::OpenPage => {
-                if let Ok(address) = url::Url::from_file_path(&at) {
-                    let page = Asked::Page(Some(address.into()));
-                    (self.shared).heard(project, Heard::Asked(page));
-                }
-            }
             Item::OpenOutside => {
                 if let Ok(address) = url::Url::from_file_path(&at) {
                     platform::open_outside(address.as_str());

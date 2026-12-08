@@ -12,7 +12,7 @@ import { apply, KEY, messageOf, resolved, send, stringify, then } from './start'
 import { type Answer, answer, told } from './told'
 
 // `evaluate`: the caller's script runs in the page realm and its value comes back
-// as compact text (see `script_forms` in script.rs for how it is started).
+// as compact text (the host that loads the probe says how it is started).
 const MAX_EVAL = 8000
 function serialize(v: unknown): string {
   const cap = (s: string) => (s.length > MAX_EVAL ? `${s.slice(0, MAX_EVAL)}… [truncated, ${s.length} chars]` : s)
@@ -58,7 +58,7 @@ const ready = () => document.readyState
 
 /** A call the native side makes, handed the arguments it wrote for it. */
 type Call = (args: unknown) => unknown
-// The native side writes each call's arguments (webview.rs, script.rs) in the shape that call
+// The host writes each call's arguments in the shape that call
 // takes: they are read here as that shape, not checked again.
 const CALLS: { readonly [name: string]: Call | null | undefined } = {
   __proto__: null,

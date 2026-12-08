@@ -1,6 +1,5 @@
-//! The browser: a native window on the system WebView, observed and acted on through a probe
-//! script in the page. [`Page`] is the window as a view ([`crate::view::View`]); [`Driver`] is the
-//! browser's own, fuller surface (navigate, read, keys, scripts).
+//! The window: a native window of tabs (terminals, files, the board, chats), its strip and side
+//! drawn by the system WebView. Web pages are not its: they open in the person's Chrome.
 
 mod agents;
 mod alerts;
@@ -10,7 +9,6 @@ mod alerts_macos;
 mod app_menu;
 #[cfg(target_os = "macos")]
 mod appkit;
-mod calls;
 mod capture;
 mod carry;
 mod carry_zones;
@@ -20,10 +18,8 @@ mod chip;
 #[path = "browser/chip_other.rs"]
 mod chip;
 mod choice;
-mod comments;
 mod deck;
 mod dialog;
-mod feedback;
 mod file_icons;
 mod frame;
 mod glide;
@@ -38,11 +34,9 @@ mod menu;
 mod menu_gtk;
 #[cfg(target_os = "macos")]
 mod motion;
-mod notices;
 #[cfg(target_os = "macos")]
 mod nspanel;
 mod offer;
-mod page;
 #[cfg(target_os = "macos")]
 mod pane;
 mod panel;
@@ -50,39 +44,23 @@ mod panel;
 mod pasteboard;
 mod placement;
 mod platform;
-mod popup;
 mod presence;
 #[cfg(target_os = "macos")]
 mod presses;
 mod scope;
-mod script;
-mod secret;
 mod session;
 mod settings;
 mod settings_in;
 mod shortcuts;
-mod sizes;
 mod split;
 mod status_items;
 mod strip;
 mod tab_view;
-mod tabs;
-mod term_links;
 mod term_view;
 mod told;
-mod toolbar;
 mod tree;
-mod turn;
-mod unloaded;
 mod updates;
-mod viewport;
-mod webview;
 mod windows;
-
-use std::time::Duration;
-
-use crate::view::{Action, Element, ViewResult};
-use serde::{Deserialize, Serialize};
 
 pub use agents::{
     Launch as AgentLaunch, Resumed as AgentResumed, commands_path, continued as agent_continued,
@@ -90,20 +68,17 @@ pub use agents::{
     names_session as agent_names_session, pinned as agent_pinned, resumed as agent_resumed,
     runs as agent_runs, started_on as agent_started_on,
 };
-pub use capture::{Clip, Shot};
+pub use capture::Shot;
 pub(crate) use file_icons::{drawing as file_drawing, of as file_picture, table as file_table};
 pub use guard::{drawn, loadable};
 pub use host::{
     Answers, Arranged, Arranging, Asked, Browser, CenterDid, Confirm, Drawn, Dressing, Heard,
-    Ledger, Past, Place, Side, Tab, TabKind, Visited, Went, Window, host,
+    Ledger, Past, Place, Side, TabKind, host,
 };
-pub use notices::{Armed, Notice};
-pub use page::Page;
+pub use offer::CHROME_PAGE;
 pub use panel::{Dropped, Loaded, Panel};
 pub use platform::trash;
-pub use strip::HOME;
 pub use strip::{BOARD, FILE, Working, made};
-pub use tabs::MAX_TABS;
 pub use term_view::{
     CarrySeen, Edit, Painted, PaneSeen, Picture, Pointing, Reader, TermAnswer, TermLook, TermProbe,
     TermSeen, TermViews,
@@ -111,10 +86,6 @@ pub use term_view::{
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use term_view::{TermPainter, term_picture};
 pub use told::{Branch, EntryDid, Leaf, Tree, TreeDid};
-pub(crate) use toolbar::owns;
-pub use turn::Sent;
-pub use viewport::Viewport;
-pub use webview::WebviewDriver;
 
 /// Whether a coding agent left running in a terminal goes on in its session there as the app
 /// opens again: the person's setting (Settings, Terminal).
@@ -139,91 +110,6 @@ pub fn has_display() -> bool {
     !cfg!(target_os = "linux")
         || std::env::var_os("DISPLAY").is_some()
         || std::env::var_os("WAYLAND_DISPLAY").is_some()
-}
-
-/// One atomic read of the page, as the probe takes it: the controls a person can see and use, the
-/// text around them, and where the page is scrolled.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct Observation {
-    /// Changes with the document; an action carries it so it never lands on a newer page.
-    pub epoch: String,
-    pub url: String,
-    pub title: String,
-    pub text: String,
-    /// The page as an outline: headings and text, controls with their refs (`[ref=e3]`).
-    #[serde(default)]
-    pub outline: String,
-    pub viewport: Size,
-    pub scroll: Scroll,
-    pub elements: Vec<Element>,
-    /// The page says it is still working (parsing, fetching its own data, a progress bar).
-    #[serde(default)]
-    pub busy: bool,
-    /// How many times its words or nodes changed, anywhere in the document.
-    #[serde(default)]
-    pub revision: u64,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
-pub struct Size {
-    pub w: u32,
-    pub h: u32,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, Serialize)]
-pub struct Scroll {
-    pub y: i64,
-    pub height: i64,
-}
-
-impl From<Observation> for crate::view::Observation {
-    fn from(page: Observation) -> Self {
-        Self {
-            epoch: page.epoch,
-            location: page.url,
-            title: page.title,
-            text: page.text,
-            outline: page.outline,
-            elements: page.elements,
-            busy: page.busy,
-            scroll: page.scroll.y,
-            revision: page.revision,
-        }
-    }
-}
-
-/// A browser driven one page at a time: observed and acted on in turn.
-pub trait Driver {
-    fn navigate(&self, url: &str) -> ViewResult<()>;
-    /// Wait until the document is usable (loaded, or parsed while images and frames still load),
-    /// up to `timeout`.
-    fn wait_loaded(&self, timeout: Duration) -> ViewResult<()>;
-    fn observe(&self) -> ViewResult<Observation>;
-    /// The epoch of the document now, without observing it whole.
-    fn epoch(&self) -> ViewResult<String>;
-    /// Perform `action` against the observation with `epoch`, then let the page settle.
-    fn act(&self, epoch: &str, action: &Action) -> ViewResult<()>;
-    /// Give the page a size of its own, as `size` names it (`iPhone 15 Pro`, `mobile`, `393x852`;
-    /// `window` for the whole window), then let it settle; what it is now, in words. Layout only:
-    /// the user agent stays.
-    fn frame(&self, size: &str) -> ViewResult<String>;
-    /// Press `keys` (chords such as "ArrowUp", "Ctrl+A") on the focused element, `delay_ms` apart,
-    /// then let the page settle.
-    fn press(&self, keys: &[String], delay_ms: u64) -> ViewResult<()>;
-    /// Run `source` (JavaScript) in the page and return its value as text, then let the page settle.
-    fn evaluate(&self, source: &str) -> ViewResult<String>;
-    /// The document's readable text from `offset`, at most `limit` characters.
-    fn read(&self, offset: usize, limit: usize) -> ViewResult<PageText>;
-    /// A picture of the viewport as drawn, or of the first element matching the CSS `selector`
-    /// (scrolled into view first, with a little of its surroundings).
-    fn screenshot(&self, selector: Option<&str>) -> ViewResult<Shot>;
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct PageText {
-    pub text: String,
-    pub total: usize,
-    pub offset: usize,
 }
 
 /// With `BROWSER_DEBUG` set, `line` on stderr: a driver's timings and navigations, for whoever

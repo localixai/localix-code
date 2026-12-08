@@ -1,7 +1,7 @@
 //! The desk's side of the ledger (ledger.rs): a pane owned is a row of its project's, a pane gone
-//! is closed, what a page showed and a terminal's title are kept. Each change of a project's past
-//! is a notice of its ledger (`Entity::Ledger`), with which the window's consumer
-//! (layout_drawn.rs) tells the window that past again, for its history menu and its address field.
+//! is closed, a terminal's title is kept. Each change of a project's past is a notice of its
+//! ledger (`Entity::Ledger`), with which the window's consumer (layout_drawn.rs) tells the window
+//! that past again, for its history menu.
 
 use std::path::Path;
 
@@ -13,10 +13,9 @@ use crate::layout::geometry::Side;
 mod kept;
 #[path = "titles.rs"]
 mod titles;
-use crate::browser::Went;
 use crate::feed::{Entity, Op};
 use crate::ledger::{self, Kind, Opened, Row};
-use crate::projects::{self, ProjectId};
+use crate::projects::ProjectId;
 pub(super) use titles::Titled;
 
 /// What a closing pane's row is closed with, taken from memory as it closes.
@@ -262,56 +261,6 @@ impl Desk {
         self.close_documents(&documents);
     }
 
-    /// Page `key` showed `went`: kept; a page the desk did not open (a popup) is a row of the
-    /// project it is of, else of the project shown, from now.
-    pub(super) fn went(&self, key: &str, went: &Went<'_>) {
-        let known = crate::lock(&self.ledger).get(key).copied();
-        let (row, project) = match known {
-            Some(known) => known,
-            None => {
-                // What this was told is late when its tab has closed since (it was queued while
-                // the tab closed): no row is made for a page that is gone.
-                let gone = (self.browser.as_ref())
-                    .is_some_and(|browser| !browser.pages().contains(&key.to_string()));
-                let Some(project) = self.project_of_group(went.group).filter(|_| !gone) else {
-                    return;
-                };
-                let opened = Opened {
-                    project,
-                    kind: Kind::Page,
-                    agent: None,
-                    title: went.title,
-                    url: Some(went.url),
-                    cwd: None,
-                    command: None,
-                };
-                // A page the window opened itself (a popup) is of the window the person works in,
-                // and of the session they look at, where its link was.
-                let session = self.seen_in(project, None);
-                self.keep(
-                    key,
-                    &opened,
-                    (None, self.in_use()),
-                    (session, true),
-                    (None, false),
-                );
-                let kept = crate::lock(&self.ledger).get(key).copied();
-                match kept {
-                    Some(known) => known,
-                    None => return,
-                }
-            }
-        };
-        let now = crate::board::now();
-        let news = self.feed.write(|write| {
-            ledger::went(write.tx(), row, went.url, went.title, now)
-                .and_then(|news| Self::news_of(write, project, news))
-        });
-        if let Err(why) = news {
-            log::warn!("what tab {key} showed is not in the ledger: {why}");
-        }
-    }
-
     /// A write of `project`'s ledger that was `news` (it changed what its past lists) is a notice
     /// of it, in the write's transaction; one that changed nothing is none.
     fn news_of(
@@ -323,14 +272,6 @@ impl Desk {
             true => write.record(&Entity::Ledger { project }, Op::Upserted),
             false => Ok(()),
         }
-    }
-
-    /// The project the window keys `group`, else Home.
-    fn project_of_group(&self, group: &str) -> Option<ProjectId> {
-        let known = projects::of_key(group).and_then(|id| self.project_by_id(id));
-        known
-            .or_else(|| self.home_project().ok())
-            .map(|project| project.id)
     }
 }
 

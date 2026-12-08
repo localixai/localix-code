@@ -1,11 +1,12 @@
 //! The desk: the `window` tool's actions over the window's tabs, kept per owner. An owner is a
 //! project (or a name an agent chose with `--as`); it opens, acts in, pictures and closes its own
-//! tabs, and never sees another's. Pages are `w1`, `w2`…; terminal sessions `t1`, `t2`…. The
+//! tabs, and never sees another's. Terminal sessions are `t1`, `t2`…; a web page is the person's
+//! Chrome's (`w1`, as Localix Code for Chrome names its tabs), and its calls are made there. The
 //! window is the person's: they may show, close or comment on any tab.
 //!
 //! Here, the desk itself and how a call is answered; `open`, `interact` and the rest are
-//! in `actions`, a page's tab in `web`, a terminal's in `term`, the board's in `board`, and
-//! the tab of a kind that draws itself (`crate::kind`) in `made`.
+//! in `actions`, a page in Chrome in `chrome`, a terminal's tab in `term`, the board's in
+//! `board`, and the tab of a kind that draws itself (`crate::kind`) in `made`.
 
 mod actions;
 mod agents;
@@ -20,9 +21,9 @@ mod board_session;
 mod board_told;
 mod call;
 mod center;
-mod changes;
 mod chat_context;
 mod chat_sources;
+mod chrome;
 mod close;
 mod edit;
 mod edit_disk;
@@ -55,8 +56,6 @@ mod sessions;
 mod steps;
 mod tab;
 mod term;
-mod told;
-mod web;
 mod workers;
 mod writes;
 
@@ -65,11 +64,19 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use crate::browser::{Browser, Page, Sent};
+use crate::browser::Browser;
 use crate::feed::{Entity, Op};
 use crate::projects::{Project, ProjectId};
 use crate::served::Served;
 use crate::terminal::Session;
+
+/// What became of words the person sent about a tab: a session of its owner that listens has
+/// them, or they are kept for the owner's next call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Sent {
+    Heard,
+    Kept,
+}
 
 pub use agents::{Agents, chat_agent};
 pub use args::{described, description, guide, schema};
@@ -82,8 +89,6 @@ use registry::Registry;
 pub use registry::Said;
 
 pub struct Desk {
-    /// The window's pages; none where no window shows (no display, or by choice).
-    page: Option<Page>,
     browser: Option<Browser>,
     sessions: Mutex<HashMap<u32, Arc<Session>>>,
     /// The workers the person ran from a board, by the terminal each runs in (`workers.rs`).
@@ -109,14 +114,8 @@ pub struct Desk {
     painting: Mutex<()>,
     /// What the agent asked the person to do, by tab, for the Event Center.
     asks: Mutex<HashMap<center::Subject, center::Ask>>,
-    /// Each web tab's page as the caller last read it whole.
-    seen: Mutex<HashMap<u32, Arc<Mutex<changes::Seen>>>>,
     /// What each chat's agent last read of what is open (`listed.rs`).
     listings: Mutex<listed::Listings>,
-    /// One lock per web tab: work in one never waits on another's.
-    locks: Mutex<HashMap<u32, Arc<Mutex<()>>>>,
-    /// Opening and closing tabs, one at a time.
-    tabs_change: Mutex<()>,
     shots: PathBuf,
     /// Each project's board, once it has been asked for.
     boards: Mutex<HashMap<ProjectId, board::Kept>>,
@@ -153,13 +152,14 @@ pub struct Desk {
     quit: OnceLock<Box<dyn Fn() + Send + Sync>>,
     /// What grants a chat's agent the window's tools (agents.rs), once the server serves them.
     agents: OnceLock<Arc<dyn Agents>>,
+    /// How a test build reaches Chrome (chrome.rs); the app reaches it through localixd.
+    chrome: OnceLock<chrome::Reach>,
 }
 
 impl Desk {
     /// A desk over `browser`'s window, or with no window at all (terminals only).
     pub fn new(
         browser: Option<Browser>,
-        headless: bool,
         shots: PathBuf,
         events: Arc<dyn Events>,
         store: Arc<crate::store::Store>,
@@ -177,7 +177,6 @@ impl Desk {
                 browser.answers(Arc::new(crate::offers::Kept(Arc::clone(&store))));
             }
             Self {
-                page: browser.clone().map(|browser| Page::new(browser, headless)),
                 browser,
                 sessions: Mutex::default(),
                 workers: Mutex::default(),
@@ -192,10 +191,7 @@ impl Desk {
                 center: Mutex::default(),
                 painting: Mutex::new(()),
                 asks: Mutex::default(),
-                seen: Mutex::default(),
                 listings: Mutex::default(),
-                locks: Mutex::default(),
-                tabs_change: Mutex::new(()),
                 shots,
                 boards: Mutex::default(),
                 next_board: AtomicU32::new(1),
@@ -215,6 +211,7 @@ impl Desk {
                 past: Mutex::default(),
                 quit: OnceLock::new(),
                 agents: OnceLock::new(),
+                chrome: OnceLock::new(),
             }
         });
         // A picture someone asked for earlier is not worth keeping for long.
@@ -312,43 +309,7 @@ impl Desk {
     /// have no window to send from.
     #[cfg(feature = "test-server")]
     pub fn person_says(&self, key: &str, words: &str) -> Option<Sent> {
-        self.kept(key, words)
-    }
-
-    /// `words` kept for the owner of tab `key`, and told to those who subscribed: whether a
-    /// session that listens has them, or they wait for the agent's next call.
-    fn kept(&self, key: &str, words: &str) -> Option<Sent> {
         self.hear(key, words, true)
-    }
-
-    /// The pages the window no longer has (the person closed it, or the tab) forgotten as a
-    /// closed tab is: a call on one is told there is no such tab, `list` names none, and the
-    /// owner hears `tab/closed`.
-    fn prune_pages(&self) {
-        let Some(page) = &self.page else { return };
-        let alive: Vec<String> = match &self.browser {
-            Some(browser) if page.is_open() => browser.pages(),
-            Some(_) => vec![],
-            None => return,
-        };
-        let gone: Vec<(String, Option<String>)> = {
-            let mut registry = crate::lock(&self.registry);
-            let pages = registry.pages();
-            (pages.into_iter())
-                .filter(|key| !alive.contains(key))
-                .map(|key| {
-                    let owner = registry.owner_named(&key);
-                    registry.release(&key);
-                    (key, owner)
-                })
-                .collect()
-        };
-        for (key, owner) in gone {
-            if let Some(id) = key.get(1..).and_then(|n| n.parse::<u32>().ok()) {
-                self.forget_page(id, 1);
-            }
-            self.gone(owner, &key);
-        }
     }
 
     fn owner_of(&self, key: &str) -> Option<String> {
@@ -386,11 +347,6 @@ impl Desk {
         self.feed.stop();
         let sessions = std::mem::take(&mut *crate::lock(&self.sessions));
         sessions.values().for_each(|session| session.close());
-    }
-
-    /// The browser tab `id`'s lock.
-    fn tab_lock(&self, id: u32) -> Arc<Mutex<()>> {
-        Arc::clone(crate::lock(&self.locks).entry(id).or_default())
     }
 }
 

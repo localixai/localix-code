@@ -24,7 +24,6 @@ pub(crate) fn scenario(browser: &Browser) {
     std::fs::create_dir_all(home.join(".git")).unwrap();
     let desk = localix_code::desk::Desk::new(
         Some(browser.clone()),
-        true,
         home.join("shots"),
         Arc::new(localix_code::desk::Quiet),
         Arc::new(localix_code::store::Store::memory().unwrap()),

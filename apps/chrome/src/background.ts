@@ -4,9 +4,12 @@
  * its selection, as that tab's own panel (`setOptions` with the tab, then `open`, both in the
  * click's turn, since Chrome opens a side panel only in answer to the person). The panel is off
  * for every other tab, so switching tabs hides it and coming back shows it again. What a
- * right-click puts into the draft waits in the session's storage for the panel (`asks.ts`).
+ * right-click puts into the draft waits in the session's storage for the panel (`asks.ts`). It
+ * also serves the machine's browser to the person's other clients for as long as it runs
+ * (`machine/`): an agent of the app opens its pages in this Chrome.
  */
 import { askKey, askParts, MENU } from './asks.ts'
+import { serveWhileRunning } from './machine/worker.ts'
 import { panelPath } from './panel-path.ts'
 
 /* oxlint-disable no-console -- the worker's console is where Chrome shows its errors. */
@@ -66,3 +69,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
       .set({ [askKey(tab.id)]: { parts, at: Date.now() } })
       .catch(said('keeping the question'))
 })
+
+// Every start of the worker: Chrome's, the extension's install or update, or a wake after it slept.
+serveWhileRunning()

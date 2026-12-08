@@ -308,11 +308,10 @@ pub(super) fn open(
     let html = match body {
         Body::Page(html) => html,
         Body::Term(surface) => {
-            // A link the person Command-clicks opens where Settings says, or where they answer
-            // (term_links.rs).
+            // A link the person Command-clicks opens in their Chrome.
             let opens = Box::new(move |address: &str| {
                 if web(address) {
-                    let _ = proxy.send_event(Cmd::TermLink(id, address.to_owned()));
+                    let _ = proxy.send_event(Cmd::Link(address.to_owned()));
                 }
             });
             let view = super::term_view::TermView::open(native, surface, opens)
@@ -355,7 +354,7 @@ pub(super) fn open(
                 }
             }
             Some(Said::Open(url)) => {
-                let _ = opens.send_event(Cmd::PanelLink(id, url.to_owned()));
+                let _ = opens.send_event(Cmd::Link(url.to_owned()));
             }
             Some(Said::Menu(x, y, items, above)) => {
                 let _ = menus.send_event(Cmd::PanelMenu(id, (x, y), items, above));

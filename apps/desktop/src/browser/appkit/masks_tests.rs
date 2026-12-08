@@ -12,10 +12,7 @@ fn each_name_holds_appkits_number() {
     );
     assert_eq!(FULL_SCREEN_PRIMARY, 0x80);
     assert_eq!(WIDTH_SIZABLE | HEIGHT_SIZABLE, 18);
-    assert_eq!(
-        MIN_X_MARGIN | MAX_X_MARGIN | MIN_Y_MARGIN | MAX_Y_MARGIN,
-        45
-    );
+    assert_eq!(MIN_Y_MARGIN | MAX_Y_MARGIN, 40);
     assert_eq!(
         (NORMAL_LEVEL, FLOATING_LEVEL, POP_UP_MENU_LEVEL),
         (0, 3, 101)

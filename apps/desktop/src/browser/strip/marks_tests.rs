@@ -6,7 +6,7 @@ use super::none;
 
 fn listed(marks: Marks) -> String {
     let items = [Item {
-        key: Key::Term(4),
+        key: Key(4),
         title: "session 4 · shell".into(),
         detail: "okak@Mac:~".into(),
         group: "proj".into(),
@@ -16,7 +16,7 @@ fn listed(marks: Marks) -> String {
         work: None,
         named: None,
     }];
-    script(&items, Key::Web(1), Some(true), &none())
+    script(&items, Key(crate::browser::FILE + 1), Some(true), &none())
 }
 
 #[test]

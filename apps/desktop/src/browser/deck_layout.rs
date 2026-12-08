@@ -4,33 +4,26 @@
 
 use tao::dpi::LogicalSize;
 
-use super::super::tabs::Tabs;
-
+use super::super::platform::pin;
 use super::super::strip::{BAR, HEIGHT, Key, STATUS};
-use super::super::tabs::pin;
 use super::{Deck, Shown};
 use crate::layout::geometry::Rect;
 
 impl Deck {
     /// The keys go to the tab shown, after the person switched to it themselves (with no tab
     /// shown, to the start of a new one): never while the window is not the key window (an
-    /// agent's switch, or another app in front), while the person types in the strip, or while
-    /// a menu is open.
+    /// agent's switch, or another app in front), or while a menu is open.
     pub(in super::super) fn focus_shown(&self) {
-        if self.typing || self.covered() || !self.frame.is_key() {
+        if self.covered() || !self.frame.is_key() {
             return;
         }
-        let view = match self.shown {
-            Shown::Web => self.web.as_ref().map(Tabs::active),
-            Shown::Term(id) => match self.term(id) {
-                Some(open) => return open.face.focus(),
-                None => None,
-            },
-            Shown::Nothing => None,
-        };
+        if let Shown::Term(id) = self.shown
+            && let Some(open) = self.term(id)
+        {
+            return open.face.focus();
+        }
         // No tab shown: the start of a new one takes them, never a tab out of sight.
-        let view = view.or_else(|| self.nav.as_ref().filter(|_| self.blank()));
-        if let Some(view) = view {
+        if let Some(view) = self.nav.as_ref().filter(|_| self.blank()) {
             let _ = view.focus();
         }
     }
@@ -45,13 +38,10 @@ impl Deck {
     /// The views under a dialog kept still while it is up (hush.rs), and let go after.
     fn hush(&self) {
         let on = self.strip.is_some() && super::super::dialog::up();
-        let pages = self.web.as_ref().map(Tabs::active);
         for open in &self.terms {
             open.face.hush(on);
         }
-        for view in pages
-            .into_iter()
-            .chain(&self.side)
+        for view in (self.side.iter())
             .chain(&self.nav)
             .chain(&self.docs)
             .chain(&self.chats)
@@ -84,7 +74,7 @@ impl Deck {
     /// Where the pane of tab `key` begins in the window: the top left of its place in a split
     /// tab, else of the tabs' whole part.
     pub(super) fn pane_origin(&self, key: Option<Key>) -> (f64, f64) {
-        let (_, left, top) = self.area(false);
+        let (_, left, top) = self.area();
         let rect = key.and_then(|key| self.panes()?.rect(&key));
         rect.map_or((left, top), |rect| (rect.x, rect.y))
     }
@@ -92,12 +82,6 @@ impl Deck {
     /// What the offer bar shows now.
     pub(in super::super) fn offered(&self) -> Option<super::super::offer::Bar> {
         crate::lock(&self.offer).clone()
-    }
-
-    /// Whether a page is what the window shows (not a terminal, a board or Settings): what the
-    /// app menu's page-only items are valid for.
-    pub(in super::super) fn page_shown(&self) -> bool {
-        self.shown == Shown::Web && self.web.is_some()
     }
 
     /// How tall the status bar along the window's bottom is: none where there is no side.
@@ -139,38 +123,12 @@ impl Deck {
         self.side.as_ref().map_or(0.0, |_| self.side_wide())
     }
 
-    /// The shown tab's part of the window, under the strip (and a page's toolbar) and beside the
-    /// side, its place in a split one: its size, and how far from the window's left and top it
-    /// starts.
-    pub(super) fn content(&self) -> (LogicalSize<f64>, f64, f64) {
-        let browser = self.visible_browser();
-        let browsing = browser.is_some();
-        let (size, left, top) = self.area(browsing);
-        let now = browser.or_else(|| self.shown_key());
-        // A document's pane starts under the row of its session's documents.
-        let docs = self.docs_over(now);
-        let place = now.and_then(|key| self.drawn_in(self.area(false))?.rect(&key));
-        match place {
-            Some(rect) => {
-                let above = docs + if browsing { self.toolbar() } else { 0.0 };
-                let tall = (rect.height - above).max(0.0);
-                (LogicalSize::new(rect.width, tall), rect.x, rect.y + above)
-            }
-            None => (
-                LogicalSize::new(size.width, (size.height - docs).max(0.0)),
-                left,
-                top + docs,
-            ),
-        }
-    }
-
-    /// The tabs' part of the window: a page's under its toolbar (`nav`, with the page's find row
-    /// while it is open), a terminal's under the strip.
-    pub(super) fn area(&self, nav: bool) -> (LogicalSize<f64>, f64, f64) {
+    /// The tabs' part of the window: under the strip, beside the side, over the status bar.
+    pub(super) fn area(&self) -> (LogicalSize<f64>, f64, f64) {
         let native = &self.frame.native;
         let size = native.inner_size().to_logical::<f64>(native.scale_factor());
         let left = self.left();
-        let top = self.top() + if nav { self.toolbar() } else { 0.0 };
+        let top = self.top();
         let tall = size.height - top - self.foot();
         (
             LogicalSize::new((size.width - left).max(0.0), tall.max(0.0)),
@@ -182,11 +140,10 @@ impl Deck {
     /// The strip along the top, what is shown under it, and the rest beside, out of sight.
     pub(in super::super) fn layout(&self) {
         self.size_limits();
-        let (size, left, top) = self.area(false);
+        let (size, left, top) = self.area();
         let width = size.width + left;
-        // The open menu has the whole window, the address field's suggestions the pages' part:
-        // the pages stand aside, still rendering.
-        let over = self.covered() || self.typing;
+        // The open menu has the whole window: the tabs stand aside, still rendering.
+        let over = self.covered();
         // Split, the window shows the shown tab's tree, each pane in its place (while a carried
         // tab stands where it would land, as that landing lays them out); the one in use has
         // the toolbar. All stay under a list the strip opens over them.
@@ -203,50 +160,18 @@ impl Deck {
         }
         let in_use = self.shown_key();
         let used = in_use.and_then(|key| panes.as_ref()?.rect(&key));
-        let browser = self.visible_browser();
-        let nav = browser.and_then(|key| panes.as_ref()?.rect(&key));
-        self.place_nav(nav.or(used), (left, top, size), panes.is_none());
+        self.place_nav(used, (left, top, size));
         // An open menu leaves the side in place: the strip, clear but for the menu, lies over it.
         self.place_side(size.height, top);
         self.place_status();
         // Where the strip lies over the pages, they stay under an open menu.
         let over = over && !raised;
-        if let Some(web) = &self.web {
-            let toolbar = self.toolbar();
-            let pages: Vec<super::super::tabs::Pane> = match &panes {
-                Some(panes) => (panes.panes.iter())
-                    .filter_map(|(key, rect)| match key {
-                        Key::Web(id) => {
-                            let above = if Some(*key) == browser { toolbar } else { 0.0 };
-                            let above = above + self.docs_over(Some(*key));
-                            let tall = (rect.height - above).max(0.0);
-                            Some((
-                                *id,
-                                LogicalSize::new(rect.width, tall),
-                                rect.x,
-                                rect.y + above,
-                            ))
-                        }
-                        Key::Term(_) => None,
-                    })
-                    .collect(),
-                None if self.shown == Shown::Web && !over => {
-                    let (size, left, top) = self.area(self.nav.is_some());
-                    let docs = self.docs_over(in_use);
-                    let size = LogicalSize::new(size.width, (size.height - docs).max(0.0));
-                    vec![(web.active_id(), size, left, top + docs)]
-                }
-                None => vec![],
-            };
-            let (whole, _, under) = self.area(self.nav.is_some());
-            web.layout(&pages, whole, under);
-        }
         // A divider held, or a carried tab standing where it would land: each terminal keeps
         // its grid until it is let go (`TermView::hold`).
         let held = self.dragging() || self.previewing();
         for open in &self.terms {
             open.face.hold(held);
-            let key = Key::Term(open.id);
+            let key = Key(open.id);
             let spot = match &panes {
                 Some(panes) => panes.rect(&key),
                 None => (self.shown == Shown::Term(open.id) && !over).then_some(Rect::new(
@@ -273,71 +198,40 @@ impl Deck {
         self.hush();
     }
 
-    /// The browser's toolbar placed: over the page shown (in its pane, `used`, when the tab is
-    /// split: `whole_tab` false), across the window with no tab shown, or the find row alone
-    /// under a terminal; else out of sight. `size` is the tabs' part, from `left` and `top`.
-    fn place_nav(
-        &self,
-        used: Option<Rect>,
-        (left, top, size): (f64, f64, LogicalSize<f64>),
-        whole_tab: bool,
-    ) {
-        let width = size.width + left;
-        let browser = self.visible_browser();
-        let in_use = browser.or_else(|| self.shown_key());
+    /// The view under the strip placed: the find row alone across the foot of the terminal
+    /// shown (in its pane, `used`, when the tab is split), or the start of a new tab across the
+    /// tabs' part with no tab shown; else out of sight. `size` is the tabs' part, from `left` and
+    /// `top`.
+    fn place_nav(&self, used: Option<Rect>, (left, top, size): (f64, f64, LogicalSize<f64>)) {
         let Some(nav) = &self.nav else {
             return;
         };
-        // Over a page, its toolbar; under a terminal, the find row alone, while it is open.
         let whole = Rect::new(left, top, size.width, size.height);
-        let row = self.term_row(used, whole);
-        let blank = self.blank();
-        let x = if browser.is_some() || blank {
-            used.map_or(left, |rect| rect.x)
-        } else {
-            -(width + 100.0)
+        let at = match (self.term_row(used, whole), self.blank()) {
+            (Some(row), _) => row,
+            (None, true) => whole,
+            (None, false) => Rect::new(-(size.width + left + 100.0), top, size.width, size.height),
         };
-        let tall = if self.typing || blank {
-            size.height
-        } else {
-            self.toolbar()
-        };
-        let wide = match (blank, used) {
-            (false, Some(rect)) => rect.width,
-            _ => size.width,
-        };
-        let under = used.map_or(top, |rect| rect.y) + self.docs_over(in_use);
-        let at = row.unwrap_or_else(|| Rect::new(x, under, wide, tall));
         super::super::platform::bound(nav, LogicalSize::new(at.width, at.height), at.x, at.y);
-        // Over a whole page it stretches with the window as the window resizes; over one
-        // pane of a split, or under a terminal, it keeps its place until the layout after.
-        let follow = match (whole_tab, row.is_none()) {
-            (_, false) => Some(super::super::platform::Follow::Still),
-            (true, true) => Some(super::super::platform::Follow::Top),
-            (false, true) => None,
+        // Across the tabs' part it stretches with the window as the window resizes; under a
+        // terminal it keeps its place until the layout after.
+        let follow = if at == whole {
+            super::super::platform::Follow::Top
+        } else {
+            super::super::platform::Follow::Still
         };
-        if let Some(follow) = follow {
-            super::super::platform::follow(nav, follow);
-        }
+        super::super::platform::follow(nav, follow);
     }
 
-    /// The views over the pages, the last on top: the toolbar while its suggestions are open,
+    /// The views over the tabs, the last on top: the documents' rows, the view under the strip,
     /// the dividers of the tree shown (`lines` of them), and the strip. Whether the strip lies
-    /// over the pages.
+    /// over the tabs.
     fn stack(&self, lines: usize) -> bool {
-        // Bottom to top over the pages: the documents' row, the browser's toolbar, then the
-        // dividers (over the toolbar of a pane beside them), then the strip. While the person
-        // types an address, the toolbar and its suggestions lie over the dividers instead.
         let mut over: Vec<&wry::WebView> = Vec::with_capacity(4 + lines);
         over.extend(&self.docs);
         over.extend(&self.chats);
-        if let (Some(nav), false) = (&self.nav, self.typing) {
-            over.push(nav);
-        }
+        over.extend(&self.nav);
         over.extend(self.lines_shown(lines));
-        if let (Some(nav), true) = (&self.nav, self.typing) {
-            over.push(nav);
-        }
         let Some(strip) = &self.strip else {
             return false;
         };

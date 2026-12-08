@@ -13,7 +13,7 @@ use tao::window::{Theme, Window, WindowBuilder};
 use wry::WebView;
 
 use super::host::Cmd;
-use super::platform::{conceal, keep_rendering, keep_tab_rendering};
+use super::platform::keep_tab_rendering;
 
 /// A colour as red, green and blue.
 #[cfg(any(target_os = "macos", test))]
@@ -34,8 +34,6 @@ pub(super) enum Look {
     /// Clear, on a native material (macOS).
     Glass,
     Opaque,
-    /// A headless window: invisible, and still rendering.
-    Hidden,
 }
 
 /// Whether a window may be clear: the system has a material for it and the person has not
@@ -46,14 +44,10 @@ pub(super) enum Transparency {
     Reduced,
 }
 
-/// How a window looks: hidden when headless, else glass where `transparency` allows it.
-pub(super) fn look(headless: bool, transparency: Transparency) -> Look {
+/// How a window looks: glass where `transparency` allows it.
+pub(super) fn look(transparency: Transparency) -> Look {
     let glass = transparency == Transparency::Allowed && cfg!(target_os = "macos");
-    match (headless, glass) {
-        (true, _) => Look::Hidden,
-        (false, true) => Look::Glass,
-        (false, false) => Look::Opaque,
-    }
+    if glass { Look::Glass } else { Look::Opaque }
 }
 
 /// Whether the person has not asked for less transparency, on a system with glass.
@@ -178,7 +172,7 @@ pub(super) fn dress(page: &str, look: Look) -> String {
 
 /// `dress`, with whether transparency is reduced given.
 fn dressed_as(page: &str, look: Look, reduced: bool) -> String {
-    let (tabs, tools) = (super::strip::DOCS, super::strip::NAV);
+    let (tabs, tools) = (super::strip::DOCS, super::strip::TOOLS);
     let page = page.replacen(
         "<head>",
         &format!("<head><style>{CSS}{UTILITIES}:root{{--pane-tabs:{tabs}px;--pane-tools:{tools}px}}</style>"),
@@ -186,7 +180,7 @@ fn dressed_as(page: &str, look: Look, reduced: bool) -> String {
     );
     let page = match look {
         Look::Glass => page.replacen("<html", "<html data-glass", 1),
-        Look::Opaque | Look::Hidden => page,
+        Look::Opaque => page,
     };
     match reduced {
         true => page.replacen("<html", "<html data-reduced", 1),
@@ -224,18 +218,14 @@ impl Frame {
         if let Some(at) = at {
             builder = builder.with_position(at);
         }
-        // A window the person sees is never made so small its bar and a page no longer fit.
-        if look != Look::Hidden {
-            builder = builder.with_min_inner_size(super::placement::LEAST);
-        }
+        // A window is never made so small its bar and a tab no longer fit.
+        builder = builder.with_min_inner_size(super::placement::LEAST);
         // On macOS, order the window only after its Space and level are configured.
         #[cfg(target_os = "macos")]
         {
             builder = builder.with_visible(false);
         }
         builder = match look {
-            // Shown only once concealed, so it never flashes on screen.
-            Look::Hidden => conceal(builder.with_decorations(false).with_visible(false)),
             Look::Glass => native::clear(builder),
             Look::Opaque => builder,
         };
@@ -243,7 +233,7 @@ impl Frame {
         // A panel before any page is built in it: a WebView observes its window (KVO), and a
         // window whose class is swapped afterwards fails to remove the observer.
         #[cfg(target_os = "macos")]
-        if look != Look::Hidden {
+        {
             super::nspanel::adopt(&native);
             native::toolbar(&native);
         }
@@ -262,12 +252,6 @@ impl Frame {
     /// Show the window with its first page, its glass, and, where it is shown to the person, as a
     /// panel (macOS) concealed: [`Frame::reveal`] opens it, when the person expands it.
     pub(super) fn show(&mut self, first: &WebView) {
-        if self.look == Look::Hidden {
-            keep_rendering(first);
-            #[cfg(not(target_os = "macos"))]
-            self.native.set_visible(true);
-            return;
-        }
         #[cfg(target_os = "macos")]
         {
             use super::nspanel::Rendering;
@@ -308,7 +292,7 @@ impl Frame {
     )]
     pub(super) fn follow_full_screen(&self) -> bool {
         #[cfg(target_os = "macos")]
-        if self.look != Look::Hidden {
+        {
             let full = self.native.fullscreen().is_some();
             native::chrome(&self.native, full);
             // Leaving full screen, tao zooms the window it believed zoomed on the way in: the

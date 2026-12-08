@@ -8,13 +8,10 @@ use super::Looping;
 impl Looping {
     /// The tab's panes out of window `at`, as they are.
     pub(super) fn take(&mut self, at: usize, keys: &[Key]) -> Vec<Carried> {
-        let shared = std::sync::Arc::clone(&self.shared);
         let Some(deck) = self.windows.deck_mut(at) else {
             return vec![];
         };
-        keys.iter()
-            .filter_map(|key| deck.take(*key, &shared))
-            .collect()
+        keys.iter().filter_map(|key| deck.take(*key)).collect()
     }
 
     /// The tab let go: into the list it is over, or, over none, its window stays where it is.
@@ -45,10 +42,9 @@ impl Looping {
             deck.tell_side("DS()");
         }
         let carried = self.take(tear.moving, &tear.keys);
-        let shared = std::sync::Arc::clone(&self.shared);
         if let Some(deck) = self.windows.deck_mut(into) {
             for one in carried {
-                deck.take_in(one, &shared);
+                deck.take_in(one);
             }
             deck.layout();
         }
@@ -101,7 +97,7 @@ impl Looping {
         let shared = std::sync::Arc::clone(&self.shared);
         if let Some(deck) = self.windows.deck_mut(tear.from) {
             for one in carried {
-                deck.take_in(one, &shared);
+                deck.take_in(one);
             }
             deck.layout();
             deck.refresh(&shared);

@@ -1,5 +1,5 @@
 //! Where a view stands in its window, set only when it changes: every layout places every view
-//! (the strip, the side, the toolbar, each tab), and most of them stand where they stood.
+//! (the strip, the side, the bars, each tab), and most of them stand where they stood.
 
 use tao::dpi::LogicalSize;
 
@@ -80,6 +80,49 @@ pub(in super::super) fn bound(webview: &wry::WebView, size: LogicalSize<f64>, x:
 #[cfg(not(target_os = "macos"))]
 pub(in super::super) fn bound(webview: &wry::WebView, size: LogicalSize<f64>, x: f64, top: f64) {
     let _ = webview.set_bounds(super::super::frame::fill(size, x, top));
+}
+
+/// The strip along the top, `size` tall. In a GTK box every view takes an equal share unless
+/// told otherwise: the strip is held to its height there, and the tabs under it fill the rest.
+#[cfg(not(target_os = "linux"))]
+pub(in super::super) fn pin(strip: &wry::WebView, size: LogicalSize<f64>) {
+    bound(strip, size, 0.0, 0.0);
+    super::views::follow(strip, super::views::Follow::Top);
+}
+
+#[cfg(target_os = "linux")]
+pub(in super::super) fn pin(strip: &wry::WebView, size: LogicalSize<f64>) {
+    use gtk::prelude::{BoxExt, Cast, WidgetExt};
+    use wry::WebViewExtUnix;
+    let view = strip.webview();
+    let tall = size.cast::<i32>().height;
+    view.set_size_request(-1, tall);
+    if let Some(parent) = view.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) {
+        parent.set_child_packing(&view, false, false, 0, gtk::PackType::Start);
+    }
+}
+
+/// Where a panel's page stands, filling its place as the window resizes. A WebView in a GTK
+/// box has no bounds of its own, so there a page not shown is hidden instead.
+#[cfg(not(target_os = "linux"))]
+pub(in super::super) fn place(
+    webview: &wry::WebView,
+    (x, top): (f64, f64),
+    size: LogicalSize<f64>,
+    _shown: bool,
+) {
+    bound(webview, size, x, top);
+    super::follow(webview, super::Follow::Fill);
+}
+
+#[cfg(target_os = "linux")]
+pub(in super::super) fn place(
+    webview: &wry::WebView,
+    _at: (f64, f64),
+    _size: LogicalSize<f64>,
+    shown: bool,
+) {
+    let _ = webview.set_visible(shown);
 }
 
 #[cfg(test)]

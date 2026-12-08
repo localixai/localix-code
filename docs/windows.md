@@ -17,12 +17,12 @@ app
             ├─ branch            side by side or one above the other; each child with its share
             ├─ stack → panes     a session's documents, one over the other, one of them in sight
             └─ leaf → pane       one pane, in focus or not
-               pane              web | terminal | board | file: its address or folder and
-                                 program, its title, its agent; the key agents use (w1, t2, b1, f1)
+               pane              terminal | board | file | a kind's tab: its folder and program,
+                                 its title, its agent; the key agents use (t2, b1, f1)
 ```
 
 In short: project → work session → its panes. The title bar's **Create** menu starts
-**New Work Session** (⌥⌘N), its chat alone (a shell when no kind is a chat), or adds a terminal, page, the board, the chat (as ⇧⌘K),
+**New Work Session** (⌥⌘N), its chat alone (a shell when no kind is a chat), or adds a terminal, the board, the chat (as ⇧⌘K),
 or agent terminal to the session in sight, whichever of its panes is in use. **Show Terminal**
 (⌃`, and Terminal in the status bar) brings the session's terminal in front with the keys, or
 adds one where it has none. A terminal an agent
@@ -33,15 +33,15 @@ join the session in sight, or start one where none is; what an agent outside the
 goes into a session of its own (the one its first pane started), never into the one in sight; a
 pane taken out of a split is a session of its own. A document joining a session goes into its
 centre's stack and leaves the terminals the person put side by side as they are; a session's
-documents close with its last terminal only where it has no chat. Terminals and files start directly below the row; only a
-browser page has an address bar there. **Chat** (⇧⌘K) opens or focuses the current session's
+documents close with its last terminal only where it has no chat. Terminals and files start directly below the row. Web pages are
+not tabs of the window: they open in the person's Chrome (below, "Web pages"). **Chat** (⇧⌘K) opens or focuses the current session's
 chat; **Tabs → New Chat Pane** opens an additional pane. The plus in the chat itself starts
 a fresh conversation in place, and its clock opens project chat history. The chat and centre
 switch independently, with an adjustable divider between them. Each level keeps what the person
 left in it: a work session the pane last in focus and the document or terminal its centre's stack
 showed (the window tells the layout whatever pane it brings into sight, in a session of one stack
 as in one of a stack and a chat), a project the pane shown last (this run; else the one its layout
-keeps in focus), and every page, file, terminal and chat stays alive out of sight, never loaded
+keeps in focus), and every file, terminal and chat stays alive out of sight, never loaded
 again. An agent's document opened in a session the person is not in joins its stack behind what
 they picked there (`picked`, kept with the tab), so coming back shows that again; a session the
 person never picked in shows its newest. Closing one central tab leaves the rest of the work
@@ -75,7 +75,7 @@ sidebar preference. The window and divider keep a readable chat width.
 - Two windows may show one project: each has a workspace of its own, with tabs of its own.
 - A **tab** is what the side lists and what ⌘1…⌘9 count. It holds a tree of panes; a tab of one
   pane is a leaf alone. A split is a tab of several panes, never a pair of tabs.
-- A **pane** is the content: a page, a terminal, a file or the board. Its key (`w1`, `t2`, `b1`) is how
+- A **pane** is the content: a terminal, a file, the board or a kind's tab (a chat). Its key (`t2`, `b1`, `f1`) is how
   agents name it, across every window. A pane is in exactly one leaf of one tab. Settings is the
   window's own tab, outside the layout: it is no pane, has no key and is not kept. It opens in
   the work session in sight, as a document of its centre's stack that the window adds to its copy
@@ -91,14 +91,13 @@ sidebar preference. The window and divider keep a readable chat width.
 | window    | its row id                    | the native window's id |
 | workspace | its row id (window, project)  | the same               |
 | tab       | its row id                    | the same               |
-| pane      | its row id                    | its key (`w1`, `t2`)   |
+| pane      | its row id                    | its key (`t2`, `f1`)   |
 
-A key's letter is the pane's kind: `w` a page, `t` a terminal, `b` the board, `f` a file in an
-editor. A file has one pane in its project, found by its path: opened again, by the person or
+A key's letter is the pane's kind: `t` a terminal, `b` the board, `f` a file in an editor. A
+`w` key names a page in the person's Chrome, which the extension keeps, never a pane here. A file has one pane in its project, found by its path: opened again, by the person or
 an agent, it is the same pane shown. The app, not the tree, says how a picked file is shown:
-text in an editor; a picture written as text (SVG), and what is no text an editor takes, as a
-page, which shows it (a picture, a film, a sound, a PDF) or says in a line that nothing does.
-Nothing is handed to another app unasked: that is the menu's Open in Default App.
+text in an editor; a picture written as text (SVG), and what is no text an editor takes (a
+picture, a film, a sound, a PDF), in the app the system opens it with.
 The other way, a file's pane shown brings it out in the side's tree: the window tells the app
 (`TreeDid::Revealed`, once each time the pane comes into view or the tree is drawn whole), and
 the app opens the folders above it and picks it, as a folder a chat names is brought out.
@@ -267,8 +266,8 @@ the one the desk asks too): each pane its rectangle, a point of glass between tw
 least 190 points where there is room and a tenth of its branch at the least; a branch's
 children share its room by their shares, side by side (`across`) or one above the other, and a
 pane beside a split of the same way is one more child of that branch, not a branch of its own.
-Every pane of the tree is placed where its rectangle is; the browser's toolbar lies over the
-page in use and a session's documents' row over its stack, wherever they stand.
+Every pane of the tree is placed where its rectangle is; a session's documents' row lies over
+its stack, and a terminal's find row under it, wherever they stand.
 
 Between two children of a branch is a divider: a view of the strip's page each (a pool, one
 made at once and the rest as a tree needs them, on the window's loop, never in a drag's frame),
@@ -445,7 +444,7 @@ is there.
 
 One window is the one in use, as the system's key window is: the person's presses and the window
 they bring forward make it so. What the person does acts on it; what opens with no window named
-(an agent's page or terminal) opens in it; an agent's call on a pane acts in the window the pane is
+(an agent's terminal or file) opens in it; an agent's call on a pane acts in the window the pane is
 in, and the window in use stays as it was. The window tells the desk which it is (its row's id), and
 the desk places new panes there. Each window keeps its own project in sight; which project a tab
 opening next is of, and the projects marked for news, are the app's.
@@ -475,9 +474,9 @@ window's pages it shows where it would land as a split instead, above):
 
 Nothing is written before the drop: a detach shown and taken back leaves no change behind.
 
-The panes move between windows as they are: a page's or a panel's view is put into the other
-window's content (`Deck::take`, `Deck::take_in`), so a page is not loaded again and a terminal's
-program goes on. The gesture is the windows' together, so the loop handles it before it picks a
+The panes move between windows as they are: a panel's view is put into the other window's
+content (`Deck::take`, `Deck::take_in`), so its page is not loaded again and a terminal's program
+goes on. The gesture is the windows' together, so the loop handles it before it picks a
 window for an event (`host_carry.rs`, `host_tear.rs`); the window's part is where it is on the screen, where its
 list is, and moving or clearing itself (`deck_tear.rs`). Let go, the layout is told once:
 `Heard::Moved` with the window for a list, `Heard::Detached` for a window of its own, whose row the
@@ -495,7 +494,7 @@ with `zoom`, it zooms the tab on it (`true`) or draws it whole again.
 
 `open` with `beside` (a pane of the caller's project) and `side` (`right`, else `down`) puts what
 it opens in that pane's tab (`desk/layout_agent.rs`): a terminal on that side of it, opened out of
-sight and split in as its ledger row is written (`split_in`); a page or a file asked from that
+sight and split in as its ledger row is written (`split_in`); a file asked from that
 pane, so it joins the tab's documents. The person's focus and the tab the workspace shows stay as
 they were. Refused, with nothing opened: a pane of another project or in no tab, a document under
 a pane or beside a tab that holds no document, and a terminal that
@@ -513,8 +512,8 @@ the other end of the connection (`wire/peer.rs`), and the desk finds the termina
 that process descends from (`terminal/lineage.rs`). The agent sets nothing up and the call
 carries nothing new; a call from another terminal app has no terminal here.
 
-A file, a page, the board or a tab of a kind that says so (`About::document`: the chat) is a
-**document**; each ask for a page or such a kind opens a new one (the board is one per project,
+A file, the board or a tab of a kind that says so (`About::document`: the chat) is a
+**document**; each ask for such a kind opens a new one (the board is one per project,
 below). It joins the session it was asked from, in the same change
 as the pane's ledger row (`desk/beside.rs`): the terminal's tab holds its documents as a stack
 (`layout/stack.rs`) on the terminal's right, one of them in sight, the terminal on the left. A
@@ -603,3 +602,16 @@ The window follows without waiting (`browser/session.rs`): it lays a tab out fro
 last told, so a session picked in the side, or a project switched to, is drawn at once with its
 own document in sight, and the layout hears of it after. Nothing is opened, read or loaded
 again by a switch: a session's panes stay as they were, out of sight.
+
+## Web pages
+
+The window has no browser of its own. A page an agent opens (`open` with kind `browser`, a
+`w…` tab, the pages in `list`) lives in the person's Chrome, in tabs Localix Code for Chrome opens
+and groups: each call on a page is one call of the extension's `window` tool, carried by localixd
+(`_ai.localix/browser/call`) and answered in its words (`desk/chrome.rs`). A project's file asked
+as a page is served by the app at a local address (`served.rs`) for Chrome to load. When Chrome is
+not reached (Chrome closed, the extension not installed, a localixd too old to carry the call) the
+agent is told so, with where to install it and to tell the person, and the window says once a run,
+in its offer bar, "Agents use Chrome for web pages." with Install Localix Code for Chrome. A web
+address the person follows (Command-clicked in a terminal, a link in a chat's answer) opens in
+their Chrome, else their default browser.

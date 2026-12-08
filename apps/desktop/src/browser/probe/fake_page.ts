@@ -1,14 +1,11 @@
 //! A page for the probe's checks, with no browser: a realm of its own (a page may change its
 //! prototypes without touching the test's), the few DOM classes the probe keeps and calls, and the
-//! probe installed first, as WebKit installs it, from the script host.rs embeds.
+//! probe installed first, as a host installs it, from its bundle (`probe.js`).
 
 import { readFileSync } from 'node:fs'
 import { createContext, runInContext } from 'node:vm'
 
-const HOST = readFileSync(new URL('../host.rs', import.meta.url), 'utf8')
-const PROBE = [...HOST.slice(HOST.indexOf('pub(super) const PROBE')).matchAll(/include_str!\("probe\/([a-z]+\.js)"\)\s*,?\s*(\)?)/g)]
-  .map(([, file]) => readFileSync(new URL(`./${file}`, import.meta.url), 'utf8'))
-  .join('')
+const PROBE = readFileSync(new URL('./probe.js', import.meta.url), 'utf8')
 
 export const TOKEN = 'tok3n'
 export const KEY = 'k3y'
@@ -184,7 +181,7 @@ export function page() {
         const [seal, ...json] = body.split('\n')
         return { sealed: seal === TOKEN, message: JSON.parse(json.join('\n')) }
       }),
-    /** The native side's call, as webview.rs writes it: its key, a random id and its word. */
+    /** The host's call, as it writes it: its key, a random id and its word. */
     call(name: string, args: unknown) {
       const id = `${++calls}${'7'.repeat(17)}`
       const word = `w${calls}`

@@ -23,12 +23,13 @@ const plain: readonly string[] = [
  *  script beside it, not minified, in which each of the texts listed must come out exactly once,
  *  as Rust looks for it to put its own in its place. */
 export const bundled: Readonly<Record<string, readonly string[]>> = {
-  // tab_view.rs: the run's token and call key as strings, whether the window is headless as a name.
+  // The page's hands in Chrome (apps/chrome, `hands/probe-link.ts`) put their own in place of
+  // these: the run's token and call key as strings, whether the window is headless as a name.
   'src/browser/probe/probe.ts': ['"__TOKEN__"', '"__CALL_KEY__"', '__HEADLESS__'],
 }
 
-/** Scripts that are one expression, which Rust puts inside a call's argument list (script.rs):
- *  emitted with nothing after it, not even the semicolon that ends a statement. */
+/** Scripts that are one expression, which a caller puts inside a call's argument list: emitted
+ *  with nothing after it, not even the semicolon that ends a statement. */
 const expressions: readonly string[] = ['src/browser/probe/helpers.ts']
 
 /** Every script a page project lists that is emitted: the app's own (under `src/` or `demo/`),

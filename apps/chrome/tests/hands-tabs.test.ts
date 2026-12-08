@@ -1,0 +1,86 @@
+/**
+ * The agent's tabs over a fake of Chrome's: beside a chat, `w1` is the person's tab and a tab of
+ * the agent's own opens beside it, side by side; with no chat beside (another client's agent),
+ * every tab is the agent's own, in the window's group. Only the agent's own are ever closed.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { Place, TabsChrome } from '../src/hands/tabs.ts'
+import { HandTabs } from '../src/hands/tabs.ts'
+
+const failure = (work: Promise<unknown>): Promise<string> =>
+  work.then(
+    () => 'no error',
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  )
+
+function fake(split = true) {
+  let next = 100
+  const made: Place[] = []
+  const removed: number[] = []
+  const chrome: TabsChrome = {
+    create: async (place) => {
+      made.push(place)
+      next += 1
+      return { id: next, split: place !== null && split }
+    },
+    remove: async (ids) => {
+      removed.push(...ids)
+    },
+    watch: () => undefined,
+  }
+  return { chrome, made, removed }
+}
+
+describe('HandTabs', () => {
+  test('beside a chat, w1 is the default and a second page opens side by side', async () => {
+    const { chrome, made } = fake()
+    const tabs = new HandTabs(7, chrome)
+    expect(tabs.get(undefined)).toEqual({ key: 'w1', id: 7 })
+    const opened = await tabs.forOpen(undefined, false)
+    expect(opened).toEqual({ tab: { key: 'w1', id: 7 }, made: null })
+    const beside = await tabs.forOpen(undefined, true)
+    expect(beside).toEqual({ tab: { key: 'w2', id: 101 }, made: 'split' })
+    expect(made).toEqual([7])
+    expect(tabs.get('w2')).toEqual({ key: 'w2', id: 101 })
+  })
+
+  test('where Chrome has no split view, the second page is a tab behind the chat’s', async () => {
+    const { chrome } = fake(false)
+    const tabs = new HandTabs(7, chrome)
+    expect((await tabs.forOpen(undefined, true)).made).toBe('behind')
+  })
+
+  test('with no chat beside, every open is a tab of its own, and a call with none uses the last', async () => {
+    const { chrome, made } = fake()
+    const tabs = new HandTabs(null, chrome)
+    expect(await failure(Promise.resolve().then(() => tabs.get(undefined)))).toContain(
+      'no tab open yet',
+    )
+    expect((await tabs.forOpen(undefined, false)).tab.key).toBe('w1')
+    expect((await tabs.forOpen(undefined, true)).made).toBe('own')
+    expect(made).toEqual([null, null])
+    expect(tabs.get(undefined).key).toBe('w2')
+    expect((await tabs.forOpen('w1', false)).made).toBeNull()
+  })
+
+  test("close ends the agent's own tabs and never the person's", async () => {
+    const { chrome, removed } = fake()
+    const tabs = new HandTabs(7, chrome)
+    await tabs.forOpen(undefined, true)
+    expect(await failure(tabs.close(['w1']))).toContain("the person's tab beside this chat")
+    expect(await failure(tabs.close(['w9']))).toContain('no browser tab `w9`')
+    expect(await tabs.close(['w2'])).toEqual(['w2'])
+    expect(removed).toEqual([101])
+    expect(await failure(Promise.resolve().then(() => tabs.get('w2')))).toContain('`w2`')
+  })
+
+  test('the listing names each tab, the chat’s first', async () => {
+    const { chrome } = fake()
+    const tabs = new HandTabs(7, chrome)
+    await tabs.forOpen(undefined, true)
+    expect(tabs.list().map((tab) => tab.key)).toEqual(['w1', 'w2'])
+    expect(tabs.list()[0]?.detail).toContain('the tab this chat is beside')
+    expect(tabs.list()[1]?.detail).toContain('yours, side by side with w1')
+  })
+})

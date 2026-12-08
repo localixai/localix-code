@@ -48,7 +48,6 @@ fn a_comment_is_announced_kept_until_acknowledged_and_a_closed_tab_is_announced(
     let events: Arc<dyn Events> = Arc::<Told>::clone(&told);
     let desk = Desk::new(
         None,
-        false,
         std::env::temp_dir().join("desk-test-shots"),
         events,
         Arc::new(crate::store::Store::memory().unwrap()),
@@ -132,7 +131,6 @@ fn a_tab_the_person_opened_and_closed_is_told_to_no_subscriber() {
     let events: Arc<dyn Events> = Arc::<Told>::clone(&told);
     let desk = Desk::new(
         None,
-        false,
         std::env::temp_dir().join("desk-test-shots"),
         events,
         Arc::new(crate::store::Store::memory().unwrap()),
@@ -165,7 +163,6 @@ fn a_tab_opened_and_a_board_changed_are_told_to_whom_they_concern() {
     let events: Arc<dyn Events> = Arc::<Told>::clone(&told);
     let desk = Desk::new(
         None,
-        false,
         std::env::temp_dir().join("desk-test-shots"),
         events,
         Arc::new(crate::store::Store::memory().unwrap()),

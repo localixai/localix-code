@@ -1,7 +1,7 @@
-//! The strip along the top of the one window, and the tabs: the browser's tabs, the terminal
-//! sessions' screens and the board, the one shown marked. The person switches with a click and
+//! The strip along the top of the one window, and the tabs: the terminal sessions' screens,
+//! files, the board and the chats, the one shown marked. The person switches with a click and
 //! closes one with its ×; the page says which as one short message, read as data. Titles are
-//! what pages and commands say, so they reach the page as JSON and are set as text. With the tabs
+//! what commands say, so they reach the page as JSON and are set as text. With the tabs
 //! of several projects in it (one window, several sessions), a row of the projects goes in the
 //! strip, and the tabs listed are the shown project's.
 //!
@@ -13,7 +13,6 @@ mod history;
 mod input;
 mod made;
 mod marks;
-mod page_calls;
 
 pub use made::made;
 use made::{MADE, made_of};
@@ -22,19 +21,18 @@ pub(super) use history::{Row, State, menu};
 pub(super) use input::{Click, Finding, Keyed, Seek, Seeking, Tool, Under, click, moved, naming};
 pub(super) use marks::Marks;
 pub use marks::Working;
-pub(super) use page_calls::{Found, comment, find, found};
 
 use serde_json::json;
 
 use super::agents;
-use super::{file_icons, guard};
+use super::file_icons;
 
 /// The bar's height, in points: the window's buttons, the open projects, where the shown tab is,
 /// and the window's own buttons (a compact unified toolbar's, frame_macos.rs).
 pub(super) const BAR: f64 = 38.0;
-/// The browser's toolbar over a page, in points: back, forward, reload, the address field, the
-/// page's size and comments. Only a page has it.
-pub(super) const NAV: f64 = 40.0;
+/// A pane's second row, in points (`--pane-tools`): the side's band over its list, a
+/// comparison's head over its lines.
+pub(super) const TOOLS: f64 = 40.0;
 /// The tabs' row under the bar, in points, where there is no side.
 const ROW: f64 = 32.0;
 /// The status bar along the window's bottom, in points: the project's branch and changes, the
@@ -75,35 +73,30 @@ pub const FILE: u32 = 1 << 25;
 /// The panel of the window's own Settings, a tab like a terminal's (`s1`): the place between the
 /// terminals and the boards.
 pub(super) const SETTINGS: u32 = BOARD;
-/// A tab: one of the browser's (its id) or a panel (its id): a terminal session's screen, a
-/// board, or a file being edited.
+/// A tab: a panel, by its id: a terminal session's screen, a board, a file being edited, a chat
+/// or the Settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(super) enum Key {
-    Web(u32),
-    Term(u32),
-}
+pub(super) struct Key(pub(super) u32);
 
 impl Key {
     pub(super) fn name(self) -> String {
         match self {
-            Key::Web(id) => format!("w{id}"),
-            Key::Term(id) if id > MADE => made::key(id),
-            Key::Term(id) if id > FILE => format!("f{}", id - FILE),
-            Key::Term(id) if id > BOARD => format!("b{}", id - BOARD),
-            Key::Term(SETTINGS) => "s1".to_string(),
-            Key::Term(id) => format!("t{id}"),
+            Key(id) if id > MADE => made::key(id),
+            Key(id) if id > FILE => format!("f{}", id - FILE),
+            Key(id) if id > BOARD => format!("b{}", id - BOARD),
+            Key(SETTINGS) => "s1".to_string(),
+            Key(id) => format!("t{id}"),
         }
     }
 
     /// What the strip draws it as: `web`, `term`, `board`, `file` or `settings`.
     pub(super) fn kind(self) -> &'static str {
         match self {
-            Key::Web(_) => "web",
-            Key::Term(id) if id > MADE => made_of(id).map_or("term", |(about, _)| about.id),
-            Key::Term(id) if id > FILE => "file",
-            Key::Term(id) if id > BOARD => "board",
-            Key::Term(SETTINGS) => "settings",
-            Key::Term(_) => "term",
+            Key(id) if id > MADE => made_of(id).map_or("term", |(about, _)| about.id),
+            Key(id) if id > FILE => "file",
+            Key(id) if id > BOARD => "board",
+            Key(SETTINGS) => "settings",
+            Key(_) => "term",
         }
     }
 
@@ -114,63 +107,26 @@ impl Key {
             .ok()
             .filter(|_| id.bytes().all(|b| b.is_ascii_digit()))?;
         match kind {
-            "w" => Some(Key::Web(id)),
-            "t" if id < BOARD => Some(Key::Term(id)),
-            "s" if id == 1 => Some(Key::Term(SETTINGS)),
-            "b" if id > 0 && id < FILE - BOARD => Some(Key::Term(BOARD + id)),
-            "f" if id > 0 && id < MADE - FILE => Some(Key::Term(FILE + id)),
+            "t" if id < BOARD => Some(Key(id)),
+            "s" if id == 1 => Some(Key(SETTINGS)),
+            "b" if id > 0 && id < FILE - BOARD => Some(Key(BOARD + id)),
+            "f" if id > 0 && id < MADE - FILE => Some(Key(FILE + id)),
             made => {
                 let (at, _) = crate::kind::lettered(made.chars().next()?)?;
-                self::made(at, id).map(Key::Term)
+                self::made(at, id).map(Key)
             }
         }
     }
 }
 
-/// Where the search goes: what is typed in the address field that is not an address.
-pub(super) const SEARCH: &str = "https://www.google.com/search";
-
-/// Where a page the person opens with "+" starts: the search page's home.
-pub const HOME: &str = "https://www.google.com";
-
-/// Where `go <typed>`, what the person typed in the address field, goes: a web address as typed
-/// (`https://` put before a bare one), else a search for it. Never a script or a file: only
-/// http and https are gone to.
-pub(super) fn went(body: &str) -> Option<String> {
-    let typed = body.strip_prefix("go ")?.trim();
-    if typed.is_empty() {
-        return None;
-    }
-    let web = typed.starts_with("http://") || typed.starts_with("https://");
-    let bare = !web && !typed.contains(char::is_whitespace) && !typed.contains("://");
-    let local = typed.starts_with("localhost") || typed.starts_with("127.0.0.1");
-    let address = match (web, bare) {
-        (true, _) => Some(typed.to_string()),
-        (false, true) if local => Some(format!("http://{typed}")),
-        (false, true) if typed.contains('.') && !typed.starts_with('.') => {
-            Some(format!("https://{typed}"))
-        }
-        (false, _) => None,
-    };
-    address
-        .and_then(|address| guard::loadable(&address))
-        .or_else(|| {
-            url::Url::parse_with_params(SEARCH, [("q", typed)])
-                .ok()
-                .map(String::from)
-        })
-}
-
 /// The file a tab of `kind` shows, whose picture the tree gives it: a file in the editor by the
-/// path it shows, a page by the file it is named for, a comparison (`compares`) by the file its
-/// title names before " · ".
+/// path it shows, a comparison (`compares`) by the file its title names before " · ".
 fn shown_file(kind: &str, compares: bool, detail: &str, title: &str) -> Option<String> {
     match kind {
         "file" => (detail.rsplit('/').next())
             .filter(|name| !name.is_empty())
             .or(Some(title))
             .map(str::to_owned),
-        "web" => guard::file_named(detail).filter(|name| name == title),
         _ if compares => (title.split(" · ").next())
             .filter(|name| !name.is_empty())
             .map(str::to_owned),
@@ -232,7 +188,6 @@ pub(super) fn script(
         .map(|item| {
             let kind = item.key.kind();
             let empty = match kind {
-                "web" => "New tab",
                 "board" => "Board",
                 "file" => "File",
                 "term" | "settings" => "Terminal",
@@ -301,78 +256,10 @@ pub(super) fn starts(installed: &str) -> String {
     format!("AG({agents})")
 }
 
-/// The call that tells the browser's toolbar the pages the project showed, newest first: what
-/// its address field suggests. The toolbar's alone: the strip and the side never read them.
-pub(super) fn visited(visited: &[super::Visited]) -> String {
-    let visited: Vec<_> = (visited.iter())
-        .map(|page| json!({"title": page.title, "url": page.url}))
-        .collect();
-    format!("VI({})", json!(visited))
-}
-
 /// The Event Center as the strip shows it: `events` (a JSON list, newest first), and the list itself while it is `open`.
 pub(super) fn center(events: &str, open: bool) -> String {
     let events = if events.is_empty() { "[]" } else { events };
     format!("V({events}, {open})")
-}
-
-/// The call that marks the comment button on or off, and offers to send the comments held.
-pub(super) fn commenting(on: bool, held: usize) -> String {
-    format!("C({on}, {held})")
-}
-
-/// Whose turn the strip shows: the agent's while it acts, the person's while they comment.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Turn {
-    /// Nothing to show.
-    Idle,
-    /// The agent is acting on a page.
-    Acting,
-    /// The person comments: the agent's actions wait.
-    Paused,
-    /// The person comments, and an action of the agent's waits for them now.
-    Waiting,
-    /// The comments the person sent are with an agent's session that listens.
-    Heard,
-    /// The comments the person sent wait for the agent's next call: no session listens.
-    Kept,
-}
-
-impl Turn {
-    /// The turn from what the deck knows: an action already under way shows until it settles.
-    pub(super) fn of(busy: bool, commenting: bool, waiting: usize) -> Self {
-        match (busy, commenting, waiting) {
-            (true, _, _) => Self::Acting,
-            (false, true, 0) => Self::Paused,
-            (false, true, _) => Self::Waiting,
-            (false, false, _) => Self::Idle,
-        }
-    }
-
-    /// This turn, or, when there is none to show, what became of the last Send.
-    pub(super) fn or_sent(self, sent: Option<super::Sent>) -> Self {
-        if self != Self::Idle {
-            return self;
-        }
-        match sent {
-            Some(super::Sent::Heard) => Self::Heard,
-            Some(super::Sent::Kept) => Self::Kept,
-            None => Self::Idle,
-        }
-    }
-}
-
-/// The call that shows whose turn it is.
-pub(super) fn turn(turn: Turn) -> String {
-    let what = match turn {
-        Turn::Idle => "",
-        Turn::Acting => "acting",
-        Turn::Paused => "paused",
-        Turn::Waiting => "waiting",
-        Turn::Heard => "heard",
-        Turn::Kept => "kept",
-    };
-    format!("A({})", json!(what))
 }
 
 /// The strip's page: dressed in the frame's stylesheet, clear over the window's glass.
@@ -383,9 +270,9 @@ pub(super) const PAGE: &str = include_str!("strip.html");
 const SCRIPT_SHA384: &str = include_str!("strip.sha384");
 
 /// The strip's page: the trusted UI's resize helper, the window's dialog (dialog.rs), the side's
-/// tree of files (tree.rs) and the toolbar's find row (its markup, words and keys shared with the
-/// terminal's, then what its steps do over a page, `page_find.js`) inlined, so it opens without external resources, its bars as tall as the window lays them out (`BAR`, `NAV`, `ROW`: its style, not
-/// its script), and the agents' `marks` (JSON) in it as data its script reads, never as script.
+/// tree of files (tree.rs) and a terminal's find row (its markup, words and keys shared with the
+/// terminal's own page) inlined, so it opens without external resources, its bars as tall as the
+/// window lays them out (`BAR`, `ROW`: its style, not its script), and the agents' `marks` (JSON) in it as data its script reads, never as script.
 pub(super) fn page(marks: &str) -> String {
     // Inside a script element only `</script` ends it: no `<` of the data reaches the parser.
     PAGE.replacen("/*STRIP_REACT*/", include_str!("strip.bundle.js"), 1)
@@ -400,10 +287,8 @@ pub(super) fn page(marks: &str) -> String {
         .replacen("/*TREE_CSS*/", include_str!("tree.css"), 1)
         .replacen("<!--FIND_ROW-->", crate::page::FIND_ROW, 1)
         .replacen("/*FIND_ROW_JS*/", include_str!("../page/find.js"), 1)
-        .replacen("/*PAGE_FIND_JS*/", include_str!("page_find.js"), 1)
         .replacen("{{hash}}", SCRIPT_SHA384, 1)
         .replacen("{{bar}}", &BAR.to_string(), 1)
-        .replacen("{{nav}}", &NAV.to_string(), 1)
         .replacen("{{row}}", &ROW.to_string(), 1)
         .replacen(
             "id=\"marks\">{}<",
