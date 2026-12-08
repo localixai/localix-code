@@ -6,12 +6,12 @@
  * and when they press Done, and opens the chat the moment localixd answers. Before the first try
  * settles it shows only the picture, and that late, so a quick start never flashes a screen.
  */
+import { ProductPicture } from '@localix-code/ui'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Opened, Problem } from '../native/port.ts'
 import { NativeProblem } from '../native/port.ts'
 import { Command } from './command.tsx'
-import { Hero } from './hero.tsx'
 import { NPM, setupWords, terminalHow } from './words.ts'
 
 export interface SetupProps {
@@ -81,7 +81,7 @@ export function SetupScreen(props: SetupProps) {
     return (
       <main className="su-screen" data-at="starting">
         <div className="su-top">
-          <Hero />
+          <ProductPicture product="chrome" live className="su-hero" />
           <p className="su-status">Starting Localix Code…</p>
         </div>
       </main>
@@ -90,7 +90,7 @@ export function SetupScreen(props: SetupProps) {
   return (
     <main className="su-screen">
       <div className="su-top">
-        <Hero />
+        <ProductPicture product="chrome" live className="su-hero" />
         <h1 className="su-title">{words.title}</h1>
         <p className="su-lead">{words.lead}</p>
       </div>

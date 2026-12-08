@@ -21,8 +21,10 @@ import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
-import { Corner, SlotsProvider } from './slots.tsx'
+import { Corner, SlotsProvider, useSlots } from './slots.tsx'
 import { placeOptions } from './lib/session-facts.ts'
+import { useWelcome } from './welcome/use-welcome.ts'
+import { Welcome } from './welcome/welcome.tsx'
 
 type RouteViews = {
   readonly [K in Route['kind']]: FC<{
@@ -45,9 +47,13 @@ const ROUTES: RouteViews = {
  */
 function Screen({ state, route }: { readonly state: ViewState; readonly route: Route }) {
   const host = useHost()
+  const { here } = useSlots()
+  const welcome = useWelcome(here, state.connection.phase)
   const reached = useRef(false)
   if (state.connection.phase === 'ready') reached.current = true
   const face = faceOf(state.connection.phase, reached.current)
+  // Once localixd first answers, a product not yet welcomed shows its welcome over the route.
+  if (welcome.show && here !== undefined) return <Welcome here={here} done={welcome.done} />
   if (face === 'connection')
     return <ConnectionScreen connection={state.connection} post={host.post} />
   const View = ROUTES[route.kind] as FC<{ readonly state: ViewState; readonly route: Route }>

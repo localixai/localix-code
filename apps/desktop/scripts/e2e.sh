@@ -262,6 +262,11 @@ one_count() {
 }
 
 # What the window offers to assistive tools, names and roles, one control a line.
+# What the window shows named `$1`, as assistive tools find it: the welcome's titles and marks.
+welcome_title() {
+  agent-desktop find --app "Localix Code" --name "$1" 2>/dev/null || true
+}
+
 offered() {
   agent-desktop snapshot --app "Localix Code" --compact 2>/dev/null | tee "$out/offered.json" || true
 }
@@ -521,6 +526,31 @@ scenes() {
   sleep 1
   said=$(call '{"action":"list"}')
   has "the new work session starts its chat alone" "$(grep -c '(chat) \[shown\]' <<<"$said" || true)" "1"
+  # The first chat that reaches localixd welcomes the person, once: what the app does, then
+  # every place Localix Code is in, this one marked. Start leaves it for the chat, and it never
+  # comes back (a second run of the scenes finds none).
+  if [ ! -e "$work/welcomed" ]; then
+    for _ in $(seq 30); do
+      welcome_title "Welcome to Localix Code" | grep -q '"total_matches":[1-9]' && break
+      sleep 0.5
+    done
+    has "the first chat welcomes the person" "$(welcome_title "Welcome to Localix Code")" '"name":"Welcome to Localix Code"'
+    shot welcome
+    press_named Next button || true
+    sleep 1
+    has "its second step shows every place" "$(welcome_title "Localix Code, wherever you work")" '"name":"Localix Code, wherever you work"'
+    # The mark's apostrophe is a typographic one, written by its bytes for the system's bash 3.2.
+    local marked
+    marked=$(printf 'You\342\200\231re here')
+    has "the app is the place marked" "$(welcome_title "$marked")" "\"name\":\"$marked\""
+    shot welcome-everywhere
+    press_named Start button || true
+    sleep 1
+    has "Start leaves the welcome for the chat" "$(welcome_title "Localix Code, wherever you work")" '"total_matches":0'
+    : >"$work/welcomed"
+  else
+    has "the welcome is shown once" "$(welcome_title "Welcome to Localix Code")" '"total_matches":0'
+  fi
   press 17 'option down, command'
   sleep 1
   said=$(call '{"action":"list"}')
@@ -641,6 +671,7 @@ scenes() {
   has "a chat opened again shows its last turn" \
     "$(agent-desktop find --app "Localix Code" --name "Review all" --state offscreen=false 2>/dev/null || true)" '"Review all'
   has "a chat opened again stands at its end" "jumps $(offered | grep -c 'Jump to latest' || true)" "jumps 0"
+  has "a chat opened again is not welcomed again" "$(welcome_title "Welcome to Localix Code")" '"total_matches":0'
   shot reopened
   if command -v agent-desktop >/dev/null; then
     # One count of the files uncommitted, as the picture shows them: the chip's and the status

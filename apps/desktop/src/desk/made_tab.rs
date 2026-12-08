@@ -121,6 +121,12 @@ impl crate::kind::Tab for Held {
         }
     }
 
+    fn flag(&self, key: &str, value: bool) {
+        if let Some(desk) = self.desk.upgrade() {
+            desk.chat_flag(key, value);
+        }
+    }
+
     fn compare(&self, changes: &Value) {
         if let Some(desk) = self.desk.upgrade() {
             desk.person_asked(&self.group, Asked::Changes(changes.clone()));

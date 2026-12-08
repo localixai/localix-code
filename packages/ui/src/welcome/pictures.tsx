@@ -1,0 +1,148 @@
+/**
+ * The four places drawn in one line, in one hand: the app's window (files, a terminal, the
+ * chat), the editor (its bar of views, code, the chat), the browser (a page and the side panel's
+ * chat) and the phone (the chat alone). In each, three rows, one per agent, appear in turn and
+ * then write by turns, as agents at work, when the picture is `live`; small ones stand still.
+ * Line and theme colour only, and with Reduce Motion every one stands still in its last frame.
+ * Decorative: the words beside it say it.
+ */
+import type { ReactNode } from 'react'
+
+import type { Product } from './products.ts'
+
+/** A thin line, faint, or a thick one standing for text. */
+function Line(props: {
+  readonly x1: number
+  readonly x2: number
+  readonly y: number
+  readonly look: 'faint' | 'text' | 'code'
+}) {
+  const { x1, x2, y, look } = props
+  return <line className={`lx-pic-${look}`} x1={x1} x2={x2} y1={y} y2={y} />
+}
+
+/** The window's frame with its bar and three dots; `pathLength` lets it draw itself in. */
+function Window({ children }: { readonly children: ReactNode }) {
+  return (
+    <>
+      <rect className="lx-pic-frame" x={8} y={6} width={184} height={108} rx={10} pathLength={1} />
+      <Line x1={8} x2={192} y={22} look="faint" />
+      {[18, 25, 32].map((x) => (
+        <circle key={x} className="lx-pic-dot" cx={x} cy={14} r={2} />
+      ))}
+      {children}
+    </>
+  )
+}
+
+/** The chat: three agents' rows from `top`, and the composer under them, between `x` and 180. */
+function Chat({ x, top, gap }: { readonly x: number; readonly top: number; readonly gap: number }) {
+  return (
+    <>
+      {[0, 1, 2].map((index) => {
+        const y = top + index * gap
+        return (
+          <g key={y} className="lx-pic-row" style={{ ['--row' as string]: index }}>
+            <rect className="lx-pic-mark" x={x} y={y} width={9} height={9} rx={3} />
+            <line className="lx-pic-write" x1={x + 15} x2={180} y1={y + 4.5} y2={y + 4.5} />
+          </g>
+        )
+      })}
+      <rect className="lx-pic-composer" x={x} y={94} width={180 - x} height={11} rx={4} />
+    </>
+  )
+}
+
+const DESKTOP = (
+  <Window>
+    <line className="lx-pic-faint" x1={50} x2={50} y1={22} y2={114} />
+    {[34, 44, 54, 64].map((y, index) => (
+      <Line key={y} x1={index === 0 ? 18 : 24} x2={42} y={y} look="text" />
+    ))}
+    {[36, 48, 60].map((y, index) => (
+      <g key={y}>
+        <path className="lx-pic-prompt" d={`M58 ${y - 3} l3 3 l-3 3`} />
+        <Line x1={66} x2={[110, 96, 104][index] ?? 100} y={y} look="text" />
+      </g>
+    ))}
+    <line className="lx-pic-faint" x1={124} x2={124} y1={22} y2={114} />
+    <Chat x={132} top={34} gap={18} />
+  </Window>
+)
+
+const VSCODE = (
+  <Window>
+    {[32, 44, 56].map((y) => (
+      <rect key={y} className="lx-pic-tool" x={13} y={y} width={8} height={8} rx={2} />
+    ))}
+    <line className="lx-pic-faint" x1={26} x2={26} y1={22} y2={114} />
+    {[34, 44, 54].map((y, index) => (
+      <Line key={y} x1={index === 0 ? 32 : 37} x2={54} y={y} look="text" />
+    ))}
+    <line className="lx-pic-faint" x1={60} x2={60} y1={22} y2={114} />
+    {[
+      [68, 104],
+      [74, 112],
+      [80, 108],
+      [74, 96],
+      [68, 84],
+    ].map(([from = 68, to = 100], index) => (
+      <Line key={index} x1={from} x2={to} y={34 + index * 10} look="code" />
+    ))}
+    <line className="lx-pic-faint" x1={124} x2={124} y1={22} y2={114} />
+    <Chat x={132} top={34} gap={18} />
+  </Window>
+)
+
+const CHROME = (
+  <Window>
+    <rect className="lx-pic-tab" x={42} y={9} width={44} height={10} rx={3} />
+    {[40, 50, 60, 70].map((y, index) => (
+      <Line key={y} x1={20} x2={index === 3 ? 80 : 108} y={y} look="text" />
+    ))}
+    <rect className="lx-pic-field" x={20} y={82} width={88} height={12} rx={3} />
+    <line className="lx-pic-faint" x1={124} x2={124} y1={22} y2={114} />
+    <Chat x={132} top={34} gap={18} />
+  </Window>
+)
+
+const MOBILE = (
+  <>
+    <rect className="lx-pic-frame" x={72} y={4} width={56} height={112} rx={12} pathLength={1} />
+    <line className="lx-pic-faint" x1={94} x2={106} y1={12} y2={12} />
+    {[0, 1, 2].map((index) => {
+      const y = 28 + index * 20
+      return (
+        <g key={y} className="lx-pic-row" style={{ ['--row' as string]: index }}>
+          <rect className="lx-pic-mark" x={80} y={y} width={9} height={9} rx={3} />
+          <line className="lx-pic-write" x1={95} x2={120} y1={y + 4.5} y2={y + 4.5} />
+        </g>
+      )
+    })}
+    <rect className="lx-pic-composer" x={80} y={96} width={40} height={11} rx={4} />
+  </>
+)
+
+const PICTURES: { readonly [P in Product]: ReactNode } = {
+  desktop: DESKTOP,
+  vscode: VSCODE,
+  chrome: CHROME,
+  mobile: MOBILE,
+}
+
+export function ProductPicture({
+  product,
+  live = false,
+  className,
+}: {
+  readonly product: Product
+  readonly live?: boolean
+  readonly className?: string
+}) {
+  const classes = ['lx-pic', live ? 'lx-pic-live' : '', className ?? ''].filter(Boolean).join(' ')
+  return (
+    <svg className={classes} viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+      {PICTURES[product]}
+    </svg>
+  )
+}

@@ -221,6 +221,12 @@
   color: var(--lx-fg-soft);
 }
 
+.lx-connection-picture {
+  width: 200px;
+  height: auto;
+  margin-bottom: var(--lx-space-2);
+}
+
 .lx-connection-title {
   margin: var(--lx-space-1) 0 0;
   font-size: var(--lx-text-lg);

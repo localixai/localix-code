@@ -7,7 +7,7 @@
  * typed is checked as it is sent (`parseSettings`), kept on the phone, and handed to the page,
  * which then shows the chat. Drawn with the ui's own field and button looks, on its tokens.
  */
-import { Dialog } from '@localix-code/ui'
+import { Dialog, ProductPicture } from '@localix-code/ui'
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
@@ -18,7 +18,6 @@ import type { Local } from './local.ts'
 import { LocalNew } from './local-new.tsx'
 import type { AgentKey, LocalServer } from './local-wire.ts'
 import { oneOf } from './local-wire.ts'
-import { SetupHero } from './setup-hero.tsx'
 import { InstallStep } from './setup-install.tsx'
 import type { Typed } from './settings.ts'
 import { parseSettings } from '@localix-code/runtime'
@@ -136,7 +135,7 @@ function Start({ go }: { readonly go: (to: Step) => void }) {
   return (
     <>
       <div className="setup-top">
-        <SetupHero />
+        <ProductPicture product="mobile" live className="setup-hero" />
         <h1 className="phone-title setup-title">Localix Code</h1>
         <p className="phone-lead">Claude Code, Codex and Localix CLI, on your phone.</p>
       </div>

@@ -42,6 +42,45 @@ twin sh "$name" -- 'twin guest display --set 1512x982' >/dev/null
 # its service is kept from running again (the one already shown is answered once by hand).
 # shellcheck disable=SC2016 # $(id -u) is the twin's user, expanded in the twin.
 twin sh "$name" -- 'launchctl disable gui/$(id -u)/com.apple.tipsd; launchctl bootout gui/$(id -u)/com.apple.tipsd 2>/dev/null; true' >/dev/null
+# After every boot macOS posts "App Background Activity: twin can run in the background" at the
+# top right, and the alert stays until closed: it sat over every picture of a run. Its service is
+# turned off for the next sessions and the alerts on the screen are closed through their own
+# Close action (the twin's agent may drive System Events), as localix-twin does before recording.
+# shellcheck disable=SC2016 # $(id -u) is the twin's user, expanded in the twin.
+twin sh "$name" -- 'launchctl disable gui/$(id -u)/com.apple.backgroundtaskmanagement.agent; true' >/dev/null
+close=$(mktemp -t close-alerts)
+cat >"$close" <<'APPLESCRIPT'
+on sweep(e)
+	set n to 0
+	tell application "System Events"
+		try
+			if subrole of e is "AXNotificationCenterAlert" then
+				repeat with a in (actions of e)
+					if name of a contains "Close" then
+						perform a
+						return 1
+					end if
+				end repeat
+			end if
+		end try
+		try
+			repeat with c in (UI elements of e)
+				set n to n + (my sweep(c))
+			end repeat
+		end try
+	end tell
+	return n
+end sweep
+tell application "System Events" to set ws to windows of process "NotificationCenter"
+set n to 0
+repeat with w in ws
+	set n to n + (my sweep(w))
+end repeat
+return n
+APPLESCRIPT
+twin put "$name" "$close" /tmp/close-alerts.applescript >/dev/null
+rm -f "$close"
+twin sh "$name" -- 'osascript /tmp/close-alerts.applescript' >/dev/null || true
 
 # The tree as e2e.sh reads it: the script, its client of the app's API, the demo project, and
 # assets/ for --update.

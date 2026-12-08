@@ -10,6 +10,8 @@ import type { Action, ConnectionView, Intent, Problem, ProblemLink } from '@loca
 import { useState } from 'react'
 
 import { useDaemonActions } from '../abilities.tsx'
+import { useSlots } from '../slots.tsx'
+import { ProductPicture } from '../welcome/pictures.tsx'
 import { Button } from '../controls/button.tsx'
 import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -128,19 +130,27 @@ export function ConnectionScreen({
   readonly post: (intent: Intent) => void
 }) {
   const step = useSetupStep()
+  const { here } = useSlots()
   if (step !== null) return <SetupProgress step={step} />
   const missing = connection.phase === 'missing'
   const problem = connection.problem ?? MISSING
   const settled = problem.settled === true
   const actions = problem.actions.length > 0 || settled ? problem.actions : (['retry'] as const)
   const mark: IconName = settled ? 'info' : missing ? 'terminal' : 'warn'
+  // A first run (localixd not there yet) opens with the product's own picture, as the welcome
+  // and every product's first screen do; a problem later keeps its quiet mark.
+  const first = missing && !settled
   return (
     <section
       className="lx-connection"
       aria-labelledby="lx-connection-title"
       role={settled ? 'status' : 'alert'}
     >
-      <Icon name={mark} size={20} className="lx-connection-mark" />
+      {first && here !== undefined ? (
+        <ProductPicture product={here} live className="lx-connection-picture" />
+      ) : (
+        <Icon name={mark} size={20} className="lx-connection-mark" />
+      )}
       <h1 id="lx-connection-title" className="lx-connection-title">
         {problem.title}
       </h1>

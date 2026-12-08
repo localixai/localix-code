@@ -20,6 +20,8 @@ use super::shortcuts::{self, Chord};
 
 #[path = "settings_access.rs"]
 mod access;
+#[path = "settings_flag.rs"]
+mod flag;
 #[path = "settings_notice.rs"]
 mod notice;
 #[path = "settings_place.rs"]
@@ -113,6 +115,9 @@ pub(super) struct Settings {
     pub shortcuts: BTreeMap<String, Option<String>>,
     /// The localixd the person chose for the chats; none, the one found where it is kept.
     pub localixd: Option<String>,
+    /// The chat pages' own preferences by name (`welcome-seen`): kept here, for every page of
+    /// the app, since a page remembers nothing of its own (`tab_view::own_page`).
+    pub page_flags: BTreeMap<String, bool>,
 }
 
 impl Default for Settings {
@@ -131,6 +136,7 @@ impl Default for Settings {
             agent_access: AgentAccess::On,
             shortcuts: BTreeMap::new(),
             localixd: None,
+            page_flags: BTreeMap::new(),
         }
     }
 }
@@ -169,6 +175,7 @@ impl Settings {
             "size": self.font_size,
             "option": self.option_meta,
             "keys": keys,
+            "flags": self.page_flags,
         })
     }
 
@@ -204,6 +211,7 @@ impl Settings {
         if let Some(chosen) = change.get("localixd") {
             self.localixd = program::chosen(chosen)?;
         }
+        flag::change(&mut self.page_flags, change)?;
         match text("reset") {
             Some("all") => self.shortcuts.clear(),
             Some(id) => drop(self.shortcuts.remove(id)),

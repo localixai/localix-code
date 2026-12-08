@@ -206,6 +206,7 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
     followNames(local)
   }
   mount(rootElement(), store, {
+    here: 'mobile',
     panel: (panel) => <PanelSheet {...panel} />,
     agentsOffer: <AgentsOffer local={local} current={current} />,
     useLayer: (open: boolean, close: () => void) => {

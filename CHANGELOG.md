@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- A welcome, the same in every place Localix Code is (the app, VS Code, Chrome, the phone),
+  shown once after the place first reaches localixd: what this place does, in its own words and
+  picture, then the four places drawn side by side, this one marked "You’re here" and the others
+  a link to get them. Skip, Escape and the arrow keys; one column on a side panel or a phone, the
+  cards two by two in a wide place. It is the shared ui's (`packages/ui/src/welcome`); each host
+  only names its product.
+
+- Every first screen opens with its product's picture, the one the welcome draws: VS Code's and
+  the app's while localixd is not installed, Chrome's panel and the phone's first run. Chrome and
+  the phone no longer draw pictures of their own.
+
+- The docs have a page for the phone (`/docs/phone`), and the landing a card and a still of it.
+  The README, the landing and the docs link the Visual Studio Marketplace, Open VSX, the Chrome
+  Web Store and Google Play.
+
 - A project's page served for Chrome no longer fails with HTTP 405 the second time it opens:
   a connection Chrome opened ahead of the page and left unused is closed unanswered.
 

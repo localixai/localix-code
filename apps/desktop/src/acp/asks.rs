@@ -58,6 +58,8 @@ pub(super) enum Ask {
     /// The chat it shows now (`Some`: its session, once it has one a person sent to; `None`: a
     /// new one not sent yet): kept with the tab, the chat it opens on after a restart.
     Keep(Option<String>),
+    /// A preference of the page's own by name (`welcome-seen`), kept for every page of the app.
+    Flag { key: String, value: bool },
     /// An ask the window does not know: dropped.
     Other(String),
 }
@@ -129,6 +131,10 @@ pub(super) fn read(body: &str) -> Option<Ask> {
             Some(Value::Null) | None => Ask::Keep(None),
             Some(other) => Ask::Other(format!("keep {other}")),
         },
+        Some("flag") => match (text("key"), said.get("value").and_then(Value::as_bool)) {
+            (Some(key), Some(value)) => Ask::Flag { key, value },
+            _ => Ask::Other("flag with no key or value".into()),
+        },
         _ => Ask::Other(what.to_string()),
     })
 }
@@ -176,6 +182,7 @@ pub(super) fn answer(ask: Ask, tab: &Arc<dyn Tab>) {
         Ask::Compare(changes) => tab.compare(&changes),
         Ask::Copy(text) => tab.copy(&text),
         Ask::Keep(session) => tab.keep(session.as_deref()),
+        Ask::Flag { key, value } => tab.flag(&key, value),
         Ask::Other(what) => log::debug!("chat: the page asked what is not known: {what}"),
     }
 }

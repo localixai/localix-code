@@ -229,107 +229,12 @@ body:has(.su-screen) {
 }
 
 .su-hero {
+  width: 240px;
+  height: auto;
   margin-bottom: var(--lx-space-2);
-  color: var(--lx-fg);
-  overflow: visible;
-}
-
-.su-hero-frame {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-dasharray: 1;
-  animation: su-draw 900ms var(--lx-ease-soft) both;
-}
-
-.su-hero-faint,
-.su-hero-page,
-.su-hero-composer {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  animation: su-fade 400ms 600ms both;
-}
-
-.su-hero-faint {
-  stroke-width: 1;
-  opacity: 0.25;
-}
-
-.su-hero-faint-dot {
-  fill: currentColor;
-  opacity: 0.25;
-  animation: su-fade 400ms 600ms both;
-}
-
-.su-hero-page {
-  stroke-width: 3;
-  opacity: 0.18;
-}
-
-.su-hero-composer {
-  stroke-width: 1;
-  opacity: 0.4;
-}
-
-.su-hero-row {
-  animation: su-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
-}
-
-.su-hero-row rect {
-  fill: currentColor;
-}
-
-.su-hero-line {
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  opacity: 0.3;
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: su-write 3.6s calc(1.6s + var(--row) * 1.2s) var(--lx-ease-soft) infinite;
-}
-
-@keyframes su-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-@keyframes su-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes su-row {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-@keyframes su-write {
-  0% {
-    transform: scaleX(1);
-  }
-  6% {
-    transform: scaleX(0.12);
-    opacity: 0.7;
-  }
-  30% {
-    transform: scaleX(1);
-    opacity: 0.7;
-  }
-  42%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0.3;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .su-hero *,
   .su-screen,
   .su-status {
     animation: none;

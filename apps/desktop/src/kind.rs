@@ -106,6 +106,9 @@ pub trait Tab: Send + Sync {
     fn git(&self, _words: &str) {}
     /// Text the person copied in its page, put on the system's pasteboard.
     fn copy(&self, _text: &str) {}
+    /// A preference of its page's own (`welcome-seen`), kept in the app's settings for every
+    /// page, a new one's too.
+    fn flag(&self, _key: &str, _value: bool) {}
     /// A turn's changes its page made patches of (`{title, files: [{path, patch, added,
     /// removed}]}`), shown in a tab of its session (`Kind::shows_changes`).
     fn compare(&self, _changes: &Value) {}

@@ -116,6 +116,13 @@ impl Desk {
         }
     }
 
+    /// A chat page's own preference, kept in the app's settings for every chat.
+    pub(super) fn chat_flag(&self, key: &str, value: bool) {
+        if let Some(browser) = &self.browser {
+            browser.flag(key, value);
+        }
+    }
+
     /// The operation `words` a chat `key`'s branch chip asked (a switch of branch, a new one),
     /// done in the Git the chat follows (its project's own) as the side's Git view's are, on a
     /// thread of its own: it may wait for the person's answer in the window's dialog.

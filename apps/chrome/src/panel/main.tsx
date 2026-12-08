@@ -106,7 +106,7 @@ async function chat(first: Opened): Promise<void> {
     log: (text) => consoleLog.warn(text),
   })
   if (tab !== null) watchTab(tab, (page) => post({ type: 'page', page }))
-  mount(freshRoot(), store, { corner: <ChatCorner tell={post} /> })
+  mount(freshRoot(), store, { here: 'chrome', corner: <ChatCorner tell={post} /> })
   client.act({ type: 'ready' })
   // A right-click's question about the page's selection, put into the draft.
   if (tab !== null) takeAsks(tab, (parts) => post({ type: 'insert', parts }))

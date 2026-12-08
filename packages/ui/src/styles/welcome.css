@@ -1,0 +1,419 @@
+/*
+ * The welcome (`welcome/`): a column that fills the place it is shown in, Skip at the top, the
+ * step in the middle (scrolling when it is long) and the marks with Back and Next at the foot,
+ * above a phone's home bar. Sized by its own width, not the screen's (container queries): a side
+ * panel or a phone gets one column and cards as rows; an editor tab or a window, more room and
+ * the cards two by two. The pictures draw in line and theme colour only.
+ */
+.lx-welcome {
+  container: lx-welcome / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.lx-welcome-top {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--lx-space-2) var(--lx-space-3) 0;
+}
+
+.lx-welcome-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  /* Centred in the place while it fits; a long step starts at the top and scrolls. */
+  justify-content: safe center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  max-width: 34rem;
+  min-height: 0;
+  margin: 0 auto;
+  padding: var(--lx-space-4) var(--lx-space-5) var(--lx-space-5);
+  overflow-y: auto;
+  text-align: center;
+  animation: lx-welcome-on var(--lx-duration-section) var(--lx-ease-emphasized) both;
+}
+
+.lx-welcome-body[data-way='back'] {
+  animation-name: lx-welcome-back;
+}
+
+.lx-welcome-body[data-step='everywhere'] {
+  max-width: 46rem;
+}
+
+.lx-welcome-hero {
+  width: 15rem;
+  max-width: 80%;
+  height: auto;
+  margin: var(--lx-space-4) 0 var(--lx-space-2);
+}
+
+.lx-welcome-title {
+  margin: 0;
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.lx-welcome-lead {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-md);
+  line-height: var(--lx-leading);
+  text-wrap: pretty;
+}
+
+.lx-welcome-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  margin: var(--lx-space-2) 0 0;
+  padding: 0;
+  max-width: 26rem;
+  list-style: none;
+  text-align: left;
+  font-size: var(--lx-text-base);
+}
+
+.lx-welcome-points li {
+  display: grid;
+  grid-template-columns: var(--lx-space-4) 1fr;
+  gap: var(--lx-space-2);
+  line-height: var(--lx-leading);
+}
+
+/* A short line before each point, in the faint ink: a mark, not a bullet's blob. */
+.lx-welcome-points li::before {
+  content: '';
+  height: 1px;
+  margin-top: 0.75em;
+  background: var(--lx-fg-faint);
+}
+
+.lx-welcome-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--lx-space-2);
+  width: 100%;
+  margin: var(--lx-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.lx-welcome-card {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  grid-template-areas:
+    'thumb text'
+    'thumb offer';
+  column-gap: var(--lx-space-3);
+  row-gap: var(--lx-space-1);
+  align-items: start;
+  padding: var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+}
+
+.lx-welcome-card[data-here='true'] {
+  border-color: var(--lx-line-strong);
+  background: var(--lx-veil-1);
+}
+
+.lx-welcome-thumb {
+  grid-area: thumb;
+  width: 100%;
+  height: auto;
+  color: var(--lx-fg-soft);
+}
+
+.lx-welcome-card-text {
+  grid-area: text;
+  min-width: 0;
+}
+
+.lx-welcome-card-text p {
+  margin: 0;
+}
+
+.lx-welcome-card-name {
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+}
+
+.lx-welcome-card-where {
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+.lx-welcome-card-text .lx-welcome-card-line {
+  margin-top: var(--lx-space-1);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+}
+
+.lx-welcome-offer {
+  grid-area: offer;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-height: var(--lx-control-sm);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-welcome-here {
+  color: var(--lx-fg);
+}
+
+.lx-welcome-get {
+  color: var(--lx-link);
+  text-decoration: none;
+  border-radius: var(--lx-radius-1);
+}
+
+.lx-welcome-get:hover {
+  color: var(--lx-link-active);
+  text-decoration: underline;
+}
+
+.lx-welcome-get:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 2px;
+}
+
+.lx-welcome-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-4);
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-welcome-moves {
+  display: flex;
+  gap: var(--lx-space-2);
+}
+
+.lx-welcome-marks {
+  display: flex;
+  gap: var(--lx-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-welcome-mark {
+  width: var(--lx-space-4);
+  height: 2px;
+  border-radius: var(--lx-radius-1);
+  background: var(--lx-line-strong);
+  transition: background var(--lx-duration-fast) var(--lx-ease-standard);
+}
+
+.lx-welcome-mark[aria-current='step'] {
+  background: var(--lx-fg);
+}
+
+/* A finger needs more than a pointer: every control of the welcome is 44px tall. */
+@media (pointer: coarse) {
+  .lx-welcome .lx-button,
+  .lx-welcome-get {
+    min-height: 44px;
+  }
+}
+
+/* A narrow side panel: the step closer to the edges. */
+@container lx-welcome (width < 22rem) {
+  .lx-welcome-body,
+  .lx-welcome-foot {
+    padding-inline: var(--lx-space-4);
+  }
+
+  .lx-welcome-card {
+    grid-template-columns: 3.5rem 1fr;
+  }
+}
+
+/* An editor tab, a window: more air, and the cards two by two with the picture on top. */
+@container lx-welcome (width >= 40rem) {
+  .lx-welcome-body {
+    padding-top: var(--lx-space-6);
+  }
+
+  .lx-welcome-title {
+    font-size: calc(var(--lx-text-xl) * 1.25);
+  }
+
+  .lx-welcome-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--lx-space-3);
+  }
+
+  .lx-welcome-card {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'thumb' 'text' 'offer';
+    row-gap: var(--lx-space-2);
+    padding: var(--lx-space-4);
+  }
+
+  .lx-welcome-thumb {
+    width: 7.5rem;
+  }
+}
+
+/* The pictures. */
+.lx-pic {
+  color: var(--lx-fg);
+  overflow: visible;
+}
+
+.lx-pic-frame,
+.lx-pic-composer,
+.lx-pic-tab,
+.lx-pic-field,
+.lx-pic-prompt {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lx-pic-frame {
+  stroke-width: 1.5;
+}
+
+.lx-pic-composer,
+.lx-pic-tab,
+.lx-pic-field,
+.lx-pic-prompt {
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.lx-pic-faint,
+.lx-pic-text,
+.lx-pic-code,
+.lx-pic-write {
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.lx-pic-faint {
+  stroke-width: 1;
+  opacity: 0.25;
+}
+
+.lx-pic-text {
+  stroke-width: 3;
+  opacity: 0.18;
+}
+
+.lx-pic-code {
+  stroke-width: 3;
+  opacity: 0.28;
+}
+
+.lx-pic-write {
+  stroke-width: 3;
+  opacity: 0.3;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.lx-pic-dot,
+.lx-pic-tool {
+  fill: currentColor;
+  opacity: 0.25;
+}
+
+.lx-pic-mark {
+  fill: currentColor;
+}
+
+/* A live picture draws its frame in, then its agents' rows rise and write by turns. */
+.lx-pic-live .lx-pic-frame {
+  stroke-dasharray: 1;
+  animation: lx-pic-draw 900ms var(--lx-ease-soft) both;
+}
+
+.lx-pic-live :is(.lx-pic-faint, .lx-pic-text, .lx-pic-code, .lx-pic-dot, .lx-pic-tool) {
+  animation: lx-fade 400ms 600ms both;
+}
+
+.lx-pic-live .lx-pic-row {
+  animation: lx-pic-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
+}
+
+.lx-pic-live .lx-pic-write {
+  animation: lx-pic-write 3.6s calc(1.6s + var(--row) * 1.2s) var(--lx-ease-soft) infinite;
+}
+
+@keyframes lx-welcome-on {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes lx-welcome-back {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes lx-pic-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes lx-pic-row {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes lx-pic-write {
+  0% {
+    transform: scaleX(1);
+  }
+  6% {
+    transform: scaleX(0.12);
+    opacity: 0.7;
+  }
+  30% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+  42%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-welcome-body,
+  .lx-pic *,
+  .lx-welcome-mark {
+    animation: none;
+    transition: none;
+  }
+}

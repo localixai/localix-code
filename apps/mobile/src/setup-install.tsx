@@ -10,7 +10,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { Local } from './local.ts'
 import { InstallSteps } from './local-steps.tsx'
 import type { LocalServer } from './local-wire.ts'
-import { SetupHero } from './setup-hero.tsx'
+import { ProductPicture } from '@localix-code/ui'
 
 export function InstallStep(props: {
   readonly local: Local
@@ -29,7 +29,7 @@ export function InstallStep(props: {
   return (
     <>
       <div className="setup-top">
-        <SetupHero />
+        <ProductPicture product="mobile" live className="setup-hero" />
         <h1 className="phone-title setup-title">Setting up</h1>
         <p className="phone-lead">
           Ubuntu, Node.js, localixd and your agents, inside this app. A few minutes; you can leave

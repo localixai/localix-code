@@ -6,6 +6,8 @@
 import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
+import type { Product } from './welcome/products.ts'
+
 /** A panel over the screen (the chats, usage, agents), for a host that frames it itself. */
 export interface HostPanel {
   readonly open: boolean
@@ -15,6 +17,12 @@ export interface HostPanel {
 }
 
 export interface Slots {
+  /**
+   * Which of Localix Code's places this page is (the app, the editor, Chrome, the phone): its
+   * welcome opens on that place's own step and marks it among the four. A host that names none
+   * shows no welcome.
+   */
+  readonly here?: Product
   /** The chat's top corner, over every screen: a host with no title bar of its own puts its
    *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
   readonly corner?: ReactNode

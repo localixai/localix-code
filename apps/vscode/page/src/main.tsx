@@ -67,6 +67,6 @@ window.addEventListener('message', (event: MessageEvent) => {
 // The host's page carries `<div id="root">`; a page without one gets it here.
 const root =
   document.getElementById('root') ?? document.body.appendChild(document.createElement('div'))
-mount(root, store)
+mount(root, store, { here: 'vscode' })
 // oxlint-disable-next-line unicorn/require-post-message-target-origin
 vscode.postMessage({ type: 'ready' })
