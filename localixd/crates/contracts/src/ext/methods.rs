@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 
 use crate::access::{AccessAskParams, AccessAskResult};
 use crate::ext::Bare;
+use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
 use crate::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
 };
@@ -278,6 +279,10 @@ methods! {
     ModelsFavorites = "_ai.localix/models/favorites": Bare => ModelsFavoritesResult;
     /// Stars a model or takes its star away; answers the list after the call.
     ModelsFavorite = "_ai.localix/models/favorite": ModelsFavoriteParams => ModelsFavoritesResult;
+    /// This connection serves the machine's browser (only the device `browser`).
+    BrowserServe = "_ai.localix/browser/serve": BrowserServeParams => Bare;
+    /// One MCP request to the machine's browser (only the device `local`).
+    BrowserCall = "_ai.localix/browser/call": BrowserCallParams => BrowserCallResult;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

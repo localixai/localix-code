@@ -117,7 +117,9 @@ tmux new -d -s localixd localixd serve
   prompt or a command's end.
 - **Your client's own tools.** A client can serve an MCP server itself, a browser's tools say,
   and every agent reaches it as a server on this machine; while the client is closed, the agent
-  is told so and its turn goes on.
+  is told so and its turn goes on. Localix Code for Chrome also serves the machine's browser, which
+  the person's other programs here (the desktop app) drive with one call each
+  ([protocol](docs/protocol.md#_ailocalixbrowserserve-and-browsercall)); a phone never can.
 - **One small binary.** A single Rust executable with nothing else to install, and it stays quiet
   at rest.
 

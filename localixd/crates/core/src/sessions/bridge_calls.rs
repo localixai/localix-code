@@ -3,7 +3,9 @@
 //! answer the harness's response; a notification or a response is taken and not passed on. Only
 //! that connection is asked, never every watcher. A call waits for it at most [`MCP_CALL_WITHIN_MS`]
 //! (S6), through the core's one timer (E5), and is then withdrawn and answered with an error; a
-//! server no connection serves is answered by the bridge itself (`bridge_rpc::closed`).
+//! server no connection serves is answered by the bridge itself (`bridge_rpc::closed`). A call to
+//! the machine's browser (`browser.rs`) is relayed, bounded and timed by the same machinery; the
+//! [`Relay`] says whose call it is.
 
 use std::time::Duration;
 
@@ -23,7 +25,16 @@ pub const MCP_CALL_WITHIN_MS: u64 = 120_000;
 /// The most calls waiting for clients at once; one more is answered with an error.
 pub const MOST_MCP_CALLS: usize = 256;
 
-/// A call relayed to a client, waiting for its answer.
+/// Whose call a question relayed to a client is: what its answer and its deadline go back to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Relay {
+    /// A harness's request posted to the bridge, by the shell's number for it.
+    Harness(McpCallId),
+    /// A client's `_ai.localix/browser/call`.
+    Browser(Caller),
+}
+
+/// A harness's call relayed to a client, waiting for its answer.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct InFlight {
     /// The harness's JSON-RPC id, for its response.
@@ -79,7 +90,7 @@ impl Sessions {
             let response = bridge_rpc::closed(&rpc, kind, last);
             return world.mcp_reply(id, McpReply::Answer(response));
         };
-        if self.bridge.calls.len() >= MOST_MCP_CALLS {
+        if self.bridge.waiting() >= MOST_MCP_CALLS {
             let response = bridge_rpc::failed(&rpc, "too many MCP calls wait for their clients");
             return world.mcp_reply(id, McpReply::Answer(response));
         }
@@ -92,10 +103,7 @@ impl Sessions {
             let response = bridge_rpc::failed(&rpc, "the call could not be relayed");
             return world.mcp_reply(id, McpReply::Answer(response));
         };
-        let waiting = machine::Waiting::Sessions(Waiting(Wait::Mcp { call: id }));
-        let ask = world.ask_client(holder.conn, "mcp/message", asked, waiting);
-        let due = world.now().after(Duration::from_millis(MCP_CALL_WITHIN_MS));
-        world.arm(due, machine::Due::Sessions(Due::Mcp(id)));
+        let ask = relay(world, holder.conn, asked, Relay::Harness(id));
         let flight = InFlight {
             id: rpc,
             kind,
@@ -107,12 +115,28 @@ impl Sessions {
         self.bridge.calls.insert(id, flight);
     }
 
-    /// The client's answer to a call relayed to it: the harness's response.
-    pub(super) fn mcp_answered(&mut self, world: &mut World, call: McpCallId, reply: Reply) {
+    /// The client's answer to a call relayed to it, to whoever made the call.
+    pub(super) fn mcp_answered(&mut self, world: &mut World, relay: Relay, reply: Reply) {
+        match relay {
+            Relay::Harness(call) => self.harness_answered(world, call, reply),
+            Relay::Browser(from) => self.browser_answered(world, from, reply),
+        }
+    }
+
+    /// A call's client did not answer in time: the call is withdrawn from it and fails.
+    pub(super) fn mcp_due(&mut self, world: &mut World, relay: Relay) {
+        match relay {
+            Relay::Harness(call) => self.harness_due(world, call),
+            Relay::Browser(from) => self.browser_due(world, from),
+        }
+    }
+
+    /// The client's answer to a harness's call relayed to it: the harness's response.
+    fn harness_answered(&mut self, world: &mut World, call: McpCallId, reply: Reply) {
         let Some(flight) = self.bridge.calls.remove(&call) else {
             return;
         };
-        world.disarm(&machine::Due::Sessions(Due::Mcp(call)));
+        world.disarm(&machine::Due::Sessions(Due::Mcp(Relay::Harness(call))));
         let response = match reply {
             Reply::Rpc(Ok(answer)) => match serde_json::from_value::<MessageMcpResponse>(answer) {
                 Ok(MessageMcpResponse::Result { result, .. }) => {
@@ -144,9 +168,9 @@ impl Sessions {
         world.mcp_reply(call, McpReply::Answer(response));
     }
 
-    /// A call's client did not answer in time: the call is withdrawn from it and answered with
+    /// A harness's call whose client did not answer in time: withdrawn from it and answered with
     /// an error.
-    pub(super) fn mcp_due(&mut self, world: &mut World, call: McpCallId) {
+    fn harness_due(&mut self, world: &mut World, call: McpCallId) {
         let Some(flight) = self.bridge.calls.remove(&call) else {
             return;
         };
@@ -159,4 +183,13 @@ impl Sessions {
         let response = bridge_rpc::failed(&flight.id, &message);
         world.mcp_reply(call, McpReply::Answer(response));
     }
+}
+
+/// Asks `conn` the `mcp/message` `asked` for `relay`, with the call's one deadline (E5, S6).
+pub(super) fn relay(world: &mut World, conn: ConnId, asked: Value, relay: Relay) -> AskId {
+    let waiting = machine::Waiting::Sessions(Waiting(Wait::Mcp { call: relay }));
+    let ask = world.ask_client(conn, "mcp/message", asked, waiting);
+    let due = world.now().after(Duration::from_millis(MCP_CALL_WITHIN_MS));
+    world.arm(due, machine::Due::Sessions(Due::Mcp(relay)));
+    ask
 }

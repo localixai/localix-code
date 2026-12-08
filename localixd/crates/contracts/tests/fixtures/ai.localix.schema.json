@@ -263,6 +263,16 @@
         "request": "#/$defs/ModelsFavoriteParams",
         "result": "#/$defs/ModelsFavoriteResult",
         "description": "Stars the model `value` (`on`: true) or takes its star away (`on`: false) and answers the list after the call. Starring a starred model or unstarring one that is not starred changes nothing. A new star goes last. The list holds at most 200 models: a star past it is refused with -32602. Any device may call it; a change is told to every client as _ai.localix/models/favorites_changed, the caller included."
+      },
+      "_ai.localix/browser/serve": {
+        "request": "#/$defs/BrowserServeParams",
+        "result": "#/$defs/BrowserServeResult",
+        "description": "This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (Localix Code for Chrome) may call it; any other is refused with -32003."
+      },
+      "_ai.localix/browser/call": {
+        "request": "#/$defs/BrowserCallParams",
+        "result": "#/$defs/BrowserCallResult",
+        "description": "One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003."
       }
     },
     "client": {
@@ -593,6 +603,12 @@
       "data": {
         "$ref": "#/$defs/GitRefusal"
       }
+    },
+    "-32012": {
+      "message": "no connection serves the machine's browser",
+      "data": {
+        "$ref": "#/$defs/BrowserRefusal"
+      }
     }
   },
   "$defs": {
@@ -897,6 +913,11 @@
         },
         "access": {
           "$ref": "#/$defs/DeviceGrant"
+        },
+        "browser": {
+          "description": "The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none.",
+          "type": "boolean",
+          "const": true
         }
       },
       "required": ["version", "protocol", "harnesses"]
@@ -5622,6 +5643,93 @@
       "required": ["favorites"],
       "x-side": "agent",
       "x-method": "_ai.localix/models/favorite"
+    },
+    "BrowserServeParams": {
+      "type": "object",
+      "properties": {
+        "serverId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["serverId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/browser/serve"
+    },
+    "BrowserServeResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/browser/serve"
+    },
+    "BrowserCallParams": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["method"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/browser/call"
+    },
+    "BrowserCallResult": {
+      "description": "The MCP result the browser answered, as it came.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {},
+      "x-side": "agent",
+      "x-method": "_ai.localix/browser/call"
+    },
+    "BrowserRefusal": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "description": "A reason a client does not know is shown as it came.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "no_browser"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        }
+      },
+      "required": ["reason"]
     },
     "ModelsFavoritesChangedNotification": {
       "type": "object",

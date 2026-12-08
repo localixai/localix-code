@@ -2,7 +2,7 @@
 //! sent.
 
 use localixd_contracts::access::DeviceGrant;
-use localixd_contracts::frame::{Inbound, ReqId};
+use localixd_contracts::frame::{Inbound, ReqId, ToClient};
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::store::SessionRecord;
 use localixd_core::{ClientEvent, ConnId, Input, StoreAnswer, StoreCall};
@@ -11,6 +11,28 @@ use serde_json::{Value, json};
 use crate::rig::{Asked, CWD, Got, NO_ANSWER, Rig};
 
 impl Rig {
+    /// What a client was sent, as a test reads it; an error's `data` and message kept by its
+    /// request.
+    pub(crate) fn got_of(&mut self, frame: ToClient) -> Got {
+        match frame {
+            ToClient::Answer { req, result } => {
+                if let Err(error) = &result {
+                    let data = error.data.clone().unwrap_or(Value::Null);
+                    self.refusals.insert(req, data);
+                    self.said.insert(req, error.message.clone());
+                }
+                Got::Answer(req, result.map_err(|error| i32::from(error.code)))
+            }
+            ToClient::Notify { method, params } => Got::Note(method, params),
+            ToClient::Ask {
+                ask,
+                method,
+                params,
+            } => Got::Ask(ask, method, params),
+            ToClient::Withdraw(ask) => Got::Withdraw(ask),
+        }
+    }
+
     /// A session made through the harness: its id and the harness's own id of it.
     pub(crate) fn new_session(&mut self, conn: ConnId, theirs: &str) -> String {
         let req = self.request(conn, "session/new", json!({ "cwd": CWD, "mcpServers": [] }));

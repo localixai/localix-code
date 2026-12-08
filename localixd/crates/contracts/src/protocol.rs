@@ -9,12 +9,14 @@ use crate::access::Capability;
 
 mod access;
 mod enums;
+mod extension;
 mod methods;
 mod tags;
 
 pub use access::{AGENT_ACCESS_V2, EXTENSION_ACCESS};
 pub use enums::{ENUMS_V2, EnumDecision};
-pub use methods::{AGENT_METHODS_V2, CLIENT_METHODS_V2, EXTENSION_METHODS_V2, PROTOCOL_METHODS_V2};
+pub use extension::EXTENSION_METHODS_V2;
+pub use methods::{AGENT_METHODS_V2, CLIENT_METHODS_V2, PROTOCOL_METHODS_V2};
 pub use tags::{
     AGENT_CAPABILITIES_V2, CLIENT_CAPABILITIES_V2, CONTENT_V2, SESSION_UPDATES_V2, TURN_STATES_V2,
 };
@@ -93,6 +95,9 @@ pub enum Target {
 pub enum MethodAccess {
     /// Any connection whose device is still granted may call it; why that is safe.
     Free(&'static str),
+    /// Only a connection of this one device ([`crate::ids::DeviceId`]) may call it, whatever its
+    /// grant; why that device and no other.
+    Only(&'static str, &'static str),
     /// The call needs the capability, for what the target finds in its params.
     Needs(Capability, Target),
 }

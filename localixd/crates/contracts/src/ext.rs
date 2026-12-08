@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::{Meta, present};
 
+pub mod browser;
 pub mod contract;
 pub mod devices;
 pub mod files;

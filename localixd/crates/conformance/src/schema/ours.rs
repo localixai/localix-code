@@ -89,7 +89,7 @@ impl Ours {
     }
 
     /// What does not match in the `data` of an error answer whose code the contract names
-    /// (`x-errors`): `-32003` and `-32011`. Any other error says nothing here.
+    /// (`x-errors`): `-32003`, `-32011` and `-32012`. Any other error says nothing here.
     pub(crate) fn error_mismatches(&self, message: &Value) -> Vec<String> {
         let error = &message["error"];
         let Some(code) = error["code"].as_i64() else {

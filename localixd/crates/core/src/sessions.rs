@@ -15,6 +15,7 @@ mod book;
 mod bridge;
 mod bridge_calls;
 mod bridge_rpc;
+mod browser;
 mod call;
 mod close;
 mod commands;
@@ -73,7 +74,7 @@ use localixd_contracts::meta::TurnState;
 use localixd_contracts::time::Now;
 use serde_json::Value;
 
-pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS};
+pub use bridge_calls::{MCP_CALL_WITHIN_MS, MOST_MCP_CALLS, Relay};
 pub use call::{Call, HarnessCall, HarnessNote, Note, Update};
 pub use outside::OWN_WRITES_MS;
 pub use rules::{Match, Rules, Subagents};
@@ -116,9 +117,8 @@ pub enum Due {
     Merge,
     /// The harness learned before any session took too long (`learning.rs`).
     Learn,
-    /// A call relayed to a client through the MCP bridge waited as long as it may
-    /// (`bridge_calls.rs`).
-    Mcp(crate::io::McpCallId),
+    /// A call relayed to a client's MCP server waited as long as it may (`bridge_calls.rs`).
+    Mcp(Relay),
 }
 
 /// What the sessions tell the other machines.
@@ -317,6 +317,8 @@ impl Machine for Sessions {
                     raw,
                 );
             }
+            Call::BrowserServe(serve) => self.browser_serve(world, from, serve),
+            Call::BrowserCall(call) => self.browser_call(world, from, *call),
         }
     }
 
@@ -375,6 +377,7 @@ impl Machine for Sessions {
             self.leave(world, &id, conn);
         }
         self.closed.remove(&conn);
+        self.browser_closed(world, conn);
         self.bridge.closed(conn);
     }
 }

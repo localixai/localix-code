@@ -128,8 +128,9 @@ pub(super) enum Wait {
     Noted { id: SessionId, path: String },
     /// A session file's print after a change the watch could not name.
     Judged { id: SessionId, path: String },
-    /// The client's answer to a call a harness made of its MCP server (`bridge_calls.rs`).
-    Mcp { call: crate::io::McpCallId },
+    /// The client's answer to a call relayed to its MCP server: a harness's, or a browser call
+    /// (`bridge_calls.rs`).
+    Mcp { call: super::bridge_calls::Relay },
     /// A session file's print at use: the opening `work` waits for it.
     Checked {
         id: SessionId,

@@ -7810,6 +7810,8 @@ export type DaemonMeta = {
   protocol: number;
   harnesses: HarnessSummary[];
   access?: DeviceGrant;
+  /** The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon that offers none. */
+  browser?: true;
   [key: string]: unknown;
 };
 
@@ -9516,6 +9518,45 @@ export type ModelsFavoriteResult = {
   _meta?: {
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+};
+
+export type BrowserServeParams = {
+  serverId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type BrowserServeResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type BrowserCallParams = {
+  method: string;
+  params?: {
+    [key: string]: unknown;
+  };
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+/**
+ * The MCP result the browser answered, as it came.
+ */
+export type BrowserCallResult = {
+  [key: string]: unknown;
+};
+
+export type BrowserRefusal = {
+  /** A reason a client does not know is shown as it came. */
+  reason: "no_browser" | string;
   [key: string]: unknown;
 };
 

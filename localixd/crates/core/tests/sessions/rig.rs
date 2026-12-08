@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
-use localixd_contracts::frame::{AskId, Inbound, ReqId, ToClient, ToHarness};
+use localixd_contracts::frame::{AskId, Inbound, ReqId, ToHarness};
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::store::{HarnessFacts, SessionRecord};
 use localixd_contracts::time::Now;
@@ -61,6 +61,8 @@ pub(crate) struct Rig {
     pub(crate) facts: BTreeMap<HarnessId, HarnessFacts>,
     /// The `data` of each error a client was answered, by its request.
     pub(crate) refusals: BTreeMap<ReqId, Value>,
+    /// The message of each error a client was answered, by its request.
+    pub(crate) said: BTreeMap<ReqId, String>,
     /// While set, the store's calls wait here unanswered (`Rig::release_store`).
     pub(crate) store_held: Option<Vec<(AskId, localixd_core::StoreCall)>>,
     /// Whether the core said `Effect::Exit`.
@@ -161,6 +163,7 @@ impl Rig {
             harnesses,
             facts,
             refusals: BTreeMap::new(),
+            said: BTreeMap::new(),
             store_held: None,
             exited: false,
             stops: 0,
@@ -258,26 +261,6 @@ impl Rig {
         }
         for input in stored {
             self.feed(input);
-        }
-    }
-
-    /// What a client was sent, as a test reads it; an error's `data` kept by its request.
-    fn got_of(&mut self, frame: ToClient) -> Got {
-        match frame {
-            ToClient::Answer { req, result } => {
-                if let Err(error) = &result {
-                    let data = error.data.clone().unwrap_or(Value::Null);
-                    self.refusals.insert(req, data);
-                }
-                Got::Answer(req, result.map_err(|error| i32::from(error.code)))
-            }
-            ToClient::Notify { method, params } => Got::Note(method, params),
-            ToClient::Ask {
-                ask,
-                method,
-                params,
-            } => Got::Ask(ask, method, params),
-            ToClient::Withdraw(ask) => Got::Withdraw(ask),
         }
     }
 

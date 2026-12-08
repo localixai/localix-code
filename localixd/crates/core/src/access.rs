@@ -179,11 +179,19 @@ impl Access {
                 Error::internal_error().data(format!("no access row for {method}")),
             );
         };
-        if world.peers().get(from.conn).is_none() {
+        let Some(peer) = world.peers().get(from.conn) else {
             return Gate::Refuse(refusal(RefusalReason::Revoked, None));
-        }
-        let MethodAccess::Needs(capability, target) = needed else {
-            return Gate::Pass;
+        };
+        let (capability, target) = match needed {
+            MethodAccess::Needs(capability, target) => (capability, target),
+            MethodAccess::Free(_) => return Gate::Pass,
+            // One device's method: its identity decides, no grant can widen it.
+            MethodAccess::Only(device, _) if peer.grant().device.as_str() == device => {
+                return Gate::Pass;
+            }
+            MethodAccess::Only(..) => {
+                return Gate::Refuse(refusal(RefusalReason::NotGranted, None));
+            }
         };
         let touched = call.touches();
         let pool = world.pool();

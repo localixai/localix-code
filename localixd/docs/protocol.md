@@ -132,7 +132,7 @@ capabilities:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}}}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}},"browser":true}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -216,7 +216,9 @@ params is refused with `-32602`, and the reason names the field.
 
 `ai.localix/daemon` on the answer's own `_meta` (not in the capabilities: it is data about the
 daemon, not an advertisement) is what the daemon says of itself and of this connection: its version,
-the protocol number, every harness as a name and an icon to show, and the device's whole grant. A
+the protocol number, every harness as a name and an icon to show, the device's whole grant, and
+`browser: true` when it offers the machine's browser ([`_ai.localix/browser/serve` and
+`browser/call`](#_ailocalixbrowserserve-and-browsercall); absent from a daemon before it). A
 client hides what the grant denies.
 
 ```json localix ai.localix/daemon
@@ -249,7 +251,8 @@ client hides what the grant denies.
       "devices.manage": "deny"
     },
     "folders": ["/home/ana/shop"]
-  }
+  },
+  "browser": true
 }
 ```
 
@@ -389,6 +392,10 @@ message, a request answered `200` with JSON and a notification or a response `20
 GET and DELETE `405` (no stream, no MCP session); an address it did not give `404`; a body with no
 `content-length` `411` and one over 4 MiB `413`; a `host` other than `127.0.0.1`, `localhost` or
 `[::1]`, or any `origin` (a page in a browser), `403`. It serves 64 connections at once.
+
+The browser a chat's client serves belongs to that chat. The machine's browser, which any program
+of the person's may drive with no chat, is served and called through the same relay
+([`_ai.localix/browser/serve` and `browser/call`](#_ailocalixbrowserserve-and-browsercall)).
 
 ### The model select, and moving a session
 
@@ -691,6 +698,12 @@ folders = ["~/code"]
 name = "Phone"
 profile = "reviewer"
 ```
+
+Two methods belong to one device rather than to a capability, whatever `access.toml` grants:
+`_ai.localix/browser/serve` only to `browser`, the extension the daemon was started for, and
+`_ai.localix/browser/call` only to `local`, the person at this machine. A phone or a page given
+the `owner` profile still never drives the Chrome on the desk. Any other device is refused
+`-32003` with the reason `not-granted` and no capability.
 
 A call refused for want of a capability is `-32003`, its `data` the capability and why:
 
@@ -1188,6 +1201,63 @@ changes the one list.
 {"jsonrpc":"2.0","id":47,"result":{"favorites":["gpt-5"]}}
 ```
 
+### `_ai.localix/browser/serve` and `browser/call`
+
+The machine's browser: the MCP server Localix Code for Chrome serves (its tabs, pages, clicks and
+typing), offered to the person's other programs on this machine, so the desktop app can drive the
+person's own Chrome with their sign-ins. The extension's connection says it serves it under its
+own `serverId`, answered `{}`:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":48,"method":"_ai.localix/browser/serve","params":{"serverId":"srv-b"}}
+{"jsonrpc":"2.0","id":48,"result":{}}
+```
+
+The last connection to say so serves the browser, and a connection's close forgets its own
+declaration; one that served before does not take it back. A program calls it with one MCP
+request, its `method` and `params` passed on as they came:
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/browser/call","params":{"method":"tools/call","params":{"name":"tabs","arguments":{}}}}
+{"jsonrpc":"2.0","id":49,"result":{"content":[{"type":"text","text":"2 tabs"}]}}
+```
+
+The daemon relays it to the serving connection as the very `mcp/message` a chat's bridge sends
+([MCP servers a client serves](#mcp-servers-a-client-serves-acp)), with a fresh `requestId` and no
+chat, so the extension answers both alike:
+
+```json acp-v2 MessageMcpRequest
+{
+  "serverId": "srv-b",
+  "requestId": "localixd-browser-1",
+  "method": "tools/call",
+  "params": { "name": "tabs", "arguments": {} }
+}
+```
+
+Its MCP result is the call's result. An MCP error, or an ACP error the extension answers with, is
+the call's error with the same code and message. A browser that does not answer within 120
+seconds is sent `$/cancel_request` and the call fails `-32603`; a caller that leaves has its calls
+withdrawn from the browser. The calls share the bridge's bound, 256 waiting at once. With no
+connection serving the browser (Chrome closed, or the extension not installed), the call is
+refused at once with `-32012`:
+
+```json acp-v2 _ai.localix/browser/call
+{
+  "jsonrpc": "2.0",
+  "id": 50,
+  "error": {
+    "code": -32012,
+    "message": "Localix Code for Chrome is not connected: Chrome is closed, or the extension is not installed",
+    "data": { "reason": "no_browser" }
+  }
+}
+```
+
+`serve` is only for the device `browser` and `call` only for `local` ([Devices and
+grants](#devices-and-grants)); `initialize` says `browser: true` in `ai.localix/daemon` where the
+daemon offers both.
+
 ## Notifications of the extension
 
 The daemon sends these to clients that advertised the extension, each only to devices that may
@@ -1568,11 +1638,16 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 | `-32003` | refused for want of a capability (`data`: `AccessRefusal`)                                                 |
 | `-32010` | a file changed since the `base` a write gave                                                               |
 | `-32011` | git refused the change (`data`: `GitRefusal`)                                                              |
+| `-32012` | no connection serves the machine's browser (`data`: `BrowserRefusal`)                                      |
 | `-32022` | `initialize` asked for a version the daemon does not speak (`data.supported`)                              |
 | `-32800` | the request was cancelled                                                                                  |
 
 ```json localix AccessRefusal
 { "capability": "mcp.local", "reason": "denied" }
+```
+
+```json localix BrowserRefusal
+{ "reason": "no_browser" }
 ```
 
 ```json localix GitRefusal
@@ -1627,8 +1702,8 @@ variants carries the key. A key a client writes has a place of its own: `ai.loca
 read on `NewSessionResponse`, `SessionInfo` and the rest, and written on `NewSessionRequest` and
 `SessionOptionsRequest`.
 
-`x-errors` gives each error code the daemon adds `data` to (`-32003`, `-32011`) its message and
-the shape of that `data` ([Errors](#errors)).
+`x-errors` gives each error code the daemon adds `data` to (`-32003`, `-32011`, `-32012`) its
+message and the shape of that `data` ([Errors](#errors)).
 
 `cargo test -p localixd-contracts --test schema_form` holds this form, and
 `--test schema` holds the daemon's own types to the file both ways.

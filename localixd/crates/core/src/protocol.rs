@@ -17,6 +17,7 @@ use localixd_contracts::acp::{
 use localixd_contracts::meta::{
     DAEMON, DaemonMeta, LOCALIX_PROTOCOL, ProtocolNumber, advertised, advertisement,
 };
+use localixd_contracts::wire::True;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
@@ -137,6 +138,9 @@ fn initialize_response(
             .map(|entry| entry.summary.clone())
             .collect(),
         access: world.peers().get(conn).map(|peer| peer.grant().clone()),
+        // Every daemon of this contract relays to the machine's browser; whether one is
+        // connected is learned by a call (`-32012`, `sessions/browser.rs`).
+        browser: Some(True),
     };
     let mut meta = serde_json::Map::new();
     meta.insert(DAEMON.to_owned(), world.serialized(&daemon)?);

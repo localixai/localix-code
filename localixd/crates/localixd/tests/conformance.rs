@@ -15,6 +15,8 @@
 mod access;
 #[path = "conformance/acp.rs"]
 mod acp;
+#[path = "conformance/browser.rs"]
+mod browser;
 #[path = "conformance/bytes.rs"]
 mod bytes;
 #[path = "conformance/cases.rs"]
@@ -161,4 +163,5 @@ cases!(
     terminals_input_encoded_and_frames_whole,
     terminals_viewed_selected_found,
     models_starred_told_and_kept,
+    browser_call_without_one_refused,
 );

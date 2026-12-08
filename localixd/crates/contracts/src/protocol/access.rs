@@ -3,13 +3,16 @@
 //! watcher is cancelled only for a device that may cancel. A terminal is opened by what its
 //! source needs (`Target::Terminal`); each call on an open one needs what opening it needed, of
 //! the device that calls, which only the terminal knows: the terminals family decides it with
-//! the gate's own `decision_for`, so those rows say why they pass here.
+//! the gate's own `decision_for`, so those rows say why they pass here. A row `Only` is decided
+//! by the connection's device alone (the machine's browser), refused for every other device as
+//! for want of a grant.
 
 use super::{MethodAccess, Target};
 use crate::access::Capability::{
     AgentsLogin, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsCancel,
     SessionsConfigure, SessionsDelete, SessionsPrompt, SessionsRead, SessionsStart, UsageRead,
 };
+use crate::ids::{BROWSER_DEVICE, LOCAL_DEVICE};
 
 const fn needs(capability: crate::access::Capability, target: Target) -> MethodAccess {
     MethodAccess::Needs(capability, target)
@@ -165,5 +168,21 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     (
         "_ai.localix/models/favorite",
         MethodAccess::Free("a star is a choice of the person, shared by every device"),
+    ),
+    // Who serves the person's own Chrome, and who drives it, is a device's identity, not a
+    // grant: a profile given to a phone must never reach the browser on the desk.
+    (
+        "_ai.localix/browser/serve",
+        MethodAccess::Only(
+            BROWSER_DEVICE,
+            "only the extension the daemon was started for serves the machine's browser",
+        ),
+    ),
+    (
+        "_ai.localix/browser/call",
+        MethodAccess::Only(
+            LOCAL_DEVICE,
+            "the person's own Chrome, with their sign-ins, is driven only from this machine",
+        ),
     ),
 ];

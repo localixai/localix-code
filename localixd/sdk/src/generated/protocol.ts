@@ -494,6 +494,14 @@ export interface AgentRequests {
    * Stars the model `value` (`on`: true) or takes its star away (`on`: false) and answers the list after the call. Starring a starred model or unstarring one that is not starred changes nothing. A new star goes last. The list holds at most 200 models: a star past it is refused with -32602. Any device may call it; a change is told to every client as _ai.localix/models/favorites_changed, the caller included.
    */
   "_ai.localix/models/favorite": { params: T.ModelsFavoriteParams; result: T.ModelsFavoriteResult };
+  /**
+   * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (Localix Code for Chrome) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/browser/serve": { params: T.BrowserServeParams; result: T.BrowserServeResult };
+  /**
+   * One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003.
+   */
+  "_ai.localix/browser/call": { params: T.BrowserCallParams; result: T.BrowserCallResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -885,17 +893,23 @@ export interface ProtocolErrorData {
    * git refused the change
    */
   "-32011": T.GitRefusal;
+  /**
+   * no connection serves the machine's browser
+   */
+  "-32012": T.BrowserRefusal;
 }
 
 /** An error the protocol defines, by its code. */
 export type ProtocolError =
   | { code: -32003; message: string; data: T.AccessRefusal }
-  | { code: -32011; message: string; data: T.GitRefusal };
+  | { code: -32011; message: string; data: T.GitRefusal }
+  | { code: -32012; message: string; data: T.BrowserRefusal };
 
 /** The message each error code of the protocol is sent with. */
 export const errorMessages = {
   "-32003": "refused for want of a capability",
   "-32011": "git refused the change",
+  "-32012": "no connection serves the machine's browser",
 } as const;
 
 /**

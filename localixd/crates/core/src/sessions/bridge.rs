@@ -14,11 +14,15 @@
 //! `session/new` or `session/resume` of that chat, with the `serverId` it said: replaced by the
 //! next declaration (another connection's, or the same one's again) and forgotten when that
 //! connection closes. Every map is bounded by a count (S6), oldest first, never by a timer (E5).
+//!
+//! The machine's browser is served the same way with no chat (`browser.rs`): the last connection
+//! that said `_ai.localix/browser/serve` serves it under its `serverId`, until it closes.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use localixd_contracts::acp::{McpServer, McpServerAcpId, McpServerHttp};
+use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::SessionId;
 use serde_json::Value;
 
@@ -93,6 +97,12 @@ pub(super) struct Bridge {
     remembered: Lru<(Server, Kind), Value>,
     /// The calls relayed to clients, waiting for their answers (`bridge_calls.rs`).
     pub(super) calls: BTreeMap<McpCallId, InFlight>,
+    /// Who serves the machine's browser now (`browser.rs`).
+    pub(super) browser: Option<Holder>,
+    /// The browser calls relayed to it, by their callers: the connection asked and its question.
+    pub(super) browser_calls: BTreeMap<Caller, (ConnId, AskId)>,
+    /// The browser calls relayed so far: each one's request id is fresh.
+    pub(super) browser_relayed: u64,
 }
 
 impl Bridge {
@@ -183,8 +193,20 @@ impl Bridge {
         self.holders.bound(MOST_ADDRESSES);
     }
 
+    /// How many calls wait for clients, a harness's and a browser call alike (S6).
+    pub(super) fn waiting(&self) -> usize {
+        self.calls.len().saturating_add(self.browser_calls.len())
+    }
+
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
     pub(super) fn closed(&mut self, conn: ConnId) {
+        if self
+            .browser
+            .as_ref()
+            .is_some_and(|holder| holder.conn == conn)
+        {
+            self.browser = None;
+        }
         let held: Vec<Server> = self
             .holders
             .keys()

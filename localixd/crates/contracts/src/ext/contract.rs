@@ -4,6 +4,7 @@
 //! schema test does), so nothing is listed twice.
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
+use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
 use crate::ext::manage::RegistryAgent;
@@ -54,6 +55,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<DeviceGrant>("DeviceGrant");
     visit.shape::<AccessRefusal>("AccessRefusal");
     visit.shape::<GitRefusal>("GitRefusal");
+    visit.shape::<BrowserRefusal>("BrowserRefusal");
     visit.shape::<HarnessUsage>("HarnessUsage");
     visit.shape::<SessionEntry>("SessionEntry");
     visit.shape::<TerminalSource>("TerminalSource");
@@ -102,4 +104,5 @@ pub fn visit(visit: &mut impl Visit) {
     visit.meta::<StateMeta>(MetaKey::State, "StateMeta");
     visit.error::<AccessRefusal>(ACCESS_REFUSED, "AccessRefusal");
     visit.error::<GitRefusal>(GIT_REFUSED, "GitRefusal");
+    visit.error::<BrowserRefusal>(NO_BROWSER, "BrowserRefusal");
 }

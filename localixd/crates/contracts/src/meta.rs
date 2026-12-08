@@ -151,7 +151,8 @@ pub fn advertised(meta: Option<&Meta>) -> Option<ProtocolMeta> {
 }
 
 /// `ai.localix/daemon` on the `initialize` result: the daemon's version and protocol, every
-/// harness, and what this connection's device was granted.
+/// harness, what this connection's device was granted, and whether it offers the machine's
+/// browser.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct DaemonMeta {
@@ -168,6 +169,14 @@ pub struct DaemonMeta {
         skip_serializing_if = "Option::is_none"
     )]
     pub access: Option<DeviceGrant>,
+    /// The daemon offers the machine's browser (`_ai.localix/browser/*`); absent from a daemon
+    /// that offers none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub browser: Option<True>,
 }
 
 /// `ai.localix/harness` on a session and each `session/list` entry: the harness it runs in.
