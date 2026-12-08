@@ -1750,6 +1750,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "localixd-telegram"
+version = "0.6.1"
+dependencies = [
+ "localixd-contracts",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "localixd-testkit"
 version = "0.6.1"
 dependencies = [

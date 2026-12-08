@@ -19,6 +19,7 @@ crates/
   harness      1  a harness definition as data, and the checks every one is held to
   config       1  harnesses.toml, access.toml, daemon.toml and the rest, parsed and merged
   acp1         1  ACP v1 spoken for the core's v2, per connection: a v1 client's, a v1 harness's
+  telegram     1  one Telegram bot's channel: pairing, topics, turns drawn, permissions, 429s
   acp          2  the ACP SDK's seam: a client's connection served, a harness's driven, raw
   transport    2  the local socket (Unix socket, named pipe), the TCP port, stdio, the link out
   store        2  SQLite

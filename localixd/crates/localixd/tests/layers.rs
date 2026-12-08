@@ -36,6 +36,8 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("config", Some(&["contracts", "harness"])),
     // ACP v1 spoken to a v1 client or harness over the core's v2 frames (D3).
     ("acp1", Some(&["contracts"])),
+    // One Telegram bot's channel: a client of the daemon the core does not know (R2).
+    ("telegram", Some(&["contracts"])),
     // 2: adapters. Under them the system (R6): `os`, the ports every adapter shares (private
     // files, the person's places, their shell), one implementation per system; it names no crate
     // of ours. An adapter's own ports (a process tree, a terminal, an endpoint) stay in its `os`
@@ -72,6 +74,7 @@ const PURE: &[&str] = &[
     "harness",
     "config",
     "acp1",
+    "telegram",
 ];
 
 /// The vendor crates a pure crate may take: computation only, no runtime, no I/O. A new one is a
