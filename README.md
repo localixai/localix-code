@@ -93,6 +93,10 @@ options are in [Getting started](https://code.localix.ai/docs/getting-started).
 Questions from your agents, cards waiting for review and programs that ended collect under the
 bell in the title bar (⇧⌘E).
 
+The first time each place (the app, VS Code, Chrome, the phone) reaches localixd, it welcomes you
+in two steps: what it does, then the other places Localix Code is in. Skip or Escape closes it,
+and it does not come back.
+
 ## Documentation
 
 On [code.localix.ai/docs](https://code.localix.ai/docs/getting-started):
@@ -120,14 +124,9 @@ messages from the staged changes.
   <sub>VS Code with the chat in the Secondary Side Bar</sub>
 </p>
 
-It is not in the marketplaces yet. Take `code-<version>.vsix` from the newest
-[`vscode-v` release](https://github.com/localixai/localix-code/releases?q=vscode-v&expanded=true)
-and install it with Extensions: Install from VSIX…, or:
-
-```sh
-code --install-extension code-0.3.0.vsix
-```
-
+Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=localix.code)
+or [Open VSX](https://open-vsx.org/extension/localix/code) (Cursor, Windsurf), or with
+`ext install localix.code` in Quick Open.
 Its features, commands, settings and privacy are in
 [its README](apps/vscode/extension/README.md).
 
@@ -143,9 +142,19 @@ Alt+L opens it, and the page's right-click menu asks it about the page or a sele
 Chrome starts localixd for it, so there is
 nothing to set up beyond installing localixd, and it works only on this computer. It is also
 where the app's agents open and work web pages: without it, an agent asked for a page says to
-install it, and the window offers it once a run. It is in
-development and not in the Chrome Web Store yet; [its README](apps/chrome/README.md) says how to
-load it.
+install it, and the window offers it once a run. Add it from the
+[Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp); [its README](apps/chrome/README.md) says how it is built.
+
+## Localix Code for phones
+
+The same chats on an Android phone. One tap sets up a server on the phone itself, localixd with
+the agents you pick and nothing else to install. Start a chat, answer an agent's question and
+follow its work from wherever you are.
+
+![Localix Code for Android: a folder's chats on the phone's own server, and a new chat](assets/phone-dark.png)
+
+Install it from [Google Play](https://play.google.com/store/apps/details?id=ai.localix.code);
+[its README](apps/mobile/README.md) says how it is built.
 
 ## Support
 

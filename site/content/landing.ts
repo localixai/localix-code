@@ -18,6 +18,8 @@ const SHOTS = {
   chat: 'The chat beside the project’s files: Claude Code looked at how the cart adds up, edited two files and ran the tests, with the two changed files and their lines under its answer and the branch and changes over the composer',
   chrome:
     'Localix Code in Chrome’s side panel beside a booking form: the agent filled in the form, picked the destination from its list, submitted it, and reports the confirmation the page shows',
+  phone:
+    'Localix Code for Android on two phones: the chats of a folder on the phone’s own server, and a new chat with the agent picked in the composer',
   vscode: 'The same chat in VS Code: the explorer on the left, cart.ts with the agent’s edit in the centre, and the Localix Code chat in the Secondary Side Bar after it edited two files and ran the tests',
 };
 const shot = (name: keyof typeof SHOTS): Media => ({ kind: 'image', src: `/shots/${name}.jpg`, alt: SHOTS[name], ...SHOT });
@@ -69,6 +71,13 @@ const CARDS: Card[] = [
     media: shot('chrome'),
   },
   {
+    tag: 'Phone',
+    title: 'The same chats on your phone',
+    text: 'Localix Code for Android is the same chat in your pocket. One tap sets up a server on the phone itself, with localixd and the agents you pick and nothing else to install. Start a chat, answer an agent’s question and follow its work wherever you are.',
+    links: [{ href: `${DOCS}/phone`, label: 'Localix Code for Android' }],
+    media: shot('phone'),
+  },
+  {
     tag: 'Native',
     title: 'No model, no account, no network port',
     text: 'One small Rust program with the system’s own WebView, no Electron. The agents are the ones you already run; the app takes commands only on a socket of your own user, and serves a project’s page to your Chrome on the loopback.',
@@ -97,7 +106,7 @@ const landing: LandingContent = {
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
     tour: {
-      label: 'The app’s window on a project, and the extensions in VS Code and Chrome, in eight stills',
+      label: 'The app’s window on a project, the extensions in VS Code and Chrome, and the phone, in nine stills',
       ...SHOT,
       scenes: [
         { label: 'Sessions', src: '/shots/window.jpg', alt: SHOTS.window },
@@ -108,12 +117,13 @@ const landing: LandingContent = {
         { label: 'Chat', src: '/shots/chat.jpg', alt: SHOTS.chat },
         { label: 'VS Code', src: '/shots/vscode.jpg', alt: SHOTS.vscode },
         { label: 'Chrome', src: '/shots/chrome.jpg', alt: SHOTS.chrome },
+        { label: 'Phone', src: '/shots/phone.jpg', alt: SHOTS.phone },
       ],
     },
   },
   loop: {
     title: 'Built for many tasks at once',
-    aside: 'Seven things, in the window, the editor and the browser',
+    aside: 'Eight things, in the window, the editor, the browser and on the phone',
     cards: CARDS,
   },
   docs: { title: 'Documentation' },

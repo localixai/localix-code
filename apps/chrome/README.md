@@ -30,8 +30,8 @@ opens it in your Chrome, in tabs of its own (`w1`, `w2`) gathered in a tab group
 the window you used last. The extension's worker serves them for as long as Chrome runs
 (`_ai.localix/browser/serve`, below).
 
-It is in development and not in the Chrome Web Store: `docs/` holds the listing, the permissions
-and privacy page and the release checklist for when it goes there.
+It is in the [Chrome Web Store](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp): `docs/` holds the listing, the permissions and privacy
+page and the release checklist.
 
 ## Trying it
 

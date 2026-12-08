@@ -25,6 +25,11 @@ const docs: DocsConfig = {
       pages: ['chrome'],
     },
     {
+      title: 'Phone',
+      blurb: 'The same chats on Android, with a server on the phone itself.',
+      pages: ['phone'],
+    },
+    {
       title: 'For agents',
       blurb: 'What your agents can do in the window, and how they reach it.',
       pages: ['window-tool'],

@@ -2,8 +2,6 @@
 
 The chat of Localix Code beside the page you are on, in Chrome's side panel. The agents are the ones localixd runs on your computer (Claude Code, Codex, OpenCode, any ACP agent), and the chats are the same ones the app, VS Code and the phone show. It is also how agents of the app work in web pages: they use your Chrome, through this extension.
 
-It is in development and not yet in the Chrome Web Store: until it is, it is loaded from the repository (below).
-
 ## Install
 
 1. Install localixd, if the app or the VS Code extension has not already:
@@ -14,8 +12,9 @@ It is in development and not yet in the Chrome Web Store: until it is, it is loa
 
    The installer lets every Chromium browser on this computer start localixd (`localixd browsers`).
 
-2. Build the extension from [the repository](https://github.com/localixai/localix-code): `bun install`, then `bun run --cwd apps/chrome build`.
-3. In Chrome, open `chrome://extensions`, turn on Developer mode, and **Load unpacked** `apps/chrome/dist`.
+2. Add [Localix Code for Chrome](https://chromewebstore.google.com/detail/nnpccconldndckkkfgjhnininfjmapfp) from the Chrome Web Store.
+
+To run it from source instead, build it from [the repository](https://github.com/localixai/localix-code) (`bun install`, then `bun run --cwd apps/chrome build`), open `chrome://extensions`, turn on Developer mode, and **Load unpacked** `apps/chrome/dist`.
 
 Press the toolbar button, or Alt+L, on any page. Chrome starts localixd for the panel: there is no port, token or file to set, and it works only on this computer. If localixd is missing or too old, the panel says so in one screen with the one command to paste, and opens the chat the moment localixd answers. It needs Chrome 123 or later.
 

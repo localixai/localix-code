@@ -10,6 +10,8 @@ On Android the app also runs servers of its own: one tap sets up an Ubuntu syste
 app, with localixd and the agents the person chose, and the chat connects to it like to any other
 server ([Servers on this phone](#servers-on-this-phone)).
 
+![Localix Code for Android: a folder's chats on the phone's own server, and a new chat](../../assets/phone-dark.png)
+
 ## How it reaches localixd
 
 localixd runs on the phone (set up by the app, or by the person in Termux under proot-distro's
