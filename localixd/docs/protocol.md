@@ -1214,7 +1214,8 @@ own `serverId`, answered `{}`:
 ```
 
 The last connection to say so serves the browser, and a connection's close forgets its own
-declaration; one that served before does not take it back. A program calls it with one MCP
+declaration: the one that said so before it, if it is still connected, serves again (two Chrome
+profiles with the extension, the later one closed). A program calls it with one MCP
 request, its `method` and `params` passed on as they came:
 
 ```jsonl acp-v2

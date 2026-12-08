@@ -1,7 +1,8 @@
 //! The machine's browser: the MCP server Localix Code for Chrome serves, offered to the person's
 //! other programs (`_ai.localix/browser/serve`, `_ai.localix/browser/call`). It is the bridge's
 //! own state with no chat (`bridge.rs`): the last connection that said it serves the browser
-//! does, under its `serverId`, until it closes. A call goes to it as the very `mcp/message` a
+//! does, under its `serverId`, until it closes; then the one that said so before it, if it is
+//! still here (two Chrome profiles with the extension, one of them closed). A call goes to it as the very `mcp/message` a
 //! harness's call does, through the same relay, bound and deadline (`bridge_calls.rs`), so the
 //! extension answers both alike; its answer, an MCP result or error, is the caller's.
 //!
@@ -24,7 +25,7 @@ use crate::machine::{self, Caller, Reply};
 use crate::{ConnId, Level, Log, World};
 
 impl Sessions {
-    /// `from`'s connection serves the machine's browser from now, in place of any before it.
+    /// `from`'s connection serves the machine's browser from now, before any that said so earlier.
     pub(super) fn browser_serve(
         &mut self,
         world: &mut World,
@@ -35,7 +36,11 @@ impl Sessions {
             conn: from.conn,
             server: McpServerAcpId::new(serve.server_id),
         };
-        let replaced = self.bridge.browser.replace(holder).is_some();
+        self.bridge
+            .browser
+            .retain(|before| before.conn != from.conn);
+        let replaced = !self.bridge.browser.is_empty();
+        self.bridge.browser.push(holder);
         world.log(Log::new(Level::Info, "browser.served").with("replaced", replaced));
         world.answer_with(from.conn, from.req, &Bare::default());
     }
@@ -50,8 +55,10 @@ impl Sessions {
         let holder = self
             .bridge
             .browser
-            .clone()
-            .filter(|holder| world.peers().get(holder.conn).is_some());
+            .iter()
+            .rev()
+            .find(|holder| world.peers().get(holder.conn).is_some())
+            .cloned();
         let Some(holder) = holder else {
             return world.answer(from.conn, from.req, Err(no_browser()));
         };

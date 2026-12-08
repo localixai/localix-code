@@ -151,7 +151,7 @@ fn with_no_browser_served_a_call_fails_saying_so() {
 }
 
 #[test]
-fn the_last_to_serve_takes_over_and_a_close_forgets_its_own() {
+fn the_last_to_serve_takes_over_and_the_one_before_serves_again_once_it_leaves() {
     let mut rig = Rig::new();
     let (first, second) = (extension(&mut rig), extension(&mut rig));
     let app = rig.client();
@@ -167,15 +167,19 @@ fn the_last_to_serve_takes_over_and_a_close_forgets_its_own() {
     // The server leaves while asked: the call fails as for no browser.
     rig.close(second);
     assert_eq!(answered(&mut rig, app, req), Err(NO_BROWSER));
-    // The first did not serve again after the second: nobody serves now.
-    let req = rig.request(app, CALL, json!({ "method": "tools/list" }));
-    assert_eq!(answered(&mut rig, app, req), Err(NO_BROWSER));
-    // Its close forgets only its own: a connection that served before does not lose the next.
+    // The first, still connected, serves again: a second Chrome closed leaves the first one's.
+    rig.request(app, CALL, json!({ "method": "tools/list" }));
+    assert_eq!(asked_mcp(&mut rig, first).1["serverId"], "srv-1");
+    // Serving again under a new id moves it, and a close forgets only its own.
     serve(&mut rig, first, "srv-3");
     let other = extension(&mut rig);
     rig.close(other);
     rig.request(app, CALL, json!({ "method": "ping" }));
     assert_eq!(asked_mcp(&mut rig, first).1["serverId"], "srv-3");
+    // With every server gone, nobody serves.
+    rig.close(first);
+    let req = rig.request(app, CALL, json!({ "method": "ping" }));
+    assert_eq!(answered(&mut rig, app, req), Err(NO_BROWSER));
 }
 
 #[test]

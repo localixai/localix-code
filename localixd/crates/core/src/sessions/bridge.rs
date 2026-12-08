@@ -97,8 +97,9 @@ pub(super) struct Bridge {
     remembered: Lru<(Server, Kind), Value>,
     /// The calls relayed to clients, waiting for their answers (`bridge_calls.rs`).
     pub(super) calls: BTreeMap<McpCallId, InFlight>,
-    /// Who serves the machine's browser now (`browser.rs`).
-    pub(super) browser: Option<Holder>,
+    /// Who said they serve the machine's browser, oldest first, one entry a connection: the last
+    /// serves now, and the one before it once it leaves (`browser.rs`).
+    pub(super) browser: Vec<Holder>,
     /// The browser calls relayed to it, by their callers: the connection asked and its question.
     pub(super) browser_calls: BTreeMap<Caller, (ConnId, AskId)>,
     /// The browser calls relayed so far: each one's request id is fresh.
@@ -200,13 +201,7 @@ impl Bridge {
 
     /// `conn` closed: it serves nothing, and a `session/new` of its own makes no chat any more.
     pub(super) fn closed(&mut self, conn: ConnId) {
-        if self
-            .browser
-            .as_ref()
-            .is_some_and(|holder| holder.conn == conn)
-        {
-            self.browser = None;
-        }
+        self.browser.retain(|holder| holder.conn != conn);
         let held: Vec<Server> = self
             .holders
             .keys()

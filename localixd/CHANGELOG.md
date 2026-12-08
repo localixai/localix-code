@@ -22,7 +22,7 @@ Every change a person who runs localixd would notice. The format is
   120 seconds fails the call (`docs/protocol.md`, "MCP servers a client serves").
 - The machine's browser: Localix Code for Chrome serves its MCP server to the whole machine
   (`_ai.localix/browser/serve`, only the device `browser`; the last to say so serves it until it
-  closes), and a program of the person's here drives it with one MCP request at a time
+  closes, then the one before it that is still connected), and a program of the person's here drives it with one MCP request at a time
   (`_ai.localix/browser/call`, only the device `local`: no phone or page, whatever its grant). A
   call reaches the extension as the same `mcp/message` a chat's bridge sends, within the same 120
   seconds and bound; its MCP result is the answer, and an error comes back with its code and
