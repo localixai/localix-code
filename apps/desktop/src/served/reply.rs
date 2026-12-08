@@ -67,6 +67,12 @@ pub(super) fn answer(mut stream: TcpStream, roots: &Mutex<HashMap<String, Root>>
     let began = Instant::now();
     let port = stream.local_addr().map(|local| local.port()).ok();
     let head = read_head(&mut stream, began);
+    // A connection a browser opened ahead of a page and left unused asks nothing: it is closed
+    // unanswered, since an answer would be read as the answer to a page asked on it later.
+    if head.is_empty() {
+        let _ = stream.shutdown(Shutdown::Both);
+        return;
+    }
     let head = String::from_utf8_lossy(&head);
     let mut words = head.lines().next().unwrap_or_default().split(' ');
     let (method, target) = (

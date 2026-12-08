@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A project's page served for Chrome no longer fails with HTTP 405 the second time it opens:
+  a connection Chrome opened ahead of the page and left unused is closed unanswered.
+
 - The window has no browser of its own any more: web pages open in Chrome. An agent's page
   (`open` with kind `browser`, a `w…` tab, the pages in `list`) opens and is worked in the
   person's Chrome through Localix Code for Chrome, each call one call of its `window` tool

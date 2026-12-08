@@ -193,3 +193,26 @@ fn a_request_with_no_prefix_is_answered_only_to_the_page_that_was_served() {
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     assert!(body.contains("red"), "{body}");
 }
+
+#[test]
+fn a_connection_that_asks_nothing_is_closed_unanswered_and_another_method_is_refused() {
+    let scratch = site();
+    let served = Served::default();
+    let address = served
+        .address(scratch.path(), scratch.path(), "demo/shop/index.html")
+        .unwrap()
+        .unwrap();
+    // A browser opens a connection ahead of the page it may load next and may close it unused:
+    // an answer to that empty request would be read as the answer to the page asked on it.
+    let mut idle = TcpStream::connect(host_of(&address)).unwrap();
+    idle.shutdown(std::net::Shutdown::Write).unwrap();
+    let mut answer = Vec::new();
+    idle.read_to_end(&mut answer).unwrap();
+    assert!(answer.is_empty(), "{}", String::from_utf8_lossy(&answer));
+    let host = host_of(&address);
+    let (head, _) = raw_text(
+        &address,
+        &format!("POST {} HTTP/1.1\r\nHost: {host}\r\n\r\n", path(&address)),
+    );
+    assert!(head.starts_with("HTTP/1.1 405"), "{head}");
+}
