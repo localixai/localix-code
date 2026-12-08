@@ -9,6 +9,8 @@ import { Window } from 'happy-dom'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { SlotsProvider } from '../src/slots.tsx'
+import type { SignIn, SignInWay } from '../src/welcome/account.tsx'
 import { PRODUCTS, productFace } from '../src/welcome/products.ts'
 import type { Product } from '../src/welcome/products.ts'
 import { shouldWelcome, WELCOME_FLAG } from '../src/welcome/use-welcome.ts'
@@ -32,12 +34,19 @@ afterAll(async () => {
 })
 
 /** The welcome for `here`, and how many times it said it is done. */
-async function drawn(here: Product): Promise<{ root: Element; done: () => number }> {
+async function drawn(
+  here: Product,
+  signIn?: SignIn,
+): Promise<{ root: Element; done: () => number }> {
   const root = page.document.createElement('div')
   page.document.body.append(root)
   let done = 0
   await act(async () => {
-    createRoot(root as unknown as Element).render(<Welcome here={here} done={() => (done += 1)} />)
+    createRoot(root as unknown as Element).render(
+      <SlotsProvider value={signIn === undefined ? {} : { signIn }}>
+        <Welcome here={here} done={() => (done += 1)} />
+      </SlotsProvider>,
+    )
   })
   return { root: root as unknown as Element, done: () => done }
 }
@@ -108,4 +117,30 @@ test('it shows once, only where the host named its product and localixd answered
   expect(shouldWelcome('vscode', 'missing', unseen)).toBe(false)
   expect(shouldWelcome('vscode', 'starting', unseen)).toBe(false)
   expect(shouldWelcome(undefined, 'ready', unseen)).toBe(false)
+})
+
+test('a host that offers an account opens on the ways to sign in, never asking for one', async () => {
+  const started: SignInWay[] = []
+  const signIn: SignIn = { ways: ['google', 'github'], start: (way) => started.push(way) }
+  const { root, done } = await drawn('vscode', signIn)
+  expect(root.querySelector('h1')?.textContent).toBe('Sign in to Localix')
+  expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(3)
+  // The ways in their own order, each a card that starts it; no accent button asks for one.
+  const ways = [...root.querySelectorAll('.lx-welcome-way')].map((way) => way.textContent)
+  expect(ways).toEqual(['Continue with GitHub', 'Continue with Google'])
+  await press(root, 'Continue with Google')
+  expect(started).toEqual(['google'])
+  expect(root.querySelector('.lx-button-theme')).toBeNull()
+  // Not now goes on to the place's own step, and the rest of the welcome is as before.
+  await press(root, 'Not now')
+  expect(root.querySelector('h1')?.textContent).toBe(productFace('vscode').here.title)
+  await press(root, 'Back')
+  expect(root.querySelector('h1')?.textContent).toBe('Sign in to Localix')
+  expect(done()).toBe(0)
+})
+
+test('a host that offers no account has no sign-in step', async () => {
+  const { root } = await drawn('desktop')
+  expect(root.querySelector('.lx-welcome-way')).toBeNull()
+  expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(2)
 })

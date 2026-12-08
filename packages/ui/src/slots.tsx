@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 
 import type { Product } from './welcome/products.ts'
+import type { SignIn } from './welcome/account.tsx'
 
 /** A panel over the screen (the chats, usage, agents), for a host that frames it itself. */
 export interface HostPanel {
@@ -23,6 +24,11 @@ export interface Slots {
    * shows no welcome.
    */
   readonly here?: Product
+  /**
+   * The ways this host offers to sign in to a Localix account, and how to start one: the welcome
+   * then opens on them, with a way on without one. None where the host offers no account.
+   */
+  readonly signIn?: SignIn
   /** The chat's top corner, over every screen: a host with no title bar of its own puts its
    *  actions there (New Chat, History); one that has one (the editor's view) gives nothing. */
   readonly corner?: ReactNode

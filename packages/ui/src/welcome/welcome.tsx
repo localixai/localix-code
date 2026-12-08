@@ -1,6 +1,7 @@
 /**
- * The welcome: the same two steps in every product, shown once after it first reached localixd.
- * First what this place does (its picture, a title, one sentence, three things to try), then the
+ * The welcome: the same steps in every product, shown once after it first reached localixd.
+ * Where the host offers an account, first a way to sign in, never asked for (`account.tsx`).
+ * Then what this place does (its picture, a title, one sentence, three things to try), then the
  * four places Localix Code is in, this one marked and the others a link, for information only.
  * Skip at the top, the steps' marks and Back and Next at the foot, which stays at the thumb on a
  * phone; Escape skips and the arrow keys step. One column on a narrow panel, more room and the
@@ -10,13 +11,17 @@ import type { FC, KeyboardEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '../controls/button.tsx'
+import { useSlots } from '../slots.tsx'
+import { Account } from './account.tsx'
 import { Everywhere } from './everywhere.tsx'
 import { ProductPicture } from './pictures.tsx'
 import type { Product } from './products.ts'
 import { productFace } from './products.ts'
 
-const STEPS = ['here', 'everywhere'] as const
+/** Every step, in order; a host that offers no account has no `account` step. */
+const STEPS = ['account', 'here', 'everywhere'] as const
 type Step = (typeof STEPS)[number]
+type PlaceStep = Exclude<Step, 'account'>
 
 /** Which way the last move went, for the step's slide. */
 type Way = 'on' | 'back'
@@ -39,22 +44,22 @@ function Here({ here }: { readonly here: Product }) {
   )
 }
 
-/** Each step's view, a registry over the steps (S5). */
-const VIEWS: { readonly [S in Step]: FC<{ readonly here: Product }> } = {
+/** Each place step's view, a registry over them (S5); the account step takes the host's sign-in. */
+const VIEWS: { readonly [S in PlaceStep]: FC<{ readonly here: Product }> } = {
   here: Here,
   everywhere: Everywhere,
 }
 
 /** The steps' marks: one short line a step, the current one in the text's colour. */
-function Marks({ at }: { readonly at: number }) {
+function Marks({ steps, at }: { readonly steps: readonly Step[]; readonly at: number }) {
   return (
     <ol className="lx-welcome-marks" aria-label="Steps">
-      {STEPS.map((step, index) => (
+      {steps.map((step, index) => (
         <li
           key={step}
           className="lx-welcome-mark"
           aria-current={index === at ? 'step' : undefined}
-          aria-label={`Step ${index + 1} of ${STEPS.length}`}
+          aria-label={`Step ${index + 1} of ${steps.length}`}
         >
           <span className="lx-sr">{index + 1}</span>
         </li>
@@ -63,15 +68,21 @@ function Marks({ at }: { readonly at: number }) {
   )
 }
 
+function PlaceView({ step, here }: { readonly step: PlaceStep; readonly here: Product }) {
+  const View = VIEWS[step]
+  return <View here={here} />
+}
+
 export function Welcome({ here, done }: { readonly here: Product; readonly done: () => void }) {
+  const { signIn } = useSlots()
+  const steps = STEPS.filter((each) => each !== 'account' || signIn !== undefined)
   const [at, setAt] = useState<{ index: number; way: Way }>({ index: 0, way: 'on' })
   const root = useRef<HTMLElement>(null)
-  const step: Step = STEPS[at.index] ?? 'here'
-  const View = VIEWS[step]
-  const last = at.index === STEPS.length - 1
+  const step: Step = steps[at.index] ?? 'here'
+  const last = at.index === steps.length - 1
   const go = (index: number): void =>
     setAt({
-      index: Math.max(0, Math.min(STEPS.length - 1, index)),
+      index: Math.max(0, Math.min(steps.length - 1, index)),
       way: index > at.index ? 'on' : 'back',
     })
   // The welcome takes the keys from the first frame, so Escape and the arrows work at once.
@@ -97,19 +108,30 @@ export function Welcome({ here, done }: { readonly here: Product; readonly done:
         </Button>
       </header>
       <div key={step} className="lx-welcome-body" data-way={at.way} data-step={step}>
-        <View here={here} />
+        {step === 'account' && signIn !== undefined ? (
+          <Account signIn={signIn} />
+        ) : (
+          <PlaceView step={step === 'account' ? 'here' : step} here={here} />
+        )}
       </div>
       <footer className="lx-welcome-foot">
-        <Marks at={at.index} />
+        <Marks steps={steps} at={at.index} />
         <div className="lx-welcome-moves">
           {at.index > 0 ? (
             <Button look="quiet" onClick={() => go(at.index - 1)}>
               Back
             </Button>
           ) : null}
-          <Button look="theme" onClick={last ? done : () => go(at.index + 1)}>
-            {last ? 'Start' : 'Next'}
-          </Button>
+          {/* On the account step the ways to sign in lead; going on without one stays quiet. */}
+          {step === 'account' ? (
+            <Button look="quiet" onClick={() => go(at.index + 1)}>
+              Not now
+            </Button>
+          ) : (
+            <Button look="theme" onClick={last ? done : () => go(at.index + 1)}>
+              {last ? 'Start' : 'Next'}
+            </Button>
+          )}
         </div>
       </footer>
     </section>

@@ -68,7 +68,87 @@
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-md);
   line-height: var(--lx-leading);
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+/* The account step's ways to sign in: cards like the places', one a row, the name at the left
+   and an arrow at the right that steps forward when the card is pointed at. */
+.lx-welcome-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: 22rem;
+  margin: var(--lx-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-welcome-way {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-base);
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--lx-ease-soft),
+    background-color 150ms var(--lx-ease-soft);
+}
+
+.lx-welcome-way:hover {
+  border-color: var(--lx-line-strong);
+  background: var(--lx-veil-1);
+}
+
+.lx-welcome-way:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-welcome-way:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 2px;
+}
+
+.lx-welcome-way-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--lx-fg);
+}
+
+.lx-welcome-way-name {
+  flex: 1;
+  text-align: left;
+}
+
+.lx-welcome-way-go {
+  color: var(--lx-fg-faint);
+  transition:
+    transform 150ms var(--lx-ease-soft),
+    color 150ms var(--lx-ease-soft);
+}
+
+.lx-welcome-way:hover .lx-welcome-way-go {
+  color: var(--lx-fg);
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-welcome-way-go {
+    transition: none;
+  }
+
+  .lx-welcome-way:hover .lx-welcome-way-go {
+    transform: none;
+  }
 }
 
 .lx-welcome-points {
@@ -343,6 +423,28 @@
 
 .lx-pic-mark {
   fill: currentColor;
+}
+
+/* The account picture's links: thin dashes in the faint ink, fading in after the frames, then
+   running toward the account by turns, as what each place does reaches it. */
+.lx-pic-link {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 1.5 3;
+  opacity: 0.45;
+}
+
+.lx-pic-live .lx-pic-link {
+  animation:
+    lx-fade 400ms calc(600ms + var(--row) * 120ms) both,
+    lx-pic-link 1.8s calc(1.2s + var(--row) * 300ms) linear infinite;
+}
+
+@keyframes lx-pic-link {
+  to {
+    stroke-dashoffset: -9;
+  }
 }
 
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */
