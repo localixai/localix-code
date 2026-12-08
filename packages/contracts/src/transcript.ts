@@ -22,6 +22,7 @@ export const CONTEXT_SOURCES = [
   'session',
   'issue',
   'pull',
+  'page',
 ] as const
 /** Where a `context` part's text came from. */
 export type ContextSource = (typeof CONTEXT_SOURCES)[number]
@@ -57,9 +58,10 @@ export type PromptPart =
       readonly label: string
       readonly text: string
       /**
-       * Set when the core reads the text itself: a `session` part names the chat's id and comes
+       * What the chip points at, where it is kept. A `session` part names the chat's id and comes
        * from the host with empty text; the core fills it from that chat's transcript before the
-       * prompt goes out. Null for every other source.
+       * prompt goes out. A `page` part keeps the page's address, which its chip opens later, also
+       * in a chat read back from its agent. Null for every other source.
        */
       readonly ref: string | null
     }

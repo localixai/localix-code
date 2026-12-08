@@ -30,6 +30,8 @@ import type {
 import { ConnectError, connect, METHOD_PREFIX, RpcError } from '@localix-ai/localixd-sdk'
 
 import type { Log } from './log.ts'
+import type { Toolbox } from './mcp/protocol.ts'
+import { respond } from './mcp/protocol.ts'
 
 const NOTHING = (): void => undefined
 
@@ -61,6 +63,12 @@ export interface LinkDeps {
   readonly client: Implementation
   /** What it can show besides ACP's base; forms and links the person answers when left out. */
   readonly capabilities?: ClientCapabilities
+  /**
+   * The tools this client serves the agent itself, as the MCP server it names in a session's
+   * `mcpServers` (`{ type: 'acp' }`): the daemon relays the agent's messages to it as
+   * `mcp/message`, answered here apart from the core. Left out, such a message is refused.
+   */
+  readonly mcp?: Toolbox
 }
 
 /** A question of the daemon waiting for the core's answer. */
@@ -237,9 +245,12 @@ export class DaemonLink {
           this.answer(mine, { kind: 'asked', ask: ctx.id, request })
         })
     // Each method's handler, typed by its method in the SDK's table; built from the core's list.
-    return Object.fromEntries(
-      ASK_METHODS.map((method) => [method, ask(method)]),
-    ) as unknown as ClientHandlers
+    const asks = Object.fromEntries(ASK_METHODS.map((method) => [method, ask(method)]))
+    const tools = this.deps.mcp
+    if (tools === undefined) return asks as unknown as ClientHandlers
+    const relayed: ClientHandlers['mcp/message'] = (params) =>
+      respond(tools, params.method, params.params)
+    return { ...asks, 'mcp/message': relayed } as unknown as ClientHandlers
   }
 
   private notifications(mine: number): ClientNotificationHandlers {

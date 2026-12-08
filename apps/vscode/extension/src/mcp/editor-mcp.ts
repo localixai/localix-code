@@ -7,13 +7,13 @@
 import type { McpServer } from '@localix-ai/localixd-sdk'
 import type { HostEvent } from '@localix-code/core'
 import type { WindowTool } from '@localix-code/runtime'
+import { withWindow } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import type { SafeLog } from '../safe-log.ts'
 import { editorToolbox } from './editor-tools.ts'
 import { serveMcp } from './mcp-http.ts'
 import type { McpHttp } from './mcp-http.ts'
-import { withWindow } from './window-parts.ts'
 
 const SETTING = 'editorTools'
 

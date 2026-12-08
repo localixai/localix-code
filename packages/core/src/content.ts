@@ -116,7 +116,7 @@ const PLAIN: { readonly [K in PromptPart['kind']]: boolean } = {
 }
 
 /** The text of a plain text part; null for any other part (a snippet has text, but is no text). */
-function plainOf(part: PromptPart): string | null {
+export function plainOf(part: PromptPart): string | null {
   return PLAIN[part.kind] && 'text' in part ? part.text : null
 }
 

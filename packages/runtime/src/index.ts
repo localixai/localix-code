@@ -2,7 +2,7 @@
  * What every host of the core shares, whatever it runs in: the loop that steps the core and carries
  * out its effects one at a time, the table of those effects over the host's ports, and the
  * connection to localixd over the SDK on any transport the host opens (a process's stdio in the
- * editor, the window's pipe in the app), and the `@` list's rows and their order from what the host
+ * editor, the window's pipe in the app, a loopback WebSocket from a page), and the `@` list's rows and their order from what the host
  * gives. Nothing here knows an editor, a window or a file system.
  */
 export type { ChangedFile, EffectPorts } from './handlers.ts'
@@ -10,6 +10,21 @@ export { effectHandlers } from './handlers.ts'
 export type { LinkDeps } from './link.ts'
 export { DaemonLink, watched } from './link.ts'
 export type { Log } from './log.ts'
+export { consoleLog } from './console-log.ts'
+export type { PageClient, PageClientDeps, PageParts } from './loopback/client.ts'
+export { createPageClient } from './loopback/client.ts'
+export type { DaemonDeps, DaemonPort } from './loopback/port.ts'
+export { daemonPort } from './loopback/port.ts'
+export type { Parsed, Settings, Typed } from './loopback/settings.ts'
+export { keptSettings, parseSettings } from './loopback/settings.ts'
+export type { Loopback, Net, SocketEnd, SocketEvents, TicketProblem } from './loopback/socket.ts'
+export {
+  connectDaemon,
+  pageNet,
+  TICKET_PROBLEMS,
+  TicketError,
+  ticketFor,
+} from './loopback/socket.ts'
 export { describeError, logFailure } from './log.ts'
 export type { HostIntents, HostOwn, HostParts, IntentHandlers } from './intent-router.ts'
 export {
@@ -31,6 +46,10 @@ export type { EffectHandlers } from './registry.ts'
 export { runEffect } from './registry.ts'
 export type { ContextSnapshot } from './mentions/context-rows.ts'
 export { contextRows, fileRow, folderRow, foldersOf, terminalRow } from './mentions/context-rows.ts'
+export type { Request } from './daemon-files.ts'
+export { daemonFiles } from './daemon-files.ts'
+export type { MentionLevel } from './mentions/daemon-level.ts'
+export { mentionLevel } from './mentions/daemon-level.ts'
 export type { DirEntry } from './mentions/dir-level.ts'
 export { dirCrumbs, dirRows, joinPath } from './mentions/dir-level.ts'
 export type { MentionCommit, MentionRepo } from './mentions/git-rows.ts'
@@ -49,5 +68,14 @@ export { encodeScope, parseScope } from './mentions/scope.ts'
 export type { Entry as WindowEntry } from './window/listing.ts'
 export { Listings } from './window/listing.ts'
 export { gitWords, workspaceEntries } from './window/state.ts'
-export type { WindowAct, WindowHost, WindowTab, WindowTool } from './window/tool.ts'
+export type {
+  WindowAct,
+  WindowAnswer,
+  WindowHost,
+  WindowImage,
+  WindowTab,
+  WindowTool,
+} from './window/tool.ts'
 export { windowTool } from './window/tool.ts'
+export type { McpReply, ToolImage, ToolInfo, Toolbox, ToolOutput } from './mcp/protocol.ts'
+export { answer, respond, withWindow } from './mcp/protocol.ts'

@@ -19,6 +19,25 @@
         "typescript": "7.0.2",
       },
     },
+    "apps/chrome": {
+      "name": "@localix-code/chrome",
+      "version": "0.1.0",
+      "dependencies": {
+        "@localix-ai/localixd-sdk": "workspace:*",
+        "@localix-code/contracts": "workspace:*",
+        "@localix-code/runtime": "workspace:*",
+        "@localix-code/ui": "workspace:*",
+        "react": "19.3.1",
+        "react-dom": "19.3.1",
+      },
+      "devDependencies": {
+        "@localix-ai/flowapi": "0.4.0",
+        "@tailwindcss/vite": "4.3.4",
+        "@vitejs/plugin-react": "6.3.1",
+        "chrome-types": "0.1.468",
+        "vite": "8.4.1",
+      },
+    },
     "apps/desktop/ui": {
       "name": "localix-code-ui",
       "dependencies": {
@@ -329,6 +348,8 @@
     "@localix-ai/flowdown": ["@localix-ai/flowdown@0.10.0", "", { "peerDependencies": { "react": "^18.2.0 || ^19.0.0" }, "optionalPeers": ["react"] }, "sha512-S8Yr7n7DZ1uCNNePly8ozrigh5iO8715RHZGuhPFuv2f+ASda1fZ+tfvlJSPm6ulK7qTCYHLzyC4PtyhRkC8hQ=="],
 
     "@localix-ai/localixd-sdk": ["@localix-ai/localixd-sdk@workspace:localixd/sdk"],
+
+    "@localix-code/chrome": ["@localix-code/chrome@workspace:apps/chrome"],
 
     "@localix-code/contracts": ["@localix-code/contracts@workspace:packages/contracts"],
 
@@ -983,6 +1004,8 @@
     "chalk": ["chalk@4.1.2", "", { "dependencies": { "ansi-styles": "^4.1.0", "supports-color": "^7.1.0" } }, "sha512-oKnbhFyRIXpUuez8iBMmyEa4nbj4IOQyuhc/wy9kY7/WVPcwIO9VA668Pu8RkO7+0G76SLROeyw9CpQ061i4mA=="],
 
     "chardet": ["chardet@2.2.0", "", {}, "sha512-rddelWYNPRrXq6PtNEN2S3f6t9ILzvqaN5pVgi4kqt9jHQaXIial9PznB5iSPVlQSLNaaH22ItWz3EJtQ10+OA=="],
+
+    "chrome-types": ["chrome-types@0.1.468", "", {}, "sha512-kTyXPoXznoP9lJBPgwJ4FhvQC3v9LPRV4L/DpaNmthIuaJhhrU8RYgHNocadnG1gAMIELj+I/IXJ9X6ZWuUlCQ=="],
 
     "ci-info": ["ci-info@4.5.0", "", {}, "sha512-d1uM8k5UZEyPza1n/MG3ko8nKupKN0KJpFsipgPcgaCCvV+IqIfJ+NzTjetlLM+UcXZx3+cLrNr76+eAO7G1Mw=="],
 

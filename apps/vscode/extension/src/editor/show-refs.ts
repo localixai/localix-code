@@ -45,6 +45,8 @@ const SHOWS: Shows = {
   session: () => Promise.resolve(),
   issue: (ref) => github(ref.repo, 'issues', ref.number),
   pull: (ref) => github(ref.repo, 'pull', ref.number),
+  // A browser tab's chip comes only from a chat beside a browser; here its address opens.
+  page: (ref) => vscode.env.openExternal(vscode.Uri.parse(ref.url)),
 }
 
 export function showRef(ref: ContextRef): Thenable<unknown> {

@@ -1,0 +1,45 @@
+/**
+ * What the panel says when localixd did not answer: for each problem one title, one sentence in
+ * plain words and the one command that mends it; how to open a terminal named for the person's
+ * system. Nothing about ports, tokens or files to edit.
+ */
+import { describe, expect, test } from 'bun:test'
+
+import type { Problem } from '../src/native/port.ts'
+import { INSTALL, NPM, setupWords, terminalHow } from '../src/setup/words.ts'
+
+const PROBLEMS: readonly Problem[] = ['missing', 'forbidden', 'ended']
+
+describe('setupWords', () => {
+  test('every problem has a title, a sentence and one command', () => {
+    for (const problem of PROBLEMS) {
+      const words = setupWords(problem)
+      expect(words.title.length).toBeGreaterThan(0)
+      expect(words.lead.length).toBeGreaterThan(0)
+      expect(words.command.trim()).not.toContain('\n')
+    }
+  })
+
+  test('installing and updating are the installer; letting Chrome in is localixd browsers', () => {
+    expect(setupWords('missing').command).toBe(INSTALL)
+    expect(setupWords('ended').command).toBe(INSTALL)
+    expect(setupWords('forbidden').command).toBe('localixd browsers')
+    expect(NPM).toContain('localixd browsers')
+  })
+
+  test('no word asks for a port, a token or a file', () => {
+    for (const problem of PROBLEMS) {
+      const { title, lead } = setupWords(problem)
+      expect(`${title} ${lead}`).not.toMatch(/port|token|toml|config/i)
+    }
+  })
+})
+
+describe('terminalHow', () => {
+  test('names the way to Terminal on a Mac, and a terminal elsewhere', () => {
+    expect(terminalHow('macOS')).toContain('Terminal')
+    expect(terminalHow('macOS')).toContain('⌘')
+    expect(terminalHow('Linux')).toContain('terminal')
+    expect(terminalHow('')).toContain('terminal')
+  })
+})

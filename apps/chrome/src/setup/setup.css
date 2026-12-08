@@ -1,0 +1,337 @@
+/*
+ * The side panel while localixd does not answer, as the phone's first run: the picture and its
+ * words in the middle of what is left, the command under them, the action at the foot. On the
+ * ui's tokens, so it follows light and dark; it fits the panel from its narrowest width up.
+ */
+body:has(.su-screen) {
+  margin: 0;
+  background: var(--lx-bg);
+}
+
+.su-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--lx-space-5) var(--lx-space-4);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-base);
+  animation: su-in 260ms var(--lx-ease-soft) both;
+}
+
+.su-screen *,
+.su-screen *::before,
+.su-screen *::after {
+  box-sizing: border-box;
+}
+
+/* Only a slow start shows anything: a quick one opens the chat before this fades in. */
+.su-screen[data-at='starting'] {
+  justify-content: center;
+  animation-delay: 500ms;
+}
+
+@keyframes su-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.su-top {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lx-space-3);
+  text-align: center;
+}
+
+.su-title {
+  margin: var(--lx-space-2) 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.su-lead {
+  max-width: 320px;
+  margin: 0;
+  color: var(--lx-fg-soft);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.su-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  min-width: 0;
+}
+
+.su-text {
+  margin: 0;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.5;
+}
+
+.su-command {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-field-bg);
+}
+
+.su-command-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: var(--lx-space-2) 0 var(--lx-space-2) var(--lx-space-3);
+  font: 12px/1.6 var(--lx-mono);
+  /* One line, as it is typed, scrolling sideways; its end fades under the Copy button. */
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--lx-space-5)), transparent);
+}
+
+.su-command-text::-webkit-scrollbar {
+  display: none;
+}
+
+.su-copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: var(--lx-fg-soft);
+  cursor: pointer;
+}
+
+.su-copy:hover {
+  background: var(--lx-veil-2);
+  color: var(--lx-fg);
+}
+
+.su-copy:active {
+  background: var(--lx-veil-3);
+}
+
+.su-copy:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.su-copy:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.su-more > summary {
+  width: fit-content;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  cursor: pointer;
+}
+
+.su-more > summary:hover {
+  color: var(--lx-fg-soft);
+}
+
+.su-more[open] > summary {
+  margin-bottom: var(--lx-space-2);
+}
+
+.su-said p {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font: 11px/1.5 var(--lx-mono);
+  overflow-wrap: anywhere;
+}
+
+/* The action at the foot, in sight when the panel is short. */
+.su-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--lx-space-2);
+  padding-top: var(--lx-space-2);
+  background: var(--lx-bg);
+  text-align: center;
+}
+
+.su-primary {
+  height: 44px;
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-button-bg);
+  color: var(--lx-button-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--lx-duration-micro) var(--lx-ease-soft),
+    opacity var(--lx-duration-micro) var(--lx-ease-soft);
+}
+
+.su-primary:active {
+  transform: scale(0.98);
+}
+
+.su-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.su-primary:focus-visible {
+  outline: 2px solid var(--lx-focus);
+  outline-offset: 2px;
+}
+
+.su-status {
+  margin: 0;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
+  line-height: 1.45;
+}
+
+.su-screen[data-at='starting'] .su-status {
+  animation: su-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes su-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* A panel taller than its words: the words keep to the middle, the action to the foot. */
+@media (min-height: 640px) {
+  .su-screen {
+    padding-block: var(--lx-space-6);
+  }
+}
+
+.su-hero {
+  margin-bottom: var(--lx-space-2);
+  color: var(--lx-fg);
+  overflow: visible;
+}
+
+.su-hero-frame {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  animation: su-draw 900ms var(--lx-ease-soft) both;
+}
+
+.su-hero-faint,
+.su-hero-page,
+.su-hero-composer {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  animation: su-fade 400ms 600ms both;
+}
+
+.su-hero-faint {
+  stroke-width: 1;
+  opacity: 0.25;
+}
+
+.su-hero-faint-dot {
+  fill: currentColor;
+  opacity: 0.25;
+  animation: su-fade 400ms 600ms both;
+}
+
+.su-hero-page {
+  stroke-width: 3;
+  opacity: 0.18;
+}
+
+.su-hero-composer {
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.su-hero-row {
+  animation: su-row 500ms calc(700ms + var(--row) * 150ms) var(--lx-ease-soft) both;
+}
+
+.su-hero-row rect {
+  fill: currentColor;
+}
+
+.su-hero-line {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.3;
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: su-write 3.6s calc(1.6s + var(--row) * 1.2s) var(--lx-ease-soft) infinite;
+}
+
+@keyframes su-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes su-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes su-row {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes su-write {
+  0% {
+    transform: scaleX(1);
+  }
+  6% {
+    transform: scaleX(0.12);
+    opacity: 0.7;
+  }
+  30% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+  42%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-hero *,
+  .su-screen,
+  .su-status {
+    animation: none;
+  }
+}

@@ -2,7 +2,7 @@
  * The intents the phone answers itself, the rest going to the core (`HOST_HANDLED` of the
  * runtime). A message's chips are read as it goes (`resolveDraft`, with no reader: a phone has no
  * editor, terminal or Git of its own, so the composer offers none of those); the `@` list is the
- * chat's folder as localixd lists and searches it (`mentions.ts`). What only an editor
+ * chat's folder as localixd lists and searches it (the runtime's `mentionLevel`). What only an editor
  * does (open a file, show a diff, pick a file of this device) has no answer here, so the pages do
  * not draw it (`hostAbilities`), and a written path is never a link. Files of the phone are
  * attached through localixd (`attach.ts`): picked with the system's chooser, or dropped.
@@ -14,8 +14,7 @@ import type { ContextReaders, HostIntents, Log } from '@localix-code/runtime'
 import { bytesOf, missedText, partsOf, pickFiles } from './attach.ts'
 import { tell } from './toast.tsx'
 import { feel } from './haptics.ts'
-import { mentionLevel } from './mentions.ts'
-import { logFailure, promptChain, resolveDraft } from '@localix-code/runtime'
+import { logFailure, mentionLevel, promptChain, resolveDraft } from '@localix-code/runtime'
 
 export interface PhoneIntentDeps {
   /** A message for the page. */

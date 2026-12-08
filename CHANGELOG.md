@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+- A chat opened again shows what the person attached as the chips they sent, in every place the
+  chat is (the app, the editor, the phone, Chrome): an agent that keeps a prompt as text gives it
+  back as `[@name](file://…)` links, bare context addresses and `<context ref>` blocks, and these
+  are read back into the file, snippet, folder and context chips instead of being shown as text.
+
+- Localix Code for Chrome, a first version in development (`apps/chrome`): the chat in Chrome's
+  side panel beside the tab it was opened for, through localixd on this machine, with the page
+  (its address, title, selection and text) offered as the prompt's context as a chip. It runs
+  the phone's page client, now shared in `@localix-code/runtime`. Chrome starts localixd for it
+  (native messaging): there is no port, token or setting, and it works only on this computer.
+  New Chat and Chat History sit in the panel's corner. Each new chat starts in a folder of its own
+  under `~/.localix/chrome`, the only folder localixd lets the browser reach, so an agent reading
+  a page never gets the person's home. A page's chip, also in a sent message and a chat opened
+  again, brings the page back: the tab that shows it, or a new tab at its address.
+  The agent has hands in the browser: the panel serves it the `window` tool, kind `browser`, by
+  MCP over ACP through localixd, with the language and order of the app's page tabs (an outline
+  of refs, fill, select, click and keys in one call, only what changed after an action, up to 16
+  steps at once, a screenshot). It acts in the tab the chat is beside, where an address it opens
+  loads too, so the person sees each page with the chat next to it and Back returns; it never
+  reads or acts inside the person's other tabs, and needs no debugger, so Chrome shows no bar.
+  Asked to tidy the window, it lists the tabs' titles and addresses and puts them in tab groups,
+  names, colours and folds them, or takes them out; a group the person is on is never folded.
+  A screenshot of a window Chrome does not draw (covered or minimized) says so within 10 s.
+  When localixd is not installed, or too old, the panel shows one screen with the one command to
+  paste and how to open Terminal, and opens the chat by itself once localixd answers. Chrome 123
+  or later.
+
 - A terminal tab can show a terminal localixd runs instead of one of the app's own, behind a
   switch for development (`LOCALIX_CODE_DAEMON_TERMINALS=1`, off by default): one connection to
   the daemon's socket for every terminal shown, made again when the daemon restarts, its types

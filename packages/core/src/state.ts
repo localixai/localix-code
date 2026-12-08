@@ -111,6 +111,8 @@ export interface Live {
   readonly stoppable: Readonly<Record<string, boolean>>
   /** A prompt shown and waiting for the chats it hands over to be read, before it is sent. */
   readonly held: Held | null
+  /** The person's message coming in now, as the agent said it: its chips are read from it. */
+  readonly said: { readonly id: ItemId; readonly parts: readonly PromptPart[] } | null
 }
 
 /** Part `index` of the prompt `key` held in `session`, waiting for a chat's text. */
@@ -282,6 +284,7 @@ export function newLive(cwd: string): Live {
     background: [],
     stoppable: {},
     held: null,
+    said: null,
   }
 }
 

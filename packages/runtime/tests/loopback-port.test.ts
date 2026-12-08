@@ -1,0 +1,87 @@
+/**
+ * The core's daemon port over a loopback socket: a connection that could not be made is an `exited` with its
+ * words; one made is `spawned`, and its end is `exited` after the SDK's connection settled, clean
+ * (a handover) or not; an older connection's end is not the core's concern.
+ */
+import { describe, expect, test } from 'bun:test'
+import type { HostEvent } from '@localix-code/core'
+import type { Transport, TransportListener } from '@localix-ai/localixd-sdk'
+
+import { daemonPort } from '../src/loopback/port.ts'
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+function fakeTransport(): Transport & { readonly end: (reason: unknown) => void } {
+  let heard: TransportListener | null = null
+  return {
+    send: () => undefined,
+    start: (listener) => {
+      heard = listener
+    },
+    close: () => heard?.end({ clean: true, words: 'closed' }),
+    end: (reason) => heard?.end(reason),
+  }
+}
+
+/** A port whose `open` starts the transport and settles when the test says so. */
+function setup(connect: () => Promise<Transport>) {
+  const events: HostEvent[] = []
+  const opens: (() => void)[] = []
+  const port = daemonPort({
+    feed: (event) => void events.push(event),
+    connect,
+    open: (transport) => {
+      transport.start({ message: () => undefined, value: () => undefined, end: () => undefined })
+      return new Promise((resolve) => void opens.push(resolve))
+    },
+  })
+  return { events, opens, port }
+}
+
+describe('daemonPort', () => {
+  test('a connection that could not be made is an exit with its words', async () => {
+    const { events, port } = setup(() => Promise.reject(new Error('Nothing answered')))
+    await port.start()
+    expect(events).toEqual([{ kind: 'exited', code: 1, signal: null, stderr: 'Nothing answered' }])
+  })
+
+  test('a socket that ends uncleanly exits with code 1 once the connection settled', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    expect(events).toEqual([{ kind: 'spawned' }])
+    transport.end({ clean: false, words: 'the socket closed (1006)' })
+    await settled()
+    expect(events).toHaveLength(1)
+    opens[0]?.()
+    await settled()
+    expect(events[1]).toEqual({
+      kind: 'exited',
+      code: 1,
+      signal: null,
+      stderr: 'the socket closed (1006)',
+    })
+  })
+
+  test('stop closes the socket, which reads as a clean end', async () => {
+    const transport = fakeTransport()
+    const { events, opens, port } = setup(() => Promise.resolve(transport))
+    await port.start()
+    await port.stop()
+    opens[0]?.()
+    await settled()
+    expect(events.at(-1)).toEqual({ kind: 'exited', code: 0, signal: null, stderr: '' })
+  })
+
+  test('a newer start silences the older connection', async () => {
+    const older = fakeTransport()
+    const newer = fakeTransport()
+    const made = [older, newer]
+    const { events, opens, port } = setup(() => Promise.resolve(made.shift() ?? newer))
+    await port.start()
+    await port.start()
+    for (const open of opens) open()
+    await settled()
+    expect(events).toEqual([{ kind: 'spawned' }, { kind: 'spawned' }])
+  })
+})

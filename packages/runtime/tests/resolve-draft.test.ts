@@ -136,4 +136,22 @@ describe('resolveDraft: git, GitHub and chats', () => {
       { kind: 'text', text: '[Branch vs origin/main: the branch could not be compared]' },
     ])
   })
+
+  test("a page's part keeps its address, which its chip opens later; a closed tab says so", async () => {
+    const page = { kind: 'page', tab: 4, url: 'https://e.com/a', label: 'A page' } as const
+    const { read } = readers({ page: async () => 'Page: A page' })
+    expect(await resolveDraft([{ kind: 'ref', ref: page }], read)).toEqual([
+      {
+        kind: 'context',
+        source: 'page',
+        label: 'A page',
+        text: 'Page: A page',
+        ref: 'https://e.com/a',
+      },
+    ])
+    const closed = readers({ page: async () => null })
+    expect(await resolveDraft([{ kind: 'ref', ref: page }], closed.read)).toEqual([
+      { kind: 'text', text: '[A page: the tab is closed or shows another page]' },
+    ])
+  })
 })

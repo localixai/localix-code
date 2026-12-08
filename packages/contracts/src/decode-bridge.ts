@@ -7,6 +7,7 @@ import type { Answer, HostMessage, Intent } from './bridge.ts'
 import { PICK_WHATS, SCREENS } from './bridge.ts'
 import type {
   ActiveEditor,
+  ActivePage,
   ContextRef,
   Crumb,
   DraftPart,
@@ -64,6 +65,7 @@ const ref = tagged<'kind', ContextRef>('kind', {
   session: fields({ kind: literal('session'), session: string, label: string }),
   issue: fields({ kind: literal('issue'), repo: string, number, label: string }),
   pull: fields({ kind: literal('pull'), repo: string, number, label: string }),
+  page: fields({ kind: literal('page'), tab: orNull(number), url: string, label: string }),
 })
 
 const part = tagged<'kind', DraftPart>('kind', {
@@ -243,6 +245,8 @@ const editor: Decoder<ActiveEditor> = fields({
   selection: lines,
 })
 
+const page: Decoder<ActivePage> = fields({ tab: number, url: string, title: string })
+
 const hit: Decoder<LinkHit> = fields({
   text: string,
   path: orNull(string),
@@ -291,6 +295,7 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   insert: fields({ type: literal('insert'), parts: array(part) }),
   focus: fields({ type: literal('focus') }),
   editor: fields({ type: literal('editor'), editor: orNull(editor) }),
+  page: fields({ type: literal('page'), page: orNull(page) }),
   links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
   icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
   launch: fields({

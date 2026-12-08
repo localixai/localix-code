@@ -2,8 +2,7 @@
 //! (`@localix-code/ui`, the same the editor's extension draws), in the window's look
 //! (`style/tokens.css`), on the shared client run in this page (`host/client.ts`).
 import type { Intent } from '@localix-code/contracts'
-import { createPageStore, mount } from '@localix-code/ui'
-import { ChatCorner } from './corner'
+import { ChatCorner, createPageStore, mount } from '@localix-code/ui'
 import { createClient } from './host/client'
 import { joinFindRow } from './find-row'
 import { followWebLinks } from './web-links'

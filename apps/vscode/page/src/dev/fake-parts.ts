@@ -62,6 +62,7 @@ const REFS: Refs = {
   session: (ref) => gathered('session', ref.label, ref.session),
   issue: (ref) => gathered('issue', `#${ref.number} ${ref.label}`, `${ref.repo}#${ref.number}`),
   pull: (ref) => gathered('pull', `#${ref.number} ${ref.label}`, `${ref.repo}#${ref.number}`),
+  page: (ref) => gathered('page', ref.label, ref.url),
 }
 
 type Parts = {

@@ -5,6 +5,8 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- A chat opened again shows the files, lines and context you attached as their chips, not as the
+  agent's text (`[@name](file://…)`, `<context ref>` blocks).
 - On a system localixd has no build for yet (Windows today), the panel says so once and calmly:
   where localixd runs, read from the release itself, and a link to read about it; nothing is
   retried and npx is not tried, where it used to start localixd again every few seconds. The

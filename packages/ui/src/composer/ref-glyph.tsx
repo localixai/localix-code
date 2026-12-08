@@ -30,6 +30,7 @@ const CODICON_NAMES: { readonly [G in Glyph]: string } = {
   session: 'comment-discussion',
   issue: 'issues',
   pull: 'git-pull-request',
+  page: 'globe',
 }
 
 /** The glyphs the editor's file icon theme draws instead, when a path is given. */

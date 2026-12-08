@@ -1,7 +1,8 @@
 /**
  * What was said: the person's messages (a prompt's echo confirms the item shown when it was
  * sent, matched by its idempotency key), the agent's answer and thoughts as they stream, and a
- * compaction's summary. A chunk appends (`item.append`); a whole message or a change of state
+ * compaction's summary; what the person said that an agent gives back as text is read for the
+ * chips it was sent as (`revive.ts`). A chunk appends (`item.append`); a whole message or a change of state
  * puts the item (`item.put`).
  */
 import type { Item, ItemId, PromptPart, SessionId, StreamingKind } from '@localix-code/contracts'
@@ -9,6 +10,7 @@ import { itemId, promptKey } from '@localix-code/contracts'
 
 import { markdownOf, markdownOfAll, mergeParts, partOf } from './content.ts'
 import { finalizeThoughts } from './fold-turn.ts'
+import { revive } from './revive.ts'
 import type { Ctx, Folds } from './fold-types.ts'
 import type { Tx } from './tx.ts'
 import { emit, findItem, liveOf, own, put, setLive } from './tx.ts'
@@ -122,13 +124,18 @@ function user(tx: Tx, ctx: Ctx, update: Obj, chunk: boolean): void {
   if (target) return confirmEcho(tx, ctx, messageId, target)
   const parts = blocks.flatMap((block) => partOf(block) ?? [])
   const prior = findItem(tx, ctx.session, id)
-  const before: readonly PromptPart[] = chunk && prior && 'parts' in prior ? prior.parts : []
+  // The message as said so far, before its text is read for chips: a chip's link may come in
+  // one chunk and its embedded text in a later one (`revive.ts`).
+  const said = liveOf(tx, ctx.session)?.said
+  const shown: readonly PromptPart[] = prior && 'parts' in prior ? prior.parts : []
+  const before: readonly PromptPart[] = !chunk ? [] : said?.id === id ? said.parts : shown
   const merged = parts.reduce<PromptPart[]>((all, part) => mergeParts(all, part), [...before])
+  setLive(tx, ctx.session, () => ({ said: { id, parts: merged } }))
   const at = prior && 'at' in prior ? prior.at : ctx.at
   put(tx, ctx.session, {
     kind: 'user',
     id,
-    parts: merged,
+    parts: revive(merged),
     at,
     echo: 'confirmed',
     subagent: ctx.subagent,

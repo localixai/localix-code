@@ -9,8 +9,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-import { answer } from './mcp-protocol.ts'
-import type { Toolbox } from './mcp-protocol.ts'
+import type { Toolbox } from '@localix-code/runtime'
+import { answer } from '@localix-code/runtime'
 
 export interface McpHttp {
   readonly url: string

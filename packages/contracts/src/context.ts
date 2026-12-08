@@ -25,6 +25,7 @@ export const CONTEXT_KINDS = [
   'session',
   'issue',
   'pull',
+  'page',
 ] as const
 export type ContextKind = (typeof CONTEXT_KINDS)[number]
 
@@ -37,7 +38,9 @@ export type ChangeScope = (typeof CHANGE_SCOPES)[number]
  * named terminal's last command and its output; `changes` is one repository's diff; `commit` one
  * commit's message and patch; `branch` what the current branch changed since it left `base`;
  * `session` another chat's transcript; `issue` and `pull` a GitHub issue or pull request of
- * `repo` (`owner/name`), read with the editor's GitHub sign-in. `label` is what the chip says.
+ * `repo` (`owner/name`), read with the editor's GitHub sign-in; `page` a tab of the browser the chat
+ * sits beside, read at send (its address, title, what is selected in it and its text). `label` is
+ * what the chip says.
  */
 export type ContextRef =
   | { readonly kind: 'file'; readonly path: string; readonly lines: Lines | null }
@@ -76,6 +79,13 @@ export type ContextRef =
       readonly kind: 'pull'
       readonly repo: string
       readonly number: number
+      readonly label: string
+    }
+  | {
+      readonly kind: 'page'
+      /** The tab it was taken from; null when that is not known, as for a sent message's chip. */
+      readonly tab: number | null
+      readonly url: string
       readonly label: string
     }
 
@@ -166,6 +176,16 @@ export interface ActiveEditor {
   readonly label: string
   readonly language: string
   readonly selection: Lines | null
+}
+
+/**
+ * The browser tab the chat sits beside, offered as implicit context the way an editor's file is:
+ * its id in the browser, its address and its title.
+ */
+export interface ActivePage {
+  readonly tab: number
+  readonly url: string
+  readonly title: string
 }
 
 /** A path written in the transcript, as the host found it: `path` null when it is no file here. */

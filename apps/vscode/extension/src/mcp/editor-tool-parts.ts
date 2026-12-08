@@ -4,7 +4,7 @@
  * locations written as `path:line:col  text` lines, the tools other extensions declare, and a
  * tool result's parts as text.
  */
-import type { ToolInfo } from './mcp-protocol.ts'
+import type { ToolInfo } from '@localix-code/runtime'
 
 const POSITION = {
   type: 'object',

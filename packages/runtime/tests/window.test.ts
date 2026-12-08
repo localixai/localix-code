@@ -42,6 +42,13 @@ describe('the window tool', () => {
     expect(strangers({ actions: ['list', 'fly'], kinds: ['file', 'car'] })).toEqual(['fly', 'car'])
   })
 
+  test('the host’s own fields join the schema beside the shared ones', () => {
+    const page = { type: 'string', description: 'A control of the page, by its ref' }
+    const schema = windowTool({ ...host([]), fields: { click: page } }).info.inputSchema as Schema
+    expect(schema.properties['click'] as object).toEqual(page)
+    expect(schema.properties['action']?.enum).toEqual(['list', 'open'])
+  })
+
   test('list says the window, then the tabs; again with its version, only what changed', async () => {
     const tabs: WindowTab[] = [{ key: 'f1', kind: 'file', shown: true, detail: 'src/cart.ts' }]
     const tool = windowTool(host(tabs))

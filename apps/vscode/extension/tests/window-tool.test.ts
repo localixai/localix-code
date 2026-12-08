@@ -1,13 +1,11 @@
 /**
  * VS Code's `window` tool, its pure half: tab keys stay with what they name, what an agent types
- * reaches a terminal with Enter for each line break, a wait ends on the text or on its timeout,
- * and the editor's server lists the window's tool first and routes its calls to it.
+ * reaches a terminal with Enter for each line break, and a wait ends on the text or on its
+ * timeout. The window's tool first among the editor's is the runtime's (`withWindow`).
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { WindowTool } from '@localix-code/runtime'
-import type { Toolbox } from '../src/mcp/mcp-protocol.ts'
-import { Keys, typed, waitFor, waitOf, withWindow } from '../src/mcp/window-parts.ts'
+import { Keys, typed, waitFor, waitOf } from '../src/mcp/window-parts.ts'
 
 describe('the window tool in VS Code', () => {
   test('a key stays with its thing, and a new thing never takes a gone one', () => {
@@ -52,23 +50,5 @@ describe('the window tool in VS Code', () => {
     const late = waitFor(source, 'never', 1000)
     for (const end of timers.splice(0)) end()
     expect(await late).toEqual({ text: 'starting\nready on :3000', shown: false })
-  })
-
-  test("the editor's server lists the window first and routes its calls to it", async () => {
-    const window: WindowTool = {
-      info: { name: 'window', description: 'The window.', inputSchema: {} },
-      call: async (input) => ({ text: `window ${String(input['action'])}`, isError: false }),
-    }
-    const editor: Toolbox = {
-      list: () => [{ name: 'hover', description: 'Types.', inputSchema: {} }],
-      call: async (name) => ({ text: `editor ${name}`, isError: false }),
-    }
-    const both = withWindow(window, editor)
-    expect(both.list().map((tool) => tool.name)).toEqual(['window', 'hover'])
-    expect(await both.call('window', { action: 'list' })).toEqual({
-      text: 'window list',
-      isError: false,
-    })
-    expect(await both.call('hover', {})).toEqual({ text: 'editor hover', isError: false })
   })
 })

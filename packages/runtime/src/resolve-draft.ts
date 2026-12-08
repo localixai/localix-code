@@ -3,7 +3,7 @@
  * (`ContextRef`) becomes a `PromptPart` read as things are at send. A file or folder stays a path
  * the agent reads; a selection or a symbol becomes a snippet with the document's current text; the
  * problems, a terminal's last command, a repository's changes, a commit, a branch against its
- * base, an issue or a pull request become context text; a chat is named for the core to read. A chip that
+ * base, an issue, a pull request or a browser tab become context text; a chat is named for the core to read. A chip that
  * cannot be read becomes a short note in the prompt and a log line, never silently dropped.
  */
 import type {
@@ -44,6 +44,8 @@ export interface ContextReaders {
     repo: string,
     number: number,
   ) => Promise<string | null>
+  /** A browser tab's address, title, selection and text, as it is now. */
+  readonly page?: (tab: number, url: string) => Promise<string | null>
   readonly log: (text: string) => void
 }
 
@@ -63,6 +65,7 @@ const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
   session: null,
   issue: 'github',
   pull: 'github',
+  page: 'page',
 }
 
 /** The kinds of chip a host with these readers can put into a prompt. */
@@ -109,12 +112,12 @@ const SCOPE_LABEL: Readonly<Record<ChangeScope, string>> = {
 /** A context part read from `text`; a note when it could not be read. */
 function context(
   read: ContextReaders,
-  part: { readonly source: ContextSource; readonly label: string },
+  part: { readonly source: ContextSource; readonly label: string; readonly ref?: string },
   text: string | null,
   why: string,
 ): PromptPart {
   if (text === null) return note(read, `${part.label}: ${why}`)
-  return { kind: 'context', source: part.source, label: part.label, text, ref: null }
+  return { kind: 'context', source: part.source, label: part.label, text, ref: part.ref ?? null }
 }
 
 const RESOLVERS: RefResolvers = {
@@ -171,6 +174,13 @@ const RESOLVERS: RefResolvers = {
       { source: 'pull', label: ref.label },
       (await read.github?.('pulls', ref.repo, ref.number)) ?? null,
       'GitHub did not answer',
+    ),
+  page: async (ref, read) =>
+    context(
+      read,
+      { source: 'page', label: ref.label, ref: ref.url },
+      ref.tab === null ? null : ((await read.page?.(ref.tab, ref.url)) ?? null),
+      'the tab is closed or shows another page',
     ),
   // The core fills a chat's text from its transcript; the host only names it.
   session: async (ref) => ({

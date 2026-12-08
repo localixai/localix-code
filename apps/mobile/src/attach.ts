@@ -7,9 +7,7 @@
  * message to localixd is left out and said in the log.
  */
 import type { DraftPart } from '@localix-code/contracts'
-import type { Log } from '@localix-code/runtime'
-
-import type { Request } from './files.ts'
+import type { Log, Request } from '@localix-code/runtime'
 
 /** The largest image sent as an image, as every host has it. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024

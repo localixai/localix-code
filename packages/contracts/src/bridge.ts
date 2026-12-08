@@ -10,6 +10,7 @@ import type { Action, Route } from './state.ts'
 import type { TerminalKey } from './terminal.ts'
 import type {
   ActiveEditor,
+  ActivePage,
   ContextRef,
   Crumb,
   DraftPart,
@@ -28,6 +29,7 @@ export const HOST_MESSAGES = [
   'insert',
   'focus',
   'editor',
+  'page',
   'links',
   'icons',
   'launch',
@@ -69,6 +71,8 @@ export type HostMessage =
   | { readonly type: 'focus' }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }
+  /** The browser tab the chat sits beside changed, or its address did; null when there is none. */
+  | { readonly type: 'page'; readonly page: ActivePage | null }
   /** Which of the paths a page asked about (`links`) are files here, resolved against `base`. */
   | { readonly type: 'links'; readonly base: string | null; readonly hits: readonly LinkHit[] }
   /** The file icon theme, on `ready` and whenever the theme or the colour theme changes. */

@@ -18,6 +18,8 @@ export type { PageStore, Saved, StoreOptions } from './page/store.ts'
 
 // A host's own controls, drawn as the chat's are.
 export { IconButton } from './controls/button.tsx'
+// New Chat and History, for a host with no title bar over its chat (the app, Chrome's panel).
+export { ChatCorner } from './chat-corner.tsx'
 export { Dialog } from './controls/dialog.tsx'
 export type { DialogProps } from './controls/dialog.tsx'
 export { Icon } from './icons/icon.tsx'

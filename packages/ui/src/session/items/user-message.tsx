@@ -1,17 +1,21 @@
 /**
  * What the person said: a card at the right, their words as they wrote them (folded past a dozen
  * lines, with Show more), and under it what they attached as the composer's chips: a file or a
- * snippet opens in the editor on a click, gathered context opens to show the text that was sent. Until the agent echoes the prompt back it shows a touch lighter.
+ * snippet opens in the editor on a click, a page opens at its address (`sent-opens.ts`), other
+ * gathered context opens to show the text that was sent. Until the agent echoes the prompt back it
+ * shows a touch lighter.
  */
-import type { PromptPart, UserItem } from '@localix-code/contracts'
+import type { Intent, PromptPart, UserItem } from '@localix-code/contracts'
 import { memo, useState } from 'react'
 
+import { useAbilities } from '../../abilities.tsx'
 import { PartChip } from '../../composer/part-chip.tsx'
 import { SOURCE_GLYPHS } from '../../composer/ref-face.ts'
 import { RefGlyph } from '../../composer/ref-glyph.tsx'
 import { messageContext } from '../../lib/vscode-context.ts'
 import { Collapse } from '../../motion/collapse.tsx'
 import { useSessionScope } from '../session-context.tsx'
+import { sentOpens } from './sent-opens.ts'
 
 const FOLD_LINES = 12
 const FOLD_CHARS = 900
@@ -50,21 +54,35 @@ function Words({ text }: { readonly text: string }) {
 
 type ContextPart = Extract<PromptPart, { kind: 'context' }>
 
-/** Gathered context (problems, a terminal, changes) as a chip that shows what was sent. */
+/**
+ * Gathered context (problems, a terminal, changes) as a chip that shows what was sent; a page,
+ * in a host that has pages (one that reads them), opens it instead.
+ */
 function ContextChip(props: {
   readonly part: ContextPart
   readonly open: boolean
   readonly toggle: () => void
+  readonly post: (intent: Intent) => void
 }) {
-  const { part, open, toggle } = props
+  const { part, open, toggle, post } = props
+  // A host that reads pages has them to show: elsewhere the chip shows what was sent.
+  const hasPages = useAbilities().context.includes('page')
+  const opens = hasPages ? sentOpens(part) : null
+  const press = opens === null ? toggle : () => post(opens)
+  const title =
+    opens === null
+      ? open
+        ? 'Hide what was sent'
+        : 'Show what was sent'
+      : `Open ${part.ref ?? part.label}`
   return (
     <span className="lx-chip">
       <button
         type="button"
         className="lx-chip-main"
-        title={open ? 'Hide what was sent' : 'Show what was sent'}
-        aria-expanded={open}
-        onClick={toggle}
+        title={title}
+        aria-expanded={opens === null ? open : undefined}
+        onClick={press}
       >
         <RefGlyph glyph={SOURCE_GLYPHS[part.source]} size={13} />
         <span className="lx-chip-name">{part.label}</span>
@@ -94,6 +112,7 @@ function Attached({ parts }: { readonly parts: readonly PromptPart[] }) {
               part={context}
               open={shown === index}
               toggle={() => setShown(shown === index ? null : index)}
+              post={scope.post}
             />
           ) : (
             // oxlint-disable-next-line react/no-array-index-key

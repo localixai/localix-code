@@ -21,8 +21,19 @@ export interface WindowTab {
 
 type Input = Readonly<Record<string, unknown>>
 
+/** A picture an action gives back: base64 with no `data:` prefix, and its type. */
+export interface WindowImage {
+  readonly data: string
+  readonly mimeType: string
+}
+
+/** What an action answers: its text, or its text with pictures (a screenshot). */
+export type WindowAnswer =
+  | string
+  | { readonly text: string; readonly images: readonly WindowImage[] }
+
 /** One action of the host's: its answer, or an `Error` the agent reads. */
-export type WindowAct = (input: Input) => Promise<string>
+export type WindowAct = (input: Input) => Promise<WindowAnswer>
 
 /** What a host gives the tool. */
 export interface WindowHost {
@@ -33,12 +44,20 @@ export interface WindowHost {
   readonly tabs: () => readonly WindowTab[]
   /** The actions it has besides `list`, by name. */
   readonly acts: Readonly<Record<string, WindowAct>>
+  /** Fields of its own kinds' actions, in the schema beside the shared ones (a page's `click`). */
+  readonly fields?: Readonly<Record<string, object>>
 }
 
 interface WindowOutput {
   readonly text: string
   readonly isError: boolean
+  readonly images?: readonly WindowImage[]
 }
+
+const outputOf = (answer: WindowAnswer): WindowOutput =>
+  typeof answer === 'string'
+    ? { text: answer, isError: false }
+    : { text: answer.text, isError: false, images: answer.images }
 
 export interface WindowTool {
   readonly info: {
@@ -77,7 +96,11 @@ export function windowTool(host: WindowHost): WindowTool {
     info: {
       name: WINDOW_TOOL,
       description: host.description,
-      inputSchema: windowSchema({ actions, kinds: host.kinds }),
+      inputSchema: windowSchema({
+        actions,
+        kinds: host.kinds,
+        ...(host.fields ? { fields: host.fields } : {}),
+      }),
     },
     call: async (input) => {
       const action = typeof input['action'] === 'string' ? input['action'] : ''
@@ -89,7 +112,7 @@ export function windowTool(host: WindowHost): WindowTool {
         }
       }
       try {
-        return { text: await act(input), isError: false }
+        return outputOf(await act(input))
       } catch (error) {
         return { text: error instanceof Error ? error.message : String(error), isError: true }
       }

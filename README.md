@@ -130,6 +130,14 @@ code --install-extension code-0.3.0.vsix
 Its features, commands, settings and privacy are in
 [its README](apps/vscode/extension/README.md).
 
+## Localix Code for Chrome
+
+The same chat beside the page you are on, in Chrome's side panel: the page (its address, what
+you selected, its text) goes to the agent as context. Chrome starts localixd for it, so there is
+nothing to set up beyond installing localixd, and it works only on this computer. It is in
+development and not in the Chrome Web Store yet; [its README](apps/chrome/README.md) says how to
+load it.
+
 ## Support
 
 Localix Code is free and made by a small lab without investors. If it saves you time, you can

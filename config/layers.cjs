@@ -21,6 +21,8 @@
  *                 the host and the ui
  *   3 mobile      apps/mobile: the phone's page, the core's whole host in a     contracts, core,
  *                 WebView (localixd over its loopback WebSocket) and the ui     runtime, ui
+ *   3 chrome      apps/chrome: the browser's extension, the chat in a side      contracts,
+ *                 panel beside a tab (the same page client as the phone's)      runtime, ui
  *
  * The wire is `@localix-ai/localixd-sdk`'s: its types, decoders and `readMeta` (no I/O) in the core,
  * its `connect` and JSON-RPC peer in the runtime, on the transport each host opens. The ui never
@@ -82,6 +84,12 @@ module.exports = {
     dir: 'apps/mobile',
     layer: 3,
     uses: [`${SCOPE}contracts`, `${SCOPE}core`, `${SCOPE}runtime`, `${SCOPE}ui`],
+    npm: '*',
+  },
+  [`${SCOPE}chrome`]: {
+    dir: 'apps/chrome',
+    layer: 3,
+    uses: [`${SCOPE}contracts`, `${SCOPE}runtime`, `${SCOPE}ui`],
     npm: '*',
   },
 }

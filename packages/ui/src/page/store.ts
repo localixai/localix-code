@@ -81,6 +81,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     insert: (message) => signal(message),
     focus: (message) => signal(message),
     editor: (message) => signal(message),
+    page: (message) => signal(message),
     icons: (message) => signal(message),
     launch: (message) => signal(message),
     picked: (message) => signal(message),

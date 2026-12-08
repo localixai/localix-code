@@ -64,6 +64,8 @@ is never pushed, since CI cannot see the link.
 | `packages/ui`           | 2     | React components, the design tokens and motion, flowdown for Markdown                                                                                                                             |
 | `apps/vscode/extension` | 3     | The VS Code host: the daemon's process, editors, diff view, webviews                                                                                                                              |
 | `apps/vscode/page`      | 3     | The page inside a webview: the bridge to the host, mounting the ui                                                                                                                                |
+| `apps/mobile`           | 3     | The phone's page: the core's whole host in a WebView, localixd over its loopback WebSocket                                                                                                        |
+| `apps/chrome`           | 3     | Chrome's extension: the chat in a side panel beside a tab, the page as context, the same page client as the phone's                                                                               |
 | `config/layers.cjs`     |       | Which workspace may depend on which: the one table                                                                                                                                                |
 | `scripts/*.ts`          |       | The workspace's checks                                                                                                                                                                            |
 

@@ -21,7 +21,7 @@ import { oneOf } from './local-wire.ts'
 import { SetupHero } from './setup-hero.tsx'
 import { InstallStep } from './setup-install.tsx'
 import type { Typed } from './settings.ts'
-import { parseSettings } from './settings.ts'
+import { parseSettings } from '@localix-code/runtime'
 
 export interface SetupProps {
   readonly typed: Typed

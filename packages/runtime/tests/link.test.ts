@@ -12,6 +12,7 @@ import type { HostEvent } from '@localix-code/core'
 import type { ClientCapabilities, TransportListener } from '@localix-ai/localixd-sdk'
 import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
 
+import type { Toolbox } from '../src/index.ts'
 import { DaemonLink, watched } from '../src/link.ts'
 
 const S = '6f1c2a9e-3b7d-4e21-9c4f-8a2d5e7b1c03'
@@ -58,6 +59,7 @@ function memory() {
 async function connected(
   core: (event: HostEvent, link: DaemonLink) => void = () => {},
   capabilities?: ClientCapabilities,
+  mcp?: Toolbox,
 ) {
   const events: HostEvent[] = []
   const ended: unknown[] = []
@@ -71,6 +73,7 @@ async function connected(
     log: quiet,
     client: { name: 'test', version: '0.0.0' },
     ...(capabilities === undefined ? {} : { capabilities }),
+    ...(mcp === undefined ? {} : { mcp }),
   })
   const drained = link.open(wire)
   const say = (...messages: object[]) => {
@@ -222,6 +225,50 @@ describe('the daemon’s questions, and the end', () => {
     })
     await turn()
     expect(events.slice(1).map((event) => event.kind)).toEqual(['result', 'notified'])
+  })
+})
+
+/** The agent's MCP message `method`, relayed by the daemon to this client's server. */
+const relayed = (id: number, method: string, params: object = {}) => ({
+  id,
+  method: 'mcp/message',
+  params: { serverId: 'browser-1', requestId: `r${id}`, method, params },
+})
+
+describe('the tools this client serves the agent (`mcp/message`)', () => {
+  const tools: Toolbox = {
+    instructions: 'The browser.',
+    list: () => [{ name: 'window', description: 'Tabs.', inputSchema: {} }],
+    call: async (name, input) => ({ text: `${name} ${String(input['action'])}`, isError: false }),
+  }
+
+  test('a relayed message is answered by the host’s tools, apart from the core', async () => {
+    const { events, written, say } = await connected(undefined, undefined, tools)
+    const before = events.length
+    say(relayed(51, 'tools/list'))
+    say(relayed(52, 'tools/call', { name: 'window', arguments: { action: 'list' } }))
+    await turn()
+    expect(written.find((m) => m.id === 51)).toMatchObject({
+      result: { result: { tools: [{ name: 'window' }] } },
+    })
+    expect(written.find((m) => m.id === 52)).toMatchObject({
+      result: { result: { content: [{ type: 'text', text: 'window list' }], isError: false } },
+    })
+    expect(events.length).toBe(before)
+  })
+
+  test('a method the tools do not offer is their error, inside the answer', async () => {
+    const { written, say } = await connected(undefined, undefined, tools)
+    say(relayed(53, 'resources/list'))
+    await turn()
+    expect(written.at(-1)).toMatchObject({ id: 53, result: { error: { code: -32601 } } })
+  })
+
+  test('a client that serves no tools refuses the message', async () => {
+    const { written, say } = await connected()
+    say(relayed(54, 'tools/list'))
+    await turn()
+    expect(written.at(-1)).toMatchObject({ id: 54, error: { code: -32601 } })
   })
 })
 

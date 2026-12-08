@@ -2,11 +2,8 @@
  * The pure half of this window's `window` tool: the stable keys its tabs are listed under (`f1`
  * for an editor's file, `t2` for a terminal), what an agent types turned into what a terminal
  * reads (a line break is Enter), and the wait for a terminal's output, driven by its output's
- * events and one timeout, never by polling; and the editor's tools with the window's first.
+ * events and one timeout, never by polling.
  */
-import type { WindowTool } from '@localix-code/runtime'
-
-import type { Toolbox } from './mcp-protocol.ts'
 
 /** Keys of one prefix, given in order and kept while their thing lives. */
 export class Keys<T> {
@@ -83,10 +80,3 @@ export function waitFor(
     check()
   })
 }
-
-/** The editor's tools with the window's first: a call of the window's goes to it. */
-export const withWindow = (window: WindowTool, editor: Toolbox): Toolbox => ({
-  list: () => [window.info, ...editor.list()],
-  call: (name, input) =>
-    name === window.info.name ? window.call(input) : editor.call(name, input),
-})

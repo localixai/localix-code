@@ -1,0 +1,25 @@
+{
+  "name": "@localix-code/chrome",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "gen": "mkdir -p src/generated && flowapi schema/chrome-manifest.json -o src/generated/manifest-schema.ts --quiet"
+  },
+  "dependencies": {
+    "@localix-ai/localixd-sdk": "workspace:*",
+    "@localix-code/contracts": "workspace:*",
+    "@localix-code/runtime": "workspace:*",
+    "@localix-code/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@localix-ai/flowapi": "0.4.0",
+    "@tailwindcss/vite": "4.3.4",
+    "@vitejs/plugin-react": "6.3.1",
+    "chrome-types": "0.1.468",
+    "vite": "8.4.1"
+  }
+}

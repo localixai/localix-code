@@ -24,6 +24,12 @@
       "entry": ["scripts.ts", "chat/entry.tsx", "board/entry.tsx", "shells/*-entry.{ts,tsx}"],
       "project": ["**/*.{ts,tsx}"],
       "ignoreDependencies": ["@localix-ai/flowdown", "@tailwindcss/cli", "tailwindcss"]
+    },
+    "apps/chrome": {
+      "entry": ["src/panel/main.tsx", "src/options/main.ts", "src/background.ts", "vite.config.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "ignore": ["src/generated/**"],
+      "ignoreDependencies": ["react", "react-dom"]
     }
   },
   "ignoreWorkspaces": ["localixd/sdk"],

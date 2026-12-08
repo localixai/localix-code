@@ -6,6 +6,7 @@
  * and the symbol on it, as the agent reads files; the pure half is `editor-tool-parts.ts`.
  */
 
+import type { ToolInfo, Toolbox, ToolOutput } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { problemsChipText } from '../context/problems.ts'
@@ -20,7 +21,6 @@ import {
   positionInput,
   resultText,
 } from './editor-tool-parts.ts'
-import type { ToolInfo, Toolbox, ToolOutput } from './mcp-protocol.ts'
 
 /** At most this many locations or symbols in one answer. */
 const MAX_FOUND = 100
@@ -139,6 +139,9 @@ const OWN: Readonly<Record<string, (input: Input) => Promise<ToolOutput>>> = {
 
 /** The window's tools, read afresh on every list: an extension may add or drop one at any time. */
 export const editorToolbox: Toolbox = {
+  instructions:
+    'Tools of the VS Code window the person works in: what its language servers know ' +
+    '(problems, definitions, references, symbols) and the tools other extensions offer.',
   list: () => [...EDITOR_TOOLS, ...foreignList()],
   call: async (name, input) => {
     const own = OWN[name]

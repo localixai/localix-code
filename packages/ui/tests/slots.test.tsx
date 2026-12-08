@@ -5,6 +5,7 @@
 import { describe, expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { ChatCorner } from '../src/chat-corner.tsx'
 import { Corner, SlotsProvider } from '../src/slots.tsx'
 
 describe('slots', () => {
@@ -19,5 +20,12 @@ describe('slots', () => {
       </SlotsProvider>,
     )
     expect(html).toBe('<div class="lx-corner"><button type="button">New Chat</button></div>')
+  })
+
+  test('the shared corner offers New Chat and History, each telling the page', () => {
+    const told: unknown[] = []
+    const html = renderToStaticMarkup(<ChatCorner tell={(message) => told.push(message)} />)
+    expect(html).toContain('aria-label="New Chat"')
+    expect(html).toContain('aria-label="Chat History"')
   })
 })

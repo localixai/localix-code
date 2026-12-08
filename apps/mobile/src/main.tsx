@@ -25,6 +25,7 @@ import './local.css'
 
 import type { Intent } from '@localix-code/contracts'
 import { createPageStore, mount } from '@localix-code/ui'
+import { connectDaemon, consoleLog, pageNet } from '@localix-code/runtime'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { createRoot } from 'react-dom/client'
 
@@ -47,7 +48,6 @@ import { setChoiceFeel } from './kit/shared/lib/feel.ts'
 import type { ReactNode } from 'react'
 import { DialogLayer } from './kit/shared/ui/dialog-layer.tsx'
 import { useLayer } from './kit/shared/ui/layer-store.ts'
-import { consoleLog } from './log.ts'
 import type { Connection, Daemons, NewConnection } from './connections.ts'
 import {
   addConnection,
@@ -65,7 +65,6 @@ import { cueOf } from './local-status.ts'
 import type { AgentKey, Phase } from './local-wire.ts'
 import { Setup } from './setup.tsx'
 import { typedOf } from './settings.ts'
-import { connectDaemon, pageNet } from './socket.ts'
 
 function rootElement(): HTMLElement {
   return document.getElementById('root') ?? document.body.appendChild(document.createElement('div'))
@@ -90,7 +89,7 @@ function connectTo(current: Connection, local: Local | null) {
   return async () => {
     if (local === null) throw new Error('This app cannot run a server here.')
     const { port, token } = await local.ready(mine)
-    return connectDaemon({ port, token, folder: current.folder }, pageNet, location.origin)
+    return connectDaemon({ port, token }, pageNet, location.origin)
   }
 }
 
