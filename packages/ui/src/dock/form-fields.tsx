@@ -5,6 +5,7 @@
  */
 import type { FieldType, FieldValue, FormField } from '@localix-code/contracts'
 import type { FC } from 'react'
+import { SwitchMark } from '../controls/switch.tsx'
 
 export interface FieldProps {
   readonly field: FormField
@@ -52,10 +53,10 @@ function SwitchField({ value, id, set }: FieldProps) {
       type="button"
       role="switch"
       aria-checked={on}
-      className="lx-switch"
+      className="lx-switch-field"
       onClick={() => set(!on)}
     >
-      <span className="lx-switch-thumb" />
+      <SwitchMark on={on} />
     </button>
   )
 }

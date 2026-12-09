@@ -48,6 +48,7 @@ mod list;
 mod listed;
 mod made;
 mod open;
+mod prefs;
 mod registry;
 mod relay;
 mod restore;

@@ -397,7 +397,10 @@ session there:
   hides it until the stage changes again.
 - **Never twice, never off.** A session live in one terminal is not resumed in another, and
   nothing is resumed while the person turned Resume agents off (Settings, Terminal); what is
-  skipped so is let go of from the store.
+  skipped so is let go of from the store. localixd keeps that choice (`desktop.resume-agents`,
+  `settings_daemon.rs`), read as the app opens and waited for 10 s at most: while it is not
+  known (localixd not reached), nothing is resumed and the agent stays kept for the next
+  opening, so one who chose Never is never resumed on a guess.
 
 ### The keyboard on panes
 

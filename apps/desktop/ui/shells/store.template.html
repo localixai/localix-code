@@ -48,7 +48,7 @@ svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:
 .tab:hover{color:var(--fg)}
 .tab[aria-selected="true"]{color:var(--fg);font-weight:500}
 .tab[aria-selected="true"]::after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;border-radius:1px;background:var(--fg)}
-#tabs{padding:0 8px;border-bottom:.5px solid var(--ov-3)}
+#tabs{padding:0 8px;border-bottom:.5px solid var(--line)}
 /* What the Store has to say once: why a source was not read, what an add came to. It goes by itself. */
 #said{flex:none;margin:8px 24px 0;padding:8px 12px;border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);color:var(--ink-2);font-size:12px;line-height:15px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 /* How far a read of the sources is: a ring at the end of the search field that fills, with what is read as its tooltip. */
@@ -68,15 +68,13 @@ svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:
 .sub h3{margin:0;font-size:13px;line-height:16px;font-weight:600}
 .sub .gap{flex:1}
 .label{margin:20px 8px 4px;font-size:11px;line-height:14px;font-weight:600;color:var(--ink-3)}
-.cats{margin:0 0 8px;border-bottom:.5px solid var(--ov-3)}
+.cats{margin:0 0 8px;border-bottom:.5px solid var(--line)}
 .cats .tab{padding:0 8px}
 .cats .end{flex:none;display:flex}
 .pick{gap:2px}
 .pick svg{color:var(--ink-3)}
-.ico{flex:none;width:28px;height:28px;border:0;border-radius:var(--r-2);background:transparent;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-2)}
-.ico:hover{background:var(--ov-2);color:var(--fg)}
-.ico:active{background:var(--ov-3)}
-.ico:disabled{opacity:.3;background:transparent;color:var(--ink-2)}
+/* An icon alone is the window's (frame.css `.btn.plain.ico`); here it only keeps its size. */
+.btn.ico{flex:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:2px 16px}
 .card{height:68px;padding:0 8px;border-radius:var(--r-3);display:flex;align-items:center;gap:12px;min-width:0}
 .card:hover{background:var(--ov-1)}
@@ -137,11 +135,11 @@ svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:
 #one a:hover{text-decoration-color:currentColor}
 #one .sum{max-width:720px;margin:16px 8px 0}
 #one .said{margin:8px 8px 0;color:var(--ink-2);font-size:12px;line-height:15px}
-.facts{display:flex;margin:20px 8px 0;padding:12px 0;border-top:.5px solid var(--ov-3);border-bottom:.5px solid var(--ov-3)}
+.facts{display:flex;margin:20px 8px 0;padding:12px 0;border-top:.5px solid var(--line);border-bottom:.5px solid var(--line)}
 .fact{flex:none;min-width:96px;max-width:224px;padding:0 16px;display:flex;flex-direction:column;gap:2px}
 .fact:first-child{padding-left:0}
-.fact+.fact{border-left:.5px solid var(--ov-3)}
-.fact dt{color:var(--ink-3);font-size:10px;line-height:13px;font-weight:500;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.fact+.fact{border-left:.5px solid var(--line)}
+.fact dt{color:var(--ink-3);font-size:11px;line-height:14px;font-weight:500;white-space:nowrap}
 .fact dd{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:text;-webkit-user-select:text}
 #one .like{margin:24px 0 0}
 #one .like .sub{margin-top:0}
@@ -151,13 +149,10 @@ svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:
 .in{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
 .mk{flex:none;width:16px;height:16px;display:flex}
 .mk svg{width:16px;height:16px;stroke:none;fill:currentColor}
+/* The push button and its kinds are the window's (frame.css `.btn`, `.go`, `.plain`): one look
+   at rest, pointed at, pressed and off on every page. */
 .btn{flex:none;white-space:nowrap}
-.btn:disabled{opacity:.45}
-/* The one solid button of a place: the text's colour as its fill, the ground's as its words. */
-.btn.go{background:var(--fg);color:var(--solid);box-shadow:none}
 .btn.go svg{color:inherit}
-.btn.plain{background:transparent;box-shadow:none;color:var(--ink-2)}
-.btn.plain:hover:not(:disabled){background:var(--ov-1);color:var(--fg)}
 /* A narrow pane: the library is its glyphs alone, and the Store's name gives way. */
 #page[data-w="narrow"] #lib .nav>span:not(.n){display:none}
 #page[data-w="narrow"] #list{padding:16px 8px}

@@ -12,13 +12,7 @@ import { selectionLines } from '../src/commands/selection.ts'
 import { DiffStore, parseSideQuery } from '../src/diff/diff-store.ts'
 import { decodePersisted } from '../src/persisted.ts'
 import { statusText } from '../src/status/status-text.ts'
-import {
-  countChanges,
-  countProblems,
-  NO_COUNTS,
-  readSettings,
-  readWorkspace,
-} from '../src/workspace-info.ts'
+import { countChanges, countProblems, NO_COUNTS, readWorkspace } from '../src/workspace-info.ts'
 
 const quiet = {
   running: 0,
@@ -128,13 +122,7 @@ describe('attachAs', () => {
 })
 
 describe('workspace info', () => {
-  test('settings with their defaults; only local folders', () => {
-    expect(readSettings({ get: (_key, fallback) => fallback }, ['m1'])).toEqual({
-      recentModels: ['m1'],
-      enterSends: true,
-      showThoughts: false,
-      implicitContext: true,
-    })
+  test('only local folders', () => {
     const folders = [
       { name: 'shop', uri: { scheme: 'file', fsPath: '/w/shop' } },
       { name: 'remote', uri: { scheme: 'vscode-remote', fsPath: '/r' } },

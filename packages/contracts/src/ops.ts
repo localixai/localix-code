@@ -19,6 +19,7 @@ import type {
 } from './state.ts'
 import type { SignInTerminal, TerminalFrame } from './terminal.ts'
 import type { Item } from './transcript.ts'
+import type { LogView, MachineView } from './machine.ts'
 
 export const OP_NAMES = [
   'snapshot',
@@ -79,6 +80,10 @@ export type ViewOp =
   | { readonly op: 'settings'; readonly settings: SettingsView }
   /** The starred models, as localixd keeps them. */
   | { readonly op: 'favourites'; readonly favourites: readonly string[] }
+  /** What localixd says of itself, as it answered (null: not yet, or no longer linked). */
+  | { readonly op: 'machine'; readonly machine: MachineView | null }
+  /** Its own log as the screen follows it, whole. */
+  | { readonly op: 'log'; readonly log: LogView }
   | { readonly op: 'draft'; readonly draft: DraftView }
   | { readonly op: 'agents'; readonly agents: AgentsView }
   /** The agent's sign-in program begun, answered, ended or put away (null). */

@@ -1,9 +1,10 @@
 /**
- * The agents panel's scenes: open over the list with the registry's agents read, an agent being
+ * The agents panel's scenes, and the localixd panel's (the daemon, its agents, the starred models):
+ * open over the list with the registry's agents read, an agent being
  * installed with the daemon's step running, an agent added by its command, and a change that
  * failed.
  */
-import type { AgentsView, RegistryAgentView } from '@localix-code/contracts'
+import type { AgentsView, LogView, MachineView, RegistryAgentView } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 
 import { listState, must } from './fixtures.ts'
@@ -85,7 +86,47 @@ const ACCOUNTS: Partial<AgentsView> = {
   },
 }
 
+/** What a running localixd says of itself, started three hours before `now`. */
+function machineAt(now: number): MachineView {
+  return {
+    version: '0.7.0',
+    startedAt: new Date(now - 3 * 3600 * 1000).toISOString(),
+    protocol: 5,
+    pid: 4127,
+    folder: '/Users/dev/.localixd',
+    logFile: '/Users/dev/.localixd/daemon.log',
+    socket: '/Users/dev/.localixd/daemon.sock',
+    tcp: null,
+    store: { format: 7, bytes: 184_320 },
+    link: { state: 'up', url: 'https://remote.localix.ai' },
+    program: { path: '/Users/dev/.localixd/bin/localixd', place: 'own' },
+    restartable: true,
+  }
+}
+
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  daemon: (now) => {
+    const story = agentsStory(now, ACCOUNTS)
+    return { ...story, state: { ...story.state, machine: machineAt(now) }, screen: 'daemon' }
+  },
+  'daemon-log': (now) => {
+    const story = agentsStory(now, ACCOUNTS)
+    const at = (ago: number) => new Date(now - ago * 1000).toISOString()
+    const log: LogView = {
+      following: true,
+      missed: 0,
+      lines: [
+        { at: at(40), level: 'info', event: 'daemon.started', fields: { version: '0.7.0' } },
+        { at: at(39), level: 'info', event: 'store.opened', fields: { format: '7' } },
+        { at: at(30), level: 'info', event: 'client.connected', fields: { device: 'vscode' } },
+        { at: at(22), level: 'warn', event: 'harness.slow_start', fields: { harness: 'codex' } },
+        { at: at(9), level: 'info', event: 'session.created', fields: { harness: 'claude' } },
+        { at: null, level: null, event: 'a line that was not an event', fields: {} },
+        { at: at(2), level: 'error', event: 'link.lost', fields: { retry_in: '5s' } },
+      ],
+    }
+    return { ...story, state: { ...story.state, machine: machineAt(now), log }, screen: 'daemon' }
+  },
   agents: (now) => agentsStory(now, {}),
   'agents-accounts': (now) => agentsStory(now, ACCOUNTS),
   'agents-installing': (now) =>

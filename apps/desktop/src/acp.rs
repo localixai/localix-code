@@ -261,6 +261,10 @@ impl Kind for Agents {
         page::page(title)
     }
 
+    fn welcome(&self) -> Option<String> {
+        Some(page::welcome())
+    }
+
     fn loaded(&self, tab: &Arc<dyn Tab>) {
         // A page loaded again has forgotten its sessions: it starts over, on a link of its own.
         self.connect(tab, false);

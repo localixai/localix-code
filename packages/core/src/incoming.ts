@@ -39,6 +39,15 @@ import { onDraftFailed, onDraftOptions } from './draft.ts'
 import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
 import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
+import {
+  onLogFailed,
+  onLogged,
+  onLogs,
+  onMachine,
+  onMachineFailed,
+  onRestartFailed,
+} from './machine.ts'
+import { onPrefFailed, onPrefs, onPrefsFailed } from './prefs.ts'
 import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
 import { log, settle } from './tx.ts'
@@ -69,6 +78,25 @@ const ANSWERS: Answers = {
     ok: (tx, _tag, result) => onFavourites(tx, result),
     fail: (tx, _tag, error) => onStarFailed(tx, error),
   },
+  prefs: {
+    ok: (tx, _tag, result) => onPrefs(tx, result),
+    fail: (tx, _tag, error) => onPrefsFailed(tx, error),
+  },
+  pref: {
+    ok: (tx, _tag, result) => onPrefs(tx, result),
+    fail: (tx, _tag, error) => onPrefFailed(tx, error),
+  },
+  machine: {
+    ok: (tx, _tag, result) => onMachine(tx, result),
+    fail: (tx, _tag, error) => onMachineFailed(tx, error),
+  },
+  // The daemon answers, then runs again: every client links again and asks anew.
+  restart: { ok: () => undefined, fail: (tx, _tag, error) => onRestartFailed(tx, error) },
+  logs: {
+    ok: (tx, _tag, result) => onLogs(tx, result),
+    fail: (tx, _tag, error) => onLogFailed(tx, error),
+  },
+  follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
     fail: (tx, _tag, error) => log(tx, 'warn', `usage could not be read: ${error.message}`),
@@ -185,6 +213,8 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/sessions/pending': onPending,
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
   '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
+  '_ai.localix/prefs/changed': (tx, params) => onPrefs(tx, params),
+  '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),
   '_ai.localix/harnesses/changed': onHarnesses,
   '_ai.localix/harnesses/preparing': onPreparing,
   'auth/status_update': onSignInChanged,

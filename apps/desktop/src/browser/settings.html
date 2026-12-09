@@ -8,15 +8,11 @@
 /* The window's own Settings, drawn as the board is: the system's font and accent, and the frame's
    ladders of ink, fill and accent (frame.css), so light, dark and the glass all hold. */
 :root{
-  --warn:#b45309;
   --ctl:24px;
   color:var(--fg);
   font:13px/16px var(--ui-font,var(--ui-sys));
   -webkit-font-smoothing:antialiased;
 }
-@media (prefers-color-scheme: dark){:root{--warn:#f0a020}}
-@media (prefers-contrast:more){:root{--warn:#8f3f06}}
-@media (prefers-contrast:more) and (prefers-color-scheme: dark){:root{--warn:#ffb340}}
 html:not([data-glass]) body{background:var(--ground)}
 body{margin:0;cursor:default;user-select:none;-webkit-user-select:none;overflow:auto!important;container-type:inline-size}
 main{max-width:680px;margin:0 auto;padding:26px 28px 48px}
@@ -31,11 +27,13 @@ main{max-width:680px;margin:0 auto;padding:26px 28px 48px}
 }
 h1{font-size:22px;line-height:26px;font-weight:600;text-wrap:balance;margin:0 0 4px}
 .lead{text-wrap:pretty;color:var(--ink-2);margin:0 0 22px}
-h2{font-size:15px;line-height:20px;font-weight:600;text-wrap:balance;color:var(--fg);margin:28px 4px 8px}
+/* A section's name shares the left of the title over it and of its card under it. */
+h2{font-size:15px;line-height:20px;font-weight:600;text-wrap:balance;color:var(--fg);margin:28px 0 8px}
 .card{background:transparent;border-radius:var(--r-5);box-shadow:inset 0 0 0 1px var(--surface-edge);overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 14px;box-sizing:border-box}
-.row+.row{box-shadow:0 -.5px 0 var(--ov-3)}
-@media (prefers-contrast:more){.row+.row{box-shadow:0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
+/* Rows are parted by the frame's one line (--line), a full point under Increase Contrast. */
+.row+.row{box-shadow:0 -.5px 0 var(--line)}
+@media (prefers-contrast:more){.row+.row{box-shadow:0 -1px 0 var(--line)}}
 .row .l{flex:1;min-width:0}
 .row .l b{display:block;font-weight:500}
 .row .l small{display:block;color:var(--ink-2);font-size:11px;line-height:14px;margin-top:2px}
@@ -46,28 +44,25 @@ select{font:inherit;font-size:13px;line-height:16px;color:inherit;background:tra
   background-position:calc(100% - 13px) 52%,calc(100% - 9px) 52%;background-size:4px 4px;background-repeat:no-repeat;width:196px;transition:background-color var(--t-out) var(--ease)}
 select:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 select:active{background-color:var(--ov-1)}
-.step{display:inline-flex;align-items:center;gap:2px;height:var(--ctl);border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
-.step button{font:inherit;font-size:15px;line-height:1;width:28px;height:calc(var(--ctl) - 4px);border:0;background:none;color:inherit;border-radius:var(--r-2);transition:background-color var(--t-out) var(--ease)}
+/* Chosen from, so its own line is a step firmer while it has the focus (frame.css), over the
+   hairline above. */
+select:focus,select:focus:hover{box-shadow:var(--field-on)}
+.step{display:inline-flex;align-items:center;gap:2px;height:var(--ctl);border-radius:var(--r-2);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
+.step button{font:inherit;font-size:15px;line-height:1;width:28px;height:calc(var(--ctl) - 4px);border:0;background:none;color:inherit;border-radius:var(--r-1);transition:background-color var(--t-out) var(--ease)}
 .step button:hover:not(:disabled){background:var(--ov-2);transition:none}
 .step button:active{background:var(--ov-3)}
 .step span{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
 .preview{margin:0 14px 12px;padding:10px 12px;border-radius:var(--r-3);background:var(--ov-1);font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:var(--mono-size,13px);line-height:calc(var(--mono-size,13px) + 5px);white-space:pre;overflow:hidden;user-select:text;-webkit-user-select:text}
-.preview .p{color:#3fb950}.preview .d{color:var(--ink-3)}
-@media (prefers-color-scheme: light){.preview .p{color:#1a7f37}}
+.preview .p{color:var(--green)}.preview .d{color:var(--ink-3)}
 /* Shortcuts. */
-/* The search is a text field as the controls above are: a fill and a hairline on the window's
-   own ground, never a ground of its own. */
-#find{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:0 10px;height:28px;border-radius:var(--r-3);background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);cursor:text;transition:background-color var(--t-out) var(--ease)}
-#find:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
-#find:focus-within{box-shadow:var(--field-on)}
-#find input{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;padding:0;user-select:text;-webkit-user-select:text}
-#find input::placeholder{color:-apple-system-placeholder-text}
+/* The search is the window's text field (frame.css `.field`); here only its place and glyph. */
+#find{margin:0 0 10px}
 #find svg{width:13px;height:13px;fill:none;stroke:var(--ink-2);stroke-width:1.5}
 .group{font-size:12px;line-height:15px;font-weight:600;color:var(--ink-2);padding:12px 14px 4px}
 .k{min-height:38px}
 .row.k{transition:background-color var(--t-out) var(--ease)}
 .row.k:hover{background:var(--ov-1);transition:none}
-.row.k:active:not(:has(.ic:active)){background:var(--ov-2);transition:none}
+.row.k:active:not(:has(.ico:active)){background:var(--ov-2);transition:none}
 .chip{font:inherit;font-size:12px;line-height:15px;color:inherit;min-width:64px;height:24px;padding:0 9px;border-radius:var(--r-2);border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge);font-variant-numeric:tabular-nums;transition:background-color var(--t-out) var(--ease)}
 .chip:hover{box-shadow:inset 0 0 0 1px var(--surface-hover);transition:none}
 .chip:active{background:var(--ov-1);transition:none}
@@ -76,43 +71,46 @@ select:active{background-color:var(--ov-1)}
 /* Recording keys: it is typed in, so it takes a field's line (frame.css, --field-on) and a
    firmer fill, and the words say so; nothing pulses, and nothing is the accent. */
 .chip.rec,.chip.rec:hover{background:var(--ov-2);box-shadow:var(--field-on)}
-.chip.rec.short{color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}
+.chip.rec.short{color:var(--orange);box-shadow:inset 0 0 0 1.5px var(--orange)}
 .keys{display:inline-flex;align-items:center;gap:3px}
 .cap{box-sizing:border-box;min-width:22px;height:22px;padding:0 6px;display:inline-grid;place-items:center;font-size:12px;line-height:1;border-radius:var(--r-1);background:var(--ov-1);font-variant-numeric:tabular-nums}
-.chip.clash .cap{box-shadow:inset 0 0 0 2px var(--warn)}
-.ic{width:24px;height:24px;border:0;background:none;color:var(--ink-2);border-radius:var(--r-2);display:grid;place-items:center;padding:0;transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
-.ic:hover{color:var(--fg);background:var(--ov-2);transition:none}
-.ic:active{background:var(--ov-3)}
-.ic svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.ic.gone{visibility:hidden}
-.note{font-size:12px;line-height:15px;color:var(--warn);margin-top:2px}
+.chip.clash .cap{box-shadow:inset 0 0 0 2px var(--orange)}
+/* A row's secondary action is the window's icon button (frame.css `.btn.plain.ico`), at a row's
+   control height; one with nothing to do keeps its place, unseen, so the column stays straight. */
+.row .btn.ico{width:var(--ctl);height:var(--ctl);flex:none}
+.btn.ico svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.btn.ico.gone{visibility:hidden}
+.note{font-size:12px;line-height:15px;color:var(--orange);margin-top:2px}
 .ask{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px 10px;font-size:12px;line-height:15px}
 .ask span{flex:1;min-width:200px;color:var(--ink-2)}
 button:disabled,select:disabled{opacity:.4;cursor:default;pointer-events:none}
 .foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
 .foot span{color:var(--ink-2);font-size:11px;line-height:14px}
 .empty{padding:14px;color:var(--ink-2);text-align:center}
-/* The app's update: what it says turns red when it failed; a download draws a hairline that
-   fills, under its row. */
-#u-says.failed{color:-apple-system-red}
-/* localixd: its path in the code font, a line that failed in red; an agent's row sits under the
-   Agents row, its name in the body's weight. */
+/* A row's line that failed (the app's update, localixd) is in the status red; a download draws
+   a hairline that fills, under its row. */
+.row small.failed{color:var(--red)}
+/* localixd: its path in the code font; an agent's row sits under the Agents row, its name in the
+   body's weight. */
 #localixd .path{font:11px/14px var(--mono,ui-monospace,Menlo,monospace);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-#localixd small.failed{color:-apple-system-red}
 #localixd .row.sub{min-height:36px;padding-left:28px}
 #localixd .row.sub .l b{font-weight:400}
+/* An agent localixd cannot run here says so in the status orange, as a key that clashes does. */
+#localixd small.off{color:var(--orange)}
 #u-bar{height:2px;background:var(--ov-2)}
 #u-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width var(--t-move) var(--ease)}
 /* A notice of what happened: at the top, away from the window's bottom edge; it fades in and out
-   in place, stays while the pointer is on it, and closes on a click. */
-#err{position:fixed;left:50%;top:16px;transform:translateX(-50%);padding:8px 14px;border-radius:var(--r-3);max-width:80vw;background:#b45309;color:#fff;font-size:13px;line-height:16px;box-shadow:var(--sh-pop);opacity:0;visibility:hidden;transition:opacity var(--t-out) var(--ease),visibility 0s var(--t-out)}
+   in place, stays while the pointer is on it, and closes on a click. A change turned down stands
+   on the status orange, what went through on the ink; the ground's colour is the words on both,
+   and a notice of two lines keeps room between them. */
+#err{position:fixed;left:50%;top:16px;transform:translateX(-50%);padding:8px 14px;border-radius:var(--r-3);max-width:min(480px,80vw);text-wrap:pretty;background:var(--orange);color:var(--on-acc);font-size:13px;line-height:19px;box-shadow:var(--sh-pop);opacity:0;visibility:hidden;transition:opacity var(--t-out) var(--ease),visibility 0s var(--t-out)}
 #err.on{opacity:1;visibility:visible;transition:opacity var(--t-in) var(--ease)}
-#err.ok{background:color-mix(in srgb,var(--fg) 90%,transparent);color:var(--ground)}
+#err.ok{background:color-mix(in srgb,var(--fg) 90%,transparent)}
 input[type=text],input:not([type]),input[type=search]{cursor:text}
 </style>
 </head>
 <body>
-<main><h1>Settings</h1><p class="lead">How the window looks, the keys that work it, and its updates. Changes apply at once.</p><div id="preferences"></div><h2>Keyboard Shortcuts</h2><label id="find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input id="q" placeholder="Search by name or keys, such as &quot;cmd d&quot;" spellCheck="false" autoComplete="off"/></label><div id="keys" class="card tw:min-w-0"></div><div class="foot" id="foot"></div></main><div id="err" role="status"></div>
+<main><h1>Settings</h1><p class="lead">How the window looks, the keys that work it, and its updates. Changes apply at once.</p><div id="preferences"></div><h2>Keyboard Shortcuts</h2><label id="find" class="field"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg><input id="q" aria-label="Search Shortcuts" placeholder="Search by name or keys, such as “cmd d”" spellCheck="false" autoComplete="off"/></label><div id="keys" class="card tw:min-w-0"></div><div class="foot" id="foot"></div></main><div id="err" role="status"></div>
 <script>
 "use strict";
 // The settings come as P(data) (settings.rs `page`); each change goes back as one object
@@ -279,14 +277,14 @@ function keyRow(row) {
   label.append(el("b", "", row.title));
   if (row.row) label.append(el("small", "", "1 to 8: the project's tabs in order. The last tab, the next and the search have their own keys below."));
   const chip = el("button", "chip");
-  const reset = el("button", "ic");
+  const reset = el("button", "btn plain ico");
   reset.setAttribute("aria-label", "Reset " + row.title);
   reset.append(icon(RESET));
   reset.addEventListener("click", () => post({ reset: row.id }));
   line.append(label, chip, reset);
   // The whole row records; the chip is what the keyboard reaches (Enter or Space clicks it).
   line.addEventListener("click", (event) => {
-    if (event.target.closest(".ic")) return;
+    if (event.target.closest(".ico")) return;
     asking = null;
     recording = recording === row.id ? null : row.id;
     drawKeys();

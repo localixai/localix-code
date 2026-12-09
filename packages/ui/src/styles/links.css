@@ -155,12 +155,6 @@
   cursor: default;
 }
 
-.lx-diff-path {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--lx-space-2);
-}
-
 .lx-diff-path .lx-file-link {
   flex: none;
   margin: 0;

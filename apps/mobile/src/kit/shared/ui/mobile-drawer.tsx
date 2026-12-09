@@ -5,13 +5,15 @@
  * touch behaviour and look.
  */
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { feelChoice } from '../lib/feel.ts'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { feelKit } from '../lib/feel.ts'
 import { cn } from '../lib/utils.ts'
 import { Drawer, DrawerContent, DrawerTrigger } from './drawer.tsx'
 import { useLayer } from './layer-store.ts'
 import { DrawerFocusScope, DrawerLayout, RetainedBackdrop } from './mobile-drawer-parts.tsx'
 import { SettlingHeight } from './settling-height.tsx'
+import { useSheetRelease } from './sheet-release.ts'
+import { useSnaps } from './sheet-snaps.ts'
 
 interface MobileDrawerProps {
   open: boolean
@@ -43,6 +45,8 @@ interface MobileDrawerProps {
    * at the first, a swipe up takes it to the next, a swipe down back or shut.
    */
   snapPoints?: readonly number[]
+  /** Opened by a finger's drag that was already felt (the drawer pulled out): no touch on opening. */
+  quietOpen?: boolean
 }
 
 /**
@@ -148,11 +152,16 @@ function restoreOpenerFocus(opener: HTMLElement | null): void {
   opener.focus({ preventScroll: true })
 }
 
-/** A sheet or drawer that opens is a choice the hand feels. */
-function useFeelOpening(open: boolean): void {
+/**
+ * A sheet or drawer that opens is a choice the hand feels; one open as the page starts (a server
+ * being set up) is no touch of the person's, and one a drag pulled out was felt by that drag.
+ */
+function useFeelOpening(open: boolean, quiet: boolean): void {
+  const before = useRef(open)
   useEffect(() => {
-    if (open) feelChoice()
-  }, [open])
+    if (open && !before.current && !quiet) feelKit('choice')
+    before.current = open
+  }, [open, quiet])
 }
 
 /**
@@ -160,73 +169,6 @@ function useFeelOpening(open: boolean): void {
  * shuts it: a fifth, as a phone's own sheets do, slow or quick (a quick flick shuts it sooner).
  */
 const CLOSE_SHARE = 0.2
-
-/**
- * A sheet's stops, as a phone's own half sheets have them: it opens at the lowest height (a share
- * of the screen), a swipe up lets it rise to the whole screen, a swipe down from there brings it
- * back to the lowest, and a longer one, or one from the lowest, shuts it. The height is the
- * sheet's own (`data-stops` eases it, `phone.css`); vaul's snap points are not used, since vaul,
- * let go below its lowest point, springs back up to it before the sheet can shut, and moves the
- * sheet to its point whenever the list of points changes. While a higher stop is left the sheet
- * carries `data-can-rise`, so a swipe up on its list raises it before the list scrolls
- * (`drawer-gesture.ts`).
- */
-function useSnaps(points: readonly number[] | undefined, open: boolean) {
-  const [full, setFull] = useState(false)
-  const start = useRef<number | null>(null)
-  useEffect(() => {
-    if (open) setFull(false)
-  }, [open])
-  if (!points || points.length === 0) return { root: {}, content: {}, height: undefined }
-  const lowest = points[0] ?? 1
-  const height = full ? '100dvh' : `${lowest * 100}dvh`
-  // The height React gave the sheet, put back once a finger's rise lets go of it.
-  const settle = (sheet: HTMLElement): void => {
-    sheet.style.height = height
-  }
-  return {
-    root: {},
-    // The finger's way is read on the sheet itself: vaul, let go after a drag up, tells nothing.
-    // A drag down far enough shuts the sheet in vaul whatever height it has.
-    content: {
-      'data-stops': '',
-      ...(full ? {} : { 'data-can-rise': '' }),
-      onPointerDown: (event: { readonly clientY: number }) => {
-        start.current = event.clientY
-      },
-      // A half sheet follows the finger up as it rises, to the screen's top at most, so it is
-      // the sheet that moves under the finger and not its list or the page behind.
-      onPointerMove: (event: { readonly clientY: number; readonly currentTarget: HTMLElement }) => {
-        const from = start.current
-        if (from === null || full) return
-        const up = Math.max(0, from - event.clientY)
-        event.currentTarget.style.height = `min(100dvh, calc(${lowest * 100}dvh + ${up}px))`
-      },
-      onPointerCancel: (event: { readonly currentTarget: HTMLElement }) => {
-        start.current = null
-        settle(event.currentTarget)
-      },
-      onPointerUp: (event: { readonly clientY: number; readonly currentTarget: HTMLElement }) => {
-        const from = start.current
-        start.current = null
-        settle(event.currentTarget)
-        if (from === null) return
-        const moved = event.clientY - from
-        if (!full && moved < -RISE_PX) {
-          setFull(true)
-          feelChoice()
-        } else if (full && moved > RISE_PX) {
-          setFull(false)
-          feelChoice()
-        }
-      },
-    },
-    height,
-  }
-}
-
-/** How far a finger moves a half sheet up, or a whole one down, to go to the other stop. */
-const RISE_PX = 48
 
 /** The sheet's or the drawer's own look: its ground, its width, its clearance of the system's bars. */
 function contentClass(left: boolean, glass: boolean): string {
@@ -265,10 +207,12 @@ function MobileDrawer({
   edge = 'bottom',
   glass = false,
   snapPoints,
+  quietOpen = false,
 }: MobileDrawerProps) {
   const { closeRef, bodyRef, openerRef } = useRetainedFocus(keepMounted && open, returnFocus)
   const snaps = useSnaps(snapPoints, open)
-  useFeelOpening(open)
+  useFeelOpening(open, quietOpen)
+  const release = useSheetRelease(edge, CLOSE_SHARE, () => onOpenChange(false))
   const left = edge === 'left'
   const depth = useLayer({ open, close: () => onOpenChange(false) })
 
@@ -284,6 +228,7 @@ function MobileDrawer({
       // The page follows the keyboard itself (the window resizes over it); vaul's own pass would
       // set a sheet's height for the keyboard and keep it after the keyboard went.
       repositionInputs={false}
+      {...release}
       {...snaps.root}
     >
       <PersistentDrawerScope enabled={keepMounted} open={open} onOpenChange={onOpenChange}>
@@ -313,11 +258,8 @@ function MobileDrawer({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            if (returnFocus) {
-              returnFocus()
-              return
-            }
-            restoreOpenerFocus(openerRef.current)
+            if (returnFocus) returnFocus()
+            else restoreOpenerFocus(openerRef.current)
           }}
           className={contentClass(left, glass)}
         >

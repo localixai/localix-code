@@ -12,6 +12,7 @@
 }
 
 .lx-app {
+  position: relative;
   height: 100%;
   color: var(--lx-fg);
   font-family: var(--lx-font);

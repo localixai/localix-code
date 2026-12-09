@@ -292,7 +292,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The answers, pinned under the body: what waits on the left, the choices on the right. */
+/* The answers, pinned under the body: what waits on the left, the choices on the right. Its rule
+   and its buttons keep the body's edges, as the choices' rows above them do. */
 .lx-ask-footer {
   display: flex;
   flex: none;
@@ -300,7 +301,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--lx-space-1);
-  margin: var(--lx-space-3) calc(-1 * var(--lx-space-2)) 0;
+  margin: var(--lx-space-3) 0 0;
   padding-top: var(--lx-space-2);
   border-top: 1px solid var(--lx-line-soft);
 }
@@ -427,6 +428,8 @@
   font-size: var(--lx-text-xs);
 }
 
+/* What to send next, over the Git chips: the same quiet button (the token radius, the composer's
+   edge, firmer pointed at), so the two rows over the composer read as one kind of control. */
 .lx-prompt-suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -440,21 +443,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-round);
+  border: 0;
+  border-radius: var(--lx-radius-2);
   background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
+    box-shadow var(--lx-duration-micro) var(--lx-ease-standard),
+    color var(--lx-duration-micro) var(--lx-ease-standard);
 }
 
 @media (hover: hover) {
   .lx-suggestion:hover {
-    background: var(--lx-veil-2);
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
     color: var(--lx-fg);
+    transition: none;
   }
+}
+
+.lx-suggestion:active {
+  background: var(--lx-veil-1);
 }
 
 /* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,

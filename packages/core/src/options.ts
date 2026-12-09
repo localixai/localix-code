@@ -22,6 +22,7 @@ import { refused } from './errors.ts'
 import type { Tx } from './tx.ts'
 import { call, log, meta } from './tx.ts'
 import type { Obj } from './wire.ts'
+import { noteModel } from './prefs.ts'
 import { bool, child, knownTag, list, metaOf, obj, str } from './wire.ts'
 
 function valuesOf(entries: readonly Obj[]): Choices['groups'][number]['values'] {
@@ -165,6 +166,7 @@ export function onOptionIntent(tx: Tx, intent: Extract<CoreIntent, { type: 'opti
   if (!typed) return log(tx, 'warn', `option '${option.id}' does not take that value`)
   const params = { sessionId: intent.session, configId: option.id, ...typed } as SetParams
   call(tx, 'session/set_config_option', params, { kind: 'option', session: intent.session })
+  if (option.category === 'model' && typeof intent.value === 'string') noteModel(tx, intent.value)
 }
 
 export function onOptionResult(tx: Tx, id: SessionId, result: unknown): void {

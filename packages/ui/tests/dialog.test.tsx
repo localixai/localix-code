@@ -110,3 +110,31 @@ test('a closed dialog draws nothing, and the host learns it opened and closed', 
   expect(card()).toBeNull()
   expect(layers.at(-1)).toBe(false)
 })
+
+test('a dangerous act is not where the keys land: Cancel is, and they go back on close', async () => {
+  const opener = window.document.createElement('button')
+  window.document.body.append(opener)
+  opener.focus()
+  await show({})
+  expect(window.document.activeElement?.textContent).toBe('Cancel')
+  await act(async () =>
+    root.render(
+      <Dialog
+        open={false}
+        tone="danger"
+        icon="trash"
+        title=""
+        detail=""
+        yes=""
+        onYes={() => {}}
+        onClose={() => {}}
+      />,
+    ),
+  )
+  expect(window.document.activeElement).toBe(opener)
+})
+
+test('a neutral act takes the keys when there is no field', async () => {
+  await show({ tone: 'neutral', yes: 'Open' })
+  expect(window.document.activeElement?.textContent).toBe('Open')
+})

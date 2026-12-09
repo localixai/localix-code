@@ -450,6 +450,102 @@ pub struct TerminalsLinkAtResultTypeMeta {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+pub type PrefsGetResult = PrefsGetResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsGetResultType {
+    /// Every key kept, with its value as a client gave it.
+    pub prefs: PrefsGetResultTypePrefs,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<PrefsGetResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Not checked by this type: propertyNames.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsGetResultTypePrefs {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsGetResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type PrefsSetParams = PrefsSetParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsSetParamsType {
+    /// The key: segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes.
+    pub key: String,
+    pub value: serde_json::Value,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<PrefsSetParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsSetParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type PrefsSetResult = PrefsSetResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsSetResultType {
+    /// Every key kept, with its value as a client gave it.
+    pub prefs: PrefsSetResultTypePrefs,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<PrefsSetResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Not checked by this type: propertyNames.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsSetResultTypePrefs {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsSetResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type PrefsChangedNotification = PrefsChangedNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsChangedNotificationType {
+    /// Every key kept, with its value as a client gave it.
+    pub prefs: PrefsChangedNotificationTypePrefs,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Not checked by this type: propertyNames.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct PrefsChangedNotificationTypePrefs {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum Merged {

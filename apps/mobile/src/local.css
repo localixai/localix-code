@@ -22,17 +22,26 @@
   margin-top: 2px;
 }
 
-/* What a step says (a file it downloads, why it stopped) is read whole on a narrow screen: a long
-   name breaks where it must, never cut by an ellipsis. */
-.phone-step-said {
-  color: var(--lx-fg-soft);
-  font-size: 13px;
+.phone-step-label {
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 
+/* What a step does now (a package it unpacks, a file it fetches) changes as it runs: one line cut
+   at its end, so a list that is open never grows and shrinks under the eye. */
+.phone-step-said {
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Why a step failed is read whole: a long name breaks where it must. */
 .phone-step[data-state='failed'] .phone-step-said {
   color: var(--lx-error);
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .phone-spin {
@@ -63,18 +72,23 @@
   opacity: 0.4;
 }
 
-/* An install's progress in one line: a card the width of the sheet, the step that runs with what
-   it does now, the share at its end, and the bar along its foot; a tap opens every step. */
+/* An install's progress in one line, on the page itself with no card under it: the step that runs
+   with what it does now, the share at its end, and the bar along its foot; a tap opens every
+   step, and the words dim while pressed. */
 .phone-status {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 14px 16px 16px;
+  padding: 8px 0;
   border: 0;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--lx-fg) 6%, transparent);
+  background: none;
   color: var(--lx-fg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.phone-status:active .phone-status-line {
+  opacity: 0.6;
 }
 
 .phone-status-line {
@@ -84,11 +98,31 @@
   min-width: 0;
 }
 
-/* As a step's own line: read whole, a long file name broken where it must. */
+/* The step and what it does now: one line each, cut at the end, so the card keeps one height
+   while the words change under it many times a second. */
+.phone-status-title {
+  overflow: hidden;
+  font-size: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .phone-status-said {
+  overflow: hidden;
   color: var(--lx-fg-faint);
   font-size: 13px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The share done, wide enough for 100%, so the words beside it never shift as it counts. */
+.phone-status-end {
+  flex: none;
+  min-width: 4ch;
+  color: var(--lx-fg-faint);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .phone-status-chevron {
@@ -96,6 +130,6 @@
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
-.phone-status[aria-expanded='true'] .phone-status-chevron {
+.phone-status[aria-expanded='true'] .phone-status-chevron:not([data-still]) {
   transform: rotate(180deg);
 }

@@ -24,7 +24,12 @@ async function repositoryFor(arg: unknown, log: Log): Promise<GitRepository | nu
   return named ?? (api.repositories.length === 1 ? (api.repositories[0] ?? null) : null)
 }
 
-async function write(repo: GitRepository, connect: OnceConnect, log: Log): Promise<void> {
+async function write(
+  repo: GitRepository,
+  connect: OnceConnect,
+  personal: () => string,
+  log: Log,
+): Promise<void> {
   const staged = await repo.diff(true)
   const diff = staged.trim() === '' ? await repo.diff(false) : staged
   if (diff.trim() === '') {
@@ -33,9 +38,12 @@ async function write(repo: GitRepository, connect: OnceConnect, log: Log): Promi
   }
   const commits = (await repo.log?.({ maxEntries: RECENT })) ?? []
   const recent = commits.map((commit) => commit.message.split('\n')[0] ?? '').filter(Boolean)
-  const rules = vscode.workspace
+  // The project's own rules (its `.vscode/settings.json`) win; otherwise the person's, which
+  // localixd keeps for every client.
+  const set = vscode.workspace
     .getConfiguration('localix', vscode.Uri.file(repo.rootUri.fsPath))
-    .get<string>('commitMessage.instructions', '')
+    .inspect<string>('commitMessage.instructions')
+  const rules = set?.workspaceFolderValue ?? set?.workspaceValue ?? personal()
   const text = commitPrompt({ diff, recent, staged: staged.trim() !== '', rules })
   const reply = await askOnce(connect, {
     cwd: repo.rootUri.fsPath,
@@ -50,7 +58,12 @@ async function write(repo: GitRepository, connect: OnceConnect, log: Log): Promi
   repo.inputBox.value = message
 }
 
-export function generateCommitCommand(connect: OnceConnect, log: Log): vscode.Disposable {
+/** `personal` is the person's own rules, kept by localixd (`commitInstructions`). */
+export function generateCommitCommand(
+  connect: OnceConnect,
+  personal: () => string,
+  log: Log,
+): vscode.Disposable {
   return vscode.commands.registerCommand('localix.generateCommitMessage', async (arg: unknown) => {
     const repo = await repositoryFor(arg, log)
     if (repo === null) {
@@ -62,7 +75,7 @@ export function generateCommitCommand(connect: OnceConnect, log: Log): vscode.Di
     const title = 'Writing a commit message'
     const where = { location: vscode.ProgressLocation.SourceControl, title }
     try {
-      await vscode.window.withProgress(where, () => write(repo, connect, log))
+      await vscode.window.withProgress(where, () => write(repo, connect, personal, log))
     } catch (error: unknown) {
       log.warn(`The commit message was not written: ${String(error)}`)
       void vscode.window.showErrorMessage(`The commit message was not written: ${String(error)}`)

@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   CHECK_EVERY_MS,
   checkDue,
+  installTarget,
   protocolMove,
   releaseHelps,
   wasUpdated,
@@ -37,7 +38,23 @@ describe('update policy', () => {
       [5, 'npm', 'client'],
       [5, 'other', 'client'],
     ] as const
-    for (const [daemon, kind, move] of table) expect(protocolMove(daemon, 4, kind)).toBe(move)
+    for (const [daemon, kind, move] of table) expect(protocolMove(daemon, 4, 4, kind)).toBe(move)
+  })
+
+  // A daemon from the oldest this extension works with to its own number is spoken to.
+  test('a daemon inside the protocol window needs nothing', () => {
+    for (const daemon of [5, 6, 7]) expect(protocolMove(daemon, 7, 5, 'ours')).toBe('none')
+    expect(protocolMove(4, 7, 5, 'ours')).toBe('update')
+    expect(protocolMove(8, 7, 5, 'ours')).toBe('client')
+  })
+
+  // A client installs at least the daemon of its SDK's version: the latest release when it is
+  // that or newer, else that version itself, also when the latest cannot be read.
+  test('the daemon installed is the latest release, never older than the one needed', () => {
+    expect(installTarget('0.8.0', '0.7.0')).toBe('0.8.0')
+    expect(installTarget('0.7.0', '0.7.0')).toBe('0.7.0')
+    expect(installTarget('0.6.1', '0.7.0')).toBe('0.7.0')
+    expect(installTarget(null, '0.7.0')).toBe('0.7.0')
   })
 
   test('the extension was updated only from an older version', () => {

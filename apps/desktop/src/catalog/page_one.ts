@@ -82,7 +82,7 @@ function drawSources(keep?: boolean) {
         el("div.t", null, el("span", { text: source.title }), el("span.n", { text: TRUST[source.trust] || "" })),
         el("div.s", { text: [many(source.listings) + (source.listings === 1 ? " listing" : " listings"), ago(source.ago), source.repo].join(" · ") }),
         source.problem ? el("div.p", { text: "Could not be read: " + source.problem, title: source.problem }) : null),
-      menuButton("button.ico", null, source.title + " Actions", () => [
+      menuButton("button.btn.plain.ico", null, source.title + " Actions", () => [
         { label: "Update Now", run: () => act({ do: "source-read", id: source.id }) }, { line: true },
         { label: "Remove…", run: () => act({ do: "source-remove", id: source.id }) }]));
   };
@@ -90,7 +90,7 @@ function drawSources(keep?: boolean) {
     el("div.label", { text: holds }), ...sources.filter((source) => source.holds === holds).map(row)]);
   put([head(NAMES.sources, NOTES.sources,
       removed ? el("button.btn.plain", { text: "Restore Defaults", onclick: () => act({ do: "sources-restore" }) }) : null,
-      el("button.ico", { title: "Update All Sources Now", "aria-label": "Update All Sources Now", onclick: () => act({ do: "refresh" }) }, glyph(G.updates)),
+      el("button.btn.plain.ico", { title: "Update All Sources Now", "aria-label": "Update All Sources Now", onclick: () => act({ do: "refresh" }) }, glyph(G.updates)),
       el("button.btn", { text: "Add Source…", "aria-haspopup": "dialog", onclick: () => act({ do: "source-add" }) })),
     ...(groups.length ? groups : [el("div.empty", { text: "No sources" })])], keep, () => drawSources(true));
 }

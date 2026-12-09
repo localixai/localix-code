@@ -14,7 +14,7 @@ const glyphs: Record<'reveal' | 'restart' | 'reset', readonly string[]> = {
 function Icon({ name, label, run, hidden }: {
   name: keyof typeof glyphs; label: string; run: () => void; hidden: boolean | undefined
 }) {
-  return <button type="button" className={`ic${hidden ? ' gone' : ''}`} aria-label={label} title={label}
+  return <button type="button" className={`btn plain ico${hidden ? ' gone' : ''}`} aria-label={label} title={label}
     onClick={run} disabled={hidden}>
     <svg viewBox="0 0 16 16" aria-hidden="true">{glyphs[name].map((d) => <path key={d} d={d} />)}</svg>
   </button>

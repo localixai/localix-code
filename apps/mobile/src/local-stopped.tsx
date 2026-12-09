@@ -68,7 +68,7 @@ export function StoppedCover({
   const cover = server ? coverOf(server) : null
   if (!local || !server || !cover) return null
   const start = (): void => {
-    feel('choice')
+    feel('press')
     setStarting(true)
     void local.start(server.id).finally(() => setStarting(false))
   }

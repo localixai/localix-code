@@ -310,6 +310,7 @@ mod offer_bar;
 mod project;
 #[path = "host_settings.rs"]
 mod settings_tab;
+pub(super) use settings_tab::said as settings_said;
 #[path = "host_split.rs"]
 mod split_view;
 #[path = "host_tab_menu.rs"]

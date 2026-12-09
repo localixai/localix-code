@@ -1,7 +1,9 @@
 /**
  * The ui's buttons. `Button` comes in the lab's few looks: `ink` (the solid primary of a card),
  * `quiet` (a veil on hover, for the way out), `theme` (the editor's own button, for the one action
- * a screen is about) and `danger` (a quiet button in the error tone). `IconButton` is a square
+ * a screen is about) and `danger` (a quiet button in the error tone). `block` makes one the full
+ * width of its column and tall enough for a thumb: the one action at the foot of a first-run or a
+ * phone's screen. `IconButton` is a square
  * glyph button whose name is its label, said to screen readers and shown on hover.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
@@ -27,14 +29,18 @@ export interface ButtonProps extends Native {
   readonly icon?: IconName | undefined
   /** A key hint drawn at the end: `1`, `↵`. */
   readonly hint?: string | undefined
+  /** The full width of its column, 44px tall: a screen's one action at its foot. */
+  readonly block?: boolean | undefined
   readonly children: ReactNode
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { look = 'quiet', icon, hint, children, className, ...rest },
+  { look = 'quiet', icon, hint, block, children, className, ...rest },
   ref,
 ) {
-  const classes = className ? `${LOOK_CLASS[look]} ${className}` : LOOK_CLASS[look]
+  const classes = [LOOK_CLASS[look], block ? 'lx-button-block' : null, className]
+    .filter(Boolean)
+    .join(' ')
   return (
     <button ref={ref} type="button" className={classes} {...rest}>
       {icon ? <Icon name={icon} /> : null}

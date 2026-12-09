@@ -324,6 +324,27 @@ scenes() {
   local said agent shown path
   start "$theme"
   has "the app runs apart from the person's" "$(api app/status)" "pid $pid"
+  # The first window welcomes the person over all it holds, once: what the app does, then every
+  # place Localix Code is in, this one marked. Start leaves it for the window, and it is kept as
+  # seen.
+  for _ in $(seq 30); do
+    welcome_title "Welcome to Localix Code" | grep -q '"total_matches":[1-9]' && break
+    sleep 0.5
+  done
+  has "the first window welcomes the person" "$(welcome_title "Welcome to Localix Code")" '"name":"Welcome to Localix Code"'
+  shot welcome
+  press_named Next button || true
+  sleep 1
+  has "its second step shows every place" "$(welcome_title "Localix Code, wherever you work")" '"name":"Localix Code, wherever you work"'
+  # The mark's apostrophe is a typographic one, written by its bytes for the system's bash 3.2.
+  local marked
+  marked=$(printf 'You\342\200\231re here')
+  has "the app is the place marked" "$(welcome_title "$marked")" "\"name\":\"$marked\""
+  shot welcome-everywhere
+  press_named Start button || true
+  sleep 1
+  has "Start leaves the welcome for the window" "$(welcome_title "Localix Code, wherever you work")" '"total_matches":0'
+  has "the welcome is kept as seen" "$(cat "$work/config/localix-code/settings.json")" '"welcome-seen"'
   has "a project opened anew has no tabs" "$(call '{"action":"list"}')" "No tabs"
   shot empty
 
@@ -463,6 +484,16 @@ scenes() {
   sleep 1
   has "Settings open on the key" "$(offered | grep -o '"name":"Settings","ref_id":"[^"]*","role":"radiobutton"' || true)" "radiobutton"
   shot settings
+  # The bar's localixd goes to its section of Settings.
+  local bar choose
+  choose=$(printf 'Choose\342\200\246')
+  bar=$(offered | grep -o '"name":"localixd[^"]*: open Settings"' | head -1 | cut -d'"' -f4)
+  if [ -n "$bar" ] && press_named "$bar"; then
+    sleep 2
+    has "the bar's localixd shows its section of Settings" \
+      "$(agent-desktop find --app "Localix Code" --name "$choose" --state offscreen=false 2>/dev/null || true)" "\"name\":\"$choose\""
+    shot settings-localixd
+  fi
   press 13 command
   sleep 1
   if command -v agent-desktop >/dev/null; then
@@ -526,31 +557,8 @@ scenes() {
   sleep 1
   said=$(call '{"action":"list"}')
   has "the new work session starts its chat alone" "$(grep -c '(chat) \[shown\]' <<<"$said" || true)" "1"
-  # The first chat that reaches localixd welcomes the person, once: what the app does, then
-  # every place Localix Code is in, this one marked. Start leaves it for the chat, and it never
-  # comes back (a second run of the scenes finds none).
-  if [ ! -e "$work/welcomed" ]; then
-    for _ in $(seq 30); do
-      welcome_title "Welcome to Localix Code" | grep -q '"total_matches":[1-9]' && break
-      sleep 0.5
-    done
-    has "the first chat welcomes the person" "$(welcome_title "Welcome to Localix Code")" '"name":"Welcome to Localix Code"'
-    shot welcome
-    press_named Next button || true
-    sleep 1
-    has "its second step shows every place" "$(welcome_title "Localix Code, wherever you work")" '"name":"Localix Code, wherever you work"'
-    # The mark's apostrophe is a typographic one, written by its bytes for the system's bash 3.2.
-    local marked
-    marked=$(printf 'You\342\200\231re here')
-    has "the app is the place marked" "$(welcome_title "$marked")" "\"name\":\"$marked\""
-    shot welcome-everywhere
-    press_named Start button || true
-    sleep 1
-    has "Start leaves the welcome for the chat" "$(welcome_title "Localix Code, wherever you work")" '"total_matches":0'
-    : >"$work/welcomed"
-  else
-    has "the welcome is shown once" "$(welcome_title "Welcome to Localix Code")" '"total_matches":0'
-  fi
+  # The welcome was the window's (the scenes' start): a new chat shows none of its own.
+  has "a new chat shows no welcome" "$(welcome_title "Welcome to Localix Code")" '"total_matches":0'
   press 17 'option down, command'
   sleep 1
   said=$(call '{"action":"list"}')

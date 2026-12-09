@@ -1,29 +1,15 @@
 /**
- * The editor's settings and folders as the core's `settings` and `workspace` events take them,
+ * The editor's folders as the core's `workspace` event takes them,
  * read from narrow views of VS Code's objects so the mapping is tested without the editor.
  */
 import { sep } from 'node:path'
 
-import type { GitView, SettingsView, WorkspaceView } from '@localix-code/contracts'
+import type { GitView, WorkspaceView } from '@localix-code/contracts'
 import { gitViewOf } from '@localix-code/contracts'
-
-export interface ConfigReader {
-  get<T>(key: string, fallback: T): T
-}
 
 export interface FolderLike {
   readonly name: string
   readonly uri: { readonly scheme: string; readonly fsPath: string }
-}
-
-/** `recentModels` is kept by the host (`settings/model-lists.ts`), not in the settings. */
-export function readSettings(config: ConfigReader, recentModels: readonly string[]): SettingsView {
-  return {
-    recentModels,
-    enterSends: config.get('enterSends', true),
-    showThoughts: config.get('showThoughts', false),
-    implicitContext: config.get('implicitContext', true),
-  }
 }
 
 export type Counts = Pick<WorkspaceView, 'problems' | 'changes' | 'git'>

@@ -21,13 +21,15 @@
   --lx-text-md: 13px;
   --lx-text-lg: 14px;
   --lx-text-xl: 16px;
+  /* A first-run screen's title, its one line in large type (a host may set its own). */
+  --lx-text-display: 22px;
   --lx-leading: 1.55;
 
   /* Ground and ink. */
   --lx-bg: #0b0b0b;
   --lx-fg: #f4f4f2;
   --lx-fg-soft: #b0b0ad;
-  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 72%, transparent);
+  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 90%, transparent);
   /* The editor's own icons' colour: agents' marks are drawn in it, light on a dark theme. */
   --lx-icon-fg: var(--lx-fg-soft);
 

@@ -3,30 +3,21 @@
  * words in the middle of what is left, the command under them, the action at the foot. On the
  * ui's tokens, so it follows light and dark; it fits the panel from its narrowest width up.
  */
+/* The chat's page sheet holds the body still; the setup screen scrolls when the panel is short. */
 body:has(.su-screen) {
-  margin: 0;
-  background: var(--lx-bg);
+  overflow-y: auto;
 }
 
+/* `.lx-app` gives the ui's face, size, box model and focus ring; the screen takes its own height. */
 .su-screen {
-  display: flex;
-  flex-direction: column;
   gap: var(--lx-space-5);
-  box-sizing: border-box;
   width: 100%;
   max-width: 440px;
+  height: auto;
   min-height: 100vh;
   margin: 0 auto;
   padding: var(--lx-space-5) var(--lx-space-4);
-  color: var(--lx-fg);
-  font-size: var(--lx-text-base);
   animation: su-in 260ms var(--lx-ease-soft) both;
-}
-
-.su-screen *,
-.su-screen *::before,
-.su-screen *::after {
-  box-sizing: border-box;
 }
 
 /* Only a slow start shows anything: a quick one opens the chat before this fades in. */
@@ -54,8 +45,9 @@ body:has(.su-screen) {
 
 .su-title {
   margin: var(--lx-space-2) 0 0;
-  font-size: 22px;
+  font-size: var(--lx-text-display);
   font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
@@ -82,74 +74,21 @@ body:has(.su-screen) {
   line-height: 1.5;
 }
 
-.su-command {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border: 1px solid var(--lx-composer-border);
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-field-bg);
-}
-
-.su-command-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: var(--lx-space-2) 0 var(--lx-space-2) var(--lx-space-3);
-  font: 12px/1.6 var(--lx-mono);
-  /* One line, as it is typed, scrolling sideways; its end fades under the Copy button. */
-  white-space: pre;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--lx-space-5)), transparent);
-}
-
-.su-command-text::-webkit-scrollbar {
-  display: none;
-}
-
-.su-copy {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin: 2px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-fg-soft);
-  cursor: pointer;
-}
-
-.su-copy:hover {
-  background: var(--lx-veil-2);
-  color: var(--lx-fg);
-}
-
-.su-copy:active {
-  background: var(--lx-veil-3);
-}
-
-.su-copy:focus:not(:focus-visible) {
-  outline: none;
-}
-
-.su-copy:focus-visible {
-  outline: 1px solid var(--lx-focus);
-  outline-offset: -1px;
-}
-
+/* Its ring a step clear of the words, which keep the column's left edge. */
 .su-more > summary {
   width: fit-content;
-  color: var(--lx-fg-faint);
+  margin-inline: calc(-1 * var(--lx-space-1));
+  padding-inline: var(--lx-space-1);
+  border-radius: var(--lx-radius-1);
+  color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   cursor: pointer;
 }
 
-.su-more > summary:hover {
-  color: var(--lx-fg-soft);
+@media (hover: hover) {
+  .su-more > summary:hover {
+    color: var(--lx-fg);
+  }
 }
 
 .su-more[open] > summary {
@@ -158,7 +97,7 @@ body:has(.su-screen) {
 
 .su-said p {
   margin: 0;
-  color: var(--lx-fg-faint);
+  color: var(--lx-fg-soft);
   font: 11px/1.5 var(--lx-mono);
   overflow-wrap: anywhere;
 }
@@ -176,39 +115,26 @@ body:has(.su-screen) {
   text-align: center;
 }
 
-.su-primary {
-  height: 44px;
-  border: 0;
-  border-radius: var(--lx-radius-2);
-  background: var(--lx-button-bg);
-  color: var(--lx-button-fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform var(--lx-duration-micro) var(--lx-ease-soft),
-    opacity var(--lx-duration-micro) var(--lx-ease-soft);
-}
-
-.su-primary:active {
-  transform: scale(0.98);
-}
-
-.su-primary:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.su-primary:focus-visible {
-  outline: 2px solid var(--lx-focus);
-  outline-offset: 2px;
-}
-
 .su-status {
   margin: 0;
-  color: var(--lx-fg-faint);
+  color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* The other way, under the foot's centred words: its summary centred with them, and what it
+   opens back on the column's left edge, as the command way reads. */
+.su-alt {
+  margin-top: var(--lx-space-1);
+}
+
+.su-alt > summary {
+  margin-inline: auto;
+}
+
+.su-alt > .su-how {
+  text-align: start;
 }
 
 .su-screen[data-at='starting'] .su-status {
@@ -226,12 +152,6 @@ body:has(.su-screen) {
   .su-screen {
     padding-block: var(--lx-space-6);
   }
-}
-
-.su-hero {
-  width: 240px;
-  height: auto;
-  margin-bottom: var(--lx-space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -60,6 +60,7 @@ function ColorMode({ value }: { readonly value: Theme }) {
             aria-checked={mode.value === value}
             className="phone-mode"
             onClick={() => {
+              if (mode.value === value) return
               prefs.set({ theme: mode.value })
               feel('choice')
             }}

@@ -29,10 +29,30 @@ const OLDER: Readonly<Record<InstallKind, ProtocolMove>> = {
   other: 'foreign',
 }
 
-export function protocolMove(daemon: number | null, ours: number, kind: InstallKind): ProtocolMove {
-  if (daemon === ours) return 'none'
+/**
+ * For a daemon that said `daemon`: nothing while it is from `oldest` (the SDK's
+ * `OLDEST_DAEMON_PROTOCOL`) to `ours`, the extension when it is newer, else the daemon by how it
+ * was installed.
+ */
+export function protocolMove(
+  daemon: number | null,
+  ours: number,
+  oldest: number,
+  kind: InstallKind,
+): ProtocolMove {
+  if (daemon !== null && daemon >= oldest && daemon <= ours) return 'none'
   if (daemon !== null && daemon > ours) return 'client'
   return OLDER[kind]
+}
+
+/**
+ * The localixd to install: the latest release when it is `needed` (the SDK's `DAEMON_VERSION`)
+ * or newer, else `needed` itself, also when the latest cannot be read. So an install never brings
+ * a daemon older than this extension's contract, and a release of the extension needs its daemon
+ * released first (`scripts/release-train`).
+ */
+export function installTarget(latest: string | null, needed: string): string {
+  return latest !== null && !isNewer(needed, latest) ? latest : needed
 }
 
 /**

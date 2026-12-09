@@ -6,23 +6,23 @@
  * tree; a file opens in its sheet over the drawer); past the last page a swipe closes the drawer.
  * At its foot, floating, New Chat and a capsule
  * of search, Buy Us a Coffee and settings. Search turns the foot into a field that narrows the chats. The menu
- * button over the chat or a swipe to the right across it opens the drawer; a swipe back, the
+ * button over the chat or a swipe to the right across it opens the drawer (`drawer-pull.ts`); a swipe back, the
  * system's Back or going somewhere from it closes it.
  */
 import type { PageStore } from '@localix-code/ui'
 import { SessionList } from '@localix-code/ui'
 import type { LucideIcon } from 'lucide-react'
 import { Coffee, FolderOpen, Search, Server, Settings, SquarePen, X } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { DrawerPages } from './drawer-pages.tsx'
+import { useDrawerPull } from './drawer-pull.ts'
 import { openSupport } from './support.ts'
 import { FileTree } from './file-tree.tsx'
 import type { Daemons } from './connections.ts'
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 import { useConnectionName } from './connection-name.ts'
 import { folderName } from './folders.ts'
-import { opensDrawer, swipeable } from './swipe.ts'
 
 export interface DrawerProps {
   readonly store: PageStore
@@ -38,32 +38,6 @@ export interface DrawerProps {
   /** Opens the server's projects. */
   readonly projects: () => void
   readonly settings: () => void
-}
-
-/** Opens on a swipe to the right across the page while the drawer is shut. */
-function useSwipeOpen(open: boolean, show: () => void): void {
-  useEffect(() => {
-    if (open) return undefined
-    let start: { x: number; y: number } | null = null
-    const begin = (event: TouchEvent): void => {
-      const touch = event.touches[0]
-      start =
-        event.touches.length === 1 && touch && swipeable(event.target)
-          ? { x: touch.clientX, y: touch.clientY }
-          : null
-    }
-    const end = (event: TouchEvent): void => {
-      const touch = event.changedTouches[0]
-      if (start && touch && opensDrawer(start, { x: touch.clientX, y: touch.clientY })) show()
-      start = null
-    }
-    document.addEventListener('touchstart', begin, { passive: true })
-    document.addEventListener('touchend', end, { passive: true })
-    return () => {
-      document.removeEventListener('touchstart', begin)
-      document.removeEventListener('touchend', end)
-    }
-  }, [open, show])
 }
 
 function BigRow(props: {
@@ -176,9 +150,18 @@ export function PhoneDrawer(props: DrawerProps) {
     props
   const [query, setQuery] = useState<string | null>(null)
   const serverName = useConnectionName(daemons.current, daemons.local)
-  useSwipeOpen(open, () => setOpen(true))
+  // Pulled out by a finger, the drawer was felt as it passed its point of no return; its
+  // opening plays nothing more.
+  const [pulled, setPulled] = useState(false)
+  const pull = useCallback(() => {
+    setPulled(true)
+    setOpen(true)
+  }, [setOpen])
+  useDrawerPull(open, pull, setOpen)
   useEffect(() => {
-    if (!open) setQuery(null)
+    if (open) return
+    setQuery(null)
+    setPulled(false)
   }, [open])
   const go = (then: () => void) => () => {
     setOpen(false)
@@ -193,6 +176,7 @@ export function PhoneDrawer(props: DrawerProps) {
       edge="left"
       showHeader={false}
       glass
+      quietOpen={pulled}
     >
       <div className="phone-glass-body">
         {searching ? null : (

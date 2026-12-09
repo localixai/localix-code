@@ -143,6 +143,7 @@ impl On<'_> {
             Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),
             Cmd::StatusClicked(said) => self.clicked_below(&said, Deck::status_top),
             Cmd::Restyle => self.restyled(),
+            Cmd::Welcomed => self.on_deck(Deck::welcomed),
             // Find in a terminal draws itself: the row, the terminal over it.
             Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek)),
             Cmd::Act(said, reply) => self.agent_act(said, &reply),
@@ -197,7 +198,10 @@ impl On<'_> {
     /// the rule says they did not see it end (`panel::unattended`), read against this window, the
     /// one the terminal is in if any is, and the setting (Settings, Terminal).
     fn command_ended(&self, id: u32, code: Option<i32>, took: std::time::Duration) {
-        let after = crate::browser::settings::now().command_notice.after();
+        let notice = crate::browser::settings::daemon::held()
+            .now()
+            .command_notice;
+        let after = notice.after();
         #[cfg(target_os = "macos")]
         let active = crate::browser::alerts_macos::active();
         #[cfg(not(target_os = "macos"))]

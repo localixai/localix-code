@@ -25,10 +25,13 @@ function ago(at: number, now: number): string {
   return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`
 }
 
-/** What the row says while the app is current: the last look, or why it failed. */
+/**
+ * What the row says while the app is current: the last look, or that it failed, in words a
+ * person can act on; the system's own reason (an address, an io error) means nothing to them.
+ */
 function lookSaid(state: UpdateState): string {
   if (state.checking) return 'Checking for updates'
-  if (state.error !== null) return state.error
+  if (state.error !== null) return 'Couldn’t check for updates. Check again later.'
   return state.checked === null
     ? 'Up to date'
     : `Up to date · checked ${ago(state.checked, Date.now())}`
@@ -44,7 +47,10 @@ const SAID: {
   downloading: (app) => `Downloading ${app.to} · ${Math.round(app.done * 100)}%`,
   ready: (app) => `${app.to} is downloaded`,
   asked: (app) => `Android asks you to install ${app.to}`,
-  failed: (app) => app.why,
+  failed: (app) =>
+    app.to === null
+      ? 'Couldn’t check for updates. Check again later.'
+      : `Couldn’t download ${app.to}`,
 }
 
 function said(app: App, state: UpdateState): string {

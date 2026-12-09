@@ -38,8 +38,12 @@ import { terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
 import { asCommand } from './own-agent.ts'
+import { SETTING_FIELDS } from './prefs.ts'
 import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
+
+/** A value that is there at all; what it must be is the setting's to say. */
+const present: Decoder<unknown> = (input) => (input === undefined || input === null ? null : input)
 
 const session = branded(sessionId)
 const harness = branded(harnessId)
@@ -210,6 +214,10 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'changes.show': fields({ type: literal('changes.show') }),
   'folder.open': fields({ type: literal('folder.open') }),
   'model.favorite': fields({ type: literal('model.favorite'), value: string, on: boolean }),
+  // Any value here: the core checks it against the setting's own decoder before keeping it.
+  setting: fields({ type: literal('setting'), field: oneOf(SETTING_FIELDS), value: present }),
+  'daemon.restart': fields({ type: literal('daemon.restart') }),
+  'daemon.log': fields({ type: literal('daemon.log'), on: boolean }),
   'draft.option': fields({
     type: literal('draft.option'),
     option: string,

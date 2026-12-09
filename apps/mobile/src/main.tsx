@@ -44,7 +44,7 @@ import { createUpdates } from './update.ts'
 import { watchPrefs } from './prefs.ts'
 import { feel } from './haptics.ts'
 import { watchCues } from './cue-watch.ts'
-import { setChoiceFeel } from './kit/shared/lib/feel.ts'
+import { setKitFeel } from './kit/shared/lib/feel.ts'
 import type { ReactNode } from 'react'
 import { DialogLayer } from './kit/shared/ui/dialog-layer.tsx'
 import { useLayer } from './kit/shared/ui/layer-store.ts'
@@ -189,7 +189,6 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
   watchToasts()
   watchFocusRing()
   watchPrefs()
-  setChoiceFeel(() => feel('choice'))
   watchLinks({
     // The phone's own app for the address; the page alone in a browser (its preview) opens a tab.
     open: (url) =>
@@ -291,6 +290,9 @@ async function loadLocal(): Promise<Local | null> {
 
 watchBackKey()
 watchResume()
+// The kit's controls (sheets, their drags, a dialog that asks before a loss) play through the
+// phone's one vocabulary, on every screen, the first one too.
+setKitFeel(feel)
 
 void Promise.all([loadLocal(), loadUpdates()]).then(([local, updates]) => {
   const { current, all } = readConnections(localStorage)

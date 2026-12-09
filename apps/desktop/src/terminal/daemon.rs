@@ -5,7 +5,8 @@
 //! kept and drawn (`screen.rs`, `surface.rs`), the person's keys and pointer told as the contract
 //! names them (`keys.rs`, `pointer.rs`), a link's stretch found in its row (`links.rs`), with the
 //! types generated from the daemon's schema (`wire.rs`, `params.rs`). The same connection
-//! carries the agents' calls to the person's Chrome (`chrome.rs`).
+//! carries the agents' calls to the person's Chrome (`chrome.rs`) and the person's settings
+//! that localixd keeps (`prefs.rs`).
 //!
 //! The window shows a daemon's terminal only while [`SWITCH`] is set where the app is opened: the
 //! app's own sessions stay what every terminal is until the contract carries what they do.
@@ -16,6 +17,7 @@ mod keys;
 mod links;
 mod params;
 mod pointer;
+mod prefs;
 mod screen;
 mod surface;
 mod wire;
@@ -23,12 +25,13 @@ mod ws;
 
 #[cfg(test)]
 #[path = "daemon/fake_tests.rs"]
-mod fake;
+pub(crate) mod fake;
 
 use std::path::PathBuf;
 
 pub use chrome::Unreached;
 pub use client::{Client, Starter};
+pub use prefs::{Prefs, PrefsHearer};
 pub use surface::DaemonSurface;
 
 /// Set (to anything but `0`) where the app is opened, a terminal's tab shows a terminal of

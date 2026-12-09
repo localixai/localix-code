@@ -96,6 +96,15 @@
   color: var(--lx-fg-soft);
 }
 
+/* What an agent being added does now changes as it runs: one line cut at its end, so its row
+   keeps its height. */
+.lx-agents-row[aria-busy='true'] .lx-agents-said {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* How a registry agent would be installed here: a detail, quieter than what it is. */
 .lx-agents-how {
   color: var(--lx-fg-faint);

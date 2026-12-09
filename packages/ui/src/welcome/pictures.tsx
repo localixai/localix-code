@@ -5,6 +5,11 @@
  * then write by turns, as agents at work, when the picture is `live`; small ones stand still.
  * Line and theme colour only, and with Reduce Motion every one stands still in its last frame.
  * Decorative: the words beside it say it.
+ *
+ * One geometry: each picture's box is its frame and the half of its stroke, nothing around, so
+ * every picture of a size is as tall as every other, the phone narrow and the windows wide, and
+ * each starts at its box's left edge. The size is the picture's own (`hero` on a first screen,
+ * `thumb` on a card), never a width a place sets.
  */
 import type { ReactNode } from 'react'
 
@@ -108,7 +113,7 @@ const CHROME = (
 
 const MOBILE = (
   <>
-    <rect className="lx-pic-frame" x={72} y={4} width={56} height={112} rx={12} pathLength={1} />
+    <rect className="lx-pic-frame" x={72} y={6} width={56} height={108} rx={12} pathLength={1} />
     <line className="lx-pic-faint" x1={94} x2={106} y1={12} y2={12} />
     {[0, 1, 2].map((index) => {
       const y = 28 + index * 20
@@ -130,18 +135,34 @@ const PICTURES: { readonly [P in Product]: ReactNode } = {
   mobile: MOBILE,
 }
 
+/** Each picture's box: its frame (windows 8,6 184×108; the phone 72,6 56×108) and 2 around. */
+const WINDOW_BOX = '6 4 188 112'
+const BOXES: { readonly [P in Product]: string } = {
+  desktop: WINDOW_BOX,
+  vscode: WINDOW_BOX,
+  chrome: WINDOW_BOX,
+  mobile: '70 4 60 112',
+}
+
+/** How large a picture is drawn: on a first screen, or on a card. */
+export type PictureSize = 'hero' | 'thumb'
+
 export function ProductPicture({
   product,
+  size,
   live = false,
   className,
 }: {
   readonly product: Product
+  readonly size: PictureSize
   readonly live?: boolean
   readonly className?: string
 }) {
-  const classes = ['lx-pic', live ? 'lx-pic-live' : '', className ?? ''].filter(Boolean).join(' ')
+  const classes = ['lx-pic', `lx-pic-${size}`, live ? 'lx-pic-live' : '', className ?? '']
+    .filter(Boolean)
+    .join(' ')
   return (
-    <svg className={classes} viewBox="0 0 200 120" aria-hidden="true" focusable="false">
+    <svg className={classes} viewBox={BOXES[product]} aria-hidden="true" focusable="false">
       {PICTURES[product]}
     </svg>
   )

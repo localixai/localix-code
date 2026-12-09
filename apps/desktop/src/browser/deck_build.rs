@@ -90,6 +90,11 @@ impl Deck {
                 .transpose()
         };
         let (docs, chats) = (row(false)?, row(true)?);
+        // The app's welcome, in the main window alone, made last so it lies over the rest.
+        let welcome = match (steps, &strip) {
+            (0, Some(_)) => super::super::welcome::view(&frame.native, proxy)?,
+            _ => None,
+        };
         let (side_open, side_width) = {
             let kept = crate::lock(&shared.kept);
             (
@@ -125,6 +130,7 @@ impl Deck {
             terms: vec![],
             shown: Shown::Nothing,
             menu: None,
+            welcome,
             offer: std::sync::Mutex::default(),
             finds: super::finding::Finds::new(),
             proxy: proxy.clone(),

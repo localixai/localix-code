@@ -59,7 +59,10 @@ export function RemoveDialog(props: {
         close()
         removed()
       })
-      .catch(() => setBusy(false))
+      .catch(() => {
+        setBusy(false)
+        feel('error')
+      })
   }
   return (
     <Dialog

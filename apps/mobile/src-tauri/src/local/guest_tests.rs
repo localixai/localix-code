@@ -141,3 +141,22 @@ fn the_update_installs_every_tool_the_system_is_prepared_with() {
     assert_eq!(listed(UPGRADE), listed(TOOLS));
     assert!(UPGRADE.contains("apt-get upgrade -y"));
 }
+
+#[test]
+fn an_install_cut_short_is_finished_before_apt_runs_again() {
+    // A person who closes the app while packages unpack leaves dpkg half done, and apt then refuses
+    // every run until it is finished: Retry, Repair and the update would fail for good.
+    for line in [TOOLS, UPGRADE] {
+        let finish = line.find("dpkg --configure -a");
+        let apt = line.find("apt-get update");
+        assert!(
+            matches!((finish, apt), (Some(f), Some(a)) if f < a),
+            "{line}"
+        );
+        let apt = apt.unwrap_or_default();
+        assert!(
+            line[..apt].contains("--force-confold"),
+            "keeps a changed config, asks nothing"
+        );
+    }
+}

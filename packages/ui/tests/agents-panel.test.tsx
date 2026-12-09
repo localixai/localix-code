@@ -13,7 +13,7 @@ import { harnessId } from '@localix-code/contracts'
 import { EMPTY_STATE } from '@localix-code/view'
 
 import { confirm } from './support/dialog.ts'
-import { AgentsPanel } from '../src/home/agents-panel.tsx'
+import { AgentsPanel, harnessSaid } from '../src/home/agents-panel.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
 import type { Slots } from '../src/slots.tsx'
@@ -217,10 +217,20 @@ test('what is being done and what failed is said', async () => {
   await act(async () => busy.root.unmount())
 
   const failed = await drawn(
-    stateWith({ failed: { id: id('other-agent'), message: 'its build could not be fetched' } }),
+    stateWith({
+      failed: { id: id('other-agent'), message: 'its build could not be fetched' },
+      notes: ['Restart the chat to use it.'],
+    }),
     posted,
   )
-  expect(failed.element.textContent).toContain('its build could not be fetched')
+  // Under the agents, never over them: no row moves when the answer arrives.
+  const text = failed.element.textContent ?? ''
+  expect(text.indexOf('its build could not be fetched')).toBeGreaterThan(
+    text.indexOf('On this machine'),
+  )
+  expect(text.indexOf('Restart the chat to use it.')).toBeGreaterThan(
+    text.indexOf('On this machine'),
+  )
   await act(async () => failed.root.unmount())
 })
 
@@ -310,4 +320,15 @@ test("the host's own way of adding agents stands after those on the machine, bef
   expect(text.indexOf('Add to this phone')).toBeGreaterThan(text.indexOf('On this machine'))
   expect(text.indexOf('Add to this phone')).toBeLessThan(text.indexOf('Add from the ACP registry'))
   await act(async () => root.unmount())
+})
+
+test('a row says a state only when it is not ready, then the account or the sign-in', () => {
+  const base = stateWith({}).agents
+  const who = { label: 'Pro', active: true, email: 'a@b.c', name: null, organization: null }
+  expect(harnessSaid(installed, base)).toBe('')
+  expect(harnessSaid({ ...installed, state: 'starting' }, base)).toBe('starting')
+  const out = { ...base, signedIn: { [installed.id]: 'unauthenticated' as const } }
+  expect(harnessSaid(installed, out)).toBe('Not signed in')
+  const known = { ...base, accounts: { [installed.id]: [who] } }
+  expect(harnessSaid(installed, known)).toBe('Pro · a@b.c')
 })

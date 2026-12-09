@@ -12,7 +12,8 @@
 </p>
 
 <p align="center">
-  Claude Code, Codex or any ACP agent, a task per session. macOS, Linux and VS Code.
+  A work session per task for Claude Code, Codex or any ACP agent.<br>
+  In the app for macOS and Linux, in VS Code, in Chrome and on Android.
 </p>
 
 <p align="center">
@@ -26,7 +27,9 @@
 <p align="center">
   <a href="https://github.com/localixai/localix-code/releases/latest/download/Localix-Code-macos.dmg">Download for macOS</a> ·
   <a href="#install">Install</a> ·
-  <a href="#localix-code-for-vs-code">VS Code extension</a> ·
+  <a href="#localix-code-for-vs-code">VS Code</a> ·
+  <a href="#localix-code-for-chrome">Chrome</a> ·
+  <a href="#localix-code-for-phones">Android</a> ·
   <a href="https://code.localix.ai/docs/getting-started">Docs</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://code.localix.ai">code.localix.ai</a>
@@ -35,11 +38,6 @@
 <p align="center">
   <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
   <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
-</p>
-
-<p align="center">
-  <img src="assets/vscode-chat-dark.png" width="860" alt="The same chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices"><br>
-  <sub>The extension in VS Code: a new chat, attachments, an answer with its changes, a question</sub>
 </p>
 
 ## What it is
@@ -62,6 +60,9 @@ left it, even after a restart.
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
   granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
   the board runs in a chat or in an agent's terminal, as you pick.
+- Agents pick up where they were. A coding agent left running in a terminal goes on in its
+  session when the app opens again. Whether it does, and when a command that finished out of
+  sight is told, are kept by localixd, so every client of the machine shares them.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf, and the same
@@ -129,6 +130,11 @@ or [Open VSX](https://open-vsx.org/extension/localix/code) (Cursor, Windsurf), o
 `ext install localix.code` in Quick Open.
 Its features, commands, settings and privacy are in
 [its README](apps/vscode/extension/README.md).
+
+<p align="center">
+  <img src="assets/vscode-chat-dark.png" width="860" alt="The same chat in a VS Code side bar, four moments: a new chat with what to start with and its keys; a message with three attachments over the field; an answer with its code, the two files it changed and the replies it suggests; and the agent asking a question with numbered choices"><br>
+  <sub>The extension in VS Code: a new chat, attachments, an answer with its changes, a question</sub>
+</p>
 
 ## Localix Code for Chrome
 

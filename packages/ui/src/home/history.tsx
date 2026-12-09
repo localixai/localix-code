@@ -15,6 +15,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { IconButton } from '../controls/button.tsx'
 import { AgentsPanel } from './agents-panel.tsx'
+import { DaemonPanel } from './daemon-panel.tsx'
+import { PanelHeadContext, type PanelHead } from './panel-head.tsx'
 import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
 import { PlanUsageBlock } from './plan-usage.tsx'
@@ -23,13 +25,14 @@ import { touchFirst } from '../lib/caret.ts'
 import { useSlots } from '../slots.tsx'
 
 /** Which panel is over the screen. */
-type Shown = 'chats' | 'usage' | 'agents'
+type Shown = 'chats' | 'usage' | 'agents' | 'daemon'
 
 /** The panel each screen a host asks for opens. */
 const SHOWN_FOR: { readonly [S in Screen]: Shown } = {
   history: 'chats',
   agents: 'agents',
   usage: 'usage',
+  daemon: 'daemon',
 }
 
 /** Each panel's title and the name its back button says. */
@@ -39,6 +42,7 @@ const PANELS: {
   chats: { title: 'Chats', label: 'Chat history', close: 'Close history' },
   usage: { title: 'Usage', label: 'Usage', close: 'Close usage' },
   agents: { title: 'Agents', label: 'Agents', close: 'Close agents' },
+  daemon: { title: 'localixd', label: 'localixd', close: 'Close localixd' },
 }
 
 interface History {
@@ -92,10 +96,12 @@ interface PanelProps {
   readonly shown: Shown
   readonly state: ViewState
   readonly close: () => void
+  /** Moves to another panel: the localixd panel's ways into the agents and the usage. */
+  readonly go: (shown: Shown) => void
 }
 
 /** A panel's content, the same in the ui's own frame and in a host's (`Slots.panel`). */
-function PanelBody({ shown, state, close }: PanelProps) {
+function PanelBody({ shown, state, close, go }: PanelProps) {
   const host = useHost()
   const folders = useMemo(() => state.workspace.folders.map((f) => f.path), [state.workspace])
   const open = (row: SessionRow) => {
@@ -112,6 +118,9 @@ function PanelBody({ shown, state, close }: PanelProps) {
     <>
       {shown === 'usage' ? <Usage state={state} /> : null}
       {shown === 'agents' ? <AgentsPanel state={state} /> : null}
+      {shown === 'daemon' ? (
+        <DaemonPanel state={state} showAgents={() => go('agents')} showUsage={() => go('usage')} />
+      ) : null}
       {shown === 'chats' ? (
         <SessionList
           rows={state.sessions}
@@ -126,9 +135,11 @@ function PanelBody({ shown, state, close }: PanelProps) {
   )
 }
 
-function Panel({ shown, state, close }: PanelProps) {
+function Panel({ shown, state, close, go }: PanelProps) {
   const still = useReducedMotion() ?? false
   const box = useRef<HTMLDivElement>(null)
+  const [page, setPage] = useState<PanelHead | null>(null)
+  const back = page ? page.back : close
   useEffect(() => {
     const field = box.current?.querySelector('input')
     if (field && !touchFirst()) field.focus({ preventScroll: true })
@@ -139,7 +150,7 @@ function Panel({ shown, state, close }: PanelProps) {
     const field = event.target instanceof HTMLInputElement ? event.target : null
     if (field?.value) return
     event.stopPropagation()
-    close()
+    back()
   }
   return (
     <motion.div
@@ -154,11 +165,13 @@ function Panel({ shown, state, close }: PanelProps) {
       exit={{ opacity: 0, x: still ? 0 : 8, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
     >
       <header className="lx-header">
-        <IconButton icon="back" label={PANELS[shown].close} onClick={close} />
-        <h1 className="lx-title lx-history-title">{PANELS[shown].title}</h1>
+        <IconButton icon="back" label={page ? 'Back' : PANELS[shown].close} onClick={back} />
+        <h1 className="lx-title lx-history-title">{page ? page.title : PANELS[shown].title}</h1>
       </header>
       <div className="lx-home lx-history-list">
-        <PanelBody shown={shown} state={state} close={close} />
+        <PanelHeadContext.Provider value={setPage}>
+          <PanelBody shown={shown} state={state} close={close} go={go} />
+        </PanelHeadContext.Provider>
       </div>
     </motion.div>
   )
@@ -172,6 +185,7 @@ function Panels(props: {
   readonly shown: Shown | null
   readonly state: ViewState
   readonly close: () => void
+  readonly go: (shown: Shown) => void
 }) {
   const frame = useSlots().panel
   const last = useRef<Shown>('chats')
@@ -182,13 +196,19 @@ function Panels(props: {
       open: props.shown !== null,
       title: PANELS[kind].title,
       close: props.close,
-      body: <PanelBody shown={kind} state={props.state} close={props.close} />,
+      body: <PanelBody shown={kind} state={props.state} close={props.close} go={props.go} />,
     })
   }
   return (
     <AnimatePresence>
       {props.shown ? (
-        <Panel key={props.shown} shown={props.shown} state={props.state} close={props.close} />
+        <Panel
+          key={props.shown}
+          shown={props.shown}
+          state={props.state}
+          close={props.close}
+          go={props.go}
+        />
       ) : null}
     </AnimatePresence>
   )
@@ -220,7 +240,7 @@ export function HistoryProvider(props: {
   return (
     <HistoryContext.Provider value={value}>
       {props.children}
-      <Panels shown={shown} state={props.state} close={close} />
+      <Panels shown={shown} state={props.state} close={close} go={setShown} />
     </HistoryContext.Provider>
   )
 }

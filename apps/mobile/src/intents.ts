@@ -79,6 +79,7 @@ export function phoneIntents(deps: PhoneIntentDeps, view: ViewId): HostIntents {
   const said = (text: string): void => {
     log.warn(text)
     tell(text)
+    feel('error')
   }
   return {
     ready: () => deps.feed({ kind: 'view.opened', view, route: null }),

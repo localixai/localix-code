@@ -28,7 +28,7 @@ export function KeysSheet(props: {
   const save = (name: string, value: string) => {
     if (id === null) return
     void local.setKey(id, name, value).then(async () => {
-      feel('choice')
+      feel('success')
       setTyped({ ...typed, [name]: '' })
       setGiven(await local.keys(id))
     })

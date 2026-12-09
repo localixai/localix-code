@@ -6,8 +6,9 @@
 //! work. A command that ends at once with an error is typed once more, then waits for the
 //! person's Retry in the Event Center, and one that ends well at once is let go of; an agent
 //! whose session is not known waits there for the person's Continue, which goes on with its
-//! folder's last session. Its terminal offers the same beside its prompt while it waits. Nothing is resumed while the person turned it off in Settings, and a
-//! session live in another terminal is never resumed.
+//! folder's last session. Its terminal offers the same beside its prompt while it waits. Nothing
+//! is resumed while the person turned it off in Settings, or while that choice, which localixd
+//! keeps, is not known, and a session live in another terminal is never resumed.
 
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
@@ -80,7 +81,8 @@ pub(in crate::desk) fn decide(
 impl Desk {
     /// What is done with the agent terminal pane `row` ran when the app last quit, as `call`
     /// opens it again; none where it ran none. One skipped for good (resuming is off, its
-    /// session runs in another terminal, nothing continues it) is let go of, never read again.
+    /// session runs in another terminal, nothing continues it) is let go of, never read again;
+    /// one skipped because the person's choice is not known (localixd not reached) is kept.
     pub(in crate::desk) fn resume_plan(&self, call: &Call, row: Row) -> Option<Plan> {
         let kept = (self.feed.store().read(|db| ledger::agent_of(db, row))).ok()??;
         // Where the shell will look for it: the caller's `PATH`, else the person's.
@@ -98,7 +100,13 @@ impl Desk {
             || (past.resumes.values())
                 .any(|resume| resume.session.is_some() && resume.session == kept.session);
         drop(past);
-        let plan = decide(&kept, crate::browser::resumes_agents(), live, &path);
+        // The person's choice is localixd's to keep: not known (localixd not reached), nothing
+        // goes on now, and the agent stays kept for the next opening, when it may be.
+        let Some(on) = crate::browser::resumes_agents() else {
+            log::warn!("an agent is not resumed: whether to is not known without localixd");
+            return None;
+        };
+        let plan = decide(&kept, on, live, &path);
         if plan.is_none()
             && let Err(why) = (self.feed.store()).write(|tx| ledger::agent_ended(tx, row))
         {

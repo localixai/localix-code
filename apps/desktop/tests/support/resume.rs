@@ -46,6 +46,8 @@ pub(crate) fn scenario(browser: &Browser) {
             format!("{}:/usr/bin:/bin", bin.display()),
         ),
     ];
+    // localixd keeps none of the person's settings here: agents go on, the default.
+    localix_code::browser::daemon_settings(Some(&std::collections::BTreeMap::new()));
     let store = Arc::new(localix_code::store::Store::memory().unwrap());
     let desk = |store: &Arc<localix_code::store::Store>| {
         let desk = localix_code::desk::Desk::new(

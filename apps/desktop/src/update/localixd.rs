@@ -28,8 +28,10 @@ pub use find::{Found, Origin};
 
 use crate::update::Version;
 
-/// The oldest localixd the chats speak to.
-const NEEDS: Version = Version(0, 1, 0);
+/// The localixd the chats are built for, the SDK's version (`build.rs`, from
+/// `localixd/sdk/package.json`): a copy older than it counts as missing, and an install never
+/// brings an older one, so a chat never meets a daemon older than its contract.
+const NEEDS: Version = include!(concat!(env!("OUT_DIR"), "/localixd_needs.rs"));
 
 /// How long after one check a chat opening may look for a newer release again.
 const LOOK_AGAIN: Duration = Duration::from_secs(60 * 60);
@@ -53,6 +55,8 @@ pub(crate) struct Given {
     pub(crate) system: Option<&'static str>,
     /// `LOCALIX_CODE_LOCALIXD`: a copy the person names, used as it is.
     pub(crate) named: Option<OsString>,
+    /// The oldest localixd the chats speak to: [`NEEDS`] for this app.
+    pub(crate) needs: Version,
 }
 
 /// What the keeper says of itself, for Settings.
@@ -121,6 +125,7 @@ impl Daemon {
             key: RELEASE_KEY.to_string(),
             system: fetched::system(std::env::consts::OS, std::env::consts::ARCH),
             named: std::env::var_os("LOCALIX_CODE_LOCALIXD").filter(|named| !named.is_empty()),
+            needs: NEEDS,
         })
     }
 
@@ -219,7 +224,7 @@ impl Daemon {
             linked(bins);
         }
         let places = find::places(path, home);
-        find::first(places, bins.as_deref(), NEEDS, |program| {
+        find::first(places, bins.as_deref(), self.given.needs, |program| {
             self.versions.of(program)
         })
     }
@@ -242,12 +247,11 @@ impl Daemon {
             return Ok(found);
         }
         let (home, bins) = self.bins()?;
-        let version = fetched::latest(&self.given.releases, &bins)?;
-        if version < NEEDS {
-            return Err(format!(
-                "the latest localixd, {version}, is older than {NEEDS}"
-            ));
-        }
+        // The latest release, never older than the chats need: while it is (a release of the app
+        // before its daemon's), the version they need, which an install then fetches by name.
+        let needs = self.given.needs;
+        let version =
+            fetched::latest(&self.given.releases, &bins).map_or(needs, |latest| latest.max(needs));
         installing(Some(version));
         let program = self.put(&home, &bins, version)?;
         drop(held);
@@ -363,6 +367,9 @@ fn linked(bins: &Path) {
     }
 }
 
+#[cfg(test)]
+#[path = "localixd_needs_tests.rs"]
+mod needs_tests;
 #[cfg(test)]
 #[path = "localixd_tests.rs"]
 mod tests;

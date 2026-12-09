@@ -18,6 +18,8 @@ import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
 import { askEverySignIn } from './sign-in.ts'
 import { askFavourites } from './favourites.ts'
+import { askMachine } from './machine.ts'
+import { askPrefs } from './prefs.ts'
 import { osName, systemsWords, systemWords } from './systems.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
@@ -120,6 +122,8 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   resumeAll(tx)
   fetchDraft(tx)
   askFavourites(tx)
+  askPrefs(tx)
+  askMachine(tx)
 }
 
 function onGreetFailed(tx: Tx, error: CallError): void {

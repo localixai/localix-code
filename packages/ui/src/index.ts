@@ -18,11 +18,15 @@ export { EMPTY_DRAFT, PLACES } from './host.tsx'
 export type { Draft, LinkSource, Place, Signal, UiHost } from './host.tsx'
 // The page a host mounts: its store over the host's messages and intents, and the mount itself.
 export { mount } from './page/page.tsx'
+export { mountWelcome } from './page/welcome-page.tsx'
 export { createPageStore } from './page/store.ts'
 export type { PageStore, Saved, StoreOptions } from './page/store.ts'
 
 // A host's own controls, drawn as the chat's are.
-export { IconButton } from './controls/button.tsx'
+export { Button, IconButton } from './controls/button.tsx'
+export type { ButtonLook, ButtonProps } from './controls/button.tsx'
+export { CopyCommand } from './controls/copy-command.tsx'
+export type { CopyCommandProps } from './controls/copy-command.tsx'
 // New Chat and History, for a host with no title bar over its chat (the app, Chrome's panel).
 export { ChatCorner } from './chat-corner.tsx'
 export { Dialog } from './controls/dialog.tsx'

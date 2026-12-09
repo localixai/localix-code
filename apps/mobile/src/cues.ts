@@ -1,14 +1,14 @@
 /**
  * What a chat's change says to the hand (the phone's haptics, `haptics.ts`), in measure: one cue
- * as a reply starts rather than one for each word, a tick for each step the agent takes (a tool,
- * which `haptics.ts` spaces out), success when the turn ends, a warning when it ends another way
- * or the agent asks the person something, and nothing for what the chat held before the phone
- * looked or for a turn the person stopped. Pure: a chat's counts before and now in, the cues and
+ * as a reply starts rather than one for each word, success when the turn ends, a warning when it
+ * ends another way or the agent asks the person something, and nothing for the agent's steps (a
+ * busy agent's tools would buzz in the hand of someone only reading), for what the chat held
+ * before the phone looked, or for a turn the person stopped. Pure: a chat's counts before and now in, the cues and
  * the counts to keep out.
  */
 import type { ItemKind, SessionView, TurnState } from '@localix-code/contracts'
 
-export type Cue = 'reply' | 'step' | 'done' | 'stopped' | 'ask'
+export type Cue = 'reply' | 'done' | 'stopped' | 'ask'
 
 /** What is kept of a chat between two looks. */
 export interface Seen {
@@ -73,7 +73,6 @@ export function cuesOf(
   const cues: Cue[] = []
   if (now.asks > before.asks) cues.push('ask')
   if (now.running && now.replies > before.replies && before.replies === base) cues.push('reply')
-  if (now.running && now.steps > before.steps) cues.push('step')
   if (before.running && !now.running) {
     const cue = ending(now.stop)
     if (cue !== null) cues.push(cue)

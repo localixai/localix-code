@@ -90,3 +90,14 @@ fn what_one_read_brought_is_one_call_in_order() {
     );
     assert_eq!(batch(&messages[..1], 4), "A(\"batch\",[{\"id\":1}],4)");
 }
+
+#[test]
+fn the_welcome_is_the_chat_s_own_page_marked_as_the_welcome() {
+    // The window lays it over all it holds (`Kind::welcome`); its script is the chat's, run by
+    // the same hash, and only its root says it is the welcome.
+    let welcome = welcome();
+    assert!(welcome.contains("<html data-welcome>"));
+    assert!(welcome.contains(&format!("script-src 'sha384-{SCRIPT_SHA384}'")));
+    assert!(welcome.contains("<div id=\"chat\"></div><script>"));
+    assert!(!page("chat").contains("<html data-welcome"));
+}

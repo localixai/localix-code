@@ -2,7 +2,8 @@
 //! own schema (`generated/terminals.rs`, flowapi's output, written by
 //! `apps/desktop/scripts/gen-terminals.sh` and held to the schema by this module's tests, never
 //! edited by hand), the methods by name, JSON-RPC's envelope, and the `initialize` the daemon is
-//! greeted with (ACP v2, the extension advertised under `ai.localix/protocol`). The app keeps no
+//! greeted with (ACP v2, the extension advertised under `ai.localix/protocol`). The same types
+//! carry the person's settings that localixd keeps (`_ai.localix/prefs/*`). The app keeps no
 //! copy of the contract: a change of it is generated again here.
 
 use serde::Serialize;
@@ -39,6 +40,7 @@ use types::{
     Merged2Object6 as Focused, Merged2Object6Type as FocusedKind,
     Merged2ObjectButton as WireButton, Merged2ObjectType as MouseKind,
 };
+pub(super) use types::{PrefsChangedNotification, PrefsGetResult, PrefsSetParams, PrefsSetResult};
 
 pub(super) const INITIALIZE: &str = "initialize";
 pub(super) const OPEN: &str = "_ai.localix/terminals/open";
@@ -54,6 +56,9 @@ pub(super) const FIND: &str = "_ai.localix/terminals/find";
 pub(super) const LINK_AT: &str = "_ai.localix/terminals/linkAt";
 pub(super) const FRAME: &str = "_ai.localix/terminals/frame";
 pub(super) const EXITED: &str = "_ai.localix/terminals/exited";
+pub(super) const PREFS_GET: &str = "_ai.localix/prefs/get";
+pub(super) const PREFS_SET: &str = "_ai.localix/prefs/set";
+pub(super) const PREFS_CHANGED: &str = "_ai.localix/prefs/changed";
 
 /// The ACP version spoken.
 const ACP_VERSION: u64 = 2;
@@ -136,7 +141,9 @@ pub(super) enum Incoming {
     },
     Frame(Box<TerminalsFrameNotification>),
     Exited(TerminalsExitedNotification),
-    /// Anything else (another notification, a request to clients), which no terminal needs.
+    /// The person's settings after a change of any client's.
+    Prefs(PrefsChangedNotification),
+    /// Anything else (another notification, a request to clients), which no one here needs.
     Other,
 }
 
@@ -161,10 +168,11 @@ pub(super) fn read(text: &str) -> Incoming {
     let read = match message["method"].as_str() {
         Some(FRAME) => serde_json::from_value(params).map(|frame| Incoming::Frame(Box::new(frame))),
         Some(EXITED) => serde_json::from_value(params).map(Incoming::Exited),
+        Some(PREFS_CHANGED) => serde_json::from_value(params).map(Incoming::Prefs),
         _ => return Incoming::Other,
     };
     read.unwrap_or_else(|why| {
-        log::warn!("localixd sent a terminal message this app cannot read: {why}");
+        log::warn!("localixd sent a message this app cannot read: {why}");
         Incoming::Other
     })
 }

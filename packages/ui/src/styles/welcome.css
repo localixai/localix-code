@@ -2,8 +2,9 @@
  * The welcome (`welcome/`): a column that fills the place it is shown in, Skip at the top, the
  * step in the middle (scrolling when it is long) and the marks with Back and Next at the foot,
  * above a phone's home bar. Sized by its own width, not the screen's (container queries): a side
- * panel or a phone gets one column and cards as rows; an editor tab or a window, more room and
- * the cards two by two. The pictures draw in line and theme colour only.
+ * panel or a phone gets one column and the places' cards a row that scrolls sideways; an editor
+ * tab or a window, more room and the four cards side by side. The pictures draw in line and
+ * theme colour only.
  */
 .lx-welcome {
   container: lx-welcome / inline-size;
@@ -33,7 +34,8 @@
   max-width: 34rem;
   min-height: 0;
   margin: 0 auto;
-  padding: var(--lx-space-4) var(--lx-space-5) var(--lx-space-5);
+  --lx-welcome-pad: var(--lx-space-5);
+  padding: var(--lx-space-4) var(--lx-welcome-pad) var(--lx-space-5);
   overflow-y: auto;
   text-align: center;
   animation: lx-welcome-on var(--lx-duration-section) var(--lx-ease-emphasized) both;
@@ -43,15 +45,9 @@
   animation-name: lx-welcome-back;
 }
 
+/* The places' step is as wide as its four cards side by side. */
 .lx-welcome-body[data-step='everywhere'] {
-  max-width: 46rem;
-}
-
-.lx-welcome-hero {
-  width: 15rem;
-  max-width: 80%;
-  height: auto;
-  margin: var(--lx-space-4) 0 var(--lx-space-2);
+  max-width: 60rem;
 }
 
 .lx-welcome-title {
@@ -179,28 +175,47 @@
 }
 
 .lx-welcome-cards {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--lx-space-2);
-  width: 100%;
-  margin: var(--lx-space-2) 0 0;
-  padding: 0;
+  --lx-fade: var(--lx-space-5);
+  /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
+  gap: var(--lx-space-3);
+  align-items: stretch;
+  width: calc(100% + 2 * var(--lx-welcome-pad));
+  margin: var(--lx-space-2) calc(-1 * var(--lx-welcome-pad)) 0;
+  padding: var(--lx-space-1) var(--lx-welcome-pad);
+  scroll-padding-inline: var(--lx-welcome-pad);
+  scroll-snap-type: x proximity;
   list-style: none;
   text-align: left;
+  white-space: normal;
+}
+
+/* Centred while the four fit; a row that scrolls starts at its first card. */
+.lx-welcome-cards > :first-child {
+  margin-inline-start: auto;
+}
+
+.lx-welcome-cards > :last-child {
+  margin-inline-end: auto;
+}
+
+.lx-welcome-cards:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
 }
 
 .lx-welcome-card {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr;
-  grid-template-areas:
-    'thumb text'
-    'thumb offer';
-  column-gap: var(--lx-space-3);
-  row-gap: var(--lx-space-1);
-  align-items: start;
-  padding: var(--lx-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  /* The cards share the row while each keeps its least width, so the four either fit side by
+     side or the row scrolls with the next card plainly at its edge, never cut by a few pixels. */
+  flex: 1 1 0;
+  min-width: min(11rem, calc(100% - 4.5rem));
+  max-width: 14rem;
+  padding: var(--lx-space-4);
   border: 1px solid var(--lx-line);
   border-radius: var(--lx-radius-2);
+  scroll-snap-align: start;
 }
 
 .lx-welcome-card[data-here='true'] {
@@ -208,15 +223,7 @@
   background: var(--lx-veil-1);
 }
 
-.lx-welcome-thumb {
-  grid-area: thumb;
-  width: 100%;
-  height: auto;
-  color: var(--lx-fg-soft);
-}
-
 .lx-welcome-card-text {
-  grid-area: text;
   min-width: 0;
 }
 
@@ -242,8 +249,8 @@
 }
 
 .lx-welcome-offer {
-  grid-area: offer;
-  justify-self: start;
+  align-self: flex-start;
+  margin-top: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
@@ -278,7 +285,9 @@
   justify-content: space-between;
   gap: var(--lx-space-3);
   width: 100%;
-  max-width: 46rem;
+  /* As wide as the widest step, on every step: the marks and Back, Next and Start stay put
+     as the steps change. */
+  max-width: 60rem;
   margin: 0 auto;
   padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-4);
   border-top: 1px solid var(--lx-line-soft);
@@ -319,17 +328,16 @@
 
 /* A narrow side panel: the step closer to the edges. */
 @container lx-welcome (width < 22rem) {
-  .lx-welcome-body,
+  .lx-welcome-body {
+    --lx-welcome-pad: var(--lx-space-4);
+  }
+
   .lx-welcome-foot {
     padding-inline: var(--lx-space-4);
   }
-
-  .lx-welcome-card {
-    grid-template-columns: 3.5rem 1fr;
-  }
 }
 
-/* An editor tab, a window: more air, and the cards two by two with the picture on top. */
+/* An editor tab, a window: more air and a larger title. */
 @container lx-welcome (width >= 40rem) {
   .lx-welcome-body {
     padding-top: var(--lx-space-6);
@@ -338,28 +346,28 @@
   .lx-welcome-title {
     font-size: calc(var(--lx-text-xl) * 1.25);
   }
-
-  .lx-welcome-cards {
-    grid-template-columns: 1fr 1fr;
-    gap: var(--lx-space-3);
-  }
-
-  .lx-welcome-card {
-    grid-template-columns: 1fr;
-    grid-template-areas: 'thumb' 'text' 'offer';
-    row-gap: var(--lx-space-2);
-    padding: var(--lx-space-4);
-  }
-
-  .lx-welcome-thumb {
-    width: 7.5rem;
-  }
 }
 
-/* The pictures. */
+/* The pictures: two sizes, by height, so every picture of a size is as tall as the others and
+   its width follows its own shape; one look wherever a place draws one. */
 .lx-pic {
+  flex: none;
   color: var(--lx-fg);
   overflow: visible;
+}
+
+.lx-pic-hero {
+  width: auto;
+  height: 8.25rem;
+  max-width: 100%;
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-pic-thumb {
+  align-self: flex-start;
+  width: auto;
+  height: 3.75rem;
+  color: var(--lx-fg-soft);
 }
 
 .lx-pic-frame,

@@ -47,8 +47,8 @@ const ROUTES: RouteViews = {
  */
 function Screen({ state, route }: { readonly state: ViewState; readonly route: Route }) {
   const host = useHost()
-  const { here } = useSlots()
-  const welcome = useWelcome(here, state.connection.phase)
+  const { here, ownWelcome } = useSlots()
+  const welcome = useWelcome(here, state.connection.phase, ownWelcome === true)
   const reached = useRef(false)
   if (state.connection.phase === 'ready') reached.current = true
   const face = faceOf(state.connection.phase, reached.current)

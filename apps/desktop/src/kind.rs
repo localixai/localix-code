@@ -198,6 +198,12 @@ pub trait Kind: Send + Sync {
     /// Its page, titled `title`: one document under the panels' policy, with no outside resource.
     fn page(&self, title: &str) -> String;
 
+    /// The page it shows once over the whole of the app's first window, before all else: the
+    /// app's welcome (`browser/welcome.rs`). None for a kind that has none.
+    fn welcome(&self) -> Option<String> {
+        None
+    }
+
     /// The first page of a document opened with data already prepared by the desk.
     fn page_for(&self, title: &str, _data: &Value) -> String {
         self.page(title)

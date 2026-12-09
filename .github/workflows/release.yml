@@ -77,6 +77,10 @@ jobs:
           done
           echo "CI for $GITHUB_SHA did not succeed: $(jq -c 'map(.conclusion // .status)' <<<"$runs")"
           exit 1
+      # The app installs at least the localixd of its SDK's version (update::localixd::NEEDS), so
+      # that daemon is released before the app: the same check as the extension's release.
+      - name: Its localixd is released
+        run: apps/vscode/extension/scripts/daemon-released.sh localixd/sdk/package.json
 
   linux:
     needs: gate

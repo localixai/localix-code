@@ -5,6 +5,20 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+- Manage localixd, in the chat's title menu: the daemon every client speaks to (its version and
+  state, Restart, Logs, Settings), its agents, the starred models, the chat's settings and the
+  plans' usage, on one screen that is the same in the app, Chrome and the phone.
+- The chat's settings (Enter sends, Keep thoughts open, Offer the open file as context, your
+  rules for commit messages) and the recent models are kept by localixd, the same in every
+  client of it, and set in Manage localixd. The settings `localix.enterSends`,
+  `localix.showThoughts`, `localix.implicitContext` and `localix.favoriteModels` are gone. A
+  repository's own `localix.commitMessage.instructions` stays in its `.vscode/settings.json`
+  and wins in it.
+- localixd is installed at its latest release, never older than the daemon this extension is
+  built for, so a fresh install no longer meets "This localixd is older than this client needs".
+  A daemon newer than the extension serves it too: both sides speak a window of protocol numbers.
 - Install, for a localixd older than this extension needs, no longer reinstalls the same release
   in a loop: when the latest release is no newer than the copy found, the panel says "No localixd
   release speaks this client's protocol yet. Update localixd when one is out, or install the

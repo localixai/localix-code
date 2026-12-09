@@ -42,8 +42,10 @@ must carry the release key's signature (checked with `ssh-keygen`), the build mu
 hash and print its version before anything is placed. It goes to `~/.localixd/bin` with a link
 at `~/.local/bin/localixd`, as the install script places it. The extension looks for a newer release at start, when the window comes to the front (at most
 every six hours) and when the daemon starts with another version; it installs it beside the old
-one and restarts the daemon when no turn is running. A daemon that speaks an older protocol than
-the extension is updated at once; a newer one asks you to update the extension. It only ever replaces a daemon it installed (under `~/.localixd/bin`).
+one and restarts the daemon when no turn is running. An install brings the latest release, never
+older than the daemon the extension is built for. The two sides agree on a protocol number from a
+window each serves, so a newer daemon works with an older extension; a daemon older than that
+window is updated at once, and one past the extension's asks you to update the extension. It only ever replaces a daemon it installed (under `~/.localixd/bin`).
 
 Every window shares one daemon (localixd 0.1.1 and later): the first start runs it in the
 background and every window joins it, so agents start once for all windows and a chat keeps
@@ -102,7 +104,8 @@ editor, the terminal and other clients share the same sessions.
 - Context is read when you send: a selection as its current text, problems as
   `file:line:col` lines, a terminal's last command (needs shell integration), a repository's
   diff through the built-in git extension.
-- The focused editor and its selection are offered as context (`localix.implicitContext`).
+- The focused editor and its selection are offered as context (Manage localixd, Chat: Offer the
+  Open File as Context).
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
   the terminal, the Source Control title and the Problems view. The light bulb offers
   **Fix with Localix** on problems and **Ask Localix about This** on a selection.
@@ -112,8 +115,14 @@ editor, the terminal and other clients share the same sessions.
 - The sparkle in the Source Control title writes the commit message from the staged changes
   (every change when none is staged), in the repository's style. It runs in the agent's Plan
   mode, runs no tool and commits nothing; the chat it took is deleted after. Your own rules
-  (Conventional Commits, a language, a ticket from the branch) go in
-  `localix.commitMessage.instructions`, in a repository's `.vscode/settings.json` for the team.
+  (Conventional Commits, a language, a ticket from the branch) go in Manage localixd, under
+  Chat, for every client; a repository's `.vscode/settings.json` can set
+  `localix.commitMessage.instructions` for the team, and that one wins in it.
+- **Manage localixd** (the chat's title menu) shows the daemon every client speaks to: its
+  version and state with Restart, Logs and Settings, its agents, the models starred in any
+  client, the chat's settings and the plans' usage. Starred models, recent models and the chat's
+  settings are kept by localixd, so they are the same in every client of it: VS Code, the app,
+  Chrome and the phone.
 - The agent works this window through the `window` tool the app's agents have: it lists the
   workspace (folders, branch, files uncommitted, problems) and what is open, opens a file at a
   line or a terminal with its program, types into a terminal and reads what it shows, and closes
@@ -148,6 +157,7 @@ editor, the terminal and other clients share the same sessions.
 | Localix Code: Add Problems to Chat        | Puts the workspace's problems into the composer                              |
 | Localix Code: Focus Chat                  | `Ctrl+Cmd+L` on macOS, `Ctrl+Shift+Alt+L` elsewhere                          |
 | Localix Code: Move Chat…                  | Moves the chat to the right, the left or the panel (sets `localix.location`) |
+| Localix Code: Manage localixd             | The daemon, its agents, the starred models and the chat's settings           |
 | Localix Code: Restart Daemon              | Restarts the daemon every window shares; asks first while chats are running  |
 | Localix Code: Install localixd            | Downloads the latest `localixd`, checks its signature, installs it           |
 | Localix Code: Show Logs                   | The "Localix" output: the daemon's messages and the extension's              |
@@ -159,11 +169,8 @@ editor, the terminal and other clients share the same sessions.
 | Setting                              | Default | What it does                                                                                                                                                                                                                                    |
 | ------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `localix.daemonPath`                 | empty   | Path to `localixd`. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`.                                                                                                                                        |
-| `localix.enterSends`                 | `true`  | Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends.                                                                                                                                                                       |
-| `localix.showThoughts`               | `false` | Keep an agent's thoughts open while they stream.                                                                                                                                                                                                |
 | `localix.commitMessage.instructions` | empty   | Your rules for Generate Commit Message, over the repository's own style: a convention, a language, a ticket from the branch name.                                                                                                               |
 | `localix.editorTools`                | `true`  | Give the agent this window's tools through a local MCP server: the window itself (files, terminals, the workspace's Git and problems), the language servers' problems, definitions, references, types and symbols, and other extensions' tools. |
-| `localix.implicitContext`            | `true`  | Offer the focused editor (its selection, else the file) as context with each prompt.                                                                                                                                                            |
 | `localix.location`                   | `right` | Where the chat view goes: `right` (Secondary Side Bar), `left` (Primary Side Bar) or `panel`. It moves when this changes; a view you drag stays put.                                                                                            |
 | `localix.openInEditorOnStart`        | `false` | Open the chat as an editor tab beside the current one on start, instead of the view.                                                                                                                                                            |
 | `localix.autoInstall`                | `true`  | Download and install `localixd` when it is missing or out of date, each download checked by its signature.                                                                                                                                      |

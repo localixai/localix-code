@@ -32,6 +32,8 @@ export interface CommandDeps {
   readonly install: () => void
   /** A connection of its own for one turn that leaves nothing behind (a commit message). */
   readonly once: OnceConnect
+  /** The person's own rules for commit messages, as localixd keeps them. */
+  readonly commitInstructions: () => string
 }
 
 function selectionParts(editor: vscode.TextEditor): readonly DraftPart[] {
@@ -116,7 +118,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.openChatInEditor', () => chat.openInEditor({ kind: 'home' })),
     ...contextCommands(deps),
     ...editorRequestCommands(chat),
-    generateCommitCommand(deps.once, deps.log),
+    generateCommitCommand(deps.once, deps.commitInstructions, deps.log),
     ...webviewMenuCommands(chat, deps.log),
     run('localix.focus', () => chat.focus()),
     run('localix.restartDaemon', () => chat.restart()),

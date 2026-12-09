@@ -1,7 +1,8 @@
 /**
  * The focused text editor as implicit context: its file, language and selection, settled by
  * `EditorSettle` and posted to every ready page as `editor`; a page that comes up gets the
- * current one; with `localix.implicitContext` off they are told none is. It also keeps the
+ * current one; with the chat's setting Offer the Open File as Context off (localixd keeps it for
+ * every client) they are told none is. It also keeps the
  * files the person had active this run, newest first, for the `@` list's recent files.
  */
 import { basename } from 'node:path'
@@ -27,7 +28,7 @@ function activeEditorOf(editor: vscode.TextEditor | undefined): ActiveEditor | n
 export class EditorTracker {
   private readonly settle: EditorSettle
   private recentPaths: string[] = []
-  /** `localix.implicitContext`: off, pages are told no editor is focused. */
+  /** The chat's `implicitContext`, as localixd keeps it: off, pages are told no editor is focused. */
   private enabled = true
 
   constructor(private readonly broadcast: (message: HostMessage) => void) {

@@ -226,9 +226,19 @@ macro_rules! tool_packages {
     };
 }
 
+/// What comes before apt: an install cut short (the app closed while packages unpacked) is
+/// finished, keeping any changed config and asking nothing, since apt refuses every run until it
+/// is; on a clean system it does nothing.
+macro_rules! finish_cut_short {
+    () => {
+        "export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a --force-confdef --force-confold && "
+    };
+}
+
 /// The system's tools installed, when the system is prepared.
 pub const TOOLS: &str = concat!(
-    "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y ",
+    finish_cut_short!(),
+    "apt-get update && apt-get install -y ",
     tool_packages!(),
     " && apt-get clean"
 );
@@ -236,7 +246,8 @@ pub const TOOLS: &str = concat!(
 /// The system's packages brought to the newest of Ubuntu's archive, non-interactively, with every
 /// tool of the list there (one added since the server was made is installed).
 pub const UPGRADE: &str = concat!(
-    "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y ",
+    finish_cut_short!(),
+    "apt-get update && apt-get install -y ",
     tool_packages!(),
     " && apt-get upgrade -y -o Dpkg::Options::=--force-confold && apt-get clean"
 );

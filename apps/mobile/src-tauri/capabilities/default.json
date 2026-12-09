@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "default",
-  "description": "The page's window: Tauri's core defaults, opening a web or mail link the person chose in the phone's own app, the phone's haptics (taps, a reply's start and end) when the person keeps them on; the page talks to localixd itself.",
+  "description": "The page's window: Tauri's core defaults, opening a web or mail link the person chose in the phone's own app, the phone's haptics (each command `haptics.ts` plays; the plugin's `default` set allows none) when the person keeps them on; the page talks to localixd itself.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -19,6 +19,8 @@
         }
       ]
     },
-    "haptics:default"
+    "haptics:allow-selection-feedback",
+    "haptics:allow-impact-feedback",
+    "haptics:allow-notification-feedback"
   ]
 }

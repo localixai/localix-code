@@ -1,8 +1,8 @@
 {
   "name": "code",
   "displayName": "Localix Code for VS Code",
-  "version": "0.5.0",
-  "description": "Claude Code, Codex and any ACP agent in one chat in your editor, with their sessions, history and permissions. Downloads and runs localixd, our open-source daemon (macOS and Linux).",
+  "version": "0.6.0",
+  "description": "Claude Code, Codex or any ACP agent in a chat beside your code. Downloads localixd, our open-source daemon, to run them.",
   "categories": [
     "AI",
     "Chat"
@@ -118,6 +118,18 @@
         "title": "Manage Agents",
         "category": "Localix Code",
         "icon": "$(extensions)"
+      },
+      {
+        "command": "localix.daemon",
+        "title": "Manage localixd",
+        "category": "Localix Code",
+        "icon": "$(server-process)"
+      },
+      {
+        "command": "localix.daemon.editor",
+        "title": "Manage localixd",
+        "category": "Localix Code",
+        "icon": "$(server-process)"
       },
       {
         "command": "localix.agents.editor",
@@ -345,6 +357,11 @@
           "group": "1_chat@2"
         },
         {
+          "command": "localix.daemon",
+          "when": "view == localix.chat",
+          "group": "2_more@0"
+        },
+        {
           "command": "localix.showLogs",
           "when": "view == localix.chat",
           "group": "2_more@1"
@@ -494,6 +511,10 @@
           "when": "false"
         },
         {
+          "command": "localix.daemon.editor",
+          "when": "false"
+        },
+        {
           "command": "localix.renameChat.editor",
           "when": "false"
         },
@@ -609,6 +630,11 @@
           "group": "1_chat@2"
         },
         {
+          "command": "localix.daemon.editor",
+          "when": "activeWebviewPanelId == 'localix.panel'",
+          "group": "2_more@0"
+        },
+        {
           "command": "localix.showLogs",
           "when": "activeWebviewPanelId == 'localix.panel'",
           "group": "2_more@1"
@@ -672,41 +698,17 @@
           "default": "",
           "markdownDescription": "Path to the `localixd` binary. Empty: search `PATH`, then `~/.local/bin/localixd`, then `~/.localixd/bin/localixd`."
         },
-        "localix.enterSends": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Enter sends and Shift+Enter starts a new line. Off: Cmd/Ctrl+Enter sends."
-        },
-        "localix.showThoughts": {
-          "type": "boolean",
-          "default": false,
-          "description": "Keep an agent's thoughts open while they stream."
-        },
         "localix.commitMessage.instructions": {
           "type": "string",
           "default": "",
           "scope": "resource",
           "editPresentation": "multilineText",
-          "markdownDescription": "Your rules for **Generate Commit Message**, over the style of the repository's recent subjects: a convention (Conventional Commits, say), a language, a ticket from the branch name. Set it in a repository's `.vscode/settings.json` to share it with the team."
+          "markdownDescription": "A repository's rules for **Generate Commit Message**, set in its `.vscode/settings.json` to share them with the team: there they win over your own rules, which you set in Manage localixd, under Chat, for every client."
         },
         "localix.editorTools": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Let the agent use this window's tools through a local MCP server: the window itself (files opened in editors, terminals it starts and types into, the workspace's Git and problems), problems, definitions, references, types and symbols from the language servers, and the tools other extensions offer. Sessions opened after a change get the new list."
-        },
-        "localix.implicitContext": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Offer the focused editor (its selection, else the file) as context with each prompt."
-        },
-        "localix.favoriteModels": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": [],
-          "markdownDescription": "Models starred before 0.6: carried into localixd once, then cleared.",
-          "markdownDeprecationMessage": "Starred models live in localixd now, the same in every client: star them in the model picker."
         },
         "localix.autoInstall": {
           "type": "boolean",

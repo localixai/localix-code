@@ -38,11 +38,11 @@
 .lx-spinner {
   display: inline-block;
   flex: none;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   border: 1.5px solid var(--lx-veil-4);
-  border-top-color: var(--lx-fg);
+  border-top-color: var(--lx-fg-soft);
   animation: lx-turn 0.8s linear infinite;
 }
 
@@ -152,7 +152,7 @@
     color: var(--lx-fg-soft);
   }
   .lx-spinner {
-    animation-duration: 2.4s;
+    animation: none;
   }
   .lx-skeleton {
     animation: none;

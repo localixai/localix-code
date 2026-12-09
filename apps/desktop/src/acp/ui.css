@@ -2204,13 +2204,15 @@
   --lx-text-md: 13px;
   --lx-text-lg: 14px;
   --lx-text-xl: 16px;
+  /* A first-run screen's title, its one line in large type (a host may set its own). */
+  --lx-text-display: 22px;
   --lx-leading: 1.55;
 
   /* Ground and ink. */
   --lx-bg: #0b0b0b;
   --lx-fg: #f4f4f2;
   --lx-fg-soft: #b0b0ad;
-  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 72%, transparent);
+  --lx-fg-faint: color-mix(in srgb, var(--lx-fg-soft) 90%, transparent);
   /* The editor's own icons' colour: agents' marks are drawn in it, light on a dark theme. */
   --lx-icon-fg: var(--lx-fg-soft);
 
@@ -2379,6 +2381,7 @@
 }
 
 .lx-app {
+  position: relative;
   height: 100%;
   color: var(--lx-fg);
   font-family: var(--lx-font);
@@ -2509,11 +2512,11 @@
 .lx-spinner {
   display: inline-block;
   flex: none;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   border: 1.5px solid var(--lx-veil-4);
-  border-top-color: var(--lx-fg);
+  border-top-color: var(--lx-fg-soft);
   animation: lx-turn 0.8s linear infinite;
 }
 
@@ -2623,7 +2626,7 @@
     color: var(--lx-fg-soft);
   }
   .lx-spinner {
-    animation-duration: 2.4s;
+    animation: none;
   }
   .lx-skeleton {
     animation: none;
@@ -2674,6 +2677,14 @@
 .lx-button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* A screen's one action at its foot: its column's width, a thumb's height. */
+.lx-button-block {
+  width: 100%;
+  height: 44px;
+  font-size: var(--lx-text-base);
+  font-weight: 600;
 }
 
 .lx-button-label {
@@ -2736,9 +2747,6 @@
   line-height: 16px;
   text-align: center;
   opacity: 0.85;
-}
-
-.lx-kbd {
   display: inline-grid;
   place-items: center;
 }
@@ -2777,9 +2785,40 @@
 }
 
 @media (hover: hover) {
-  .lx-icon-button:hover {
+  .lx-icon-button:hover:not(:disabled) {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
+  }
+}
+
+.lx-icon-button:active:not(:disabled),
+.lx-ghost-button:active:not(:disabled) {
+  background: var(--lx-veil-3);
+}
+
+/* Off: every small control reads as not to be pressed, as a button does. */
+.lx-icon-button:disabled,
+.lx-ghost-button:disabled,
+.lx-input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* On a touch screen a small control keeps its size and draws, but a finger finds it in a 44px
+   square around it: an invisible edge past its own. */
+@media (pointer: coarse) {
+  .lx-icon-button,
+  .lx-ghost-button {
+    position: relative;
+  }
+  .lx-icon-button::before,
+  .lx-ghost-button::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -2800,7 +2839,7 @@
 }
 
 @media (hover: hover) {
-  .lx-ghost-button:hover {
+  .lx-ghost-button:hover:not(:disabled) {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
   }
@@ -3006,37 +3045,104 @@ button.lx-chooser:hover,
   border-color: var(--lx-focus);
 }
 
-.lx-switch {
-  position: relative;
-  width: 30px;
-  height: 18px;
-  padding: 0;
+/* The settings row, every place's (the model's settings, the localixd panel): a name, then a
+   value or a switch, then a chevron where it opens something. Every row is at least 28px, one
+   line of text: switching, hovering or choosing never changes the area's height, and a name too
+   long for one line wraps instead of being cut off. */
+.lx-setting {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: var(--lx-space-0) var(--lx-space-2);
   border: 0;
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-veil-3);
-  transition: background-color var(--lx-duration-micro) var(--lx-ease-soft);
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
-.lx-switch[aria-checked='true'] {
+@media (hover: hover) {
+  button.lx-setting:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-setting-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-setting-value {
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A switch ends where a chevron's glyph and an icon button's glyph end, not at the row's edge. */
+.lx-setting > .lx-switch {
+  margin-right: var(--lx-space-1);
+}
+
+.lx-setting-chevron {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-switch-field {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The one switch (`SwitchMark`): a track and a knob that sits inside it, centred. */
+.lx-switch {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-4);
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-switch[data-on] {
   background: var(--lx-ink);
 }
 
-.lx-switch-thumb {
+.lx-switch-knob {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--lx-fg);
   transition:
-    transform var(--lx-duration-item) var(--lx-ease-emphasized),
+    translate var(--lx-duration-item) var(--lx-ease-emphasized),
     background-color var(--lx-duration-micro);
 }
 
-.lx-switch[aria-checked='true'] .lx-switch-thumb {
-  transform: translateX(12px);
+.lx-switch[data-on] .lx-switch-knob {
+  translate: 12px 0;
   background: var(--lx-on-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-switch,
+  .lx-switch-knob {
+    transition: none;
+  }
 }
 
 .lx-segmented {
@@ -3146,6 +3252,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   background: transparent;
   color: var(--lx-fg);
   outline: none;
+}
+
+/* The filter's focus is its line, drawn in the focus colour: a ring would frame the menu's top. */
+.lx-menu-filter:focus-visible {
+  border-bottom-color: var(--lx-focus);
 }
 
 .lx-menu-filter::placeholder {
@@ -3376,6 +3487,25 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   );
 }
 
+/* A command to copy (`controls/copy-command.tsx`): the code on the code ground, Copy at its end.
+   One line that scrolls sideways (`.lx-across`), fading at the edge that has more. */
+.lx-command {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-code-bg);
+  text-align: left;
+}
+
+.lx-command-text {
+  flex: 1;
+  font-size: var(--lx-text-sm);
+}
+
 /* The home route: the new-chat line over the session list, and the connection screens. */
 .lx-home {
   flex: 1;
@@ -3492,8 +3622,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-session-button {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--lx-space-2);
   width: 100%;
   padding: var(--lx-space-2) var(--lx-space-2);
   border: 0;
@@ -3530,11 +3661,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-xs);
   font-variant-numeric: tabular-nums;
-}
-
-.lx-row-waiting {
-  color: var(--lx-fg);
-  font-weight: 600;
 }
 
 .lx-row-meta {
@@ -3599,12 +3725,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   color: var(--lx-fg-soft);
 }
 
-.lx-connection-picture {
-  width: 200px;
-  height: auto;
-  margin-bottom: var(--lx-space-2);
-}
-
 .lx-connection-title {
   margin: var(--lx-space-1) 0 0;
   font-size: var(--lx-text-lg);
@@ -3620,26 +3740,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   overflow-wrap: anywhere;
 }
 
-.lx-command {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  width: 100%;
+.lx-connection-command {
   margin-top: var(--lx-space-2);
-  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-3);
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-3);
-  background: var(--lx-code-bg);
-  text-align: left;
-}
-
-.lx-command-text {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
-  font-size: var(--lx-text-sm);
-  scrollbar-width: none;
 }
 
 .lx-connection-actions {
@@ -3719,11 +3821,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-size: var(--lx-text-md);
 }
 
+/* What the setup does now changes as it runs: one line cut at its end, so nothing moves. */
 .lx-setup-step {
+  overflow: hidden;
+  max-width: 100%;
   min-height: 1.4em;
   margin: 0;
   color: var(--lx-fg-faint);
   font-size: var(--lx-text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .lx-setup-bar {
@@ -3766,8 +3873,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
  * The welcome (`welcome/`): a column that fills the place it is shown in, Skip at the top, the
  * step in the middle (scrolling when it is long) and the marks with Back and Next at the foot,
  * above a phone's home bar. Sized by its own width, not the screen's (container queries): a side
- * panel or a phone gets one column and cards as rows; an editor tab or a window, more room and
- * the cards two by two. The pictures draw in line and theme colour only.
+ * panel or a phone gets one column and the places' cards a row that scrolls sideways; an editor
+ * tab or a window, more room and the four cards side by side. The pictures draw in line and
+ * theme colour only.
  */
 .lx-welcome {
   container: lx-welcome / inline-size;
@@ -3797,7 +3905,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   max-width: 34rem;
   min-height: 0;
   margin: 0 auto;
-  padding: var(--lx-space-4) var(--lx-space-5) var(--lx-space-5);
+  --lx-welcome-pad: var(--lx-space-5);
+  padding: var(--lx-space-4) var(--lx-welcome-pad) var(--lx-space-5);
   overflow-y: auto;
   text-align: center;
   animation: lx-welcome-on var(--lx-duration-section) var(--lx-ease-emphasized) both;
@@ -3807,15 +3916,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   animation-name: lx-welcome-back;
 }
 
+/* The places' step is as wide as its four cards side by side. */
 .lx-welcome-body[data-step='everywhere'] {
-  max-width: 46rem;
-}
-
-.lx-welcome-hero {
-  width: 15rem;
-  max-width: 80%;
-  height: auto;
-  margin: var(--lx-space-4) 0 var(--lx-space-2);
+  max-width: 60rem;
 }
 
 .lx-welcome-title {
@@ -3832,7 +3935,87 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-md);
   line-height: var(--lx-leading);
-  text-wrap: pretty;
+  text-wrap: balance;
+}
+
+/* The account step's ways to sign in: cards like the places', one a row, the name at the left
+   and an arrow at the right that steps forward when the card is pointed at. */
+.lx-welcome-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  width: 100%;
+  max-width: 22rem;
+  margin: var(--lx-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lx-welcome-way {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-2);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-base);
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--lx-ease-soft),
+    background-color 150ms var(--lx-ease-soft);
+}
+
+.lx-welcome-way:hover {
+  border-color: var(--lx-line-strong);
+  background: var(--lx-veil-1);
+}
+
+.lx-welcome-way:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-welcome-way:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: 2px;
+}
+
+.lx-welcome-way-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--lx-fg);
+}
+
+.lx-welcome-way-name {
+  flex: 1;
+  text-align: left;
+}
+
+.lx-welcome-way-go {
+  color: var(--lx-fg-faint);
+  transition:
+    transform 150ms var(--lx-ease-soft),
+    color 150ms var(--lx-ease-soft);
+}
+
+.lx-welcome-way:hover .lx-welcome-way-go {
+  color: var(--lx-fg);
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-welcome-way-go {
+    transition: none;
+  }
+
+  .lx-welcome-way:hover .lx-welcome-way-go {
+    transform: none;
+  }
 }
 
 .lx-welcome-points {
@@ -3863,28 +4046,47 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-welcome-cards {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--lx-space-2);
-  width: 100%;
-  margin: var(--lx-space-2) 0 0;
-  padding: 0;
+  --lx-fade: var(--lx-space-5);
+  /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
+  gap: var(--lx-space-3);
+  align-items: stretch;
+  width: calc(100% + 2 * var(--lx-welcome-pad));
+  margin: var(--lx-space-2) calc(-1 * var(--lx-welcome-pad)) 0;
+  padding: var(--lx-space-1) var(--lx-welcome-pad);
+  scroll-padding-inline: var(--lx-welcome-pad);
+  scroll-snap-type: x proximity;
   list-style: none;
   text-align: left;
+  white-space: normal;
+}
+
+/* Centred while the four fit; a row that scrolls starts at its first card. */
+.lx-welcome-cards > :first-child {
+  margin-inline-start: auto;
+}
+
+.lx-welcome-cards > :last-child {
+  margin-inline-end: auto;
+}
+
+.lx-welcome-cards:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
 }
 
 .lx-welcome-card {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr;
-  grid-template-areas:
-    'thumb text'
-    'thumb offer';
-  column-gap: var(--lx-space-3);
-  row-gap: var(--lx-space-1);
-  align-items: start;
-  padding: var(--lx-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-2);
+  /* The cards share the row while each keeps its least width, so the four either fit side by
+     side or the row scrolls with the next card plainly at its edge, never cut by a few pixels. */
+  flex: 1 1 0;
+  min-width: min(11rem, calc(100% - 4.5rem));
+  max-width: 14rem;
+  padding: var(--lx-space-4);
   border: 1px solid var(--lx-line);
   border-radius: var(--lx-radius-2);
+  scroll-snap-align: start;
 }
 
 .lx-welcome-card[data-here='true'] {
@@ -3892,15 +4094,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   background: var(--lx-veil-1);
 }
 
-.lx-welcome-thumb {
-  grid-area: thumb;
-  width: 100%;
-  height: auto;
-  color: var(--lx-fg-soft);
-}
-
 .lx-welcome-card-text {
-  grid-area: text;
   min-width: 0;
 }
 
@@ -3926,8 +4120,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-welcome-offer {
-  grid-area: offer;
-  justify-self: start;
+  align-self: flex-start;
+  margin-top: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--lx-space-1);
@@ -3962,7 +4156,9 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   justify-content: space-between;
   gap: var(--lx-space-3);
   width: 100%;
-  max-width: 46rem;
+  /* As wide as the widest step, on every step: the marks and Back, Next and Start stay put
+     as the steps change. */
+  max-width: 60rem;
   margin: 0 auto;
   padding: var(--lx-space-3) var(--lx-space-5) var(--lx-space-4);
   border-top: 1px solid var(--lx-line-soft);
@@ -4003,17 +4199,16 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 /* A narrow side panel: the step closer to the edges. */
 @container lx-welcome (width < 22rem) {
-  .lx-welcome-body,
+  .lx-welcome-body {
+    --lx-welcome-pad: var(--lx-space-4);
+  }
+
   .lx-welcome-foot {
     padding-inline: var(--lx-space-4);
   }
-
-  .lx-welcome-card {
-    grid-template-columns: 3.5rem 1fr;
-  }
 }
 
-/* An editor tab, a window: more air, and the cards two by two with the picture on top. */
+/* An editor tab, a window: more air and a larger title. */
 @container lx-welcome (width >= 40rem) {
   .lx-welcome-body {
     padding-top: var(--lx-space-6);
@@ -4022,28 +4217,28 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   .lx-welcome-title {
     font-size: calc(var(--lx-text-xl) * 1.25);
   }
-
-  .lx-welcome-cards {
-    grid-template-columns: 1fr 1fr;
-    gap: var(--lx-space-3);
-  }
-
-  .lx-welcome-card {
-    grid-template-columns: 1fr;
-    grid-template-areas: 'thumb' 'text' 'offer';
-    row-gap: var(--lx-space-2);
-    padding: var(--lx-space-4);
-  }
-
-  .lx-welcome-thumb {
-    width: 7.5rem;
-  }
 }
 
-/* The pictures. */
+/* The pictures: two sizes, by height, so every picture of a size is as tall as the others and
+   its width follows its own shape; one look wherever a place draws one. */
 .lx-pic {
+  flex: none;
   color: var(--lx-fg);
   overflow: visible;
+}
+
+.lx-pic-hero {
+  width: auto;
+  height: 8.25rem;
+  max-width: 100%;
+  margin-bottom: var(--lx-space-2);
+}
+
+.lx-pic-thumb {
+  align-self: flex-start;
+  width: auto;
+  height: 3.75rem;
+  color: var(--lx-fg-soft);
 }
 
 .lx-pic-frame,
@@ -4107,6 +4302,28 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-pic-mark {
   fill: currentColor;
+}
+
+/* The account picture's links: thin dashes in the faint ink, fading in after the frames, then
+   running toward the account by turns, as what each place does reaches it. */
+.lx-pic-link {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 1.5 3;
+  opacity: 0.45;
+}
+
+.lx-pic-live .lx-pic-link {
+  animation:
+    lx-fade 400ms calc(600ms + var(--row) * 120ms) both,
+    lx-pic-link 1.8s calc(1.2s + var(--row) * 300ms) linear infinite;
+}
+
+@keyframes lx-pic-link {
+  to {
+    stroke-dashoffset: -9;
+  }
 }
 
 /* A live picture draws its frame in, then its agents' rows rise and write by turns. */
@@ -4299,6 +4516,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 
 .lx-older {
   display: flex;
+  /* Centred both ways: the button and its loading line stand on the same middle, no jump. */
+  align-items: center;
   justify-content: center;
   min-height: 24px;
   color: var(--lx-fg-faint);
@@ -4692,7 +4911,10 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 }
 
 .lx-diff-path {
+  display: inline-flex;
   flex: 1;
+  align-items: baseline;
+  gap: var(--lx-space-2);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -5135,7 +5357,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   overflow-wrap: anywhere;
 }
 
-/* The answers, pinned under the body: what waits on the left, the choices on the right. */
+/* The answers, pinned under the body: what waits on the left, the choices on the right. Its rule
+   and its buttons keep the body's edges, as the choices' rows above them do. */
 .lx-ask-footer {
   display: flex;
   flex: none;
@@ -5143,7 +5366,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   align-items: center;
   justify-content: flex-end;
   gap: var(--lx-space-1);
-  margin: var(--lx-space-3) calc(-1 * var(--lx-space-2)) 0;
+  margin: var(--lx-space-3) 0 0;
   padding-top: var(--lx-space-2);
   border-top: 1px solid var(--lx-line-soft);
 }
@@ -5270,6 +5493,8 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   font-size: var(--lx-text-xs);
 }
 
+/* What to send next, over the Git chips: the same quiet button (the token radius, the composer's
+   edge, firmer pointed at), so the two rows over the composer read as one kind of control. */
 .lx-prompt-suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -5283,21 +5508,27 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border: 1px solid var(--lx-line);
-  border-radius: var(--lx-radius-round);
+  border: 0;
+  border-radius: var(--lx-radius-2);
   background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lx-composer-border);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   transition:
-    background-color var(--lx-duration-fast) var(--lx-ease-soft),
-    color var(--lx-duration-fast) var(--lx-ease-soft);
+    box-shadow var(--lx-duration-micro) var(--lx-ease-standard),
+    color var(--lx-duration-micro) var(--lx-ease-standard);
 }
 
 @media (hover: hover) {
   .lx-suggestion:hover {
-    background: var(--lx-veil-2);
+    box-shadow: inset 0 0 0 1px var(--lx-composer-border-hover);
     color: var(--lx-fg);
+    transition: none;
   }
+}
+
+.lx-suggestion:active {
+  background: var(--lx-veil-1);
 }
 
 /* The Git chips over the composer (`dock/git-chips.tsx`): quiet buttons of the token radius,
@@ -5507,15 +5738,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-ring-fill {
   stroke: currentColor;
   stroke-linecap: round;
-}
-
-.lx-usage-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
-  min-width: 220px;
-  padding: var(--lx-space-2) var(--lx-space-3);
-  font-size: var(--lx-text-sm);
 }
 
 .lx-usage-line {
@@ -5789,33 +6011,12 @@ button.lx-chip-main:focus-visible {
   animation: lx-late-in var(--lx-duration-item) var(--lx-ease-soft) 180ms both;
 }
 
-.lx-spinner {
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--lx-veil-4);
-  border-top-color: var(--lx-fg-soft);
-  border-radius: 50%;
-  animation: lx-spin 0.8s linear infinite;
-}
-
-@keyframes lx-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @keyframes lx-late-in {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lx-spinner {
-    animation: none;
   }
 }
 
@@ -6327,86 +6528,12 @@ button.lx-chip-main:focus-visible {
 }
 
 .lx-model-settings {
+  color: var(--lx-popover-fg);
   display: flex;
   flex: none;
   flex-direction: column;
   padding: var(--lx-space-1);
   border-bottom: 1px solid var(--lx-line);
-}
-
-/* Every setting row is 28px: switching, hovering or choosing never changes the area's height. */
-.lx-setting {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--lx-space-2);
-  width: 100%;
-  height: 28px;
-  padding: 0 var(--lx-space-2);
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: var(--lx-popover-fg);
-  font: inherit;
-  text-align: left;
-}
-
-@media (hover: hover) {
-  button.lx-setting:hover {
-    background: var(--lx-veil-2);
-  }
-}
-
-.lx-setting-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lx-setting-value {
-  max-width: 50%;
-  overflow: hidden;
-  color: var(--lx-fg-soft);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lx-setting-chevron {
-  flex: none;
-  color: var(--lx-fg-faint);
-}
-
-/* A boolean as a small switch. */
-.lx-switch {
-  position: relative;
-  flex: none;
-  width: 26px;
-  height: 14px;
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-veil-4);
-  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
-}
-
-.lx-switch[data-on] {
-  background: var(--lx-ink);
-}
-
-.lx-switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--lx-popover-fg);
-  transition: translate var(--lx-duration-fast) var(--lx-ease-standard);
-}
-
-.lx-switch[data-on] .lx-switch-knob {
-  translate: 12px 0;
-  background: var(--lx-on-ink);
 }
 
 .lx-option-page {
@@ -6450,7 +6577,7 @@ button.lx-chip-main:focus-visible {
 .lx-model-list {
   flex: 1;
   min-height: 0;
-  padding: var(--lx-space-1);
+  padding: 0 var(--lx-space-2) var(--lx-space-2);
   overflow-y: auto;
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
@@ -6904,10 +7031,6 @@ button.lx-chip-main:focus-visible {
 }
 
 /* A provider's name stays at the top of the list while its models scroll under it. */
-.lx-model-list {
-  padding: 0 var(--lx-space-2) var(--lx-space-2);
-}
-
 .lx-model-group {
   position: sticky;
   top: 0;
@@ -7196,12 +7319,6 @@ button.lx-chip-main:focus-visible {
   cursor: default;
 }
 
-.lx-diff-path {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--lx-space-2);
-}
-
 .lx-diff-path .lx-file-link {
   flex: none;
   margin: 0;
@@ -7461,10 +7578,6 @@ button.lx-chip-main:focus-visible {
 }
 
 /* ─── The history, over the screen ─── */
-.lx-app {
-  position: relative;
-}
-
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
    no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
@@ -7561,12 +7674,6 @@ img.lx-file-icon {
 }
 
 /* ─── A session row: how its turn stands in front, title and meta beside it ─── */
-.lx-session-button {
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--lx-space-2);
-}
-
 .lx-row-lead {
   display: inline-flex;
   flex: none;
@@ -7798,8 +7905,13 @@ img.lx-file-icon {
 
 /* ─── The card the usage ring opens ─── */
 .lx-usage-card {
+  display: flex;
+  flex-direction: column;
   gap: var(--lx-space-3);
+  min-width: 220px;
   width: min(280px, calc(100vw - 32px));
+  padding: var(--lx-space-2) var(--lx-space-3);
+  font-size: var(--lx-text-sm);
 }
 
 /* One line of the ring's card: a label and its figure, a dim line of detail under them. */
@@ -8063,6 +8175,15 @@ img.lx-file-icon {
 .lx-agents-said,
 .lx-agents-about {
   color: var(--lx-fg-soft);
+}
+
+/* What an agent being added does now changes as it runs: one line cut at its end, so its row
+   keeps its height. */
+.lx-agents-row[aria-busy='true'] .lx-agents-said {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* How a registry agent would be installed here: a detail, quieter than what it is. */
@@ -8437,6 +8558,153 @@ img.lx-file-icon {
   overflow-wrap: anywhere;
 }
 
+/* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
+   ui's settings rows (`.lx-setting`, in `controls.css`), a small head over a group only where it
+   names one; each detail a page inside the panel with Back. The rows' text lines up with the
+   state's and the heads' left edge: the rows keep their padding, the rest takes the same. */
+.lx-dpanel,
+.lx-dpage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+}
+
+.lx-dpage {
+  min-height: 0;
+  height: 100%;
+}
+
+.lx-dstatus {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  /* Restart's glyph stands in the column of the rows' chevrons under it. */
+  padding: 0 var(--lx-space-0) 0 var(--lx-space-2);
+}
+
+.lx-dstatus-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-dstatus-name {
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lx-dstatus-said {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 16px;
+}
+
+.lx-dstatus-name[data-phase='failed'],
+.lx-dstatus-name[data-phase='missing'] {
+  color: var(--lx-error);
+}
+
+.lx-dgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-dgroup-head {
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.lx-dgroup-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A fact's value may be long (a path): it keeps more of the line than a setting's. */
+.lx-dfact {
+  max-width: 70%;
+}
+
+/* A starred model's Unstar shows when its row is pointed at or holds the focus. */
+.lx-dstar > .lx-icon-button {
+  flex: none;
+  margin-right: calc(-1 * var(--lx-space-1));
+  opacity: 0;
+}
+
+.lx-dstar:hover > .lx-icon-button,
+.lx-dstar:focus-within > .lx-icon-button {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lx-dstar > .lx-icon-button {
+    opacity: 1;
+  }
+}
+
+.lx-dpage-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+.lx-dpage-title {
+  margin: 0;
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lx-dpage-said {
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-dpage-field {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
+.lx-daemon-lines {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  overflow: auto;
+  list-style: none;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  line-height: 20px;
+}
+
+.lx-daemon-line {
+  display: flex;
+  gap: var(--lx-space-2);
+  white-space: nowrap;
+}
+
+.lx-daemon-line-at,
+.lx-daemon-line-fields {
+  color: var(--lx-fg-soft);
+}
+
+.lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
+.lx-daemon-line[data-level='error'] .lx-daemon-line-event {
+  color: var(--lx-warning);
+}
+
 /*
  * Activity: a chain of tool calls as one line in the conversation that unfolds its steps under it,
  * and tools' code bodies with a gutter of line numbers in the editor's font.
@@ -8638,17 +8906,13 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   font-size: var(--lx-text-xs);
 }
 
+/* Open and Stop are the same small text button; the row reaches into the card's padding so their
+   words start on the step's left edge above them. */
 .lx-subagent-actions {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
-}
-
-.lx-subagent-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--lx-text-xs);
+  gap: var(--lx-space-1);
+  margin-left: calc(-1 * var(--lx-space-2));
 }
 
 .lx-subagent-mark[data-phase='failed'] {

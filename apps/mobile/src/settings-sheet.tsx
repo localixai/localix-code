@@ -5,7 +5,7 @@
  * where the app and the lab live (`settings-about.tsx`).
  */
 import type { PageStore } from '@localix-code/ui'
-import { Bot, Gauge, Pencil, Server, Vibrate } from 'lucide-react'
+import { Bot, Cpu, Gauge, Pencil, Server, Vibrate } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
 import type { Daemons } from './connections.ts'
@@ -45,7 +45,8 @@ export function SettingsSheet(props: SettingsSheetProps) {
     act()
   }
   const hand = useSyncExternalStore(prefs.subscribe, prefs.get).haptics
-  const show = (screen: 'agents' | 'usage') => then(() => store.receive({ type: 'show', screen }))
+  const show = (screen: 'agents' | 'usage' | 'daemon') =>
+    then(() => store.receive({ type: 'show', screen }))
   return (
     <MobileDrawer open={open} onOpenChange={setOpen} title="Settings" showHeader={false}>
       <div className="flex flex-col gap-7 px-4 pt-1 pb-8">
@@ -57,6 +58,12 @@ export function SettingsSheet(props: SettingsSheetProps) {
             onSelect={servers}
           />
           <Row icon={Pencil} label="Edit server" onSelect={edit} />
+          <Row
+            icon={Cpu}
+            label="localixd"
+            detail="Version, agents, chat settings"
+            onSelect={show('daemon')}
+          />
         </Section>
         <Section title="Agents">
           <Row

@@ -178,6 +178,8 @@ html:not([data-glass]) #menu{background:var(--ground)}
 .t.on{color:var(--fg);background:color-mix(in srgb,currentColor 10%,transparent)}
 .i{flex:none;opacity:.6}
 .i svg{width:12px;height:12px}
+/* A tab's glyph and its close mark are line glyphs: stroked in the text's colour, never filled. */
+.i>svg,.x svg{display:block;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 /* A tab that shows a file has that file's picture, the tree's own: its colours are its own, so
    it is neither stroked nor dimmed as a line glyph is, but in a window that is not the key one. */
 .i.pic{opacity:1}

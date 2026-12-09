@@ -198,6 +198,13 @@ impl Browser {
         }
     }
 
+    /// localixd answered about the person's settings it keeps (`browser::daemon_settings` told
+    /// them): Settings, when it is open, drawn again as they are held now, with `error` where
+    /// localixd refused the person's change.
+    pub fn settings_said(&self, error: Option<&str>) {
+        super::events::settings_said(&self.shared, error);
+    }
+
     /// A command the person typed in terminal `id` ended, after `took`, with `code` when the
     /// shell said one: the window decides at once whether they saw it end, and tells the app
     /// when they did not (`Heard::Unattended`).

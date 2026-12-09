@@ -166,7 +166,13 @@ normal tests in CI.
   aside by `terminal/screen.rs`); a terminal whose program says it is at work (OSC 7501) carries
   a still ring on its icon (`Browser::working`, `strip/marks.rs`). The person's settings (`settings.rs`: theme, transparency,
   fonts, which Option key is Meta in a terminal, the shortcuts they changed) are kept in `settings.json` under the config directory and
-  shown in a tab of the window's own (`host_settings.rs`, `settings.html`). Every shortcut
+  shown in a tab of the window's own (`host_settings.rs`, `settings.html`). Resume agents and
+  Finished commands are localixd's to keep, for every client of the machine
+  (`_ai.localix/prefs/*`, keys `desktop.resume-agents` and `desktop.command-notice`): held in
+  memory by `settings_daemon.rs`, read as the app opens and again as the connection is made
+  anew, replaced by what localixd tells of any client's change, and the person's change set
+  there by the desk (`Heard::Setting`, `desk/prefs.rs`) over the one client of
+  `terminal/daemon/` (`prefs.rs`). Every shortcut
   (`shortcuts.rs`) is a click the strip already knows, fired by the app's hidden menu
   (`app_menu.rs`, macOS), so a key, a menu item and a button never do different things. The app
   is a regular Mac app inside its bundle (`platform::dock`): Dock icon, menu bar (Localix Code, Edit,
@@ -267,7 +273,9 @@ normal tests in CI.
   own in the daemon; the window's thread waits only for what it must show at once (a copy's
   text, a find's count, a link), half a second at most. A tab shows one only while
   `LOCALIX_CODE_DAEMON_TERMINALS` is set where the app is opened; what the contract does not
-  carry yet does nothing there, marked `GAP` in `surface.rs`.
+  carry yet does nothing there, marked `GAP` in `surface.rs`. The same connection carries the
+  person's settings localixd keeps (`prefs.rs`: the map read, a key set, `prefs/changed` handed
+  to one hearer, the map read again on a connection made anew), with or without the switch.
   `apps/desktop/tests/view_daemon.rs` holds its pixels to the app's own terminal's.
 - **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
   heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,

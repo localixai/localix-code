@@ -229,47 +229,23 @@ fn ligatures_join_unless_the_person_turned_them_off() {
 }
 
 #[test]
-fn agents_go_on_in_their_terminals_unless_the_person_turned_it_off() {
-    use crate::browser::agents::Resuming;
-    let mut settings = Settings::default();
-    assert_eq!(settings.resume_agents, Resuming::On);
-    assert_eq!(settings.page()["defaults"]["resume_agents"], "on");
-    settings.change(&json!({"resume_agents": "off"})).unwrap();
-    assert_eq!(settings.resume_agents, Resuming::Off);
-    assert_eq!(settings.page()["settings"]["resume_agents"], "off");
-    assert!(settings.change(&json!({"resume_agents": "later"})).is_err());
-    let kept: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).unwrap();
-    assert_eq!(kept.resume_agents, Resuming::On);
-}
-
-#[test]
-fn a_command_typed_out_of_sight_is_told_after_thirty_seconds_unless_the_person_chose_otherwise() {
-    use std::time::Duration;
-    let mut settings = Settings::default();
-    assert_eq!(settings.command_notice, CommandNotice::After30s);
-    assert_eq!(
-        settings.command_notice.after(),
-        Some(Duration::from_secs(30))
+fn a_file_that_still_holds_the_settings_localixd_keeps_now_reads_and_drops_them() {
+    let dir = Scratch::new();
+    let file = dir.path().join("settings.json");
+    let old = r#"{"theme": "light", "resume_agents": "off", "command_notice": "5m"}"#;
+    std::fs::write(&file, old).unwrap();
+    let read = Settings::read(&file);
+    assert_eq!(read.theme, Theme::Light, "read, not the defaults");
+    let page = read.page();
+    assert!(page["settings"].get("resume_agents").is_none());
+    assert!(page["settings"].get("command_notice").is_none());
+    read.write(&file).unwrap();
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert!(!written.contains("resume_agents") && !written.contains("command_notice"));
+    assert!(
+        !file.with_extension("json.bad").exists(),
+        "the old file was no bad one"
     );
-    assert_eq!(settings.page()["defaults"]["command_notice"], "30s");
-    for (chosen, after) in [
-        ("off", None),
-        ("10s", Some(10)),
-        ("30s", Some(30)),
-        ("1m", Some(60)),
-        ("5m", Some(300)),
-    ] {
-        settings.change(&json!({"command_notice": chosen})).unwrap();
-        assert_eq!(
-            settings.command_notice.after(),
-            after.map(Duration::from_secs)
-        );
-        assert_eq!(settings.page()["settings"]["command_notice"], chosen);
-    }
-    assert!(settings.change(&json!({"command_notice": "7s"})).is_err());
-    assert!(settings.change(&json!({"command_notice": 30})).is_err());
-    let kept: Settings = serde_json::from_str(r#"{"theme": "dark"}"#).unwrap();
-    assert_eq!(kept.command_notice, CommandNotice::After30s);
 }
 
 #[test]

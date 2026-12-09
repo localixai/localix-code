@@ -8,19 +8,29 @@ use super::fetched::tests::{SYSTEM, key, published};
 use super::*;
 use crate::fetch::tests::folder;
 
-/// A keeper of `home`, reading the releases at `releases` signed with `key`.
+/// The oldest localixd these tests' chats speak to.
+const NEEDS: Version = Version(0, 1, 0);
+
+/// A keeper of `home`, reading the releases at `releases` signed with `key`, whose chats need
+/// [`NEEDS`].
 fn keeper(home: &Path, releases: &str, key: &str) -> Daemon {
+    needing(home, releases, key, NEEDS)
+}
+
+/// A keeper whose chats need localixd `needs` or newer.
+pub(super) fn needing(home: &Path, releases: &str, key: &str, needs: Version) -> Daemon {
     Daemon::new(Given {
         home: Some(home.to_path_buf()),
         releases: releases.to_string(),
         key: key.to_string(),
         system: Some(SYSTEM),
         named: None,
+        needs,
     })
 }
 
 /// A program at `path` that says `version`.
-fn program(path: &Path, version: &str) {
+pub(super) fn program(path: &Path, version: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, format!("#!/bin/sh\necho {version}\n")).unwrap();
     let mut mode = std::fs::metadata(path).unwrap().permissions();
@@ -112,6 +122,7 @@ fn a_copy_of_the_persons_own_is_used_and_never_updated() {
             key: public,
             system: Some(SYSTEM),
             named: None,
+            needs: NEEDS,
         }
     });
     let found = named
@@ -129,6 +140,7 @@ fn a_copy_of_the_persons_own_is_used_and_never_updated() {
         key: String::new(),
         system: Some(SYSTEM),
         named: None,
+        needs: NEEDS,
     });
     let picked = chosen_program.clone();
     chosen.chosen_by(Arc::new(move || Some(picked.clone())));

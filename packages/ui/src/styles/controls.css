@@ -30,6 +30,14 @@
   cursor: default;
 }
 
+/* A screen's one action at its foot: its column's width, a thumb's height. */
+.lx-button-block {
+  width: 100%;
+  height: 44px;
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+}
+
 .lx-button-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,9 +98,6 @@
   line-height: 16px;
   text-align: center;
   opacity: 0.85;
-}
-
-.lx-kbd {
   display: inline-grid;
   place-items: center;
 }
@@ -131,9 +136,40 @@
 }
 
 @media (hover: hover) {
-  .lx-icon-button:hover {
+  .lx-icon-button:hover:not(:disabled) {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
+  }
+}
+
+.lx-icon-button:active:not(:disabled),
+.lx-ghost-button:active:not(:disabled) {
+  background: var(--lx-veil-3);
+}
+
+/* Off: every small control reads as not to be pressed, as a button does. */
+.lx-icon-button:disabled,
+.lx-ghost-button:disabled,
+.lx-input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* On a touch screen a small control keeps its size and draws, but a finger finds it in a 44px
+   square around it: an invisible edge past its own. */
+@media (pointer: coarse) {
+  .lx-icon-button,
+  .lx-ghost-button {
+    position: relative;
+  }
+  .lx-icon-button::before,
+  .lx-ghost-button::before {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -154,7 +190,7 @@
 }
 
 @media (hover: hover) {
-  .lx-ghost-button:hover {
+  .lx-ghost-button:hover:not(:disabled) {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
   }
@@ -360,37 +396,104 @@ button.lx-chooser:hover,
   border-color: var(--lx-focus);
 }
 
-.lx-switch {
-  position: relative;
-  width: 30px;
-  height: 18px;
-  padding: 0;
+/* The settings row, every place's (the model's settings, the localixd panel): a name, then a
+   value or a switch, then a chevron where it opens something. Every row is at least 28px, one
+   line of text: switching, hovering or choosing never changes the area's height, and a name too
+   long for one line wraps instead of being cut off. */
+.lx-setting {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: var(--lx-space-0) var(--lx-space-2);
   border: 0;
-  border-radius: var(--lx-radius-round);
-  background: var(--lx-veil-3);
-  transition: background-color var(--lx-duration-micro) var(--lx-ease-soft);
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
-.lx-switch[aria-checked='true'] {
+@media (hover: hover) {
+  button.lx-setting:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-setting-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-setting-value {
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--lx-fg-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A switch ends where a chevron's glyph and an icon button's glyph end, not at the row's edge. */
+.lx-setting > .lx-switch {
+  margin-right: var(--lx-space-1);
+}
+
+.lx-setting-chevron {
+  flex: none;
+  color: var(--lx-fg-faint);
+}
+
+.lx-switch-field {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* The one switch (`SwitchMark`): a track and a knob that sits inside it, centred. */
+.lx-switch {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  border-radius: var(--lx-radius-round);
+  background: var(--lx-veil-4);
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+.lx-switch[data-on] {
   background: var(--lx-ink);
 }
 
-.lx-switch-thumb {
+.lx-switch-knob {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--lx-fg);
   transition:
-    transform var(--lx-duration-item) var(--lx-ease-emphasized),
+    translate var(--lx-duration-item) var(--lx-ease-emphasized),
     background-color var(--lx-duration-micro);
 }
 
-.lx-switch[aria-checked='true'] .lx-switch-thumb {
-  transform: translateX(12px);
+.lx-switch[data-on] .lx-switch-knob {
+  translate: 12px 0;
   background: var(--lx-on-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-switch,
+  .lx-switch-knob {
+    transition: none;
+  }
 }
 
 .lx-segmented {
@@ -500,6 +603,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   background: transparent;
   color: var(--lx-fg);
   outline: none;
+}
+
+/* The filter's focus is its line, drawn in the focus colour: a ring would frame the menu's top. */
+.lx-menu-filter:focus-visible {
+  border-bottom-color: var(--lx-focus);
 }
 
 .lx-menu-filter::placeholder {
@@ -728,4 +836,23 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
     black calc(100% - var(--lx-fade)),
     transparent
   );
+}
+
+/* A command to copy (`controls/copy-command.tsx`): the code on the code ground, Copy at its end.
+   One line that scrolls sideways (`.lx-across`), fading at the edge that has more. */
+.lx-command {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  width: 100%;
+  padding: var(--lx-space-1) var(--lx-space-1) var(--lx-space-1) var(--lx-space-3);
+  border: 1px solid var(--lx-line);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-code-bg);
+  text-align: left;
+}
+
+.lx-command-text {
+  flex: 1;
+  font-size: var(--lx-text-sm);
 }

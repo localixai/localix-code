@@ -5,7 +5,7 @@
  * relinks `~/.local/bin/localixd`); a newer daemon needs a newer extension, and the person is sent
  * to the editor's extension updates. Each version and protocol is handled once a run.
  */
-import { LOCALIX_PROTOCOL } from '@localix-ai/localixd-sdk'
+import { LOCALIX_PROTOCOL, OLDEST_DAEMON_PROTOCOL } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
@@ -46,7 +46,12 @@ export class ProtocolGuard {
 
   private async decide(version: string, protocol: number): Promise<void> {
     const found = await foundKind(this.deps.locate)
-    const move = protocolMove(protocol, LOCALIX_PROTOCOL, found?.kind ?? 'ours')
+    const move = protocolMove(
+      protocol,
+      LOCALIX_PROTOCOL,
+      OLDEST_DAEMON_PROTOCOL,
+      found?.kind ?? 'ours',
+    )
     this.deps.log.warn(
       `localixd ${version} speaks protocol ${protocol}, this extension ${LOCALIX_PROTOCOL}: ${move}`,
     )

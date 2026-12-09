@@ -25,6 +25,11 @@ export interface Slots {
    */
   readonly here?: Product
   /**
+   * The host shows the welcome itself, over its whole window (the app lays a page of its own over
+   * every view it holds, `mountWelcome`): its chats never show it.
+   */
+  readonly ownWelcome?: boolean
+  /**
    * The ways this host offers to sign in to a Localix account, and how to start one: the welcome
    * then opens on them, with a way on without one. None where the host offers no account.
    */

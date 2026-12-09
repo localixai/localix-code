@@ -1,0 +1,146 @@
+/* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
+   ui's settings rows (`.lx-setting`, in `controls.css`), a small head over a group only where it
+   names one; each detail a page inside the panel with Back. The rows' text lines up with the
+   state's and the heads' left edge: the rows keep their padding, the rest takes the same. */
+.lx-dpanel,
+.lx-dpage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-5);
+}
+
+.lx-dpage {
+  min-height: 0;
+  height: 100%;
+}
+
+.lx-dstatus {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-2);
+  /* Restart's glyph stands in the column of the rows' chevrons under it. */
+  padding: 0 var(--lx-space-0) 0 var(--lx-space-2);
+}
+
+.lx-dstatus-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-dstatus-name {
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lx-dstatus-said {
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 16px;
+}
+
+.lx-dstatus-name[data-phase='failed'],
+.lx-dstatus-name[data-phase='missing'] {
+  color: var(--lx-error);
+}
+
+.lx-dgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-1);
+}
+
+.lx-dgroup-head {
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.lx-dgroup-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A fact's value may be long (a path): it keeps more of the line than a setting's. */
+.lx-dfact {
+  max-width: 70%;
+}
+
+/* A starred model's Unstar shows when its row is pointed at or holds the focus. */
+.lx-dstar > .lx-icon-button {
+  flex: none;
+  margin-right: calc(-1 * var(--lx-space-1));
+  opacity: 0;
+}
+
+.lx-dstar:hover > .lx-icon-button,
+.lx-dstar:focus-within > .lx-icon-button {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lx-dstar > .lx-icon-button {
+    opacity: 1;
+  }
+}
+
+.lx-dpage-head {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+}
+
+.lx-dpage-title {
+  margin: 0;
+  font-size: var(--lx-text-base);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lx-dpage-said {
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-dpage-field {
+  width: 100%;
+  resize: vertical;
+}
+
+/* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
+.lx-daemon-lines {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--lx-space-2);
+  overflow: auto;
+  list-style: none;
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  line-height: 20px;
+}
+
+.lx-daemon-line {
+  display: flex;
+  gap: var(--lx-space-2);
+  white-space: nowrap;
+}
+
+.lx-daemon-line-at,
+.lx-daemon-line-fields {
+  color: var(--lx-fg-soft);
+}
+
+.lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
+.lx-daemon-line[data-level='error'] .lx-daemon-line-event {
+  color: var(--lx-warning);
+}

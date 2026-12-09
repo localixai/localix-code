@@ -2,7 +2,9 @@
 //! or the side's gear, in the project shown; what the person changes there is kept (settings.rs)
 //! and the whole window takes it at once: the menus' shortcuts, the theme, the glass, the fonts.
 //! Its Updates are update.rs's: the page is told whenever how far an update is changed, and the
-//! checks made for the person start here.
+//! checks made for the person start here. Its two rows that localixd keeps (settings_daemon.rs)
+//! are drawn as held; a change of one is told to the app (`Heard::Setting`), which sets it in
+//! localixd, and the page is drawn again with localixd's answer (`said`).
 
 use std::sync::{Arc, Weak};
 
@@ -148,13 +150,26 @@ impl On<'_> {
     }
 }
 
-/// The page's call that draws `settings`, with what was wrong with the last change.
+/// The page's call that draws `settings`, and the two localixd keeps as held, with what was
+/// wrong with the last change.
 fn script(settings: &settings::Settings, error: Option<&str>) -> String {
+    let mut page = settings.page();
+    settings::daemon::held().now().shown_in(&mut page);
     format!(
-        "P({},{})",
-        settings.page(),
+        "P({page},{})",
         serde_json::to_string(&error).unwrap_or_else(|_| "null".into())
     )
+}
+
+/// Settings, when it is open, drawn again as the settings are now: localixd told the two it
+/// keeps, after a change of any client's or as the answer to the person's own, or refused that
+/// (`error`, its words, shown as any change's that did not take).
+pub(in crate::browser) fn said(shared: &Shared, error: Option<&str>) {
+    // Painted with the lock let go: the window's loop takes it too.
+    let brush = crate::lock(&shared.settings).as_ref().map(Panel::brush);
+    if let Some(panel) = brush {
+        panel.paint(&script(&settings::now(), error));
+    }
 }
 
 /// The page's call that draws how far the app's update is.
@@ -308,6 +323,18 @@ fn changed(shared: &Weak<Shared>, proxy: &tao::event_loop::EventLoopProxy<Cmd>, 
     }
     if let Some(asked) = asked["daemon"].as_str() {
         return daemon(&shared, proxy, asked);
+    }
+    // A row localixd keeps is set there by the app: the page, which shows the choice already,
+    // is drawn again with localixd's answer.
+    match settings::daemon::asked(&asked) {
+        Ok(kept) if !kept.is_empty() => {
+            for (key, value) in &kept {
+                shared.heard("", crate::browser::Heard::Setting { key, value });
+            }
+            return;
+        }
+        Ok(_) => {}
+        Err(why) => return said(&shared, Some(&why)),
     }
     let chose = asked.get("localixd").is_some();
     let change = serde_json::from_str(posted).map_err(|why| why.to_string());

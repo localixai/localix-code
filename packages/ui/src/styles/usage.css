@@ -146,8 +146,13 @@
 
 /* ─── The card the usage ring opens ─── */
 .lx-usage-card {
+  display: flex;
+  flex-direction: column;
   gap: var(--lx-space-3);
+  min-width: 220px;
   width: min(280px, calc(100vw - 32px));
+  padding: var(--lx-space-2) var(--lx-space-3);
+  font-size: var(--lx-text-sm);
 }
 
 /* One line of the ring's card: a label and its figure, a dim line of detail under them. */

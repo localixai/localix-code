@@ -30,9 +30,9 @@ describe('cuesOf', () => {
     expect(cuesOf(first.seen, seen({ running: true, replies: 4 })).cues).toEqual([])
   })
 
-  test('each new step is a tick', () => {
+  test('an agent step plays nothing: the hand is not buzzed while the person only reads', () => {
     const before = seen({ running: true, steps: 1, base: 0 })
-    expect(cuesOf(before, seen({ running: true, steps: 3 })).cues).toEqual(['step'])
+    expect(cuesOf(before, seen({ running: true, steps: 3 })).cues).toEqual([])
   })
 
   test('a turn that ends is success; stopped by the person, nothing; ended otherwise, a warning', () => {

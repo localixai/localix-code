@@ -7,12 +7,12 @@
  * While the host sets the daemon up, its progress instead (`setup-progress.tsx`).
  */
 import type { Action, ConnectionView, Intent, Problem, ProblemLink } from '@localix-code/contracts'
-import { useState } from 'react'
 
 import { useDaemonActions } from '../abilities.tsx'
 import { useSlots } from '../slots.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
 import { Button } from '../controls/button.tsx'
+import { CopyCommand } from '../controls/copy-command.tsx'
 import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { SetupProgress, useSetupStep } from './setup-progress.tsx'
@@ -34,34 +34,6 @@ const ACTION_FACES: {
   logs: { label: 'Show logs', icon: 'doc', look: 'quiet' },
   'update-extension': { label: 'Check for Extension Updates', icon: 'arrow-up', look: 'quiet' },
   'show-extension': { label: 'Show Extension', icon: 'open', look: 'quiet' },
-}
-
-function CopyCommand({
-  command,
-  post,
-}: {
-  readonly command: string
-  readonly post: (intent: Intent) => void
-}) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <div className="lx-command">
-      <code className="lx-command-text">{command}</code>
-      <button
-        type="button"
-        className="lx-icon-button lx-icon-button-sm"
-        aria-label={copied ? 'Copied' : 'Copy the command'}
-        title={copied ? 'Copied' : 'Copy'}
-        onClick={() => {
-          post({ type: 'copy', text: command })
-          setCopied(true)
-        }}
-        onBlur={() => setCopied(false)}
-      >
-        <Icon name={copied ? 'check' : 'copy'} />
-      </button>
-    </div>
-  )
 }
 
 /** What is offered when the host does none of a problem's actions. */
@@ -147,7 +119,7 @@ export function ConnectionScreen({
       role={settled ? 'status' : 'alert'}
     >
       {first && here !== undefined ? (
-        <ProductPicture product={here} live className="lx-connection-picture" />
+        <ProductPicture product={here} size="hero" live />
       ) : (
         <Icon name={mark} size={20} className="lx-connection-mark" />
       )}
@@ -155,7 +127,13 @@ export function ConnectionScreen({
         {problem.title}
       </h1>
       <p className="lx-connection-detail">{problem.detail}</p>
-      {missing && !settled ? <CopyCommand command={INSTALL_COMMAND} post={post} /> : null}
+      {missing && !settled ? (
+        <CopyCommand
+          command={INSTALL_COMMAND}
+          copy={(text) => post({ type: 'copy', text })}
+          className="lx-connection-command"
+        />
+      ) : null}
       {actions.length > 0 ? <Actions actions={actions} post={post} /> : null}
       {problem.link ? <ReadMore link={problem.link} /> : null}
     </section>

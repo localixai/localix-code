@@ -90,6 +90,7 @@ impl Desk {
             Heard::Git(said) => self.person_on_git(key, said),
             Heard::Unattended { code, took } => self.unattended(key, Some((code, took))),
             Heard::Rang => self.unattended(key, None),
+            Heard::Setting { key, value } => self.setting_asked(key, value),
         }
     }
 

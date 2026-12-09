@@ -1,12 +1,15 @@
 //! The person's settings for the window: its appearance (theme, how much of the desktop shows
 //! through, the fonts), a terminal's (which Option key it takes for Meta, whether its ligatures
-//! join, where a link Command-clicked in it opens: `settings_terminal.rs`), whether agents go on in their terminals as the app opens, when
-//! a command that finished out of sight is told (`settings_notice.rs`), whether the agents in the
-//! chats reach the window's tools (`settings_access.rs`), and the shortcuts they
-//! changed. Kept in `settings.json` under the config directory,
-//! read once, written whole on each change; a file that does not read is
-//! the defaults (and left as it is until the person changes something, when it is kept beside as
-//! `settings.json.bad`).
+//! join, where a link Command-clicked in it opens: `settings_terminal.rs`), whether the agents in
+//! the chats reach the window's tools (`settings_access.rs`), and the shortcuts they changed.
+//! Kept in `settings.json` under the config directory, read once, written whole on each change;
+//! a file that does not read is the defaults (and left as it is until the person changes
+//! something, when it is kept beside as `settings.json.bad`). A name the file holds that is no
+//! setting here is passed over, so a file of an older version still reads.
+//!
+//! Whether agents go on in their terminals as the app opens, and when a command that finished
+//! out of sight is told (`settings_notice.rs`), are kept by localixd instead, for every client of
+//! the machine (`settings_daemon.rs`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +23,8 @@ use super::shortcuts::{self, Chord};
 
 #[path = "settings_access.rs"]
 mod access;
+#[path = "settings_daemon.rs"]
+pub(super) mod daemon;
 #[path = "settings_flag.rs"]
 mod flag;
 #[path = "settings_notice.rs"]
@@ -108,8 +113,6 @@ pub(super) struct Settings {
     pub option_meta: OptionMeta,
     pub ligatures: Ligatures,
     pub updates: super::updates::Updates,
-    pub resume_agents: super::agents::Resuming,
-    pub command_notice: CommandNotice,
     pub agent_access: AgentAccess,
     /// The shortcuts the person changed, by id: a chord, or none (taken off).
     pub shortcuts: BTreeMap<String, Option<String>>,
@@ -131,8 +134,6 @@ impl Default for Settings {
             option_meta: OptionMeta::Off,
             ligatures: Ligatures::On,
             updates: super::updates::Updates::Auto,
-            resume_agents: super::agents::Resuming::On,
-            command_notice: CommandNotice::After30s,
             agent_access: AgentAccess::On,
             shortcuts: BTreeMap::new(),
             localixd: None,
@@ -188,8 +189,6 @@ impl Settings {
         chosen(change, "updates", &mut self.updates)?;
         chosen(change, "option_meta", &mut self.option_meta)?;
         chosen(change, "ligatures", &mut self.ligatures)?;
-        chosen(change, "resume_agents", &mut self.resume_agents)?;
-        chosen(change, "command_notice", &mut self.command_notice)?;
         chosen(change, "agent_access", &mut self.agent_access)?;
         if let Some(font) = text("ui_font") {
             if !UI_FONTS.iter().any(|(id, _, _)| *id == font) {
@@ -337,6 +336,8 @@ pub(super) fn change(change: &Value) -> Result<Settings, String> {
 pub(super) fn look_script(settings: &Settings) -> String {
     let mut look = settings.look();
     look["reader"] = super::frame::screen_reader().into();
+    // The window lays the welcome over all it holds (welcome.rs), so its chats never show it.
+    look["windowWelcome"] = super::welcome::OVER_WINDOW.into();
     format!(
         "(()=>{{const l={look};window.__deskLook=l;const put=()=>{{const r=document.documentElement,s=r.style;\
          s.setProperty('--ui-font',l.ui);s.setProperty('--mono',l.mono);s.setProperty('--mono-size',l.size+'px');\

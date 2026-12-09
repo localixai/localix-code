@@ -23,6 +23,7 @@ import { harnessId } from '@localix-code/contracts'
 import type { CallError } from './link.ts'
 import { describe } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
+import { noteModel } from './prefs.ts'
 import { nextSeq } from './reads.ts'
 import { askEverySignIn, askSignIn } from './sign-in.ts'
 import type { Tx } from './tx.ts'
@@ -140,6 +141,7 @@ export function onDraftOption(tx: Tx, intent: Extract<CoreIntent, { type: 'draft
   const chosen = { ...tx.state.draft.chosen, [option.id]: intent.value }
   tx.state = { ...tx.state, draft: { ...tx.state.draft, chosen } }
   setDraft(tx, { options: options.map((entry) => (entry.id === option.id ? next : entry)) })
+  if (option.category === MODEL && typeof intent.value === 'string') noteModel(tx, intent.value)
   const harness = option.category === MODEL ? groupOf(option, intent.value) : null
   if (harness === null || harness === tx.state.view.draft.harness) return
   setDraft(tx, { harness })

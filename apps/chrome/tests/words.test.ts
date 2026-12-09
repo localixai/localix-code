@@ -13,7 +13,7 @@ const PROBLEMS: readonly Problem[] = ['missing', 'forbidden', 'ended']
 describe('setupWords', () => {
   test('every problem has a title, a sentence and one command', () => {
     for (const problem of PROBLEMS) {
-      const words = setupWords(problem)
+      const words = setupWords(problem, 'Linux')
       expect(words.title.length).toBeGreaterThan(0)
       expect(words.lead.length).toBeGreaterThan(0)
       expect(words.command.trim()).not.toContain('\n')
@@ -21,15 +21,23 @@ describe('setupWords', () => {
   })
 
   test('installing and updating are the installer; letting Chrome in is localixd browsers', () => {
-    expect(setupWords('missing').command).toBe(INSTALL)
-    expect(setupWords('ended').command).toBe(INSTALL)
-    expect(setupWords('forbidden').command).toBe('localixd browsers')
+    expect(setupWords('missing', 'Linux').command).toBe(INSTALL)
+    expect(setupWords('ended', 'Linux').command).toBe(INSTALL)
+    expect(setupWords('forbidden', 'Linux').command).toBe('localixd browsers')
     expect(NPM).toContain('localixd browsers')
+  })
+
+  test('a Mac downloads the app to install or update; elsewhere, and to let Chrome in, the command', () => {
+    expect(setupWords('missing', 'macOS').app).toBe(true)
+    expect(setupWords('ended', 'macOS').app).toBe(true)
+    expect(setupWords('forbidden', 'macOS').app).toBe(false)
+    for (const problem of PROBLEMS) expect(setupWords(problem, 'Linux').app).toBe(false)
+    for (const problem of PROBLEMS) expect(setupWords(problem, 'Windows').app).toBe(false)
   })
 
   test('no word asks for a port, a token or a file', () => {
     for (const problem of PROBLEMS) {
-      const { title, lead } = setupWords(problem)
+      const { title, lead } = setupWords(problem, 'Linux')
       expect(`${title} ${lead}`).not.toMatch(/port|token|toml|config/i)
     }
   })

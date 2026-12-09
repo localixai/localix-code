@@ -4,14 +4,13 @@
  * its port, token and folder). Where the app cannot run a server (the page alone in a browser),
  * the form opens at once instead.
  */
-import { Laptop, Smartphone } from 'lucide-react'
 import { useState } from 'react'
 
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 import type { Local } from './local.ts'
 import { LocalNew } from './local-new.tsx'
 import type { AgentKey } from './local-wire.ts'
-import { Row } from './settings-parts.tsx'
+import { WhereChoice } from './where-choice.tsx'
 
 export interface AddServerSheetProps {
   readonly open: boolean
@@ -41,23 +40,13 @@ export function AddServerSheet({ open, close, local, another, create }: AddServe
         {phone ? (
           <LocalNew local={local} base act="Set up" done={create} />
         ) : (
-          <div className="phone-settings-group">
-            <Row
-              icon={Smartphone}
-              label="On this phone"
-              detail="Ubuntu, localixd and your agents, in one tap"
-              onSelect={() => setPhone(true)}
-            />
-            <Row
-              icon={Laptop}
-              label="Another machine"
-              detail="localixd's port and a device token"
-              onSelect={() => {
-                shut()
-                another()
-              }}
-            />
-          </div>
+          <WhereChoice
+            phone={() => setPhone(true)}
+            computer={() => {
+              shut()
+              another()
+            }}
+          />
         )}
       </div>
     </MobileDrawer>

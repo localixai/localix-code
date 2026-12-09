@@ -16,7 +16,7 @@ function drawSources(keep) {
         const show = () => go("sources", { title: source.title, note: source.repo, source: source.id });
         return el("div.src", { "data-id": source.id, role: "button", tabindex: "0", "aria-label": "Show what " + source.title + " lists", onclick: show,
             onkeydown: (event) => { if (event instanceof KeyboardEvent && event.key === "Enter" && event.target === event.currentTarget)
-                show(); } }, el("span.tile", { "aria-hidden": "true" }, glyph(G.sources)), el("div.w", null, el("div.t", null, el("span", { text: source.title }), el("span.n", { text: TRUST[source.trust] || "" })), el("div.s", { text: [many(source.listings) + (source.listings === 1 ? " listing" : " listings"), ago(source.ago), source.repo].join(" · ") }), source.problem ? el("div.p", { text: "Could not be read: " + source.problem, title: source.problem }) : null), menuButton("button.ico", null, source.title + " Actions", () => [
+                show(); } }, el("span.tile", { "aria-hidden": "true" }, glyph(G.sources)), el("div.w", null, el("div.t", null, el("span", { text: source.title }), el("span.n", { text: TRUST[source.trust] || "" })), el("div.s", { text: [many(source.listings) + (source.listings === 1 ? " listing" : " listings"), ago(source.ago), source.repo].join(" · ") }), source.problem ? el("div.p", { text: "Could not be read: " + source.problem, title: source.problem }) : null), menuButton("button.btn.plain.ico", null, source.title + " Actions", () => [
             { label: "Update Now", run: () => act({ do: "source-read", id: source.id }) }, { line: true },
             { label: "Remove…", run: () => act({ do: "source-remove", id: source.id }) }
         ]));
@@ -24,7 +24,7 @@ function drawSources(keep) {
     const groups = Object.values(HOLDS).filter((holds) => sources.some((source) => source.holds === holds)).flatMap((holds) => [
         el("div.label", { text: holds }), ...sources.filter((source) => source.holds === holds).map(row)
     ]);
-    put([head(NAMES.sources, NOTES.sources, removed ? el("button.btn.plain", { text: "Restore Defaults", onclick: () => act({ do: "sources-restore" }) }) : null, el("button.ico", { title: "Update All Sources Now", "aria-label": "Update All Sources Now", onclick: () => act({ do: "refresh" }) }, glyph(G.updates)), el("button.btn", { text: "Add Source…", "aria-haspopup": "dialog", onclick: () => act({ do: "source-add" }) })),
+    put([head(NAMES.sources, NOTES.sources, removed ? el("button.btn.plain", { text: "Restore Defaults", onclick: () => act({ do: "sources-restore" }) }) : null, el("button.btn.plain.ico", { title: "Update All Sources Now", "aria-label": "Update All Sources Now", onclick: () => act({ do: "refresh" }) }, glyph(G.updates)), el("button.btn", { text: "Add Source…", "aria-haspopup": "dialog", onclick: () => act({ do: "source-add" }) })),
         ...(groups.length ? groups : [el("div.empty", { text: "No sources" })])], keep, () => drawSources(true));
 }
 // The card the keys are at.

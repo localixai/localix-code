@@ -61,6 +61,8 @@ export const NOTE_METHODS = [
   '_ai.localix/sessions/pending',
   '_ai.localix/usage/changed',
   '_ai.localix/models/favorites_changed',
+  '_ai.localix/prefs/changed',
+  '_ai.localix/daemon/log',
   '_ai.localix/harnesses/changed',
   '_ai.localix/harnesses/preparing',
   'auth/status_update',

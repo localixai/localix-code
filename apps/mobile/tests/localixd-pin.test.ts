@@ -3,7 +3,8 @@
  * its SDK are released together under one version, and the app takes the SDK from its folder in
  * this repository (`localixd/sdk`, by `workspace:`), so the pin in `src-tauri/pins.json` follows
  * that SDK's version and never drifts from the contract the app is typed by. Bumping one without
- * the other fails here.
+ * the other fails here: after a release of the daemon, `bun scripts/pin-localixd.mjs` moves the
+ * pin to it.
  */
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'

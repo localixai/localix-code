@@ -1,7 +1,7 @@
 /**
  * The chat's corner for a host with no title bar over its chat, as the editor's view has: New
- * Chat (back to the start page, the chat's draft) and History (the chats over the screen), told
- * to the page as the editor's title actions tell it. The app's window and Chrome's side panel
+ * Chat (back to the start page, the chat's draft), History (the chats over the screen) and
+ * localixd (the daemon, its agents and the chat's settings, over the screen), told to the page as the editor's title actions tell it. The app's window and Chrome's side panel
  * give it to `mount` as their `corner`.
  */
 import type { HostMessage } from '@localix-code/contracts'
@@ -22,6 +22,12 @@ export function ChatCorner({ tell }: { readonly tell: (message: HostMessage) => 
         label="Chat History"
         size="sm"
         onClick={() => tell({ type: 'show', screen: 'history' })}
+      />
+      <IconButton
+        icon="pulse"
+        label="Manage localixd"
+        size="sm"
+        onClick={() => tell({ type: 'show', screen: 'daemon' })}
       />
     </>
   )

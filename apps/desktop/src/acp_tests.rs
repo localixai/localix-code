@@ -90,6 +90,7 @@ fn agents() -> Arc<Agents> {
         key: String::new(),
         system: None,
         named: None,
+        needs: Version(0, 1, 0),
     });
     Agents::with(no_path, Arc::new(daemon))
 }
@@ -316,6 +317,7 @@ fn an_install_asked_with_no_newer_release_tells_the_page_so() {
         key: String::new(),
         system: None,
         named: None,
+        needs: Version(0, 1, 0),
     });
     let agents = Agents::with(no_path, Arc::new(daemon));
     agents.posted("\"update\"", &tab);

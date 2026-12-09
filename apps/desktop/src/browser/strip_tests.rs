@@ -307,3 +307,12 @@ fn the_page_is_told_the_agents_installed_as_data() {
     // What is not a list of agents is none of them, never script.
     assert_eq!(starts("alert(1)"), "AG([])");
 }
+
+/// A tab's glyph and its close mark are line icons: without the rule that strokes them, every
+/// path fills in black, and the tabs and the session list show dark blots for icons.
+#[test]
+fn a_tabs_line_glyph_is_stroked_never_filled() {
+    let rule = ".i>svg,.x svg{display:block;fill:none;stroke:currentColor;";
+    assert!(PAGE.contains(rule), "the strip strokes its tabs' glyphs");
+    assert!(PAGE.contains(".i.pic svg{width:14px;height:14px;fill:initial;stroke:none}"));
+}

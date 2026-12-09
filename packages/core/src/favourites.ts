@@ -42,7 +42,7 @@ export function onStarFailed(tx: Tx, error: CallError): void {
   askFavourites(tx)
 }
 
-/** The list not read (a localixd from before it kept stars): said once, never asked again. */
+/** The list not read: said; it is asked again at the next link. */
 export function onFavouritesFailed(tx: Tx, error: CallError): void {
   log(tx, 'warn', `the starred models could not be read: ${error.message}`)
 }

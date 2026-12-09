@@ -29,6 +29,13 @@ pub(super) fn page(title: &str) -> String {
     )
 }
 
+/// The page as the app's welcome (`Kind::welcome`): the chat's own page, its root marked
+/// `data-welcome`, so it draws the welcome alone and says `welcome done` at its end
+/// (`ui/chat/entry.tsx`).
+pub(super) fn welcome() -> String {
+    page("Welcome to Localix Code").replacen("<html", "<html data-welcome", 1)
+}
+
 /// The frame that tells the page `what` (`installing`, `begun`, `closed`, `failed`) of link
 /// `link`, with `data`: JSON already, checked where it was read. Links are numbered in the order
 /// they began, so the page drops what a link it no longer has said late.

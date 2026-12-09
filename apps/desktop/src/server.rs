@@ -191,6 +191,8 @@ pub fn run(bound: &Bound, browser: Option<Browser>) -> i32 {
     };
     let desk = Desk::new(browser, crate::paths::shots(), events, Arc::new(store));
     desk.keep_shell_files_in(crate::paths::data().join("shell"));
+    // The settings localixd keeps, read as the app opens: an agent goes on by them.
+    desk.hear_settings();
     // The window's tools for the agents in its chats, served once the first chat asks.
     let allowed: agents::Allowed = Arc::new(crate::browser::agents_reach_window);
     desk.serve_agents(Arc::new(agents::Agents::new(

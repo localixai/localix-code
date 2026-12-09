@@ -115,6 +115,8 @@
 
 .lx-older {
   display: flex;
+  /* Centred both ways: the button and its loading line stand on the same middle, no jump. */
+  align-items: center;
   justify-content: center;
   min-height: 24px;
   color: var(--lx-fg-faint);

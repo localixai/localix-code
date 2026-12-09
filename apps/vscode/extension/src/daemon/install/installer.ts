@@ -6,13 +6,16 @@
  * `npx` is there, the daemon runs through npx meanwhile (never in place of an installed one).
  * A release with no build for this system is neither: the pages say where localixd runs, once,
  * and nothing is run or retried (the next window's start reads the release again).
- * Where a localixd is found (one too old for this client), an install goes ahead only when the
- * latest release is newer than it: the same version would speak the same protocol, so the pages
- * are told there is nothing newer instead (the core's `newest`). Each install ends with the
+ * An install brings the latest release, never older than the SDK's `DAEMON_VERSION`, the daemon
+ * whose contract this extension is built on (`installTarget`). Where a localixd is found (one too
+ * old for this client), it goes ahead only when that is newer than it: the same version would
+ * speak the same protocol, so the pages are told there is nothing newer instead (the core's
+ * `newest`). Each install ends with the
  * placed program's `browsers`, whose failure is logged. Updates are `daemon-updates.ts`'s.
  */
 import { homedir } from 'node:os'
 
+import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
@@ -26,7 +29,7 @@ import { linkOf } from './placement.ts'
 import type { Installed } from './run-install.ts'
 import { NoBuild, runInstall } from './run-install.ts'
 import { installInTerminal } from './terminal.ts'
-import { releaseHelps } from './update-policy.ts'
+import { installTarget, releaseHelps } from './update-policy.ts'
 
 export interface InstallerDeps {
   readonly log: Log
@@ -96,9 +99,10 @@ export class DaemonInstaller {
   }
 
   private async install(title: string, searched: readonly string[]): Promise<void> {
-    if (!(await this.newerThanFound())) return
+    const version = await this.targetOverFound()
+    if (version === null) return
     try {
-      const installed = await this.download(null, vscode.ProgressLocation.Notification, title)
+      const installed = await this.download(version, vscode.ProgressLocation.Notification, title)
       this.deps.log.info(`localixd ${installed.version} installed: ${installed.path}`)
       this.noBuild = null
       this.deps.useFallback(null)
@@ -109,20 +113,21 @@ export class DaemonInstaller {
   }
 
   /**
-   * Whether an install can bring a newer localixd than the one found: always when none is found
-   * or it says no version; else only when the latest release is newer, and if not, says so.
+   * The localixd an install brings (`installTarget`: the latest release, never older than the
+   * SDK's `DAEMON_VERSION`), or null when it would bring nothing newer than the one found, which
+   * is then said. A copy found that says no version is replaced.
    */
-  private async newerThanFound(): Promise<boolean> {
+  private async targetOverFound(): Promise<string | null> {
+    const latest = await latestRelease().catch(() => null)
+    const target = installTarget(latest, DAEMON_VERSION)
     const found = await this.deps.locate()
     const have = found.found ? await installedVersion(found.path) : null
-    if (have === null) return true
-    const latest = await latestRelease().catch(() => null)
-    if (releaseHelps(latest, have)) return true
+    if (have === null || releaseHelps(target, have)) return target
     this.deps.log.warn(
-      `localixd ${have} is found and the latest release is ${String(latest)}: nothing newer to install`,
+      `localixd ${have} is found and the newest to install is ${target}: nothing newer to install`,
     )
     this.deps.newest()
-    return false
+    return null
   }
 
   /** The signed download of `version` (null: the latest), placed; the progress where asked. */

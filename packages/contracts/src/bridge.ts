@@ -6,6 +6,7 @@
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
+import type { SettingField } from './prefs.ts'
 import type { Action, Route } from './state.ts'
 import type { TerminalKey } from './terminal.ts'
 import type {
@@ -39,10 +40,11 @@ export const HOST_MESSAGES = [
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
 
-export const SCREENS = ['history', 'agents', 'usage'] as const
+export const SCREENS = ['history', 'agents', 'usage', 'daemon'] as const
 /**
  * A layer a page opens over its chat when a host's action asks: the chat history, the agents,
- * the plan's usage (the phone's Settings opens the last two).
+ * the plan's usage (the phone's Settings opens the last two), and localixd itself, the one place
+ * every host manages the daemon from.
  */
 export type Screen = (typeof SCREENS)[number]
 
@@ -156,6 +158,9 @@ export const INTENTS = [
   'code.terminal',
   'pick',
   'model.favorite',
+  'setting',
+  'daemon.restart',
+  'daemon.log',
   'problems.fix',
   'changes.review',
   'branch.pick',
@@ -374,6 +379,12 @@ export type Intent =
   | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */
   | { readonly type: 'model.favorite'; readonly value: string; readonly on: boolean }
+  /** A setting changed in a page: kept by localixd for every client (`prefs.ts`). */
+  | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
+  /** localixd restarts itself (`_ai.localix/daemon/restart`); every client links again. */
+  | { readonly type: 'daemon.restart' }
+  /** The localixd screen starts or stops following the daemon's own log. */
+  | { readonly type: 'daemon.log'; readonly on: boolean }
   /**
    * Choose an option of the new chat before it exists; a model of another harness makes that the
    * chat's harness (the daemon is asked for its options again).

@@ -58,6 +58,8 @@ pub(in super::super) enum Cmd {
     Seek(Seek),
     /// The person's settings changed: the window takes them.
     Restyle,
+    /// The app's welcome was finished, skipped or put away (welcome.rs): seen, and let go.
+    Welcomed,
     /// Tell the strip what the window holds (a tab's title changed).
     Strip,
     /// The window goes to the project of this key (one the app just made, the person's pick).
@@ -168,6 +170,7 @@ impl Cmd {
             | Cmd::Ask(..)
             | Cmd::Link(..)
             | Cmd::Outside(_)
+            | Cmd::Welcomed
             | Cmd::Exit(_) => Route::Current,
         }
     }
@@ -185,7 +188,8 @@ impl Cmd {
             | Cmd::SideClicked(_)
             | Cmd::NavClicked(_)
             | Cmd::DocsClicked(..)
-            | Cmd::StatusClicked(_) => Drawn::Settles,
+            | Cmd::StatusClicked(_)
+            | Cmd::Welcomed => Drawn::Settles,
             Cmd::Peek { .. }
             | Cmd::Paint(_)
             | Cmd::TermProbe(..)

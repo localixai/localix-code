@@ -9,12 +9,12 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use super::{
-    ATTACH, CLOSE, COPY, EXITED, FIND, FRAME, INPUT, Incoming, LINK_AT, OPEN, RESIZE, SCROLL,
-    SCROLL_TO, SELECT, greeted, read,
+    ATTACH, CLOSE, COPY, EXITED, FIND, FRAME, INPUT, Incoming, LINK_AT, OPEN, PREFS_CHANGED,
+    PREFS_GET, PREFS_SET, RESIZE, SCROLL, SCROLL_TO, SELECT, greeted, read,
 };
 
 /// Each method by the schema's type that carries it (its `x-method`).
-const METHODS: [(&str, &str); 13] = [
+const METHODS: [(&str, &str); 16] = [
     ("TerminalsOpenParams", OPEN),
     ("TerminalsAttachParams", ATTACH),
     ("TerminalsInputParams", INPUT),
@@ -28,6 +28,9 @@ const METHODS: [(&str, &str); 13] = [
     ("TerminalsLinkAtParams", LINK_AT),
     ("TerminalsFrameNotification", FRAME),
     ("TerminalsExitedNotification", EXITED),
+    ("PrefsGetResult", PREFS_GET),
+    ("PrefsSetParams", PREFS_SET),
+    ("PrefsChangedNotification", PREFS_CHANGED),
 ];
 
 fn at(path: &str) -> PathBuf {
@@ -198,4 +201,16 @@ fn the_daemon_is_spoken_to_only_in_acp_2_with_the_extension() {
     assert_eq!(greeted(&answer(2, Some(super::PROTOCOL + 1))), None);
     assert!(greeted(&answer(1, Some(super::PROTOCOL))).is_some());
     assert!(greeted(&answer(2, None)).is_some());
+}
+
+#[test]
+fn a_change_of_the_settings_reads_as_every_setting_now() {
+    let changed = read(
+        r#"{"jsonrpc":"2.0","method":"_ai.localix/prefs/changed","params":{"prefs":{"desktop.resume-agents":"off","chat.enter-sends":true}}}"#,
+    );
+    let Incoming::Prefs(changed) = changed else {
+        panic!("{changed:?}");
+    };
+    assert_eq!(changed.prefs.extra["desktop.resume-agents"], json!("off"));
+    assert_eq!(changed.prefs.extra["chat.enter-sends"], json!(true));
 }

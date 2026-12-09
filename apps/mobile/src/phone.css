@@ -110,7 +110,15 @@ html {
 .phone-connect {
   align-self: stretch;
   justify-content: center;
-  height: var(--lx-control-lg);
+  height: 48px;
+  font-size: var(--lx-text-lg);
+}
+
+/* A field a finger types into is a finger tall, and its words the size of the page's (16px:
+   under that, a phone's browser zooms the page on focus). */
+.phone-field .lx-input {
+  height: 48px;
+  font-size: var(--lx-text-lg);
 }
 
 /* The address a link leads to, in full, before it leaves the app. */
@@ -124,9 +132,10 @@ html {
   overflow-wrap: anywhere;
 }
 
-/* Rows and controls the ui draws at a fixed editor size, each one a finger's reach on a phone. */
+/* Rows and controls the ui draws at a fixed editor size, each one a finger's reach on a phone:
+   a row the system's own lists' 48px, a button in a row of them 44px at the least. */
 .lx-sw-row {
-  height: 40px;
+  height: 48px;
 }
 
 .lx-list-entry,
@@ -135,8 +144,8 @@ html {
 .lx-model-row,
 .lx-model-search,
 .lx-option-back {
-  min-height: 44px;
-  height: 44px;
+  min-height: 48px;
+  height: 48px;
 }
 
 .lx-session-button {
@@ -148,8 +157,8 @@ html {
 }
 
 .lx-model-tab {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 .lx-switch {
@@ -169,8 +178,8 @@ html {
 }
 
 .lx-send {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 /* The composer's foot: Add, the mode and the model, usage and Send, each a finger's reach, the
@@ -181,19 +190,19 @@ html {
 }
 
 .lx-foot-icon {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 .lx-foot-chip {
-  height: 40px;
+  height: 44px;
   padding: 0 var(--lx-space-3);
   font-size: 14px;
 }
 
 .lx-usage-button {
-  min-width: 40px;
-  height: 40px;
+  min-width: 44px;
+  height: 44px;
   justify-content: center;
 }
 
@@ -914,6 +923,8 @@ html {
    with a row's words 16px further in. */
 .phone-panel {
   padding: 0 var(--lx-space-5) var(--lx-space-8);
+  /* A list scrolled to its end stops there: the sheet under the finger does not move with it. */
+  overscroll-behavior-y: contain;
 }
 
 .phone-panel:has(> .lx-model-panel) {
@@ -1345,6 +1356,56 @@ body,
   gap: var(--lx-space-2);
 }
 
+/* The two ways a person's agents run, as two large cards one over the other: the first screen
+   and the sheet that adds a server. */
+.where-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lx-space-3);
+}
+
+.where-way {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
+  width: 100%;
+  min-height: 88px;
+  padding: 16px;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
+  color: var(--lx-fg);
+  text-align: left;
+}
+
+.where-way:active {
+  background: color-mix(in srgb, var(--lx-fg) 11%, var(--lx-bg));
+}
+
+.where-way-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--lx-fg) 9%, var(--lx-bg));
+}
+
+.where-way-title {
+  font-size: var(--lx-text-lg);
+  font-weight: 600;
+}
+
+.where-way-about {
+  grid-column: 2;
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+  line-height: 1.35;
+}
+
 .setup-other {
   min-height: 48px;
   border: 0;
@@ -1389,15 +1450,9 @@ body,
 
 .setup-form {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--lx-space-4);
-}
-
-/* The picture: the product's own, as the welcome and every first screen draw it. */
-.setup-hero {
-  width: 224px;
-  height: auto;
-  margin-bottom: var(--lx-space-3);
 }
 
 @media (prefers-reduced-motion: reduce) {

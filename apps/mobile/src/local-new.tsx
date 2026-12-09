@@ -51,11 +51,12 @@ export function LocalNew({ local, only, act, done, base }: LocalNewProps) {
   const go = () => {
     setBusy(true)
     setSaid(null)
-    feel('choice')
+    feel('press')
     done(offered.filter((agent) => chosen.has(agent.id)).map((agent) => agent.id)).catch(
       (error: unknown) => {
         setBusy(false)
         setSaid(error instanceof Error ? error.message : String(error))
+        feel('error')
       },
     )
   }

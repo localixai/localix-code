@@ -7,6 +7,7 @@ import type { SignInTerminal } from './terminal.ts'
 import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
+import type { LogView, MachineView } from './machine.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -235,6 +236,7 @@ export interface GitView {
   readonly removed: number | null
 }
 
+/** The person's settings, kept by localixd for every client of it (`prefs.ts`). */
 export interface SettingsView {
   /** Enter sends and Shift+Enter breaks a line; otherwise Cmd/Ctrl+Enter sends. */
   readonly enterSends: boolean
@@ -242,8 +244,10 @@ export interface SettingsView {
   readonly showThoughts: boolean
   /** The focused editor (its selection, else the file) is offered as context with each prompt. */
   readonly implicitContext: boolean
-  /** Model values picked most recently first, at most 8 (kept by the host across windows). */
+  /** Model values picked most recently first, at most 8. */
   readonly recentModels: readonly string[]
+  /** The person's or the team's own rules for a generated commit message; empty for none. */
+  readonly commitInstructions: string
 }
 
 /**
@@ -334,6 +338,10 @@ export interface ViewState {
    */
   readonly favourites: readonly string[]
   readonly agents: AgentsView
+  /** What localixd says of itself (`_ai.localix/daemon/info`); null until it answered. */
+  readonly machine: MachineView | null
+  /** Its own log, while the localixd screen follows it. */
+  readonly log: LogView
 }
 
 export const ROUTE_KINDS = ['home', 'session'] as const

@@ -8,7 +8,8 @@
 //! run (the app's localixd started as `acp` with nothing to say, which starts a `serve` in the
 //! background and leaves it). When the connection ends (the daemon restarted, or was updated),
 //! the reader connects again at once and attaches every terminal still shown: one the daemon no
-//! longer has is told it is lost, never left waiting.
+//! longer has is told it is lost, never left waiting. The person's settings are read again then
+//! too, while something hears them (`prefs.rs`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -20,6 +21,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::prefs::PrefsHearer;
 use super::wire::{
     self, Incoming, Refused, TerminalsExitedNotification, TerminalsFrameNotification,
 };
@@ -30,7 +32,7 @@ use crate::lock;
 pub type Starter = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
 /// How long a request waits for its answer.
-const ANSWER_MOST: Duration = Duration::from_secs(10);
+pub(super) const ANSWER_MOST: Duration = Duration::from_secs(10);
 /// The messages that wait for the daemon to read them: more than a person types at once.
 const WAITING: usize = 256;
 
@@ -60,6 +62,8 @@ struct Inner {
     next: AtomicU64,
     waiting: Mutex<BTreeMap<u64, SyncSender<Result<Value, Refused>>>>,
     heard: Mutex<BTreeMap<String, Weak<dyn Listener>>>,
+    /// What hears the person's settings; none until the app asks for them.
+    prefs: Mutex<Option<PrefsHearer>>,
 }
 
 /// A connection: its number, and its writer's queue.
@@ -87,6 +91,7 @@ impl Client {
             next: AtomicU64::new(1),
             waiting: Mutex::default(),
             heard: Mutex::default(),
+            prefs: Mutex::default(),
         };
         Self {
             inner: Arc::new(inner),
@@ -148,6 +153,11 @@ impl Client {
 
     pub(super) fn forget(&self, id: &str) {
         lock(&self.inner.heard).remove(id);
+    }
+
+    /// `hearer` hears the person's settings from now on, in place of any before it.
+    pub(super) fn hear_prefs_by(&self, hearer: PrefsHearer) {
+        *lock(&self.inner.prefs) = Some(hearer);
     }
 
     fn send(&self, line: String) -> Result<(), String> {
@@ -229,12 +239,20 @@ impl Inner {
                     listener.exited(&exited);
                 }
             }
+            Incoming::Prefs(changed) => {
+                // Cloned out: the hearer runs with no guard held.
+                let hearer = lock(&self.prefs).clone();
+                if let Some(hearer) = hearer {
+                    hearer(&changed.prefs.extra);
+                }
+            }
             Incoming::Other => {}
         }
     }
 
     /// Connection `era` ended. Were it the one in use, every request waiting is failed, then a
-    /// new one is made and each terminal still shown attached to it again.
+    /// new one is made, each terminal still shown attached to it again and the person's settings
+    /// read again for what hears them: a change made while it was away is not missed.
     fn ended(self: &Arc<Self>, era: u64) {
         {
             let mut link = lock(&self.link);
@@ -250,7 +268,8 @@ impl Inner {
         let shown: Vec<(String, Arc<dyn Listener>)> = (lock(&self.heard).iter())
             .filter_map(|(id, listener)| Some((id.clone(), listener.upgrade()?)))
             .collect();
-        if shown.is_empty() {
+        let hearer = lock(&self.prefs).clone();
+        if shown.is_empty() && hearer.is_none() {
             return;
         }
         let client = Client {
@@ -261,6 +280,13 @@ impl Inner {
             if let Err(why) = attached {
                 lock(&self.heard).remove(&id);
                 listener.lost(&why);
+            }
+        }
+        if let Some(hearer) = hearer {
+            match client.prefs() {
+                Ok(prefs) => hearer(&prefs),
+                // The last settings read stay what the app holds until one is reached again.
+                Err(why) => log::warn!("localixd's settings were not read again: {why}"),
             }
         }
     }

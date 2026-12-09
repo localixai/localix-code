@@ -12,7 +12,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 import type { Local } from './local.ts'
 import { RemoveDialog, RenameDialog } from './local-actions.tsx'
-import { BUSY, STEPS_SHOWN, statusOf } from './local-status.ts'
+import { BUSY, POWER_SHOWN, STEPS_SHOWN, headOf } from './local-status.ts'
 import { InstallSteps } from './local-steps.tsx'
 import { ServerVersions } from './local-versions.tsx'
 import type { SignInState } from '@localix-code/contracts'
@@ -77,11 +77,12 @@ const SWITCH: {
 /** Runs an action; what failed shows in the server's own state, which the shell tells. */
 const act = (job: Promise<void>) => void job.catch(() => undefined)
 
-function Head({ server }: { readonly server: LocalServer }) {
+function Head(props: { readonly server: LocalServer; readonly lineShown: boolean }) {
+  const { server, lineShown } = props
   return (
     <div className="flex flex-col gap-1">
       <h2 className="m-0 truncate text-[20px] font-semibold">{server.name}</h2>
-      <p className="m-0 text-[14px] text-muted-foreground">{statusOf(server)}</p>
+      <p className="m-0 text-[14px] text-muted-foreground">{headOf(server, lineShown)}</p>
     </div>
   )
 }
@@ -106,19 +107,20 @@ function Body(props: LocalSheetProps & { readonly server: LocalServer }) {
   const failed = server.phase === 'failed'
   const power = SWITCH[server.phase]
   const go = power.run
+  const lineShown = server.job !== null && STEPS_SHOWN[server.phase]
   return (
     <div className="flex flex-col gap-6 px-4 pt-1 pb-8">
-      <Head server={server} />
-      {server.job !== null && STEPS_SHOWN[server.phase] ? (
-        <InstallSteps job={server.job} failed={failed} />
-      ) : null}
+      <Head server={server} lineShown={lineShown} />
+      {lineShown && server.job !== null ? <InstallSteps job={server.job} failed={failed} /> : null}
       {failed ? <Failure server={server} retry={() => act(local.start(server.id))} /> : null}
       <Section title="Server">
-        <Row
-          icon={power.icon}
-          label={power.label}
-          {...(go ? { onSelect: () => act(go(local, server.id)) } : {})}
-        />
+        {POWER_SHOWN[server.phase] ? (
+          <Row
+            icon={power.icon}
+            label={power.label}
+            {...(go ? { onSelect: () => act(go(local, server.id)) } : {})}
+          />
+        ) : null}
         <Row icon={Pencil} label="Rename" onSelect={() => setOpen('rename')} />
         <Row
           icon={Wrench}

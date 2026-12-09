@@ -23,7 +23,7 @@ function Reset({ title, current, initial, label, onReset }: {
   onReset: (value: Setting) => void
 }) {
   const shown = initial != null && current !== initial
-  return <button type="button" className={`ic${shown ? '' : ' gone'}`} aria-label={`Reset ${title}`}
+  return <button type="button" className={`btn plain ico${shown ? '' : ' gone'}`} aria-label={`Reset ${title}`}
     title={shown ? `Reset to ${label}` : undefined} onClick={() => { if (initial != null) onReset(initial) }}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3M3.5 3v2.2h2.2" /></svg>
   </button>

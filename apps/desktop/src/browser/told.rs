@@ -85,6 +85,12 @@ pub enum Heard<'a> {
     /// The program in this key's terminal rang the bell while the person was not looking at
     /// it: news for them, as the terminal's dot.
     Rang,
+    /// They changed a setting localixd keeps (Settings): `key` is to have `value` there, a
+    /// choice of the row already checked. The app sets it and the window draws the answer.
+    Setting {
+        key: &'a str,
+        value: &'a serde_json::Value,
+    },
 }
 
 /// What the person did in a project's tree of files. A folder is named by its path under the

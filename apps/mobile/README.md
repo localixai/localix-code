@@ -81,6 +81,23 @@ slot), drawn in place: the wait for the browser, a field for a code, its output 
 and Cancel. The app names no agent's command itself. Keys a server holds (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`, `CODEX_API_KEY`) reach the adapters through its `harnesses.toml`.
 
+## Touch
+
+A swipe to the right across the chat pulls the drawer out under the finger, never from the
+screen's left edge, which is the system's Back; let go, the finger's speed over its last 100 ms
+settles it open or shut (`src/drawer-pull.ts`, `src/kit/shared/lib/fling.ts`). A sheet follows a
+drag down and shuts past a fifth of its height or on a flick, and gives like a rubber band when
+pulled the other way; a half sheet rises to the whole screen with a swipe up. Reduced motion
+lands each at once.
+
+Haptics answer what the person did, while Settings keeps them on (`src/haptics.ts` is the whole
+vocabulary): a tick for a choice, a light tap for a switch, a sent message and the moment a drag
+passes the point where letting go would act, a firm one for starting a server, the system's
+success, warning and error for a turn or task that ended, a dialog that asks before something is
+lost, and a failure. Nothing plays for what only goes by on its own (an agent's steps). Each
+command the plugin takes is allowed by name in `src-tauri/capabilities/default.json`: its
+`default` set allows none.
+
 ## Updates
 
 The app and the servers on the phone update from one manifest a release publishes:

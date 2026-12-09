@@ -33,14 +33,26 @@ const POINTS = [
  *  editor's bar of views, the browser's tab. */
 type Look = 'app' | 'editor' | 'browser'
 
-/** A small place around the account: its frame, its bar, its look and two lines of text. */
+/**
+ * The account picture's geometry, in the proportions of the places' own pictures: a window is
+ * 184 by 108 there and 46 by 27 here, the phone 56 by 108 there and 24 by 46 here. The four
+ * stand at the corners of a 2 by 2, each at its column's left edge as the cards are, the phone
+ * centred on its row; the account's ring is in the middle.
+ */
+const WINDOW = { w: 46, h: 27 } as const
+const PHONE = { w: 24, h: 46 } as const
+const COLUMNS = [14, 140] as const
+const ROWS = [14, 79] as const
+const ACCOUNT = { x: 100, y: 60, r: 20 } as const
+
+/** A small window: its frame, its bar, its look and two lines of text. */
 function Place(props: { readonly x: number; readonly y: number; readonly look: Look }) {
   const { x, y, look } = props
-  const [w, h] = [46, 30]
+  const { w, h } = WINDOW
   const left = look === 'editor' ? x + 12 : x + 6
   return (
     <>
-      <rect className="lx-pic-frame" x={x} y={y} width={w} height={h} rx={5} pathLength={1} />
+      <rect className="lx-pic-frame" x={x} y={y} width={w} height={h} rx={4} pathLength={1} />
       <line className="lx-pic-faint" x1={x} x2={x + w} y1={y + 7} y2={y + 7} />
       {look === 'app'
         ? [5, 9, 13].map((dx) => (
@@ -53,44 +65,83 @@ function Place(props: { readonly x: number; readonly y: number; readonly look: L
       {look === 'browser' ? (
         <rect className="lx-pic-tab" x={x + 10} y={y + 1.5} width={14} height={4} rx={1.5} />
       ) : null}
-      <line className="lx-pic-text" x1={left} x2={x + w - 10} y1={y + 15} y2={y + 15} />
-      <line className="lx-pic-text" x1={left} x2={x + w - 18} y1={y + 22} y2={y + 22} />
+      <line className="lx-pic-text" x1={left} x2={x + w - 10} y1={y + 14} y2={y + 14} />
+      <line className="lx-pic-text" x1={left} x2={x + w - 18} y1={y + 20.5} y2={y + 20.5} />
+    </>
+  )
+}
+
+/** The small phone, at its column's left edge and centred on the lower row. */
+function Phone() {
+  const x = COLUMNS[1]
+  const y = ROWS[1] + WINDOW.h / 2 - PHONE.h / 2
+  return (
+    <>
+      <rect
+        className="lx-pic-frame"
+        x={x}
+        y={y}
+        width={PHONE.w}
+        height={PHONE.h}
+        rx={5}
+        pathLength={1}
+      />
+      <line className="lx-pic-faint" x1={x + 8} x2={x + 16} y1={y + 5} y2={y + 5} />
+      <line className="lx-pic-text" x1={x + 5} x2={x + 19} y1={y + 15} y2={y + 15} />
+      <line className="lx-pic-text" x1={x + 5} x2={x + 15} y1={y + 22} y2={y + 22} />
+      <rect
+        className="lx-pic-composer"
+        x={x + 5}
+        y={y + PHONE.h - 11}
+        width={14}
+        height={6}
+        rx={2}
+      />
     </>
   )
 }
 
 /**
- * The links from each place's inner corner to the account's ring, as `x1 y1 x2 y2`: the places
- * sit at the corners of the picture, the same distance from its middle, so the four links are
- * one length and mirror each other.
+ * The links, each from a window's corner that faces the account to just short of its ring:
+ * the four are one length and mirror each other, and none crosses into the ring.
  */
-const LINKS = [
-  [60, 42, 85, 53],
-  [140, 42, 115, 53],
-  [60, 78, 85, 67],
-  [140, 78, 115, 67],
-] as const
+function links(): readonly (readonly [number, number, number, number])[] {
+  const corners = [
+    [COLUMNS[0] + WINDOW.w, ROWS[0] + WINDOW.h],
+    [COLUMNS[1], ROWS[0] + WINDOW.h],
+    [COLUMNS[0] + WINDOW.w, ROWS[1]],
+    [COLUMNS[1], ROWS[1]],
+  ] as const
+  return corners.map(([cx, cy]) => {
+    const dx = ACCOUNT.x - cx
+    const dy = ACCOUNT.y - cy
+    const length = Math.hypot(dx, dy)
+    const [ux, uy] = [dx / length, dy / length]
+    const end = ACCOUNT.r + 4
+    return [cx + 3 * ux, cy + 3 * uy, ACCOUNT.x - end * ux, ACCOUNT.y - end * uy] as const
+  })
+}
 
 function AccountPicture() {
   return (
     <svg
-      className="lx-pic lx-pic-live lx-welcome-hero"
-      viewBox="0 0 200 120"
+      className="lx-pic lx-pic-hero lx-pic-live"
+      viewBox="12 12 176 106"
       aria-hidden="true"
       focusable="false"
     >
-      <Place x={14} y={12} look="app" />
-      <Place x={140} y={12} look="editor" />
-      <Place x={14} y={78} look="browser" />
-      <rect className="lx-pic-frame" x={140} y={70} width={24} height={44} rx={5} pathLength={1} />
-      <line className="lx-pic-faint" x1={148} x2={156} y1={75} y2={75} />
-      <line className="lx-pic-text" x1={145} x2={159} y1={86} y2={86} />
-      <line className="lx-pic-text" x1={145} x2={155} y1={93} y2={93} />
-      <rect className="lx-pic-composer" x={145} y={102} width={14} height={6} rx={2} />
-      <circle className="lx-pic-frame" cx={100} cy={60} r={20} pathLength={1} />
-      <circle className="lx-pic-mark" cx={100} cy={54} r={5} />
-      <path className="lx-pic-frame" d="M89 71 a11 10 0 0 1 22 0" pathLength={1} />
-      {LINKS.map(([x1, y1, x2, y2], index) => (
+      <Place x={COLUMNS[0]} y={ROWS[0]} look="app" />
+      <Place x={COLUMNS[1]} y={ROWS[0]} look="editor" />
+      <Place x={COLUMNS[0]} y={ROWS[1]} look="browser" />
+      <Phone />
+      <circle className="lx-pic-frame" cx={ACCOUNT.x} cy={ACCOUNT.y} r={ACCOUNT.r} pathLength={1} />
+      <circle className="lx-pic-mark" cx={ACCOUNT.x} cy={ACCOUNT.y - 6} r={5} />
+      <path
+        className="lx-pic-frame"
+        d={`M${ACCOUNT.x - 11} ${ACCOUNT.y + 11} a11 10 0 0 1 22 0`}
+        pathLength={1}
+      />
+      {links().map(([x1, y1, x2, y2], index) => (
         <line
           key={index}
           className="lx-pic-link"

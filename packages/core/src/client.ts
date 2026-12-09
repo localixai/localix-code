@@ -57,7 +57,6 @@ const EVENTS: Events = {
   'view.closed': (tx, event) => onViewClosed(tx, event.view, event.returns),
   workspace: (tx, event) => onWorkspace(tx, event.workspace),
   host: (tx, event) => emit(tx, { op: 'host', host: event.host }),
-  settings: (tx, event) => emit(tx, { op: 'settings', settings: event.settings }),
   mcp: (tx, event) => {
     tx.state = { ...tx.state, mcp: event.servers }
   },
@@ -94,6 +93,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     reviews: {},
     writes: {},
     peeks: {},
+    prefs: {},
     draft: { fetch: -1, chosen: {}, cwd: null },
     seq: 0,
     said: { status: '', persist: '' },

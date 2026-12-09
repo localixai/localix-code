@@ -111,6 +111,7 @@ does yet, and a reviewer holds it.
 | S21 | product rule                    | The extension speaks only to `localixd`. No agent is spawned, named or branched on (localixd D1).                                                                                            | **review**                                                                        |
 | S22 | product rule                    | A turn ends only by the person's cancel. Closing a panel or VS Code never cancels one.                                                                                                       | `packages/core/tests` (turns)                                                     |
 | S23 | product rule                    | One look: colors come from the host's theme through `--lx-*` tokens, never a literal in a component; the ui's tokens name no host (`apps/vscode/page/src/editor-theme.css` is the editor's). | `packages/ui/tests/tokens.test.ts`, `apps/vscode/page/tests/editor-theme.test.ts` |
+| S24 | LS-GATE-6                       | One owner per class: a class's plain rule is written in one stylesheet. A control reuses the primitive that exists (search the sheets first) and never draws a copy beside it. Checked by `packages/ui/tests/one-owner.test.ts`, a ratchet whose list of owed fixes only shrinks. |
 
 The whole standard: `standard/README.md` in the lab's workspace repository.
 

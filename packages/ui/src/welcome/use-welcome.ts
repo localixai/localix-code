@@ -25,24 +25,27 @@ function stored(): Storage | null {
 
 const KEY = `localix-code.${WELCOME_FLAG}`
 
+/** Whether a chat shows the welcome; never where the host shows it over its window (`own`). */
 export function shouldWelcome(
   here: Product | undefined,
   phase: Phase,
   read: (key: string) => boolean,
+  own = false,
 ): boolean {
-  return here !== undefined && phase === 'ready' && !read(WELCOME_FLAG)
+  return !own && here !== undefined && phase === 'ready' && !read(WELCOME_FLAG)
 }
 
 /** Whether to show it now, and how to say it was seen. */
 export function useWelcome(
   here: Product | undefined,
   phase: Phase,
+  own = false,
 ): { readonly show: boolean; readonly done: () => void } {
   const host = useHost()
   // Once finished it stays gone in this page, whatever the flag reads back.
   const [finished, setFinished] = useState(false)
   const read = (key: string): boolean => host.readFlag(key) || stored()?.getItem(KEY) === '1'
-  const show = !finished && shouldWelcome(here, phase, read)
+  const show = !finished && shouldWelcome(here, phase, read, own)
   const done = (): void => {
     host.writeFlag(WELCOME_FLAG, true)
     stored()?.setItem(KEY, '1')

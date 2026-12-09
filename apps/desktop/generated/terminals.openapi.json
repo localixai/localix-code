@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "The terminals of localixd, as the app takes them",
+    "title": "The terminals and the settings of localixd, as the app takes them",
     "version": "0",
-    "description": "Which of localixd's types (its _ai.localix extension's schema) the app's client of the daemon's terminals is generated from: flowapi names an OpenAPI document's components, so each is one here, a reference into the daemon's schema. scripts/gen-terminals.sh reads this."
+    "description": "Which of localixd's types (its _ai.localix extension's schema) the app's client of the daemon is generated from: its terminals, and the person's settings (prefs). flowapi names an OpenAPI document's components, so each is one here, a reference into the daemon's schema. scripts/gen-terminals.sh reads this."
   },
   "paths": {},
   "components": {
@@ -94,6 +94,18 @@
       },
       "TerminalsLinkAtResult": {
         "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsLinkAtResult"
+      },
+      "PrefsGetResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/PrefsGetResult"
+      },
+      "PrefsSetParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/PrefsSetParams"
+      },
+      "PrefsSetResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/PrefsSetResult"
+      },
+      "PrefsChangedNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/PrefsChangedNotification"
       }
     }
   }

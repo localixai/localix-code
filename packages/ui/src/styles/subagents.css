@@ -51,17 +51,13 @@
   font-size: var(--lx-text-xs);
 }
 
+/* Open and Stop are the same small text button; the row reaches into the card's padding so their
+   words start on the step's left edge above them. */
 .lx-subagent-actions {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
-}
-
-.lx-subagent-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--lx-text-xs);
+  gap: var(--lx-space-1);
+  margin-left: calc(-1 * var(--lx-space-2));
 }
 
 .lx-subagent-mark[data-phase='failed'] {

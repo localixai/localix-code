@@ -10,7 +10,7 @@ export function Settings() {
   <div id="preferences" />
 
   <h2>Keyboard Shortcuts</h2>
-  <label id="find"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg><input id="q" placeholder={"Search by name or keys, such as \"cmd d\""} spellCheck={false} autoComplete="off" /></label>
+  <label id="find" className="field"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg><input id="q" aria-label="Search Shortcuts" placeholder="Search by name or keys, such as “cmd d”" spellCheck={false} autoComplete="off" /></label>
   <div id="keys" className="card tw:min-w-0"></div>
   <div className="foot" id="foot"></div>
 </main>

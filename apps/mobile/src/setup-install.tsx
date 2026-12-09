@@ -1,9 +1,10 @@
 /**
- * The first server's setup as a step of the first screen, so the person sees it through before
- * the chat: the picture at work, what is being put in place, the install's one line with its bar
- * (every step a tap away), and where it stopped with why and Retry. The chat opens only once the
- * server runs with all it was given (`ready`); the app may go to the background meanwhile, and
- * opened again it comes back to this step.
+ * The first server's setup as a step of the first screen: the picture at work, what is being put
+ * in place (a small Ubuntu inside the app, with Node.js, localixd and the agents), the install's
+ * one line with its bar (every step a tap away), and where it stopped with why and Retry. The
+ * chat opens once the server runs with all it was given (`ready`); Skip for now opens it sooner,
+ * the install going on behind it and shown in the chat's corner until it ends. The app may go to
+ * the background meanwhile, and opened again it comes back to this step.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
@@ -29,15 +30,20 @@ export function InstallStep(props: {
   return (
     <>
       <div className="setup-top">
-        <ProductPicture product="mobile" live className="setup-hero" />
-        <h1 className="phone-title setup-title">Setting up</h1>
+        <ProductPicture product="mobile" size="hero" live />
+        <h1 className="phone-title setup-title">Installing Ubuntu</h1>
         <p className="phone-lead">
-          Ubuntu, Node.js, localixd and your agents, inside this app. A few minutes; you can leave
-          the app meanwhile.
+          Your agents run in a small Ubuntu inside this app, with Node.js and localixd. Nothing
+          changes on the rest of the phone, and it needs no root.
+        </p>
+        <p className="phone-hint m-0 text-center">
+          A few minutes. It goes on if you leave the app.
         </p>
       </div>
       <div className="setup-actions">
-        {server.job === null ? null : <InstallSteps job={server.job} failed={failed} />}
+        {server.job === null ? null : (
+          <InstallSteps job={server.job} failed={failed} shown="sheet" />
+        )}
         {failed ? (
           <>
             <p className="phone-problem" role="alert">
@@ -52,6 +58,9 @@ export function InstallStep(props: {
             </button>
           </>
         ) : null}
+        <button type="button" className="setup-other" onClick={() => ready(server)}>
+          Skip for now
+        </button>
       </div>
     </>
   )

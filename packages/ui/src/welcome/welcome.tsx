@@ -30,7 +30,7 @@ function Here({ here }: { readonly here: Product }) {
   const step = productFace(here).here
   return (
     <>
-      <ProductPicture product={here} live className="lx-welcome-hero" />
+      <ProductPicture product={here} size="hero" live />
       <h1 id="lx-welcome-title" className="lx-welcome-title">
         {step.title}
       </h1>

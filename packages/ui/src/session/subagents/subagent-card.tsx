@@ -74,7 +74,7 @@ export function SubagentCard({ subagent }: { readonly subagent: SubagentView }) 
       <div className="lx-subagent-actions">
         <button
           type="button"
-          className="lx-link-button lx-subagent-open"
+          className="lx-ghost-button"
           onClick={() => subagents.open(subagent.id)}
         >
           Open

@@ -1,7 +1,8 @@
 /**
  * The parts Settings is drawn from: a section (its name over a card of rows), a row (an icon, a
  * label, what it holds, and a chevron or a control at its end), a switch, and a choice of a few
- * (a segmented control). Every choice is felt in the hand (`haptics.ts`).
+ * (a segmented control). Every choice is felt in the hand (`haptics.ts`): a segment ticks, a
+ * switch taps.
  */
 import { ChevronRight } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
@@ -127,7 +128,7 @@ export function SwitchRow(props: {
       className={cn(ROW, PRESS.row)}
       onClick={() => {
         turn(!on)
-        feel('choice')
+        feel('toggle')
       }}
     >
       <RowBody {...body} end={<span className="phone-switch" data-on={on ? '' : undefined} />} />
@@ -156,6 +157,8 @@ export function Segmented<T extends string>(props: {
           aria-checked={option.value === props.value}
           style={option.style}
           onClick={() => {
+            // The one already chosen changes nothing, and nothing is felt.
+            if (option.value === props.value) return
             props.choose(option.value)
             feel('choice')
           }}

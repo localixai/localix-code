@@ -142,6 +142,8 @@ pub(super) struct Deck {
     pub(super) shown: Shown,
     /// The menu open, if one is: it takes the window, the tabs stand aside.
     menu: Option<Menu>,
+    /// The app's welcome, while it is up: laid over all the window holds (welcome.rs).
+    welcome: Option<WebView>,
     /// What the offer bar under the strip shows now (offer.rs), if anything.
     offer: std::sync::Mutex<Option<super::offer::Bar>>,
     /// Each terminal's find while its row is open (deck_find.rs).

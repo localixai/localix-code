@@ -61,6 +61,8 @@ pub(super) fn desk() -> Arc<Desk> {
 /// A desk with no window, keeping what it keeps in `store`: two in turn on one store are a desk
 /// and the same desk after a restart.
 pub(super) fn desk_on(store: Arc<crate::store::Store>) -> Arc<Desk> {
+    // localixd keeps none of the person's settings here: each is its default.
+    crate::browser::daemon_settings(Some(&std::collections::BTreeMap::new()));
     Desk::new(
         None,
         std::env::temp_dir().join("desk-test-shots"),

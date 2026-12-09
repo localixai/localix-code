@@ -1,8 +1,11 @@
 //! A stand-in for localixd's `serve` in the client's tests: a Unix socket in a folder of the
 //! test's own that upgrades a connection to a WebSocket, answers `initialize` as the daemon
 //! does, hands every other message to the test's script for what to send back, and keeps what
-//! it was sent. It can drop its connections, as a daemon that restarts does.
+//! it was sent. It can drop its connections, as a daemon that restarts does, and send a
+//! notification of its own, as the daemon tells what another client did. The desk's tests
+//! reach it too, for what goes from the window through the client.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
@@ -14,10 +17,10 @@ use serde_json::{Value, json};
 use super::ws;
 
 /// What the script sends back for one message the client sent.
-pub(super) type Script = Arc<dyn Fn(&Value) -> Vec<Value> + Send + Sync>;
+pub(crate) type Script = Arc<dyn Fn(&Value) -> Vec<Value> + Send + Sync>;
 
-pub(super) struct Fake {
-    pub(super) socket: PathBuf,
+pub(crate) struct Fake {
+    pub(crate) socket: PathBuf,
     heard: Arc<(Mutex<Vec<Value>>, Condvar)>,
     open: Arc<Mutex<Vec<UnixStream>>>,
     _dir: crate::testing::Scratch,
@@ -25,7 +28,7 @@ pub(super) struct Fake {
 
 impl Fake {
     /// A serve listening now, answering by `script`.
-    pub(super) fn new(script: Script) -> Self {
+    pub(crate) fn new(script: Script) -> Self {
         let dir = crate::testing::Scratch::new();
         // Short: a socket's path is at most 104 bytes on macOS.
         let socket = dir.path().join("s");
@@ -40,7 +43,7 @@ impl Fake {
     }
 
     /// Listens again on the same socket (as a restarted daemon does), answering by `script`.
-    pub(super) fn listen(&self, script: Script) {
+    pub(crate) fn listen(&self, script: Script) {
         let _ = std::fs::remove_file(&self.socket);
         let listener = UnixListener::bind(&self.socket).unwrap();
         let (heard, open) = (Arc::clone(&self.heard), Arc::clone(&self.open));
@@ -60,16 +63,26 @@ impl Fake {
             .unwrap();
     }
 
-    /// Every connection dropped and the socket gone, as a daemon that stops leaves it.
-    pub(super) fn stop(&self) {
+    /// Every connection dropped and the socket gone, as a daemon that stops leaves it. The
+    /// socket goes first: a client that reconnects the moment its connection drops must find
+    /// nothing to reach, not this listener still bound.
+    pub(crate) fn stop(&self) {
+        let _ = std::fs::remove_file(&self.socket);
         for stream in self.open.lock().unwrap().drain(..) {
             let _ = stream.shutdown(std::net::Shutdown::Both);
         }
-        let _ = std::fs::remove_file(&self.socket);
+    }
+
+    /// `message` sent unasked on every connection open, as the daemon tells every client of a
+    /// change another made.
+    pub(crate) fn push(&self, message: &Value) {
+        for mut stream in self.open.lock().unwrap().iter() {
+            let _ = stream.write_all(&unmasked(&message.to_string()));
+        }
     }
 
     /// The messages of `method` the client sent, once there are `count`, within two seconds.
-    pub(super) fn sent(&self, method: &str, count: usize) -> Vec<Value> {
+    pub(crate) fn sent(&self, method: &str, count: usize) -> Vec<Value> {
         let (heard, woken) = &*self.heard;
         let until = Instant::now() + Duration::from_secs(2);
         let mut all = heard.lock().unwrap();
@@ -87,15 +100,49 @@ impl Fake {
     }
 }
 
+/// A serve keeping `kept`, as localixd keeps the prefs: a set answers every setting after it
+/// and tells the change to every client, the caller included. The key `desktop.full` is
+/// refused, as a key past the daemon's limits is.
+pub(crate) fn keeping(kept: &Arc<Mutex<BTreeMap<String, Value>>>) -> Script {
+    let kept = Arc::clone(kept);
+    Arc::new(move |message: &Value| {
+        let mut kept = kept.lock().unwrap();
+        match message["method"].as_str() {
+            Some("_ai.localix/prefs/get") => vec![answer(message, json!({ "prefs": *kept }))],
+            Some("_ai.localix/prefs/set") if message["params"]["key"] == "desktop.full" => {
+                vec![json!({
+                    "jsonrpc": "2.0", "id": message["id"],
+                    "error": { "code": -32602, "message": "localixd keeps at most 256 settings" },
+                })]
+            }
+            Some("_ai.localix/prefs/set") => {
+                let (key, value) = (&message["params"]["key"], &message["params"]["value"]);
+                let key = key.as_str().unwrap_or_default().to_owned();
+                if value.is_null() {
+                    kept.remove(&key);
+                } else {
+                    kept.insert(key, value.clone());
+                }
+                vec![
+                    answer(message, json!({ "prefs": *kept })),
+                    notify("_ai.localix/prefs/changed", json!({ "prefs": *kept })),
+                ]
+            }
+            _ => vec![json!({ "jsonrpc": "2.0", "id": message["id"],
+                "error": { "code": -32601, "message": "no such method" } })],
+        }
+    })
+}
+
 /// An answer to request `message` with `result`.
-pub(super) fn answer(message: &Value, result: Value) -> Value {
+pub(crate) fn answer(message: &Value, result: Value) -> Value {
     let mut answer = json!({ "jsonrpc": "2.0", "id": message["id"] });
     answer["result"] = result;
     answer
 }
 
 /// A notification.
-pub(super) fn notify(method: &str, params: Value) -> Value {
+pub(crate) fn notify(method: &str, params: Value) -> Value {
     let mut notification = json!({ "jsonrpc": "2.0", "method": method });
     notification["params"] = params;
     notification

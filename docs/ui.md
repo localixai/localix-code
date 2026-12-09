@@ -614,7 +614,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   place while the program flips between work and waiting, and goes once the person typed in
   the terminal and the program went on, so a program cannot flood the list or the notices.
 - **A command that finished out of sight** (one the person typed at a shell, that ran at least
-  what Settings → Terminal → Finished commands says, 30 s by default, and ended while its
+  what Settings → Terminal → Finished commands says (kept by localixd as `desktop.command-notice`), 30 s by default, and ended while its
   terminal was not in sight in the key window of the app in use) is one line of the Event
   Center, "Commands Finished", which wants the person: titled by its terminal, with "Finished
   in 4m 12s", "Failed with 2 after 45s" or "Ended after 1h 1m" beside it. A newer one of the

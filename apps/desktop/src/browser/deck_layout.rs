@@ -14,7 +14,15 @@ impl Deck {
     /// shown, to the start of a new one): never while the window is not the key window (an
     /// agent's switch, or another app in front), or while a menu is open.
     pub(in super::super) fn focus_shown(&self) {
-        if self.covered() || !self.frame.is_key() {
+        if !self.frame.is_key() {
+            return;
+        }
+        // The welcome takes them while it is up: its keys (Escape, the arrows) are the person's.
+        if let Some(welcome) = &self.welcome {
+            let _ = welcome.focus();
+            return;
+        }
+        if self.covered() {
             return;
         }
         if let Shown::Term(id) = self.shown
@@ -37,7 +45,7 @@ impl Deck {
 
     /// The views under a dialog kept still while it is up (hush.rs), and let go after.
     fn hush(&self) {
-        let on = self.strip.is_some() && super::super::dialog::up();
+        let on = self.welcome.is_some() || (self.strip.is_some() && super::super::dialog::up());
         for open in &self.terms {
             open.face.hush(on);
         }
@@ -51,9 +59,24 @@ impl Deck {
         }
     }
 
-    /// Whether the strip has the whole window: a menu is open, or a dialog is up.
+    /// Whether the window's tabs are covered: a menu is open or a dialog is up, which the strip
+    /// draws over the whole window, or the welcome lies over it all.
     pub(super) fn covered(&self) -> bool {
-        self.menu.is_some() || (self.strip.is_some() && super::super::dialog::up())
+        self.menu.is_some()
+            || self.welcome.is_some()
+            || (self.strip.is_some() && super::super::dialog::up())
+    }
+
+    /// The welcome is done (welcome.rs): kept as seen, its page let go, and what the window holds
+    /// back in reach and in use.
+    pub(in super::super) fn welcomed(&mut self) {
+        let seen = serde_json::json!({ "flag": [super::super::welcome::SEEN, true] });
+        if let Err(why) = super::super::settings::change(&seen) {
+            log::warn!("welcome: that it was seen was not kept: {why}");
+        }
+        self.welcome = None;
+        self.layout();
+        self.focus_shown();
     }
 
     /// How tall the strip is: its bar, the tabs' row where there is no side, and an offer.
@@ -158,6 +181,13 @@ impl Deck {
             };
             pin(strip, LogicalSize::new(width, height));
         }
+        // The welcome over the whole window, the strip's bar and the status bar too.
+        if let Some(welcome) = &self.welcome {
+            pin(
+                welcome,
+                LogicalSize::new(width, top + size.height + self.foot()),
+            );
+        }
         let in_use = self.shown_key();
         let used = in_use.and_then(|key| panes.as_ref()?.rect(&key));
         self.place_nav(used, (left, top, size));
@@ -236,6 +266,7 @@ impl Deck {
             return false;
         };
         over.push(strip);
+        over.extend(&self.welcome);
         super::super::platform::stack(&over)
     }
 }

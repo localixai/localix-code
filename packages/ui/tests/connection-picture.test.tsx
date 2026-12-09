@@ -68,7 +68,7 @@ const failed: ConnectionView = {
 
 test('a first run opens with the picture of the product it is in', async () => {
   const root = await drawn('vscode', missing)
-  const picture = root.querySelector('svg.lx-connection-picture')
+  const picture = root.querySelector('svg.lx-pic-hero')
   expect(picture).not.toBeNull()
   expect(picture?.getAttribute('aria-hidden')).toBe('true')
   expect(root.textContent).toContain('Install the Localix daemon')
@@ -76,11 +76,11 @@ test('a first run opens with the picture of the product it is in', async () => {
 
 test('a problem after the first run keeps its quiet mark', async () => {
   const root = await drawn('vscode', failed)
-  expect(root.querySelector('.lx-connection-picture')).toBeNull()
+  expect(root.querySelector('.lx-pic-hero')).toBeNull()
   expect(root.querySelector('.lx-connection-mark')).not.toBeNull()
 })
 
 test('a host that names no product keeps the mark', async () => {
   const root = await drawn(undefined, missing)
-  expect(root.querySelector('.lx-connection-picture')).toBeNull()
+  expect(root.querySelector('.lx-pic-hero')).toBeNull()
 })

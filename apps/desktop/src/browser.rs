@@ -60,6 +60,7 @@ mod term_view;
 mod told;
 mod tree;
 mod updates;
+mod welcome;
 mod windows;
 
 pub use agents::{
@@ -78,6 +79,7 @@ pub use host::{
 pub use offer::CHROME_PAGE;
 pub use panel::{Dropped, Loaded, Panel};
 pub use platform::trash;
+pub(crate) use settings::daemon::{DaemonSettings, held as daemon_settings_held};
 pub use strip::{BOARD, FILE, Working, made};
 pub use term_view::{
     CarrySeen, Edit, Painted, PaneSeen, Picture, Pointing, Reader, TermAnswer, TermLook, TermProbe,
@@ -87,10 +89,27 @@ pub use term_view::{
 pub use term_view::{TermPainter, term_picture};
 pub use told::{Branch, EntryDid, Leaf, Tree, TreeDid};
 
+/// How long the app, opening, waits for localixd's first answer before an agent goes on: as
+/// long as localixd takes to start and answer.
+const RESUME_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Whether a coding agent left running in a terminal goes on in its session there as the app
-/// opens again: the person's setting (Settings, Terminal).
-pub fn resumes_agents() -> bool {
-    settings::now().resume_agents == agents::Resuming::On
+/// opens again: the person's setting (Settings, Terminal), which localixd keeps, its first
+/// answer waited for a while. None: not known (localixd not reached), and nothing goes on by a
+/// guess, so one who chose Never is never resumed.
+pub fn resumes_agents() -> Option<bool> {
+    settings::daemon::held().resumes(RESUME_WAIT)
+}
+
+/// What localixd told of the person's settings: every one it keeps (as read, or after a
+/// change of any client's), or none where it could not be reached. The app's own keys are read
+/// from them (`settings_daemon.rs`).
+pub fn daemon_settings(prefs: Option<&std::collections::BTreeMap<String, serde_json::Value>>) {
+    let held = settings::daemon::held();
+    match prefs {
+        Some(prefs) => held.told(prefs),
+        None => held.unreached(),
+    }
 }
 
 /// Whether the agents in the window's chats reach its tools: the person's setting (Settings,

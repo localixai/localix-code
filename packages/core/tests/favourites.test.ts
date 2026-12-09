@@ -49,7 +49,7 @@ describe('the starred models', () => {
     expect(driver.count('_ai.localix/models/favorites')).toBe(2)
   })
 
-  test('a localixd that does not keep stars is not asked again', () => {
+  test('a list not read is said and not asked again on this link', () => {
     const driver = new Driver().ready()
     driver.fail('_ai.localix/models/favorites', -32601, 'Method not found')
     expect(driver.count('_ai.localix/models/favorites')).toBe(1)

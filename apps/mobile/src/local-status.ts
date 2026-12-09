@@ -42,6 +42,14 @@ export function statusOf(server: LocalServer): string {
   return WORDS[server.phase]
 }
 
+/**
+ * A sheet's head over the server: its state in a few words, without the share when the install's
+ * own line under it already shows how far it is.
+ */
+export function headOf(server: LocalServer, lineShown: boolean): string {
+  return lineShown ? WORDS[server.phase] : statusOf(server)
+}
+
 /** What a person feels as a server's phase moves: an install that ran or failed. */
 export function cueOf(before: Phase | undefined, after: Phase): 'done' | 'stopped' | null {
   const was = before === undefined ? false : BUSY[before]
@@ -67,6 +75,19 @@ export const STEPS_SHOWN: { readonly [P in Phase]: boolean } = {
   failed: true,
 }
 
+/**
+ * Whether the sheet shows its Start or Stop row: not while it installs (the line says so) nor
+ * after a failure (Retry above it starts the server), so one thing is never offered twice.
+ */
+export const POWER_SHOWN: { readonly [P in Phase]: boolean } = {
+  stopped: true,
+  installing: false,
+  starting: true,
+  running: true,
+  stopping: true,
+  failed: false,
+}
+
 const ENDED_BADLY: { readonly [S in StepState]: boolean } = {
   waiting: false,
   running: false,
@@ -85,7 +106,7 @@ const DONE: { readonly [S in StepState]: boolean } = {
 export interface InstallLine {
   /** Where it is: running, done, or failed. */
   readonly state: StepState
-  /** The step that runs or stopped it; "Ready" when none runs. */
+  /** The step that runs, is about to, or stopped it; "Ready" once every step is done. */
   readonly title: string
   /** What that step does now, or why it failed. */
   readonly said: string | null
@@ -104,13 +125,16 @@ export function lineOf(job: Job, failed: boolean): InstallLine {
     return {
       state: 'failed',
       title: stopped?.label ?? 'Stopped at a step',
-      said: stopped?.why ?? null,
+      // Why stands whole under the line, with Retry: the line only says where it stopped.
+      said: 'Stopped here',
       done,
       total,
       end: `${done}/${total}`,
     }
   }
-  const running = job.steps.find((each) => UNDER_WAY[each.state])
+  // Before the first step begins, the step about to run is on its way: never "Ready".
+  const running =
+    job.steps.find((each) => UNDER_WAY[each.state]) ?? job.steps.find((each) => !DONE[each.state])
   return {
     state: running === undefined ? 'done' : 'running',
     title: running?.label ?? 'Ready',

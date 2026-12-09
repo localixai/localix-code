@@ -157,15 +157,6 @@
   stroke-linecap: round;
 }
 
-.lx-usage-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-1);
-  min-width: 220px;
-  padding: var(--lx-space-2) var(--lx-space-3);
-  font-size: var(--lx-text-sm);
-}
-
 .lx-usage-line {
   margin: 0;
   color: var(--lx-fg-soft);

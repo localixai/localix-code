@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+## 0.9.0
+
+- Phone: an install cut short (the app closed while Ubuntu's packages unpacked) no longer fails
+  for good. Every install, Retry, Repair and system update first finishes what was left half
+  done, so apt's "dpkg was interrupted" is not shown again. After a failure the sheet says why
+  once, under the step that stopped, with Retry as its one way on; the Start row that did the
+  same is left out until it succeeds.
+- Phone, first run: one question, "Where should your agents run?", with two large choices, On
+  this phone and On your computer, and Skip for now. Skip opens a quiet page, No server yet,
+  with one way back to the choice, and the app opens on it until a server is added.
+- Phone, installing: the page says what it installs (a small Ubuntu inside the app, with Node.js
+  and localixd, no root) and offers Skip for now; the install goes on and shows in the server's
+  sheet. The progress line has no card under it, stays one line (a long installer line ends in an
+  ellipsis), keeps the percentage's width, and opens the steps in a sheet, so nothing on the page
+  moves. Its first moment reads as the first step under way, never Ready 0%.
+- Phone, server sheet while installing: the head says Installing and the line alone counts.
+- Where an answer comes after an action, it stands where nothing moves under a finger: the
+  agents panel says what failed and what was said under the agents, not over them; the phone's
+  form keeps its error and Connect together at the screen's foot. Setting up localixd and the
+  agent being added read on one line in every client.
+- The welcome's foot, with its marks and Back, Next and Start, keeps one width on every step;
+  it used to widen with the step of the four places and move under the pointer.
+- Resume agents and Finished commands (Settings, Terminal) are kept by localixd now
+  (`desktop.resume-agents`, `desktop.command-notice`), not in the app's `settings.json`: a
+  change in another client shows in Settings at once. The app reads them as it opens; while
+  localixd cannot be reached, no agent is resumed (it waits for the next opening) and
+  finished commands are told after 30 seconds. A choice made before is not carried over: both
+  start at their defaults. A localixd too old to keep settings refuses a change, and Settings
+  says to update it.
+
+- One screen for localixd, the same in the app, VS Code, Chrome and the phone: the daemon's
+  version and state with Restart, Logs and Settings, its agents, the models starred in any
+  client, the chat's settings and the plans' usage. The app and Chrome open it from the chat's
+  corner, VS Code from the chat's title menu, the phone from Settings.
+
+- The chat's settings and the recent models are kept by localixd, as the starred models are:
+  a change in one client shows in every other, at once. The app and the phone used the defaults
+  until now.
+
+- A localixd older than the app's contract is never left in use and never installed: the app
+  knows the daemon of its SDK's version, counts an older copy as missing and installs that
+  version, also while the latest release is older. The daemon speaks a window of protocol
+  numbers, so a newer one serves the app too, and the app's release waits for its daemon's.
+
+- The app's welcome fills the window, over the tabs and the strip, once, before anything else;
+  Start, Skip or Escape lets the window go, and the next chats are not welcomed again. Linux
+  keeps it in the chat.
+
 - Chrome can start the localixd the app or VS Code installed: each install and update a client
   makes ends as localixd's own installer does, with `localixd browsers`, so Localix Code for
   Chrome finds the daemon. Its failure never stops the install and is only logged (a localixd

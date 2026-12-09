@@ -21,11 +21,18 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 
 const PORT = 8766
+/** What each file the server holds is, as the device is told it. */
+const KINDS = {
+  '.apk': 'application/vnd.android.package-archive',
+  '.json': 'application/json',
+  '.sig': 'application/octet-stream',
+  '.gz': 'application/gzip',
+}
 const here = dirname(fileURLToPath(import.meta.url))
 const mobile = resolve(here, '..')
 const home = join(homedir(), '.localix-code-dev')
@@ -153,6 +160,16 @@ function publish() {
   ])
 }
 
+/** A number as two digits, for a time in a file's name. */
+const two = (n) => String(n).padStart(2, '0')
+
+/** An APK's name for a download: the product and the time the file was built, MMDD-HHMM. */
+function downloadName(file) {
+  const at = statSync(file).mtime
+  const stamp = `${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}`
+  return `localix-code-${stamp}${extname(file)}`
+}
+
 function serve() {
   createServer((req, res) => {
     const file = join(site, basename(decodeURIComponent(new URL(req.url, 'http://x').pathname)))
@@ -161,7 +178,16 @@ function serve() {
     if (!found) return res.writeHead(404, { connection: 'close' }).end()
     // One answer a connection: the emulator's network does not carry a kept connection the
     // server later closes, and a device asks rarely.
+    // A phone's browser keeps a file it is not told the kind of by what it holds: an APK,
+    // being a zip, would be saved as one and never offered to install.
+    const kind = KINDS[extname(file)] ?? 'application/octet-stream'
+    // The APK is saved under the time it was built (localix-code-1209-0201.apk): a phone's
+    // Downloads keeps every earlier copy, and one name for all of them opens an old build.
     res.writeHead(200, {
+      'content-type': kind,
+      ...(kind === KINDS['.apk']
+        ? { 'content-disposition': `attachment; filename="${downloadName(file)}"` }
+        : {}),
       'content-length': statSync(file).size,
       'cache-control': 'no-store',
       connection: 'close',

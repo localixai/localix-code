@@ -13,6 +13,7 @@ import { SlotsProvider } from '../src/slots.tsx'
 import type { SignIn, SignInWay } from '../src/welcome/account.tsx'
 import { PRODUCTS, productFace } from '../src/welcome/products.ts'
 import type { Product } from '../src/welcome/products.ts'
+import { mountWelcome } from '../src/page/welcome-page.tsx'
 import { shouldWelcome, WELCOME_FLAG } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
 
@@ -26,6 +27,12 @@ beforeAll(() => {
     Element: page.Element,
     Node: page.Node,
     KeyboardEvent: page.KeyboardEvent,
+    MutationObserver: page.MutationObserver,
+    // The places' row watches its size for its edges; the test page has no layout to watch.
+    ResizeObserver: class {
+      observe(): void {}
+      disconnect(): void {}
+    },
     IS_REACT_ACT_ENVIRONMENT: true,
   })
 })
@@ -76,7 +83,11 @@ test('the first step says what this place does, the second shows all four', asyn
   expect(root.querySelector('[aria-current="step"]')?.textContent).toContain('1')
   await press(root, 'Next')
   const cards = [...root.querySelectorAll('.lx-welcome-card')]
-  expect(cards.map((card) => card.getAttribute('data-product'))).toEqual([...PRODUCTS])
+  // This place first, so a narrow row that scrolls shows it at once; the rest in their order.
+  expect(cards.map((card) => card.getAttribute('data-product'))).toEqual([
+    'chrome',
+    ...PRODUCTS.filter((each) => each !== 'chrome'),
+  ])
   const mine = root.querySelector('[data-product="chrome"]')
   expect(mine?.getAttribute('data-here')).toBe('true')
   expect(mine?.querySelector('a')).toBeNull()
@@ -119,6 +130,25 @@ test('it shows once, only where the host named its product and localixd answered
   expect(shouldWelcome(undefined, 'ready', unseen)).toBe(false)
 })
 
+test('a host that shows the welcome over its whole window never shows it in a chat', () => {
+  expect(shouldWelcome('desktop', 'ready', unseen, true)).toBe(false)
+  expect(shouldWelcome('desktop', 'ready', unseen, false)).toBe(true)
+})
+
+test('a page of its own draws the welcome alone and says when it is done', async () => {
+  const root = page.document.createElement('div')
+  page.document.body.append(root)
+  let done = 0
+  await act(async () => {
+    mountWelcome(root as unknown as HTMLElement, { here: 'desktop' }, () => (done += 1))
+  })
+  const drawnRoot = root as unknown as Element
+  expect(drawnRoot.querySelector('.lx-app .lx-welcome')).not.toBeNull()
+  expect(drawnRoot.querySelector('h1')?.textContent).toBe(productFace('desktop').here.title)
+  await press(drawnRoot, 'Skip')
+  expect(done).toBe(1)
+})
+
 test('a host that offers an account opens on the ways to sign in, never asking for one', async () => {
   const started: SignInWay[] = []
   const signIn: SignIn = { ways: ['google', 'github'], start: (way) => started.push(way) }
@@ -143,4 +173,15 @@ test('a host that offers no account has no sign-in step', async () => {
   const { root } = await drawn('desktop')
   expect(root.querySelector('.lx-welcome-way')).toBeNull()
   expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(2)
+})
+
+test('the foot keeps one width on every step, so the marks and buttons never move', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../src/styles/welcome.css', import.meta.url), 'utf8')
+  expect(css).not.toMatch(/\.lx-welcome-foot\[data-step/)
+  const { root } = await drawn('desktop')
+  const foot = (): Element | null => root.querySelector('.lx-welcome-foot')
+  expect(foot()?.hasAttribute('data-step')).toBe(false)
+  await press(root, 'Next')
+  expect(foot()?.hasAttribute('data-step')).toBe(false)
 })

@@ -5,7 +5,7 @@ import type { SiteConfig } from '@/shared/config';
 const GITHUB = 'https://github.com/localixai/localix-code';
 const RELEASE = `${GITHUB}/releases/latest/download`;
 const DESCRIPTION =
-  'Work sessions across all your projects: a chat with Claude Code, Codex or any ACP agent, its terminals, files, pages and board, kept together and apart from the rest. Switch between them in a keystroke; each comes back as you left it.';
+  'A work session per task for Claude Code, Codex or any ACP agent, the chat beside its terminals, files and Git. In the app, VS Code, Chrome and on Android. Free, MIT.';
 
 const site: SiteConfig = {
   name: 'Localix Code',

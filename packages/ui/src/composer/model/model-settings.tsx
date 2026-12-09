@@ -10,6 +10,7 @@ import type { OptionView, SessionId } from '@localix-code/contracts'
 import { useHost } from '../../host.tsx'
 import { Codicon } from '../../icons/icon.tsx'
 import { effortOption, valueName } from './model-catalog.ts'
+import { SwitchMark } from '../../controls/switch.tsx'
 
 type Select = Extract<OptionView, { kind: 'select' }>
 
@@ -32,9 +33,7 @@ function SwitchRow({ option, set }: SetProps & { readonly option: OptionView }) 
       onClick={() => set(!on)}
     >
       <span className="lx-setting-name">{option.name}</span>
-      <span className="lx-switch" data-on={on ? '' : undefined} aria-hidden="true">
-        <span className="lx-switch-knob" />
-      </span>
+      <SwitchMark on={on} />
     </button>
   )
 }

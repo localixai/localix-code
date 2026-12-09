@@ -15,7 +15,6 @@ import type {
   PlanUsage,
   Route,
   SessionId,
-  SettingsView,
   UsageState,
   ViewId,
   WorkspaceView,
@@ -55,7 +54,6 @@ export const EVENT_KINDS = [
   'view.closed',
   'workspace',
   'host',
-  'settings',
   'mcp',
   'file',
 ] as const
@@ -127,7 +125,6 @@ export type HostEvent =
   | { readonly kind: 'workspace'; readonly workspace: WorkspaceView }
   /** What the host does beyond the chat (`HostView`), said once as it starts: pages draw only that. */
   | { readonly kind: 'host'; readonly host: HostView }
-  | { readonly kind: 'settings'; readonly settings: SettingsView }
   /**
    * The MCP servers every session this core opens, resumes or reads from now on gets, as the host
    * sets them (a server it hosts itself, say): they replace the earlier list, and sessions

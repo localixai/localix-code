@@ -128,10 +128,6 @@
 }
 
 /* ─── The history, over the screen ─── */
-.lx-app {
-  position: relative;
-}
-
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
    no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
@@ -228,12 +224,6 @@ img.lx-file-icon {
 }
 
 /* ─── A session row: how its turn stands in front, title and meta beside it ─── */
-.lx-session-button {
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--lx-space-2);
-}
-
 .lx-row-lead {
   display: inline-flex;
   flex: none;

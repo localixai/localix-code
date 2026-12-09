@@ -7,7 +7,7 @@
  * with a layer stack (the phone's Back) is told it opened (`Slots.useLayer`).
  */
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 import { Icon } from '../icons/icon.tsx'
@@ -51,15 +51,29 @@ export function Dialog(props: DialogProps) {
   return createPortal(card, document.body)
 }
 
+/**
+ * The field takes the keys first; else the act, but a dangerous act never: there Cancel, so a
+ * stray Return does not delete. On close the keys go back where they were.
+ */
+function useFirstFocus(
+  first: RefObject<HTMLElement | null>,
+  input: RefObject<HTMLInputElement | null>,
+): void {
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    ;(input.current ?? first.current)?.focus({ preventScroll: true })
+    input.current?.select()
+    return () => before?.focus({ preventScroll: true })
+  }, [first, input])
+}
+
 function Card(props: DialogProps) {
   const { tone, icon, title, detail, yes, no, field, busy, onYes, onClose } = props
   const [text, setText] = useState(field?.value ?? '')
   const input = useRef<HTMLInputElement>(null)
   const act = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    ;(input.current ?? act.current)?.focus({ preventScroll: true })
-    input.current?.select()
-  }, [])
+  const cancel = useRef<HTMLButtonElement>(null)
+  useFirstFocus(tone === 'danger' ? cancel : act, input)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -113,7 +127,12 @@ function Card(props: DialogProps) {
           />
         ) : null}
         <div className="lx-dialog-acts">
-          <button type="button" className="lx-button lx-button-quiet" onClick={onClose}>
+          <button
+            ref={cancel}
+            type="button"
+            className="lx-button lx-button-quiet"
+            onClick={onClose}
+          >
             {no ?? 'Cancel'}
           </button>
           <button

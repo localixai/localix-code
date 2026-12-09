@@ -36,6 +36,14 @@ export type Tag =
   /** The starred models asked or changed (`favourites.ts`). */
   | { readonly kind: 'favourites' }
   | { readonly kind: 'star' }
+  /** The settings asked (`prefs`) or one changed (`pref`) (`prefs.ts`). */
+  | { readonly kind: 'prefs' }
+  | { readonly kind: 'pref' }
+  /** The daemon's own facts, restart and log (`machine.ts`). */
+  | { readonly kind: 'machine' }
+  | { readonly kind: 'restart' }
+  | { readonly kind: 'logs' }
+  | { readonly kind: 'follow' }
   | { readonly kind: 'catalog' }
   | { readonly kind: 'agent'; readonly id: HarnessId; readonly action: AgentAction }
   | { readonly kind: 'signedIn'; readonly id: HarnessId }
@@ -253,6 +261,8 @@ export interface CoreState {
     /** The folder a page drafts in (`draft.folder`); null for the workspace's first. */
     readonly cwd: string | null
   }
+  /** The person's settings: localixd's map, this client's changes on top (`prefs.ts`). */
+  readonly prefs: Readonly<Record<string, unknown>>
   /** Chats resumed only to be read for a held prompt, by id. */
   readonly peeks: Readonly<Record<SessionId, Peek>>
   /** Undos written, waiting for their `written`. */
