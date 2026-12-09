@@ -81,6 +81,24 @@ pub struct Told {
     pub localixd: Option<DaemonTold>,
 }
 
+/// The parts told whenever what an updater answers changed.
+#[derive(Default)]
+pub(crate) struct Listeners(Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>);
+
+impl Listeners {
+    fn add(&self, listener: Arc<dyn Fn() + Send + Sync>) {
+        crate::lock(&self.0).push(listener);
+    }
+
+    /// Each told, with no lock held: a listener may ask the updater what it says now.
+    fn call(&self) {
+        let listeners = crate::lock(&self.0).clone();
+        for listener in listeners {
+            listener();
+        }
+    }
+}
+
 /// What an updater works with: given whole, so a test stands in for the host and the app.
 pub(crate) struct Given {
     pub(crate) from: From,
@@ -107,7 +125,7 @@ struct Inner {
     state: Mutex<(Stage, Option<u64>)>,
     /// A check or a fetch runs.
     busy: AtomicBool,
-    changed: OnceLock<Box<dyn Fn() + Send + Sync>>,
+    changed: Listeners,
 }
 
 /// The app's updater.
@@ -122,7 +140,7 @@ impl Updater {
             applying: AtomicBool::new(false),
             state: Mutex::new((Stage::Idle, None)),
             busy: AtomicBool::new(false),
-            changed: OnceLock::new(),
+            changed: Listeners::default(),
         }))
     }
 
@@ -143,13 +161,14 @@ impl Updater {
         })
     }
 
-    /// `changed` is called whenever what [`Updater::told`] answers changed. Given once.
+    /// `changed` is called whenever what [`Updater::told`] answers changed, as is every other
+    /// part that asked: the window's Settings and the Event Center each follow it.
     pub fn on_change(&self, changed: impl Fn() + Send + Sync + 'static) {
         let changed: Arc<dyn Fn() + Send + Sync> = Arc::new(changed);
         if let Some(daemon) = &self.0.given.daemon {
             daemon.on_change(Arc::clone(&changed));
         }
-        let _ = self.0.changed.set(Box::new(move || changed()));
+        self.0.changed.add(changed);
     }
 
     pub fn told(&self) -> Told {
@@ -172,9 +191,7 @@ impl Updater {
             }
             state.0 = stage;
         }
-        if let Some(changed) = self.0.changed.get() {
-            changed();
-        }
+        self.0.changed.call();
     }
 
     /// Where the app is, or why it is not updated here.
@@ -251,9 +268,9 @@ impl Updater {
                     self.set(Stage::Failed { why });
                 }
             }
-        } else if let Some(changed) = self.0.changed.get() {
+        } else {
             // Why not is known from here on.
-            changed();
+            self.0.changed.call();
         }
         // localixd is kept whether or not this build is: it is the person's, wherever the app
         // came from.

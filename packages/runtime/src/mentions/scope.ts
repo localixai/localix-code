@@ -1,7 +1,7 @@
 /**
  * The levels of the `@` list and their scope strings, pure: the page sends back the scope of the
  * row it drilled into, and the host reads it here. A scope is a name, or a name and an argument
- * after `:` (`dir:/abs/path`, `git/commits:/repo`, `github/issues:owner/name`). A scope this host
+ * after `:` (`dir:/abs/path`, `git/commits:/repo`, `github/issues:owner/name`, `board`). A scope this host
  * does not know reads as the top.
  */
 
@@ -20,6 +20,7 @@ export type Scope =
   | { readonly level: 'signin' }
   | { readonly level: 'issues'; readonly repo: string }
   | { readonly level: 'pulls'; readonly repo: string }
+  | { readonly level: 'board' }
 
 type Level = Scope['level']
 
@@ -39,6 +40,7 @@ const NAMES: Readonly<Record<Level, string>> = {
   signin: 'github/signin',
   issues: 'github/issues',
   pulls: 'github/pulls',
+  board: 'board',
 }
 
 type Arguments = {
@@ -60,6 +62,7 @@ const ARGUMENT: Arguments = {
   signin: () => null,
   issues: (scope) => scope.repo,
   pulls: (scope) => scope.repo,
+  board: () => null,
 }
 
 /** A scope as the string a row carries; null for the top. */
@@ -78,6 +81,7 @@ const PLAIN: Readonly<Record<string, Scope>> = {
   sessions: { level: 'sessions' },
   github: { level: 'github' },
   'github/signin': { level: 'signin' },
+  board: { level: 'board' },
 }
 
 const WITH_ARGUMENT: Readonly<Record<string, (argument: string) => Scope>> = {

@@ -168,59 +168,15 @@
   opacity: 0.7;
 }
 
-/* The path below the top: a back arrow, then "@ › Git › Commits", the last step bright. */
+/* The path below the top (`controls/crumb-path.tsx` at its small size): a line of its own over
+   the rows, in the widget's colours. */
 .lx-sw-crumbs {
+  --lx-crumb-fg: var(--lx-fg-faint);
+  --lx-crumb-here: var(--lx-suggest-fg);
   display: flex;
   align-items: center;
-  gap: 2px;
   height: 22px;
-  padding: 0 0 0 2px;
+  padding: 0 6px 0 2px;
   border-bottom: 1px solid var(--lx-suggest-border);
-  color: var(--lx-fg-faint);
   font-family: var(--lx-font);
-  font-size: var(--lx-text-xs);
-  white-space: nowrap;
-}
-
-/* The steps after the back arrow, in one line that scrolls sideways (`.lx-across`). */
-.lx-sw-crumb-row {
-  flex: 1;
-  gap: 2px;
-  padding-right: 6px;
-}
-
-.lx-sw-back,
-.lx-sw-crumb {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-.lx-sw-back {
-  flex: none;
-  width: 18px;
-  justify-content: center;
-  padding: 0;
-}
-
-@media (hover: hover) {
-  .lx-sw-back:hover,
-  .lx-sw-crumb:hover {
-    background: var(--lx-veil-2);
-    color: var(--lx-suggest-fg);
-  }
-}
-
-.lx-sw-crumb[aria-current='location'] {
-  color: var(--lx-suggest-fg);
-}
-
-.lx-sw-crumb-sep {
-  opacity: 0.6;
 }

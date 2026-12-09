@@ -1,6 +1,6 @@
 //! What the desk keeps across restarts, in one SQLite database: the projects and what is theirs
 //! (their tabs, the pages they showed, the terminals' last screens, the boards, the Event
-//! Center's journal), the change feed, the person's answers to offers and the app's state.
+//! Center's journal), the change feed and the app's state.
 //!
 //! One connection, one writer: every write is a transaction of its own, taken under the store's
 //! lock, and an owner records its notice in the same transaction as its change (see `feed`). The

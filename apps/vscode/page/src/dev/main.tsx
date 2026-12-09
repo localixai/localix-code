@@ -9,7 +9,8 @@
  * control, by its label or else its text; `a,b` presses one after the other), `model=<value>` (the new chat's model), `probe=picker`, `drag=over|drop` (`probe.ts`),
  * `show=history` (the host's `show`), `setup=<step>` (the host setting localixd up), `here=<product>`
  * (the host names its product: its welcome shows first, `desktop|vscode|chrome|mobile`),
- * `signin=github,google` (the host offers an account: the welcome opens on the ways to sign in).
+ * `signin=github,google` (the host offers an account: the welcome opens on the ways to sign in),
+ * `corner` (the host has no title bar and gives the chat's corner, as the app and Chrome do).
  */
 // A stylesheet is imported for its effect: Vite bundles it.
 // oxlint-disable-next-line import/no-unassigned-import
@@ -28,7 +29,7 @@ import './themes.css'
 import type { ViewOp } from '@localix-code/contracts'
 import { harnessId } from '@localix-code/contracts'
 
-import { createPageStore, mount, PRODUCTS, SIGN_IN_WAYS } from '@localix-code/ui'
+import { ChatCorner, createPageStore, mount, PRODUCTS, SIGN_IN_WAYS } from '@localix-code/ui'
 import { createFakeHost } from './fake-host.ts'
 import { FAKE_ICONS } from './fake-icons.ts'
 import { harnessOf } from './models.ts'
@@ -87,6 +88,7 @@ if (element)
   mount(element, store, {
     ...(here === undefined ? {} : { here }),
     ...(signIn === undefined ? {} : { signIn }),
+    ...(query.has('corner') ? { corner: <ChatCorner tell={store.receive} /> } : {}),
   })
 
 const editor = query.get('editor') ?? 'selection'

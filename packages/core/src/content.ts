@@ -10,7 +10,7 @@
  */
 import type { ContentBlock, KnownContentBlock } from '@localix-ai/localixd-sdk'
 import { isKnownContentBlock } from '@localix-ai/localixd-sdk'
-import type { PromptPart } from '@localix-code/contracts'
+import type { ContextSource, PromptPart } from '@localix-code/contracts'
 
 import { contextOf, contextUri, fragmentOf, locate, mimeOf, uriOf } from './uris.ts'
 import { baseName } from './uris.ts'
@@ -133,7 +133,19 @@ export function mergeParts(parts: readonly PromptPart[], next: PromptPart): Prom
 
 type Block = ContentBlock
 
-const CONTEXT_MIMES: Readonly<Record<string, string>> = { changes: 'text/x-diff' }
+/** Each context source's MIME type, typed so a new source is given one, not left to plain text. */
+const CONTEXT_MIMES: Readonly<Record<ContextSource, string>> = {
+  problems: 'text/plain',
+  terminal: 'text/plain',
+  changes: 'text/x-diff',
+  commit: 'text/plain',
+  branch: 'text/plain',
+  session: 'text/plain',
+  issue: 'text/plain',
+  pull: 'text/plain',
+  page: 'text/plain',
+  card: 'text/plain',
+}
 
 const BLOCKS: {
   readonly [K in PromptPart['kind']]: (part: Extract<PromptPart, { kind: K }>) => Block
@@ -160,7 +172,7 @@ const BLOCKS: {
     type: 'resource',
     resource: {
       uri: contextUri(part.source, part.label, part.ref),
-      mimeType: CONTEXT_MIMES[part.source] ?? 'text/plain',
+      mimeType: CONTEXT_MIMES[part.source],
       text: part.text,
     },
   }),

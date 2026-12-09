@@ -10,6 +10,7 @@ import { homedir } from 'node:os'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
+import type { NativeCenter } from '../../notify/center.ts'
 import type { Found } from '../find-binary.ts'
 import type { DaemonInstaller } from './installer.ts'
 import type { InstallKind } from './install-kind.ts'
@@ -22,6 +23,7 @@ import { checkDue } from './update-policy.ts'
 
 export interface UpdateDeps {
   readonly log: Log
+  readonly center: NativeCenter
   readonly installer: DaemonInstaller
   readonly autoInstall: () => boolean
   readonly locate: () => Promise<Found>
@@ -34,6 +36,10 @@ export interface UpdateDeps {
 }
 
 const LAST_CHECK = 'localix.lastDaemonCheck'
+
+/** Where an update's progress shows: a notification for one the person asked for, else the status bar. */
+const where = (asked: boolean): vscode.ProgressLocation =>
+  asked ? vscode.ProgressLocation.Notification : vscode.ProgressLocation.Window
 
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -110,50 +116,83 @@ export class DaemonUpdates {
     if (found === null || route === null) return
     const latest = await latestRelease()
     if (latest === null || !isNewer(latest, current)) return
+    // An update the person asked for (the button) is a notification with its progress; one that
+    // went by itself is quiet work in the status bar.
+    let asked = false
     if (!this.deps.autoInstall()) {
-      const choice = await vscode.window.showInformationMessage(
-        `localixd ${latest} is available.`,
-        'Update',
-      )
-      if (choice !== 'Update') return
+      const choice = await this.deps.center.show({
+        kind: 'attention',
+        id: `localixd-update-${latest}`,
+        title: `localixd ${latest} is available.`,
+        detail: null,
+        count: 1,
+        actions: [{ id: 'update', label: 'Update' }],
+      })
+      if (choice !== 'update') return
+      asked = true
     }
-    await route(found.path, latest)
+    await route(found.path, latest, asked)
   }
 
   /** How each kind is updated: ours by the signed download, npm's through npm, others not. */
   private readonly byKind: Readonly<
-    Record<InstallKind, ((path: string, latest: string) => Promise<void>) | null>
+    Record<InstallKind, ((path: string, latest: string, asked: boolean) => Promise<void>) | null>
   > = {
-    ours: async (_path, latest) => {
+    ours: async (_path, latest, asked) => {
       const installed = await this.deps.installer.download(
         latest,
-        vscode.ProgressLocation.Window,
+        where(asked),
         `Updating localixd to ${latest}`,
       )
-      this.updated(installed.version, installed.path)
+      this.updated(installed.version, installed.path, asked)
     },
-    npm: (path, latest) => this.throughNpm(path, latest),
+    npm: (path, latest, asked) => this.throughNpm(path, latest, asked),
     other: null,
   }
 
-  private async throughNpm(path: string, wanted: string | null): Promise<void> {
+  private async throughNpm(path: string, wanted: string | null, asked = true): Promise<void> {
     const version = wanted ?? (await latestRelease()) ?? 'latest'
-    const result = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: `Updating localixd through npm` },
+    const result = await this.deps.center.work(
+      {
+        kind: 'progress',
+        id: 'localixd-update',
+        title: 'Updating localixd through npm',
+        detail: null,
+        share: null,
+        cancellable: false,
+        actions: [],
+      },
       () => updateThroughNpm(path, version, this.deps.log),
+      { location: where(asked) },
     )
-    if (result.ok) return this.updated(version, path)
+    if (result.ok) return this.updated(version, path, asked)
     this.deps.log.error(`npm could not update localixd: ${result.reason}`)
-    const choice = await vscode.window.showErrorMessage(
-      `npm could not update localixd: ${result.reason}.`,
-      'Install Ours',
-    )
-    if (choice === 'Install Ours') await this.deps.installer.installOursAsked()
+    const choice = await this.deps.center.show({
+      kind: 'failed',
+      level: 'error',
+      id: 'localixd-update',
+      title: 'npm could not update localixd',
+      detail: result.reason,
+      actions: [
+        { id: 'retry', label: 'Retry' },
+        { id: 'ours', label: 'Install Ours' },
+      ],
+    })
+    if (choice === 'retry') await this.throughNpm(path, wanted, true)
+    if (choice === 'ours') await this.deps.installer.installOursAsked()
   }
 
-  private updated(version: string, path: string): void {
+  /** An update that went by itself is only logged; the status bar showed it, and the daemon restarts when idle. */
+  private updated(version: string, path: string, asked: boolean): void {
     this.deps.log.info(`localixd ${version} installed at ${path}; it starts when no turn runs`)
     this.gate.want()
-    void vscode.window.showInformationMessage(`localixd updated to ${version}.`)
+    if (!asked) return
+    void this.deps.center.show({
+      kind: 'done',
+      id: `localixd-updated-${version}`,
+      title: `localixd updated to ${version}.`,
+      detail: null,
+      actions: [],
+    })
   }
 }

@@ -12,8 +12,8 @@
   --card-foreground: var(--lx-fg);
   --popover: var(--lx-popover-bg);
   --popover-foreground: var(--lx-popover-fg);
-  --primary: var(--lx-button-bg);
-  --primary-foreground: var(--lx-button-fg);
+  --primary: var(--lx-ink);
+  --primary-foreground: var(--lx-on-ink);
   --secondary: color-mix(in srgb, var(--lx-fg) 8%, transparent);
   --secondary-foreground: var(--lx-fg);
   --muted: color-mix(in srgb, var(--lx-fg) 6%, transparent);
@@ -126,8 +126,8 @@
   --glass-hover: color-mix(in srgb, var(--lx-fg) 8%, transparent);
   --sidebar: var(--lx-bg);
   --sidebar-foreground: var(--lx-fg);
-  --sidebar-primary: var(--lx-button-bg);
-  --sidebar-primary-foreground: var(--lx-button-fg);
+  --sidebar-primary: var(--lx-ink);
+  --sidebar-primary-foreground: var(--lx-on-ink);
   --sidebar-accent: color-mix(in srgb, var(--lx-fg) 8%, transparent);
   --sidebar-accent-foreground: var(--lx-fg);
   --sidebar-border: var(--lx-line);

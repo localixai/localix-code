@@ -25,6 +25,8 @@ pub(in crate::desk::center) enum Leads {
         program: String,
         folder: PathBuf,
     },
+    /// A page on the web, opened as the window opens a link.
+    Web(String),
 }
 
 impl Desk {
@@ -54,6 +56,11 @@ impl Desk {
                 }
                 None => log::warn!("desk: `{program}` is no agent that continues a session"),
             },
+            Leads::Web(url) => {
+                if let Some(browser) = &self.browser {
+                    browser.link(&url);
+                }
+            }
         }
     }
 }

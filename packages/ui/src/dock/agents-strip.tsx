@@ -4,7 +4,7 @@
  * speaks of with what it does now, a dot per subagent in its phase's tone and how many. Unfolded,
  * the tree of them: each under the one that launched it, with its phase, name, the step it is on
  * (or its report's first line once done), how many steps, its time and Stop while it works; a
- * row opens the subagent and folds the strip. Inside a subagent, the line starts with the way back up: one press.
+ * row opens the subagent and folds the strip. Inside a subagent the way up is the layer's head.
  * It lists the subagents since the person's last message (`agent-tree.ts`).
  */
 import type { SubagentView } from '@localix-code/contracts'
@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import type { AgentNode } from '../lib/agent-tree.ts'
 import { agentTree, headOf, listedSubagents, reportLine, stepCount } from '../lib/agent-tree.ts'
-import { currentStep, PHASES, subagentName, subagentPath, subagentTime } from '../lib/subagents.ts'
+import { currentStep, PHASES, subagentName, subagentTime } from '../lib/subagents.ts'
 import { useClock } from '../motion/use-clock.ts'
 import { PhaseMark, StopSubagent } from '../session/subagents/subagent-card.tsx'
 import { useSubagentItems, useSubagents } from '../session/subagents/subagents-context.tsx'
@@ -82,24 +82,6 @@ function Dots({ listed }: { readonly listed: readonly SubagentView[] }) {
   )
 }
 
-/** The way back up from a subagent: to the one that launched it, else the chat. */
-function BackUp({ shown }: { readonly shown: string }) {
-  const subagents = useSubagents()
-  const up = subagentPath(subagents.all, shown).at(-2)
-  const where = up ? subagentName(up) : 'chat'
-  return (
-    <button
-      type="button"
-      className="lx-strip-back"
-      aria-label={`Back to ${where}`}
-      title={`Back to ${where}`}
-      onClick={() => (up ? subagents.open(up.id) : subagents.close())}
-    >
-      <Icon name="back" size={12} />
-    </button>
-  )
-}
-
 function markOf(listed: readonly SubagentView[]) {
   if (listed.some((one) => PHASES[one.phase].waits)) return <Icon name="shield" size={12} />
   if (listed.some((one) => PHASES[one.phase].live)) return <span className="lx-spinner" />
@@ -134,7 +116,6 @@ export function AgentsStrip() {
           <span className="lx-strip-count">{listed.length}</span>
         </>
       }
-      leading={subagents.shown ? <BackUp shown={subagents.shown} /> : null}
       open={open}
       setOpen={setOpen}
     >

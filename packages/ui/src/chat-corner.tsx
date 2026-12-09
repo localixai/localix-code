@@ -24,7 +24,7 @@ export function ChatCorner({ tell }: { readonly tell: (message: HostMessage) => 
         onClick={() => tell({ type: 'show', screen: 'history' })}
       />
       <IconButton
-        icon="pulse"
+        icon="server"
         label="Manage localixd"
         size="sm"
         onClick={() => tell({ type: 'show', screen: 'daemon' })}

@@ -29,6 +29,7 @@ const REF_KEYS: {
   issue: (ref) => `issue:${ref.repo}#${ref.number}`,
   pull: (ref) => `pull:${ref.repo}#${ref.number}`,
   page: (ref) => `page:${ref.tab}:${ref.url}`,
+  card: (ref) => `card:${ref.card}`,
 }
 
 /** What tells two refs apart: a selection and a file range over the same lines are one. */

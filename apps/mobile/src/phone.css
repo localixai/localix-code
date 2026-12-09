@@ -233,6 +233,29 @@ html {
   padding: 4px;
 }
 
+/* A layer gone down into (a subagent's steps) takes the top bar's line while it is open
+   (`base.css` of the ui hides the corner): its head is the same 56px row, so nothing under it
+   moves as the person goes in and out, its Back is the drawer button's 44px square, and its path
+   reads at the title's size. */
+.lx-header {
+  height: 56px;
+  padding: 4px;
+}
+
+.lx-header .lx-crumbs[data-size='head'] {
+  font-size: 16px;
+}
+
+.lx-header .lx-crumb {
+  height: 44px;
+}
+
+.lx-header .lx-crumb-back,
+.lx-header .lx-icon-button {
+  width: 44px;
+  height: 44px;
+}
+
 .phone-top-titles {
   display: flex;
   flex: 1;
@@ -511,10 +534,10 @@ html {
   padding: 0 18px 0 14px;
   border: 0;
   border-radius: 24px;
-  background: var(--lx-button-bg);
-  color: var(--lx-button-fg);
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 
@@ -892,10 +915,10 @@ html {
   padding: 0 20px;
   border: 0;
   border-radius: 26px;
-  background: var(--lx-button-bg);
-  color: var(--lx-button-fg);
+  background: var(--lx-ink);
+  color: var(--lx-on-ink);
   font-size: var(--lx-text-lg);
-  font-weight: 600;
+  font-weight: 500;
   transition: transform var(--lx-duration-item) var(--lx-ease-soft);
 }
 

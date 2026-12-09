@@ -101,7 +101,7 @@ impl On<'_> {
             .collect();
         let entries: Vec<Entry> = (tabs.iter())
             .map(|(key, tab)| {
-                let agent = self.shared.offers.agent(&tab.id);
+                let agent = self.shared.fronts.agent(&tab.id);
                 let mark = agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
                 let work = space.and_then(|space| session::tab_of(space, &tab.id)?.work);
                 Entry::Item {

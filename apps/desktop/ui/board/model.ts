@@ -69,6 +69,8 @@ export type Action =
   | { op: 'accept' | 'unblock' | 'remove'; card: string }
   | { op: 'return' | 'comment'; card: string; text: string }
   | { op: 'limit'; limit: number }
+  /** The card the board shows (null: none), for the project's chats to offer; nothing changes. */
+  | { op: 'open'; card: string | null }
 
 export const titles: Record<Column, string> = {
   backlog: 'Backlog', todo: 'Todo', doing: 'Doing', review: 'Review', done: 'Done', discarded: 'Discarded',

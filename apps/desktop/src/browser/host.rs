@@ -13,8 +13,8 @@ use super::capture::Shot;
 use super::panel;
 use super::strip::Key;
 pub use super::told::{
-    Answers, Arranged, Arranging, Asked, CenterDid, Confirm, Drawn, Heard, Ledger, Past, Place,
-    Side, TabKind,
+    Arranged, Arranging, Asked, CenterDid, Confirm, Drawn, Heard, Ledger, Past, Place, Side,
+    TabKind,
 };
 
 #[path = "host_commands.rs"]
@@ -65,7 +65,7 @@ pub(super) struct Shared {
     /// Where the person put the window, for the process.
     pub(super) kept: Mutex<super::placement::Kept>,
     /// What the offer bar knows, and the agents in the terminals.
-    pub(super) offers: super::offer::Offers,
+    pub(super) fronts: super::fronts::Fronts,
     /// Where each terminal is now (its program's folder), by tab key: its menu works there.
     pub(super) folders: Mutex<HashMap<String, std::path::PathBuf>>,
     /// The terminals whose program says it is at work, by tab key: their tabs are marked so.

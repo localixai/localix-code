@@ -52,7 +52,7 @@ impl Desk {
             report: until.said(wanted, most),
             state: Some(session.snapshot()),
             shot: None,
-            missed: missed(until, wanted),
+            missed: until.missed(wanted),
         };
         if until == Until::Exited {
             self.drop_session(id);
@@ -214,16 +214,21 @@ impl Desk {
         if keys.len() > MAX_KEYS {
             return Err(format!("`keys` is at most {MAX_KEYS}: press them in parts"));
         }
-        if !input.is_empty() || !keys.is_empty() {
+        if typing {
             session.type_in(input, &keys)?;
         }
+        // A read alone (nothing typed, nothing to wait for, no time asked) is the screen now.
+        let read = !typing && wanted.is_none() && args.get("yield_ms").is_none();
         let most = waits(args, DEFAULT_WAIT);
-        let until = session.wait(wanted, before, most);
+        let until = (!read).then(|| session.wait(wanted, before, most));
         Ok(Output {
-            report: until.said(wanted, most),
+            report: until.map_or_else(
+                || "The screen now.".into(),
+                |until| until.said(wanted, most),
+            ),
             state: Some(session.snapshot()),
             shot: None,
-            missed: missed(until, wanted),
+            missed: until.is_some_and(|until| until.missed(wanted)),
         })
     }
 
@@ -344,11 +349,6 @@ impl Desk {
         }
         Ok(key)
     }
-}
-
-/// A wait for text that ended any other way than with the text: it did not hold.
-fn missed(until: Until, wanted: Option<&str>) -> bool {
-    wanted.is_some() && until != Until::Matched
 }
 
 /// Where a terminal `args` asks for starts: its `workdir`, from the caller's directory.

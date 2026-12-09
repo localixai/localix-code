@@ -83,7 +83,9 @@ editor, the terminal and other clients share the same sessions.
 - Permission questions and agent questions answered in the composer's place, with the keyboard:
   Enter for the main answer, Escape to refuse, numbers for options. A set of questions goes one
   step at a time, with several answers where the agent allows them and an answer of your own.
-  When one waits and no chat shows its session, a notification takes you there.
+  When a chat is on screen but not that session, a notification takes you there. While no chat
+  is on screen, a question that waits or a turn that ended is a count on the chat's badge and in
+  the status bar, cleared when you open a chat; there is no pop-up for it.
 - Escape stops the agent's turn while the field is empty, as the Stop button does. A reply that
   failed says why and offers Retry once, which sends the same message again.
 - Strips in the composer's top: the plan, queued prompts (Send now stops the turn for the first,
@@ -104,8 +106,8 @@ editor, the terminal and other clients share the same sessions.
 - Context is read when you send: a selection as its current text, problems as
   `file:line:col` lines, a terminal's last command (needs shell integration), a repository's
   diff through the built-in git extension.
-- The focused editor and its selection are offered as context (Manage localixd, Chat: Offer the
-  Open File as Context).
+- The focused editor and its selection are offered as context (Manage localixd, Chat: Offer
+  What’s Open as Context).
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
   the terminal, the Source Control title and the Problems view. The light bulb offers
   **Fix with Localix** on problems and **Ask Localix about This** on a selection.
@@ -136,8 +138,14 @@ editor, the terminal and other clients share the same sessions.
 - Attach files and images (up to 5 MB each).
 - An agent's file edits open in the editor's diff view, a turn's in one multi-file diff, and
   the files agents changed in open sessions are marked in the explorer.
-- The status bar shows the daemon's state, sessions running, questions waiting and the fullest
-  plan window. A click opens the chat.
+- Long work shows in the editor's own progress: installing or updating localixd is a
+  notification with its share (the download by its bytes) and a Cancel; an update that goes by
+  itself, and a commit message being written, show in the status bar or the Source Control view.
+  A failure is one message with its button (Retry, Install from a Terminal), shown once.
+- The status bar shows, compactly, the daemon's state as an icon, sessions running, questions
+  waiting, agents that finished while no chat was on screen and the fullest plan window's figure; its tooltip says the rest. It never fills with
+  colour: its text turns the theme's warning or error colour when something needs you. A click
+  opens the chat.
 - A turn ends only when you cancel it. Closing a tab or the editor does not stop an agent.
 
 ## Commands

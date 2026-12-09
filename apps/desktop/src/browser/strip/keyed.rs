@@ -41,6 +41,8 @@ pub(in crate::browser) enum Keyed {
     NewWorkSession,
     NewBoard,
     OpenChat,
+    /// The chat's localixd panel, in the session's chat or a new one: where localixd is managed.
+    Localixd,
     /// The project's tab of a kind that draws itself, by the kind's name.
     NewKind(&'static str),
     /// The tab shown closes.
@@ -71,6 +73,7 @@ impl Keyed {
             "new work session" => Self::NewWorkSession,
             "new board" => Self::NewBoard,
             "open chat" | "new chat" => Self::OpenChat,
+            "localixd" => Self::Localixd,
             "new chat pane" => Self::NewKind("chat"),
             "close" => Self::Close,
             "reopen" => Self::Reopen,

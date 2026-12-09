@@ -90,7 +90,7 @@ pub struct Daemon {
     told: Mutex<Told>,
     /// Held while an install or an update runs.
     installing: Mutex<()>,
-    changed: OnceLock<Arc<dyn Fn() + Send + Sync>>,
+    changed: super::Listeners,
     /// When a newer release was last looked for.
     checked: Mutex<Option<Instant>>,
     /// Whether the person lets updates be made for them: none, as for a test's windows, is no.
@@ -110,7 +110,7 @@ impl Daemon {
                 installing: None,
             }),
             installing: Mutex::new(()),
-            changed: OnceLock::new(),
+            changed: super::Listeners::default(),
             checked: Mutex::new(None),
             wanted: OnceLock::new(),
             chosen: OnceLock::new(),
@@ -129,9 +129,10 @@ impl Daemon {
         })
     }
 
-    /// `changed` is called whenever what [`Daemon::told`] answers changed. Given once.
+    /// `changed` is called whenever what [`Daemon::told`] answers changed, as is every other
+    /// part that asked.
     pub fn on_change(&self, changed: Arc<dyn Fn() + Send + Sync>) {
-        let _ = self.changed.set(changed);
+        self.changed.add(changed);
     }
 
     pub fn told(&self) -> Told {
@@ -175,8 +176,8 @@ impl Daemon {
             change(&mut told);
             *told != before
         };
-        if let Some(call) = self.changed.get().filter(|_| changed) {
-            call();
+        if changed {
+            self.changed.call();
         }
     }
 

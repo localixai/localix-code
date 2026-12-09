@@ -63,6 +63,7 @@ const CODICONS: { readonly [N in IconName]: string } = {
   merge: 'merge',
   branch: 'git-branch',
   pulse: 'pulse',
+  server: 'server',
 }
 
 export interface IconProps {

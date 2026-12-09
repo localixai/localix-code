@@ -52,6 +52,20 @@ extension writes no `_meta` key of its own, since the daemon passes none on.
 `localixd/sdk` and `bun link @localix-ai/localixd-sdk` here; a tree that takes the SDK by a link
 is never pushed, since CI cannot see the link.
 
+**Context is one protocol, which each host fills with what it has.** A chip is a `ContextRef`
+(`packages/contracts/src/context.ts`), one kind per thing a prompt can take; the page draws it
+(`packages/ui/src/composer/ref-face.ts`) and never reads it. When the prompt goes,
+`resolveDraft` (`packages/runtime/src/resolve-draft.ts`) turns each chip into what the agent
+gets through the host's `ContextReaders`: a host gives a reader for each kind it can read, and a
+kind with no reader is not offered (`readableContext`). The `@` list is built of the runtime's
+rows and levels (`packages/runtime/src/mentions/`: a level is a scope string, `scope.ts`, and
+its crumb), which each host lists from its own sources. What the composer offers by itself is
+the focused editor's file or selection (`editor`), else what the host says the chat sits beside
+(`sight`, any chip: Chrome's tab, the app's open card or terminal, VS Code's terminal). A new
+kind of context is a kind in the contract, a face, a resolver and its reader, and rows where a
+host lists it: the type checker names every table that must take it; nothing else changes in a
+host that does not read it.
+
 ## Layout
 
 | Path                    | Layer | What it is                                                                                                                                                                                        |
@@ -112,6 +126,7 @@ does yet, and a reviewer holds it.
 | S22 | product rule                    | A turn ends only by the person's cancel. Closing a panel or VS Code never cancels one.                                                                                                       | `packages/core/tests` (turns)                                                     |
 | S23 | product rule                    | One look: colors come from the host's theme through `--lx-*` tokens, never a literal in a component; the ui's tokens name no host (`apps/vscode/page/src/editor-theme.css` is the editor's). | `packages/ui/tests/tokens.test.ts`, `apps/vscode/page/tests/editor-theme.test.ts` |
 | S24 | LS-GATE-6                       | One owner per class: a class's plain rule is written in one stylesheet. A control reuses the primitive that exists (search the sheets first) and never draws a copy beside it. Checked by `packages/ui/tests/one-owner.test.ts`, a ratchet whose list of owed fixes only shrinks. |
+| S25 | LS-GATE-6                       | A button is never a hue and never bold, in every product: the primary is the text's own colour with the ground on it (`look="ink"`, the app's `--accent`, which is that colour), never a host's button colour (an editor theme's blue), and every button is the weight of the text around it. One way back from a place gone into: the head's Back and its path (`controls/crumb-path.tsx`), never a second Back beside it. Checked by `packages/ui/tests/button-face.test.ts` across every stylesheet of the repository. |
 
 The whole standard: `standard/README.md` in the lab's workspace repository.
 

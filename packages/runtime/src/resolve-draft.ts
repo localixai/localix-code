@@ -3,7 +3,7 @@
  * (`ContextRef`) becomes a `PromptPart` read as things are at send. A file or folder stays a path
  * the agent reads; a selection or a symbol becomes a snippet with the document's current text; the
  * problems, a terminal's last command, a repository's changes, a commit, a branch against its
- * base, an issue, a pull request or a browser tab become context text; a chat is named for the core to read. A chip that
+ * base, an issue, a pull request, a browser tab or a card of the board become context text; a chat is named for the core to read. A chip that
  * cannot be read becomes a short note in the prompt and a log line, never silently dropped.
  */
 import type {
@@ -46,6 +46,8 @@ export interface ContextReaders {
   ) => Promise<string | null>
   /** A browser tab's address, title, selection and text, as it is now. */
   readonly page?: (tab: number, url: string) => Promise<string | null>
+  /** A card of the chat's project's board: its column, note and what happened to it. */
+  readonly card?: (card: string) => Promise<string | null>
   readonly log: (text: string) => void
 }
 
@@ -66,6 +68,7 @@ const NEEDS: { readonly [K in ContextKind]: ReaderName | null } = {
   issue: 'github',
   pull: 'github',
   page: 'page',
+  card: 'card',
 }
 
 /** The kinds of chip a host with these readers can put into a prompt. */
@@ -181,6 +184,13 @@ const RESOLVERS: RefResolvers = {
       { source: 'page', label: ref.label, ref: ref.url },
       ref.tab === null ? null : ((await read.page?.(ref.tab, ref.url)) ?? null),
       'the tab is closed or shows another page',
+    ),
+  card: async (ref, read) =>
+    context(
+      read,
+      { source: 'card', label: ref.label, ref: ref.card },
+      (await read.card?.(ref.card)) ?? null,
+      'the card is no longer on the board',
     ),
   // The core fills a chat's text from its transcript; the host only names it.
   session: async (ref) => ({

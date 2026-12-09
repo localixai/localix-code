@@ -40,7 +40,8 @@ export interface HostIntentDeps {
   readonly links: LinkResolver
   readonly readers: ContextReaders
   /** What a page that came up is told about the focused editor. */
-  readonly editor: () => HostMessage
+  /** What a page that just came up is told of what is open: the editor and the terminal. */
+  readonly editor: () => readonly HostMessage[]
   /** Sends a page that came up the file icon theme. */
   readonly icons: (view: ViewId) => void
   /** Answers a `pick` with the editor's own quick pick. */
@@ -127,7 +128,7 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
     ready: (view) =>
       hub.markReady(view, () => {
         feed({ kind: 'view.opened', view, route: deps.pages.takeOpening(view) })
-        hub.postFromHost(view, deps.editor())
+        for (const message of deps.editor()) hub.postFromHost(view, message)
         deps.icons(view)
       }),
     mentions: (view, intent) => deps.queries.query(view, intent.query, intent.text, intent.scope),

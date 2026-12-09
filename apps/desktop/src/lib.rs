@@ -37,7 +37,6 @@ pub mod harness;
 pub mod kind;
 pub mod layout;
 pub mod ledger;
-pub mod offers;
 pub mod page;
 pub mod paths;
 pub mod projects;

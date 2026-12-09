@@ -1,9 +1,11 @@
 //! The chat's window, as the host's intents use it: the asks the window answers by id (`exists`:
 //! which written paths are on the disk; `context`: what a source holds now, as a message goes),
 //! and what it tells unasked (`editor`: the session's open file and its selection, or null;
-//! `sources`: the uncommitted changes, the session's terminal, the newest commits). An ask is a
+//! `sources`: the uncommitted changes, the session's terminal, the newest commits, the project's
+//! board's cards and the one open on it). An ask is a
 //! message with `llx` in it, which the window keeps and never passes to localixd.
 import type { ContextRef } from '@localix-code/contracts'
+import type { MentionCard } from '@localix-code/runtime'
 import { readGit, type AppGit } from './branches'
 
 /** A path the window found: where it is and whether it is a folder. */
@@ -28,12 +30,15 @@ export interface Sources {
   readonly commits: readonly { readonly sha: string; readonly subject: string; readonly when: number | null }[]
   /** The project's Git for the chips over the composer; null where it is no repository. */
   readonly git: AppGit | null
+  /** The project's board: its cards as the board orders them, and the one open on it (its id). */
+  readonly board: { readonly cards: readonly MentionCard[]; readonly open: string | null }
 }
 
 type Ask = { readonly llx: string } & Readonly<Record<string, unknown>>
 type Told = Readonly<Record<string, unknown>>
 
-const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [], git: null }
+const NO_BOARD: Sources['board'] = { cards: [], open: null }
+const NO_SOURCES: Sources = { changes: 0, folder: '', terminal: null, commits: [], git: null, board: NO_BOARD }
 const told = (value: unknown): Told =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Told) : {}
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
@@ -47,6 +52,14 @@ function readEditor(data: unknown): Editor | null {
   const end = Number(lines.end ?? lines.start)
   const span = Number.isInteger(start) && start >= 1 ? { start, end: Number.isInteger(end) && end >= start ? end : start } : null
   return { path, lines: span, text: text(said.text) }
+}
+
+function readBoard(data: unknown): Sources['board'] {
+  const said = told(data)
+  const cards = (Array.isArray(said.cards) ? said.cards : []).map(told)
+    .filter((card) => typeof card.id === 'string' && typeof card.title === 'string')
+    .map((card) => ({ id: String(card.id), title: String(card.title), column: text(card.column) ?? '' }))
+  return { cards, open: text(said.open) }
 }
 
 function readSources(data: unknown): Sources {
@@ -63,7 +76,18 @@ function readSources(data: unknown): Sources {
     terminal: text(told(said.terminal).title),
     commits,
     git: readGit(said.git),
+    board: readBoard(said.board),
   }
+}
+
+/**
+ * What the chat sits beside, as the composer offers it when no file is open: the card open on
+ * the project's board, else the session's terminal; null with neither.
+ */
+export function sightOf(sources: Sources): ContextRef | null {
+  const open = sources.board.cards.find((card) => card.id === sources.board.open)
+  if (open) return { kind: 'card', card: open.id, label: open.title }
+  return sources.terminal === null ? null : { kind: 'terminal', terminal: sources.terminal }
 }
 
 export function createWindow(send: (ask: Ask) => void) {

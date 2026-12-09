@@ -72,6 +72,30 @@ test('cards stay keyed across frames and the inspector keeps a draft while the a
   }
 })
 
+test('the board says which card it shows, so the project’s chats offer it, and when it shows none', async () => {
+  const { window, close } = open<{ B: (frame: Frame) => void }>()
+  const { document } = window
+  const actions: string[] = []
+  window.ipc = { postMessage: (text) => actions.push(text) }
+  const card: Card = { id: 'c4', title: 'Fix the login', column: 'doing', history: [] }
+  try {
+    await board(window)
+    window.B({ project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card], agents: [] })
+    await flush()
+    expect(actions.filter((action) => action.includes('"open"'))).toEqual([])
+    const item = find(document, '.card[data-id="c4"]')
+    item.focus()
+    key(window, item, 'Enter')
+    await flush()
+    expect(actions.at(-1)).toBe('k{"op":"open","card":"c4"}')
+    key(window, find(document, 'textarea[aria-label=Note]'), 'Escape')
+    await flush()
+    expect(actions.at(-1)).toBe('k{"op":"open","card":null}')
+  } finally {
+    await close()
+  }
+})
+
 test('inside a work session the board lists that session until its filter is taken off', async () => {
   const { window, close } = open<{ B: (frame: Frame) => void }>()
   const { document } = window

@@ -1,10 +1,9 @@
 //! The window's dialog: one shown at a time, a question asked twice shown once, a question with
-//! a second act answered by any of its three buttons, and a release's notes read as the lines a
-//! person sees.
+//! a second act answered by any of its three buttons.
 
 use std::sync::{Arc, Mutex};
 
-use super::{Answer, Dialog, Note, Stage, notes, said, script};
+use super::{Answer, Dialog, Note, Stage, said, script};
 use crate::browser::Confirm;
 use crate::kind::{Field, Given, Question};
 
@@ -65,30 +64,6 @@ fn dialogs_are_shown_one_at_a_time_and_one_asked_again_is_not_shown_twice() {
     }
     assert_eq!(crate::lock(&heard).last(), Some(&("other", Answer::No)));
     assert!(stage.answered().is_empty(), "none up: nobody waits");
-}
-
-#[test]
-fn a_releases_notes_are_read_as_headings_points_and_sentences_in_plain_words() {
-    let read = notes(
-        "The window asks in its own dialog.\n\n### Added\n\n- **Dialogs**: one look, see\n  \
-         [the rules](docs/ui.md).\n- The app runs on its own.\n\n## Fixed\n* A tab.",
-    );
-    assert_eq!(
-        read,
-        [
-            Note::Text("The window asks in its own dialog.".into()),
-            Note::Head("Added".into()),
-            Note::Item("Dialogs: one look, see the rules.".into()),
-            Note::Item("The app runs on its own.".into()),
-            Note::Head("Fixed".into()),
-            Note::Item("A tab.".into()),
-        ]
-    );
-    assert_eq!(
-        notes("- a [bracket alone"),
-        [Note::Item("a [bracket alone".into())]
-    );
-    assert!(notes(&"- point\n".repeat(200)).len() <= 40, "held short");
 }
 
 #[test]

@@ -55,9 +55,6 @@
   --lx-slash-bg: var(--vscode-chat-slashCommandBackground, var(--lx-veil-3));
   --lx-slash-fg: var(--vscode-chat-slashCommandForeground, var(--lx-fg));
   --lx-on-ink: var(--vscode-editor-background, #0b0b0b);
-  --lx-button-bg: var(--vscode-button-background, var(--lx-ink));
-  --lx-button-fg: var(--vscode-button-foreground, var(--lx-on-ink));
-  --lx-button-hover: var(--vscode-button-hoverBackground, var(--lx-button-bg));
   --lx-focus: var(--vscode-focusBorder, color-mix(in srgb, var(--lx-fg) 55%, transparent));
   --lx-link: var(--vscode-textLink-foreground, var(--lx-fg));
   --lx-link-active: var(--vscode-textLink-activeForeground, var(--lx-link));

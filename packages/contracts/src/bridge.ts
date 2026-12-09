@@ -11,7 +11,6 @@ import type { Action, Route } from './state.ts'
 import type { TerminalKey } from './terminal.ts'
 import type {
   ActiveEditor,
-  ActivePage,
   ContextRef,
   Crumb,
   DraftPart,
@@ -30,15 +29,28 @@ export const HOST_MESSAGES = [
   'insert',
   'focus',
   'editor',
-  'page',
+  'sight',
   'links',
   'icons',
   'launch',
   'picked',
   'show',
   'setup',
+  'tips',
 ] as const
 export type HostMessageType = (typeof HOST_MESSAGES)[number]
+
+/**
+ * A tip the host offers over the composer while it stands, said before the chat's own: its words
+ * and the web page its one action opens (Localix Code for Chrome, when an agent's page found no
+ * Chrome to open in).
+ */
+export interface HostTip {
+  readonly id: string
+  readonly text: string
+  readonly label: string
+  readonly url: string
+}
 
 export const SCREENS = ['history', 'agents', 'usage', 'daemon'] as const
 /**
@@ -73,12 +85,19 @@ export type HostMessage =
   | { readonly type: 'focus' }
   /** The focused text editor changed, or its selection did; null when none is focused. */
   | { readonly type: 'editor'; readonly editor: ActiveEditor | null }
-  /** The browser tab the chat sits beside changed, or its address did; null when there is none. */
-  | { readonly type: 'page'; readonly page: ActivePage | null }
+  /**
+   * What the chat sits beside, other than a text editor, changed: the one thing the host offers as
+   * implicit context when no editor is focused, as the chip it would attach. Each host fills it
+   * with what it has: a browser's tab (`page`), the board's open card (`card`), the session's
+   * terminal (`terminal`); null when there is nothing beside the chat.
+   */
+  | { readonly type: 'sight'; readonly sight: ContextRef | null }
   /** Which of the paths a page asked about (`links`) are files here, resolved against `base`. */
   | { readonly type: 'links'; readonly base: string | null; readonly hits: readonly LinkHit[] }
   /** The file icon theme, on `ready` and whenever the theme or the colour theme changes. */
   | { readonly type: 'icons'; readonly theme: FileIconTheme | null }
+  /** The tips the host offers now, the whole list each time; none when it offers nothing. */
+  | { readonly type: 'tips'; readonly tips: readonly HostTip[] }
   /**
    * How a new chat started by its first prompt went: `error` null when the session exists and
    * the prompt was sent (a `route` to it comes too), else why not; the page keeps the draft then.

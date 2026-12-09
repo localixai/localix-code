@@ -1,8 +1,7 @@
 /**
  * One strip in the composer's top: a line that names what is going on (its mark, a summary, what
  * it counts on the right, a chevron) and, pressed, unfolds a list under it with its own scroll.
- * `leading` is a control before the line that is not the fold, such as the way back up from a
- * subagent. Every strip of the composer is drawn by this one, so they read as one stack.
+ * Every strip of the composer is drawn by this one, so they read as one stack.
  */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
@@ -18,7 +17,6 @@ export interface StripProps {
   readonly summary: ReactNode
   /** On the right of the line: a count, a time, status dots. */
   readonly meta?: ReactNode
-  readonly leading?: ReactNode
   readonly open: boolean
   readonly setOpen: (open: boolean) => void
   /** The unfolded list's rows; none makes the line plain, with no fold. */
@@ -26,14 +24,13 @@ export interface StripProps {
 }
 
 export function Strip(props: StripProps) {
-  const { label, mark, summary, meta, leading, open, setOpen, children } = props
+  const { label, mark, summary, meta, open, setOpen, children } = props
   const list = useId()
   const still = useReducedMotion() ?? false
   const folds = children !== undefined && children !== null
   return (
     <section className="lx-strip" aria-label={label} data-open={(open && folds) || undefined}>
       <div className="lx-strip-line">
-        {leading}
         <button
           type="button"
           className="lx-strip-head"

@@ -229,4 +229,7 @@ pub(super) const STEPS: &[&str] = &[
     // 10: the pane the person last picked in a work session, which an agent's document opened
     // there while they are elsewhere does not cover.
     "ALTER TABLE tabs ADD COLUMN picked INTEGER;",
+    // 11: the window offers nothing in a bar of its own any more, so no answer to an offer is
+    // kept: updates are the Event Center's, Chrome's offer is said over the chats.
+    "DROP TABLE answers;",
 ];

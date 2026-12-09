@@ -12,16 +12,14 @@ use serde::Serialize;
 
 use crate::kind::{Field, Given, Question};
 
-/// The most lines of news a dialog lists: what a person reads before deciding, not a history.
-const NOTES_MOST: usize = 40;
+/// The most points a dialog lists: what a person reads before deciding.
+const POINTS_MOST: usize = 40;
 
-/// A line of what is new: a group's heading, a point under it, or a sentence.
+/// A point of what a dialog's question does.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum Note {
-    Head(String),
     Item(String),
-    Text(String),
 }
 
 /// A dialog as the page draws it.
@@ -34,8 +32,6 @@ pub(super) struct Dialog {
     pub(super) mark: &'static str,
     /// What the mark is about: `accent`, `danger` (it cannot be undone) or `neutral`.
     pub(super) tone: &'static str,
-    /// The version that runs and the one on offer, rolled from one to the other under the mark.
-    pub(super) versions: Option<(String, String)>,
     pub(super) title: String,
     pub(super) detail: String,
     /// What the notes are, for assistive tools: `What’s New`.
@@ -61,7 +57,6 @@ impl Dialog {
             id: format!("ask:{}\n{}", question.title, question.detail),
             mark: "ask",
             tone: "neutral",
-            versions: None,
             title: question.title.clone(),
             detail: question.detail.clone(),
             heading: String::new(),
@@ -77,15 +72,14 @@ impl Dialog {
     /// A question of a kind's tab (`kind::Tab::ask`) as a dialog: its points listed, its fields
     /// to fill.
     pub(super) fn asking(question: &Question) -> Self {
-        let mut notes: Vec<Note> = (question.points.iter())
+        let notes: Vec<Note> = (question.points.iter())
+            .take(POINTS_MOST)
             .map(|point| Note::Item(point.clone()))
             .collect();
-        notes.truncate(NOTES_MOST);
         Self {
             id: format!("ask:{}", question.title),
             mark: "ask",
             tone: if question.danger { "danger" } else { "neutral" },
-            versions: None,
             title: question.title.clone(),
             detail: question.detail.clone(),
             heading: question.heading.clone(),
@@ -97,62 +91,6 @@ impl Dialog {
             asked: question.asked,
         }
     }
-}
-
-/// Markdown's marks taken out of a line: emphasis and code are read as plain words, a link as
-/// its words. The page sets it as text.
-fn plain(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(at) = rest.find('[') {
-        let (before, link) = rest.split_at(at);
-        out.push_str(before);
-        let named = link.find("](").and_then(|mid| {
-            let end = link.get(mid..)?.find(')')?;
-            Some((link.get(1..mid)?, link.get(mid + end + 1..)?))
-        });
-        match named {
-            Some((words, after)) => {
-                out.push_str(words);
-                rest = after;
-            }
-            None => {
-                out.push('[');
-                rest = link.get(1..).unwrap_or_default();
-            }
-        }
-    }
-    out.push_str(rest);
-    out.replace("**", "").replace('`', "")
-}
-
-/// A release's notes (Markdown: headings, points, sentences) as the lines a dialog lists. A
-/// line that goes on from the one before joins it.
-pub(super) fn notes(markdown: &str) -> Vec<Note> {
-    let mut notes: Vec<Note> = Vec::new();
-    let mut open = false;
-    for line in markdown.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            open = false;
-            continue;
-        }
-        if let Some(head) = line.strip_prefix('#') {
-            notes.push(Note::Head(plain(head.trim_start_matches('#').trim())));
-            open = false;
-        } else if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
-            notes.push(Note::Item(plain(item.trim())));
-            open = true;
-        } else if let (true, Some(Note::Item(last) | Note::Text(last))) = (open, notes.last_mut()) {
-            last.push(' ');
-            last.push_str(&plain(line));
-        } else {
-            notes.push(Note::Text(plain(line)));
-            open = true;
-        }
-    }
-    notes.truncate(NOTES_MOST);
-    notes
 }
 
 /// The person's answer to a dialog: its `yes` (the default button, Return), its `other` (the
@@ -227,16 +165,6 @@ pub(super) fn shown() -> Option<Dialog> {
 /// Whether a dialog is up.
 pub(super) fn up() -> bool {
     STAGE.with(|stage| !crate::lock(stage).up.is_empty())
-}
-
-/// Whether the dialog about `id` is up, shown or behind another.
-pub(super) fn waits(id: &str) -> bool {
-    STAGE.with(|stage| {
-        crate::lock(stage)
-            .up
-            .iter()
-            .any(|(dialog, _)| dialog.id == id)
-    })
 }
 
 /// The person answered the dialog shown: whoever waited is told, the stage let go of first (one

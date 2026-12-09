@@ -22,6 +22,13 @@ pub(in crate::desk::center) enum Kind {
     Resume,
     /// A terminal the app had no room for.
     Refused,
+    /// An update that did not go through.
+    Unupdated,
+    /// An update that is ready to be put in place.
+    Update,
+    /// Work that goes on: shown while it lasts, never new and never dismissed; it goes when it
+    /// ends.
+    Working,
 }
 
 /// The colour an event is drawn in: the window's own, named.
@@ -33,6 +40,7 @@ pub(in crate::desk::center) enum Tone {
     Orange,
     Red,
     Green,
+    Gray,
 }
 
 /// How an event of a kind is shown.
@@ -67,6 +75,9 @@ impl Kind {
             Kind::Finished => ("Programs Finished", Tone::Green, false),
             Kind::Resume => ("Agents Not Resumed", Tone::Blue, false),
             Kind::Refused => ("Terminals Not Opened", Tone::Orange, false),
+            Kind::Unupdated => ("Updates Failed", Tone::Red, false),
+            Kind::Update => ("Updates", Tone::Green, false),
+            Kind::Working => ("In Progress", Tone::Gray, false),
         };
         Look {
             section,
@@ -98,6 +109,10 @@ pub(in crate::desk::center) enum Do {
     Answer { tab: String },
     /// The command that resumes, or continues, terminal `key`'s agent typed into it again.
     Resume { key: String },
+    /// The update that is ready put in place: the app restarts (it may ask first).
+    Update,
+    /// The app's updates looked for again.
+    Check,
     /// Gone from the center until it changes.
     Dismiss,
 }
@@ -119,7 +134,9 @@ impl Do {
             | Do::Unblock { .. }
             | Do::Close { .. }
             | Do::Answer { .. }
-            | Do::Resume { .. } => Role::Act,
+            | Do::Resume { .. }
+            | Do::Update
+            | Do::Check => Role::Act,
             Do::Dismiss => Role::Dismiss,
         }
     }
@@ -160,6 +177,16 @@ pub(in crate::desk::center) struct Event {
     pub(in crate::desk::center) buttons: Vec<Button>,
     /// The person has not seen it yet.
     pub(in crate::desk::center) unseen: bool,
+    /// How far its work is, while it goes on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::desk::center) working: Option<Working>,
+}
+
+/// Work that goes on, as an event says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(in crate::desk::center) struct Working {
+    /// The share done, in hundredths, where the work knows it.
+    pub(in crate::desk::center) progress: Option<u8>,
 }
 
 impl Event {
@@ -178,6 +205,7 @@ impl Event {
             at: 0,
             buttons: vec![],
             unseen: false,
+            working: None,
         }
     }
 
@@ -196,6 +224,20 @@ impl Event {
     pub(in crate::desk::center) fn at(mut self, at: u64) -> Self {
         self.at = at;
         self
+    }
+
+    /// Work that goes on, `progress` hundredths done where that is known.
+    pub(in crate::desk::center) fn working(mut self, progress: Option<u8>) -> Self {
+        self.working = Some(Working { progress });
+        self
+    }
+
+    /// Its x, that dismisses it: work that goes on has none, and goes only as it ends.
+    pub(in crate::desk::center) fn dismissable(self) -> Self {
+        if self.kind == Kind::Working {
+            return self;
+        }
+        self.button("Dismiss", Do::Dismiss)
     }
 
     pub(in crate::desk::center) fn button(mut self, label: &'static str, does: Do) -> Self {

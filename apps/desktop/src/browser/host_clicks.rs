@@ -76,7 +76,6 @@ impl On<'_> {
         }
         match click(said) {
             Some(Click::Visit(at)) => return self.visit(at),
-            Some(Click::Offer(take)) => return self.offer(take),
             Some(Click::Collapse) => return self.presence(Presence::Collapse),
             Some(Click::Quit) => return self.shared.heard("", Heard::Quit),
             Some(Click::NewTab(x, y)) => return self.add_work_content(x, y),

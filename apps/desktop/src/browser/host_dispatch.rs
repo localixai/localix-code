@@ -107,7 +107,6 @@ impl On<'_> {
             // Drawn once the turn is over (`told`); what waits is said outside the window too.
             Cmd::Strip => {
                 crate::browser::alerts::told(&crate::lock(&shared.center), proxy);
-                self.announce();
             }
             Cmd::Go(project) => self.go_project(&project),
             Cmd::Light(key) => {

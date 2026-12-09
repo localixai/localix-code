@@ -191,6 +191,16 @@ function useSessionFilter(state: BoardState): Filter {
   return { on, cards, toggle: () => setOff(on ? id : null) }
 }
 
+/** Says which card the board shows as that changes (not at first, when it shows none). */
+function useOpenCard(card: string | null, act: (action: Action) => void) {
+  const said = useRef<string | null>(null)
+  useEffect(() => {
+    if (card === said.current) return
+    said.current = card
+    act({ op: 'open', card })
+  }, [card, act])
+}
+
 export function Board({ model, bridge }: { model: BoardModel; bridge: Bridge }) {
   const board = useSyncExternalStore(model.subscribe, model.snapshot)
   const filter = useSessionFilter(board)
@@ -202,6 +212,7 @@ export function Board({ model, bridge }: { model: BoardModel; bridge: Bridge }) 
   const now = useClock(state)
   const inspector = useInspector(state, add, root)
   const act = bridge.act
+  useOpenCard(inspector.card?.id ?? null, act)
   const fold = (key: Column, folded: boolean) => setFolds((previous) => ({ ...previous, [key]: folded }))
   const move = (card: string, to: Column, before?: string | null) => { fold(to, false); act({ op: 'move', card, to, before }) }
   const base: Base = { act, fold, move, ...inspector }

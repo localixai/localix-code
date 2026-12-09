@@ -108,6 +108,46 @@ describe('appIntents', () => {
     expect(level.results[0]?.detail).toBe('abc1234 · 3 h ago')
   })
 
+  test('the board level lists the project\'s cards, and a card chip goes with its text read through the window', async () => {
+    const { asks, core, posted, window, act, settle } = rig()
+    window.frame('sources', { changes: { count: 0, folder: '/p' }, commits: [],
+      board: { cards: [{ id: 'c3', title: 'Fix the login', column: 'Doing' }, { id: 'c1', title: 'Write docs', column: 'Todo' }], open: null } })
+    act({ type: 'mentions', query: 1, text: '', scope: null })
+    await settle()
+    const top = posted.at(-1)
+    if (top?.type !== 'mentions') throw new Error('no mentions')
+    expect(top.results.map((row) => [row.label, row.scope, row.detail])).toContainEqual(['Board', 'board', '2 cards'])
+    act({ type: 'mentions', query: 2, text: 'docs', scope: 'board' })
+    await settle()
+    const level = posted.at(-1)
+    if (level?.type !== 'mentions') throw new Error('no mentions')
+    expect(level.crumbs).toEqual([{ scope: 'board', label: 'Board' }])
+    expect(level.results.map((row) => [row.ref, row.detail])).toEqual([[{ kind: 'card', card: 'c1', label: 'Write docs' }, 'Todo']])
+    act({ type: 'prompt', session, key: key('k9'), parts: [{ kind: 'ref', ref: { kind: 'card', card: 'c1', label: 'Write docs' } }] })
+    await settle()
+    expect(asks.at(-1)).toMatchObject({ llx: 'context', ref: { kind: 'card', card: 'c1' }, id: 1 })
+    window.frame('context', { id: 1, text: 'c1 · Todo · Write docs' })
+    await settle()
+    await settle()
+    expect(core[0]?.type === 'prompt' && core[0].parts[0]).toMatchObject({ kind: 'context', source: 'card', text: 'c1 · Todo · Write docs', ref: 'c1' })
+  })
+
+  test('with no board the @ list has no board row', async () => {
+    const { posted, window, act, settle } = rig()
+    window.frame('sources', { changes: { count: 0, folder: '/p' }, commits: [] })
+    act({ type: 'mentions', query: 1, text: '', scope: null })
+    await settle()
+    const top = posted.at(-1)
+    if (top?.type !== 'mentions') throw new Error('no mentions')
+    expect(top.results.map((row) => row.label)).not.toContain('Board')
+  })
+
+  test('a card chip brings the board in front', () => {
+    const { asks, act } = rig()
+    act({ type: 'ref.show', ref: { kind: 'card', card: 'c1', label: 'Write docs' } })
+    expect(asks).toEqual([{ llx: 'show', what: 'board' }])
+  })
+
   test('written paths are linked through the window, with their lines', async () => {
     const { asks, posted, window, act, settle } = rig()
     act({ type: 'links', base: '/p', candidates: ['src/a.ts:12', 'gone.ts', 'https://x.dev'] })

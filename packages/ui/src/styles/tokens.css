@@ -84,11 +84,6 @@
   --lx-ink: var(--lx-fg);
   --lx-on-ink: #0b0b0b;
 
-  /* The theme's own button, for the one action a screen is about (Install, Retry). */
-  --lx-button-bg: var(--lx-ink);
-  --lx-button-fg: var(--lx-on-ink);
-  --lx-button-hover: var(--lx-button-bg);
-
   /* Focus, links, selection. */
   --lx-focus: color-mix(in srgb, var(--lx-fg) 55%, transparent);
   --lx-link: var(--lx-fg);

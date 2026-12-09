@@ -163,6 +163,35 @@ describe('the client over the window’s pipe', () => {
     expect(relinks.length).toBe(1)
   })
 
+  test('what the chat sits beside is told to the composer as it changes, and only then: the board’s open card, else the session’s terminal', () => {
+    const { client, posted } = tab()
+    const sights = () => posted.filter((message) => message.type === 'sight')
+    const cards = [{ id: 'c3', title: 'Fix the login', column: 'Doing' }]
+    const sources = (title: string | null, open: string | null = null) => ({
+      changes: { count: 0, folder: 'shop' },
+      terminal: title === null ? null : { title },
+      commits: [],
+      board: { cards, open },
+    })
+    client.frame('sources', sources('npm run dev'))
+    client.frame('sources', sources('npm run dev'))
+    expect(sights()).toEqual([{ type: 'sight', sight: { kind: 'terminal', terminal: 'npm run dev' } }])
+    client.frame('sources', sources('npm run dev', 'c3'))
+    expect(sights().at(-1)).toEqual({ type: 'sight', sight: { kind: 'card', card: 'c3', label: 'Fix the login' } })
+    // A card no longer on the board is not offered.
+    client.frame('sources', sources(null, 'c9'))
+    expect(sights().at(-1)).toEqual({ type: 'sight', sight: null })
+  })
+
+  test('the window’s bar shows a screen of the chat’s own, and nothing for one it has not', () => {
+    const { client, posted } = tab()
+    expect(client.frame('show', { screen: 'daemon' })).toBe(true)
+    expect(posted).toContainEqual({ type: 'show', screen: 'daemon' })
+    const before = posted.length
+    expect(client.frame('show', { screen: 'nowhere' })).toBe(true)
+    expect(posted.length).toBe(before)
+  })
+
   test('an older link’s late frames are dropped', async () => {
     const { client, sent } = tab()
     client.frame('begun', { folder: '/w/shop' }, 2)
@@ -206,6 +235,15 @@ describe('the client over the window’s pipe', () => {
     expect(theme.file).toBe('file')
     expect(theme.folderOpen).toBe('folder-open')
     expect(theme.icons['markdown']).toEqual({ kind: 'image', src: `data:image/svg+xml,${encodeURIComponent('<svg id="m"/>')}` })
+  })
+
+  test('the window’s tips reach the chat whole, and a list it cannot read is none', () => {
+    const { client, posted } = tab()
+    const chrome = { id: 'chrome', text: 'Agents use Chrome for web pages.', label: 'Install Localix Code for Chrome', url: 'https://code.localix.ai/chrome' }
+    expect(client.frame('tips', [chrome])).toBe(true)
+    expect(posted.at(-1)).toEqual({ type: 'tips', tips: [chrome] })
+    client.frame('tips', [{ id: 'chrome' }])
+    expect(posted.at(-1)).toEqual({ type: 'tips', tips: [] })
   })
 
   test('a table with no drawings is no theme', () => {

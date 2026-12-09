@@ -2267,11 +2267,6 @@
   --lx-ink: var(--lx-fg);
   --lx-on-ink: #0b0b0b;
 
-  /* The theme's own button, for the one action a screen is about (Install, Retry). */
-  --lx-button-bg: var(--lx-ink);
-  --lx-button-fg: var(--lx-on-ink);
-  --lx-button-hover: var(--lx-button-bg);
-
   /* Focus, links, selection. */
   --lx-focus: color-mix(in srgb, var(--lx-fg) 55%, transparent);
   --lx-link: var(--lx-fg);
@@ -2402,6 +2397,15 @@
   justify-content: flex-end;
   gap: 2px;
   padding: 6px 8px 0;
+}
+
+/* A layer gone down into from the chat (a panel, a subagent's steps) has the top line to itself:
+   its head, Back and where it stands, is that line, and the corner gives way to it until it
+   shuts, so the screen never stacks the corner's row over the layer's head. The welcome has the
+   line to itself as well, its Skip in the corner's place. The daemon's page over a dropped chat
+   is no layer: it keeps the corner, whose localixd is the way to mend it. */
+.lx-app:has(> .lx-history, .lx-subagent-layer, .lx-welcome) > .lx-corner {
+  display: none;
 }
 
 :where(.lx-app) button,
@@ -2684,7 +2688,6 @@
   width: 100%;
   height: 44px;
   font-size: var(--lx-text-base);
-  font-weight: 600;
 }
 
 .lx-button-label {
@@ -2711,17 +2714,6 @@
   .lx-button-quiet:hover:not(:disabled) {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
-  }
-}
-
-.lx-button-theme {
-  background: var(--lx-button-bg);
-  color: var(--lx-button-fg);
-}
-
-@media (hover: hover) {
-  .lx-button-theme:hover:not(:disabled) {
-    background: var(--lx-button-hover);
   }
 }
 
@@ -3037,6 +3029,17 @@ button.lx-chooser:hover,
 
 .lx-input:hover {
   border-color: var(--lx-composer-border-hover);
+}
+
+/* The field for more than a line (a setting's text): as tall as its rows, its text inset on every
+   side as the one-line field's is on its sides, taller by a drag of its corner. */
+textarea.lx-input {
+  display: block;
+  height: auto;
+  min-height: calc(3 * 18px + 2 * var(--lx-space-2) + 2px);
+  padding: var(--lx-space-2) var(--lx-space-3);
+  line-height: 18px;
+  resize: vertical;
 }
 
 .lx-input:focus-visible {
@@ -3485,6 +3488,80 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
     black calc(100% - var(--lx-fade)),
     transparent
   );
+}
+
+/* ─── A path down into something (`controls/crumb-path.tsx`) ─── */
+/* Back, then "localixd › Agents": the steps above are quiet buttons, where the person stands is
+   the text's colour. In a layer's head it reads at the size of the title it stands for. A host of
+   the path sets its colours through the variables (the `@` list's widget, `suggest.css`). */
+.lx-crumbs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--lx-space-1);
+  min-width: 0;
+  color: var(--lx-crumb-fg, var(--lx-fg-soft));
+  white-space: nowrap;
+}
+
+.lx-crumbs[data-size='head'] {
+  font-size: var(--lx-text-md);
+}
+
+.lx-crumbs[data-size='small'] {
+  gap: 2px;
+  font-size: var(--lx-text-xs);
+}
+
+.lx-crumb-row {
+  flex: 1;
+  gap: 2px;
+}
+
+.lx-crumb,
+.lx-crumb-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lx-space-1);
+  height: 24px;
+  padding: 0 var(--lx-space-1);
+  border: 0;
+  border-radius: var(--lx-radius-1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.lx-crumbs[data-size='small'] .lx-crumb {
+  height: 18px;
+}
+
+.lx-crumb-back {
+  flex: none;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+@media (hover: hover) {
+  button.lx-crumb:hover,
+  .lx-crumb-back:hover {
+    background: var(--lx-veil-2);
+    color: var(--lx-crumb-here, var(--lx-fg));
+  }
+}
+
+.lx-crumb[aria-current='page'] {
+  color: var(--lx-crumb-here, var(--lx-fg));
+}
+
+.lx-crumbs[data-size='head'] .lx-crumb[aria-current='page'] {
+  font-weight: 600;
+}
+
+.lx-crumb-sep {
+  opacity: 0.6;
 }
 
 /* A command to copy (`controls/copy-command.tsx`): the code on the code ground, Copy at its end.
@@ -4435,11 +4512,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   white-space: nowrap;
   font-size: var(--lx-text-md);
   font-weight: 600;
-}
-
-.lx-session-opening .lx-title {
-  padding-left: var(--lx-space-3);
-  color: var(--lx-fg-soft);
 }
 
 .lx-title-field {
@@ -6413,61 +6485,17 @@ button.lx-chip-main:focus-visible {
   opacity: 0.7;
 }
 
-/* The path below the top: a back arrow, then "@ › Git › Commits", the last step bright. */
+/* The path below the top (`controls/crumb-path.tsx` at its small size): a line of its own over
+   the rows, in the widget's colours. */
 .lx-sw-crumbs {
+  --lx-crumb-fg: var(--lx-fg-faint);
+  --lx-crumb-here: var(--lx-suggest-fg);
   display: flex;
   align-items: center;
-  gap: 2px;
   height: 22px;
-  padding: 0 0 0 2px;
+  padding: 0 6px 0 2px;
   border-bottom: 1px solid var(--lx-suggest-border);
-  color: var(--lx-fg-faint);
   font-family: var(--lx-font);
-  font-size: var(--lx-text-xs);
-  white-space: nowrap;
-}
-
-/* The steps after the back arrow, in one line that scrolls sideways (`.lx-across`). */
-.lx-sw-crumb-row {
-  flex: 1;
-  gap: 2px;
-  padding-right: 6px;
-}
-
-.lx-sw-back,
-.lx-sw-crumb {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--lx-radius-1);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-
-.lx-sw-back {
-  flex: none;
-  width: 18px;
-  justify-content: center;
-  padding: 0;
-}
-
-@media (hover: hover) {
-  .lx-sw-back:hover,
-  .lx-sw-crumb:hover {
-    background: var(--lx-veil-2);
-    color: var(--lx-suggest-fg);
-  }
-}
-
-.lx-sw-crumb[aria-current='location'] {
-  color: var(--lx-suggest-fg);
-}
-
-.lx-sw-crumb-sep {
-  opacity: 0.6;
 }
 
 /*
@@ -6556,7 +6584,7 @@ button.lx-chip-main:focus-visible {
   background: transparent;
   color: var(--lx-popover-fg);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
 }
 
@@ -7580,8 +7608,8 @@ button.lx-chip-main:focus-visible {
 /* ─── The history, over the screen ─── */
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
-   no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
-   stay, as they open and close it. */
+   no click, key or pointer. Its scroll is kept for when the panel shuts. Over the daemon's page
+   the corner's actions stay (the panel's head takes the corner's line: `base.css`). */
 .lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
 }
@@ -7597,9 +7625,9 @@ button.lx-chip-main:focus-visible {
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
-   in the middle of a wide tab, as the chat's own messages do; its header, the back button and the
-   title, stands on the tab's left edge as the chat's header does, in one bar with the corner's
-   buttons on the right. */
+   in the middle of a wide tab, as the chat's own messages do; its head, Back and the path to where
+   it stands, is the tab's top line on its left edge, as the chat's header is, alone in that line
+   (the corner gives way to it: `base.css`). */
 .lx-history {
   --lx-history-column: 40rem;
   position: absolute;
@@ -7609,11 +7637,6 @@ button.lx-chip-main:focus-visible {
   flex-direction: column;
   background: var(--lx-bg);
   outline: none;
-}
-
-/* The title starts where the panel's rows start their words: after a mark and its gap. */
-.lx-history-title {
-  padding-left: var(--lx-space-0);
 }
 
 .lx-history-list {
@@ -8058,6 +8081,11 @@ img.lx-file-icon {
   color: var(--lx-fg-soft);
 }
 
+/* A tip is the quietest thing said there: no glyph, its words a step softer than the text. */
+.lx-quota-warning[data-level='tip'] {
+  color: var(--lx-fg-soft);
+}
+
 /* ─── Plan usage, the usage panel's body ─── */
 .lx-quota-usage {
   display: flex;
@@ -8358,7 +8386,7 @@ img.lx-file-icon {
   background: none;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-md);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* What an agent asks while it signs in, under its row: the page to open or a key to give. */
@@ -8559,9 +8587,10 @@ img.lx-file-icon {
 }
 
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
-   ui's settings rows (`.lx-setting`, in `controls.css`), a small head over a group only where it
-   names one; each detail a page inside the panel with Back. The rows' text lines up with the
-   state's and the heads' left edge: the rows keep their padding, the rest takes the same. */
+   ui's settings rows (`.lx-setting`, in `controls.css`) each on a card of its own, a small head
+   over a card only where it names one; each detail a page inside the panel with Back. A row on a
+   card is taller than a bare one (a settings page is read, not scanned), its parts a hairline
+   apart; heads and notes line up with the rows' text. */
 .lx-dpanel,
 .lx-dpage {
   display: flex;
@@ -8577,9 +8606,11 @@ img.lx-file-icon {
 .lx-dstatus {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-3);
   /* Restart's glyph stands in the column of the rows' chevrons under it. */
-  padding: 0 var(--lx-space-0) 0 var(--lx-space-2);
+  padding: var(--lx-space-4) var(--lx-space-2) var(--lx-space-4) var(--lx-space-4);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
 }
 
 .lx-dstatus-text {
@@ -8590,6 +8621,7 @@ img.lx-file-icon {
 }
 
 .lx-dstatus-name {
+  font-size: var(--lx-text-lg);
   font-weight: 600;
   line-height: 20px;
 }
@@ -8597,7 +8629,7 @@ img.lx-file-icon {
 .lx-dstatus-said {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .lx-dstatus-name[data-phase='failed'],
@@ -8613,10 +8645,19 @@ img.lx-file-icon {
 
 .lx-dgroup-head {
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0 var(--lx-space-4);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-weight: 500;
+  line-height: 16px;
+}
+
+/* A group's words under its card or field: what it does, soft and small. */
+.lx-dgroup-note {
+  margin: 0;
+  padding: 0 var(--lx-space-4);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
   line-height: 16px;
 }
 
@@ -8625,7 +8666,21 @@ img.lx-file-icon {
   flex-direction: column;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
   list-style: none;
+}
+
+.lx-dgroup-list > li + li {
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+/* A row on a card: the card's corners are its, its hover fills the card's width. */
+.lx-dgroup-list .lx-setting {
+  min-height: 36px;
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+  border-radius: 0;
 }
 
 /* A fact's value may be long (a path): it keeps more of the line than a setting's. */
@@ -8666,14 +8721,9 @@ img.lx-file-icon {
 
 .lx-dpage-said {
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0 var(--lx-space-4);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-}
-
-.lx-dpage-field {
-  width: 100%;
-  resize: vertical;
 }
 
 /* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
@@ -8703,6 +8753,23 @@ img.lx-file-icon {
 .lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
 .lx-daemon-line[data-level='error'] .lx-daemon-line-event {
   color: var(--lx-warning);
+}
+
+/* A group's field is drawn as the cards around it are, a hairline round it, its text lined up
+   with the rows' text; typed in, the field's own focus ring. */
+.lx-dgroup > textarea.lx-input {
+  padding-inline: var(--lx-space-4);
+  border-color: var(--lx-line-soft);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
+}
+
+.lx-dgroup > textarea.lx-input:hover {
+  border-color: var(--lx-composer-border-hover);
+}
+
+.lx-dgroup > textarea.lx-input:focus-visible {
+  border-color: var(--lx-focus);
 }
 
 /*
@@ -8944,50 +9011,22 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   background: var(--lx-bg);
 }
 
-.lx-layer-head {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
-  border-bottom: 1px solid var(--lx-line-soft);
-  font-size: var(--lx-text-sm);
-}
-
+/* The layer's steps scroll as the chat's do: the scroller takes the layer's whole width, its
+   scroll bar at the layer's edge, and the chat's own column (`.lx-log`) stands in it. The column
+   is never a flex item of the layer itself: its auto margins would shrink it to its words. */
 .lx-layer-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
+  overscroll-behavior: contain;
 }
 
-/* One line that scrolls sideways when wider than the bar (`.lx-across`), never cut. */
-.lx-subagent-trail {
-  flex: 1;
-  gap: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-}
-
-.lx-subagent-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-}
-
-.lx-subagent-crumb [aria-current] {
-  color: var(--lx-fg);
-  font-weight: 600;
+.lx-layer-body > .lx-log {
+  padding-top: var(--lx-space-2);
 }
 
 .lx-flip .lx-icon {
   transform: scaleX(-1);
-}
-
-.lx-subagent-chat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
 }
 
 /* The task the subagent was given, drawn as the message that started it. */
@@ -9217,7 +9256,6 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
   transform: rotate(180deg);
 }
 
-.lx-strip-back,
 .lx-strip-stop {
   display: inline-grid;
   place-items: center;
@@ -9231,7 +9269,6 @@ button.lx-activity-line:focus-visible > .lx-activity-chevron {
 }
 
 @media (hover: hover) {
-  .lx-strip-back:hover,
   .lx-strip-stop:hover {
     background: var(--lx-veil-2);
     color: var(--lx-fg);
@@ -9402,9 +9439,6 @@ body.vscode-light {
 
   --lx-ink: var(--fg);
   --lx-on-ink: var(--surface-base);
-  --lx-button-bg: var(--accent);
-  --lx-button-fg: var(--on-acc);
-  --lx-button-hover: var(--acc-4);
 
   --lx-focus: var(--focus);
   --lx-link: var(--fg);

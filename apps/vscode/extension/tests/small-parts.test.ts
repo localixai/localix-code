@@ -40,17 +40,29 @@ describe('statusText', () => {
       plans: [],
       settled: false,
     })
-    expect(view.text).toBe(
-      '$(comment-discussion) Localix Code $(bell-dot) 1 $(sync~spin) 2 $(dashboard) 42%',
-    )
+    // Compact: the state's icon, the counts and the limit's figure; the words are the tooltip's.
+    expect(view.text).toBe('$(comment-discussion) $(bell-dot) 1 $(sync~spin) 2 42%')
     expect(view.tone).toBe('warning')
     expect(view.summary).toContain('1 question waits for you')
+    expect(view.label).toBe(
+      'localixd is running · 1 question waits for you · 2 sessions running · plan limit 42%',
+    )
+  })
+
+  test('agents that finished while no chat was on screen are counted, quietly', () => {
+    const view = statusText({ phase: 'ready', ...quiet }, { asks: 0, finished: 2 })
+    expect(view.text).toBe('$(comment-discussion) $(check) 2')
+    expect(view.tone).toBe('normal')
+    expect(view.summary).toContain('2 agents finished')
+    expect(statusText({ phase: 'ready', ...quiet }, { asks: 0, finished: 0 }).text).toBe(
+      '$(comment-discussion)',
+    )
   })
 
   // localixd not published for this system is a fact, not a fault: the item stays plain.
   test('a system localixd does not run on yet is plain, not a warning', () => {
     expect(statusText({ phase: 'missing', ...quiet, settled: true })).toMatchObject({
-      text: '$(info) Localix Code',
+      text: '$(info)',
       summary: '**localixd does not run on this system yet**',
       tone: 'normal',
     })
@@ -60,7 +72,7 @@ describe('statusText', () => {
   test('a failed daemon is an error; a quiet one is plain', () => {
     expect(statusText({ phase: 'failed', ...quiet }).tone).toBe('error')
     expect(statusText({ phase: 'ready', ...quiet })).toMatchObject({
-      text: '$(comment-discussion) Localix Code',
+      text: '$(comment-discussion)',
       tone: 'normal',
     })
   })

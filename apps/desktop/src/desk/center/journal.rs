@@ -119,7 +119,7 @@ pub(super) fn record(
 }
 
 /// What the last run left open of what only that run held (an ask, a program's note, a program
-/// or a command that ended): ids
+/// or a command that ended, work that went on, an update that failed): ids
 /// count afresh each run, so a new run's event must not meet the old row. A review or a blocked
 /// card is the board's, and outlives the restart.
 pub(super) fn settle_run_local(tx: &Transaction<'_>, now: u64) -> Result<(), String> {
@@ -130,16 +130,17 @@ pub(super) fn settle_run_local(tx: &Transaction<'_>, now: u64) -> Result<(), Str
         Kind::Failed,
         Kind::Command,
         Kind::Finished,
+        Kind::Unupdated,
+        Kind::Working,
     ]
     .map(Kind::name);
-    tx.execute(
-        "UPDATE center_events SET settled = ?1
-         WHERE settled IS NULL AND kind IN (?2, ?3, ?4, ?5, ?6, ?7)",
-        params![
-            now, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5]
-        ],
-    )
-    .map_err(|why| why.to_string())?;
+    let marks = vec!["?"; kinds.len()].join(", ");
+    let settle =
+        format!("UPDATE center_events SET settled = ? WHERE settled IS NULL AND kind IN ({marks})");
+    let mut values: Vec<&dyn rusqlite::ToSql> = vec![&now];
+    values.extend(kinds.iter().map(|kind| kind as &dyn rusqlite::ToSql));
+    tx.execute(&settle, values.as_slice())
+        .map_err(|why| why.to_string())?;
     Ok(())
 }
 

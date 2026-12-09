@@ -277,7 +277,7 @@
   background: none;
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-md);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* What an agent asks while it signs in, under its row: the page to open or a key to give. */

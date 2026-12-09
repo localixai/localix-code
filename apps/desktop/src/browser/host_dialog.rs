@@ -1,14 +1,13 @@
 //! The window's dialog (dialog.rs) on the event loop: a question is asked in it while the window
-//! is on screen, and as the system asks otherwise; an update that is ready is announced in it
-//! once; and the person's answer is carried to whoever waits.
+//! is on screen, and as the system asks otherwise; and the person's answer is carried to
+//! whoever waits.
 
-use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
 use super::super::Cmd;
 use super::On;
 use crate::browser::dialog::Answer;
-use crate::browser::{Confirm, Heard, dialog, platform, updates};
+use crate::browser::{Confirm, dialog, platform};
 use crate::kind::{Given, Question};
 
 impl On<'_> {
@@ -59,29 +58,6 @@ impl On<'_> {
                 platform::confirm(&plain, open.map(|open| &open.frame.native), done);
             }
         }
-    }
-
-    /// An update that is ready is announced, once a version: Later puts its offer off as Not Now
-    /// does, and the update stays in Settings.
-    pub(super) fn announce(&mut self) {
-        let Some(open) = self.deck.as_ref().filter(|open| open.dialogs()) else {
-            return;
-        };
-        let told = crate::update::app().told();
-        let Some((offer, announced)) = updates::announcement(&told) else {
-            return;
-        };
-        if dialog::waits(&announced.id) || !self.shared.offers.due(&announced.id) {
-            return;
-        }
-        let (shared, id) = (Arc::clone(self.shared), announced.id.clone());
-        dialog::ask(announced, move |answer, _| {
-            shared.offers.announced(&id, &offer, answer.yes());
-            if answer.yes() {
-                shared.heard("", Heard::Update);
-            }
-        });
-        open.refresh(self.shared);
     }
 
     /// The person answered the dialog shown: whoever waited is told, every window draws what is

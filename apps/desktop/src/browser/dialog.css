@@ -22,12 +22,6 @@ html[data-glass] #dlg .card{background:transparent}
 #dlg .ring{display:none}
 #dlg .ring .track{stroke:var(--line);animation:dlg-fade .4s var(--ease) .1s both}
 #dlg .ring .fill{stroke:var(--tone);stroke-dasharray:1;stroke-dashoffset:1;animation:dlg-draw .8s var(--ease) .2s forwards}
-#dlg .badge{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:18px;height:18px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-acc);animation:dlg-pop .5s var(--spring-b) .85s both}
-#dlg .badge svg{width:10px;height:10px;stroke-width:1.8}
-#dlg .ver{display:grid;height:18px;padding:0 8px;overflow:hidden;border-radius:var(--r-pill);box-shadow:var(--hair-in);font:10.5px/18px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;animation:dlg-rise .5s var(--spring) .12s both}
-#dlg .ver>*{grid-area:1/1;text-align:center}
-#dlg .ver .from{color:var(--ink-3);animation:dlg-roll-out .42s var(--ease) .95s forwards}
-#dlg .ver .to{color:var(--ink-2);transform:translateY(100%);opacity:0;animation:dlg-roll-in .48s var(--spring) 1s forwards}
 @media (max-height:420px){#dlg .stage{display:none}}
 /* The words: the title asks or announces, the sentence says what happens. */
 #dlg .says{flex:none;padding:14px 24px 16px;text-align:center}
@@ -37,8 +31,6 @@ html[data-glass] #dlg .card{background:transparent}
 #dlg .notes{flex:0 1 auto;min-height:0;max-height:148px;overflow-y:auto;margin:0 12px;padding:10px 12px 6px;border-radius:var(--r-3);border:1px solid var(--surface-edge);font-size:12px;line-height:17px;color:var(--ink-2);overflow-wrap:anywhere}
 #dlg .notes:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #dlg .notes h3{display:none}
-#dlg .notes h4{margin:8px 0 3px;font:600 11px/14px var(--ui-font,var(--ui-sys));color:var(--ink-3)}
-#dlg .notes h4:first-of-type{margin-top:2px}
 #dlg .notes p{margin:0 0 6px}
 #dlg .notes .pt{position:relative;margin:0 0 5px;padding-left:12px}
 #dlg .notes .pt::before{content:"";position:absolute;left:2px;top:7px;width:3px;height:3px;border-radius:var(--r-pill);background:var(--ink-3)}
@@ -58,13 +50,8 @@ html[data-glass] #dlg .card{background:transparent}
 @keyframes dlg-fade{from{opacity:0}}
 @keyframes dlg-rise{from{opacity:0;transform:translateY(8px) scale(.92)}}
 @keyframes dlg-draw{to{stroke-dashoffset:0}}
-@keyframes dlg-pop{from{opacity:0;transform:scale(.4)}}
-@keyframes dlg-roll-out{to{transform:translateY(-100%);opacity:0}}
-@keyframes dlg-roll-in{to{transform:translateY(0);opacity:1}}
 @media (prefers-reduced-motion:reduce){
 #dlg,#dlg *{animation:none!important}
 #dlg .ring .fill{stroke-dashoffset:0}
-#dlg .ver .from{opacity:0}
-#dlg .ver .to{transform:none;opacity:1}
 }
 @media (prefers-contrast:more){#dlg .card{--line:var(--ink-3);border-color:var(--surface-focus)}}

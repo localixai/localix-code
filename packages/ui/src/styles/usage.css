@@ -299,6 +299,11 @@
   color: var(--lx-fg-soft);
 }
 
+/* A tip is the quietest thing said there: no glyph, its words a step softer than the text. */
+.lx-quota-warning[data-level='tip'] {
+  color: var(--lx-fg-soft);
+}
+
 /* ─── Plan usage, the usage panel's body ─── */
 .lx-quota-usage {
   display: flex;

@@ -142,7 +142,7 @@ fn a_command_still_running_when_the_time_is_out_is_said_to_be() {
     let said = Until::Running.said(None, most);
     assert_eq!(
         said,
-        "The command is still running after 2s: wait again, or read the screen."
+        "The command is still running after 2s: wait again (`wait_for`, `yield_ms`), or read the screen."
     );
 }
 

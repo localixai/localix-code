@@ -644,16 +644,18 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
     field left empty; Return in a field is the default button;
   - a tab's page asks through the same dialog (`kind::Tab::ask`) and never draws one of its
     own: the Store's installs, a source added and a source removed are asked this way.
-- **News is announced once.** An update that is ready is a dialog once a version: both versions
-  under the mark, what the release says is new (the one part that scrolls), Restart to Update
-  and Later. Later puts it off: its row under the toolbar (the offer bar) comes back another
-  day, and Settings always has it.
-- **What else can wait is never a dialog.** An offer: a row under the toolbar (the offer bar),
-  one at a time, with the button that does it and Not Now. It fades in, takes no focus, and
-  comes back later when put off. Chrome's is of a run: the first time an agent's page finds
-  Localix Code for Chrome not connected, "Agents use Chrome for web pages." with Install Localix
-  Code for Chrome (its page, in Chrome) and Not Now; either answer ends it until the app opens
-  again, and nothing of it is kept.
+- **News and work in progress are the Event Center's, never a dialog or a bar.** An update
+  being fetched or installed is a row of its "In Progress" section: a quiet dot, the work's
+  words, a still hairline bar under them and its share in the time's place where it is known;
+  it has no x and goes when the work ends. One that is ready is a row of "Updates" with Restart
+  and What's New (its notes, in Chrome); one that failed says why, with Try Again. The bell
+  has three states: at rest the bell alone; work going on, a still ring on its shoulder (its
+  share when one thing works and says it); something new, the dot, which wins over the ring.
+  Any part of the app says its news and its work as a source of the center (`desk/center/`).
+- **An offer is said over the chats, never in a bar of the window.** What the app offers (today
+  Localix Code for Chrome, the first time an agent's page finds it not connected) is a tip over
+  every chat's composer, before the chat's own, its button opening its page; × hides it in that
+  chat, and it goes everywhere once what it offers is done.
 - **Notices** don't carry the only copy of something important:
   - one with a timer pauses while the pointer or focus is on it, and has a close button;
   - they keep off the window's bottom edge;

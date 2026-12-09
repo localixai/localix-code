@@ -52,6 +52,7 @@ const ICON_NAMES = [
   'history',
   'clock',
   'pulse',
+  'server',
   'enter',
   'merge',
   'branch',

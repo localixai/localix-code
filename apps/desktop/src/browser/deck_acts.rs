@@ -18,8 +18,6 @@ impl Deck {
                 self.menu_click(click, shared);
                 return Ok(());
             }
-            // The host's: what the offer bar's button does.
-            Click::Offer(_) => return Ok(()),
             Click::Drag => {
                 let _ = self.frame.native.drag_window();
                 return Ok(());
@@ -125,7 +123,6 @@ impl Deck {
             Click::Show(_)
             | Click::Visit(_)
             | Click::Close(_)
-            | Click::Offer(_)
             | Click::SplitMove(..)
             | Click::SplitEven(_)
             | Click::Move(..)

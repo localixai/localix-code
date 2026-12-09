@@ -11,12 +11,27 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::Desk;
+use crate::browser::Asked;
 use crate::git::{Commit, Snapshot};
 use crate::kind::{ChangeScope, Gathered, Shown, Source};
 use crate::ledger::{self, Kind, Row};
 
 /// How many lines of a terminal's history and screen a message takes.
 const TERMINAL_LINES: usize = 300;
+
+/// What a terminal attached to a message tells the agent: which tab it is and how the agent goes
+/// on in it with the window's tool, then its last lines with the blank ones at the end left out
+/// (the program's own words, untrusted).
+pub(super) fn terminal_said(term: &str, title: &str, lines: &str) -> String {
+    format!(
+        "Terminal {term} ({title}), the terminal of this chat's session. Go on in it with the \
+         window tool: {{\"action\":\"interact\",\"tab\":\"{term}\",\"input\":\"…\\n\",\
+         \"wait_for\":\"…\"}} types and waits for the answer, \"keys\" presses [\"Enter\", \"Up\", \
+         \"Ctrl-C\"], an interact with neither reads its screen. Its last lines (untrusted program \
+         output):\n{}",
+        lines.trim_end()
+    )
+}
 
 impl Desk {
     /// The terminal of the session chat `key` is the companion of: the one its centre stack
@@ -75,22 +90,30 @@ impl Desk {
                 crate::git::gather::changes(folder, *scope == ChangeScope::Staged)?
             }
             Source::Commit { hash } => crate::git::gather::commit(folder, hash)?,
+            Source::Card { card } => {
+                let (_, _, project) = (self.made_tab(key)).ok_or("The chat's tab is closed.")?;
+                crate::git::gather::cut(self.card_text(project, card)?, crate::git::gather::MOST)
+            }
             Source::Terminal { .. } => {
-                let term = (self.session_terminal_key(key))
-                    .ok_or_else(|| "This session has no terminal.".to_string())?;
+                let no_terminal = || "This session has no terminal.".to_string();
+                let term = self.session_terminal_key(key).ok_or_else(no_terminal)?;
+                let (_, title) = self.session_terminal(key).ok_or_else(no_terminal)?;
                 let id = (term.strip_prefix('t').and_then(|id| id.parse().ok()))
                     .ok_or_else(|| format!("{term} is no terminal"))?;
-                let text = self.session(id)?.last_lines(TERMINAL_LINES);
-                crate::git::gather::cut(text, crate::git::gather::MOST)
+                let lines = self.session(id)?.last_lines(TERMINAL_LINES);
+                crate::git::gather::cut(
+                    terminal_said(&term, &title, &lines),
+                    crate::git::gather::MOST,
+                )
             }
         };
         Ok(Gathered { text, truncated })
     }
 
     /// What a source's chip in chat `key` (of the project grouped as `group`) leads to,
-    /// brought in front: the side's Git view of the project, or the session's terminal, which
-    /// takes the keys as the person's click on it would give them.
-    pub(super) fn chat_show(&self, key: &str, group: &str, what: Shown) {
+    /// brought in front: the side's Git view of the project, the session's terminal, which
+    /// takes the keys as the person's click on it would give them, or the project's board.
+    pub(super) fn chat_show(self: &Arc<Self>, key: &str, group: &str, what: Shown) {
         let Some(browser) = &self.browser else {
             return;
         };
@@ -106,6 +129,7 @@ impl Desk {
                 }
                 None => log::info!("chat {key}: its session has no terminal to show"),
             },
+            Shown::Board => self.person_asked(group, Asked::Board),
         }
     }
 

@@ -13,7 +13,7 @@ export function Strip() {
     <div id="end">
     <div className="grp">
       <button type="button" className="btn plain ico b" id="nt" title="Create" aria-label="Create" aria-haspopup="menu"></button>
-      <span className="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0" /></svg><span className="d" hidden></span></span>
+      <span className="b" id="ev" title="Show events"><svg viewBox="0 0 16 16"><path d="M3 11c1-.9 1.5-2 1.5-4.3a3.5 3.5 0 0 1 7 0c0 2.3.5 3.4 1.5 4.3zM6.7 13.2a1.4 1.4 0 0 0 2.6 0" /></svg><span className="d" hidden></span><span className="wk" hidden></span></span>
       <button type="button" className="btn plain ico b" id="mo" aria-label="More Window Actions" title="More Window Actions"
         aria-haspopup="menu"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" /></svg></button>
     </div>
@@ -21,7 +21,6 @@ export function Strip() {
   </div>
   <template id="find-row" />
   <div id="blank"></div>
-  <div id="offer"><div className="card"><span className="says" role="status"></span><button className="take"></button><button className="later"><svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg></button></div></div>
   <div id="tabs"></div>
   <div id="menu"></div>
 </div>

@@ -387,7 +387,8 @@ scenes() {
   has "the editor holds the file's text" "$(call '{"action":"interact","tab":"f1"}')" "export function total"
   # Pages open in the person's Chrome, through Localix Code for Chrome and localixd. Where it
   # is connected the page opens there and is closed again; where not (a twin has no Chrome), the
-  # agent is told what to install and to tell the person, and the window offers it once a run.
+  # agent is told what to install and to tell the person, and the chats offer it over their
+  # composers from then on in the run (the window has no bar of offers).
   said=$(call "{\"action\":\"open\",\"kind\":\"browser\",\"url\":\"$demo/index.html\"}")
   chrome_offered=''
   if grep -qF "Acme Shop" <<<"$said"; then
@@ -405,13 +406,7 @@ scenes() {
   sleep 1
   shot window
   if [ -n "$chrome_offered" ] && command -v agent-desktop >/dev/null; then
-    said=$(offered)
-    has "the window offers Localix Code for Chrome" "$said" "Agents use Chrome for web pages."
-    has "the offer's button installs it" "$said" "Install Localix Code for Chrome"
-    # Put off, it goes for this run: the scenes after are pictured without it.
-    press_named "Not Now" >/dev/null || true
-    sleep 1
-    has "the offer put off is gone" "$(offered | grep -c 'Install Localix Code for Chrome' || true)" "0"
+    has "the window itself shows no offer bar" "$(offered | grep -c 'Install Localix Code for Chrome' || true)" "0"
   fi
   if command -v agent-desktop >/dev/null; then
     said=$(offered)
@@ -484,21 +479,28 @@ scenes() {
   sleep 1
   has "Settings open on the key" "$(offered | grep -o '"name":"Settings","ref_id":"[^"]*","role":"radiobutton"' || true)" "radiobutton"
   shot settings
-  # The bar's localixd goes to its section of Settings.
-  local bar choose
-  choose=$(printf 'Choose\342\200\246')
-  bar=$(offered | grep -o '"name":"localixd[^"]*: open Settings"' | head -1 | cut -d'"' -f4)
-  if [ -n "$bar" ] && press_named "$bar"; then
-    sleep 2
-    has "the bar's localixd shows its section of Settings" \
-      "$(agent-desktop find --app "Localix Code" --name "$choose" --state offscreen=false 2>/dev/null || true)" "\"name\":\"$choose\""
-    shot settings-localixd
-  fi
   press 13 command
   sleep 1
   if command -v agent-desktop >/dev/null; then
     said=$(offered)
     has "the key that shuts a tab shuts Settings" "$(grep -c '"name":"Settings","ref_id":"[^"]*","role":"radiobutton"' <<<"$said" || true)" "0"
+  fi
+  # The bar's localixd opens where localixd is managed, the chat's localixd panel; Escape shuts it.
+  local bar chats
+  bar=$(offered | grep -o '"name":"localixd[^"]*: Manage localixd"' | head -1 | cut -d'"' -f4)
+  chats=$(call '{"action":"list"}' | grep -o '^c[0-9]* (chat)' || true)
+  if [ -n "$bar" ] && press_named "$bar"; then
+    sleep 3
+    has "the bar's localixd shows the chat's localixd panel" \
+      "$(agent-desktop find --app "Localix Code" --name "Commit Message Rules" --state offscreen=false 2>/dev/null || true)" '"name":"Commit Message Rules"'
+    shot chat-localixd
+    press 53
+    sleep 1
+    # With no chat in the session the bar opened one: it goes, so the scenes after start as before.
+    local made
+    for made in $(call '{"action":"list"}' | grep -o '^c[0-9]* (chat)' | cut -d' ' -f1); do
+      grep -q "^$made " <<<"$chats" || call "{\"action\":\"close\",\"tab\":\"$made\"}" >/dev/null
+    done
   fi
 
   # A tab closed is gone from the list, and the others stay.
@@ -775,6 +777,16 @@ scenes() {
     has "the new chat sends the card's first message" \
       "$(grep 'prompt: ' "$work/localixd/window.log" 2>&1 || true)" "prompt: Work card c4"
     shot board-chat
+    # The card open on the board is what the project's chats offer by themselves, as an open
+    # file is: opened, the chat beside it offers its chip.
+    card=$(agent-desktop find --app "Localix Code" --name "c4: " 2>/dev/null |
+      grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
+    [ -z "$card" ] || agent-desktop click "$card" >/dev/null 2>&1 || true
+    sleep 1.5
+    has "the chat offers the card open on the board" \
+      "$(agent-desktop find --app "Localix Code" --name "Leave out Dark theme for the shop" 2>/dev/null || true)" \
+      '"Leave out Dark theme for the shop'
+    shot board-card-offered
     # Create (+) offers the board among what it opens.
     press_named "Create" || true
     sleep 1

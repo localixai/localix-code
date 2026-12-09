@@ -282,7 +282,7 @@ pub(super) fn fresh() -> Arc<Shared> {
         arranged: Mutex::default(),
         in_use: std::sync::atomic::AtomicI64::new(0),
         kept: Mutex::new(crate::browser::placement::recalled()),
-        offers: crate::browser::offer::Offers::default(),
+        fronts: crate::browser::fronts::Fronts::default(),
         folders: Mutex::default(),
         working: Mutex::default(),
         trees: Mutex::default(),
@@ -304,8 +304,6 @@ mod clicks;
 mod dialogs;
 #[path = "host_git.rs"]
 mod git;
-#[path = "host_offer.rs"]
-mod offer_bar;
 #[path = "host_project.rs"]
 mod project;
 #[path = "host_settings.rs"]

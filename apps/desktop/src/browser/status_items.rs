@@ -40,22 +40,26 @@ pub(super) fn now() -> Vec<Item> {
 
 /// localixd, the daemon every chat speaks to: the version the chats use, an install while it
 /// runs, a failed update until the next goes through. None until the app has looked for it (at
-/// its start, off the window's thread) and found one.
+/// its start, off the window's thread) and found one. Clicked, it opens where localixd is
+/// managed, the chat's localixd panel; while the window installs or updates it, which only
+/// Settings shows, Settings.
 pub(super) fn localixd(told: &DaemonTold) -> Option<Item> {
-    let item = |words: String, said: String, tone| Item {
+    let item = |words: String, said: String, tone, does| Item {
         id: "localixd",
         glyph: "daemon",
         words,
         said,
         tone,
-        does: "key settings localixd",
+        does,
     };
+    let settings = "key settings localixd";
     if let Some(version) = told.installing {
         let said = format!("localixd {version} is being installed: open Settings");
         return Some(item(
             format!("Installing localixd {version}\u{2026}"),
             said,
             Tone::Busy,
+            settings,
         ));
     }
     let used = told.used.as_ref()?;
@@ -64,10 +68,10 @@ pub(super) fn localixd(told: &DaemonTold) -> Option<Item> {
         None => "localixd".to_string(),
     };
     Some(match &told.failed {
-        Some(why) => item(words, format!("{why}: open Settings"), Tone::Warn),
+        Some(why) => item(words, format!("{why}: open Settings"), Tone::Warn, settings),
         None => {
-            let said = format!("{words}, {}: open Settings", used.from.words());
-            item(words, said, Tone::Quiet)
+            let said = format!("{words}, {}: Manage localixd", used.from.words());
+            item(words, said, Tone::Quiet, "key localixd")
         }
     })
 }

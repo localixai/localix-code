@@ -73,3 +73,11 @@ fn a_turns_changes_name_their_files_from_the_project_and_one_outside_whole() {
     assert_eq!(shown["files"][1]["path"], "/elsewhere/b.ts");
     assert_eq!(shown["title"], "t");
 }
+
+#[test]
+fn an_attached_terminal_names_its_tab_and_how_the_agent_drives_it_its_lines_trimmed() {
+    let said = super::terminal_said("t3", "npm run dev", "$ npm run dev\nready on :3000\n\n\n");
+    assert!(said.starts_with("Terminal t3 (npm run dev)"), "{said}");
+    assert!(said.contains(r#""action":"interact","tab":"t3""#), "{said}");
+    assert!(said.ends_with("$ npm run dev\nready on :3000"), "{said}");
+}

@@ -6,8 +6,8 @@ import React, { useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 
-/** A line of what is new: a group's heading, a point under it, or a sentence. */
-type Note = { head: string } | { item: string } | { text: string }
+/** A point of what the dialog's question does. */
+type Note = { item: string }
 
 /** One thing the dialog needs typed (`kind::Field`). */
 interface Field {
@@ -27,7 +27,6 @@ export interface Dialog {
   /** What the mark is about: `accent`, `danger` (it cannot be undone) or `neutral`. */
   tone: 'accent' | 'danger' | 'neutral'
   /** The version that runs and the one on offer, rolled from one to the other under the mark. */
-  versions: [string, string] | null
   title: string
   detail: string
   heading: string
@@ -63,20 +62,14 @@ function Stage({ dialog }: { dialog: Dialog }) {
         <circle cx={50} cy={50} r={46} pathLength={1} className="fill" />
       </svg>
       <span className="tile"><Glyph name={dialog.mark} /></span>
-      {dialog.versions && <span className="badge"><Glyph name="up" /></span>}
     </span>
-    {dialog.versions && <span className="ver">
-      <span className="from">{dialog.versions[0]}</span><span className="to">{dialog.versions[1]}</span>
-    </span>}
   </div>
 }
 
 function Notes({ dialog }: { dialog: Dialog }) {
   return <section className="notes" aria-label={dialog.heading} tabIndex={0}>
     <h3>{dialog.heading}</h3>
-    {dialog.notes.map((note, at) => 'head' in note ? <h4 key={at}>{note.head}</h4>
-      : 'item' in note ? <div key={at} className="pt">{note.item}</div>
-        : <p key={at}>{note.text}</p>)}
+    {dialog.notes.map((note, at) => <div key={at} className="pt">{note.item}</div>)}
   </section>
 }
 
@@ -98,7 +91,7 @@ function Card({ dialog }: { dialog: Dialog }) {
     for (const input of fields) if (input.value.trim()) given[input.name] = input.value.trim()
     say('dialog yes ' + JSON.stringify(given))
   }
-  return <div className={'card' + (dialog.versions ? ' news' : '')} data-tone={dialog.tone} role="alertdialog"
+  return <div className="card" data-tone={dialog.tone} role="alertdialog"
     aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-d">
     <Stage dialog={dialog} />
     <div className="says"><h2 id="dlg-t">{dialog.title}</h2><p id="dlg-d">{dialog.detail}</p></div>

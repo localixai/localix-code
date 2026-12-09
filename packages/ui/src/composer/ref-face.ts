@@ -6,7 +6,6 @@
  */
 import type {
   ActiveEditor,
-  ActivePage,
   ChangeScope,
   ContextRef,
   ContextSource,
@@ -38,6 +37,7 @@ const GLYPHS = [
   'issue',
   'pull',
   'page',
+  'card',
 ] as const
 export type Glyph = (typeof GLYPHS)[number]
 
@@ -186,6 +186,7 @@ const FACES: Faces = {
       `${ref.repo} pull request #${ref.number}: ${ref.label}`,
     ),
   page: (ref) => labelled('page', ref.label, `${ref.label}\n${ref.url}`),
+  card: (ref) => labelled('card', ref.label, `Card ${ref.card} of the board: ${ref.label}`),
 }
 
 /** The glyph of gathered context in a sent message, by where its text came from. */
@@ -199,6 +200,7 @@ export const SOURCE_GLYPHS: { readonly [S in ContextSource]: Glyph } = {
   issue: 'issue',
   pull: 'pull',
   page: 'page',
+  card: 'card',
 }
 
 const COMMIT_SUBJECT = 40
@@ -228,17 +230,17 @@ export function refFace(ref: ContextRef): RefFace {
 
 /**
  * What the composer offers as implicit context: the focused editor's selection when there is one,
- * else its whole file; with no editor, the browser tab the chat sits beside.
+ * else its whole file; with no editor, what the host says the chat sits beside (`sight`: a
+ * browser's tab, the board's open card, the session's terminal).
  */
 export function implicitRef(
   editor: ActiveEditor | null,
-  page: ActivePage | null = null,
+  sight: ContextRef | null = null,
 ): ContextRef | null {
   if (editor) {
     return editor.selection
       ? { kind: 'selection', path: editor.path, lines: editor.selection }
       : { kind: 'file', path: editor.path, lines: null }
   }
-  if (!page) return null
-  return { kind: 'page', tab: page.tab, url: page.url, label: page.title || page.url }
+  return sight
 }

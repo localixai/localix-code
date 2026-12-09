@@ -208,6 +208,9 @@ impl Desk {
                 who,
             } => (self.worker_terminal(&call, group, command, title, who)).map(drop),
             Asked::Chat { prompt } => self.worker_chat(&call, prompt).map(drop),
+            Asked::ChatScreen { screen, chat } => {
+                (self.chat_screen(&call, screen, chat.as_deref())).map(drop)
+            }
             Asked::Changes(changes) => {
                 let about = self
                     .changes_kind()

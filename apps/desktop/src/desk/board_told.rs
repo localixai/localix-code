@@ -31,6 +31,10 @@ impl Desk {
     /// The person's `posted` action on project `project`'s board, as its page sends it: applied, kept and
     /// painted; refused with why, painted as it was.
     pub(super) fn person_on_board(&self, project: ProjectId, posted: &str) {
+        if let Some(card) = super::board_sight::open_card(posted) {
+            self.board_opens(project, card);
+            return;
+        }
         let action: Result<Value, String> =
             serde_json::from_str(posted).map_err(|why| format!("the board sent no action: {why}"));
         let mut started = None;

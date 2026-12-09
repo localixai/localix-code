@@ -130,8 +130,8 @@
 /* ─── The history, over the screen ─── */
 /* What the history (or the connection's page) covers is put away while it is open: on a window of glass the page has no
    ground of its own, so the chat would show through the panel; and what is under it must take
-   no click, key or pointer. Its scroll is kept for when the panel shuts. The corner's actions
-   stay, as they open and close it. */
+   no click, key or pointer. Its scroll is kept for when the panel shuts. Over the daemon's page
+   the corner's actions stay (the panel's head takes the corner's line: `base.css`). */
 .lx-app:has(> .lx-history, > .lx-down) > :not(.lx-history, .lx-down, .lx-corner) {
   visibility: hidden;
 }
@@ -147,9 +147,9 @@
 }
 
 /* A panel over the chat (Agents, Chats, Usage) reads as one column no wider than a settings page,
-   in the middle of a wide tab, as the chat's own messages do; its header, the back button and the
-   title, stands on the tab's left edge as the chat's header does, in one bar with the corner's
-   buttons on the right. */
+   in the middle of a wide tab, as the chat's own messages do; its head, Back and the path to where
+   it stands, is the tab's top line on its left edge, as the chat's header is, alone in that line
+   (the corner gives way to it: `base.css`). */
 .lx-history {
   --lx-history-column: 40rem;
   position: absolute;
@@ -159,11 +159,6 @@
   flex-direction: column;
   background: var(--lx-bg);
   outline: none;
-}
-
-/* The title starts where the panel's rows start their words: after a mark and its gap. */
-.lx-history-title {
-  padding-left: var(--lx-space-0);
 }
 
 .lx-history-list {

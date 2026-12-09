@@ -13,25 +13,6 @@
 body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 /* The bar is the window's own, in its theme, over whatever tab: never in a page's colours. */
 #head{z-index:2}
-/* The offer bar (offer.rs): one offer at a time, under the toolbar, at the moment it fits, with
-   the button that does it and Not Now. Its height is the window's to lay out (offer::ROW). */
-#offer{display:none;height:36px;padding:0 8px 8px;box-sizing:border-box}
-#offer.on{display:block}
-#offer .card{height:100%;display:flex;align-items:center;gap:12px;padding:0 2px 0 10px;border-radius:var(--r-3);font-size:12px;line-height:15px;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
-/* The sentence is the sideways row (`.across`): in a narrow window it scrolls between the card's
-   edge and its buttons, as the composer's status line does, never cut. */
-#offer .says{flex:1;min-width:0;white-space:nowrap;color:var(--ink)}
-@keyframes offer-in{from{opacity:0}to{opacity:1}}
-#offer.on .card{animation:offer-in var(--t-out) var(--ease)}
-#offer button{flex:none;border:0;color:inherit;font:500 12px/24px var(--ui-font,var(--ui-sys));transition:background-color var(--t-out) var(--ease),color var(--t-out) var(--ease)}
-#offer button:hover,#offer button:active{transition:none}
-#offer button.take{height:24px;padding:0 10px;border-radius:var(--r-2);font-weight:600;background:transparent;box-shadow:inset 0 0 0 1px var(--surface-edge)}
-#offer button.take:hover{box-shadow:inset 0 0 0 1px var(--surface-hover)}
-#offer button.take:active{background:var(--ov-1);box-shadow:inset 0 0 0 1px var(--surface-hover)}
-#offer button.later{width:24px;height:24px;padding:0;border-radius:var(--r-2);background:none;color:var(--ink-2);display:grid;place-items:center}
-#offer button.later:hover{color:var(--ink);background:var(--ov-2)}
-#offer button.later:active{background:var(--ov-3)}
-#offer button.later svg{width:10px;height:10px;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;fill:none}
 /* The bar (`strip::BAR` points, a compact titlebar's; its height and the tabs' row's are
    filled in from strip.rs): beside the window's buttons, where the shown tab
    is, as crumbs: its project (a folder), then the tab; each a button whose menu is the system's
@@ -115,7 +96,7 @@ html[data-part=docs]:not([data-chats]) #tabs{flex:1;min-width:0}
    the others, which move aside under it. */
 html[data-part=docs] #tabs .t.carry{z-index:1;background:var(--card);box-shadow:var(--hair-in);color:var(--fg);transition:none}
 @media (prefers-contrast:more){html[data-part=docs] #head{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--fg) 45%,transparent)}}
-html[data-part=nav] #bar,html[data-part=nav] #tabs,html[data-part=nav] #offer,html[data-part=nav] #menu,html[data-part=nav] #back{display:none!important}
+html[data-part=nav] #bar,html[data-part=nav] #tabs,html[data-part=nav] #menu,html[data-part=nav] #back{display:none!important}
 /* A terminal's find row (frame.css `.finds`), in the view under the strip: alone across the foot
    of its pane, a hairline above it. */
 html:not([data-part=nav]) #find,html[data-part=nav][data-blank] #find{display:none!important}
@@ -204,7 +185,18 @@ html[data-inactive] .i.pic{opacity:.6}
 #ev .d,:is(#sl,#gh) .ic .d{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:3px;background:var(--accent)}
 /* The dot sits on the bell's shoulder, and the bell is cut away around it: a gap of the ground,
    whatever the ground is, where a ring of one colour would show on the glass. */
-#ev:has(.d:not([hidden])) svg{-webkit-mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px);mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px)}
+#ev:has(.d:not([hidden]))>svg{-webkit-mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px);mask-image:radial-gradient(circle at 12px 4px,transparent 4.2px,#000 4.7px)}
+/* Work going on and nothing that wants the person: the terminals' still ring in the dot's place. */
+#ev .wk{position:absolute;top:6px;right:6px;width:8px;height:8px;display:grid;color:var(--ink-2)}
+#ev:has(.wk:not([hidden]))>svg{-webkit-mask-image:radial-gradient(circle at 12px 4px,transparent 4.7px,#000 5.2px);mask-image:radial-gradient(circle at 12px 4px,transparent 4.7px,#000 5.2px)}
+/* The ring on the bell. */
+#ev .wk .ring{position:static;display:block;width:8px;height:8px;color:var(--ink-2)}
+#ev .wk .ring svg{display:block;width:8px;height:8px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+/* An event's work, how far: a still hairline bar under its words, the share done in the quiet ink. */
+.ev .bar{display:block;height:2px;margin:5px 0 2px;border-radius:1px;background:var(--ov-2);overflow:hidden}
+.ev .bar i{display:block;height:100%;border-radius:inherit;background:var(--ink-2)}
+.ev.sel .bar{background:color-mix(in srgb,currentColor 25%,transparent)}
+.ev.sel .bar i{background:currentColor}
 /* A tab that waits for the person, out of sight: the same dot, on its icon's corner. */
 :is(#sl,#gh) .ic .d{top:3px;right:3px}
 /* At the glyph's top right corner (16 pt, centred in its box), as a badge sits on its icon, not
@@ -1766,25 +1758,6 @@ function under(menu, id) {
   menu.style.right = Math.max(8, Math.round(innerWidth - box.right)) + "px";
   menu.style.maxHeight = "calc(100vh - " + (top + 12) + "px)";
 }
-// The offer bar: what the app offers now (offer.rs), or null. Its words are set as text, and
-// read out as they come (a status), since the bar takes no focus.
-function O(bar) {
-  const row = document.getElementById("offer");
-  row.className = bar ? "on" : "";
-  if (!bar) return;
-  row.querySelector(".says").textContent = row.querySelector(".says").title = bar.says;
-  const take = row.querySelector(".take");
-  take.hidden = !bar.take;
-  take.textContent = bar.take || "";
-  // Putting it off is the cross: its words are its tooltip.
-  const later = row.querySelector(".later");
-  later.hidden = !bar.later;
-  later.title = bar.later || "";
-  later.setAttribute("aria-label", bar.later || "Close");
-}
-across(document.querySelector("#offer .says"));
-document.querySelector("#offer .take").addEventListener("click", () => window.ipc.postMessage("offer take"));
-document.querySelector("#offer .later").addEventListener("click", () => window.ipc.postMessage("offer later"));
 // The list in the menu now, as it was drawn (the history's or the Events'), and whether a menu is
 // open. Drawn again only when what it lists changed, so a hover, a scroll or
 // a keyboard pick is not lost to a refresh that brought nothing new.
@@ -1927,8 +1900,14 @@ function V(events, open) {
   // The dot is for what wants the person and is new; what ended well is listed, quietly.
   const unseen = events.filter((event) => event.unseen && event.urgent).length;
   const bell = document.getElementById("ev");
+  // Three states: something new wants the person (the dot), else work going on (the ring, with
+  // its share when one thing works and says how far), else the bell alone.
+  const working = events.filter((event) => event.working);
   bell.querySelector(".d").hidden = unseen === 0;
-  titled(bell, unseen ? "Show events: " + unseen + " new" : "Show events");
+  const wk = bell.querySelector(".wk");
+  wk.hidden = unseen > 0 || working.length === 0;
+  wk.replaceChildren(...(wk.hidden ? [] : [ring({ progress: working.length === 1 ? working[0].working.progress : null })]));
+  titled(bell, unseen ? "Show events: " + unseen + " new" : working.length ? "Show events: " + working.length + " in progress" : "Show events");
   bell.classList.toggle("on", open);
   if (!open) {
     if (menuSig?.[0] === "e") menuSig = null;
@@ -2000,12 +1979,23 @@ function row(event, several) {
   words.className = "u";
   words.textContent = [event.detail, agent && agent.name, event.tab, several ? event.group : ""].filter(Boolean).join(" · ");
   text.append(name, words);
+  // Work going on that says how far: a thin still bar under its words, its share in the text's ink.
+  const share = event.working?.progress;
+  if (typeof share === "number") {
+    const bar = document.createElement("span");
+    bar.className = "bar";
+    const done = document.createElement("i");
+    done.style.width = Math.max(0, Math.min(100, share)) + "%";
+    bar.append(done);
+    text.append(bar);
+  }
   item.title = event.detail;
   const side = document.createElement("span");
   side.className = "side";
   const when = document.createElement("span");
   when.className = "w";
-  when.textContent = ago(event.at);
+  // Work going on says how far, where it says so, in the time's place.
+  when.textContent = typeof share === "number" ? share + "%" : ago(event.at);
   // The time and the × share one place (.tm), so the row does not change as the pointer comes.
   const spot = document.createElement("span");
   spot.className = "tm";

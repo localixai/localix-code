@@ -9,6 +9,7 @@ import { LOCALIX_PROTOCOL, OLDEST_DAEMON_PROTOCOL } from '@localix-ai/localixd-s
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
+import type { NativeCenter } from '../../notify/center.ts'
 import type { Found } from '../find-binary.ts'
 import type { DaemonUpdates } from './daemon-updates.ts'
 import { foundKind } from './daemon-updates.ts'
@@ -17,6 +18,7 @@ import type { ProtocolMove } from './update-policy.ts'
 import { protocolMove } from './update-policy.ts'
 
 export interface GuardDeps {
+  readonly center: NativeCenter
   readonly installer: DaemonInstaller
   readonly updates: DaemonUpdates
   readonly locate: () => Promise<Found>
@@ -69,24 +71,34 @@ export class ProtocolGuard {
       return Promise.resolve()
     },
     client: async ({ version }) => {
-      const choice = await vscode.window.showErrorMessage(
-        `localixd ${version} needs a newer Localix Code for VS Code.`,
-        'Check for Extension Updates',
-        'Show Extension',
-      )
-      if (choice === 'Check for Extension Updates') {
+      const choice = await this.deps.center.show({
+        kind: 'failed',
+        level: 'error',
+        id: `localixd-newer-${version}`,
+        title: `localixd ${version} needs a newer Localix Code for VS Code.`,
+        detail: null,
+        actions: [
+          { id: 'check', label: 'Check for Extension Updates' },
+          { id: 'show', label: 'Show Extension' },
+        ],
+      })
+      if (choice === 'check') {
         await vscode.commands.executeCommand('workbench.extensions.action.checkForUpdates')
       }
-      if (choice === 'Show Extension') {
+      if (choice === 'show') {
         await vscode.commands.executeCommand('extension.open', this.deps.extensionId)
       }
     },
     foreign: async ({ version, path }) => {
-      const choice = await vscode.window.showWarningMessage(
-        `localixd ${version} at ${path} was installed another way and is older than this extension needs. Update it the way you installed it (its own update, or a reinstall), or install ours.`,
-        'Install Ours',
-      )
-      if (choice === 'Install Ours') await this.deps.installer.installOursAsked()
+      const choice = await this.deps.center.show({
+        kind: 'failed',
+        level: 'warning',
+        id: `localixd-foreign-${version}`,
+        title: `localixd ${version} at ${path} was installed another way and is older than this extension needs. Update it the way you installed it (its own update, or a reinstall), or install ours.`,
+        detail: null,
+        actions: [{ id: 'ours', label: 'Install Ours' }],
+      })
+      if (choice === 'ours') await this.deps.installer.installOursAsked()
     },
   }
 }

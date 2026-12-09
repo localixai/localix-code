@@ -1,9 +1,11 @@
 /**
- * The ui's buttons. `Button` comes in the lab's few looks: `ink` (the solid primary of a card),
- * `quiet` (a veil on hover, for the way out), `theme` (the editor's own button, for the one action
- * a screen is about) and `danger` (a quiet button in the error tone). `block` makes one the full
+ * The ui's buttons. `Button` comes in the lab's few looks: `ink` (the one primary of a screen or
+ * a card: the text's own colour with the ground on it, never a hue, whatever the host's theme
+ * paints its own buttons), `quiet` (a veil on hover, for the way out) and `danger` (a quiet button
+ * in the error tone). Every look is the same weight as the text around it, never bold. `block` makes one the full
  * width of its column and tall enough for a thumb: the one action at the foot of a first-run or a
- * phone's screen. `IconButton` is a square
+ * phone's screen. `LinkButton` is the quiet button that opens a web page, an anchor the host
+ * opens in the person's browser. `IconButton` is a square
  * glyph button whose name is its label, said to screen readers and shown on hover.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
@@ -12,13 +14,12 @@ import { forwardRef } from 'react'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 
-const BUTTON_LOOKS = ['ink', 'quiet', 'theme', 'danger'] as const
+const BUTTON_LOOKS = ['ink', 'quiet', 'danger'] as const
 export type ButtonLook = (typeof BUTTON_LOOKS)[number]
 
 const LOOK_CLASS: { readonly [L in ButtonLook]: string } = {
   ink: 'lx-button lx-button-ink',
   quiet: 'lx-button lx-button-quiet',
-  theme: 'lx-button lx-button-theme',
   danger: 'lx-button lx-button-quiet lx-button-danger',
 }
 
@@ -49,6 +50,24 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     </button>
   )
 })
+
+/** A quiet button that opens `href` in the person's browser: the host takes the link. */
+export function LinkButton({
+  href,
+  icon,
+  children,
+}: {
+  readonly href: string
+  readonly icon?: IconName | undefined
+  readonly children: ReactNode
+}) {
+  return (
+    <a className={LOOK_CLASS.quiet} href={href} target="_blank" rel="noreferrer">
+      {icon ? <Icon name={icon} /> : null}
+      <span className="lx-button-label">{children}</span>
+    </a>
+  )
+}
 
 /** The glyphs a key hint draws instead of its text: the font's own arrows render unevenly. */
 const KEY_ICONS: Readonly<Record<string, IconName>> = { '⏎': 'enter' }

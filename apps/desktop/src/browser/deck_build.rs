@@ -131,7 +131,6 @@ impl Deck {
             shown: Shown::Nothing,
             menu: None,
             welcome,
-            offer: std::sync::Mutex::default(),
             finds: super::finding::Finds::new(),
             proxy: proxy.clone(),
         })

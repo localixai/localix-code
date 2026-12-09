@@ -51,6 +51,7 @@ const SHOWS: Shows = {
   session: nothing,
   issue: nothing,
   pull: nothing,
+  card: nothing,
   page: (ref) => showPage(ref),
 }
 

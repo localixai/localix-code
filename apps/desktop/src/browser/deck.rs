@@ -144,8 +144,6 @@ pub(super) struct Deck {
     menu: Option<Menu>,
     /// The app's welcome, while it is up: laid over all the window holds (welcome.rs).
     welcome: Option<WebView>,
-    /// What the offer bar under the strip shows now (offer.rs), if anything.
-    offer: std::sync::Mutex<Option<super::offer::Bar>>,
     /// Each terminal's find while its row is open (deck_find.rs).
     finds: finding::Finds,
     /// The loop's own handle: a tab's picture, drawn later, comes back through it.

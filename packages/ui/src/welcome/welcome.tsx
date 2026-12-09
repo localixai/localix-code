@@ -128,7 +128,7 @@ export function Welcome({ here, done }: { readonly here: Product; readonly done:
               Not now
             </Button>
           ) : (
-            <Button look="theme" onClick={last ? done : () => go(at.index + 1)}>
+            <Button look="ink" onClick={last ? done : () => go(at.index + 1)}>
               {last ? 'Start' : 'Next'}
             </Button>
           )}

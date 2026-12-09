@@ -9,6 +9,7 @@ import * as vscode from 'vscode'
 
 import { partOf } from '../attach/pick-files.ts'
 import type { OnceConnect } from '../commit/ask-once.ts'
+import type { NativeCenter } from '../notify/center.ts'
 import { generateCommitCommand } from '../commit/generate-commit.ts'
 import type { RepoSummary } from '../context/git.ts'
 import type { Chat } from '../chat.ts'
@@ -34,6 +35,8 @@ export interface CommandDeps {
   readonly once: OnceConnect
   /** The person's own rules for commit messages, as localixd keeps them. */
   readonly commitInstructions: () => string
+  /** The event center: progress and failures on the editor's own surfaces. */
+  readonly center: NativeCenter
 }
 
 function selectionParts(editor: vscode.TextEditor): readonly DraftPart[] {
@@ -118,7 +121,7 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.openChatInEditor', () => chat.openInEditor({ kind: 'home' })),
     ...contextCommands(deps),
     ...editorRequestCommands(chat),
-    generateCommitCommand(deps.once, deps.commitInstructions, deps.log),
+    generateCommitCommand(deps.once, deps.commitInstructions, deps.log, deps.center),
     ...webviewMenuCommands(chat, deps.log),
     run('localix.focus', () => chat.focus()),
     run('localix.restartDaemon', () => chat.restart()),

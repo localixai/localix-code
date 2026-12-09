@@ -5,6 +5,16 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- Everything that informs you uses the editor's own surfaces, through one event center: installing
+  or updating localixd is a notification with a progress bar (the download filled by its bytes)
+  and a Cancel, an update that goes by itself and the commit message being written are quiet
+  progress in the status bar and the Source Control view, a failure is one message with its
+  button (Retry where a retry exists), and an event is shown once, not again.
+- An agent waiting for you while no chat is on screen (a question, or a turn that ended) is a
+  count on the chat's badge and in the status bar, and clears when you open a chat. The pop-up for
+  a question about a chat that is not shown stays only while another chat is on screen.
+- A localixd update that went by itself no longer pops a message when it finishes.
+
 ## [0.6.0] - 2026-12-09
 
 - Manage localixd, in the chat's title menu: the daemon every client speaks to (its version and

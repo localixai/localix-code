@@ -155,12 +155,12 @@ test('a host that offers an account opens on the ways to sign in, never asking f
   const { root, done } = await drawn('vscode', signIn)
   expect(root.querySelector('h1')?.textContent).toBe('Sign in to Localix')
   expect(root.querySelectorAll('.lx-welcome-mark').length).toBe(3)
-  // The ways in their own order, each a card that starts it; no accent button asks for one.
+  // The ways in their own order, each a card that starts it; no primary button asks for one.
   const ways = [...root.querySelectorAll('.lx-welcome-way')].map((way) => way.textContent)
   expect(ways).toEqual(['Continue with GitHub', 'Continue with Google'])
   await press(root, 'Continue with Google')
   expect(started).toEqual(['google'])
-  expect(root.querySelector('.lx-button-theme')).toBeNull()
+  expect(root.querySelector('.lx-button-ink')).toBeNull()
   // Not now goes on to the place's own step, and the rest of the welcome is as before.
   await press(root, 'Not now')
   expect(root.querySelector('h1')?.textContent).toBe(productFace('vscode').here.title)

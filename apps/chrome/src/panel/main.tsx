@@ -105,7 +105,19 @@ async function chat(first: Opened): Promise<void> {
     name: () => chatFolderName(new Date(), randomTail),
     log: (text) => consoleLog.warn(text),
   })
-  if (tab !== null) watchTab(tab, (page) => post({ type: 'page', page }))
+  // The tab beside the panel is what the composer offers when nothing else is attached.
+  if (tab !== null)
+    watchTab(tab, (page) =>
+      post({
+        type: 'sight',
+        sight: page && {
+          kind: 'page',
+          tab: page.tab,
+          url: page.url,
+          label: page.title || page.url,
+        },
+      }),
+    )
   mount(freshRoot(), store, { here: 'chrome', corner: <ChatCorner tell={post} /> })
   client.act({ type: 'ready' })
   // A right-click's question about the page's selection, put into the draft.

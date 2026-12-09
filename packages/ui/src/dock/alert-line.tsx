@@ -6,7 +6,7 @@
  */
 import { useRef } from 'react'
 
-import { Button, IconButton } from '../controls/button.tsx'
+import { Button, IconButton, LinkButton } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { useEdges } from '../lib/use-edges.ts'
 import type { Alert, AlertTone } from './alert.ts'
@@ -15,6 +15,7 @@ const ROLE: { readonly [T in AlertTone]: 'alert' | 'status' } = {
   error: 'alert',
   warning: 'status',
   offer: 'status',
+  tip: 'status',
 }
 
 export function AlertLine({ alert }: { readonly alert: Alert }) {
@@ -22,7 +23,7 @@ export function AlertLine({ alert }: { readonly alert: Alert }) {
   const edges = useEdges(words)
   return (
     <div className="lx-quota-warning lx-alert" data-level={alert.tone} role={ROLE[alert.tone]}>
-      <Icon name={alert.icon} size={14} />
+      {alert.icon ? <Icon name={alert.icon} size={14} /> : null}
       <div
         ref={words}
         className="lx-alert-words"
@@ -32,12 +33,17 @@ export function AlertLine({ alert }: { readonly alert: Alert }) {
         <span className="lx-quota-warning-text">{alert.text}</span>
         {alert.aside ? <span className="lx-alert-aside">{alert.aside}</span> : null}
       </div>
-      {alert.action ? (
-        <Button look="quiet" onClick={alert.action.run}>
-          {alert.action.label}
-        </Button>
-      ) : null}
+      {alert.action ? <Action action={alert.action} /> : null}
       {alert.hide ? <IconButton icon="cross" label="Hide" size="sm" onClick={alert.hide} /> : null}
     </div>
+  )
+}
+
+function Action({ action }: { readonly action: NonNullable<Alert['action']> }) {
+  if ('href' in action) return <LinkButton href={action.href}>{action.label}</LinkButton>
+  return (
+    <Button look="quiet" onClick={action.run}>
+      {action.label}
+    </Button>
   )
 }

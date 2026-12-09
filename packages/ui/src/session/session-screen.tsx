@@ -20,12 +20,11 @@ import { SubagentsProvider } from './subagents/subagents-context.tsx'
 import { steadyItems } from './steady-items.ts'
 import { Transcript } from './transcript.tsx'
 
+/** Placeholders where the chat will stand. No head: the open chat has none (the host's title bar
+ *  names it), so the screen does not lose a line as the chat arrives. */
 function Opening({ title }: { readonly title: string }) {
   return (
-    <div className="lx-session lx-session-opening" aria-busy="true">
-      <header className="lx-header">
-        <h1 className="lx-title">{title}</h1>
-      </header>
+    <section className="lx-session lx-session-opening" aria-busy="true" aria-label={title}>
       <div className="lx-log lx-log-skeleton" aria-hidden="true">
         <div className="lx-skeleton-user">
           <SkeletonBar width="58%" height={30} />
@@ -34,7 +33,7 @@ function Opening({ title }: { readonly title: string }) {
         <SkeletonBar width="84%" />
         <SkeletonBar width="66%" />
       </div>
-    </div>
+    </section>
   )
 }
 

@@ -92,7 +92,7 @@ build, not after the first screenshot.
 
 - **Reuse before drawing.** Look for the primitive first: the tokens, `.btn` and the text field
   (`.field`) in `frame.css`, the icon button, the dialog (`dialog.rs`, `dialog.css`,
-  `apps/desktop/ui/shells/dialog.tsx`), the offer row, a menu's row. A page never defines its own
+  `apps/desktop/ui/shells/dialog.tsx`), the Event Center's row, a menu's row. A page never defines its own
   copy of a shared control.
 - **A page never draws a dialog, a sheet, a veil or a menu of its own.** A tab's kind asks the
   person through `kind::Tab::ask` (a title, a sentence, points, fields to type into), which is
@@ -121,7 +121,7 @@ build, not after the first screenshot.
   coloured element is decoration: leave it out. Colour comes from the tokens, so it follows the
   theme and the inactive window as the system's own controls do.
 - **One thing asks at a time.** What announces something does not show beside another surface
-  that says the same (a dialog and its offer row), and what comes unasked does not take the
+  that says the same (a dialog and an Event Center row), and what comes unasked does not take the
   keyboard: a key meant for a terminal must not press a button.
 - **What is under an overlay is out of reach**: it takes no click, no key and no pointer (its
   cursor must not show through), and all of it comes back as the overlay shuts.

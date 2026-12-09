@@ -57,7 +57,6 @@ screens  (pane INTEGER PRIMARY KEY REFERENCES panes ON DELETE CASCADE, text TEXT
 boards   (project INTEGER PRIMARY KEY REFERENCES projects ON DELETE CASCADE, board TEXT NOT NULL,
           updated INTEGER NOT NULL)
 center_events (... project INTEGER REFERENCES projects ON DELETE CASCADE ...)
-answers  (offer TEXT PRIMARY KEY, taken INTEGER, later INTEGER, until INTEGER)  -- offers.rs
 state    (key TEXT PRIMARY KEY, value TEXT NOT NULL)   -- a few named values of the desk's
 change_events, change_cursors                          -- the feed, as now
 ```
@@ -69,7 +68,7 @@ change_events, change_cursors                          -- the feed, as now
   as history, pruned after a while (a project keeps its last 200).
 - A pane's key in the window and the protocol (`w3`, `t2`, `b1`) stays a handle of the run; the row
   id is the pane's identity across runs. A restored pane gets a new key.
-- `settings.json` stays a file (the person may edit it); `offers.json` moves into `answers`.
+- `settings.json` stays a file (the person may edit it).
 
 ## Protocol
 

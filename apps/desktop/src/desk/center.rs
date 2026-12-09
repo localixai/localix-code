@@ -19,6 +19,7 @@ mod refused;
 mod resumes;
 mod sources;
 mod terminals;
+pub(super) mod updates;
 mod waiting;
 
 use event::{Do, Event, Kind};
@@ -275,7 +276,7 @@ impl Desk {
                 if marks.dismissed {
                     return None;
                 }
-                let mut event = event.button("Dismiss", Do::Dismiss);
+                let mut event = event.dismissable();
                 event.n = *center.numbers.entry(event.id.clone()).or_insert_with(|| {
                     center.next += 1;
                     center.next
@@ -283,7 +284,8 @@ impl Desk {
                 if event.at == 0 {
                     event.at = if marks.first == 0 { now } else { marks.first };
                 }
-                event.unseen = !marks.seen;
+                // Work that goes on is never new.
+                event.unseen = !marks.seen && event.working.is_none();
                 Some(event)
             })
             .collect();
@@ -376,6 +378,8 @@ impl Desk {
                 }
             }
             Do::Resume { key } => self.resume_again(&key),
+            Do::Update => self.update_asked(),
+            Do::Check => crate::update::app().check(),
             Do::Dismiss => self.mark(&[id], journal::Mark::Dismissed),
         }
         self.paint_center();

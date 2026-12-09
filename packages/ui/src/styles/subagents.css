@@ -89,50 +89,22 @@
   background: var(--lx-bg);
 }
 
-.lx-layer-head {
-  display: flex;
-  align-items: center;
-  gap: var(--lx-space-2);
-  min-width: 0;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-2) var(--lx-space-2);
-  border-bottom: 1px solid var(--lx-line-soft);
-  font-size: var(--lx-text-sm);
-}
-
+/* The layer's steps scroll as the chat's do: the scroller takes the layer's whole width, its
+   scroll bar at the layer's edge, and the chat's own column (`.lx-log`) stands in it. The column
+   is never a flex item of the layer itself: its auto margins would shrink it to its words. */
 .lx-layer-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--lx-space-2) var(--lx-gutter) var(--lx-space-6);
+  overscroll-behavior: contain;
 }
 
-/* One line that scrolls sideways when wider than the bar (`.lx-across`), never cut. */
-.lx-subagent-trail {
-  flex: 1;
-  gap: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-}
-
-.lx-subagent-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
-}
-
-.lx-subagent-crumb [aria-current] {
-  color: var(--lx-fg);
-  font-weight: 600;
+.lx-layer-body > .lx-log {
+  padding-top: var(--lx-space-2);
 }
 
 .lx-flip .lx-icon {
   transform: scaleX(-1);
-}
-
-.lx-subagent-chat {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--lx-space-1);
 }
 
 /* The task the subagent was given, drawn as the message that started it. */
@@ -362,7 +334,6 @@
   transform: rotate(180deg);
 }
 
-.lx-strip-back,
 .lx-strip-stop {
   display: inline-grid;
   place-items: center;
@@ -376,7 +347,6 @@
 }
 
 @media (hover: hover) {
-  .lx-strip-back:hover,
   .lx-strip-stop:hover {
     background: var(--lx-veil-2);
     color: var(--lx-fg);

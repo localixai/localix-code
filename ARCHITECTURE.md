@@ -77,7 +77,7 @@ Public paths stay stable through re-exports; implementation modules stay private
 | Board data and rules | `board/model.rs` is the serializable vocabulary; `board/cards.rs` allocates cards; `board.rs` owns worker transitions. Neither depends on the desk or the UI. |
 | Tool calls and events | `desk/call.rs` renders and masks answers; `tab.rs` validates tab keys and kind-specific fields; `actions.rs` dispatches (`close.rs` and `list.rs` are closing tabs and saying what is open, `snapshot.rs` the window's state a chat's agent reads first: project, work session, Git from `git/line.rs`, what waits for the person from the Event Center; `args/contract.rs` reads the `window` tool's contract every host shares, `packages/contracts/src/window-tool.json`, for its shared fields, actions and words); `steps.rs` checks a call's steps, runs them in order on the tab the step before used and stops at the first that fails or misses (`missed`); `heard.rs` adapts window events; `writes.rs` writes what they change on one writer thread, in order. |
 | Application flows | `desk/board_ops.rs` applies worker operations; `restore.rs` reopens ledger rows; `layout_moves.rs` mutates tab placement; `layout_drawn.rs` projects the kept layout into browser keys. |
-| Pages, in Chrome | `desk/chrome.rs` makes a call of the `window` tool on a page (`open` with kind `browser`, anything on a `w…` tab, the pages in `list`) one MCP `tools/call` of Localix Code for Chrome's `window` tool, carried by localixd (`_ai.localix/browser/call`, `terminal/daemon/chrome.rs`); Chrome's answer is the tool's. Chrome not reached (`Unreached`: no extension connected, a localixd too old to carry it), the agent is told what to install and to tell the person, and the window offers the extension once a run (`browser/offer.rs`). The desk keeps no state of a page. |
+| Pages, in Chrome | `desk/chrome.rs` makes a call of the `window` tool on a page (`open` with kind `browser`, anything on a `w…` tab, the pages in `list`) one MCP `tools/call` of Localix Code for Chrome's `window` tool, carried by localixd (`_ai.localix/browser/call`, `terminal/daemon/chrome.rs`); Chrome's answer is the tool's. Chrome not reached (`Unreached`: no extension connected, a localixd too old to carry it), the agent is told what to install and to tell the person, and every chat offers the extension over its composer from then on in the run (`desk/chat_tips.rs`); Chrome reached, the offer goes. The desk keeps no state of a page. |
 | Native UI | `browser/host_commands.rs` is the event-loop protocol; `host_events.rs` handles native events; `host_dispatch.rs` carries out commands (a terminal view's, `host_dispatch_term.rs`, a web address the person followed among them, opened in their Chrome, else their default browser); `host_keys.rs`, `host_newtab.rs` and `host_panes.rs` (the Pane menu) adapt user actions. |
 | Deck and tabs | `deck_build.rs` constructs views; `deck_layout.rs` places them; `deck_panes.rs` lays a split tab's tree out and holds its dividers' views; `deck_drop.rs` works out what a carried tab's landing beside each pane and side lays out, and drags dividers; `deck_preview.rs` lays the window out as a carried tab's landing would while the tab stands there: the tab's own view where it would land and the panes beside it making room, the views themselves, each terminal keeping its grid until the drop, and nothing told to the layout. `glide.rs` (the geometry; `glide_macos.rs` plays it, `glide_other.rs` elsewhere moves nothing) draws each view a layout moved from where it stood to where it stands, by Core Animation springs added to the view's own layer and played by the system: the view is laid out once, with no timer and no frame callback of the app's. `motion.rs` holds the timings, the token sheet's. What a carried tab's pointer means is `carry.rs` (one state for the gesture, from the side's words) and `carry_zones.rs` (where it lands, from the panes as they lay, with a margin so the target never flips), carried out by the loop in `host_carry.rs`; `deck_side.rs` brings a place of the side to the person, the side opened first (its search, its Git view); `deck_keys.rs` is the keyboard on the panes (a way to a pane, a divider's step, even, whether the pane in use is zoomed, which pane takes the keys); `deck_render.rs` sends state as data; `deck_bars.rs` tells the browser's toolbar and the status bar, whose own items (what runs for the app out of sight: localixd, and each process to come) are one list worded in `status_items.rs`. `tabs_transfer.rs` moves existing views and `tabs_layout.rs` sizes them. |
 | Terminal view | `browser/term_view.rs` draws a terminal from its `surface::Frame`; what every platform shares is beside it: `theme.rs` (a terminal's colours, light and dark: the text colour of the window's tokens in `frame.css`, and its own palette), `layout.rs` (a row as fills, runs of text pinned to columns and lines), `overlay.rs` (the cursor and its blinking, the line under a program that ended, the scrollbar), `boxes.rs` (box drawing and blocks as lines), `draw.rs` (a row, the cursor and the scrollbar as strokes of a platform's `Pen`), `painter.rs` (each row's picture kept by what it shows, `rows.rs`; a whole frame's picture, for an agent's `screenshot` and `apps/desktop/tests/view_pixels.rs`; the platform's canvas is its `Backend`), `acts.rs` (what the person's keys, pointer, wheel, menu and the settings mean, the same on every platform), `spoken.rs` (each row's text kept by its id, and what VoiceOver is told of new output). On macOS: `macos/canvas.rs`, `fonts.rs` and `text.rs` (Core Text into a transparent, premultiplied bitmap; `apps/desktop/tests/view_bench.rs` its speed), `macos/shot.rs`, and the view in the window: `macos/view.rs` (an NSView of its own, placed in its window by `place.rs` and taken out of it with all that calls it as its tab lets it go, a layer per row in view by the row's id, and the cursor's, an input method's, the ended line's and the scrollbar's over them; what it keeps, `state.rs`), `paint.rs` (sized from its pane by the window's layout alone, drawn on the session's change, nothing out of sight, and out of sight once seen its grid kept; the look from the settings, the system's accent, Increase Contrast and Reduce Transparency), `layers.rs` (the cursor's blinking a Core Animation animation, no timer of the app's), `hold.rs` (the grid kept while a divider of its split or its window's edge is held, the rows clipped to the pane and raised to keep the cursor's row in view, the grid told once as it is let go: held while the window's layout says a divider is (`Face::hold` from `deck_layout.rs`) or AppKit says the window is in a live resize, both asked anew each time, so no lost message can leave a grid held), `events.rs` (keys, focus, secure input), `pointer.rs` (selection, mouse reports, the wheel, its menu; a display link only while a selection is dragged past an edge), `links.rs` (the link under the pointer while ⌘ is held, and ⌘-click), `bar.rs` (the scrollbar's fade, pointing and drag), `ime.rs` (NSTextInputClient), `keymap.rs`, `access.rs` (NSAccessibility: a text area of the screen's lines for VoiceOver, new output read out), `ns.rs` (the AppKit messages it sends) and `probe.rs`, `probe_more.rs` (what display checks do to it, `Browser::term_probe`; a window's terminal views counted, `TermProbe::Views`). On Linux: `linux/canvas.rs`, `fonts.rs` and `text.rs` (Pango into a Cairo image surface, fonts through fontconfig), and the view: `linux/view.rs` (a GTK drawing area of its own in the window's box, shown as its tab is, destroyed with its handlers and its timeout as the tab lets it go; to AT-SPI a terminal by role and name, not yet its text; what it keeps, `state.rs`), `paint.rs` (the pictures laid over the solid ground in the draw signal), `events.rs` (keys through GTK's input method, focus), `keymap.rs` (GDK's hardware codes and modifiers), `pointer.rs` (selection, mouse reports, the wheel, its menu; a frame clock callback only while a selection is dragged past an edge), `hover.rs` (links under Super, the scrollbar), `blink.rs` (one timeout of half a period, only while the cursor blinks) and `probe.rs` (checks and the agent's picture). A panel's view is a page or this view (`browser/panel/face.rs`); on other systems `term_view/blank.rs` stands in. |
@@ -475,18 +475,21 @@ normal tests in CI.
   Files view, through `kind::Tab::open_at`), `exists` (which paths an answer names are on
   the disk, read on a thread of its own), `context` (what a source the person attached holds
   as the message goes, `kind::Tab::gather` on a thread of its own: the project's changes or
-  a commit through `git/gather.rs`, the session's terminal's last lines) and `show` (what a
-  source's chip leads to, `kind::Tab::show`: the side's Git view through the strip's
-  `side git` click, `deck_side.rs`, or the session's terminal). The sources are
+  a commit through `git/gather.rs`, the session's terminal's last lines, a card of the
+  project's board whole) and `show` (what a source's chip leads to, `kind::Tab::show`: the
+  side's Git view through the strip's `side git` click, `deck_side.rs`, the session's
+  terminal, or the project's board). The sources are
   `kind::Source` (`kind/sources.rs`). After `begun` the tab says it is ready
   (`kind::Tab::ready`), and the desk tells it, through `Kind::told`, what a session's
   companion shows beside its conversation: the pictures of files (`browser/file_icons.rs`'s
   one table), the file in sight in its session with what the editor's page says is selected
   in it, the sources it can attach (the project's uncommitted count and newest commits, the
-  session's terminal by its title: `desk/chat_sources.rs`), and files let go over its page (a
+  session's terminal by its title: `desk/chat_sources.rs`; the board's cards and the one its
+  page shows: `desk/board_sight.rs`), and files let go over its page (a
   Files entry, or the Finder's through the panel's drop handler). `desk/chat_context.rs`
-  keeps each chat told as these change: a consumer of the feed for the layout and the
-  ledger's titles, the file's tab for its selection, the project's Git worker for its
+  keeps each chat told as these change: a consumer of the feed for the layout, the ledger's
+  titles and the boards, the board's page for the card it shows, the file's tab for its
+  selection, the project's Git worker for its
   snapshots; no timer. `desk/made_tab.rs` is a kind's tab as the kind sees it.
   Rust embeds the generated bundle by its CSP hash, with no network or Bun at runtime.
 - **`apps/desktop/ui/shells/`** generates the initial markup for the app's remaining WebViews.
@@ -520,8 +523,8 @@ normal tests in CI.
   cap, a deadline, an ETag for what has not changed) and unpack archives; the updater and the
   Store both use it.
 - **`update.rs`, `update/`** keep the app up to date. `Updater` is the one owner of how far an
-  update is (`Stage`: idle, checking, fetching, ready, failed); Settings, the offer bar and the
-  app menu read it and ask it, and none keeps a copy. `release.rs` reads the latest release and
+  update is (`Stage`: idle, checking, fetching, ready, failed); Settings, the Event Center (`desk/center/updates.rs`) and the
+  app menu read it and ask it, each following its changes, and none keeps a copy. `release.rs` reads the latest release and
   its checksums, `crate::fetch` fetches it, `install.rs` holds the
   archive to its checksum and, on macOS, the app in it to the signing team and the notarization,
   then swaps it with the app in place (the old one moved aside, back if the swap fails);
@@ -553,16 +556,15 @@ normal tests in CI.
   strip's dot and second line), and, on macOS in the app's bundle, a silent notice for each new
   thing while the person is in another app, taken back when it no longer waits, and the Dock's
   count. `alerts.rs` decides; `alerts_macos.rs` only carries it out.
-- **`offers.rs`, `browser/offer.rs`** are what the app offers the person at the moment it fits:
-  one quiet bar under the strip: the agent's mark, the button that does it, and a cross that puts it off (Not Now). `offers.rs` keeps their answers
-  (`answers` in the store; the window asks through `browser::Answers`): taken is never offered again, put off waits a day, three,
-  a week, then a month. `browser/offer.rs` says what to offer for the tab shown; today an update
-  that is ready. Another offer is a source there and an id of its own; the bar, the answers and
-  the waits are shared. It also keeps the agent in front in each terminal
-  (`terminal/foreground.rs`: the terminal's foreground process, by the name it was started as,
-  read when another group comes in front), which the side marks it by.
+- **`browser/fronts.rs`** keeps the agent in front in each terminal (`terminal/foreground.rs`:
+  the terminal's foreground process, by the name it was started as, read when another group
+  comes in front), which the side marks it by.
+- **`desk/chat_tips.rs`** is what the app offers the person over every chat's composer, as a tip
+  the chat says before its own while it stands: any part of the desk offers one and takes it
+  back (today Localix Code for Chrome, from the first time an agent's page found no Chrome).
+  The window has no bar of offers: news and work in progress are the Event Center's.
 - **`browser/dialog.rs`** is the window's dialog: the one look of everything the app asks or
-  announces in its window (a question, an update that is ready). It holds what a dialog says (two
+  announces in its window (a question). It holds what a dialog says (two
   buttons, or three for a question that offers a second act, answered as one of `Answer`'s
   three) and the dialogs up, one shown at a time; the strip's page draws it over the whole window
   (`apps/desktop/ui/shells/dialog.tsx`, `dialog.css`), and `host_dialog.rs` asks, announces and carries the answer back.

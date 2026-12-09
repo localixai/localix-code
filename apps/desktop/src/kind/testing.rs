@@ -162,6 +162,8 @@ impl Kind for Echo {
             Told::Icons(_) => "told icons".into(),
             Told::Dropped(paths) => format!("told dropped {paths:?}"),
             Told::Start(prompt) => format!("told start {prompt}"),
+            Told::Screen(screen) => format!("told screen {screen}"),
+            Told::Tips(tips) => format!("told tips {tips}"),
         };
         crate::lock(&self.heard).push(heard);
         self.more.notify_all();

@@ -6,7 +6,8 @@
 //! no state of them.
 //!
 //! When Chrome is not reached the tool still answers: the agent is told what is missing and to
-//! tell the person, and the window offers the extension to the person once a run (offer.rs).
+//! tell the person, and every chat offers the person the extension over its composer from then on
+//! in the run (chat_tips.rs); reached, the offer goes.
 
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -25,7 +26,10 @@ impl Desk {
     pub(super) fn in_chrome(&self, input: &Value) -> Result<Output, Failure> {
         let params = json!({ "name": "window", "arguments": input });
         match self.chrome_call(&params) {
-            Ok(result) => answered(&result),
+            Ok(result) => {
+                self.withdraw_tip(super::chat_tips::CHROME.id);
+                answered(&result)
+            }
             Err(unreached) => Err(self.unreached(&unreached).into()),
         }
     }
@@ -86,13 +90,11 @@ impl Desk {
         client.browser_call("tools/call", params)
     }
 
-    /// What the agent is told when Chrome was not reached; the window offers the extension when
+    /// What the agent is told when Chrome was not reached; the chats offer the extension when
     /// that is what is missing.
     fn unreached(&self, unreached: &Unreached) -> String {
-        if matches!(unreached, Unreached::NoBrowser | Unreached::OldDaemon)
-            && let Some(browser) = &self.browser
-        {
-            browser.chrome_wanted();
+        if matches!(unreached, Unreached::NoBrowser | Unreached::OldDaemon) {
+            self.offer_tip(super::chat_tips::CHROME);
         }
         spoken(unreached)
     }

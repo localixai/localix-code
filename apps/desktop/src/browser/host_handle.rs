@@ -172,7 +172,7 @@ impl Browser {
     /// Terminal `key` runs `program` in front now (none: none known): a coding agent there is
     /// shown as such, by its mark.
     pub fn runs(&self, key: &str, program: Option<&str>) {
-        if self.shared.offers.runs(key, program) {
+        if self.shared.fronts.runs(key, program) {
             let _ = self.proxy.send_event(Cmd::Strip);
         }
     }
@@ -186,14 +186,6 @@ impl Browser {
         };
         drop(marked);
         if changed {
-            let _ = self.proxy.send_event(Cmd::Strip);
-        }
-    }
-
-    /// An agent's page found no Chrome to open in: the window offers Localix Code for Chrome,
-    /// once a run (offer.rs).
-    pub fn chrome_wanted(&self) {
-        if self.shared.offers.want_chrome() {
             let _ = self.proxy.send_event(Cmd::Strip);
         }
     }
@@ -242,11 +234,6 @@ impl Browser {
         if changed {
             let _ = self.proxy.send_event(Cmd::Strip);
         }
-    }
-
-    /// Where the person's answers to offers are kept: the window offers nothing before.
-    pub fn answers(&self, answers: Arc<dyn super::Answers>) {
-        self.shared.offers.keep(answers);
     }
 
     /// Project `project`'s past (its key's): the history menu lists its tabs, the address

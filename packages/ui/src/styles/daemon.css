@@ -1,7 +1,8 @@
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
-   ui's settings rows (`.lx-setting`, in `controls.css`), a small head over a group only where it
-   names one; each detail a page inside the panel with Back. The rows' text lines up with the
-   state's and the heads' left edge: the rows keep their padding, the rest takes the same. */
+   ui's settings rows (`.lx-setting`, in `controls.css`) each on a card of its own, a small head
+   over a card only where it names one; each detail a page inside the panel with Back. A row on a
+   card is taller than a bare one (a settings page is read, not scanned), its parts a hairline
+   apart; heads and notes line up with the rows' text. */
 .lx-dpanel,
 .lx-dpage {
   display: flex;
@@ -17,9 +18,11 @@
 .lx-dstatus {
   display: flex;
   align-items: center;
-  gap: var(--lx-space-2);
+  gap: var(--lx-space-3);
   /* Restart's glyph stands in the column of the rows' chevrons under it. */
-  padding: 0 var(--lx-space-0) 0 var(--lx-space-2);
+  padding: var(--lx-space-4) var(--lx-space-2) var(--lx-space-4) var(--lx-space-4);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
 }
 
 .lx-dstatus-text {
@@ -30,6 +33,7 @@
 }
 
 .lx-dstatus-name {
+  font-size: var(--lx-text-lg);
   font-weight: 600;
   line-height: 20px;
 }
@@ -37,7 +41,7 @@
 .lx-dstatus-said {
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-  line-height: 16px;
+  line-height: 18px;
 }
 
 .lx-dstatus-name[data-phase='failed'],
@@ -53,10 +57,19 @@
 
 .lx-dgroup-head {
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0 var(--lx-space-4);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
   font-weight: 500;
+  line-height: 16px;
+}
+
+/* A group's words under its card or field: what it does, soft and small. */
+.lx-dgroup-note {
+  margin: 0;
+  padding: 0 var(--lx-space-4);
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-sm);
   line-height: 16px;
 }
 
@@ -65,7 +78,21 @@
   flex-direction: column;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
   list-style: none;
+}
+
+.lx-dgroup-list > li + li {
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+/* A row on a card: the card's corners are its, its hover fills the card's width. */
+.lx-dgroup-list .lx-setting {
+  min-height: 36px;
+  padding: var(--lx-space-2) var(--lx-space-2) var(--lx-space-2) var(--lx-space-4);
+  border-radius: 0;
 }
 
 /* A fact's value may be long (a path): it keeps more of the line than a setting's. */
@@ -106,14 +133,9 @@
 
 .lx-dpage-said {
   margin: 0;
-  padding: 0 var(--lx-space-2);
+  padding: 0 var(--lx-space-4);
   color: var(--lx-fg-soft);
   font-size: var(--lx-text-sm);
-}
-
-.lx-dpage-field {
-  width: 100%;
-  resize: vertical;
 }
 
 /* The daemon's log: its lines, the newest last, each its time, its event and its fields. */
@@ -143,4 +165,21 @@
 .lx-daemon-line[data-level='warn'] .lx-daemon-line-event,
 .lx-daemon-line[data-level='error'] .lx-daemon-line-event {
   color: var(--lx-warning);
+}
+
+/* A group's field is drawn as the cards around it are, a hairline round it, its text lined up
+   with the rows' text; typed in, the field's own focus ring. */
+.lx-dgroup > textarea.lx-input {
+  padding-inline: var(--lx-space-4);
+  border-color: var(--lx-line-soft);
+  border-radius: var(--lx-radius-3);
+  background: var(--lx-veil-1);
+}
+
+.lx-dgroup > textarea.lx-input:hover {
+  border-color: var(--lx-composer-border-hover);
+}
+
+.lx-dgroup > textarea.lx-input:focus-visible {
+  border-color: var(--lx-focus);
 }

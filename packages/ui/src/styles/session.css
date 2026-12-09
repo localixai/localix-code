@@ -36,11 +36,6 @@
   font-weight: 600;
 }
 
-.lx-session-opening .lx-title {
-  padding-left: var(--lx-space-3);
-  color: var(--lx-fg-soft);
-}
-
 .lx-title-field {
   flex: 1;
   min-width: 0;

@@ -1,7 +1,7 @@
 /**
  * Everything under the conversation: suggested prompts between turns, the one line over the
  * composer that says what needs the person (a sign-in the agent wants, the chat's live failure, a
- * plan limit near: `alerts.ts`) and the workspace's Git chips, and the composer itself. In the composer's top
+ * plan limit near: `alerts.ts`), or else a tip (`tip-alert.ts`), and the workspace's Git chips, and the composer itself. In the composer's top
  * stand the strips about what is going on (the plan, prompts queued behind the running turn, the
  * subagents, the work in the background); a question waiting on the person takes the field's
  * place, and so does the opened subagent's panel, as a subagent takes no messages. The composer is keyed by session, so its draft is the session's own.
@@ -27,6 +27,7 @@ import { BackgroundStrip } from './background-strip.tsx'
 import type { Alert } from './alert.ts'
 import { AlertLine } from './alert-line.tsx'
 import { useAlert } from './alerts.ts'
+import { useTipAlert } from './tip-alert.ts'
 import { Plan } from './plan.tsx'
 import { PromptSuggestions } from './prompt-suggestions.tsx'
 import { Queue } from './queue.tsx'
@@ -86,12 +87,15 @@ export function Dock(props: DockProps) {
     limits,
     page: props.alert ?? null,
   })
+  // A tip is said only when nothing else is over the composer, the suggested prompts included.
+  const tip = useTipAlert(session, settings.enterSends)
+  const said = alert ?? (suggest ? null : tip)
   return (
     <div className="lx-dock">
       {suggest ? (
         <PromptSuggestions session={session.id} suggestions={session.suggestions} />
       ) : null}
-      {alert ? <AlertLine alert={alert} /> : null}
+      {said ? <AlertLine alert={said} /> : null}
       <GitChips workspace={workspace} />
       <Composer
         key={session.id}

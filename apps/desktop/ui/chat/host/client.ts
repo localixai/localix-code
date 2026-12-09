@@ -7,8 +7,8 @@
 //! (`files.ts`); what only an editor has (its diff editors, its status bar) the app leaves out,
 //! so the chat offers no control that asks for it.
 import { iconTheme } from './icons'
-import type { ActiveEditor, CoreIntent, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
-import { promptKey, sessionId, viewId } from '@localix-code/contracts'
+import type { ActiveEditor, ContextRef, CoreIntent, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
+import { decodeHostMessage, promptKey, SCREENS, sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { Log } from '@localix-code/runtime'
@@ -20,7 +20,7 @@ import { linkFrames } from './frames'
 import { appIntents, appReaders } from './intents'
 import type { FoundFile } from './mentions'
 import type { MenuEntry } from './branches'
-import { createWindow, type Editor, type Sources } from './window'
+import { createWindow, sightOf, type Editor, type Sources } from './window'
 
 /** How a session names the window's MCP server: the agent sees its tools as this server's. */
 const WINDOW_TOOLS = 'localix-code'
@@ -100,6 +100,15 @@ export function createClient(deps: ClientDeps) {
   let opened = false
   let project = ''
   const window = createWindow(deps.send)
+  // What the chat sits beside, told to the composer when it changes: it offers it as context, as
+  // it offers the open file (`useImplicit`). The window says its sources on every change.
+  let sight = 'null'
+  const offerSight = (now: ContextRef | null) => {
+    const said = JSON.stringify(now)
+    if (said === sight) return
+    sight = said
+    deps.post({ type: 'sight', sight: now })
+  }
   const began = ({ folder, kept, version, mcp }: Begun) => {
     window.reset()
     project = folder
@@ -194,10 +203,23 @@ export function createClient(deps: ClientDeps) {
         deps.post({ type: 'icons', theme: iconTheme(data) })
         return true
       }
+      if (name === 'tips') {
+        // What the window offers over the composer: the whole list each time, none when unread.
+        const told = decodeHostMessage({ type: 'tips', tips: data })
+        deps.post(told?.type === 'tips' ? told : { type: 'tips', tips: [] })
+        return true
+      }
       if (name === 'start') {
         const prompt = (data as { readonly prompt?: unknown } | null)?.prompt
         start = typeof prompt === 'string' && prompt !== '' ? prompt : null
         startDue()
+        return true
+      }
+      if (name === 'show') {
+        // A screen of the chat's own, as the person asked from the window's bar.
+        const screen = (data as { readonly screen?: unknown } | null)?.screen
+        const known = SCREENS.find((one) => one === screen)
+        if (known) deps.post({ type: 'show', screen: known })
         return true
       }
       if (name === 'newest') {
@@ -211,6 +233,7 @@ export function createClient(deps: ClientDeps) {
       if (!window.frame(name, data)) return false
       if (name === 'editor') deps.post({ type: 'editor', editor: activeEditor(window.editor()) })
       if (name === 'sources' && project) feed({ kind: 'workspace', workspace: workspaceOf(project, window.sources()) })
+      if (name === 'sources') offerSight(sightOf(window.sources()))
       return true
     },
     /** The window's side: what it last told (the open file, the sources) and who hears it. */

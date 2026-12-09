@@ -64,7 +64,8 @@ left it, even after a restart.
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
   granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
-  the board runs in a chat or in an agent's terminal, as you pick.
+  the board runs in a chat or in an agent's terminal, as you pick, and is context for any chat
+  of the project: `@` › Board, or the card open on the board, offered as the open file is.
 - Agents pick up where they were. A coding agent left running in a terminal goes on in its
   session when the app opens again. Whether it does, and when a command that finished out of
   sight is told, are kept by localixd, so every client of the machine shares them.
@@ -96,8 +97,8 @@ options are in [Getting started](https://code.localix.ai/docs/getting-started).
    Terminal in the status bar, brings the session's terminal in front.
 3. Give the next task its own work session (⌥⌘N), and switch between them with ⌘1–9.
 
-Questions from your agents, cards waiting for review and programs that ended collect under the
-bell in the title bar (⇧⌘E).
+Questions from your agents, cards waiting for review, programs that ended, and the app's own
+updates while they download collect under the bell in the title bar (⇧⌘E).
 
 The first time each place (the app, VS Code, Chrome, the phone) reaches localixd, it welcomes you
 in two steps: what it does, then the other places Localix Code is in. Skip or Escape closes it,

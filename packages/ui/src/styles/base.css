@@ -35,6 +35,15 @@
   padding: 6px 8px 0;
 }
 
+/* A layer gone down into from the chat (a panel, a subagent's steps) has the top line to itself:
+   its head, Back and where it stands, is that line, and the corner gives way to it until it
+   shuts, so the screen never stacks the corner's row over the layer's head. The welcome has the
+   line to itself as well, its Skip in the corner's place. The daemon's page over a dropped chat
+   is no layer: it keeps the corner, whose localixd is the way to mend it. */
+.lx-app:has(> .lx-history, .lx-subagent-layer, .lx-welcome) > .lx-corner {
+  display: none;
+}
+
 :where(.lx-app) button,
 :where(.lx-app) input,
 :where(.lx-app) textarea,

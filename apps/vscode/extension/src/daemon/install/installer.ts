@@ -19,6 +19,7 @@ import { DAEMON_VERSION } from '@localix-ai/localixd-sdk'
 import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
+import type { NativeCenter } from '../../notify/center.ts'
 import type { Found } from '../find-binary.ts'
 import { installedVersion, nodePorts } from './node-ports.ts'
 import { latestRelease } from './download.ts'
@@ -33,6 +34,8 @@ import { installTarget, releaseHelps } from './update-policy.ts'
 
 export interface InstallerDeps {
   readonly log: Log
+  /** Progress, failures and questions on the editor's own surfaces. */
+  readonly center: NativeCenter
   readonly autoInstall: () => boolean
   /** Starts the daemon again (the core's `retry`). */
   readonly retry: () => void
@@ -80,12 +83,21 @@ export class DaemonInstaller {
     this.deps.missing(searched)
     if (this.asked || this.deps.autoInstall()) return
     this.asked = true
-    const message = 'Localix needs localixd, the local daemon that runs your agents. Install it?'
-    void Promise.resolve(vscode.window.showInformationMessage(message, 'Install', 'Not now')).then(
-      (choice) => {
-        if (choice === 'Install') void this.install('Installing localixd…', searched)
-      },
-    )
+    void this.deps.center
+      .show({
+        kind: 'attention',
+        id: 'localixd-install-ask',
+        title: 'Localix needs localixd, the local daemon that runs your agents. Install it?',
+        detail: null,
+        count: 1,
+        actions: [
+          { id: 'install', label: 'Install' },
+          { id: 'later', label: 'Not now' },
+        ],
+      })
+      .then((choice) => {
+        if (choice === 'install') void this.install('Installing localixd…', searched)
+      })
   }
 
   /** The person asked (the screen's button, the command): their click is the consent. */
@@ -130,21 +142,34 @@ export class DaemonInstaller {
     return null
   }
 
-  /** The signed download of `version` (null: the latest), placed; the progress where asked. */
+  /**
+   * The signed download of `version` (null: the latest), placed, under a progress of the editor's
+   * own: a notification with its share and a Cancel (`location`: the status bar's window for quiet
+   * background work).
+   */
   download(
     version: string | null,
     location: vscode.ProgressLocation,
     title: string,
   ): Promise<Installed> {
+    const event = {
+      kind: 'progress',
+      id: 'localixd-install',
+      title,
+      detail: null,
+      share: 0,
+      cancellable: true,
+      actions: [],
+    } as const
     return Promise.resolve(
-      vscode.window.withProgress(
-        { location, title, cancellable: true },
+      this.deps.center.work(
+        event,
         async (progress, token) => {
           const abort = new AbortController()
           const linked = token.onCancellationRequested(() => abort.abort())
           this.deps.setup(title)
-          const report = (message: string): void => {
-            progress.report({ message })
+          const report = (message: string, share: number): void => {
+            progress(share, message)
             this.deps.setup(message)
           }
           try {
@@ -159,6 +184,7 @@ export class DaemonInstaller {
             this.deps.setup(null)
           }
         },
+        { location },
       ),
     )
   }
@@ -216,14 +242,17 @@ export class DaemonInstaller {
     this.deps.retry()
     if (this.npxShown) return
     this.npxShown = true
-    void Promise.resolve(
-      vscode.window.showInformationMessage(
-        'Running localixd through npx (not installed).',
-        'Install',
-      ),
-    ).then((pick) => {
-      if (pick === 'Install') this.installNow()
-    })
+    void this.deps.center
+      .show({
+        kind: 'done',
+        id: 'localixd-npx',
+        title: 'Running localixd through npx (not installed).',
+        detail: null,
+        actions: [{ id: 'install', label: 'Install' }],
+      })
+      .then((pick) => {
+        if (pick === 'install') this.installNow()
+      })
   }
 
   /** The release has no build here: the pages say so, and nothing runs or retries. */
@@ -263,12 +292,21 @@ export class DaemonInstaller {
     const next = await this.fallBack(noBuild === null).catch(() => null)
     if (next !== null && this.afterFailure(noBuild, next.npx)[next.runner]()) return
     this.deps.missing(searched)
-    const message = `localixd could not be installed: ${reason}`
-    void Promise.resolve(
-      vscode.window.showErrorMessage(message, 'Retry', 'Install from a Terminal'),
-    ).then((choice) => {
-      if (choice === 'Retry') this.installNow()
-      if (choice === 'Install from a Terminal') void installInTerminal(() => this.deps.retry())
-    })
+    void this.deps.center
+      .show({
+        kind: 'failed',
+        level: 'error',
+        id: 'localixd-install',
+        title: 'localixd could not be installed',
+        detail: reason,
+        actions: [
+          { id: 'retry', label: 'Retry' },
+          { id: 'terminal', label: 'Install from a Terminal' },
+        ],
+      })
+      .then((choice) => {
+        if (choice === 'retry') this.installNow()
+        if (choice === 'terminal') void installInTerminal(() => this.deps.retry())
+      })
   }
 }

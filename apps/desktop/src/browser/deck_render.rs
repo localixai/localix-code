@@ -76,8 +76,6 @@ impl Deck {
         if let Some(key) = shown_key {
             self.used(key);
         }
-        let bar = shown_key.and_then(|_| shared.offers.bar());
-        crate::lock(&self.offer).clone_from(&bar);
         self.keep_stacks(&arranged);
         // The session's documents and chat side by side or one pane, as the tab now drawn fits.
         self.fit();
@@ -87,11 +85,6 @@ impl Deck {
         let Some(strip) = &self.strip else {
             return;
         };
-        self.say(
-            (Part::Strip, strip),
-            "offer",
-            &super::super::offer::script(bar.as_ref()),
-        );
         let shown = listed
             .iter()
             .find(|tab| tab.shown)
@@ -189,7 +182,7 @@ impl Deck {
                     named: session.and_then(|session| session.named.map(str::to_string)),
                     title: tab.title,
                     detail: tab.detail,
-                    agent: shared.offers.agent(&tab.id),
+                    agent: shared.fronts.agent(&tab.id),
                     marks: strip::Marks {
                         waits: waiting,
                         working: busy,

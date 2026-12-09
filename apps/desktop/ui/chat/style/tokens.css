@@ -64,9 +64,6 @@
 
   --lx-ink: var(--fg);
   --lx-on-ink: var(--surface-base);
-  --lx-button-bg: var(--accent);
-  --lx-button-fg: var(--on-acc);
-  --lx-button-hover: var(--acc-4);
 
   --lx-focus: var(--focus);
   --lx-link: var(--fg);

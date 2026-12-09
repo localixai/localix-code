@@ -39,6 +39,8 @@ pub(super) struct Kept {
     pub(super) panel: Option<Arc<Panel>>,
     /// What the person did on it that the agent was not told yet.
     pub(super) heard: Vec<board::Did>,
+    /// The card its page shows (`board_sight.rs`); none while it shows none.
+    pub(super) open: Option<String>,
 }
 
 impl Kept {
@@ -163,6 +165,7 @@ impl Desk {
             project,
             panel,
             heard: vec![],
+            open: None,
         };
         if let Some(panel) = &kept.panel {
             panel.paint(&self.frame_of(&kept));
@@ -227,7 +230,11 @@ impl Desk {
                     let Some(desk) = me.upgrade() else { return };
                     match work {
                         Work::Posted(posted) => desk.person_on_board(project, &posted),
-                        Work::Repaint => desk.repaint_board(&tab),
+                        Work::Repaint => {
+                            // A page that loads shows no card yet.
+                            desk.board_opens(project, super::board_sight::OpenCard(None));
+                            desk.repaint_board(&tab);
+                        }
                     }
                 }
             });

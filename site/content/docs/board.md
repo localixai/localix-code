@@ -16,6 +16,10 @@ A session in that terminal is that worker: it acts on the board under its name, 
 
 **In a Chat**, at the foot of the same menu, runs the card in a new chat beside the board instead: its first message gives the card to the chat's agent as worker `chat-c3`, and the agent works the card through [the window tool](window-tool.md#the-board), as any worker does. The chat starts on the agent a new chat would.
 
+## A card in a chat
+
+Any chat of the project can take a card as context. Type `@`, go into **Board**, and pick the card: its chip goes with the message, and the agent reads the card as it is when the message goes (its column, note and what happened to it). The card open on the board is offered by itself, as the open file is, when no file is in sight: send it, or × to leave it out. A click on a card's chip brings the board back.
+
 ## Where it is kept
 
 The board is kept in the app's database (`~/.local/share/localix-code/localix-code.sqlite`), so it outlives the app and every session reads the same one. After each change it is written out to `.localix/board.json` in the project, for git and for an agent in a terminal to read.

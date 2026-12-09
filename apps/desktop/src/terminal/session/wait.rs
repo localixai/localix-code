@@ -198,18 +198,25 @@ impl Session {
 const WAKE_SLICE: Duration = Duration::from_millis(250);
 
 impl Until {
+    /// A wait for text that ended any other way than with the text: it did not hold.
+    pub fn missed(self, wanted: Option<&str>) -> bool {
+        wanted.is_some() && self != Self::Matched
+    }
+
     /// How the wait ended, in words: for `wanted`, the text waited for, within `most`.
     pub fn said(self, wanted: Option<&str>, most: Duration) -> String {
         match (self, wanted) {
             (Self::Matched, Some(wanted)) => format!("\"{wanted}\" showed."),
             (Self::Matched | Self::Settled, _) => "The output settled.".into(),
             (Self::Deadline, Some(wanted)) => format!(
-                "\"{wanted}\" did not show within {}s: the program may still be working; wait again or read the screen.",
+                "\"{wanted}\" did not show within {}s: the program may still be working; wait again (`wait_for`, `yield_ms`) or read the screen.",
                 most.as_secs()
             ),
-            (Self::Deadline, None) => "Still changing: wait again or read the screen.".into(),
+            (Self::Deadline, None) => {
+                "Still changing: wait again (`wait_for`, `yield_ms`) or read the screen.".into()
+            }
             (Self::Running, _) => format!(
-                "The command is still running after {}s: wait again, or read the screen.",
+                "The command is still running after {}s: wait again (`wait_for`, `yield_ms`), or read the screen.",
                 most.as_secs()
             ),
             (Self::Exited, _) => "The program ended.".into(),

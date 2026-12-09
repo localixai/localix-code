@@ -3,8 +3,8 @@
 //! file in sight in the session's centre stack, with what the person selected in it, again
 //! whenever the layout or that selection changes (the feed's `chat-context` consumer, and the
 //! file's tab); the sources it can attach besides files (`chat_sources.rs`), again whenever
-//! Git's state, the layout or a terminal's title changes (the project's one Git worker, held
-//! while the chat is open, and the same consumer). Nothing is looked at on a timer.
+//! Git's state, the layout, a terminal's title or the project's board changes (the project's
+//! one Git worker, held while the chat is open, and the same consumer). Nothing is looked at on a timer.
 //!
 //! It also carries out what the person followed in the chat: a file opened as one picked in
 //! the tree is, at its line; a folder shown in the side's Files view, opened down to it.
@@ -22,12 +22,12 @@ use crate::git::{Listening, Repo};
 use crate::kind::Told;
 use crate::projects;
 
-/// The chats told of their sessions, by their tab's key; and the first message each new one
-/// waits to send (`board_chat.rs`), by its key.
+/// The chats told of their sessions, by their tab's key; and what each waits to be told once its
+/// page has linked (`board_chat.rs`), by its key.
 #[derive(Default)]
 pub(super) struct Chats(
     Mutex<HashMap<String, Followed>>,
-    pub(super) Mutex<HashMap<String, String>>,
+    pub(super) Mutex<HashMap<String, super::board_chat::Due>>,
 );
 
 /// A chat as it was last told.
@@ -75,6 +75,7 @@ impl Desk {
             drop(before);
         }
         self.tell_sources(key);
+        self.tell_tips(key);
         self.chat_start(key);
     }
 
@@ -82,7 +83,7 @@ impl Desk {
     /// its project's uncommitted count and newest commits as Git last read them, and its
     /// session's terminal.
     pub(super) fn tell_sources(&self, key: &str) {
-        let Some((tab, kind, _)) = self.made_tab(key) else {
+        let Some((tab, kind, project)) = self.made_tab(key) else {
             return;
         };
         let Some(repo) = self.chat_repo(key) else {
@@ -95,12 +96,13 @@ impl Desk {
         let folder = tab.folder().file_name().map(|name| name.to_string_lossy());
         let terminal = self.session_terminal(key).map(|(_, title)| title);
         let chips = snap.as_deref().and_then(super::chat_sources::Chips::of);
-        let told = super::chat_sources::sources(
+        let mut told = super::chat_sources::sources(
             git,
             chips,
             folder.as_deref().unwrap_or("/"),
             terminal.as_deref(),
         );
+        told["board"] = self.board_told(project);
         let changed = match crate::lock(&self.chats.0).get_mut(key) {
             Some(followed) if followed.sources.as_ref() != Some(&told) => {
                 followed.sources = Some(told.clone());
@@ -118,10 +120,14 @@ impl Desk {
         (crate::lock(&self.chats.0).get(key)).map(|followed| followed.git.0.clone())
     }
 
+    /// The chats whose pages began a link, by their tabs' keys.
+    pub(super) fn chat_keys(&self) -> Vec<String> {
+        crate::lock(&self.chats.0).keys().cloned().collect()
+    }
+
     /// Every chat told the file in sight in its session, where that is not what it was told.
     pub(super) fn tell_chats(&self) {
-        let keys: Vec<String> = crate::lock(&self.chats.0).keys().cloned().collect();
-        for key in keys {
+        for key in self.chat_keys() {
             let Some((tab, kind, _)) = self.made_tab(&key) else {
                 self.forget_chat(&key);
                 continue;
@@ -258,9 +264,9 @@ impl Consumer for Follower {
             | Entity::Workspace { .. }
             | Entity::Tab { .. }
             | Entity::Pane { .. }
-            | Entity::Ledger { .. } => self.owed = true,
+            | Entity::Ledger { .. }
+            | Entity::Board { .. } => self.owed = true,
             Entity::Said { .. }
-            | Entity::Board { .. }
             | Entity::Terminal { .. }
             | Entity::Ask { .. }
             | Entity::Room

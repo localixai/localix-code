@@ -79,19 +79,12 @@ impl Deck {
         self.focus_shown();
     }
 
-    /// How tall the strip is: its bar, the tabs' row where there is no side, and an offer.
+    /// How tall the strip is: its bar, and the tabs' row where there is no side.
     pub(in super::super) fn top(&self) -> f64 {
         if self.strip.is_none() {
             return 0.0;
         }
-        let own = if self.side.is_some() { BAR } else { HEIGHT };
-        let offering = crate::lock(&self.offer).is_some();
-        let offer = if offering {
-            super::super::offer::ROW
-        } else {
-            0.0
-        };
-        own + offer
+        if self.side.is_some() { BAR } else { HEIGHT }
     }
 
     /// Where the pane of tab `key` begins in the window: the top left of its place in a split
@@ -100,11 +93,6 @@ impl Deck {
         let (_, left, top) = self.area();
         let rect = key.and_then(|key| self.panes()?.rect(&key));
         rect.map_or((left, top), |rect| (rect.x, rect.y))
-    }
-
-    /// What the offer bar shows now.
-    pub(in super::super) fn offered(&self) -> Option<super::super::offer::Bar> {
-        crate::lock(&self.offer).clone()
     }
 
     /// How tall the status bar along the window's bottom is: none where there is no side.

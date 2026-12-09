@@ -3,11 +3,10 @@
  * and the page's of what the host posts (a `HostMessage`); `null` for anything else, which the
  * receiver drops and logs. Nothing is acted on unparsed.
  */
-import type { Answer, HostMessage, Intent } from './bridge.ts'
+import type { Answer, HostMessage, HostTip, Intent } from './bridge.ts'
 import { PICK_WHATS, SCREENS } from './bridge.ts'
 import type {
   ActiveEditor,
-  ActivePage,
   ContextRef,
   Crumb,
   DraftPart,
@@ -70,6 +69,7 @@ const ref = tagged<'kind', ContextRef>('kind', {
   issue: fields({ kind: literal('issue'), repo: string, number, label: string }),
   pull: fields({ kind: literal('pull'), repo: string, number, label: string }),
   page: fields({ kind: literal('page'), tab: orNull(number), url: string, label: string }),
+  card: fields({ kind: literal('card'), card: string, label: string }),
 })
 
 const part = tagged<'kind', DraftPart>('kind', {
@@ -253,14 +253,14 @@ const editor: Decoder<ActiveEditor> = fields({
   selection: lines,
 })
 
-const page: Decoder<ActivePage> = fields({ tab: number, url: string, title: string })
-
 const hit: Decoder<LinkHit> = fields({
   text: string,
   path: orNull(string),
   lines,
   folder: boolean,
 })
+
+const hostTip: Decoder<HostTip> = fields({ id: string, text: string, label: string, url: string })
 
 const iconDef = tagged<'kind', FileIconDef>('kind', {
   glyph: fields({
@@ -303,9 +303,10 @@ export const decodeHostMessage: Decoder<HostMessage> = tagged<'type', HostMessag
   insert: fields({ type: literal('insert'), parts: array(part) }),
   focus: fields({ type: literal('focus') }),
   editor: fields({ type: literal('editor'), editor: orNull(editor) }),
-  page: fields({ type: literal('page'), page: orNull(page) }),
+  sight: fields({ type: literal('sight'), sight: orNull(ref) }),
   links: fields({ type: literal('links'), base: orNull(string), hits: array(hit) }),
   icons: fields({ type: literal('icons'), theme: orNull(iconTheme) }),
+  tips: fields({ type: literal('tips'), tips: array(hostTip) }),
   launch: fields({
     type: literal('launch'),
     key: branded(promptKey),

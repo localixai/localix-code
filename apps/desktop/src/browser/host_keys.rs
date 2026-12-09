@@ -102,6 +102,7 @@ impl On<'_> {
             Keyed::NewWorkSession => return asked(Asked::WorkSession),
             Keyed::NewBoard => return asked(Asked::Board),
             Keyed::OpenChat => return self.open_chat(),
+            Keyed::Localixd => return self.chat_screen("daemon"),
             Keyed::NewKind(kind) => return asked(Asked::Kind(kind)),
             Keyed::Close => {
                 if let Some(key) = shown.and_then(|at| Key::parse(&listed.get(at)?.id)) {

@@ -18,11 +18,13 @@ mod board_file;
 mod board_ops;
 mod board_run;
 mod board_session;
+mod board_sight;
 mod board_told;
 mod call;
 mod center;
 mod chat_context;
 mod chat_sources;
+mod chat_tips;
 mod chrome;
 mod close;
 mod edit;
@@ -155,6 +157,8 @@ pub struct Desk {
     agents: OnceLock<Arc<dyn Agents>>,
     /// How a test build reaches Chrome (chrome.rs); the app reaches it through localixd.
     chrome: OnceLock<chrome::Reach>,
+    /// What the app offers over every chat's composer (chat_tips.rs).
+    tips: chat_tips::Tips,
 }
 
 impl Desk {
@@ -175,7 +179,6 @@ impl Desk {
                         desk.heard(key, heard);
                     }
                 });
-                browser.answers(Arc::new(crate::offers::Kept(Arc::clone(&store))));
             }
             Self {
                 browser,
@@ -213,6 +216,7 @@ impl Desk {
                 quit: OnceLock::new(),
                 agents: OnceLock::new(),
                 chrome: OnceLock::new(),
+                tips: chat_tips::Tips::default(),
             }
         });
         // A picture someone asked for earlier is not worth keeping for long.
@@ -230,6 +234,7 @@ impl Desk {
         if let Err(error) = desk.feed.consume(Box::new(center)) {
             log::warn!("desk: the Event Center will not follow what changes: {error}");
         }
+        center::updates::follow(&desk);
         desk.gather_windows();
         let drawn = layout_drawn::Drawn::of(&desk);
         if let Err(error) = desk.feed.consume(Box::new(drawn)) {

@@ -93,6 +93,17 @@ impl On<'_> {
         }
     }
 
+    /// The chat of this session in front with its screen `screen` shown (the bar's localixd:
+    /// the chat's localixd panel, the one place localixd is managed from), a new chat where
+    /// the session has none.
+    pub(super) fn chat_screen(&mut self, screen: &'static str) {
+        if crate::kind::companion().is_none() {
+            return;
+        }
+        let chat = self.entered(session::chat).map(Key::name);
+        self.ask(Asked::ChatScreen { screen, chat });
+    }
+
     /// The session's terminal in front with the keys (⌃`), or a new one where it has none.
     pub(super) fn show_terminal(&mut self) {
         let terminal = |key: Key| matches!(key, Key(_)) && !session::chat(key);
@@ -104,10 +115,13 @@ impl On<'_> {
     /// The pane of the session shown that is `wanted` (the one shown first) in front with the
     /// keys, the session unzoomed to show it; whether there was one.
     fn enter(&mut self, wanted: impl Fn(Key) -> bool) -> bool {
-        let Some(open) = self.deck.as_ref() else {
-            return true;
-        };
-        let Some(found) = open.shown_key().and_then(|key| {
+        self.deck.is_none() || self.entered(wanted).is_some()
+    }
+
+    /// The pane `enter` brought to the front: its key, none when the session has no such pane.
+    fn entered(&mut self, wanted: impl Fn(Key) -> bool) -> Option<Key> {
+        let open = self.deck.as_ref()?;
+        let found = open.shown_key().and_then(|key| {
             if wanted(key) {
                 return Some(key);
             }
@@ -117,9 +131,7 @@ impl On<'_> {
                 .iter()
                 .filter_map(|key| Key::parse(key))
                 .find(|key| wanted(*key))
-        }) else {
-            return false;
-        };
+        })?;
         if open.shown_key() != Some(found) && open.zoomed() == Some(true) {
             self.zoom();
         }
@@ -128,7 +140,7 @@ impl On<'_> {
         {
             open.focus_shown();
         }
-        true
+        Some(found)
     }
 
     /// An agent's mark where no tab is left: a terminal of the project shown that runs it, when

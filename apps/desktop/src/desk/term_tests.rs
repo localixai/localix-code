@@ -96,3 +96,120 @@ fn another_projects_terminals_are_never_ended_for_this_ones() {
     assert_eq!(crate::lock(&desk.sessions).len(), 1);
     desk.shutdown();
 }
+
+#[test]
+fn reading_a_terminal_with_nothing_to_type_or_wait_for_answers_at_once() {
+    let (desk, scratch) = (desk(), Scratch::new());
+    let mine = caller(&desk, scratch.path(), None);
+    let open = json!({"action": "open", "kind": "terminal",
+        "command": "sh -c 'echo ready; sleep 30'", "wait_for": "ready"});
+    desk.window(&mine.call(), &open).unwrap();
+    let began = std::time::Instant::now();
+    let read = desk
+        .window(&mine.call(), &json!({"action": "interact", "tab": "t1"}))
+        .unwrap();
+    assert!(read.contains("ready"), "{read}");
+    assert!(
+        began.elapsed() < std::time::Duration::from_millis(300),
+        "a read waited {:?}",
+        began.elapsed()
+    );
+    desk.shutdown();
+}
+
+/// How an agent drives a terminal through the window's tool, each step timed and its answer
+/// measured: an interactive interpreter, a shell's question, a long command stopped with Ctrl-C,
+/// a full-screen program. Run by hand (`--ignored --nocapture`); it asserts what each step must
+/// get back, and prints how long it took and how many bytes the answer cost.
+#[test]
+#[ignore = "a measurement, run by hand"]
+fn an_agent_drives_interactive_programs_quickly_and_cheaply() {
+    let (desk, scratch) = (desk(), Scratch::new());
+    let mine = caller(&desk, scratch.path(), Some("me"));
+    let me = mine.call();
+    let step = |name: &str, args: serde_json::Value, wanted: &str| {
+        let began = std::time::Instant::now();
+        let said = desk.window(&me, &args).unwrap();
+        let took = began.elapsed();
+        println!(
+            "{name:<28} {:>6} ms {:>6} bytes",
+            took.as_millis(),
+            said.len()
+        );
+        if took.as_millis() > 2000 {
+            println!("SLOW {name}:\n{said}\n---");
+        }
+        assert!(said.contains(wanted), "{name}: no {wanted:?} in:\n{said}");
+        said
+    };
+    step(
+        "open the shell",
+        json!({"action": "open", "kind": "terminal"}),
+        "t1 (terminal)",
+    );
+    step(
+        "start python",
+        json!({"action": "interact", "tab": "t1", "input": "python3 -q\n", "wait_for": ">>>"}),
+        ">>>",
+    );
+    step(
+        "python: 6*7",
+        json!({"action": "interact", "tab": "t1", "input": "6*7\n", "wait_for": "42"}),
+        "42",
+    );
+    step(
+        "python: a block",
+        json!({"action": "interact", "tab": "t1",
+            "input": "for i in range(3):\n    print('row', i)\n\n", "wait_for": "row 2"}),
+        "row 2",
+    );
+    step(
+        "leave python",
+        json!({"action": "interact", "tab": "t1", "keys": ["Ctrl-D"]}),
+        "",
+    );
+    step(
+        "the shell asks",
+        json!({"action": "interact", "tab": "t1",
+            "input": "printf 'Name? '; read n; echo hello-$n\n", "wait_for": "Name? "}),
+        "Name?",
+    );
+    step(
+        "answer it",
+        json!({"action": "interact", "tab": "t1", "input": "ada\n", "wait_for": "hello-ada"}),
+        "hello-ada",
+    );
+    step(
+        "a long command",
+        json!({"action": "interact", "tab": "t1", "input": "sleep 30\n", "yield_ms": 300}),
+        "",
+    );
+    let stopped = step(
+        "Ctrl-C stops it",
+        json!({"action": "interact", "tab": "t1", "keys": ["Ctrl-C"], "yield_ms": 500}),
+        "",
+    );
+    assert!(!stopped.contains("has run for"), "{stopped}");
+    step(
+        "a full-screen program",
+        json!({"action": "interact", "tab": "t1",
+            "input": "seq 1 500 | less\n", "wait_for": "1"}),
+        "1",
+    );
+    step(
+        "page down in it",
+        json!({"action": "interact", "tab": "t1", "keys": ["Space"], "yield_ms": 300}),
+        "",
+    );
+    step(
+        "quit it",
+        json!({"action": "interact", "tab": "t1", "input": "q", "yield_ms": 300}),
+        "",
+    );
+    step(
+        "read the screen",
+        json!({"action": "interact", "tab": "t1"}),
+        "screen",
+    );
+    desk.shutdown();
+}

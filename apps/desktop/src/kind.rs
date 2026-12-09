@@ -146,6 +146,12 @@ pub enum Told<'a> {
     /// A first message to send in a new session of its own (a board's card run in a chat):
     /// sent once, on its default agent, as soon as it can be.
     Start(&'a str),
+    /// A screen of its own to show (`daemon`, the localixd panel), as the person asked from the
+    /// window's bar.
+    Screen(&'a str),
+    /// What the app offers over the composer, as one JSON list of `{id, text, label, url}`:
+    /// the whole list each time, empty when it offers nothing.
+    Tips(&'a Value),
 }
 
 /// What the person gave for a question's fields, by each field's name.

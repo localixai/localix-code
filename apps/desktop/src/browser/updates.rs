@@ -6,9 +6,6 @@ use serde::Serialize;
 
 use crate::update::{DaemonTold, Stage, Told};
 
-/// The ids of the offers of an update: this, then its version.
-pub(super) const OF_UPDATE: &str = "update:";
-
 /// What the app menu's Check for Updates… says, as a click of the strip is said.
 pub(super) const CHECK: &str = "update check";
 
@@ -140,50 +137,8 @@ fn daemon_line(told: &DaemonTold) -> (Option<String>, bool) {
     (line, false)
 }
 
-/// The offer for what the updater tells: its id (of the version, so one put off is offered
-/// again with the next) and its words. Only an update that is ready is offered.
-pub(super) fn offer(told: &Told) -> Option<(String, String)> {
-    let Stage::Ready { release } = &told.stage else {
-        return None;
-    };
-    Some((
-        format!("{OF_UPDATE}{}", release.version),
-        format!("Localix Code {} is ready to install.", release.version),
-    ))
-}
-
-/// The announcement of an update that is ready: its offer's id, and the dialog that names both
-/// versions and lists what the release says is new. Its own id is of the version, so the next
-/// version is announced anew.
-pub(super) fn announcement(told: &Told) -> Option<(String, super::dialog::Dialog)> {
-    let (offered, _) = offer(told)?;
-    let Stage::Ready { release } = &told.stage else {
-        return None;
-    };
-    let dialog = super::dialog::Dialog {
-        id: format!("announced:{}", release.version),
-        mark: "app",
-        tone: "accent",
-        versions: Some((told.current.clone(), release.version.to_string())),
-        title: format!("Localix Code {} is ready", release.version),
-        detail: format!(
-            "You have {}. Restarting installs the update; if a terminal still runs a program, \
-             you are asked first.",
-            told.current
-        ),
-        heading: "What’s New".into(),
-        notes: super::dialog::notes(&release.notes),
-        fields: vec![],
-        yes: "Restart to Update".into(),
-        other: None,
-        no: "Later".into(),
-        asked: false,
-    };
-    Some((offered, dialog))
-}
-
 /// The page of a release's notes.
-pub(super) fn notes(version: &str) -> String {
+pub fn notes(version: &str) -> String {
     let repo = crate::update::REPO;
     format!("https://github.com/{repo}/releases/tag/v{version}")
 }

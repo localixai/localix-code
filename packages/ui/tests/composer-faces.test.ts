@@ -52,6 +52,22 @@ test('the implicit editor offers its selection, else its file', () => {
   expect(implicitRef(null)).toBeNull()
 })
 
+test('with no file open, what the host says the chat sits beside is the implicit context', () => {
+  const editor = { path: '/w/a.ts', label: 'a.ts', language: 'ts', selection: null }
+  const card = { kind: 'card', card: 'c3', label: 'Fix the login' } as const
+  expect(implicitRef(null, card)).toEqual(card)
+  expect(implicitRef(editor, card)).toEqual({ kind: 'file', path: '/w/a.ts', lines: null })
+  expect(implicitRef(null, null)).toBeNull()
+})
+
+test('a card chip reads as its title and says it is a card of the board', () => {
+  const face = refFace({ kind: 'card', card: 'c3', label: 'Fix the login' })
+  expect(face.glyph).toBe('card')
+  expect(face.label).toBe('Fix the login')
+  expect(face.title).toBe('Card c3 of the board: Fix the login')
+  expect(face.open).toBeNull()
+})
+
 test('a tag reads by its first word', () => {
   expect(compactValue('Bypass permissions')).toBe('Bypass')
   expect(compactValue('Fast mode (beta)')).toBe('Fast')

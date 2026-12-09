@@ -207,15 +207,6 @@ pub struct Confirm {
     pub other: Option<String>,
 }
 
-/// Where the person's answers to the window's offers are kept (offer.rs asks; the app keeps
-/// them, `offers::Kept`).
-pub trait Answers: Send + Sync {
-    /// Whether offer `id` may be shown now.
-    fn due(&self, id: &str) -> bool;
-    /// The person answered offer `id`: took it (`taken`), or put it off.
-    fn answered(&self, id: &str, taken: bool);
-}
-
 /// What a tab of a project's past is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabKind {
@@ -307,6 +298,12 @@ pub enum Asked {
     /// A card of the board run in a chat of theirs: a new chat of the project, beside the board
     /// in its work session, whose first message (`prompt`) says the card is its worker's.
     Chat { prompt: String },
+    /// A screen of a chat's own shown (`daemon`, its localixd panel): in `chat`, the session's
+    /// chat the window brought to the front (its key), else in a new chat of the project.
+    ChatScreen {
+        screen: &'static str,
+        chat: Option<String>,
+    },
     /// A coding agent's session continued in a terminal of theirs, in the folder of the project
     /// it works in: the command line that continues it and the terminal's title. `waits` is
     /// whose wait in the Event Center it answers once the terminal opened.

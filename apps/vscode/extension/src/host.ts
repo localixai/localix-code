@@ -35,7 +35,9 @@ import { hostIntents } from './host-intents.ts'
 import type { HostIntents, IntentHandlers } from '@localix-code/runtime'
 import { hostAbilities, intentHandlers, routeIntent } from '@localix-code/runtime'
 import { editorOwn } from './own-keys.ts'
-import { notify } from './notify.ts'
+import { ChatAttention } from './notify/attention.ts'
+import { NativeCenter } from './notify/center.ts'
+import { notifyEffect } from './notify/effect.ts'
 import { decodePersisted, PERSISTED_KEY } from './persisted.ts'
 import type { SafeLog } from './safe-log.ts'
 import { describeError } from '@localix-code/runtime'
@@ -126,6 +128,8 @@ interface Adapters {
   readonly guard: ProtocolGuard
   readonly updates: DaemonUpdates
   readonly openSession: (session: SessionId | null) => void
+  readonly center: NativeCenter
+  readonly pages: ChatPages
 }
 
 /** After each post: a daemon that greeted may want an update; one that speaks another protocol, a fix. */
@@ -139,13 +143,23 @@ function watchDaemon(connection: ViewState['connection'], adapters: Adapters): v
 }
 
 function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effectHandlers> {
-  const { context, feed, hub, daemon, link, timer, log, features } = adapters
+  const { context, feed, hub, daemon, link, timer, log, features, center, pages } = adapters
   const status = createStatusBar(
     FOCUS_COMMAND,
     () => features.decorations.viewState(),
     clientVersion(context),
   )
-  context.subscriptions.push(status.item)
+  const attention = new ChatAttention({
+    visible: () => pages.visible(),
+    badge: (event) =>
+      pages.badge(event === null ? undefined : { value: event.count, tooltip: event.title }),
+    show: status.show,
+    forget: () => center.forget(),
+  })
+  context.subscriptions.push(
+    status.item,
+    pages.onDidChangeVisibility(() => attention.visibility()),
+  )
   return effectHandlers({
     feed,
     daemon,
@@ -161,9 +175,9 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
     ...diffPorts(diff),
     read: (path) => readFile(path, 'utf8'),
     write: writeIfUnchanged,
-    notify: (level, text, session) => notify(level, text, session, adapters.openSession),
+    notify: notifyEffect(center, () => pages.visible(), adapters.openSession),
     status: (view) => {
-      status.show(view)
+      attention.status(view)
       adapters.updates.status(view.running)
     },
     persist: (persisted) => void context.workspaceState.update(PERSISTED_KEY, persisted),
@@ -218,7 +232,7 @@ function editorAnswers(parts: {
     search: features.search,
     links: features.links,
     readers: features.readers,
-    editor: () => features.editor.message(),
+    editor: () => features.editor.messages(),
     icons: (view) => icons.send(view),
     pick: (view, intent) => picks.pick(view, intent),
     install: () => installer.installNow(),
@@ -232,7 +246,8 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const feed = (event: HostEvent): void => queue.feed(event)
   const hub = new ViewHub()
   const diff = new DiffView()
-  const parts = daemonParts(context, hub, feed, log)
+  const center = new NativeCenter()
+  const parts = daemonParts({ context, hub, feed, log, center })
   const { daemon, installer, updates } = parts
   const timer = new DueTimer(() => feed({ kind: 'due' }))
   const features = editorFeatures({
@@ -253,7 +268,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const openSession = (session: SessionId | null): void =>
     void chat.reveal(session === null ? null : { kind: 'session', session })
   const handlers = effectTable(
-    { context, feed, hub, ...parts, timer, log, features, openSession },
+    { context, feed, hub, ...parts, timer, log, features, openSession, center, pages },
     diff,
   )
   const loop = createLoop({
@@ -272,7 +287,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     ...icons.register(),
     ...features.disposables,
   )
-  announceUpdate(context, clientVersion(context))
+  announceUpdate(context, clientVersion(context), center)
   const persisted = decodePersisted(context.workspaceState.get(PERSISTED_KEY))
   loop.start(init(persisted, Date.now()))
   feed({
@@ -290,6 +305,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const client = { name: 'localix.code', version: clientVersion(context) }
   return {
     chat,
+    center,
     repositories: () => features.git.repositories(),
     log,
     install: () => installer.installNow(),

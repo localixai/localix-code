@@ -614,7 +614,8 @@ and groups: each call on a page is one call of the extension's `window` tool, ca
 (`_ai.localix/browser/call`) and answered in its words (`desk/chrome.rs`). A project's file asked
 as a page is served by the app at a local address (`served.rs`) for Chrome to load. When Chrome is
 not reached (Chrome closed, the extension not installed, a localixd too old to carry the call) the
-agent is told so, with where to install it and to tell the person, and the window says once a run,
-in its offer bar, "Agents use Chrome for web pages." with Install Localix Code for Chrome. A web
+agent is told so, with where to install it and to tell the person, and every chat says from then
+on in the run, over its composer, "Agents use Chrome for web pages." with Install Localix Code for
+Chrome; once Chrome is reached the offer goes. A web
 address the person follows (Command-clicked in a terminal, a link in a chat's answer) opens in
 their Chrome, else their default browser.

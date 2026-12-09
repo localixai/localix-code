@@ -339,6 +339,8 @@ impl Kind for Agents {
                 page::told("dropped", &json!({ "paths": paths }).to_string())
             }
             Told::Start(prompt) => page::told("start", &json!({ "prompt": prompt }).to_string()),
+            Told::Screen(screen) => page::told("show", &json!({ "screen": screen }).to_string()),
+            Told::Tips(tips) => page::told("tips", &tips.to_string()),
         };
         tab.paint(&frame);
     }

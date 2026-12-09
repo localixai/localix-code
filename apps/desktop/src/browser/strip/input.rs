@@ -93,8 +93,6 @@ pub(in super::super) enum Click {
     History,
     /// The history menu's entry of this number.
     Visit(i64),
-    /// The offer bar's button that does it (`true`), or the other.
-    Offer(bool),
     /// The Event Center opens or closes.
     Events,
     /// The Event Center opens, or stays open (a notice of the system's was clicked).
@@ -247,8 +245,6 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             }
             (held != 0).then_some(Click::More(x, y, held))
         }
-        ("offer", Some("take")) => Some(Click::Offer(true)),
-        ("offer", Some("later")) => Some(Click::Offer(false)),
         ("visit", Some(at)) if at.bytes().all(|b| b.is_ascii_digit()) => {
             at.parse().ok().map(Click::Visit)
         }

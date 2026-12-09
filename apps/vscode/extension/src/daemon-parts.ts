@@ -15,6 +15,7 @@ import { DaemonUpdates } from './daemon/install/daemon-updates.ts'
 import { DaemonInstaller } from './daemon/install/installer.ts'
 import { ProtocolGuard } from './daemon/install/protocol-guard.ts'
 import { locateDaemon } from './daemon/locate.ts'
+import type { NativeCenter } from './notify/center.ts'
 import type { SafeLog } from './safe-log.ts'
 import type { ViewHub } from './webview/view-hub.ts'
 
@@ -37,16 +38,19 @@ export interface DaemonParts {
   readonly guard: ProtocolGuard
 }
 
-export function daemonParts(
-  context: vscode.ExtensionContext,
-  hub: ViewHub,
-  feed: (event: HostEvent) => void,
-  log: SafeLog,
-): DaemonParts {
+export function daemonParts(deps: {
+  readonly context: vscode.ExtensionContext
+  readonly hub: ViewHub
+  readonly feed: (event: HostEvent) => void
+  readonly log: SafeLog
+  readonly center: NativeCenter
+}): DaemonParts {
+  const { context, hub, feed, log, center } = deps
   const client = { name: 'localix.code', version: clientVersion(context) }
   const link = new DaemonLink({ feed, log, client })
   const installer = new DaemonInstaller({
     log,
+    center,
     locate,
     autoInstall,
     setup: (current) => hub.postFromCore(null, { type: 'setup', step: current }),
@@ -65,6 +69,7 @@ export function daemonParts(
   })
   const updates = new DaemonUpdates({
     log,
+    center,
     installer,
     autoInstall,
     locate,
@@ -75,6 +80,7 @@ export function daemonParts(
     },
   })
   const guard = new ProtocolGuard({
+    center,
     installer,
     updates,
     locate,

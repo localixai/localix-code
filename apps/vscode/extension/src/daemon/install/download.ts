@@ -9,7 +9,13 @@ import { InstallError } from './run-install.ts'
 const MAX_REDIRECTS = 5
 const TIMEOUT_MS = 120_000
 
-async function readCapped(response: Response, url: string, maxBytes: number): Promise<Uint8Array> {
+async function readCapped(
+  response: Response,
+  url: string,
+  maxBytes: number,
+  onFraction?: (fraction: number) => void,
+): Promise<Uint8Array> {
+  const length = Number(response.headers.get('content-length'))
   const reader = response.body?.getReader()
   if (reader === undefined) return new Uint8Array()
   const chunks: Uint8Array[] = []
@@ -21,6 +27,7 @@ async function readCapped(response: Response, url: string, maxBytes: number): Pr
       throw new InstallError(`${url} is larger than ${Math.round(maxBytes / 1048576)} MiB`)
     }
     chunks.push(next.value)
+    if (onFraction !== undefined && length > 0) onFraction(Math.min(1, size / length))
   }
   const out = new Uint8Array(size)
   let at = 0
@@ -35,6 +42,7 @@ export async function download(
   url: string,
   maxBytes: number,
   cancel: AbortSignal,
+  onFraction?: (fraction: number) => void,
 ): Promise<Uint8Array> {
   const signal = AbortSignal.any([cancel, AbortSignal.timeout(TIMEOUT_MS)])
   let at = url
@@ -59,7 +67,7 @@ export async function download(
       continue
     }
     if (!response.ok) throw new InstallError(`could not download ${at}: ${response.status}`)
-    return readCapped(response, at, maxBytes)
+    return readCapped(response, at, maxBytes, onFraction)
   }
   throw new InstallError(`${url} redirects too many times`)
 }

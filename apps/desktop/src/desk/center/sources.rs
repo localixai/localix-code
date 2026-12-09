@@ -20,6 +20,7 @@ pub(super) const SOURCES: &[&dyn Source] = &[
     &super::terminals::Terminals,
     &super::resumes::Resumes,
     &super::refused::Refusals,
+    &super::updates::Updates,
 ];
 
 /// What the agent asked the person: something to do on a tab, or that its session waits.

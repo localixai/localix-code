@@ -11,7 +11,7 @@ import type { Action, ConnectionView, Intent, Problem, ProblemLink } from '@loca
 import { useDaemonActions } from '../abilities.tsx'
 import { useSlots } from '../slots.tsx'
 import { ProductPicture } from '../welcome/pictures.tsx'
-import { Button } from '../controls/button.tsx'
+import { Button, LinkButton } from '../controls/button.tsx'
 import { CopyCommand } from '../controls/copy-command.tsx'
 import type { ButtonLook } from '../controls/button.tsx'
 import { Icon } from '../icons/icon.tsx'
@@ -27,9 +27,9 @@ const ACTION_FACES: {
     readonly look: ButtonLook
   }
 } = {
-  install: { label: 'Install', icon: 'insert', look: 'theme' },
-  'install-terminal': { label: 'Install from a Terminal', icon: 'terminal', look: 'theme' },
-  retry: { label: 'Retry', icon: 'retry', look: 'theme' },
+  install: { label: 'Install', icon: 'insert', look: 'ink' },
+  'install-terminal': { label: 'Install from a Terminal', icon: 'terminal', look: 'ink' },
+  retry: { label: 'Retry', icon: 'retry', look: 'ink' },
   settings: { label: 'Settings', icon: 'gear', look: 'quiet' },
   logs: { label: 'Show logs', icon: 'doc', look: 'quiet' },
   'update-extension': { label: 'Check for Extension Updates', icon: 'arrow-up', look: 'quiet' },
@@ -52,14 +52,14 @@ function Actions({
   const own = actions.filter((action) => done.includes(action))
   const offered = own.length > 0 ? own : FALLBACK.filter((action) => done.includes(action))
   if (offered.length === 0) return null
-  // The first theme-looking action leads; the others stay quiet beside it.
+  // The first ink action leads; the others stay quiet beside it.
   let led = false
   return (
     <div className="lx-connection-actions">
       {offered.map((action) => {
         const face = ACTION_FACES[action]
-        const look = face.look === 'theme' && led ? 'quiet' : face.look
-        if (face.look === 'theme') led = true
+        const look = face.look === 'ink' && led ? 'quiet' : face.look
+        if (face.look === 'ink') led = true
         return (
           <Button
             key={action}
@@ -79,10 +79,9 @@ function Actions({
 function ReadMore({ link }: { readonly link: ProblemLink }) {
   return (
     <div className="lx-connection-actions">
-      <a className="lx-button lx-button-quiet" href={link.url} target="_blank" rel="noreferrer">
-        <Icon name="open" />
-        <span className="lx-button-label">{link.label}</span>
-      </a>
+      <LinkButton href={link.url} icon="open">
+        {link.label}
+      </LinkButton>
     </div>
   )
 }

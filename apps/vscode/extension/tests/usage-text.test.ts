@@ -45,7 +45,7 @@ describe('usage text', () => {
     expect(meter(130)).toBe('▕██████████▏')
   })
 
-  test('marks stale figures and names the harness only among several', () => {
+  test('marks stale figures; which harness it is the tooltip says', () => {
     const limit = {
       harness: codex,
       state: 'stale',
@@ -53,9 +53,8 @@ describe('usage text', () => {
       percent: 41.6,
       resetsAt: null,
     } as const
-    expect(limitText(limit, [plan(codex, 'stale')], names)).toBe('~42%')
-    expect(limitText(limit, [plan(codex, 'ok'), plan(claude, 'ok')], names)).toBe('Codex ~42%')
-    expect(limitText(limit, [plan(codex, 'ok'), plan(claude, 'unavailable')], names)).toBe('~42%')
+    expect(limitText(limit)).toBe('~42%')
+    expect(limitText({ ...limit, state: 'ok' })).toBe('42%')
   })
 
   test('the chat line has context and cost when known', () => {

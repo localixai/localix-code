@@ -13,12 +13,12 @@ import { useState } from 'react'
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
-import { ChatSettings, RulesPage } from './chat-settings.tsx'
+import { ChatSettings, CommitRules } from './chat-settings.tsx'
 import { DaemonLog } from './daemon-log.tsx'
 import { Group, Page, Row } from './daemon-rows.tsx'
 import { AboutPage, Status } from './machine-section.tsx'
 
-type Shown = 'main' | 'starred' | 'rules' | 'log' | 'about'
+type Shown = 'main' | 'starred' | 'log' | 'about'
 
 /** The agents as their row says them: the first two names and how many more. */
 export function agentsSaid(names: readonly string[]): string {
@@ -79,7 +79,6 @@ export function DaemonPanel(props: {
   const { machine } = state
   const ready = state.connection.phase === 'ready'
   if (shown === 'starred') return <StarredPage state={state} back={back} />
-  if (shown === 'rules') return <RulesPage text={state.settings.commitInstructions} back={back} />
   if (shown === 'log') return <DaemonLog state={state} back={back} />
   if (shown === 'about' && machine) return <AboutPage machine={machine} back={back} />
   const starred = state.favourites.length
@@ -105,7 +104,8 @@ export function DaemonPanel(props: {
         />
         <Row name="Plan Usage" open={props.showUsage} />
       </Group>
-      <ChatSettings state={state} showRules={() => show('rules')} />
+      <ChatSettings state={state} />
+      <CommitRules text={state.settings.commitInstructions} />
       <Group>
         {log ? <Row name="Log" open={log} /> : null}
         {machine ? <Row name="About localixd" open={() => show('about')} /> : null}

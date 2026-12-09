@@ -17,7 +17,7 @@ fn told(used: Option<Version>, failed: Option<&str>, installing: Option<Version>
 }
 
 #[test]
-fn localixd_says_its_version_and_where_it_is_from_and_leads_to_settings() {
+fn localixd_says_its_version_and_where_it_is_from_and_leads_to_the_chats_panel() {
     let item = localixd(&told(Some(Version(0, 4, 0)), None, None)).unwrap();
     assert_eq!(
         (
@@ -32,12 +32,12 @@ fn localixd_says_its_version_and_where_it_is_from_and_leads_to_settings() {
             "daemon",
             "localixd 0.4.0",
             Tone::Quiet,
-            "key settings localixd"
+            "key localixd"
         )
     );
     assert_eq!(
         item.said,
-        "localixd 0.4.0, kept up to date by Localix Code: open Settings"
+        "localixd 0.4.0, kept up to date by Localix Code: Manage localixd"
     );
 }
 
@@ -48,11 +48,14 @@ fn localixd_installing_is_at_work_and_a_failed_update_waits_on_the_person() {
         (busy.words.as_str(), busy.tone),
         ("Installing localixd 0.5.0\u{2026}", Tone::Busy)
     );
+    // The install and the failure are the window's, which Settings shows.
+    assert_eq!(busy.does, "key settings localixd");
     let failed = localixd(&told(Some(Version(0, 4, 0)), Some("no network"), None)).unwrap();
     assert_eq!(
         (failed.words.as_str(), failed.tone, failed.said.as_str()),
         ("localixd 0.4.0", Tone::Warn, "no network: open Settings")
     );
+    assert_eq!(failed.does, "key settings localixd");
 }
 
 #[test]
@@ -66,7 +69,7 @@ fn the_bar_is_told_its_items_as_one_list() {
     let item = localixd(&told(Some(Version(0, 4, 0)), None, None)).unwrap();
     assert_eq!(
         script(&[item]),
-        r#"ST([{"id":"localixd","glyph":"daemon","words":"localixd 0.4.0","said":"localixd 0.4.0, kept up to date by Localix Code: open Settings","tone":"quiet","does":"key settings localixd"}])"#
+        r#"ST([{"id":"localixd","glyph":"daemon","words":"localixd 0.4.0","said":"localixd 0.4.0, kept up to date by Localix Code: Manage localixd","tone":"quiet","does":"key localixd"}])"#
     );
     assert_eq!(script(&[]), "ST([])");
 }

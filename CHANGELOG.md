@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- A button is never a hue and never bold, in the app, VS Code, Chrome and the phone: the one
+  primary of a screen (Next, Install, Retry) is the text's colour with the ground on it, as
+  everywhere else, whatever colour an editor's theme gives its own buttons; every button is
+  drawn at the weight of the text around it.
+- Going into something from the chat has one head, the top line to itself: Back and where you
+  stand ("Chat › explore", "localixd › Starred Models", "@ › Git"), the same control in each.
+  The row of + , history and localixd gives way to it while it is open, so two bars never
+  stack. A subagent's steps take the chat's full width again, and the phone's Back goes up a
+  level from a subagent, then to the chat.
+
+- A card of the board is context for a chat of its project: `@` › Board lists the cards, those
+  being done first, and the chip goes with the agent reading the card as it is then (its
+  column, note and history). The card open on the board is offered by itself when no file is
+  in sight, as the open file is; else the session's terminal. A card's chip brings the board
+  back.
+- The chat's hosts say what the chat sits beside with one message (`sight`, a context chip):
+  Chrome its tab, VS Code its terminal, the app the board's open card or the terminal. It
+  replaces the `page` and `terminal` messages.
+- localixd is managed in one place: the bar's localixd item opens the chat's localixd panel (in
+  the session's chat, else a new one), as the chat's corner does; while the app installs or
+  updates localixd, it opens Settings, which shows that. The chat's corner shows a server icon.
+- The localixd panel: its groups sit on cards with taller rows, Back from Plan Usage, Agents,
+  Log and the other pages returns to the panel instead of the chat, and the commit message
+  rules are typed on the panel itself, kept as the field is left.
+- The chat offers the session's terminal as context when no file or page is in sight, as it
+  offers the open file (Chat: Offer What's Open as Context). A terminal attached to a message
+  names its tab and how the agent goes on in it with the window tool.
+- The window tool answers a terminal read with nothing typed and nothing to wait for at once
+  (it waited 1.5 s), and says how to wait again (`wait_for`, `yield_ms`).
+- The Event Center is where the app says its news and its work: an update being fetched shows
+  in "In Progress" with a still hairline bar and its share, localixd being installed too; one
+  that is ready is a row with Restart and What's New, one that failed says why with Try Again.
+  The bell has three states: at rest, a still ring while work goes on, the dot when something
+  is new. An update is no longer announced in a dialog.
+- The bar of offers under the toolbar is gone. Localix Code for Chrome is offered over every
+  chat's composer, the first time an agent's page finds it missing, until Chrome is reached.
+- The composer says a tip when nothing else is said there: what the chat can do, and the
+  commands the agent offers (Try types one in). It changes as a chat opens and with each
+  message sent; × hides tips in that chat.
+- VS Code: the status bar item is compact and quiet: an icon and the plan figure, no words and
+  no coloured background; its text takes the warning or error colour when something needs you.
+
 ## 0.9.0
 
 - Phone: an install cut short (the app closed while Ubuntu's packages unpacked) no longer fails

@@ -1,10 +1,14 @@
 //! The `@` list of the app's chat: what the window told of the session (its terminal, the
 //! project's changes and newest commits) and what localixd finds in the project, built and
 //! ordered by the rows every host shares (the runtime's): the context rows, the lead to the
-//! commits and that level, and the files and folders found. A folder is attached, never entered:
+//! commits and that level, the lead to the board's cards and that level, and the files and
+//! folders found. A folder is attached, never entered:
 //! the app lists no folder's entries.
 import type { Crumb, Suggestion } from '@localix-code/contracts'
 import {
+  boardCrumb,
+  boardRow,
+  cardRow,
   commitRow,
   commitsRow,
   contextRows,
@@ -47,11 +51,12 @@ function topRows(deps: MentionDeps, found: readonly FoundFile[]): Suggestion[] {
       : [],
   })
   const commits = sources.commits.length > 0 ? [commitsRow(folder)] : []
+  const board = sources.board.cards.length > 0 ? [boardRow(sources.board.cards.length)] : []
   const files = found.map((one) => {
     const path = joined(folder, one.path)
     return one.kind === 'dir' ? { ...folderRow(path, one.path), scope: null } : fileRow(path, one.path, 'files')
   })
-  return [...context, ...commits, ...files]
+  return [...context, ...commits, ...board, ...files]
 }
 
 /** The rows and crumbs of level `scope` for what was typed (`text`). */
@@ -70,6 +75,10 @@ export async function mentionRows(
         ...(commit.when === null ? {} : { authorDate: new Date(commit.when * 1000) }),
       }, now))
     return { results: filterLevel(text, rows), crumbs: [{ scope: encodeScope(level), label: 'Commits' }] }
+  }
+  if (level.level === 'board') {
+    const rows = deps.window.sources().board.cards.map(cardRow)
+    return { results: filterLevel(text, rows), crumbs: [boardCrumb()] }
   }
   const found = text ? await deps.search(text) : []
   return { results: rankSuggestions(text, topRows(deps, found)), crumbs: [] }

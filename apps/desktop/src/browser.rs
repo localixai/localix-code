@@ -22,6 +22,7 @@ mod deck;
 mod dialog;
 mod file_icons;
 mod frame;
+mod fronts;
 mod glide;
 mod guard;
 mod host;
@@ -36,7 +37,6 @@ mod menu_gtk;
 mod motion;
 #[cfg(target_os = "macos")]
 mod nspanel;
-mod offer;
 #[cfg(target_os = "macos")]
 mod pane;
 mod panel;
@@ -73,10 +73,12 @@ pub use capture::Shot;
 pub(crate) use file_icons::{drawing as file_drawing, of as file_picture, table as file_table};
 pub use guard::{drawn, loadable};
 pub use host::{
-    Answers, Arranged, Arranging, Asked, Browser, CenterDid, Confirm, Drawn, Dressing, Heard,
-    Ledger, Past, Place, Side, TabKind, host,
+    Arranged, Arranging, Asked, Browser, CenterDid, Confirm, Drawn, Dressing, Heard, Ledger, Past,
+    Place, Side, TabKind, host,
 };
-pub use offer::CHROME_PAGE;
+/// Where Localix Code for Chrome is installed from: the agents' pages open in the person's
+/// Chrome through it.
+pub const CHROME_PAGE: &str = "https://code.localix.ai/chrome";
 pub use panel::{Dropped, Loaded, Panel};
 pub use platform::trash;
 pub(crate) use settings::daemon::{DaemonSettings, held as daemon_settings_held};
@@ -88,6 +90,7 @@ pub use term_view::{
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub use term_view::{TermPainter, term_picture};
 pub use told::{Branch, EntryDid, Leaf, Tree, TreeDid};
+pub use updates::notes as release_notes;
 
 /// How long the app, opening, waits for localixd's first answer before an agent goes on: as
 /// long as localixd takes to start and answer.
