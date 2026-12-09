@@ -130,6 +130,42 @@
       },
       "ProjectsChangedNotification": {
         "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/ProjectsChangedNotification"
+      },
+      "FilesChangedNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesChangedNotification"
+      },
+      "FilesDeleteParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesDeleteParams"
+      },
+      "FilesListParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesListParams"
+      },
+      "FilesListResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesListResult"
+      },
+      "FilesMkdirParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesMkdirParams"
+      },
+      "FilesReadParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesReadParams"
+      },
+      "FilesReadResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesReadResult"
+      },
+      "FilesRenameParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesRenameParams"
+      },
+      "FilesUnwatchParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesUnwatchParams"
+      },
+      "FilesWatchParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesWatchParams"
+      },
+      "FilesWriteParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesWriteParams"
+      },
+      "FilesWriteResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesWriteResult"
       }
     }
   }

@@ -11,6 +11,11 @@
   opens as that repository's project, by localixd's rule for every client (never a folder above
   the home folder). Chrome's own chats' folder is
   not one of them. Needs localixd 0.8.0.
+- The file tree's changes are localixd's: a new file or folder, a rename, a move and Move to
+  Trash go through the daemon, by the rules it keeps for every client (nothing outside the
+  project, a name taken is refused, never written over). What a tab throws away, a change
+  discarded in Git among them, goes to the system's trash through it too. With no localixd
+  running the tree says so and changes nothing. Needs localixd 0.8.0.
 - Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
   and the two places agents can run (On this phone, On your computer) are offered right in it.
 

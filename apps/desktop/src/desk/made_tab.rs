@@ -73,7 +73,7 @@ impl crate::kind::Tab for Held {
     }
 
     fn trash(&self, path: &Path) -> Result<(), String> {
-        super::super::files_ops::trash(path).map_err(|why| why.said())
+        super::super::files_daemon::trash(path).map_err(|why| why.said())
     }
 
     fn open_file(&self, path: &Path) {

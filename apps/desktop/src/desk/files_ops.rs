@@ -95,21 +95,12 @@ pub(super) fn typed(path: &Path) -> String {
     typed
 }
 
-/// The entry at `path` moved to the system's Trash. Under test it only goes: no test leaves
-/// anything in the Trash of whoever runs it.
-pub(super) fn trash(path: &Path) -> Result<(), Refused> {
-    if cfg!(test) {
-        let gone = match path.symlink_metadata()? {
-            entry if entry.is_dir() => std::fs::remove_dir_all(path),
-            _ => std::fs::remove_file(path),
-        };
-        return gone.map_err(Refused::from);
-    }
-    path.symlink_metadata()?;
-    crate::browser::trash(path).map_err(Refused::Failed)
-}
-
 impl Desk {
+    /// What makes the tree's changes to a project's files: localixd, or a test's stand-in.
+    fn file_entries(&self) -> Arc<dyn ops::Entries> {
+        (self.entries.get().cloned()).unwrap_or_else(|| Arc::new(super::files_daemon::Daemon))
+    }
+
     /// `op` done to `project`'s files, and what is refused said in its tree, under the entry.
     pub(super) fn tree_op(self: &Arc<Self>, project: ProjectId, op: &Op) {
         let done = self.tree_does(project, op);
@@ -144,7 +135,7 @@ impl Desk {
         let root = self.tree_root(project).ok_or(Refused::Gone)?;
         match op {
             Op::Made { dir, name, folder } => {
-                let made = ops::make(&root, dir, name, *folder)?;
+                let made = ops::make(&*self.file_entries(), &root, dir, name, *folder)?;
                 self.tree_kept(|tx| match dir.is_empty() {
                     true => Ok(()),
                     false => files::open(tx, project, dir).map(drop),
@@ -152,12 +143,12 @@ impl Desk {
                 self.tree_touched(project, &[dir], Some(made));
             }
             Op::Named { path, name } => {
-                let now = ops::rename(&root, path, name)?;
+                let now = ops::rename(&*self.file_entries(), &root, path, name)?;
                 self.tree_followed(project, &root, path, &now);
                 self.tree_touched(project, &[above(path)], Some(now));
             }
             Op::Moved { path, into } => {
-                let now = ops::move_into(&root, path, into)?;
+                let now = ops::move_into(&*self.file_entries(), &root, path, into)?;
                 if now != *path {
                     self.tree_kept(|tx| match into.is_empty() {
                         true => Ok(()),
@@ -168,9 +159,7 @@ impl Desk {
                 self.tree_touched(project, &[above(path), into], Some(now));
             }
             Op::Trashed(path) => {
-                let at = (files::within(&root, path).filter(|_| !path.is_empty()))
-                    .ok_or(Refused::Gone)?;
-                trash(&at)?;
+                ops::trash(&*self.file_entries(), &root, path)?;
                 self.tree_kept(|tx| files::shut(tx, project, path).map(drop));
                 self.tree_touched(project, &[above(path)], None);
             }

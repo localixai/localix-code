@@ -114,7 +114,8 @@ pub(super) fn greeted(answer: &Value) -> Option<String> {
 }
 
 /// Why a request came to nothing: the error the daemon answered (its words, its JSON-RPC code,
-/// and the reason its data names), or the connection's own failure, which has no code.
+/// and the reason its data names: its `reason`, or a files call's `kind`), or the connection's
+/// own failure, which has no code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Refused {
     pub(crate) message: String,
@@ -170,7 +171,9 @@ pub(super) fn read(text: &str) -> Incoming {
             Some(error) => Err(Refused {
                 message: error["message"].as_str().unwrap_or("an error").to_owned(),
                 code: error["code"].as_i64(),
-                reason: error["data"]["reason"].as_str().map(str::to_owned),
+                reason: (error["data"]["reason"].as_str())
+                    .or_else(|| error["data"]["kind"].as_str())
+                    .map(str::to_owned),
             }),
             None => Ok(message["result"].take()),
         };

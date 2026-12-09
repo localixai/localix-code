@@ -149,7 +149,7 @@ pub(super) fn root_in_daemon(folder: &Path) -> PathBuf {
 
 /// The app's connection to localixd, when localixd is here: the one the chats use, its `serve`
 /// started when it does not answer but never installed for this. None in a test build.
-fn daemon_here() -> Option<&'static Client> {
+pub(super) fn daemon_here() -> Option<&'static Client> {
     if cfg!(feature = "test-server") {
         return None;
     }

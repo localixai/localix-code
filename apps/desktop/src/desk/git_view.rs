@@ -173,7 +173,8 @@ impl Desk {
                 }
             }
         }
-        let trash: Trash = Arc::new(|path| super::files_ops::trash(path).map_err(|why| why.said()));
+        let trash: Trash =
+            Arc::new(|path| super::files_daemon::trash(path).map_err(|why| why.said()));
         repo.act(Act::Op { checked, trash });
     }
 

@@ -33,6 +33,7 @@ mod edit_link;
 mod edit_moved;
 mod events;
 mod files;
+mod files_daemon;
 mod files_ops;
 mod files_reveal;
 mod git_repos;
@@ -133,6 +134,8 @@ pub struct Desk {
     /// The person's projects as localixd keeps them for every client, by root, in its order;
     /// none until it is read (`places.rs`).
     kept_projects: Mutex<Option<Vec<PathBuf>>>,
+    /// What makes the tree's changes to a project's files: localixd unless a test set another.
+    entries: OnceLock<Arc<dyn crate::files::ops::Entries>>,
     /// The desk itself, for what the window calls back.
     me: Weak<Self>,
     /// What the window told that is written to the store, in order, on a thread of its own:
@@ -207,6 +210,7 @@ impl Desk {
                 board_news: Mutex::default(),
                 projects: Mutex::default(),
                 kept_projects: Mutex::default(),
+                entries: OnceLock::new(),
                 me: Weak::clone(weak),
                 writes: OnceLock::new(),
                 ledger: Mutex::default(),
