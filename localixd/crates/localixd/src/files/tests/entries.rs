@@ -25,6 +25,7 @@ fn delete(at: &str, recursive: bool) -> FilesOp {
     FilesOp::Delete {
         path: path(at),
         recursive,
+        trash: false,
     }
 }
 
@@ -156,4 +157,21 @@ async fn nothing_outside_the_root_through_a_link_to_a_folder() {
         "outside out"
     );
     assert!(outside.at("secret").exists());
+}
+
+/// A delete to the trash refuses what a delete for good refuses, before the trash is reached:
+/// the test never sends anything to the person's own trash.
+#[tokio::test]
+async fn to_the_trash_nothing_outside_the_root_and_nothing_missing() {
+    let (root, outside) = (Folder::new(), outside());
+    root.link("out", &outside.path);
+    let files = Files::start();
+    let trash = |at: &str| FilesOp::Delete {
+        path: path(at),
+        recursive: false,
+        trash: true,
+    };
+    assert_eq!(files.said(&root, trash("gone")).await, "missing gone");
+    assert_eq!(files.said(&root, trash("out/secret")).await, "outside out");
+    assert_eq!(outside.text("secret"), "keep me");
 }

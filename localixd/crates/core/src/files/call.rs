@@ -127,6 +127,7 @@ impl From<Call> for Then {
             Call::Delete(p) => Self::Op(FilesOp::Delete {
                 path: p.path,
                 recursive: p.recursive,
+                trash: p.trash,
             }),
             Call::Search(p) => {
                 let FilesSearchParams { query, limit, .. } = *p;

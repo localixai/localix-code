@@ -17,6 +17,7 @@ use localixd_files::entries::{kept, order};
 use localixd_files::paths::{folder_of, resolve_inside};
 use localixd_files::read::{ReadFile, SNIFF_BYTES, answer};
 use localixd_fs::{entries, tree, write};
+use localixd_os::{Native, Places as _};
 
 use super::failure::{failed, told, unresolved};
 
@@ -141,13 +142,23 @@ pub fn rename(root: &str, from: &str, to: &str) -> Result<FilesDone, FilesFailur
 }
 
 /// `files/delete`: an entry deleted for good, a folder with what it holds only when
-/// `recursive`.
+/// `recursive`; with `trash`, moved to the person's trash instead, a folder whole.
 ///
 /// # Errors
 /// `outside` about its folder, `missing`, `not-empty` about `path`; the machine's failure.
-pub fn delete(root: &str, path: &str, recursive: bool) -> Result<FilesDone, FilesFailure> {
+pub fn delete(
+    root: &str,
+    path: &str,
+    recursive: bool,
+    trash: bool,
+) -> Result<FilesDone, FilesFailure> {
     let root = Path::new(root);
     let entry = entry_inside(root, path)?;
-    entries::remove_entry(&entry, recursive).map_err(|error| told(root, &error))?;
+    let gone = if trash {
+        entries::trash_entry(&entry, &Native::environment())
+    } else {
+        entries::remove_entry(&entry, recursive)
+    };
+    gone.map_err(|error| told(root, &error))?;
     Ok(FilesDone::Changed)
 }

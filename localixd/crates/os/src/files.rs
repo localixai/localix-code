@@ -172,4 +172,14 @@ pub trait PrivateFiles {
     /// # Errors
     /// What the system said.
     fn unlink(path: &Path) -> io::Result<()>;
+
+    /// The entry at `from` (a file, a folder with what it holds, a link as itself) moved to
+    /// `to` on the same volume, in one step of the system's that refuses when anything is at
+    /// `to`: no entry made there between a look and the move is written over. Where the system
+    /// or the disk has no such step, `to` is looked for first and the move made only if it is
+    /// free.
+    ///
+    /// # Errors
+    /// [`io::ErrorKind::AlreadyExists`] when something is at `to`; what the system said.
+    fn move_new(from: &Path, to: &Path) -> io::Result<()>;
 }

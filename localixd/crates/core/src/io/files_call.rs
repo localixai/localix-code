@@ -60,6 +60,8 @@ pub enum FilesOp {
         path: EntryPath,
         /// Whether a folder goes with what is in it.
         recursive: bool,
+        /// Whether it goes to the person's trash instead of for good.
+        trash: bool,
     },
     /// Files and folders whose names match, best first (`_ai.localix/files/search`).
     Search {

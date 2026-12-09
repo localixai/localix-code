@@ -70,9 +70,13 @@ pub async fn carry(link: &FilesLink, call: FilesCall) -> Result<FilesDone, Files
             })
             .await
         }
-        FilesOp::Delete { path, recursive } => {
+        FilesOp::Delete {
+            path,
+            recursive,
+            trash,
+        } => {
             ops::blocking(deadline, move || {
-                ops::delete(&root, path.as_str(), recursive)
+                ops::delete(&root, path.as_str(), recursive, trash)
             })
             .await
         }

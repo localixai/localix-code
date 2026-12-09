@@ -19,6 +19,12 @@ Every change a person who runs localixd would notice. The format is
   change under it. It cools when no client holds it; the home is never warm.
 - The browser's chats' folder is not one of the person's projects: opened, it is answered and
   nothing is recorded, so it never shows in the list the other clients read.
+- `files/delete` with `trash: true` moves the entry to the person's trash, where they can put it
+  back: Finder's on macOS, the freedesktop.org trash on Linux, the Recycle Bin on Windows (on a
+  drive without one the delete is refused and the entry left in place).
+- `files/rename` never writes over an entry: the move is one step of the system's that refuses a
+  name taken, so a file made under the new name a moment before the move is kept and the move
+  refused as `exists`.
 
 ### Changed
 

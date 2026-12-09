@@ -284,7 +284,7 @@ pub struct FilesRenameParams {
     pub meta: Option<Meta>,
 }
 
-/// `_ai.localix/files/delete`'s params: for good, there is no trash.
+/// `_ai.localix/files/delete`'s params: for good, or to the person's trash with `trash`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 pub struct FilesDeleteParams {
@@ -295,6 +295,10 @@ pub struct FilesDeleteParams {
     /// A folder with anything in it needs it.
     #[serde(default)]
     pub recursive: bool,
+    /// To the person's trash, where they can put it back, instead of for good; a folder goes
+    /// with what it holds, `recursive` or not.
+    #[serde(default)]
+    pub trash: bool,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]

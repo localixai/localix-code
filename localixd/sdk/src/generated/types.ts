@@ -7930,6 +7930,7 @@ export type FilesDeleteParams = {
   };
   path: string;
   recursive?: boolean;
+  trash?: boolean;
   [key: string]: unknown;
 };
 

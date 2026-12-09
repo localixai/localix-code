@@ -21,11 +21,13 @@ mod handle;
 pub mod job;
 mod junction;
 mod machine;
+mod moves;
 pub mod pipe;
 mod places;
 pub mod process;
 mod security;
 mod shell;
+mod trash;
 
 /// The Windows implementation of every port.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

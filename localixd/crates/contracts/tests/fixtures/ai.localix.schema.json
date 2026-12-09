@@ -1373,6 +1373,10 @@
         "recursive": {
           "default": false,
           "type": "boolean"
+        },
+        "trash": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": ["root", "path"],

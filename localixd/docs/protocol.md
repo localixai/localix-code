@@ -962,8 +962,11 @@ A write that gives both `text` and `data` is answered:
 
 `mkdir` makes a folder and the folders above it that are missing. `rename` moves a file, folder or
 link inside the root, never over something that exists; a link moves as a link. `delete` removes
-a file, a link (never what it points to) or a folder, for good: there is no trash, and a folder
-with anything in it needs `recursive`. The client confirms a delete first. Each needs
+a file, a link (never what it points to) or a folder, for good, and a folder with anything in it
+needs `recursive`; with `trash: true` it moves the entry, a folder whole, to the person's trash
+instead, where they can put it back (Finder's on macOS, the freedesktop.org one on Linux, the
+Recycle Bin on Windows, which only a fixed drive has: on another the delete is refused, the entry
+left in place). The client confirms a delete first. Each needs
 `files.write` and answers `{}`.
 
 ```jsonl acp-v2
@@ -973,6 +976,8 @@ with anything in it needs `recursive`. The client confirms a delete first. Each 
 {"jsonrpc":"2.0","id":17,"result":{}}
 {"jsonrpc":"2.0","id":18,"method":"_ai.localix/files/delete","params":{"root":"/home/ana/shop","path":"src/helpers","recursive":true}}
 {"jsonrpc":"2.0","id":18,"result":{}}
+{"jsonrpc":"2.0","id":19,"method":"_ai.localix/files/delete","params":{"root":"/home/ana/shop","path":"notes.md","trash":true}}
+{"jsonrpc":"2.0","id":19,"result":{}}
 ```
 
 A refused files call is `-32602` with `data.kind`: `outside` (the path leaves the root),

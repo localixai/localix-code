@@ -6,10 +6,11 @@
 //!
 //! Blocking calls: each runs under [`crate::bounded`].
 
+use std::collections::BTreeMap;
 use std::fs::{self, Metadata};
 use std::path::{Path, PathBuf};
 
-use localixd_os::{Native, PrivateFiles as _};
+use localixd_os::{Native, PrivateFiles as _, Trash as _};
 
 use crate::Error;
 
@@ -83,22 +84,47 @@ pub fn move_entry(source: &Path, target: &Path) -> Result<(), Error> {
             path: target.to_path_buf(),
         });
     }
-    if let Ok(there) = Native::entry_id(target) {
-        let itself = Native::entry_id(source).is_ok_and(|moving| moving == there);
-        if !itself {
-            return Err(Error::Exists {
-                path: target.to_path_buf(),
-            });
-        }
-    }
+    let exists = || Error::Exists {
+        path: target.to_path_buf(),
+    };
+    // The same entry under another case of its name, on a disk that does not tell them apart:
+    // the one move onto a name that is there.
+    let itself = Native::entry_id(target)
+        .is_ok_and(|there| Native::entry_id(source).is_ok_and(|moving| moving == there));
     let folder = parent(target);
     if !entry(&folder)?.is_dir() {
         return Err(Error::NotAFolder { path: folder });
     }
-    fs::rename(source, target).map_err(|source_error| Error::Io {
-        op: "move",
-        path: source.to_path_buf(),
-        source: source_error,
+    let moved = if itself {
+        fs::rename(source, target)
+    } else {
+        // One step that refuses a name taken, even by an entry made since it was looked for.
+        Native::move_new(source, target)
+    };
+    moved.map_err(|source_error| {
+        if source_error.kind() == std::io::ErrorKind::AlreadyExists {
+            return exists();
+        }
+        Error::Io {
+            op: "move",
+            path: source.to_path_buf(),
+            source: source_error,
+        }
+    })
+}
+
+/// The entry at `path` (a file, a link as the link, a folder with what it holds) moved to the
+/// trash of the person whose home `env` names, where they can put it back.
+///
+/// # Errors
+/// [`Error::Missing`]; [`Error::NotAFolder`] of the folder it is in; [`Error::Io`], the system's
+/// refusal (no trash on that volume, one it cannot reach).
+pub fn trash_entry(path: &Path, env: &BTreeMap<String, String>) -> Result<(), Error> {
+    entry(path)?;
+    Native::trash(path, env).map_err(|source| Error::Io {
+        op: "trash",
+        path: path.to_path_buf(),
+        source,
     })
 }
 

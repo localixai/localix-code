@@ -12,7 +12,7 @@ publish.workspace = true
 [target.'cfg(unix)'.dependencies]
 # `termios`'s `tcgetwinsize`: the console's width the help wraps to (`unix/shell.rs`), a safe call
 # (P5). The copy the process adapter already links.
-rustix = { workspace = true, features = ["termios"] }
+rustix = { workspace = true, features = ["fs", "termios"] }
 
 # Windows' own calls, in `src/windows/` alone (AGENTS.md R6, P5): access lists, file facts and
 # junctions, job objects, the thread list a suspended child is let run from, pseudo consoles,
@@ -37,6 +37,8 @@ windows-sys = { workspace = true, features = [
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_System_WindowsProgramming",
+  "Win32_UI_Shell",
 ] }
 
 [dev-dependencies]
