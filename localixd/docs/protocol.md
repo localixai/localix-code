@@ -1266,6 +1266,11 @@ written nor told. A change is kept by the store before it is answered; then ever
 advertised the extension is sent `_ai.localix/projects/changed` with the list as its device may
 read it, the one that made the change too.
 
+The browser's chats' folder (`~/.localix/chrome`, which the daemon makes for this machine's
+browser), and any folder inside it, is that client's working place, not one of the person's
+projects: `open` there answers the project as above, but nothing is recorded, held, kept warm or
+told, and it never shows in the list.
+
 `open`, `pin` and `forget` need `files.read` for the root (scoped by the device's folders; a
 root found above a folder the device may read is refused with `-32003`). `list` is free and
 answers only the projects whose root the device may read. `close` is free: it lets go of this

@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::rig::Rig;
-use localixd_core::{ConnId, ListingCall, ProjectRead};
+use localixd_core::{ConnId, ListingCall, ProjectRead, RootKind};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 
@@ -72,7 +72,7 @@ fn the_home_is_a_project_but_never_kept_warm() {
     let home = ProjectRead::Root {
         path: "/home/p".into(),
         repo: true,
-        home: true,
+        kind: RootKind::Home,
     };
     rig.machine.insert("/home/p".into(), home);
     let me = rig.client();

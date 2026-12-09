@@ -54,7 +54,7 @@ pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
     GitFailure, GitOp, ListingCall, MachineFacts, Print, ProjectRead, ReadAnswer, ReadCall,
-    WatchCall, WatchEvent,
+    RootKind, WatchCall, WatchEvent,
 };
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;

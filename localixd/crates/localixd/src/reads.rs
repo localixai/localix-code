@@ -35,7 +35,12 @@ pub async fn read(
         ReadCall::Project(path) => {
             let home = files.as_ref().and_then(FilesLink::home);
             let read = tokio::task::spawn_blocking(move || {
-                crate::files::project::project(Path::new(&path), home.as_deref())
+                // The browser's chats' folder by its real path, read with the folder asked so a
+                // link to it is told apart too; none while it is not there.
+                let chats = (home.as_deref())
+                    .map(|home| crate::access::browser_chats_of(&home.to_string_lossy()));
+                let made = chats.and_then(|chats| localixd_fs::view::real(Path::new(&chats)));
+                crate::files::project::project(Path::new(&path), home.as_deref(), made.as_deref())
             })
             .await;
             ReadAnswer::Project(read.unwrap_or(ProjectRead::Missing))

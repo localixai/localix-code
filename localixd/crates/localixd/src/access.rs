@@ -24,6 +24,12 @@ pub const ACCESS_FILE: &str = "access.toml";
 /// home: the one folder the device `browser` reaches while `access.toml` does not list it.
 pub const BROWSER_CHATS: &str = "~/.localix/chrome";
 
+/// The folder of this machine's browser's chats under `person`, the person's home, absolute.
+#[must_use]
+pub fn browser_chats_of(person: &str) -> String {
+    absolute_folder(BROWSER_CHATS, person, paths())
+}
+
 /// How this machine writes a path, as the core and the grants are told it (R6: the system's
 /// style is the edge's word, data above it).
 #[must_use]
@@ -94,7 +100,7 @@ impl AccessFile {
     /// The folder of this machine's browser's chats ([`BROWSER_CHATS`]), absolute.
     #[must_use]
     pub fn browser_chats(&self) -> String {
-        absolute_folder(BROWSER_CHATS, &self.person, paths())
+        browser_chats_of(&self.person)
     }
 
     /// What this machine's browser may do today. A `browser` the file lists with a profile

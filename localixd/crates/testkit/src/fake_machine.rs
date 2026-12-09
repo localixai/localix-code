@@ -142,7 +142,7 @@ pub(crate) fn read(
         ReadCall::Project(path) => ReadAnswer::Project(ProjectRead::Root {
             path,
             repo: false,
-            home: false,
+            kind: localixd_core::RootKind::Folder,
         }),
         // No files and no repositories: each call fails as the machine failing would; the
         // machine's and the daemon's facts are fixed.

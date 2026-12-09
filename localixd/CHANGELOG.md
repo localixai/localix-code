@@ -17,6 +17,8 @@ Every change a person who runs localixd would notice. The format is
 - A project a client holds open is kept warm: its files are watched and its search listing read
   as it opens and kept, so `files/search` there answers at once and lists it again only after a
   change under it. It cools when no client holds it; the home is never warm.
+- The browser's chats' folder is not one of the person's projects: opened, it is answered and
+  nothing is recorded, so it never shows in the list the other clients read.
 
 ### Changed
 

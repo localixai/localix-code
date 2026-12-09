@@ -7,7 +7,9 @@
 //! device may read that root (S1), makes or freshens its record and holds it for the connection.
 //! A root held by any connection, on the list and not the person's home is warm: the files family
 //! hears [`Event::Warmed`] and follows it, keeping its search listing (`files.rs`), until
-//! [`Event::Cooled`] once no connection holds it (closed, gone) or it leaves the list. Warming is
+//! [`Event::Cooled`] once no connection holds it (closed, gone) or it leaves the list. A folder
+//! the daemon made for a client (the browser's chats, [`RootKind::Made`]) is that client's
+//! working place, not one of the person's projects: its open is answered and nothing is kept. Warming is
 //! events only (E5): no timer, no sweep. A change to the list is written whole to the store and
 //! answered, and told, only once kept; a refusal puts the list back. The list's order and bounds
 //! are `list.rs`'s; what is said on the wire, `said.rs`'s.
@@ -26,14 +28,14 @@ use serde_json::{Value, json};
 
 pub use list::{List, PinRefused};
 
-use self::said::{answer_list, answer_opened, pin_refused, refused, tell};
+use self::said::{answer_list, answer_made, answer_opened, pin_refused, refused, tell};
 
 use crate::access::refusal;
 use crate::access::touches::{Touched, Touches};
 use crate::effect::StoreCall;
 use crate::files::{given, may_read};
 use crate::input::StoreAnswer;
-use crate::io::{FolderRead, ProjectRead, ReadAnswer, ReadCall};
+use crate::io::{FolderRead, ProjectRead, ReadAnswer, ReadCall, RootKind};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, Level, Log, World};
@@ -161,8 +163,8 @@ impl Projects {
 
     /// The root found for a folder opened: checked for the device, recorded, held and written.
     fn rooted(&mut self, world: &mut World, from: Caller, asked: &str, read: ProjectRead) {
-        let (root, repo, home) = match read {
-            ProjectRead::Root { path, repo, home } => (path, repo, home),
+        let (root, repo, kind) = match read {
+            ProjectRead::Root { path, repo, kind } => (path, repo, kind),
             ProjectRead::Missing => return refused(world, from, asked, FolderRead::Missing),
             ProjectRead::NotAFolder => return refused(world, from, asked, FolderRead::NotAFolder),
         };
@@ -170,10 +172,14 @@ impl Projects {
             let error = refusal(RefusalReason::NotGranted, Some(Capability::FilesRead));
             return world.answer(from.conn, from.req, Err(error));
         }
-        if home {
-            self.homes.insert(root.clone());
-        } else {
-            self.homes.remove(&root);
+        match kind {
+            RootKind::Made => return answer_made(world, from, &root, repo),
+            RootKind::Home => {
+                self.homes.insert(root.clone());
+            }
+            RootKind::Folder => {
+                self.homes.remove(&root);
+            }
         }
         let next = self.list.opened(&root, repo, world.wall_millis());
         self.held.entry(from.conn).or_default().insert(root.clone());

@@ -13,7 +13,7 @@ use localixd_contracts::store::ProjectRecord;
 use localixd_contracts::time::Now;
 use localixd_core::{
     Boot, ClientEvent, ConnId, Core, Effect, FolderRead, Input, ListingCall, ProjectRead,
-    ReadAnswer, ReadCall, StoreAnswer, StoreCall, WatchCall, WatchEvent,
+    ReadAnswer, ReadCall, RootKind, StoreAnswer, StoreCall, WatchCall, WatchEvent,
 };
 use serde_json::{Value, json};
 
@@ -99,7 +99,7 @@ impl Rig {
             .unwrap_or(ProjectRead::Root {
                 path,
                 repo: false,
-                home: false,
+                kind: RootKind::Folder,
             })
     }
 

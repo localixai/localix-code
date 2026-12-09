@@ -20,15 +20,20 @@ mod warm;
 
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ext::projects::{PINNED_MAX, PROJECTS_MAX};
-use localixd_core::ProjectRead;
+use localixd_core::{ProjectRead, RootKind};
 use rig::{Rig, code, told};
 use serde_json::json;
 
 fn root(path: &str, repo: bool, home: bool) -> ProjectRead {
+    let kind = if home {
+        RootKind::Home
+    } else {
+        RootKind::Folder
+    };
     ProjectRead::Root {
         path: path.to_owned(),
         repo,
-        home,
+        kind,
     }
 }
 
@@ -191,6 +196,40 @@ fn each_device_lists_and_hears_only_the_roots_it_may_read() {
         -32003,
         "the root found is above what it may read"
     );
+}
+
+#[test]
+fn a_folder_the_daemon_made_for_a_client_is_answered_but_never_listed_held_or_told() {
+    let mut rig = Rig::new();
+    let made = ProjectRead::Root {
+        path: "/home/p/.localix/chrome".into(),
+        repo: false,
+        kind: RootKind::Made,
+    };
+    rig.machine.insert("/home/p/.localix/chrome".into(), made);
+    let browser = rig.client_of(DeviceGrant::browser("/home/p/.localix/chrome".to_owned()));
+    let owner = rig.client();
+    let opened = rig.open(browser, "/home/p/.localix/chrome").unwrap();
+    assert_eq!(opened["project"]["path"], "/home/p/.localix/chrome");
+    assert_eq!(opened["project"]["pinned"], false);
+    assert_eq!(rig.writes, 0, "nothing is kept");
+    assert_eq!(
+        rig.list(owner),
+        listed(&[]),
+        "not one of the person's projects"
+    );
+    assert_eq!(rig.list(browser), listed(&[]));
+    assert_eq!(
+        told(&rig.drain(owner)),
+        Vec::<Vec<(String, bool)>>::new(),
+        "no one is told"
+    );
+    assert!(
+        rig.warm.is_empty() && rig.followed.is_empty(),
+        "nothing is held warm"
+    );
+    rig.close(browser, "/home/p/.localix/chrome");
+    assert_eq!(rig.writes, 0);
 }
 
 #[test]

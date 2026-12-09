@@ -79,6 +79,18 @@ pub(super) fn answer_opened(
     world.answer_with(from.conn, from.req, &result);
 }
 
+/// The project of a folder the daemon made for a client, opened now: answered as it is, never
+/// listed, kept or told (`RootKind::Made`).
+pub(super) fn answer_made(world: &mut World, from: Caller, root: &str, repo: bool) {
+    let record = ProjectRecord {
+        path: root.to_owned(),
+        pinned: None,
+        opened: world.wall_millis(),
+        repo,
+    };
+    answer_opened(world, from, &[record], root);
+}
+
 /// `_ai.localix/projects/changed` to every client that said `initialize` (the world sends it
 /// only to those that advertised the extension), each with the projects its device may read.
 pub(super) fn tell(world: &mut World, records: &[ProjectRecord]) {

@@ -20,7 +20,7 @@ mod watch;
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};
-pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall};
+pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall, RootKind};
 pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
 pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
 pub use harness_change::{ChangeFailure, HarnessChange};

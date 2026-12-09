@@ -108,6 +108,19 @@ pub enum FolderRead {
     NotAFolder,
 }
 
+/// What a project's root is to the person, as the shell read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RootKind {
+    /// A folder of the person's: listed, and warm while a client holds it.
+    Folder,
+    /// The person's home: listed, never kept warm (it holds everything).
+    Home,
+    /// A folder the daemon made for a client (the browser's chats), or one inside it: the
+    /// client's own working place, not one of the person's projects, so never listed, held or
+    /// told to the other clients.
+    Made,
+}
+
 /// What a folder asked as a project turned out to be.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectRead {
@@ -117,8 +130,8 @@ pub enum ProjectRead {
         path: String,
         /// Whether it holds `.git`.
         repo: bool,
-        /// Whether it is the person's home folder, which is never kept warm.
-        home: bool,
+        /// What the root is to the person.
+        kind: RootKind,
     },
     /// Nothing is there.
     Missing,
