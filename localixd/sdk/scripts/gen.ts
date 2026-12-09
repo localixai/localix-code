@@ -82,6 +82,21 @@ if (manifest.version !== version) {
   }
 }
 
+// The daemon's version as the SDK's code says it (`src/daemon-version.ts`): a client installs at
+// least this localixd, the one whose contract these types are.
+const versionPath = join(SDK, 'src', 'daemon-version.ts')
+const versionText = `/**
+ * The localixd version this SDK was generated from, written by \`bun run gen\` from \`Cargo.toml\`
+ * (D3: the SDK's version is the daemon's). A client installs at least this daemon: its contract is
+ * these types, and an older one is updated to it rather than shown as a problem.
+ */
+export const DAEMON_VERSION = '${version}'
+`
+if ((existsSync(versionPath) ? readFileSync(versionPath, 'utf8') : null) !== versionText) {
+  differ.push('src/daemon-version.ts')
+  if (!check) writeFileSync(versionPath, versionText)
+}
+
 if (check && differ.length > 0) {
   console.error(
     `gen: these differ from the schemas; run \`bun run gen\`:\n  ${differ.join('\n  ')}`,

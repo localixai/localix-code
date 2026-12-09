@@ -6,6 +6,7 @@
 //! value, which the shell matches with an empty `match` and so can never be handed.
 
 mod ask;
+mod daemon_facts;
 mod devices;
 mod files;
 mod files_call;
@@ -17,6 +18,7 @@ mod terminal;
 mod watch;
 
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
+pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};
 pub use files::{FolderRead, Print, ReadAnswer, ReadCall};
 pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};

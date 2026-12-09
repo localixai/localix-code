@@ -16,9 +16,19 @@ import { readMeta } from './meta.js'
 
 /**
  * The extension's protocol number this SDK speaks: the daemon's `LOCALIX_PROTOCOL`
- * (`crates/contracts/src/meta.rs`), which its tests hold this to.
+ * (`crates/contracts/src/meta.rs`), which its tests hold this to. A daemon answers in it while it
+ * serves this client (its `OLDEST_CLIENT_PROTOCOL` and up), so a newer daemon is spoken to as one
+ * of this number.
  */
 export const LOCALIX_PROTOCOL = 5
+
+/**
+ * The oldest number of a daemon this SDK works with: a daemon answering from here to
+ * `LOCALIX_PROTOCOL` is spoken to, what it lacks of newer numbers learned from what it says of
+ * itself. Below it the daemon is behind, and a client installs the daemon of its own version.
+ * Never below 5, the first number whose clients read every enum open.
+ */
+export const OLDEST_DAEMON_PROTOCOL = 5
 
 /** The ACP version this SDK speaks (D3: the daemon's core speaks v2). */
 export const ACP_VERSION = 2
@@ -67,7 +77,9 @@ export function checkInitialize(answer: InitializeResponse): InitializeVerdict {
     return { ok: false, failure: { kind: 'meta', key: PROTOCOL_KEY, error: protocolRead.error } }
   }
   const protocol = protocolRead.value
-  if (protocol !== undefined && protocol !== LOCALIX_PROTOCOL) {
+  const served =
+    protocol === undefined || (protocol >= OLDEST_DAEMON_PROTOCOL && protocol <= LOCALIX_PROTOCOL)
+  if (!served) {
     const version = daemonRead.ok ? (daemonRead.value?.version ?? null) : null
     const failure = { kind: 'protocol', sdk: LOCALIX_PROTOCOL, daemon: protocol, version } as const
     return { ok: false, failure }

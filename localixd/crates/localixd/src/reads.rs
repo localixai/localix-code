@@ -12,14 +12,17 @@ use localixd_files::bounded::READ_DEADLINE;
 use crate::adapters::Mailbox;
 use crate::catalog::Catalog;
 use crate::files::FilesLink;
+use crate::itself::Itself;
 use crate::shell::Mail;
 
 /// Reads what `call` asks and mails the core the answer; a files call is carried out with the
-/// search listings of `files` (`crate::files`), a check of the harnesses with `catalog`.
+/// search listings of `files` (`crate::files`), a check of the harnesses with `catalog`, the
+/// daemon's own facts and log with `itself` (`crate::itself`).
 pub async fn read(
     mailbox: Mailbox,
     files: Option<FilesLink>,
     catalog: Option<Arc<Catalog>>,
+    itself: Option<Arc<Itself>>,
     ask: AskId,
     call: ReadCall,
 ) {
@@ -55,6 +58,14 @@ pub async fn read(
             // No name could be made, which the plain names always are (`machine::name`).
             None => return,
         },
+        ReadCall::Daemon => ReadAnswer::Daemon(match itself {
+            Some(itself) => itself.facts().await.map(Box::new),
+            None => Err(UNSET.to_owned()),
+        }),
+        ReadCall::Log(asked) => ReadAnswer::Log(match itself {
+            Some(itself) => itself.log_tail(asked).await,
+            None => Err(UNSET.to_owned()),
+        }),
         ReadCall::Harnesses { network } => {
             ReadAnswer::Harnesses(crate::catalog::check(catalog, network, &mailbox).await)
         }
@@ -68,6 +79,9 @@ pub async fn read(
     };
     drop(mailbox.send(Mail::Input(Input::Read(ask, answer))).await);
 }
+
+/// Why the daemon cannot say of itself: only before `Adapters::serve_itself`.
+const UNSET: &str = "the daemon's own places are not set up";
 
 /// What is at `path`: a folder by its real path, links followed, or why not.
 fn folder(path: &Path) -> FolderRead {

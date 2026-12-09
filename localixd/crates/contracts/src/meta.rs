@@ -12,12 +12,22 @@ use crate::stream::Cursor;
 use crate::time::Timestamp;
 use crate::wire::{Count, False, Meta, Open, True, Variant, Whole, present};
 
-/// Raised by any change a client must follow; a client and a daemon that say different numbers do
-/// not work together. A value added to an open enum or tagged union of what a client receives is
-/// not such a change (ACP: new capabilities and variants are not breaking): 5 is the first number
-/// whose clients read every one of them open, so a client of 4 is told to update rather than
-/// refusing a newer daemon's answer.
+/// Raised by any change a client must follow. A value added to an open enum or tagged union of
+/// what a client receives is not such a change (ACP: new capabilities and variants are not
+/// breaking), nor is a new method or a new optional field: 5 is the first number whose clients
+/// read every one of them open, so a client of 4 is told to update rather than refusing a newer
+/// daemon's answer. A raise keeps [`OLDEST_CLIENT_PROTOCOL`] where it was for at least one
+/// release, and the daemon's version rises with it (`scripts/version-check`).
 pub const LOCALIX_PROTOCOL: u32 = 5;
+
+/// The oldest protocol whose clients this daemon still serves: a connection whose client says a
+/// number from here to [`LOCALIX_PROTOCOL`] is spoken to in that number ([`spoken`]), so a newer
+/// daemon never turns away a client it has not dropped. It never passes the protocol of the
+/// release before (`scripts/version-check`), and never goes below 5, the first number read open.
+pub const OLDEST_CLIENT_PROTOCOL: u32 = 5;
+
+// The window is never empty and never reaches below 5, the first number whose clients read open.
+const _: () = assert!(OLDEST_CLIENT_PROTOCOL >= 5 && OLDEST_CLIENT_PROTOCOL <= LOCALIX_PROTOCOL);
 
 /// What every method and notification of the extension is named with (`_ai.localix/...`).
 pub const METHOD_PREFIX: &str = "_ai.localix/";
@@ -135,9 +145,26 @@ pub type ProtocolMeta = ProtocolNumber;
 /// client of ours that takes the extension's notifications.
 #[must_use]
 pub fn advertisement() -> Meta {
+    advertisement_of(LOCALIX_PROTOCOL)
+}
+
+/// [`advertisement`] for a connection that speaks `protocol` ([`spoken`]).
+#[must_use]
+pub fn advertisement_of(protocol: u32) -> Meta {
     let mut meta = Meta::with_capacity(1);
-    meta.insert(PROTOCOL.to_owned(), LOCALIX_PROTOCOL.into());
+    meta.insert(PROTOCOL.to_owned(), protocol.into());
     meta
+}
+
+/// The protocol a connection speaks, from what its client advertised: the client's number while
+/// the daemon serves it ([`OLDEST_CLIENT_PROTOCOL`] to [`LOCALIX_PROTOCOL`]); else, and for a
+/// client that said none, the daemon's own, from which the client learns which side is behind.
+#[must_use]
+pub fn spoken(client: Option<ProtocolMeta>) -> u32 {
+    client
+        .and_then(|number| u32::try_from(u64::from(number)).ok())
+        .filter(|number| (OLDEST_CLIENT_PROTOCOL..=LOCALIX_PROTOCOL).contains(number))
+        .unwrap_or(LOCALIX_PROTOCOL)
 }
 
 /// The protocol a peer's capabilities `_meta` advertises, if it does: [`PROTOCOL`] holding a

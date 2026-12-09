@@ -201,6 +201,30 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         ),
     ),
     (
+        "_ai.localix/prefs/get",
+        done("every setting by key, kept in `daemon.db`; values never read"),
+    ),
+    (
+        "_ai.localix/prefs/set",
+        done("one key set, `null` removes it; bounded (`-32602`); `prefs/changed` to every client"),
+    ),
+    (
+        "_ai.localix/daemon/info",
+        done("version, protocol, pid, folders, addresses, store, link and program; read anew"),
+    ),
+    (
+        "_ai.localix/daemon/restart",
+        done("`serve` only: turns waited for 30 s, then the same program run again in place"),
+    ),
+    (
+        "_ai.localix/daemon/logs",
+        done("the log file's last lines, 200 or up to 2000, at or above a level"),
+    ),
+    (
+        "_ai.localix/daemon/logs/follow",
+        done("`_ai.localix/daemon/log` as lines are written, until off or closed"),
+    ),
+    (
         "_ai.localix/browser/serve",
         done("this connection serves the machine's browser; the last to say so, until it closes"),
     ),

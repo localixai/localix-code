@@ -118,7 +118,8 @@ impl Rig {
                 | Effect::Exit
                 | Effect::Devices(..)
                 | Effect::Terminal(_)
-                | Effect::Mcp(..) => {}
+                | Effect::Mcp(..)
+                | Effect::FollowLog(_) => {}
             }
         }
         for input in back {

@@ -3,17 +3,15 @@
 //! when none runs (`crate::autostart`), and serves in this process when none can be reached. Each
 //! assembles the core and its adapters and runs the shell until the core says exit. A `serve` that
 //! finds its folder held says so and exits 0 (one `serve` a folder, S4); one that holds it
-//! follows its own program and retires when it is replaced (`crate::watch::BinaryFollow`).
+//! follows its own program and retires when it is replaced (`crate::watch::BinaryFollow`), and
+//! runs it again in place when a client asks it to restart (`crate::restart`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
 use localixd_config::daemon::{DaemonSettings, ListenFlags, ListenPlan, Unprotected};
-use localixd_contracts::ids::HarnessId;
-use localixd_contracts::store::{HarnessFacts, Store};
-use localixd_core::{Boot, HarnessEntry, Input, Level, Log};
-use localixd_store::SqliteStore;
+use localixd_core::{Boot, Input, Level, Log};
 use localixd_transport::{CLIENT_MESSAGE_BYTES, Holder, Lines, Socket, TransportError};
 use tokio::sync::mpsc;
 
@@ -22,10 +20,12 @@ use crate::adapters::{Accepted, Adapters, Mailbox};
 use crate::assembly;
 use crate::boot::{self, BootError};
 use crate::git::GitShell;
+use crate::itself::Itself;
 use crate::listen::{ListenSetup, Listening};
 use crate::log::Logger;
+use crate::restart::Ending;
 use crate::shell::{self, MAILBOX, Mail};
-use crate::store::{StoreLink, starred};
+use crate::store::{StoreLink, chosen};
 use crate::watch::AccessFollow;
 
 /// Why a run of the daemon ended in failure.
@@ -76,7 +76,8 @@ pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
         outcome
     });
     match outcome {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(Ending::Done) => ExitCode::SUCCESS,
+        Ok(Ending::Again(program)) => crate::restart::again(&program),
         Err(error) => {
             let said = std::io::Write::write_fmt(
                 &mut std::io::stderr(),
@@ -90,9 +91,10 @@ pub fn run(mode: Mode, flags: &ListenFlags) -> ExitCode {
 
 /// The daemon's log; only `serve` keeps `access.log`.
 fn logger(mode: Mode, env: &BTreeMap<String, String>, home: &Path) -> Logger {
+    let log = Logger::from_settings(env);
     match mode {
-        Mode::Serve => Logger::from_settings(env).with_access_log(home),
-        Mode::Embedded | Mode::Acp | Mode::Native => Logger::from_settings(env),
+        Mode::Serve => log.with_access_log(home),
+        Mode::Embedded | Mode::Acp | Mode::Native => log,
     }
 }
 
@@ -100,7 +102,7 @@ async fn daemon(
     mode: Mode,
     env: &BTreeMap<String, String>,
     flags: &ListenFlags,
-) -> Result<(), RunError> {
+) -> Result<Ending, RunError> {
     let home = boot::home(env)?;
     let socket = home.join("daemon.sock");
     let log = logger(mode, env, &home);
@@ -109,7 +111,7 @@ async fn daemon(
             if let Some(daemon) =
                 crate::autostart::reach(&home, &socket, crate::autostart::LOCAL_URL, env, log).await
             {
-                return bridge(daemon).await;
+                return bridge(daemon).await.map(|()| Ending::Done);
             }
         }
         Mode::Native => {
@@ -120,6 +122,7 @@ async fn daemon(
             };
             return crate::browsers::host(daemon, env, &chats)
                 .await
+                .map(|()| Ending::Done)
                 .map_err(RunError::Bridge);
         }
         Mode::Embedded => {}
@@ -127,7 +130,7 @@ async fn daemon(
         Mode::Serve => {
             if let Some(Holder { pid }) = Socket::holder(&socket).await? {
                 crate::autostart::say_running(&socket, pid);
-                return Ok(());
+                return Ok(Ending::Done);
             }
         }
     }
@@ -157,8 +160,10 @@ async fn serve(
     env: &BTreeMap<String, String>,
     log: Logger,
     serving: Option<&ListenFlags>,
-) -> Result<(), RunError> {
+) -> Result<Ending, RunError> {
     let home = home.to_owned();
+    // Every line from here on may be followed (`_ai.localix/daemon/logs/follow`).
+    let (log, lines) = log.followable();
     // Read with access, in every mode that serves: made when missing.
     let owner = crate::listen::owner_token(&home, log).map_err(RunError::Link)?;
     let (settings, plan) = decided(&home, log, serving)?;
@@ -166,18 +171,18 @@ async fn serve(
     let started = boot::boot(&home, env, &mut probes).await?;
     let access = AccessFile::read(&home, env)?;
     let store = crate::store::open(&home.join("daemon.db"), log).map_err(BootError::from)?;
-    let kept = (starred(&store, log), assembly::terminal_limits(&settings));
+    let kept = (chosen(&store, log), assembly::terminal_limits(&settings));
     let started = Boot {
         harness_idle_ms: assembly::harness_idle_ms(&settings),
         access: access.settings(&home),
-        facts: remembered(&store, &started.harnesses, log),
+        facts: assembly::remembered(&store, &started.harnesses, log),
         learn_in: boot::learn_in(&settings, env, &home),
         ..started
     };
     // The socket before the link: a second `serve` of this folder stops before it dials one.
     let claimed = if plan.is_some() {
         let Some(claimed) = claim(&home.join("daemon.sock")).await? else {
-            return Ok(());
+            return Ok(Ending::Done);
         };
         Some(claimed)
     } else {
@@ -218,19 +223,17 @@ async fn serve(
         };
         Some(listen(claimed, &plan, &setup, &adapters).await?)
     } else {
-        let stdio = Accepted {
-            lines: localixd_transport::stdio(CLIENT_MESSAGE_BYTES),
-            grant: access.local(),
-            ends_daemon: true,
-            revoke: None,
-            listener: false,
-        };
-        drop(send.send(Mail::Open(stdio)).await);
+        drop(send.send(Mail::Open(stdio(&access))).await);
         None
     };
+    let itself = Itself::of(&home, env, log, listening.as_ref());
+    let (program, serves) = (itself.program.clone(), listening.is_some());
+    let started = (started, crate::restart::plan(serves, program.as_ref()));
+    adapters.serve_itself(itself);
+    let following = tokio::spawn(lines.forward(send.clone()));
     let signals = tokio::spawn(shut_down_on_signal(send));
     let core = assembly::core(started, kept, (env, &home, log), &mut adapters).await;
-    shell::run(core, mailbox, &mut adapters).await;
+    let core = shell::run(core, mailbox, &mut adapters).await;
     if let Some(listening) = listening {
         // Stopping the accept tasks drops the socket, which removes its file: before the clients
         // are closed, so an `acp` started again at their close finds no daemon that has ended
@@ -239,10 +242,22 @@ async fn serve(
     }
     adapters.flush().await;
     signals.abort();
+    following.abort();
     if let Some(link) = link {
         link.stop().await;
     }
-    Ok(())
+    Ok(crate::restart::ending(core.restarting(), program))
+}
+
+/// The one client of a daemon on stdio: its own process's input and output, the local device.
+fn stdio(access: &AccessFile) -> Accepted {
+    Accepted {
+        lines: localixd_transport::stdio(CLIENT_MESSAGE_BYTES),
+        grant: access.local(),
+        ends_daemon: true,
+        revoke: None,
+        listener: false,
+    }
 }
 
 /// The harnesses checked with `probes` (what boot printed) from now on, and the core told the
@@ -264,29 +279,6 @@ async fn serve_harnesses(
             .collect()
     });
     drop(mailbox.send(Mail::Input(Input::Started { path })).await);
-}
-
-/// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
-/// read starts with none, said in the log.
-fn remembered(
-    store: &SqliteStore,
-    harnesses: &[HarnessEntry],
-    log: Logger,
-) -> BTreeMap<HarnessId, HarnessFacts> {
-    let mut facts = BTreeMap::new();
-    for harness in harnesses.iter().map(|entry| &entry.summary.id) {
-        match Store::facts(store, harness) {
-            Ok(known) => {
-                facts.insert(harness.clone(), known);
-            }
-            Err(error) => log.write(
-                &Log::new(Level::Warn, "store.facts_unread")
-                    .with("harness", harness.as_str())
-                    .with("error", error),
-            ),
-        }
-    }
-    facts
 }
 
 /// `daemon.toml`, and for `serve` where it listens, its `flags` over the file: decided before

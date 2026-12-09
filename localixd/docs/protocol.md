@@ -191,9 +191,17 @@ naming the harness ([Signing a harness in](#signing-a-harness-in)).
 
 `ai.localix/protocol` in the capabilities' `_meta` advertises the extension; its value is the
 contract's protocol number, 5 today. The daemon puts it in every `initialize` answer
-(`agentCapabilities._meta` for a v1 client). A client that puts it in its own request is sent the
+(`agentCapabilities._meta` for a v1 client), and in `ai.localix/daemon`'s `protocol`: the number
+the connection speaks. That is the client's own number while the daemon still serves it (from the
+oldest it keeps, 5 today, to its own), so a newer daemon answers an older client in its terms;
+otherwise it is the daemon's number, and the client knows which side is behind: a number below
+its own is an older daemon, which the client updates to its own version (the SDK's version is the
+daemon's), and a number above it a daemon that has dropped it. A new method, a new optional field
+and a new value of an enum a client receives (every one is open) raise no number; a change a
+client must follow raises it, the daemon keeps serving the clients of the release before, and the
+daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -1202,6 +1210,87 @@ changes the one list.
 {"jsonrpc":"2.0","id":47,"result":{"favorites":["gpt-5"]}}
 ```
 
+### `_ai.localix/prefs/get` and `prefs/set`
+
+The person's settings: one map of keys to JSON values for the machine, kept in `daemon.db` (it
+survives a restart), so every client of the daemon reads the same settings and hears when another
+changes one. The daemon stores keys and never reads a value: each client owns the schema of the
+keys it uses. A key every client shares is plain (`chat.enter-sends`); a key of one product has
+the product's name as its first segment (`desktop.theme`, `vscode.location`). A key is segments
+of `a-z`, `0-9` and `-`, each starting with a letter, joined by dots
+(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$`), at most 64 bytes.
+
+`get` answers every key with its value (`prefs`). `set` gives `key` the JSON `value`, or takes
+the key away when `value` is `null`, and answers the whole map after the call. Setting a key to
+the value it has, or removing one that is not there, changes nothing: it is answered with the
+map, written nowhere and told to no one. The map holds at most 256 keys and a value at most
+16 KiB of JSON (as compact text); a key the contract does not take, a value past its bound or a
+new key past the map's is refused with `-32602` and its reason in `data`, and nothing is kept:
+the daemon never drops a setting to make room. A change is kept by the store before it is
+answered; then every client that advertised the extension is sent `_ai.localix/prefs/changed`
+with the whole map, the one that made the change too. Both methods are free: every device the
+daemon accepts reads and changes the one map.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":48,"method":"_ai.localix/prefs/get","params":{}}
+{"jsonrpc":"2.0","id":48,"result":{"prefs":{"chat.enter-sends":true}}}
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/prefs/set","params":{"key":"desktop.theme","value":"dark"}}
+{"jsonrpc":"2.0","id":49,"result":{"prefs":{"chat.enter-sends":true,"desktop.theme":"dark"}}}
+{"jsonrpc":"2.0","id":50,"method":"_ai.localix/prefs/set","params":{"key":"chat.enter-sends","value":null}}
+{"jsonrpc":"2.0","id":50,"result":{"prefs":{"desktop.theme":"dark"}}}
+```
+
+### `_ai.localix/daemon/info`, `daemon/restart`, `daemon/logs`, `daemon/logs/follow`
+
+The daemon itself, for whoever manages the machine: only a device with `devices.manage` (the
+`owner` profile, and the unlisted `local` device) may call these four; any other is refused with
+`-32003`.
+
+`info` is what the daemon is, read anew at each call: its version, start and uptime (as
+`machine/info` says them), the newest protocol number it speaks, its process id, its folder, its
+log's file (absent when it logs to its error output), the socket and the TCP address it listens
+on (absent on stdio, and without a port), its store (path, format, bytes with its write-ahead
+log), its link (`off`, `up` or `down`, the service's address and since when; absent when this
+process keeps none; never a credential), its program's file and whether it lies under the
+daemon's own folder (`own`) or not (`elsewhere`), and `restartable`.
+
+`restart` runs the daemon again in place. It is answered `{}` at once; from then on a new
+`session/prompt` is refused with `-32600`, the turns in flight are waited for at most 30 seconds,
+every harness is stopped and the store's writes answered as for a stop, every connection closes,
+and the same program file runs again in the same process with the same arguments and environment,
+so its process id stays. A client connects again and says `initialize` to the new daemon. Only
+`localixd serve` restarts, on a system that can run a program again in its own process (not
+Windows); elsewhere `restartable` is false and the call is refused with `-32600`, `data.reason`
+saying why. A stop asked during the wait (SIGTERM) wins: the daemon ends and does not come back.
+
+`logs` answers the last `lines` (200 when absent, 1 to 2000) of the daemon's log file, oldest
+first, of `level` and above when one is named (`warn`, then `info`, then `debug`), reading the file
+moved aside before it when the file alone has too few. Each line the daemon wrote is a `line`
+entry: its moment, level, event and fields, every field a string; anything else in the file (a
+crash's message), and a line longer than 4096 bytes cut there, is a `text` entry, given whatever
+the level. Lines are written at the level `LOCALIXD_LOG` names (`warn` by default), so a less
+important one is in no file. A daemon that logs to its error output answers no entries and no
+`file`. `logs/follow` with `on` true sends this connection `_ai.localix/daemon/log` with each line
+the daemon writes from then on, until it calls again with `on` false or closes; with nobody
+following, nothing is collected.
+
+The log never holds a credential: a field named like a secret (`token`, `authorization`,
+`cookie`, `ticket`, `secret`, `password`, `apikey`…) is written `[redacted]`, and a bearer
+credential or a `token=`, `ticket=`, `key=` value inside any text is cut out as the line is
+written; `logs` and `follow` give the lines as written. A secret in a field of another name and
+in no such form would be written as it is, so a field that may carry one is named so.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/daemon/info","params":{}}
+{"jsonrpc":"2.0","id":51,"result":{"daemon":{"version":"0.7.0","startedAt":"2026-12-08T09:00:00.000Z","uptimeSeconds":120},"protocol":5,"pid":4242,"folder":"/home/ada/.localixd","logFile":"/home/ada/.localixd/daemon.log","socket":"/home/ada/.localixd/daemon.sock","store":{"path":"/home/ada/.localixd/daemon.db","format":7,"bytes":40960},"link":{"state":"up","url":"https://remote.example.com","since":"2026-12-08T09:00:01.000Z"},"program":{"path":"/home/ada/.localixd/bin/localixd","place":"own"},"restartable":true}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/daemon/logs","params":{"lines":2,"level":"info"}}
+{"jsonrpc":"2.0","id":52,"result":{"entries":[{"kind":"line","at":"2026-12-08T09:00:00.120Z","level":"info","event":"socket.listening","fields":{"path":"/home/ada/.localixd/daemon.sock"}},{"kind":"text","text":"thread 'main' panicked"}],"file":"/home/ada/.localixd/daemon.log"}}
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/daemon/logs/follow","params":{"on":true}}
+{"jsonrpc":"2.0","id":53,"result":{}}
+{"jsonrpc":"2.0","id":54,"method":"_ai.localix/daemon/restart","params":{}}
+{"jsonrpc":"2.0","id":54,"result":{}}
+```
+
 ### `_ai.localix/browser/serve` and `browser/call`
 
 The machine's browser: the MCP server Localix Code for Chrome serves (its tabs, pages, clicks and
@@ -1373,6 +1462,40 @@ changed nothing.
   "jsonrpc": "2.0",
   "method": "_ai.localix/models/favorites_changed",
   "params": { "favorites": ["gpt-5"] }
+}
+```
+
+`_ai.localix/prefs/changed`: a setting changed, from any client: every setting now, each key with
+its value. Sent after a change that altered the map, not for one that changed nothing.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/prefs/changed",
+  "params": { "prefs": { "desktop.theme": "dark" } }
+}
+```
+
+`_ai.localix/daemon/log`: lines the daemon wrote, oldest first, sent only to the connections that
+follow its log (`_ai.localix/daemon/logs/follow`), as `daemon/logs` reads them. `missed` counts
+the lines written since the last notification that are not among these, as the daemon wrote them
+faster than they could be sent; it is absent when none was.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/daemon/log",
+  "params": {
+    "entries": [
+      {
+        "kind": "line",
+        "at": "2026-12-08T09:00:05.000Z",
+        "level": "warn",
+        "event": "link.down",
+        "fields": { "error": "connection refused" }
+      }
+    ]
+  }
 }
 ```
 
@@ -1633,6 +1756,7 @@ Error answers are JSON-RPC errors with ACP's codes; a v1 client gets the same co
 
 | Code     | Meaning                                                                                                    |
 | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `-32600` | not taken now: before `initialize`, a restart refused (`data.reason`), a prompt while restarting           |
 | `-32601` | no such method, or one the other side does not offer                                                       |
 | `-32602` | params that do not parse, a folder that is not real, a value a select does not offer, a refused files call |
 | `-32603` | the daemon or the machine failed (`data.details`), a harness that did not start                            |

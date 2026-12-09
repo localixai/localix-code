@@ -1,9 +1,11 @@
 //! Bounded reads the core asks for and their answers: a session's folder, a session file's print,
-//! the files family's calls and a harness's program asked for its usage; `localixd-fs` reads and `localixd-files` decides.
+//! the files family's calls, the machine's and the daemon's facts, the daemon's log and a
+//! harness's program asked for its usage; `localixd-fs` reads and `localixd-files` decides.
 
 use localixd_contracts::ext::manage::RegistryAgent;
 
 use super::ask::{Ask, AskFailure};
+use super::daemon_facts::{DaemonFacts, LogAsk, LogTail};
 use super::files_call::{FilesCall, FilesDone, FilesFailure};
 use super::harness_change::{ChangeFailure, HarnessChange};
 use super::machine_facts::MachineFacts;
@@ -23,6 +25,10 @@ pub enum ReadCall {
     Files(Box<FilesCall>),
     /// What this machine is (`_ai.localix/machine/info`).
     Machine,
+    /// What the daemon is and where it keeps its things (`_ai.localix/daemon/info`).
+    Daemon,
+    /// The last lines of the daemon's own log (`_ai.localix/daemon/logs`).
+    Log(LogAsk),
     /// Every harness checked against this machine again (`_ai.localix/harnesses/refresh`): the
     /// registry fetched and the agents installed here found again, then each command and
     /// version, as at boot. `network`: the registry fetched again (a client's refresh), else
@@ -54,6 +60,11 @@ pub enum ReadAnswer {
     Files(Result<FilesDone, FilesFailure>),
     /// What a [`ReadCall::Machine`] found.
     Machine(Box<MachineFacts>),
+    /// What a [`ReadCall::Daemon`] found, or why the shell could not say.
+    Daemon(Result<Box<DaemonFacts>, String>),
+    /// What a [`ReadCall::Log`] found, or why the log's file could not be read (a missing file
+    /// is no entries, not an error).
+    Log(Result<LogTail, String>),
     /// What a [`ReadCall::Harnesses`] found, every harness as at boot; or why the check could
     /// not be made (a `harnesses.toml` that no longer reads).
     Harnesses(Result<Vec<crate::harnesses::HarnessEntry>, String>),

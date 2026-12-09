@@ -256,7 +256,8 @@ impl Rig {
                 | Effect::Devices(..)
                 | Effect::Watch(_)
                 | Effect::Read(..)
-                | Effect::Git(..) => {}
+                | Effect::Git(..)
+                | Effect::FollowLog(_) => {}
             }
         }
         for input in stored {

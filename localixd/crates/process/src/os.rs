@@ -4,8 +4,8 @@
 //! contract) names these ports alone.
 //!
 //! - [`ProcessTree`]: a child and everything it starts, stopped as one, and how a child ended;
-//! - [`Processes`]: the machine's other processes: one asked to end, this one asked to end, the
-//!   table of what runs;
+//! - [`Processes`]: the machine's other processes: one asked to end, this one asked to end or
+//!   replaced by another program, the table of what runs;
 //! - [`Pty`]: a program in a terminal of its own.
 
 use std::ffi::{OsStr, OsString};
@@ -109,6 +109,13 @@ pub(crate) trait Processes {
 
     /// The processes `pids` name, those still there; none when the table cannot be read.
     fn these(pids: &[u32]) -> impl Future<Output = Option<Vec<Row>>> + Send;
+
+    /// Whether this system can run another program in this very process ([`Self::replace_self`]).
+    const REPLACES_SELF: bool;
+
+    /// Runs `program` with `args` in this very process, its id, environment and folder kept:
+    /// returns only when that fails, with why.
+    fn replace_self(program: &OsStr, args: &[OsString]) -> io::Error;
 }
 
 /// A program in a terminal of its own: what it prints read as it comes, what is typed written,

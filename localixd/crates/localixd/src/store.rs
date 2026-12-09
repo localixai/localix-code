@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use localixd_contracts::ext::models::ModelValue;
+use localixd_contracts::ext::prefs::Prefs;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::store::Store;
 use localixd_core::{Input, Level, Log, StoreAnswer, StoreCall};
@@ -106,15 +107,36 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
                 .collect();
             store.set_favorites(&values).map(|()| StoreAnswer::Done)
         }
+        StoreCall::SetPref { key, value } => {
+            let text = value.as_ref().map(serde_json::Value::to_string);
+            store
+                .set_pref(key.as_str(), text.as_deref())
+                .map(|()| StoreAnswer::Done)
+        }
     };
     answered.unwrap_or_else(|error| StoreAnswer::Failed(error.to_string()))
 }
 
-/// The models the person starred, as the store kept them; none when it cannot be read, said in
-/// the log (the list is then written whole at the next change).
-pub(crate) fn starred(store: &SqliteStore, log: Logger) -> Vec<ModelValue> {
-    Store::favorites(store).unwrap_or_else(|error| {
+/// What the person chose that the store keeps for every client, read once at boot.
+#[derive(Debug)]
+pub(crate) struct Chosen {
+    /// The models the person starred, the first starred first.
+    pub(crate) favorites: Vec<ModelValue>,
+    /// The settings the person's clients keep.
+    pub(crate) prefs: Prefs,
+}
+
+/// The models the person starred and the settings, as the store kept them; either is none when
+/// it cannot be read, said in the log (the list is then written whole at the next change, and a
+/// setting kept again when a client sets it).
+pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
+    let favorites = Store::favorites(store).unwrap_or_else(|error| {
         log.write(&Log::new(Level::Warn, "store.favorites_unread").with("error", error));
         Vec::new()
-    })
+    });
+    let prefs = Store::prefs(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.prefs_unread").with("error", error));
+        Prefs::new()
+    });
+    Chosen { favorites, prefs }
 }

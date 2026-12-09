@@ -21,11 +21,13 @@ export type {
 } from './api.js'
 export { connect } from './connect.js'
 export type { Connection, ConnectOptions } from './connect.js'
+export { DAEMON_VERSION } from './daemon-version.js'
 export {
   ACP_VERSION,
   checkInitialize,
   initializeParams,
   LOCALIX_PROTOCOL,
+  OLDEST_DAEMON_PROTOCOL,
   PROTOCOL_KEY,
 } from './handshake.js'
 export type { AnswerFailure, InitializeVerdict } from './handshake.js'

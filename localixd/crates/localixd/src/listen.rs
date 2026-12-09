@@ -16,7 +16,7 @@ pub use owner::owner_token;
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use localixd_config::daemon::Port;
 use localixd_core::{Level, Log};
@@ -204,9 +204,25 @@ fn turned_away(log: Logger, peer: SocketAddr) {
 #[derive(Debug)]
 pub struct Listening {
     tasks: JoinSet<()>,
+    /// The socket (on Windows, the named pipe) listened on.
+    socket: PathBuf,
+    /// The TCP address taken (`127.0.0.1:7777`, the port a 0 took); none when no port is set.
+    tcp: Option<String>,
 }
 
 impl Listening {
+    /// The socket (on Windows, the named pipe) listened on.
+    #[must_use]
+    pub fn socket(&self) -> &Path {
+        &self.socket
+    }
+
+    /// The TCP address taken; none when no port is set.
+    #[must_use]
+    pub fn tcp(&self) -> Option<&str> {
+        self.tcp.as_deref()
+    }
+
     /// Stops every listener and the gate.
     pub async fn stop(mut self) {
         self.tasks.abort_all();
@@ -219,6 +235,7 @@ impl Listening {
 #[must_use]
 fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Listening {
     let mut tasks = JoinSet::new();
+    let path = socket.path().to_owned();
     let (gate, asks) = mpsc::channel(GATE_QUEUE);
     tasks.spawn(keep_gate(setup.clone(), asks));
     let (on_socket, log) = (gate.clone(), setup.log);
@@ -236,8 +253,11 @@ fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Liste
             }
         }
     });
+    let mut address = None;
     if let Some((tcp, decided)) = tcp {
         let port = tcp.port().unwrap_or(0);
+        let host = decided.tcp().host;
+        address = Some(String::from(localixd_config::daemon::Tcp { host, port }));
         let tcp_setup = setup.clone();
         tasks.spawn(async move {
             loop {
@@ -255,5 +275,9 @@ fn start(socket: Socket, tcp: Option<(Tcp, Port)>, setup: &ListenSetup) -> Liste
             }
         });
     }
-    Listening { tasks }
+    Listening {
+        tasks,
+        socket: path,
+        tcp: address,
+    }
 }

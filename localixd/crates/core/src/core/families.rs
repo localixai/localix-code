@@ -1,0 +1,75 @@
+//! Each client's call, answer and due moment handed to the family it belongs to: one match per
+//! kind over the closed families, so a new family is a line in each and nothing else.
+
+use super::Core;
+use localixd_contracts::acp::Error;
+use serde_json::json;
+
+use crate::machine::{Caller, Due, Machine, Reply, Waiting};
+use crate::route::Call;
+use crate::{harnesses, sessions};
+
+impl Core {
+    /// A client's call to the family that serves it, past the gate.
+    pub(super) fn dispatch(&mut self, from: Caller, call: Call) {
+        match call {
+            Call::Protocol(call) => self.protocol.call(&mut self.world, from, call),
+            // A restarting daemon takes no new turn: it waits for those in flight alone.
+            Call::Sessions(sessions::Call::Prompt(..)) if self.daemon.restarting() => {
+                let error = Error::invalid_request().data(
+                    json!({ "reason": "the daemon is restarting; send it again once it is back" }),
+                );
+                self.world.answer(from.conn, from.req, Err(error));
+            }
+            Call::Sessions(call) => self.sessions.call(&mut self.world, from, call),
+            Call::Index(call) => self.index.call(&mut self.world, from, call),
+            Call::Access(call) => self.access.call(&mut self.world, from, call),
+            Call::Files(call) => self.files.call(&mut self.world, from, call),
+            Call::Git(call) => self.git.call(&mut self.world, from, call),
+            Call::Host(call) => self.host.call(&mut self.world, from, call),
+            Call::Usage(call) => self.usage.call(&mut self.world, from, call),
+            Call::Auth(call) => self.auth.call(&mut self.world, from, call),
+            Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
+            Call::Models(call) => self.models.call(&mut self.world, from, call),
+            Call::Prefs(call) => self.prefs.call(&mut self.world, from, call),
+            Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
+        }
+    }
+
+    /// An answer to the family whose request it answers.
+    pub(super) fn route_reply(&mut self, waiting: Waiting, reply: Reply) {
+        match waiting {
+            Waiting::Pool(harnesses::Waiting::Initialize(conn)) => match reply {
+                Reply::Rpc(result) => self.world.initialized(conn, result),
+                Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {}
+            },
+            Waiting::Sessions(waiting) => self.sessions.answered(&mut self.world, waiting, reply),
+            Waiting::Index(waiting) => self.index.answered(&mut self.world, waiting, reply),
+            Waiting::Access(waiting) => self.access.answered(&mut self.world, waiting, reply),
+            Waiting::Files(waiting) => self.files.answered(&mut self.world, waiting, reply),
+            Waiting::Git(waiting) => self.git.answered(&mut self.world, waiting, reply),
+            Waiting::Host(waiting) => self.host.answered(&mut self.world, waiting, reply),
+            Waiting::Auth(waiting) => self.auth.answered(&mut self.world, waiting, reply),
+            Waiting::Usage(waiting) => self.usage.answered(&mut self.world, waiting, reply),
+            Waiting::Terminals(waiting) => {
+                self.terminals.answered(&mut self.world, waiting, reply);
+            }
+            Waiting::Models(waiting) => self.models.answered(&mut self.world, waiting, reply),
+            Waiting::Prefs(waiting) => self.prefs.answered(&mut self.world, waiting, reply),
+            Waiting::Daemon(waiting) => self.daemon.answered(&mut self.world, waiting, reply),
+        }
+    }
+
+    /// A due moment to the family that armed it.
+    pub(super) fn due(&mut self, due: Due) {
+        match due {
+            Due::Pool(harnesses::Due::Idle(conn)) => self.world.idle_due(conn),
+            Due::Sessions(due) => self.sessions.due(&mut self.world, due),
+            Due::Index(due) => self.index.due(&mut self.world, due),
+            Due::Access(due) => self.access.due(&mut self.world, due),
+            Due::Usage(due) => self.usage.due(&mut self.world, due),
+            Due::Terminals(due) => self.terminals.due(&mut self.world, due),
+            Due::Daemon(due) => self.daemon.due(&mut self.world, due),
+        }
+    }
+}

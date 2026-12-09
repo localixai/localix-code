@@ -15,7 +15,7 @@ use localixd_contracts::acp::{
     SessionDeleteCapabilities, SessionOptionsCapabilities,
 };
 use localixd_contracts::meta::{
-    DAEMON, DaemonMeta, LOCALIX_PROTOCOL, ProtocolNumber, advertised, advertisement,
+    DAEMON, DaemonMeta, ProtocolNumber, advertised, advertisement_of, spoken,
 };
 use localixd_contracts::wire::True;
 use serde_json::Value;
@@ -67,7 +67,10 @@ impl Machine for Protocol {
             Call::Initialize(request) => {
                 world.peers.initialized(from.conn, speaks(&request));
                 world.peers.taking(from.conn, takes(&request));
-                let answer = initialize_response(world, from.conn)
+                // The connection speaks the client's number while the daemon serves it, so a
+                // newer daemon answers an older client in its own terms (`meta::spoken`).
+                let protocol = spoken(advertised(request.capabilities.meta.as_ref()));
+                let answer = initialize_response(world, from.conn, protocol)
                     .and_then(|response| world.serialized(&response))
                     .map(with_auth_methods);
                 let ready = answer.is_ok();
@@ -122,14 +125,15 @@ fn with_auth_methods(answer: Value) -> Value {
     Value::Object(ordered)
 }
 
-/// The answer to a v2 `initialize` on `conn`.
+/// The answer to a v2 `initialize` on `conn`, which speaks `protocol` of the extension.
 fn initialize_response(
     world: &mut World,
     conn: ConnId,
+    protocol: u32,
 ) -> Result<InitializeResponse, localixd_contracts::acp::Error> {
     let daemon = DaemonMeta {
         version: world.version().to_owned(),
-        protocol: ProtocolNumber::new(u64::from(LOCALIX_PROTOCOL))
+        protocol: ProtocolNumber::new(u64::from(protocol))
             .map_err(|_out_of_range| localixd_contracts::acp::Error::internal_error())?,
         harnesses: world
             .pool()
@@ -167,7 +171,7 @@ fn initialize_response(
     .capabilities(
         AgentCapabilities::new()
             .session(session)
-            .meta(advertisement()),
+            .meta(advertisement_of(protocol)),
     )
     .meta(meta))
 }

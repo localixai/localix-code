@@ -1,9 +1,11 @@
 //! [`Processes`] on Unix: a process is asked to end by SIGTERM, this one hears SIGTERM and SIGINT
-//! (tokio's handlers), and the table is read from `/proc` on Linux (`proc.rs`) and from `ps`
+//! (tokio's handlers) and becomes another program by `exec`, and the table is read from `/proc` on Linux (`proc.rs`) and from `ps`
 //! elsewhere (macOS), run through this crate (no `unsafe`, P5) with the locale and the zone
 //! fixed, so a start time reads the same in every run.
 
+use std::ffi::{OsStr, OsString};
 use std::io;
+use std::os::unix::process::CommandExt as _;
 
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::signal::unix::{SignalKind, signal};
@@ -15,6 +17,12 @@ use crate::run::{Ended, Run};
 use crate::table::Row;
 
 impl Processes for Unix {
+    const REPLACES_SELF: bool = true;
+
+    fn replace_self(program: &OsStr, args: &[OsString]) -> io::Error {
+        std::process::Command::new(program).args(args).exec()
+    }
+
     fn ask_to_end(pid: u32) -> io::Result<()> {
         let target = i32::try_from(pid)
             .ok()

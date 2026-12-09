@@ -2,15 +2,18 @@
 //! machine failing would (the client is answered `-32603`); its facts are fixed, so a
 //! `_ai.localix/machine/info` is answered the same in every run of a seed. Its harnesses are
 //! installed by their absolute paths (so their folders are followed), and a check of them finds
-//! one more since the boot: `found`, its sessions in a folder of its own.
+//! one more since the boot: `found`, its sessions in a folder of its own. The daemon on it serves
+//! one client on its stdio with its log on its error output, as `acp --embedded` does.
 
+use localixd_contracts::ext::daemon::{DaemonProgram, DaemonStore, ProgramPlace};
 use localixd_contracts::ext::harnesses::{HarnessSource, HarnessStateKind, HarnessSummary};
 use localixd_contracts::ext::machine::MachineName;
 use localixd_contracts::frame::AskId;
 use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Count;
 use localixd_core::{
-    FilesFailure, GitAnswer, GitFailure, HarnessEntry, Input, Launch, MachineFacts, ReadAnswer,
+    AskFailure, DaemonFacts, FilesFailure, FolderRead, GitAnswer, GitFailure, HarnessEntry, Input,
+    Launch, LogTail, MachineFacts, Print, ReadAnswer, ReadCall,
 };
 
 /// A files call's answer: the fake machine has no files.
@@ -39,6 +42,37 @@ pub(crate) fn facts(ask: AskId) -> Option<Input> {
         memory: Count::constant::<{ 16 * 1024 * 1024 * 1024 }>(),
     };
     Some(Input::Read(ask, ReadAnswer::Machine(Box::new(facts))))
+}
+
+/// The daemon's facts: fixed, as the machine's are.
+pub(crate) fn daemon(ask: AskId) -> Input {
+    let facts = DaemonFacts {
+        pid: Count::constant::<4242>(),
+        folder: "/fake/home/.localixd".to_owned(),
+        log_file: None,
+        socket: None,
+        tcp: None,
+        store: DaemonStore {
+            path: "/fake/home/.localixd/daemon.db".to_owned(),
+            format: Count::constant::<1>(),
+            bytes: Count::constant::<4096>(),
+        },
+        link: None,
+        program: DaemonProgram {
+            path: "/fake/bin/localixd".to_owned(),
+            place: ProgramPlace::Elsewhere.into(),
+        },
+    };
+    Input::Read(ask, ReadAnswer::Daemon(Ok(Box::new(facts))))
+}
+
+/// The daemon's log: on its error output, so no file and no lines.
+pub(crate) fn log(ask: AskId) -> Input {
+    let tail = LogTail {
+        file: None,
+        entries: Vec::new(),
+    };
+    Input::Read(ask, ReadAnswer::Log(Ok(tail)))
 }
 
 /// The boot's harnesses as installed here: each command at `/fake/bin/<argv0>`.
@@ -90,4 +124,35 @@ pub(crate) fn change(ask: AskId) -> Input {
 pub(crate) fn registry(ask: AskId) -> Input {
     let why = "the simulation reaches no registry".to_owned();
     Input::Read(ask, ReadAnswer::RegistryAgents(Err(why)))
+}
+
+/// A read of the fake machine, answered as the simulation's machine would; `printed` is a session
+/// file's print where the simulation wrote one. None only when the machine's facts cannot be made
+/// (they can).
+pub(crate) fn read(
+    ask: AskId,
+    call: ReadCall,
+    printed: impl Fn(&str) -> Option<Print>,
+) -> Option<Input> {
+    let answer = match call {
+        // Every folder of the fake machine is one, by the path it was named by.
+        ReadCall::Folder(path) => ReadAnswer::Folder(FolderRead::Real(path)),
+        ReadCall::Print(path) => ReadAnswer::Print(printed(&path)),
+        // No files and no repositories: each call fails as the machine failing would; the
+        // machine's and the daemon's facts are fixed.
+        ReadCall::Files(_) => return Some(files(ask)),
+        ReadCall::Machine => return facts(ask),
+        ReadCall::Daemon => return Some(daemon(ask)),
+        ReadCall::Log(_) => return Some(log(ask)),
+        ReadCall::Harnesses { .. } => return Some(harnesses(ask)),
+        // No registry is reached: a change fails as an offline one would, and the registry
+        // cannot be read.
+        ReadCall::HarnessChange(_) => return Some(change(ask)),
+        ReadCall::RegistryAgents => return Some(registry(ask)),
+        // No harness's program runs: an ask fails as one that could not start.
+        ReadCall::Ask(_) => {
+            ReadAnswer::Asked(Err(AskFailure::NotStarted("no such program".to_owned())))
+        }
+    };
+    Some(Input::Read(ask, answer))
 }

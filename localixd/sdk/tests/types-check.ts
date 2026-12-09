@@ -32,6 +32,11 @@ export async function wrongCalls(): Promise<void> {
   // `favorites` takes no params and answers the values in the order starred.
   const starred: string[] = (await localix.request('_ai.localix/models/favorites')).favorites
   starred.push('a model value')
+  // @ts-expect-error -- setting a pref needs `key` and `value` (`null` removes the key).
+  await localix.request('_ai.localix/prefs/set', { key: 'desktop.theme' })
+  // `prefs/get` takes no params and answers every key with its value, which the client reads.
+  const prefs: Record<string, unknown> = (await localix.request('_ai.localix/prefs/get')).prefs
+  prefs['chat.enter-sends'] = true
   // @ts-expect-error -- `session/new` needs its params.
   await acp.request('session/new')
   // @ts-expect-error -- `cwd` is a string.

@@ -2,10 +2,13 @@
 //! has made: what it read of the machine or of the store, or decided, once at start.
 
 use localixd_contracts::ext::models::ModelValue;
+use localixd_contracts::ext::prefs::Prefs as Kept;
 
 use super::Core;
+use crate::daemon::Restart;
 use crate::harnesses;
 use crate::models::Models;
+use crate::prefs::Prefs;
 use crate::terminals::TerminalLimits;
 
 impl Core {
@@ -38,6 +41,23 @@ impl Core {
     #[must_use]
     pub fn with_favorites(mut self, favorites: Vec<ModelValue>) -> Self {
         self.models = Models::new(favorites);
+        self
+    }
+
+    /// The same, with the settings the person's clients keep as the store kept them: the map
+    /// the daemon starts from.
+    #[must_use]
+    pub fn with_prefs(mut self, prefs: Kept) -> Self {
+        self.prefs = Prefs::new(prefs);
+        self
+    }
+
+    /// The same, restarting itself as `restart` says (`_ai.localix/daemon/restart`): the shell
+    /// that runs `serve` on a system that can replace its process says it can; without, a
+    /// restart is refused.
+    #[must_use]
+    pub fn with_restart(mut self, restart: Restart) -> Self {
+        self.daemon.can_restart(restart);
         self
     }
 

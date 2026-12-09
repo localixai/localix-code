@@ -1,6 +1,6 @@
 //! The store adapter, layer 2 (AGENTS.md R3): `localixd_contracts::store::Store` over SQLite in
-//! the store's format (`STORE_VERSION` 6, the tables `sessions`, `harness_facts` and `favorites`, WAL;
-//! `tests/fixtures/README.md`), so the daemon opens a machine's `daemon.db` and keeps every
+//! the store's format (`STORE_VERSION` 7, the tables `sessions`, `harness_facts`, `favorites` and
+//! `prefs`, WAL; `tests/fixtures/README.md`), so the daemon opens a machine's `daemon.db` and keeps every
 //! session id clients hold.
 //! Files 0600 with their `-wal` and `-shm` (S4); a damaged entry read as nothing known. A file
 //! of an older released format is migrated in place, step by step, a copy of it kept beside it
@@ -23,6 +23,7 @@ mod file;
 mod id;
 mod migrate;
 mod port;
+mod prefs;
 mod schema;
 mod sessions;
 mod steps;

@@ -2,6 +2,7 @@
 //! calls: each call is the inherent one, its error put in the port's terms by the `From` below.
 
 use localixd_contracts::ext::models::ModelValue;
+use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::{HarnessFacts, SessionKey, SessionRecord, Store, StoreError};
 
@@ -96,6 +97,28 @@ impl Store for SqliteStore {
             .map(|value| value.as_str().to_owned())
             .collect();
         Self::set_favorites(self, &values).map_err(StoreError::from)
+    }
+
+    fn prefs(&self) -> Result<Prefs, StoreError> {
+        let kept = Self::prefs(self).map_err(StoreError::from)?;
+        // A row whose key is no key or whose value is no JSON (damaged by hand) reads as
+        // nothing (S4).
+        Ok(kept
+            .into_iter()
+            .filter_map(|(key, value)| {
+                let key = PrefKey::try_from(key).ok()?;
+                Some((key, serde_json::from_str(&value).ok()?))
+            })
+            .collect())
+    }
+
+    fn set_pref(
+        &mut self,
+        key: &PrefKey,
+        value: Option<&serde_json::Value>,
+    ) -> Result<(), StoreError> {
+        let text = value.map(serde_json::Value::to_string);
+        Self::set_pref(self, key.as_str(), text.as_deref()).map_err(StoreError::from)
     }
 }
 

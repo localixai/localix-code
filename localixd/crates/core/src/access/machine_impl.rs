@@ -55,6 +55,8 @@ impl Machine for Access {
                         | ReadAnswer::Print(_)
                         | ReadAnswer::Files(_)
                         | ReadAnswer::Machine(_)
+                        | ReadAnswer::Daemon(_)
+                        | ReadAnswer::Log(_)
                         | ReadAnswer::Harnesses(_)
                         | ReadAnswer::HarnessChanged(_)
                         | ReadAnswer::RegistryAgents(_)

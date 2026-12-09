@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# scripts/version-check: localixd's version rises with its contract, against the last release.
+#
+#   scripts/version-check            against the newest `localixd-v*` tag
+#   scripts/version-check <tag>      against that tag
+#
+# A client installs the daemon of its SDK's version, and the SDK's version is the daemon's (D3),
+# so two different contracts must never carry one version: when the extension's protocol, its
+# schema or ACP's schema differs from the release, Cargo.toml's version must be above that
+# release's. And a raise of the protocol keeps serving the clients of the release before:
+# OLDEST_CLIENT_PROTOCOL is at most that release's protocol (from 5 on, the first read open).
+# Needs the release tags (CI checks out with fetch-depth 0); with none it fails, saying so.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+meta=crates/contracts/src/meta.rs
+contract=(crates/contracts/src/meta.rs crates/contracts/schema crates/contracts/tests/fixtures/ai.localix.schema.json)
+
+tag=${1:-$(git tag --list 'localixd-v*' | sort -V | tail -1)}
+if [ -z "$tag" ]; then
+  echo "version-check: no localixd-v* tag here; fetch the tags (git fetch --tags)" >&2
+  exit 1
+fi
+released=${tag#localixd-v}
+
+# A constant's number in meta.rs, now or at the tag.
+constant() { sed -n "s/^pub const $1: u32 = \([0-9]*\);/\1/p"; }
+now_protocol=$(constant LOCALIX_PROTOCOL <"$meta")
+now_oldest=$(constant OLDEST_CLIENT_PROTOCOL <"$meta")
+then_protocol=$(git show "$tag:localixd/$meta" | constant LOCALIX_PROTOCOL)
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+
+# Whether $1 is a higher version than $2: three numbers, compared as numbers.
+above() {
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+}
+
+failed=0
+if ! git diff --quiet "$tag" -- "${contract[@]}"; then
+  if ! above "$version" "$released"; then
+    echo "version-check: the contract changed since $tag (protocol $then_protocol -> $now_protocol)," \
+      "but Cargo.toml still says $version: raise it above $released (and bun run gen in sdk/)" >&2
+    failed=1
+  fi
+fi
+if [ "$then_protocol" -ge 5 ] && [ "$now_oldest" -gt "$then_protocol" ]; then
+  echo "version-check: OLDEST_CLIENT_PROTOCOL $now_oldest drops the clients of $tag" \
+    "(protocol $then_protocol): keep it at $then_protocol or lower for one release" >&2
+  failed=1
+fi
+[ "$failed" = 0 ] && echo "version-check: $version against $tag ($released, protocol $then_protocol -> $now_protocol)"
+exit "$failed"

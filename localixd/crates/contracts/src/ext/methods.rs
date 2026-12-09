@@ -9,6 +9,9 @@ use serde::de::DeserializeOwned;
 use crate::access::{AccessAskParams, AccessAskResult};
 use crate::ext::Bare;
 use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
+use crate::ext::daemon::{
+    DaemonInfoResult, DaemonLogsFollowParams, DaemonLogsParams, DaemonLogsResult,
+};
 use crate::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
 };
@@ -28,6 +31,7 @@ use crate::ext::manage::{
     HarnessesRemoveResult,
 };
 use crate::ext::models::{ModelsFavoriteParams, ModelsFavoritesResult};
+use crate::ext::prefs::{PrefsResult, PrefsSetParams};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -279,6 +283,18 @@ methods! {
     ModelsFavorites = "_ai.localix/models/favorites": Bare => ModelsFavoritesResult;
     /// Stars a model or takes its star away; answers the list after the call.
     ModelsFavorite = "_ai.localix/models/favorite": ModelsFavoriteParams => ModelsFavoritesResult;
+    /// Every setting the person's clients keep, by key.
+    PrefsGet = "_ai.localix/prefs/get": Bare => PrefsResult;
+    /// Gives a key a value, or takes it away with `null`; answers every setting after the call.
+    PrefsSet = "_ai.localix/prefs/set": PrefsSetParams => PrefsResult;
+    /// The daemon's facts for the person who manages it: its folders, addresses, program, link.
+    DaemonInfo = "_ai.localix/daemon/info": Bare => DaemonInfoResult;
+    /// Restarts the daemon in place, once the turns in flight end or their grace has passed.
+    DaemonRestart = "_ai.localix/daemon/restart": Bare => Bare;
+    /// The last lines of the daemon's own log.
+    DaemonLogs = "_ai.localix/daemon/logs": DaemonLogsParams => DaemonLogsResult;
+    /// Sends this connection `_ai.localix/daemon/log` as lines are written, or stops it.
+    DaemonLogsFollow = "_ai.localix/daemon/logs/follow": DaemonLogsFollowParams => Bare;
     /// This connection serves the machine's browser (only the device `browser`).
     BrowserServe = "_ai.localix/browser/serve": BrowserServeParams => Bare;
     /// One MCP request to the machine's browser (only the device `local`).

@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use localixd_contracts::ext::models::ModelValue;
+use localixd_contracts::ext::prefs::PrefKey;
 use localixd_contracts::frame::{AskId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
 use localixd_contracts::store::HarnessFacts;
@@ -53,6 +54,10 @@ pub enum Effect {
     Terminal(TerminalCall),
     /// The answer to a message posted to the MCP bridge ([`Input::Mcp`](crate::Input::Mcp)).
     Mcp(McpCallId, McpReply),
+    /// Every line the daemon's logger writes from now on told back as
+    /// [`Input::Logged`](crate::Input::Logged) (true), or no longer (false): some connection
+    /// follows the log, or none does any more (`_ai.localix/daemon/logs/follow`).
+    FollowLog(bool),
 }
 
 /// A harness process to start: its literal argv and its whole environment (S3).
@@ -124,6 +129,13 @@ pub enum StoreCall {
     Keep(SessionId),
     /// Keeps the models the person starred, the whole list in its order.
     SetFavorites(Vec<ModelValue>),
+    /// Keeps one of the person's settings: `value` under `key`, or the key forgotten when none.
+    SetPref {
+        /// The key.
+        key: PrefKey,
+        /// Its value; none removes the key.
+        value: Option<serde_json::Value>,
+    },
 }
 
 /// How much a log line matters.

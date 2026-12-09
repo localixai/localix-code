@@ -264,6 +264,36 @@
         "result": "#/$defs/ModelsFavoriteResult",
         "description": "Stars the model `value` (`on`: true) or takes its star away (`on`: false) and answers the list after the call. Starring a starred model or unstarring one that is not starred changes nothing. A new star goes last. The list holds at most 200 models: a star past it is refused with -32602. Any device may call it; a change is told to every client as _ai.localix/models/favorites_changed, the caller included."
       },
+      "_ai.localix/prefs/get": {
+        "request": "#/$defs/PrefsGetParams",
+        "result": "#/$defs/PrefsGetResult",
+        "description": "Every setting the person's clients keep (`prefs`: each key with its value), one map for the machine, kept in `daemon.db`, so every client reads the same settings. The daemon stores keys and never reads a value: each client owns the schema of the keys it uses. A key shared by every client is plain (`chat.enter-sends`); a key of one product has the product's name as its first segment (`desktop.theme`, `vscode.location`). Any device may read it."
+      },
+      "_ai.localix/prefs/set": {
+        "request": "#/$defs/PrefsSetParams",
+        "result": "#/$defs/PrefsSetResult",
+        "description": "Gives `key` the JSON `value`, or takes the key away when `value` is null, and answers every setting after the call. A key is segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes; its first segment may name the product that owns it. The daemon keeps at most 256 keys, each value at most 16 KiB of JSON: a key or a value past a limit is refused with -32602 and nothing is kept. Setting a key to the value it has, or removing one that is not there, changes nothing and is told to no one. Any device may call it; a change is told to every client as _ai.localix/prefs/changed, the caller included."
+      },
+      "_ai.localix/daemon/info": {
+        "request": "#/$defs/DaemonInfoParams",
+        "result": "#/$defs/DaemonInfoResult",
+        "description": "The daemon's facts for the person who manages the machine: its version, start and uptime (as `_ai.localix/machine/info` says them), its protocol number, process id, folder, log file, the socket and TCP address it listens on, its store's path, format and size, its link (state, address, since when; never a credential), its program's path and whether it lies under the daemon's own folder, and whether it can restart. Read anew at each call. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
+      },
+      "_ai.localix/daemon/restart": {
+        "request": "#/$defs/DaemonRestartParams",
+        "result": "#/$defs/DaemonRestartResult",
+        "description": "Restarts the daemon in place: answered `{}` at once, then no new turn is taken (`session/prompt` is refused with -32600), the turns in flight are waited for at most 30 seconds, every harness is stopped and the store flushed as for a stop, and the same program is run again in the same process with the same arguments, so its pid stays. Every connection closes; a client connects again and says `initialize` to the new daemon. Only `localixd serve` restarts, on a system that can replace a process's program: elsewhere, and while `restartable` is false in `_ai.localix/daemon/info`, it is refused with -32600, `data.reason` saying why. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
+      },
+      "_ai.localix/daemon/logs": {
+        "request": "#/$defs/DaemonLogsParams",
+        "result": "#/$defs/DaemonLogsResult",
+        "description": "The last `lines` (200 when absent, at most 2000) of the daemon's own log file, oldest first, of `level` and above when one is named: each line it wrote read into its moment, level, event and fields, and text that is not one of its lines given as it is. Lines are written at the level `LOCALIXD_LOG` names (warn by default), so a less important line is in no file. A daemon that writes its log to its error output has no file, and answers no entries. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
+      },
+      "_ai.localix/daemon/logs/follow": {
+        "request": "#/$defs/DaemonLogsFollowParams",
+        "result": "#/$defs/DaemonLogsFollowResult",
+        "description": "With `on`, sends this connection `_ai.localix/daemon/log` with each line the daemon writes from now on, until it calls again with `on` false or closes. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003."
+      },
       "_ai.localix/browser/serve": {
         "request": "#/$defs/BrowserServeParams",
         "result": "#/$defs/BrowserServeResult",
@@ -284,6 +314,10 @@
       "_ai.localix/access/changed": {
         "notification": "#/$defs/AccessChangedNotification",
         "description": "This connection's device was granted something else: the whole new grant, as `initialize` gave it. Only to that device's connections."
+      },
+      "_ai.localix/daemon/log": {
+        "notification": "#/$defs/DaemonLogNotification",
+        "description": "Lines the daemon wrote to its log, as they are written, to each connection that follows it (`_ai.localix/daemon/logs/follow`). Taken from the writer as it writes, never read back from the file; a line is never held back for a slow connection, so a burst may be told only by its count (`missed`)."
       },
       "_ai.localix/files/changed": {
         "notification": "#/$defs/FilesChangedNotification",
@@ -364,6 +398,10 @@
       "_ai.localix/models/favorites_changed": {
         "notification": "#/$defs/ModelsFavoritesChangedNotification",
         "description": "The starred models changed (`_ai.localix/models/favorite`, from any client): the whole list now, in the order starred. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the list."
+      },
+      "_ai.localix/prefs/changed": {
+        "notification": "#/$defs/PrefsChangedNotification",
+        "description": "A setting changed (`_ai.localix/prefs/set`, from any client): every setting now, each key with its value. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the map."
       }
     }
   },
@@ -761,6 +799,27 @@
       "required": ["access"],
       "x-side": "client",
       "x-method": "_ai.localix/access/changed"
+    },
+    "DaemonLogNotification": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogEntry"
+          },
+          "description": "The lines, oldest first."
+        },
+        "missed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Lines written since the last notification that are not among these, as the daemon wrote faster than they could be sent; absent when none was."
+        }
+      },
+      "required": ["entries"],
+      "x-side": "client",
+      "x-method": "_ai.localix/daemon/log"
     },
     "AccessRefusal": {
       "type": "object",
@@ -5644,6 +5703,376 @@
       "x-side": "agent",
       "x-method": "_ai.localix/models/favorite"
     },
+    "PrefsGetParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/prefs/get"
+    },
+    "PrefsGetResult": {
+      "type": "object",
+      "properties": {
+        "prefs": {
+          "description": "Every key kept, with its value as a client gave it.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {}
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["prefs"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/prefs/get"
+    },
+    "PrefsSetParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The key: segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+        },
+        "value": {
+          "description": "Its value, any JSON of at most 16 KiB; null removes the key."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["key", "value"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/prefs/set"
+    },
+    "PrefsSetResult": {
+      "type": "object",
+      "properties": {
+        "prefs": {
+          "description": "Every key kept, with its value as a client gave it.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {}
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["prefs"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/prefs/set"
+    },
+    "DaemonInfoParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/info"
+    },
+    "DaemonInfoResult": {
+      "type": "object",
+      "properties": {
+        "daemon": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "startedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "uptimeSeconds": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["version", "startedAt", "uptimeSeconds"],
+          "description": "Its version, start and uptime, as `_ai.localix/machine/info` says them."
+        },
+        "protocol": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The newest protocol number it speaks (`ai.localix/protocol`)."
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Its process id. A restart replaces the program in the same process, so it stays."
+        },
+        "folder": {
+          "type": "string",
+          "description": "Its own folder, where it keeps its store, keys and logs."
+        },
+        "logFile": {
+          "type": "string",
+          "description": "The file its log is written to; absent when it writes to its error output."
+        },
+        "socket": {
+          "type": "string",
+          "description": "The socket (on Windows, the named pipe) `localixd serve` listens on; absent for a daemon that serves one client on its stdio."
+        },
+        "tcp": {
+          "type": "string",
+          "description": "The TCP address it listens on (`127.0.0.1:7777`), when one is set."
+        },
+        "store": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "format": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "`pragma user_version`: the format this daemon writes, as the store migrates an older file and refuses a newer one."
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Its size on disk."
+            }
+          },
+          "required": ["path", "format", "bytes"],
+          "description": "Its store, `daemon.db`."
+        },
+        "link": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "description": "How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "up"
+                },
+                {
+                  "type": "string",
+                  "const": "down"
+                },
+                {
+                  "title": "other",
+                  "type": "string",
+                  "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                }
+              ]
+            },
+            "url": {
+              "type": "string",
+              "description": "The service's address; absent with no link set. Never a credential."
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "description": "When it came to `state`."
+            }
+          },
+          "required": ["state", "since"],
+          "description": "Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does)."
+        },
+        "program": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Its file, as it was started: what a restart runs again."
+            },
+            "place": {
+              "description": "Where it was put: own (under the daemon's folder, where install.sh puts it and the daemon updates it) or elsewhere (a package manager's folder, an app's bundle, a build). A place a client does not know is shown as it came.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "own"
+                },
+                {
+                  "type": "string",
+                  "const": "elsewhere"
+                },
+                {
+                  "title": "other",
+                  "type": "string",
+                  "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                }
+              ]
+            }
+          },
+          "required": ["path", "place"],
+          "description": "The program it runs from."
+        },
+        "restartable": {
+          "type": "boolean",
+          "description": "Whether `_ai.localix/daemon/restart` can restart it: only `localixd serve`, on a system that can replace a process's program (not Windows)."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["daemon", "protocol", "pid", "folder", "store", "program", "restartable"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/info"
+    },
+    "DaemonRestartParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/restart"
+    },
+    "DaemonRestartResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/restart"
+    },
+    "DaemonLogsParams": {
+      "type": "object",
+      "properties": {
+        "lines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "How many of the last lines; 200 when absent."
+        },
+        "level": {
+          "description": "The least a line must matter: that level and those above it (warn, then info, then debug). Absent, every line. Text that is not a line of the daemon's is always given.",
+          "enum": ["warn", "info", "debug"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/logs"
+    },
+    "DaemonLogsResult": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LogEntry"
+          },
+          "description": "The last lines asked for, oldest first."
+        },
+        "file": {
+          "type": "string",
+          "description": "The file read; absent when the daemon writes its log to its error output, and then there are no entries."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["entries"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/logs"
+    },
+    "DaemonLogsFollowParams": {
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "description": "Whether this connection is sent each line as it is written, until it says false or closes."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["on"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/logs/follow"
+    },
+    "DaemonLogsFollowResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/daemon/logs/follow"
+    },
     "BrowserServeParams": {
       "type": "object",
       "properties": {
@@ -5746,6 +6175,24 @@
       "required": ["favorites"],
       "x-side": "client",
       "x-method": "_ai.localix/models/favorites_changed"
+    },
+    "PrefsChangedNotification": {
+      "type": "object",
+      "properties": {
+        "prefs": {
+          "description": "Every key kept, with its value as a client gave it.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["prefs"],
+      "x-side": "client",
+      "x-method": "_ai.localix/prefs/changed"
     },
     "TerminalsBellNotification": {
       "type": "object",
@@ -5914,6 +6361,108 @@
       },
       "required": ["pid", "argv"],
       "description": "The process in front of a terminal: the leader of the group its terminal gives the keyboard to, as the system says it."
+    },
+    "LogEntry": {
+      "description": "One line of the daemon's log: a line it wrote, or text in its file that is not one (a crash's message), as it is. An entry of a kind a client does not know is skipped.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "line"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "description": "When; absent for a line written without its moment."
+            },
+            "level": {
+              "description": "How much it matters. A level a client does not know is shown as it came.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "warn"
+                },
+                {
+                  "type": "string",
+                  "const": "info"
+                },
+                {
+                  "type": "string",
+                  "const": "debug"
+                },
+                {
+                  "title": "other",
+                  "type": "string",
+                  "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                }
+              ]
+            },
+            "event": {
+              "type": "string",
+              "description": "What happened (`socket.listening`)."
+            },
+            "fields": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "What it happened to, each field as written: a value named like a secret is `[redacted]`, and a credential inside any text is cut out."
+            }
+          },
+          "required": ["kind", "level", "event", "fields"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string",
+              "description": "The text as it is in the file; a line longer than 4096 bytes is given as text too, cut there."
+            }
+          },
+          "required": ["kind", "text"]
+        },
+        {
+          "title": "other",
+          "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "not": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "line"
+                  }
+                },
+                "required": ["kind"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "text"
+                  }
+                },
+                "required": ["kind"]
+              }
+            ]
+          }
+        }
+      ]
     }
   }
 }

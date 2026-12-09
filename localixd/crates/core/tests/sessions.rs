@@ -11,6 +11,8 @@
 
 #[path = "sessions/exit.rs"]
 mod exit;
+#[path = "sessions/restart.rs"]
+mod restart;
 #[path = "sessions/rig.rs"]
 #[allow(
     dead_code,

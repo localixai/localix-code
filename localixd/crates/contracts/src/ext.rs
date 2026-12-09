@@ -14,6 +14,7 @@ use crate::wire::{Meta, present};
 
 pub mod browser;
 pub mod contract;
+pub mod daemon;
 pub mod devices;
 pub mod files;
 pub mod git;
@@ -25,6 +26,7 @@ pub mod methods;
 pub mod models;
 pub mod notifications;
 mod paths;
+pub mod prefs;
 mod search;
 pub mod sessions;
 pub mod sign_in;

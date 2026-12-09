@@ -143,7 +143,7 @@ fn a_step_another_daemon_took_meanwhile_is_not_taken_again() {
     let (_dir, path, mut first) = v5();
     assert_eq!(at(&first), 5);
     let mut second = Connection::open(&path).unwrap();
-    run(&mut second, &path, STEPS).unwrap();
+    run(&mut second, &path, &STEPS[..1]).unwrap();
     in_transaction(&mut first, &path, &STEPS[0]).unwrap();
     assert_eq!(at(&first), 6);
 }

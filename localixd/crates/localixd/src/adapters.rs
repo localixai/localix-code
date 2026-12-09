@@ -118,6 +118,8 @@ pub struct Adapters {
     /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
     /// listens.
     mcp: Option<crate::mcp::McpLink>,
+    /// What the daemon reads of itself (`Adapters::serve_itself`); none before it is given.
+    itself: Option<std::sync::Arc<crate::itself::Itself>>,
 }
 
 impl Adapters {
@@ -143,6 +145,7 @@ impl Adapters {
             groups: crate::groups::Keeper::default(),
             catalog: None,
             mcp: None,
+            itself: None,
         }
     }
 
@@ -177,6 +180,11 @@ impl Adapters {
     /// `_ai.localix/harnesses/refresh`.
     pub fn serve_harnesses(&mut self, catalog: std::sync::Arc<crate::catalog::Catalog>) {
         self.catalog = Some(catalog);
+    }
+
+    /// Reads the daemon's own facts and log with `itself` from now on.
+    pub fn serve_itself(&mut self, itself: crate::itself::Itself) {
+        self.itself = Some(std::sync::Arc::new(itself));
     }
 
     /// Serves the devices calls with `keeper` from now on (`localixd serve`).
@@ -228,6 +236,7 @@ impl Executor for Adapters {
                     self.mailbox.clone(),
                     self.files.clone(),
                     self.catalog.clone(),
+                    self.itself.clone(),
                     ask,
                     call,
                 ));
@@ -243,6 +252,11 @@ impl Executor for Adapters {
             Effect::Watch(call) => self.watch.call(call).await,
             Effect::Log(log) => self.log.write(&log),
             Effect::Exit => {}
+            Effect::FollowLog(on) => {
+                if let Some(tap) = self.log.tap() {
+                    tap.follow(on);
+                }
+            }
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
             Effect::Mcp(call, reply) => {
@@ -315,7 +329,8 @@ impl Executor for Adapters {
             | Input::Retire
             | Input::Started { .. }
             | Input::Preparing(_)
-            | Input::Mcp(_) => {}
+            | Input::Mcp(_)
+            | Input::Logged { .. } => {}
         }
     }
 }

@@ -1,4 +1,4 @@
--- user_version 6
+-- user_version 7
 
 -- table favorites on favorites
 CREATE TABLE favorites (
@@ -15,6 +15,14 @@ CREATE TABLE harness_facts (
   )
 
 -- index sqlite_autoindex_harness_facts_1 on harness_facts, made by SQLite
+
+-- table prefs on prefs
+CREATE TABLE prefs (
+    key text primary key not null,
+    value text not null
+  )
+
+-- index sqlite_autoindex_prefs_1 on prefs, made by SQLite
 
 -- table sessions on sessions
 CREATE TABLE sessions (

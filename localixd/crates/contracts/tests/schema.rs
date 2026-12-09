@@ -275,3 +275,24 @@ fn the_advertisement_is_read_back_and_only_a_protocol_number_advertises() {
         assert_eq!(advertised(Some(&meta)), None, "{meta:?}");
     }
 }
+
+/// The protocol a connection speaks: the client's own number while the daemon still serves it
+/// (from [`OLDEST_CLIENT_PROTOCOL`] to [`LOCALIX_PROTOCOL`]), else the daemon's, which tells the
+/// client which side is behind. A newer daemon so always serves a client it has not dropped.
+#[test]
+fn a_connection_speaks_the_client_s_number_while_the_daemon_serves_it() {
+    use localixd_contracts::meta::{
+        LOCALIX_PROTOCOL, OLDEST_CLIENT_PROTOCOL, ProtocolMeta, advertisement_of, spoken,
+    };
+    let number = |n: u32| ProtocolMeta::new(u64::from(n)).ok();
+    for client in OLDEST_CLIENT_PROTOCOL..=LOCALIX_PROTOCOL {
+        assert_eq!(spoken(number(client)), client);
+    }
+    assert_eq!(spoken(number(LOCALIX_PROTOCOL + 1)), LOCALIX_PROTOCOL);
+    assert_eq!(spoken(number(OLDEST_CLIENT_PROTOCOL - 1)), LOCALIX_PROTOCOL);
+    assert_eq!(spoken(None), LOCALIX_PROTOCOL);
+    assert_eq!(
+        Value::Object(advertisement_of(OLDEST_CLIENT_PROTOCOL)),
+        json!({ localixd_contracts::meta::PROTOCOL: OLDEST_CLIENT_PROTOCOL })
+    );
+}

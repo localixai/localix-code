@@ -10,11 +10,10 @@
 
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::harnesses::{HarnessDetail, HarnessesChanged, HarnessesListResult};
-use localixd_contracts::ext::machine::{DaemonInfo, MachineInfoResult};
+use localixd_contracts::ext::machine::MachineInfoResult;
 use localixd_contracts::ext::manage::{HarnessesAddParams, HarnessesRemoveParams};
 use localixd_contracts::ext::notifications::{HarnessesChangedNote, Notify};
 use localixd_contracts::ids::HarnessId;
-use localixd_contracts::wire::Count;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
@@ -192,11 +191,7 @@ fn info(world: &mut World, reply: Reply) -> Result<Value, localixd_contracts::ac
     let Reply::Read(ReadAnswer::Machine(facts)) = reply else {
         return Err(localixd_contracts::acp::Error::internal_error().data("no machine facts"));
     };
-    let started_at = world
-        .started_at()
-        .ok_or_else(localixd_contracts::acp::Error::internal_error)?;
-    let uptime = Count::new(world.now().as_millis() / 1000)
-        .map_err(|_out_of_range| localixd_contracts::acp::Error::internal_error())?;
+    let daemon = crate::daemon::running(world)?;
     let facts = *facts;
     let result = MachineInfoResult {
         os: facts.os,
@@ -207,11 +202,7 @@ fn info(world: &mut World, reply: Reply) -> Result<Value, localixd_contracts::ac
         hostname: facts.hostname,
         cpus: facts.cpus,
         memory: facts.memory,
-        daemon: DaemonInfo {
-            version: world.version().to_owned(),
-            started_at,
-            uptime_seconds: uptime,
-        },
+        daemon,
         meta: None,
     };
     world.serialized(&result)

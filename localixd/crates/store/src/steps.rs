@@ -58,10 +58,11 @@ pub(crate) const BASELINE: &str = "
 ";
 
 /// Every step, in the order of the versions they produce, one apart from [`BASELINE_VERSION`].
-pub(crate) const STEPS: &[Step] = &[Step {
-    version: 6,
-    kind: Kind::Plain,
-    sql: "
+pub(crate) const STEPS: &[Step] = &[
+    Step {
+        version: 6,
+        kind: Kind::Plain,
+        sql: "
   -- The models the person starred (`_ai.localix/models/favorites`), the first starred at the
   -- lowest position; a value is a model option's value, kept as it came.
   create table favorites (
@@ -69,7 +70,20 @@ pub(crate) const STEPS: &[Step] = &[Step {
     value text not null unique
   );
 ",
-}];
+    },
+    Step {
+        version: 7,
+        kind: Kind::Plain,
+        sql: "
+  -- The settings the person's clients keep (`_ai.localix/prefs/get`): each key with its value
+  -- as JSON text, never read by the daemon.
+  create table prefs (
+    key text primary key not null,
+    value text not null
+  );
+",
+    },
+];
 
 /// The version the last step produces: the format this daemon writes.
 pub(crate) const LATEST: u32 = match STEPS.last() {

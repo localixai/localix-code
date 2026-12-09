@@ -21,7 +21,13 @@ begin;
     position integer primary key,
     value text not null unique
   );
-  pragma user_version = 6;
+  -- The settings the person's clients keep (`_ai.localix/prefs/get`): each key with its value
+  -- as JSON text, never read by the daemon.
+  create table prefs (
+    key text primary key not null,
+    value text not null
+  );
+  pragma user_version = 7;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1);
@@ -41,4 +47,12 @@ insert into favorites (position, value) values (3, 'openrouter/x-ai/grok:beta');
 insert into favorites (position, value) values (4, 'gpt-5');
 delete from favorites where value = 'gpt-5-mini';
 insert into favorites (position, value) values (5, '');
+insert into prefs (key, value) values ('chat.enter-sends', 'true');
+insert into prefs (key, value) values ('desktop.theme', '"dark"');
+insert into prefs (key, value) values ('desktop.theme', '"light"') on conflict (key) do update set value = '"light"';
+insert into prefs (key, value) values ('vscode.location', '{"side":"right","width":320,"pinned":["chat","git"]}');
+insert into prefs (key, value) values ('desktop.zoom', '1.25');
+delete from prefs where key = 'desktop.zoom';
+insert into prefs (key, value) values ('Not A Key', '1');
+insert into prefs (key, value) values ('broken.value', '{not json');
 pragma wal_checkpoint(truncate);

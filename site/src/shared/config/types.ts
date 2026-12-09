@@ -96,6 +96,10 @@ export type Tour = { label: string; width: number; height: number; scenes: { lab
  *  words take the card's whole width. */
 export type Card = { tag?: string; title: string; text: string; media?: Media; links?: NavLink[] };
 
+/** A place the product runs: a picture of it there (a file under public/, with its size in
+ *  pixels), its name, one line, and the way in. */
+export type Place = { name: string; text: string; href: string; label: string; image: { src: string; alt: string; width: number; height: number } };
+
 /** The landing: content/landing.ts. `code` between backticks in a text is drawn as code. A
  *  section left out is not drawn. */
 export type LandingContent = {
@@ -116,6 +120,9 @@ export type LandingContent = {
      *  recording when both are given. */
     tour?: Tour;
   };
+  /** Where the product runs, as a row of equal links under the hero: a picture of it there,
+   *  its name, one line and the way in (`label`, at `href`). */
+  places?: { title: string; aside?: string; items: Place[] };
   /** The cards, one sliding over another under their heading. `aside` is the short line at the
    *  heading's right. */
   loop: { title: string; aside?: string; cards: Card[] };

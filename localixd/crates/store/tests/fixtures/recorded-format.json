@@ -74,5 +74,10 @@
     "wrong-shape": {},
     "never": {}
   },
-  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"]
+  "favorites": ["claude-opus-4-7", "openrouter/x-ai/grok:beta", "gpt-5"],
+  "prefs": {
+    "chat.enter-sends": true,
+    "desktop.theme": "light",
+    "vscode.location": { "side": "right", "width": 320, "pinned": ["chat", "git"] }
+  }
 }

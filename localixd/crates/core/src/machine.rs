@@ -15,8 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, auth, files, git, harnesses, host, index, models, sessions,
-    terminals, usage,
+    ConnId, HarnessConn, World, access, auth, daemon, files, git, harnesses, host, index, models,
+    prefs, sessions, terminals, usage,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -122,6 +122,10 @@ pub enum Waiting {
     Terminals(terminals::Waiting),
     /// The starred models' (the store keeping a change).
     Models(models::Waiting),
+    /// The settings' (the store keeping a change).
+    Prefs(prefs::Waiting),
+    /// The daemon's own (its facts, its log read).
+    Daemon(daemon::Waiting),
 }
 
 impl Waiting {
@@ -144,7 +148,9 @@ impl Waiting {
             | Self::Host(_)
             | Self::Usage(_)
             | Self::Terminals(_)
-            | Self::Models(_) => None,
+            | Self::Models(_)
+            | Self::Prefs(_)
+            | Self::Daemon(_) => None,
         }
     }
 
@@ -166,7 +172,9 @@ impl Waiting {
             | Self::Host(_)
             | Self::Usage(_)
             | Self::Terminals(_)
-            | Self::Models(_) => None,
+            | Self::Models(_)
+            | Self::Prefs(_)
+            | Self::Daemon(_) => None,
         }
     }
 }
@@ -187,6 +195,8 @@ pub enum Due {
     Usage(usage::Due),
     /// The terminals' (their viewers' next frames).
     Terminals(terminals::Due),
+    /// The daemon's own (a restart's wait for the turns in flight).
+    Daemon(daemon::Due),
 }
 
 /// What one machine raised for the others, by the family that raised it.

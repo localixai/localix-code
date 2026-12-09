@@ -1,5 +1,6 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 6, the tables `sessions`, `harness_facts` and `favorites`, WAL) opens here with
+//! `STORE_VERSION` 7, the tables `sessions`, `harness_facts`, `favorites` and `prefs`, WAL) opens
+//! here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
 //! machine's file keeps every session id a client holds across a new build, and the facts'
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
@@ -8,8 +9,9 @@
 //! The file holds three sessions (one titled, one rebound to another harness's session and so not
 //! kept by it, two kept), one
 //! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
-//! steps), the models starred (one taken away again, one row damaged by hand) and two harness rows
-//! damaged by hand. It is the current format's contract: a change to the format is a new step
+//! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
+//! (one set twice, one removed, a row whose key is no key and one whose value is no JSON) and two
+//! harness rows damaged by hand. It is the current format's contract: a change to the format is a new step
 //! and a new recorded file, made by hand and reviewed, the one before kept in `past/` for the
 //! migration tests (`migrations.rs`, `tests/fixtures/README.md`). The checks of a recording are
 //! shared with those tests, which hold a migrated file to its own recording.
@@ -20,7 +22,7 @@ use std::path::Path;
 use localixd_contracts::ids::SessionId;
 use localixd_contracts::store::Store;
 use localixd_store::SqliteStore;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::port::{FullStore, harness};
 
@@ -96,6 +98,13 @@ pub(super) fn favorites_read_as_recorded(store: &SqliteStore, expected: &Value) 
     assert_eq!(read, recorded, "the row damaged by hand reads as nothing");
 }
 
+/// The settings by key; a recording of a format before `prefs` has none.
+pub(super) fn prefs_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    let read = serde_json::to_value(Store::prefs(store).unwrap()).unwrap();
+    let recorded = expected.get("prefs").cloned().unwrap_or_else(|| json!({}));
+    assert_eq!(read, recorded, "the rows damaged by hand read as nothing");
+}
+
 #[test]
 fn every_session_reads_as_recorded() {
     let (expected, mut store, _dir) = opened();
@@ -112,6 +121,12 @@ fn every_harness_has_the_recorded_facts() {
 fn the_favorites_read_as_recorded_in_their_order() {
     let (expected, store, _dir) = opened();
     favorites_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_prefs_read_as_recorded() {
+    let (expected, store, _dir) = opened();
+    prefs_read_as_recorded(&store, &expected);
 }
 
 #[test]

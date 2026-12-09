@@ -9,7 +9,7 @@
 //!
 //! Inside, one [`Machine`] per concern, each lent the shared [`World`] for one step and routed
 //! here: [`protocol`] (`initialize`), [`sessions`], [`index`], [`access`] (the gate every request
-//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`usage`] (each harness's usage, as it says it in its `_meta`
+//! passes first), [`files`], [`git`], [`terminals`], [`models`] (the models people starred), [`prefs`] (the settings their clients keep), [`usage`] (each harness's usage, as it says it in its `_meta`
 //! by its `limits`), and the harness pool ([`harnesses`], part of the world).
 //! `README.md` says which helper owns which module and how one plugs in.
 
@@ -26,12 +26,14 @@ mod world;
 pub mod access;
 pub mod auth;
 pub mod cancel;
+pub mod daemon;
 pub mod files;
 pub mod git;
 pub mod harnesses;
 pub mod host;
 pub mod index;
 pub mod models;
+pub mod prefs;
 pub mod protocol;
 pub mod route;
 pub mod sessions;
@@ -40,12 +42,14 @@ pub mod usage;
 
 pub use clock::Deadlines;
 pub use core::Core;
+pub use daemon::Restart;
 pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
 pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use io::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
+pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
     GitFailure, GitOp, MachineFacts, Print, ReadAnswer, ReadCall, WatchCall, WatchEvent,

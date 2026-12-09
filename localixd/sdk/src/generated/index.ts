@@ -285,6 +285,7 @@ export type {
   AccessAskParams,
   AccessAskResult,
   AccessChangedNotification,
+  DaemonLogNotification,
   AccessRefusal,
   ApprovalsMeta,
   At,
@@ -447,12 +448,25 @@ export type {
   ModelsFavoritesResult,
   ModelsFavoriteParams,
   ModelsFavoriteResult,
+  PrefsGetParams,
+  PrefsGetResult,
+  PrefsSetParams,
+  PrefsSetResult,
+  DaemonInfoParams,
+  DaemonInfoResult,
+  DaemonRestartParams,
+  DaemonRestartResult,
+  DaemonLogsParams,
+  DaemonLogsResult,
+  DaemonLogsFollowParams,
+  DaemonLogsFollowResult,
   BrowserServeParams,
   BrowserServeResult,
   BrowserCallParams,
   BrowserCallResult,
   BrowserRefusal,
   ModelsFavoritesChangedNotification,
+  PrefsChangedNotification,
   TerminalsBellNotification,
   TerminalsClipboardNotification,
   TerminalsFolderNotification,
@@ -462,6 +476,7 @@ export type {
   TerminalsTitleNotification,
   TerminalsForegroundNotification,
   TerminalForeground,
+  LogEntry,
 } from "./types.js";
 export type {
   AgentRequests,
@@ -501,6 +516,7 @@ export type {
   KnownRequestPermissionOutcome,
   KnownCreateElicitationResponse,
   KnownTerminalEntrySource,
+  KnownLogEntry,
 } from "./protocol.js";
 export {
   protocol,
@@ -529,6 +545,7 @@ export {
   isKnownRequestPermissionOutcome,
   isKnownCreateElicitationResponse,
   isKnownTerminalEntrySource,
+  isKnownLogEntry,
 } from "./protocol.js";
 export {
   decoders,

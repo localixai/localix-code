@@ -10,14 +10,16 @@ use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
 use crate::auth::Auth;
+use crate::daemon::Daemon;
 use crate::files::Files;
 use crate::git::Git;
 use crate::host::Host;
 use crate::index::Index;
 use crate::input::{ClientEvent, Input};
 use crate::io::WatchEvent;
-use crate::machine::{Caller, Due, Event, Machine, Reply, Waiting};
+use crate::machine::{Caller, Event, Machine, Reply, Waiting};
 use crate::models::Models;
+use crate::prefs::Prefs;
 use crate::protocol::Protocol;
 use crate::route::{Call, Note};
 use crate::sessions::Sessions;
@@ -27,6 +29,7 @@ use crate::world::{Dest, World};
 use crate::{Boot, ConnId, Effect, Level, Log, Peer, harnesses};
 
 mod builders;
+mod families;
 mod grants;
 mod harness_events;
 
@@ -45,6 +48,8 @@ pub struct Core {
     usage: Usage,
     terminals: Terminals,
     models: Models,
+    prefs: Prefs,
+    daemon: Daemon,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
     retiring: bool,
@@ -76,6 +81,8 @@ impl Core {
             usage: Usage::new(boot.limits).remembering(&boot.facts),
             terminals: Terminals::default(),
             models: Models::default(),
+            prefs: Prefs::default(),
+            daemon: Daemon::default(),
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -88,8 +95,9 @@ impl Core {
         self.world.now = self.world.now.max(now);
         self.step(input);
         self.settle_events();
-        // A retiring daemon ends once the step left no turn in flight; never twice.
-        if self.retiring && !self.world.shutting_down() && !self.sessions.turning() {
+        // A retiring or restarting daemon ends once the step left no turn in flight; never twice.
+        let leaving = self.retiring || self.daemon.restarting();
+        if leaving && !self.world.shutting_down() && !self.sessions.turning() {
             self.world.shut_down();
             self.settle_events();
         }
@@ -136,6 +144,13 @@ impl Core {
         &self.world
     }
 
+    /// Whether the daemon ends to run its program again in place (`_ai.localix/daemon/restart`):
+    /// the shell reads it once the core has said [`Effect::Exit`].
+    #[must_use]
+    pub const fn restarting(&self) -> bool {
+        self.daemon.restarting()
+    }
+
     /// The sessions, to read.
     #[must_use]
     pub const fn sessions(&self) -> &Sessions {
@@ -165,7 +180,11 @@ impl Core {
                     self.due(due);
                 }
             }
-            Input::Shutdown => self.world.shut_down(),
+            Input::Shutdown => {
+                self.daemon.forget_restart(&mut self.world);
+                self.world.shut_down();
+            }
+            Input::Logged { lines, missed } => self.daemon.logged(&mut self.world, &lines, missed),
             Input::Retire => {
                 self.world.log(
                     Log::new(Level::Info, "daemon.retiring")
@@ -228,6 +247,7 @@ impl Core {
                 self.host.closed(&mut self.world, conn);
                 self.usage.closed(&mut self.world, conn);
                 self.terminals.closed(&mut self.world, conn);
+                self.daemon.closed(&mut self.world, conn);
             }
         }
     }
@@ -252,57 +272,9 @@ impl Core {
         }
     }
 
-    fn dispatch(&mut self, from: Caller, call: Call) {
-        match call {
-            Call::Protocol(call) => self.protocol.call(&mut self.world, from, call),
-            Call::Sessions(call) => self.sessions.call(&mut self.world, from, call),
-            Call::Index(call) => self.index.call(&mut self.world, from, call),
-            Call::Access(call) => self.access.call(&mut self.world, from, call),
-            Call::Files(call) => self.files.call(&mut self.world, from, call),
-            Call::Git(call) => self.git.call(&mut self.world, from, call),
-            Call::Host(call) => self.host.call(&mut self.world, from, call),
-            Call::Usage(call) => self.usage.call(&mut self.world, from, call),
-            Call::Auth(call) => self.auth.call(&mut self.world, from, call),
-            Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
-            Call::Models(call) => self.models.call(&mut self.world, from, call),
-        }
-    }
-
     fn reply(&mut self, ask: AskId, reply: Reply) {
         if let Some(asked) = self.world.asks.remove(&ask) {
             self.route_reply(asked.waiting, reply);
-        }
-    }
-
-    fn route_reply(&mut self, waiting: Waiting, reply: Reply) {
-        match waiting {
-            Waiting::Pool(harnesses::Waiting::Initialize(conn)) => match reply {
-                Reply::Rpc(result) => self.world.initialized(conn, result),
-                Reply::Store(_) | Reply::Read(_) | Reply::Git(_) => {}
-            },
-            Waiting::Sessions(waiting) => self.sessions.answered(&mut self.world, waiting, reply),
-            Waiting::Index(waiting) => self.index.answered(&mut self.world, waiting, reply),
-            Waiting::Access(waiting) => self.access.answered(&mut self.world, waiting, reply),
-            Waiting::Files(waiting) => self.files.answered(&mut self.world, waiting, reply),
-            Waiting::Git(waiting) => self.git.answered(&mut self.world, waiting, reply),
-            Waiting::Host(waiting) => self.host.answered(&mut self.world, waiting, reply),
-            Waiting::Auth(waiting) => self.auth.answered(&mut self.world, waiting, reply),
-            Waiting::Usage(waiting) => self.usage.answered(&mut self.world, waiting, reply),
-            Waiting::Terminals(waiting) => {
-                self.terminals.answered(&mut self.world, waiting, reply);
-            }
-            Waiting::Models(waiting) => self.models.answered(&mut self.world, waiting, reply),
-        }
-    }
-
-    fn due(&mut self, due: Due) {
-        match due {
-            Due::Pool(harnesses::Due::Idle(conn)) => self.world.idle_due(conn),
-            Due::Sessions(due) => self.sessions.due(&mut self.world, due),
-            Due::Index(due) => self.index.due(&mut self.world, due),
-            Due::Access(due) => self.access.due(&mut self.world, due),
-            Due::Usage(due) => self.usage.due(&mut self.world, due),
-            Due::Terminals(due) => self.terminals.due(&mut self.world, due),
         }
     }
 

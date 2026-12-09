@@ -4,8 +4,13 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { checkInitialize, initializeParams, LOCALIX_PROTOCOL } from '../src/index.js'
-import type { InitializeResponse } from '../src/index.js'
+import {
+  checkInitialize,
+  initializeParams,
+  LOCALIX_PROTOCOL,
+  OLDEST_DAEMON_PROTOCOL,
+} from '../src/index.js'
+import type { InitializeResponse, InitializeVerdict } from '../src/index.js'
 import { DAEMON_VERSION, recordedInitializeAnswer } from './fake.js'
 
 const client = { name: 'sdk-test', version: '0' }
@@ -20,6 +25,15 @@ function answer(edit: (a: Record<string, unknown>) => void = () => {}): Initiali
 function capabilitiesMeta(a: Record<string, unknown>): Record<string, unknown> {
   return (a['capabilities'] as { _meta: Record<string, unknown> })._meta
 }
+
+/** The client's verdict on a daemon that says protocol `n`. */
+const at = (n: number) =>
+  checkInitialize(answer((a) => (capabilitiesMeta(a)['ai.localix/protocol'] = n)))
+/** The failure for a daemon that says protocol `daemon`, outside the client's window. */
+const failure = (daemon: number): InitializeVerdict => ({
+  ok: false,
+  failure: { kind: 'protocol', sdk: LOCALIX_PROTOCOL, daemon, version: DAEMON_VERSION },
+})
 
 describe('initializeParams', () => {
   test('advertises the extension over the client capabilities', () => {
@@ -62,6 +76,18 @@ describe('checkInitialize', () => {
     })
     const meta = checkInitialize(answer((a) => (a['_meta'] = { 'ai.localix/daemon': 7 })))
     expect(meta).toMatchObject({ ok: false, failure: { kind: 'meta', key: 'ai.localix/daemon' } })
+  })
+
+  // The daemon answers in the client's number while it serves it, and the client works with a
+  // daemon from the oldest it reads to its own number: only outside that window is either side
+  // behind, and the failure says the daemon's number so the client knows which.
+  test('a daemon inside the window is spoken to, one outside it is behind or ahead', () => {
+    expect(OLDEST_DAEMON_PROTOCOL).toBeLessThanOrEqual(LOCALIX_PROTOCOL)
+    for (let n = OLDEST_DAEMON_PROTOCOL; n <= LOCALIX_PROTOCOL; n++) {
+      expect(at(n)).toMatchObject({ ok: true, extension: true })
+    }
+    expect(at(OLDEST_DAEMON_PROTOCOL - 1)).toEqual(failure(OLDEST_DAEMON_PROTOCOL - 1))
+    expect(at(LOCALIX_PROTOCOL + 1)).toEqual(failure(LOCALIX_PROTOCOL + 1))
   })
 
   test('the extension without the daemon saying itself is refused', () => {

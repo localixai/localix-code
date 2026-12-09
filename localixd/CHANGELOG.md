@@ -6,7 +6,17 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
 ### Added
+
+- A newer localixd serves the clients it has not dropped: a connection speaks the client's own
+  protocol number while it is from `OLDEST_CLIENT_PROTOCOL` (5) to the daemon's, and the SDK works
+  with a daemon from `OLDEST_DAEMON_PROTOCOL` to its own. Only outside that window is either side
+  behind, and the answer's number says which (`docs/protocol.md`, "The extension").
+- `scripts/version-check`, part of `scripts/check`: when the contract (the protocol number, its
+  schema or ACP's) differs from the last release, the version must be above it, so two contracts
+  never share a version and a client can install the daemon of its SDK's version.
 
 - Localix Code for Chrome starts localixd itself, with no port or token: `localixd browsers`
   lets each Chromium browser here run it as a native messaging host (through the one `serve`),
@@ -63,8 +73,9 @@ Every change a person who runs localixd would notice. The format is
   runs the shell a new account gets (`/bin/zsh` on macOS, `/bin/sh` elsewhere) and not `/bin/sh`
   (`docs/running.md`).
 - The docs say protocol 5, the number the daemon speaks; they said 6.
-- The store's format is 6: `daemon.db` has a table `favorites` for the starred models. A
-  `daemon.db` of format 5, written by localixd 0.1.0 to 0.6.1, is migrated in place on the first
+- The store's format is 7: `daemon.db` has a table `favorites` for the starred models (format 6)
+  and a table `prefs` for the person's settings (format 7). A `daemon.db` of format 5, written by
+  localixd 0.1.0 to 0.6.1, or of format 6, is migrated in place on the first
   start, with every session id, title and harness fact kept; a copy of it as it was is kept
   beside it first, `daemon.db.bak-v5-<unix time>` (0600, never deleted by the daemon), and the
   log names it (`store.migrated`, at `warn`). Each step of a migration is all or nothing, and a
@@ -149,6 +160,28 @@ Every change a person who runs localixd would notice. The format is
   refused with `-32602`) and `_ai.localix/models/favorites_changed` (the whole list, sent to every
   client that speaks the extension after a change, the one that made it too). Any device may read
   and change it. The SDK has the two methods and the notification typed.
+- The person's settings are kept by the daemon, one map of keys to JSON values for every client
+  of the machine: `_ai.localix/prefs/get` (every key with its value), `_ai.localix/prefs/set`
+  (`{ key, value }`: sets a key, `null` removes it, answers the map after it) and
+  `_ai.localix/prefs/changed` (the whole map, sent to every client that speaks the extension after
+  a change, the one that made it too). The daemon never reads a value; a key of one product has
+  its name as the first segment (`desktop.theme`), a shared one is plain (`chat.enter-sends`). A
+  key is dotted segments of `a-z`, `0-9` and `-`, at most 64 bytes; at most 256 keys, each value at
+  most 16 KiB of JSON; a bad key, a value past its bound or a new key past the map's is refused
+  with `-32602` and nothing kept. Any device may read and change it. The SDK has the two methods
+  and the notification typed.
+- The daemon about itself, for the machine's owner (`devices.manage`, refused with `-32003` to any
+  other device): `_ai.localix/daemon/info` (its version, protocol, pid, start and uptime, program
+  and where it came from, home, socket, TCP address, log file, store path, format and bytes, the
+  link's state, and whether it can restart itself); `_ai.localix/daemon/restart` (only `serve`
+  restarts itself, on Unix in place by running its own program again with the same arguments and
+  the same pid; it stops taking prompts, refused with `-32600`, waits up to 30 seconds for the
+  turns that run, then goes; elsewhere refused with `-32600` and its reason);
+  `_ai.localix/daemon/logs` (the last lines of its log, at most 2000, with the older file when the
+  newer has too few, by least level) and `_ai.localix/daemon/logs/follow` with the
+  `_ai.localix/daemon/log` notification (each line as it is written, already redacted (S7), pushed
+  by the log itself and never read on a period; lines a slow client misses are counted, never
+  waited for). The SDK has the four methods and the notification typed.
 
 - `ai.localix/provider` on each model of a harness that groups its own models by provider
   (Localix CLI): the group's id and name and the model's own name, so a client can group the

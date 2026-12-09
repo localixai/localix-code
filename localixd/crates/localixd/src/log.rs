@@ -5,7 +5,8 @@
 //! [`crate::access_log`]). Both files are bounded (`localixd_fs::append`: moved aside once past 5
 //! MB) and private (0600). A field named like a secret is written `[redacted]`, and a bearer token
 //! or a token in a URL inside any text is cut out (S7, S8). A log that cannot be written never
-//! stops anything.
+//! stops anything. Each line written is also given, as written, to whoever follows the log
+//! (`_ai.localix/daemon/logs/follow`, [`tap`]), while someone does.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -18,6 +19,10 @@ use localixd_fs::append::{Appender, LOG_FILE_BYTES};
 
 use crate::access_log::{ACCESS_LOG, AccessEvent};
 
+pub mod tap;
+
+use tap::Tap;
+
 /// Writes log lines at or above a level, and access events when it keeps `access.log`; copied
 /// into every task that logs. Its files live as long as the process (made once, at start).
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +33,8 @@ pub struct Logger {
     file: Option<&'static Appender>,
     /// `access.log`, kept by `serve` alone.
     access: Option<&'static Appender>,
+    /// Where each line written also goes while the log is followed (`serve`, `acp --embedded`).
+    tap: Option<&'static Tap>,
 }
 
 /// A file made once for the life of the process, shared by every copy of the logger.
@@ -60,6 +67,7 @@ impl Logger {
             most,
             file: None,
             access: None,
+            tap: None,
         }
     }
 
@@ -86,6 +94,30 @@ impl Logger {
         }
     }
 
+    /// The same, its lines also given to whoever follows the log ([`Logger::tap`]), and the
+    /// lines' other end for the shell to forward. Copies made before it are not followed.
+    #[must_use]
+    pub fn followable(self) -> (Self, tap::Following) {
+        let (tap, following) = Tap::kept();
+        let log = Self {
+            tap: Some(tap),
+            ..self
+        };
+        (log, following)
+    }
+
+    /// The file it writes to; none for stderr.
+    #[must_use]
+    pub fn file(&self) -> Option<&'static std::path::Path> {
+        self.file.map(Appender::path)
+    }
+
+    /// The follow of its lines; none for a logger that is not [`Logger::followable`].
+    #[must_use]
+    pub const fn tap(&self) -> Option<&'static Tap> {
+        self.tap
+    }
+
     fn put(&self, line: &str) {
         match self.file {
             // A full disk or a folder gone: the line is lost, the daemon goes on.
@@ -109,6 +141,9 @@ impl Logger {
             line.insert((*key).to_owned(), redact(key, value).into());
         }
         let mut text = serde_json::Value::Object(line).to_string();
+        if let Some(tap) = self.tap {
+            tap.put(&text);
+        }
         text.push('\n');
         self.put(&text);
     }

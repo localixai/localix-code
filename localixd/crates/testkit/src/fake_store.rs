@@ -19,7 +19,8 @@ pub(crate) fn answer(call: StoreCall) -> StoreAnswer {
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
-        | StoreCall::SetFavorites(_) => StoreAnswer::Done,
+        | StoreCall::SetFavorites(_)
+        | StoreCall::SetPref { .. } => StoreAnswer::Done,
         StoreCall::Records(keys) => StoreAnswer::Records(keys.into_iter().map(record).collect()),
     }
 }

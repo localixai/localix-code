@@ -62,6 +62,15 @@ pub enum Input {
     /// daemon's loopback `http` one. Answered exactly once by an [`Effect::Mcp`](crate::Effect::Mcp)
     /// with its id.
     Mcp(McpCall),
+    /// Lines the daemon's logger wrote, as written, while an
+    /// [`Effect::FollowLog`](crate::Effect::FollowLog) asks for them; `missed` were written
+    /// since the last ones but not kept, as they came faster than the core took them.
+    Logged {
+        /// The lines, oldest first.
+        lines: Vec<String>,
+        /// How many were lost before these.
+        missed: u64,
+    },
 }
 
 impl Input {
@@ -198,7 +207,7 @@ pub enum StoreAnswer {
     Found(Option<SessionId>),
     /// What is known of a harness (`Facts`).
     Facts(Box<HarnessFacts>),
-    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `SetFavorites`).
+    /// The write is done (`Rebind`, `Remove`, `Rename`, `SaveFacts`, `SetFavorites`, `SetPref`).
     Done,
     /// The store refused; what it said, for the log (S7: never what the call carried).
     Failed(String),

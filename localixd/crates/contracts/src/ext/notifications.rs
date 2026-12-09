@@ -1,10 +1,12 @@
 //! What the daemon sends a client that watches: each a marker whose [`Notify`] names its params.
 
 use crate::access::AccessChanged;
+use crate::ext::daemon::DaemonLog;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::models::ModelsFavoritesChanged;
+use crate::ext::prefs::PrefsChanged;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::terminal_events::{
     TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
@@ -46,6 +48,8 @@ macro_rules! notifications {
 notifications! {
     /// This connection's device was granted something else: the whole new grant.
     AccessChangedNote = "_ai.localix/access/changed": AccessChanged;
+    /// Lines the daemon wrote to its log, to a connection that follows it.
+    DaemonLogNote = "_ai.localix/daemon/log": DaemonLog;
     /// Folders under a watched root changed.
     FilesChangedNote = "_ai.localix/files/changed": FilesChanged;
     /// A harness was installed, upgraded, removed or found missing.
@@ -54,6 +58,8 @@ notifications! {
     HarnessesPreparingNote = "_ai.localix/harnesses/preparing": HarnessesPreparing;
     /// The starred models changed: the whole list now.
     ModelsFavoritesChangedNote = "_ai.localix/models/favorites_changed": ModelsFavoritesChanged;
+    /// A setting changed: every setting now.
+    PrefsChangedNote = "_ai.localix/prefs/changed": PrefsChanged;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// What runs in a session, for a v1 client that advertised `ai.localix/state`.

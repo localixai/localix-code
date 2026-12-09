@@ -4,6 +4,7 @@
 //! The table is sysinfo's, read off the runtime's threads: each process's id, as its own tree
 //! (Windows has no groups that outlive their leader), and its start in seconds since the epoch.
 
+use std::ffi::{OsStr, OsString};
 use std::future::Future;
 use std::io;
 
@@ -54,6 +55,16 @@ fn read(pids: Option<&[u32]>) -> Option<Vec<Row>> {
 }
 
 impl Processes for Windows {
+    /// Windows has no `exec`: a process cannot become another program in place.
+    const REPLACES_SELF: bool = false;
+
+    fn replace_self(_program: &OsStr, _args: &[OsString]) -> io::Error {
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Windows cannot run another program in this process",
+        )
+    }
+
     fn ask_to_end(pid: u32) -> io::Result<()> {
         pipe::knock(&stop_pipe(pid))
     }

@@ -1,18 +1,22 @@
 //! The core assembled from what the daemon read at its start: what `daemon.toml` gives it (how
 //! long a harness process nothing uses keeps running, how many terminals may be open and the
-//! history each keeps), the models the person starred, and the shell a `shell` terminal runs.
+//! history each keeps), the models the person starred and the settings their clients keep, and
+//! the shell a `shell` terminal runs; and what earlier runs learned of each harness.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use localixd_config::daemon::{DaemonSettings, IdleMinutes};
-use localixd_contracts::ext::models::ModelValue;
+use localixd_contracts::ids::HarnessId;
+use localixd_contracts::store::{HarnessFacts, Store};
 use localixd_core::terminals::TerminalLimits;
-use localixd_core::{Boot, Core, Level, Log};
+use localixd_core::{Boot, Core, HarnessEntry, Level, Log, Restart};
 use localixd_os::{Native, Places as _};
+use localixd_store::SqliteStore;
 
 use crate::adapters::Adapters;
 use crate::log::Logger;
+use crate::store::Chosen;
 
 /// `daemon.toml` for a daemon on stdio: `acp --embedded` and `acp`'s fallback serve exactly when
 /// `serve` cannot, and `serve` refuses a file it cannot read, so here such a file is said in the
@@ -53,26 +57,52 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
     }
 }
 
-/// The core over what was read at boot: the models the person starred, the terminals' limits
-/// `daemon.toml` gives, the shell a terminal of the shell source runs (`crate::shell_marks`, from
-/// the daemon's environment `env` and its folder `home`), the person's home in `env`, where a
+/// The core over what was read at boot: the models the person starred and the settings, the
+/// terminals' limits `daemon.toml` gives, the shell a terminal of the shell source runs
+/// (`crate::shell_marks`, from the daemon's environment `env` and its folder `home`), the
+/// person's home in `env`, where a
 /// terminal named no folder starts (the system's, `localixd_os::Places::home`, R6), and the MCP
 /// bridge `adapters` start for it, through which a harness reaches a client's own servers
-/// (`crate::mcp`).
+/// (`crate::mcp`), and whether it can restart (`crate::restart::plan`).
 pub(crate) async fn core(
-    started: Boot,
-    kept: (Vec<ModelValue>, TerminalLimits),
+    (started, restart): (Boot, Restart),
+    kept: (Chosen, TerminalLimits),
     (env, home, log): (&BTreeMap<String, String>, &Path, Logger),
     adapters: &mut Adapters,
 ) -> Core {
-    let (favorites, limits) = kept;
+    let (chosen, limits) = kept;
     let shell = crate::shell_marks::launch(env, home, log);
     Core::new(started)
-        .with_favorites(favorites)
+        .with_favorites(chosen.favorites)
+        .with_prefs(chosen.prefs)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
         .with_home(Native::home(env).map(str::to_owned))
         .with_mcp_bridge(adapters.serve_mcp().await)
+        .with_restart(restart)
+}
+
+/// What earlier runs learned of each harness, read once at boot; a harness whose facts cannot be
+/// read starts with none, said in the log.
+pub(crate) fn remembered(
+    store: &SqliteStore,
+    harnesses: &[HarnessEntry],
+    log: Logger,
+) -> BTreeMap<HarnessId, HarnessFacts> {
+    let mut facts = BTreeMap::new();
+    for harness in harnesses.iter().map(|entry| &entry.summary.id) {
+        match Store::facts(store, harness) {
+            Ok(known) => {
+                facts.insert(harness.clone(), known);
+            }
+            Err(error) => log.write(
+                &Log::new(Level::Warn, "store.facts_unread")
+                    .with("harness", harness.as_str())
+                    .with("error", error),
+            ),
+        }
+    }
+    facts
 }
 
 #[cfg(test)]

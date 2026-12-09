@@ -1,7 +1,7 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
-//! people gave, the models they starred, and each harness's last facts (its options, slash
-//! commands, sign-in methods and plan windows).
+//! people gave, the models they starred, the settings their clients keep, and each harness's
+//! last facts (its options, slash commands, sign-in methods and plan windows).
 //! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, migrated
 //! forward in place, so a machine keeps its ids from one build to the next).
 
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::acp::{AuthMethod, AvailableCommand, SessionConfigOption};
 use crate::ext::models::ModelValue;
+use crate::ext::prefs::{PrefKey, Prefs};
 use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
 
@@ -239,4 +240,20 @@ pub trait Store: Send {
     /// # Errors
     /// [`StoreError::Backend`] when the database refuses the write; the old list stays.
     fn set_favorites(&mut self, favorites: &[ModelValue]) -> Result<(), StoreError>;
+
+    /// Every setting kept, by key; none when none were.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn prefs(&self) -> Result<Prefs, StoreError>;
+
+    /// Keeps `value` under `key`, or forgets the key when `value` is `None`, in one transaction.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write; the old value stays.
+    fn set_pref(
+        &mut self,
+        key: &PrefKey,
+        value: Option<&serde_json::Value>,
+    ) -> Result<(), StoreError>;
 }

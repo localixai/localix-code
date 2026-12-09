@@ -169,6 +169,33 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/models/favorite",
         MethodAccess::Free("a star is a choice of the person, shared by every device"),
     ),
+    (
+        "_ai.localix/prefs/get",
+        MethodAccess::Free("the person's own settings, one map for every device"),
+    ),
+    (
+        "_ai.localix/prefs/set",
+        MethodAccess::Free("a setting is a choice of the person, shared by every device"),
+    ),
+    // The daemon's folders, addresses and program, its log (what every device did) and its
+    // restart (every device's connection closed) are the manager's of the machine: the owner
+    // profile's alone (`full` and below have no devices.manage).
+    (
+        "_ai.localix/daemon/info",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/daemon/restart",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/daemon/logs",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/daemon/logs/follow",
+        needs(DevicesManage, Target::Nothing),
+    ),
     // Who serves the person's own Chrome, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.
     (

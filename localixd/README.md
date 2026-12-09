@@ -144,7 +144,12 @@ picked where an agent reads it) and git and each agent's plan usage through the 
 the agent says in its stream or answers from its own program (Claude Code and Codex out of the
 box), kept across restarts; the daemon never reads a credential to learn it. It also keeps the
 models the person starred, one list for every client of the machine (`_ai.localix/models/favorites`,
-`favorite`, and `favorites_changed` to each client at a change).
+`favorite`, and `favorites_changed` to each client at a change), and the person's settings, one
+map of keys to JSON values every client reads and sets, a key of one product under its name
+(`desktop.theme`) and a shared one plain (`_ai.localix/prefs/get`, `prefs/set`, and
+`prefs/changed` to each client at a change). The machine's owner can ask the daemon about itself,
+restart it in place and read or follow its log (`_ai.localix/daemon/info`, `daemon/restart`,
+`daemon/logs`, `daemon/logs/follow`).
 
 ### A client in TypeScript
 

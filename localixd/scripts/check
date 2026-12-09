@@ -6,7 +6,7 @@
 #                            install, the SDK (sdk/, with bun on PATH)
 #   scripts/check --fast     shellcheck, fmt, clippy and the layer rules: no daemon is started
 #   scripts/check --only a,b the named checks alone (shell, fmt, clippy, layers, test, benches,
-#                            deny, notices, install, sdk)
+#                            deny, notices, install, sdk, version)
 #
 # It runs the checks in a fixed order and stops at the first failure with its output.
 # Exit 0: all passed; 1: one failed; 2: a usage error.
@@ -15,7 +15,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-all="shell fmt clippy layers test benches deny notices install sdk"
+all="shell fmt clippy layers test benches deny notices install sdk version"
 # The cargo-deny CI installs (.github/workflows/localixd-ci.yml at the repository's root).
 deny_version=0.22.2
 fast="shell fmt clippy layers"
@@ -73,6 +73,9 @@ for check in $checks; do
     notices) run notices scripts/notices --check ;;
     # install.sh against signed releases in a local folder, no network (scripts/install-test).
     install) run install scripts/install-test ;;
+    # The version rises with the contract, against the last release (scripts/version-check): a
+    # client installs the daemon of its SDK's version, so two contracts never share one.
+    version) run version scripts/version-check ;;
     # The client SDK (D3): its format and lint, its generated files against the two schemas, its
     # types, and its tests (the conformance traces read through its decoders). bun is PATH's.
     # The SDK is a member of the repository's Bun workspace, whose one lock file is the root's:

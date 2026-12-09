@@ -136,6 +136,8 @@ impl Rig {
                     _,
                     ReadCall::Files(_)
                     | ReadCall::Machine
+                    | ReadCall::Daemon
+                    | ReadCall::Log(_)
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
@@ -147,7 +149,8 @@ impl Rig {
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
-                | Effect::Mcp(..) => None,
+                | Effect::Mcp(..)
+                | Effect::FollowLog(_) => None,
             };
             if let Some(input) = next {
                 self.feed(input);
@@ -216,7 +219,8 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
-        | StoreCall::SetFavorites(_) => StoreAnswer::Done,
+        | StoreCall::SetFavorites(_)
+        | StoreCall::SetPref { .. } => StoreAnswer::Done,
     }
 }
 

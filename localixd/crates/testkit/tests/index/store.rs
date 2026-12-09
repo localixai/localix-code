@@ -45,6 +45,7 @@ pub(crate) fn answer(store: &mut Records, call: StoreCall) -> StoreAnswer {
         | StoreCall::Rename { .. }
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
-        | StoreCall::SetFavorites(_) => StoreAnswer::Done,
+        | StoreCall::SetFavorites(_)
+        | StoreCall::SetPref { .. } => StoreAnswer::Done,
     }
 }

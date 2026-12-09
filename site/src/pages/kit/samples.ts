@@ -1,4 +1,4 @@
-import type { Block, Build, Card, Tour } from '@/shared/config';
+import type { Block, Build, Card, Place, Tour } from '@/shared/config';
 
 /** The kit's specimens. They are the template's, not a site's content: a site's copy never
  *  changes what the kit shows, only its theme does. */
@@ -109,3 +109,15 @@ export const BUILDS: Build[] = [
   { os: 'macos', label: 'Download for macOS', href: '#download', note: 'What this build needs', also: 'Also for macOS' },
   { os: 'linux', label: 'Download for Linux', href: '#download', note: 'What this build needs', also: 'Also for Linux' },
 ];
+const PICTURE = { src: still(60), alt: 'A field of grey, standing in for a picture of the product', width: 1600, height: 1000 };
+/** Four places, as a product that runs in an app, an editor, a browser and a phone lists them. */
+export const PLACES: { title: string; aside: string; items: Place[] } = {
+  title: 'Wherever you work',
+  aside: 'Four places, one product',
+  items: [
+    { name: 'The app', text: 'The whole product in a window of its own.', label: 'Download', href: '#places', image: PICTURE },
+    { name: 'The editor', text: 'The same thing beside your code.', label: 'Install', href: '#places', image: PICTURE },
+    { name: 'The browser', text: 'Beside any page, in the side panel.', label: 'Add it', href: '#places', image: PICTURE },
+    { name: 'The phone', text: 'In your pocket, on your own machine.', label: 'Get it', href: '#places', image: PICTURE },
+  ],
+};

@@ -108,6 +108,8 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
                 _,
                 ReadCall::Files(_)
                 | ReadCall::Machine
+                | ReadCall::Daemon
+                | ReadCall::Log(_)
                 | ReadCall::Harnesses { .. }
                 | ReadCall::HarnessChange(_)
                 | ReadCall::RegistryAgents
@@ -119,7 +121,8 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Log(_)
             | Effect::Exit
             | Effect::Devices(..)
-            | Effect::Mcp(..) => continue,
+            | Effect::Mcp(..)
+            | Effect::FollowLog(_) => continue,
         };
         run(core, next, answers);
     }

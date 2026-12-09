@@ -113,6 +113,8 @@ fn settle(
                     _,
                     ReadCall::Files(_)
                     | ReadCall::Machine
+                    | ReadCall::Daemon
+                    | ReadCall::Log(_)
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
@@ -124,7 +126,8 @@ fn settle(
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
-                | Effect::Mcp(..) => continue,
+                | Effect::Mcp(..)
+                | Effect::FollowLog(_) => continue,
             };
             if let Some(asked) = world.asks.remove(&ask)
                 && let machine::Waiting::Sessions(waiting) = asked.waiting

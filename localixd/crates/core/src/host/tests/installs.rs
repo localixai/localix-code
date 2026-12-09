@@ -49,7 +49,8 @@ fn follows(world: &mut World) -> Vec<(bool, String)> {
             | Effect::Terminal(_)
             | Effect::Log(_)
             | Effect::Exit
-            | Effect::Mcp(..) => None,
+            | Effect::Mcp(..)
+            | Effect::FollowLog(_) => None,
         })
         .collect()
 }

@@ -14,7 +14,7 @@
 //! - [`pty`]: a program in a pseudo-terminal of its own, read and written as its end is ready,
 //!   stopped with its tree;
 //! - [`table`]: the machine's processes, and [`ask_to_end`], [`asked_to_end`]: a stop from
-//!   outside, sent and heard.
+//!   outside, sent and heard; [`replace_self`]: this process become another program.
 //!
 //! No harness is named here (D1).
 
@@ -46,6 +46,18 @@ pub use run::{Ended, Output, Run, run};
 /// What the system said (gone, not this user's).
 pub fn ask_to_end(pid: u32) -> std::io::Result<()> {
     <os::Native as os::Processes>::ask_to_end(pid)
+}
+
+/// Whether this system can run another program in this very process ([`replace_self`]): Unix
+/// can, Windows cannot.
+pub const REPLACES_SELF: bool = <os::Native as os::Processes>::REPLACES_SELF;
+
+/// Runs `program` with `args` in this very process, its id, environment and folder kept (the
+/// daemon's restart: `exec` on Unix). Returns only when that fails, with why; on a system that
+/// cannot ([`REPLACES_SELF`] false), at once.
+#[must_use]
+pub fn replace_self(program: &std::ffi::OsStr, args: &[std::ffi::OsString]) -> std::io::Error {
+    <os::Native as os::Processes>::replace_self(program, args)
 }
 
 /// Waits until the system asks this process to end (a stop, an interrupt); false at once when

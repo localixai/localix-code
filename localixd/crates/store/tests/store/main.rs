@@ -7,6 +7,7 @@
 //! - `model`: proptest: any sequence of calls gives the SQLite store's answers and the model's;
 //! - `batch`: proptest: a page's `records` gives the ids `id_for` gives one key at a time;
 //! - `favorites`: the starred models: their order, whole replacement, persistence, damaged rows;
+//! - `prefs`: the person's settings: set, set again, removed, any JSON, persistence, damaged rows;
 //! - `disk`: the file's mode, version, persistence and refusals;
 //! - `recorded_format`: a `daemon.db` in the recorded current format opens here with every id and
 //!   fact;
@@ -35,4 +36,5 @@ mod golden;
 mod migrations;
 mod model;
 mod port;
+mod prefs;
 mod recorded_format;

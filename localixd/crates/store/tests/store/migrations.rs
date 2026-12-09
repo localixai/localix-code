@@ -17,7 +17,7 @@ use tempfile::TempDir;
 
 use super::golden::{dump, golden};
 use super::recorded_format::{
-    facts_read_as_recorded, favorites_read_as_recorded, fixtures, recorded,
+    facts_read_as_recorded, favorites_read_as_recorded, fixtures, prefs_read_as_recorded, recorded,
     sessions_read_as_recorded,
 };
 
@@ -92,6 +92,7 @@ fn every_past_version_migrates_to_the_current_schema_with_its_rows() {
         sessions_read_as_recorded(&mut store, &expected);
         facts_read_as_recorded(&store, &expected);
         favorites_read_as_recorded(&store, &expected);
+        prefs_read_as_recorded(&store, &expected);
         store.close().unwrap();
         assert_eq!(dump(&path), golden(), "v{from}");
 

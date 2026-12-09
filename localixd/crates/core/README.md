@@ -194,6 +194,26 @@ is written whole (`StoreCall::SetFavorites`) and answered, and told to every cli
 the extension, only once the store has kept it. A call that changes nothing is answered and
 neither written nor told; a star past `FAVORITES_MAX` (200) is `-32602`, never dropped.
 
+`src/prefs.rs` serves `_ai.localix/prefs/get` and `set` and tells `_ai.localix/prefs/changed`: the
+person's settings, one map of keys to JSON values for the machine (D5), whose values the daemon
+never reads. The map is read from the store once, at boot (`Core::with_prefs`), and held; a change
+is written one key at a time (`StoreCall::SetPref`, `None` removes it) and answered, and told to
+every client that speaks the extension, only once the store has kept it. A call that changes
+nothing is answered and neither written nor told; a key that is no `PrefKey` is `-32602` at
+parse, and a value past `PREF_VALUE_MAX` (16 KiB of JSON) or a new key past `PREFS_MAX` (256) is
+`-32602` here, nothing kept and no key dropped.
+
+`src/daemon.rs` serves the daemon's own family, for `devices.manage` alone (S1):
+`_ai.localix/daemon/info` reads the shell's facts (`ReadCall::Daemon`) and adds the version,
+protocol and start the core knows; `_ai.localix/daemon/logs` reads the log's tail
+(`ReadCall::Log`) and cuts it by count and level (`daemon/lines.rs`); `logs/follow` keeps the
+connections that follow and says `Effect::FollowLog` when the first comes and the last goes, and
+the shell's lines (`Input::Logged`) are told to them as `_ai.localix/daemon/log`.
+`_ai.localix/daemon/restart` is answered by what the shell gave (`Core::with_restart`): refused
+with its reason, or answered and then leaving as a stop does, prompts refused with `-32600`, the
+turns that run given `RESTART_GRACE_SECONDS` (one due moment, P1), and `Core::restarting` read
+by the shell after it ends to run its program again. A stop during it wins.
+
 `src/usage.rs` (`usage/limits.rs`, `board.rs`, `resets.rs`, `view.rs`) serves `_ai.localix/usage/*`
 (list, refresh, watch, unwatch) and tells `_ai.localix/usage/changed`: the daemon's usage board.
 Nothing is read: a harness says its plan's windows itself, in the `_meta` of its updates and
@@ -253,6 +273,15 @@ merge into one file.
   store refusing, the restart, any device, and 256 seeded scripts of two clients against a plain
   list); `crates/localixd/tests/conformance/models.rs` runs it through the real daemon and its
   SQLite store, restart included.
+- The settings: `tests/prefs.rs` (set, set again and removed, values kept as given, the calls
+  that change nothing, both bounds, bad keys, the store refusing, the restart, any device, and 256
+  seeded scripts of two clients against a plain map); `crates/localixd/tests/conformance/prefs.rs`
+  runs it through the real daemon and its SQLite store, restart included.
+- The daemon's own family: `tests/daemon.rs` (info, logs cut by count and level, following and
+  its effects, any other device refused) and `tests/sessions/restart.rs` (refused, answered and
+  gone with no turn, prompts refused while a turn runs, the grace over, a stop winning);
+  `crates/localixd/tests/itself.rs` restarts the real binary in place, and
+  `crates/localixd/tests/conformance/daemon.rs` records the family.
 - The usage family: `tests/usage.rs`: `daemon.rs` (the usage as a client sees it, a word in an
   update's or an answer's `_meta`, the harness's key never crossing, each device its own
   harnesses), `board.rs` (a reset, one due moment while someone watches), `limits.rs` (4,096

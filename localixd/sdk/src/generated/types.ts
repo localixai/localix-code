@@ -7780,6 +7780,14 @@ export type AccessChangedNotification = {
   [key: string]: unknown;
 };
 
+export type DaemonLogNotification = {
+  /** The lines, oldest first. */
+  entries: LogEntry[];
+  /** Lines written since the last notification that are not among these, as the daemon wrote faster than they could be sent; absent when none was. */
+  missed?: number;
+  [key: string]: unknown;
+};
+
 export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
   capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
@@ -9521,6 +9529,159 @@ export type ModelsFavoriteResult = {
   [key: string]: unknown;
 };
 
+export type PrefsGetParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type PrefsGetResult = {
+  /** Every key kept, with its value as a client gave it. */
+  prefs: {
+    [key: string]: unknown;
+  };
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type PrefsSetParams = {
+  /** The key: segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes. */
+  key: string;
+  value: unknown;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type PrefsSetResult = {
+  /** Every key kept, with its value as a client gave it. */
+  prefs: {
+    [key: string]: unknown;
+  };
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonInfoParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonInfoResult = {
+  /** Its version, start and uptime, as `_ai.localix/machine/info` says them. */
+  daemon: {
+    version: string;
+    startedAt: string;
+    uptimeSeconds: number;
+    [key: string]: unknown;
+  };
+  /** The newest protocol number it speaks (`ai.localix/protocol`). */
+  protocol: number;
+  /** Its process id. A restart replaces the program in the same process, so it stays. */
+  pid: number;
+  /** Its own folder, where it keeps its store, keys and logs. */
+  folder: string;
+  /** The file its log is written to; absent when it writes to its error output. */
+  logFile?: string;
+  /** The socket (on Windows, the named pipe) `localixd serve` listens on; absent for a daemon that serves one client on its stdio. */
+  socket?: string;
+  /** The TCP address it listens on (`127.0.0.1:7777`), when one is set. */
+  tcp?: string;
+  /** Its store, `daemon.db`. */
+  store: {
+    path: string;
+    /** `pragma user_version`: the format this daemon writes, as the store migrates an older file and refuses a newer one. */
+    format: number;
+    /** Its size on disk. */
+    bytes: number;
+    [key: string]: unknown;
+  };
+  /** Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does). */
+  link?: {
+    /** How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came. */
+    state: "off" | "up" | "down" | string;
+    /** The service's address; absent with no link set. Never a credential. */
+    url?: string;
+    /** When it came to `state`. */
+    since: string;
+    [key: string]: unknown;
+  };
+  /** The program it runs from. */
+  program: {
+    /** Its file, as it was started: what a restart runs again. */
+    path: string;
+    /** Where it was put: own (under the daemon's folder, where install.sh puts it and the daemon updates it) or elsewhere (a package manager's folder, an app's bundle, a build). A place a client does not know is shown as it came. */
+    place: "own" | "elsewhere" | string;
+    [key: string]: unknown;
+  };
+  /** Whether `_ai.localix/daemon/restart` can restart it: only `localixd serve`, on a system that can replace a process's program (not Windows). */
+  restartable: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonRestartParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonRestartResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonLogsParams = {
+  /** How many of the last lines; 200 when absent. */
+  lines?: number;
+  /** The least a line must matter: that level and those above it (warn, then info, then debug). Absent, every line. Text that is not a line of the daemon's is always given. */
+  level?: "warn" | "info" | "debug";
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonLogsResult = {
+  /** The last lines asked for, oldest first. */
+  entries: LogEntry[];
+  /** The file read; absent when the daemon writes its log to its error output, and then there are no entries. */
+  file?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonLogsFollowParams = {
+  /** Whether this connection is sent each line as it is written, until it says false or closes. */
+  on: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type DaemonLogsFollowResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type BrowserServeParams = {
   serverId: string;
   _meta?: {
@@ -9562,6 +9723,14 @@ export type BrowserRefusal = {
 
 export type ModelsFavoritesChangedNotification = {
   favorites: string[];
+  [key: string]: unknown;
+};
+
+export type PrefsChangedNotification = {
+  /** Every key kept, with its value as a client gave it. */
+  prefs: {
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };
 
@@ -9630,5 +9799,31 @@ export type TerminalForeground = {
   argv: string[];
   /** The folder it works in; absent when the system would not say it. */
   cwd?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * One line of the daemon's log: a line it wrote, or text in its file that is not one (a crash's message), as it is. An entry of a kind a client does not know is skipped.
+ */
+export type LogEntry = {
+  kind: "line";
+  /** When; absent for a line written without its moment. */
+  at?: string;
+  /** How much it matters. A level a client does not know is shown as it came. */
+  level: "warn" | "info" | "debug" | string;
+  /** What happened (`socket.listening`). */
+  event: string;
+  /** What it happened to, each field as written: a value named like a secret is `[redacted]`, and a credential inside any text is cut out. */
+  fields: {
+    [key: string]: string;
+  };
+  [key: string]: unknown;
+} | {
+  kind: "text";
+  /** The text as it is in the file; a line longer than 4096 bytes is given as text too, cut there. */
+  text: string;
+  [key: string]: unknown;
+} | {
+  kind: string;
   [key: string]: unknown;
 };

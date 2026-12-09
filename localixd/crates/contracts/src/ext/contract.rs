@@ -5,6 +5,7 @@
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
 use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
+use crate::ext::daemon::LogEntry;
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
 use crate::ext::manage::RegistryAgent;
@@ -80,6 +81,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TerminalColors>("TerminalColors");
     visit.shape::<TerminalStatus>("TerminalStatus");
     visit.shape::<TerminalForeground>("TerminalForeground");
+    visit.shape::<OpenKind<LogEntry>>("LogEntry");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

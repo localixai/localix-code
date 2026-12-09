@@ -495,6 +495,30 @@ export interface AgentRequests {
    */
   "_ai.localix/models/favorite": { params: T.ModelsFavoriteParams; result: T.ModelsFavoriteResult };
   /**
+   * Every setting the person's clients keep (`prefs`: each key with its value), one map for the machine, kept in `daemon.db`, so every client reads the same settings. The daemon stores keys and never reads a value: each client owns the schema of the keys it uses. A key shared by every client is plain (`chat.enter-sends`); a key of one product has the product's name as its first segment (`desktop.theme`, `vscode.location`). Any device may read it.
+   */
+  "_ai.localix/prefs/get": { params?: T.PrefsGetParams; result: T.PrefsGetResult };
+  /**
+   * Gives `key` the JSON `value`, or takes the key away when `value` is null, and answers every setting after the call. A key is segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes; its first segment may name the product that owns it. The daemon keeps at most 256 keys, each value at most 16 KiB of JSON: a key or a value past a limit is refused with -32602 and nothing is kept. Setting a key to the value it has, or removing one that is not there, changes nothing and is told to no one. Any device may call it; a change is told to every client as _ai.localix/prefs/changed, the caller included.
+   */
+  "_ai.localix/prefs/set": { params: T.PrefsSetParams; result: T.PrefsSetResult };
+  /**
+   * The daemon's facts for the person who manages the machine: its version, start and uptime (as `_ai.localix/machine/info` says them), its protocol number, process id, folder, log file, the socket and TCP address it listens on, its store's path, format and size, its link (state, address, since when; never a credential), its program's path and whether it lies under the daemon's own folder, and whether it can restart. Read anew at each call. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/daemon/info": { params?: T.DaemonInfoParams; result: T.DaemonInfoResult };
+  /**
+   * Restarts the daemon in place: answered `{}` at once, then no new turn is taken (`session/prompt` is refused with -32600), the turns in flight are waited for at most 30 seconds, every harness is stopped and the store flushed as for a stop, and the same program is run again in the same process with the same arguments, so its pid stays. Every connection closes; a client connects again and says `initialize` to the new daemon. Only `localixd serve` restarts, on a system that can replace a process's program: elsewhere, and while `restartable` is false in `_ai.localix/daemon/info`, it is refused with -32600, `data.reason` saying why. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/daemon/restart": { params?: T.DaemonRestartParams; result: T.DaemonRestartResult };
+  /**
+   * The last `lines` (200 when absent, at most 2000) of the daemon's own log file, oldest first, of `level` and above when one is named: each line it wrote read into its moment, level, event and fields, and text that is not one of its lines given as it is. Lines are written at the level `LOCALIXD_LOG` names (warn by default), so a less important line is in no file. A daemon that writes its log to its error output has no file, and answers no entries. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/daemon/logs": { params?: T.DaemonLogsParams; result: T.DaemonLogsResult };
+  /**
+   * With `on`, sends this connection `_ai.localix/daemon/log` with each line the daemon writes from now on, until it calls again with `on` false or closes. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003.
+   */
+  "_ai.localix/daemon/logs/follow": { params: T.DaemonLogsFollowParams; result: T.DaemonLogsFollowResult };
+  /**
    * This connection serves the machine's browser: its MCP server, under `serverId`, which every `mcp/message` relayed to it names. The last connection to say so serves it, until it closes. Only the device `browser` (Localix Code for Chrome) may call it; any other is refused with -32003.
    */
   "_ai.localix/browser/serve": { params: T.BrowserServeParams; result: T.BrowserServeResult };
@@ -604,6 +628,10 @@ export interface ClientNotifications {
    */
   "_ai.localix/access/changed": T.AccessChangedNotification;
   /**
+   * Lines the daemon wrote to its log, as they are written, to each connection that follows it (`_ai.localix/daemon/logs/follow`). Taken from the writer as it writes, never read back from the file; a line is never held back for a slow connection, so a burst may be told only by its count (`missed`).
+   */
+  "_ai.localix/daemon/log": T.DaemonLogNotification;
+  /**
    * Folders under a watched root changed (`_ai.localix/files/watch`).
    */
   "_ai.localix/files/changed": T.FilesChangedNotification;
@@ -683,6 +711,10 @@ export interface ClientNotifications {
    * The starred models changed (`_ai.localix/models/favorite`, from any client): the whole list now, in the order starred. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the list.
    */
   "_ai.localix/models/favorites_changed": T.ModelsFavoritesChangedNotification;
+  /**
+   * A setting changed (`_ai.localix/prefs/set`, from any client): every setting now, each key with its value. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the map.
+   */
+  "_ai.localix/prefs/changed": T.PrefsChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */
@@ -1241,6 +1273,21 @@ export function isKnownTerminalEntrySource(value: T.TerminalEntrySource): value 
 }
 
 const knownTerminalEntrySource: ReadonlySet<string> = new Set(["harness", "signIn", "shell"]);
+
+/**
+ * `LogEntry` without its catch-all: the variants the protocol names, each by its `kind`, which
+ * a `switch` narrows. `LogEntry` stays the type of what arrives.
+ */
+export type KnownLogEntry = Extract<T.LogEntry, { "kind": "line" | "text" }>;
+
+/**
+ * Whether a `LogEntry` is one of the variants the protocol names.
+ */
+export function isKnownLogEntry(value: T.LogEntry): value is KnownLogEntry {
+  return knownLogEntry.has(value["kind"]);
+}
+
+const knownLogEntry: ReadonlySet<string> = new Set(["line", "text"]);
 
 /** Every table of the protocol, as the peer reads them. */
 export interface ProtocolTables {

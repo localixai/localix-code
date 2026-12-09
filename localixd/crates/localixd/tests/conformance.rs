@@ -21,6 +21,8 @@ mod browser;
 mod bytes;
 #[path = "conformance/cases.rs"]
 mod cases;
+#[path = "conformance/daemon.rs"]
+mod daemon;
 #[path = "conformance/detected.rs"]
 mod detected;
 #[path = "conformance/extension.rs"]
@@ -33,6 +35,8 @@ mod machine;
 mod models;
 #[path = "conformance/moves.rs"]
 mod moves;
+#[path = "conformance/prefs.rs"]
+mod prefs;
 #[path = "conformance/reopen.rs"]
 mod reopen;
 #[path = "conformance/restart.rs"]
@@ -82,6 +86,8 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| bytes::shape(case))
         .or_else(|| usage::shape(case))
         .or_else(|| models::shape(case))
+        .or_else(|| prefs::shape(case))
+        .or_else(|| daemon::shape(case))
         .or_else(|| extension::shape(case))
         .or_else(|| moves::shape(case))
         .or_else(|| restart::shape(case))
@@ -163,5 +169,7 @@ cases!(
     terminals_input_encoded_and_frames_whole,
     terminals_viewed_selected_found,
     models_starred_told_and_kept,
+    prefs_set_told_and_kept,
+    daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,
 );
