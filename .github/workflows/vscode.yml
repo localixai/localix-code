@@ -9,6 +9,10 @@ on:
     paths:
       - 'packages/**'
       - 'apps/vscode/**'
+      # The phone's and Chrome's TypeScript are members too, and `bun run test` runs their tests
+      # (the phone's localixd pin among them).
+      - 'apps/mobile/**'
+      - 'apps/chrome/**'
       # The app's own TypeScript is in the workspace's dead-code check (knip.json).
       - 'apps/desktop/ui/**'
       # localixd's client SDK, a member of the workspace that the packages take as `workspace:*`.
