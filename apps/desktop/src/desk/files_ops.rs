@@ -96,9 +96,16 @@ pub(super) fn typed(path: &Path) -> String {
 }
 
 impl Desk {
-    /// What makes the tree's changes to a project's files: localixd, or a test's stand-in.
-    fn file_entries(&self) -> Arc<dyn ops::Entries> {
-        (self.entries.get().cloned()).unwrap_or_else(|| Arc::new(super::files_daemon::Daemon))
+    /// What reads, writes and follows a project's files: localixd, or under test a stand-in
+    /// on the disk itself.
+    pub(super) fn files_port(&self) -> Arc<dyn ops::Files> {
+        let default = || -> Arc<dyn ops::Files> {
+            #[cfg(test)]
+            return Arc::new(ops::disk::OnDisk);
+            #[cfg(not(test))]
+            return Arc::new(super::files_daemon::Daemon);
+        };
+        self.entries.get().cloned().unwrap_or_else(default)
     }
 
     /// `op` done to `project`'s files, and what is refused said in its tree, under the entry.
@@ -135,7 +142,7 @@ impl Desk {
         let root = self.tree_root(project).ok_or(Refused::Gone)?;
         match op {
             Op::Made { dir, name, folder } => {
-                let made = ops::make(&*self.file_entries(), &root, dir, name, *folder)?;
+                let made = ops::make(&*self.files_port(), &root, dir, name, *folder)?;
                 self.tree_kept(|tx| match dir.is_empty() {
                     true => Ok(()),
                     false => files::open(tx, project, dir).map(drop),
@@ -143,12 +150,12 @@ impl Desk {
                 self.tree_touched(project, &[dir], Some(made));
             }
             Op::Named { path, name } => {
-                let now = ops::rename(&*self.file_entries(), &root, path, name)?;
+                let now = ops::rename(&*self.files_port(), &root, path, name)?;
                 self.tree_followed(project, &root, path, &now);
                 self.tree_touched(project, &[above(path)], Some(now));
             }
             Op::Moved { path, into } => {
-                let now = ops::move_into(&*self.file_entries(), &root, path, into)?;
+                let now = ops::move_into(&*self.files_port(), &root, path, into)?;
                 if now != *path {
                     self.tree_kept(|tx| match into.is_empty() {
                         true => Ok(()),
@@ -159,7 +166,7 @@ impl Desk {
                 self.tree_touched(project, &[above(path), into], Some(now));
             }
             Op::Trashed(path) => {
-                ops::trash(&*self.file_entries(), &root, path)?;
+                ops::trash(&*self.files_port(), &root, path)?;
                 self.tree_kept(|tx| files::shut(tx, project, path).map(drop));
                 self.tree_touched(project, &[above(path)], None);
             }

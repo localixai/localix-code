@@ -738,6 +738,9 @@ pub type FilesListResult = FilesListResultType;
 pub struct FilesListResultType {
     pub entries: Vec<FilesListResultTypeEntriesItem>,
     pub truncated: bool,
+    /// How many entries the folder holds past the list; present when `truncated`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub more: Option<Integer>,
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<FilesListResultTypeMeta>,
     /// Every other property.
@@ -753,6 +756,9 @@ pub struct FilesListResultTypeEntriesItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<Integer>,
     pub modified: f64,
+    /// For a link: what it leads to, followed to its end (a tree opens a link to a folder as a folder). Absent for any other entry, and for a link that leads nowhere. A kind a client does not know is read as `other`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

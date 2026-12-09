@@ -16,6 +16,13 @@
   project, a name taken is refused, never written over). What a tab throws away, a change
   discarded in Git among them, goes to the system's trash through it too. With no localixd
   running the tree says so and changes nothing. Needs localixd 0.8.0.
+- The file tree and the editor read the disk through localixd too: a folder's entries, a
+  file's text and the news that either changed come from the daemon, and a save names the
+  version it replaces, so a file another hand wrote in the meantime is never written over
+  (the editor shows what is on disk and says so). A link in the tree opens as a folder when the
+  daemon says it leads to one. With no localixd the tree is empty and a file does not open,
+  saying why. What was left unsaved before this version opens as left over a file that has
+  changed since, once.
 - Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
   and the two places agents can run (On this phone, On your computer) are offered right in it.
 

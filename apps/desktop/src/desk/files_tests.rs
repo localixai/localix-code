@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use super::super::tests::{caller, desk};
 use super::*;
-use crate::files::ops::Entries;
+use crate::files::ops::Files;
 use crate::files::ops::disk::OnDisk;
 use crate::testing::Scratch;
 
@@ -20,7 +20,7 @@ pub(in crate::desk) fn seen(scratch: &Scratch) -> (Arc<Desk>, ProjectId, Tree) {
         scratch.file(file, "");
     }
     let desk = desk();
-    let on_disk: Arc<dyn Entries> = Arc::new(OnDisk);
+    let on_disk: Arc<dyn Files> = Arc::new(OnDisk);
     assert!(desk.entries.set(on_disk).is_ok());
     let project = caller(&desk, scratch.path(), None).project.id;
     desk.tree_seen(project, true);

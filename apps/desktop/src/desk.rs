@@ -135,7 +135,7 @@ pub struct Desk {
     /// none until it is read (`places.rs`).
     kept_projects: Mutex<Option<Vec<PathBuf>>>,
     /// What makes the tree's changes to a project's files: localixd unless a test set another.
-    entries: OnceLock<Arc<dyn crate::files::ops::Entries>>,
+    entries: OnceLock<Arc<dyn crate::files::ops::Files>>,
     /// The desk itself, for what the window calls back.
     me: Weak<Self>,
     /// What the window told that is written to the store, in order, on a thread of its own:

@@ -4,7 +4,8 @@
 use std::path::Path;
 
 use super::*;
-use crate::files::text;
+use crate::files::ops::Files as _;
+use crate::files::ops::disk::OnDisk;
 use crate::store::Store;
 use crate::testing::Scratch;
 
@@ -13,7 +14,7 @@ fn what_is_unsaved_is_kept_by_its_path_until_it_is_forgotten() {
     let dir = Scratch::new();
     let file = dir.path().join("a.txt");
     std::fs::write(&file, "one\n").unwrap();
-    let held = text::read(&file).unwrap();
+    let held = OnDisk.read(dir.path(), "a.txt").unwrap();
     let store = Store::memory().unwrap();
     assert_eq!(store.read(|db| draft(db, &file)).unwrap(), None);
 
@@ -33,7 +34,7 @@ fn what_is_unsaved_is_kept_by_its_path_until_it_is_forgotten() {
 
     // Another hand writes the file: the draft knows the disk moved under it.
     std::fs::write(&file, "another\n").unwrap();
-    assert!(kept.moved(&text::read(&file).unwrap().stamp));
+    assert!(kept.moved(&OnDisk.read(dir.path(), "a.txt").unwrap().stamp));
 
     store.write(|tx| forget(tx, &file)).unwrap();
     assert_eq!(store.read(|db| draft(db, &file)).unwrap(), None);

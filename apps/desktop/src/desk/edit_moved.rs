@@ -29,7 +29,8 @@ impl Desk {
                 };
                 kept.shown = shown(&kept.path, &root);
                 // The folder it is in now is the one heard; the page is told the file again.
-                kept.watch = (kept.work.clone()).and_then(|work| watched(&kept.path, work));
+                kept.watch = None;
+                kept.watch = (kept.work.clone()).and_then(|work| watched(kept, work));
                 if let Some(work) = &kept.work {
                     let _ = work.try_send(Work::Loaded);
                 }

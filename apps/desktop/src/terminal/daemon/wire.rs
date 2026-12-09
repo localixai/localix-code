@@ -69,6 +69,7 @@ pub(super) const PROJECTS_LIST: &str = "_ai.localix/projects/list";
 pub(super) const PROJECTS_OPEN: &str = "_ai.localix/projects/open";
 pub(super) const PROJECTS_CLOSE: &str = "_ai.localix/projects/close";
 pub(super) const PROJECTS_CHANGED: &str = "_ai.localix/projects/changed";
+pub(super) const FILES_CHANGED: &str = "_ai.localix/files/changed";
 
 /// The ACP version spoken.
 const ACP_VERSION: u64 = 2;
@@ -156,6 +157,8 @@ pub(super) enum Incoming {
     Prefs(PrefsChangedNotification),
     /// The person's projects after a change of any client's.
     Projects(ProjectsChangedNotification),
+    /// A followed root's folders that changed.
+    Files(types::FilesChangedNotification),
     /// Anything else (another notification, a request to clients), which no one here needs.
     Other,
 }
@@ -185,6 +188,7 @@ pub(super) fn read(text: &str) -> Incoming {
         Some(EXITED) => serde_json::from_value(params).map(Incoming::Exited),
         Some(PREFS_CHANGED) => serde_json::from_value(params).map(Incoming::Prefs),
         Some(PROJECTS_CHANGED) => serde_json::from_value(params).map(Incoming::Projects),
+        Some(FILES_CHANGED) => serde_json::from_value(params).map(Incoming::Files),
         _ => return Incoming::Other,
     };
     read.unwrap_or_else(|why| {

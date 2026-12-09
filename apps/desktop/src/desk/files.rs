@@ -1,6 +1,6 @@
-//! The trees of files in sight in the window. A project's tree is read and watched only while a
-//! window shows it: its open folders are the store's (`files::kept`), each listed once and again
-//! only when the system says it changed. The window is told what is new to it, never the whole
+//! The trees of files in sight in the window. A project's tree is read and followed only while
+//! a window shows it, through localixd (`files::ops::Files`): its open folders are the store's
+//! (`files::kept`), each listed once and again only when the daemon says it changed. The window is told what is new to it, never the whole
 //! tree again, through the feed's one consumer for the window (`layout_drawn.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,16 +11,18 @@ use super::Desk;
 use super::files_ops::Op as EntryOp;
 use crate::browser::{Branch, Leaf, Tree, TreeDid};
 use crate::feed::{Entity, Op};
-use crate::files::{self, Change, Listing, Watch};
+use crate::files::ops::Watching;
+use crate::files::{self, Listing};
 use crate::projects::{self, ProjectId};
 
 /// A tree in sight: what the window was last told of it, and what must be read again.
 pub(super) struct Shown {
-    /// The project's folder, by its real path: the system names what changed by it.
+    /// The project's folder, by its real path.
     root: PathBuf,
-    /// The system's notices of its folders; none where it gave none (the tree shows, and
-    /// follows only what the person does in it).
-    watch: Option<Watch>,
+    /// The daemon's news of its folders, heard while it is held; none where it gives none
+    /// (the tree shows, and follows only what the person does in it).
+    #[expect(dead_code, reason = "held for its drop: the news ends with it")]
+    watch: Option<Watching>,
     /// Each open folder as the window was last told it, by its path under the root.
     listed: BTreeMap<String, Listing>,
     stale: Stale,
@@ -85,11 +87,12 @@ impl Desk {
         };
         let root = known.path.canonicalize().unwrap_or(known.path);
         let desk = Arc::downgrade(self);
-        let watch = Watch::new(&root, move |change| {
+        let heard = Arc::new(move |dirs: Option<&[String]>| {
             if let Some(desk) = desk.upgrade() {
-                desk.tree_changed(project, change);
+                desk.tree_changed(project, dirs);
             }
         });
+        let watch = self.files_port().watch(&root, heard);
         let watch = watch
             .inspect_err(|why| log::warn!("files: {} is not watched: {why}", root.display()))
             .ok();
@@ -137,28 +140,18 @@ impl Desk {
         }
     }
 
-    /// The system said `change` happened under `project`'s folder, on the watch's own thread:
-    /// what to read again is marked, and one notice says so.
-    fn tree_changed(&self, project: ProjectId, change: Change) {
+    /// The daemon said folders `dirs` changed under `project`'s folder (none: any may have),
+    /// on its client's thread: what to read again is marked, and one notice says so.
+    fn tree_changed(&self, project: ProjectId, dirs: Option<&[String]>) {
         let notice = {
             let mut trees = crate::lock(&self.trees);
             let Some(shown) = trees.get_mut(&project) else {
                 return;
             };
-            match change {
-                // A tree's watch tells of folders; paths, from a whole subtree's, are read whole.
-                Change::All | Change::Paths(_) => shown.stale = Stale::All,
-                Change::Dirs(dirs) => {
-                    for dir in dirs {
-                        let rel = dir.strip_prefix(&shown.root).ok().and_then(rel_of);
-                        match (&mut shown.stale, rel) {
-                            (Stale::Dirs(stale), Some(rel)) => {
-                                stale.insert(rel);
-                            }
-                            (Stale::All, _) | (_, None) => {}
-                        }
-                    }
-                }
+            match (dirs, &mut shown.stale) {
+                (None, stale) => *stale = Stale::All,
+                (Some(dirs), Stale::Dirs(stale)) => stale.extend(dirs.iter().cloned()),
+                (Some(_), Stale::All) => {}
             }
             !std::mem::replace(&mut shown.noticed, true)
         };
@@ -218,31 +211,19 @@ impl Desk {
             .unwrap_or_default();
         let mut open: BTreeSet<String> = kept.into_iter().collect();
         open.insert(String::new());
-        // Heard before read: a change that comes while a folder is being read is told after.
-        self.listen(project, &root, &open);
         let read: Vec<&String> = (open.iter())
             .filter(|path| match &stale {
                 Stale::All => true,
                 Stale::Dirs(dirs) => dirs.contains(*path) || !known.contains(*path),
             })
             .collect();
+        let port = self.files_port();
         let mut fresh: BTreeMap<String, Option<Listing>> = BTreeMap::new();
         for path in read {
-            let listing = files::within(&root, path).and_then(|dir| files::list(&dir).ok());
+            let listing = files::within(&root, path).and_then(|_| port.list(&root, path));
             fresh.insert(path.clone(), listing);
         }
         self.tree_told(project, &root, open, fresh)
-    }
-
-    /// The folders the system tells of for `project` are its open ones.
-    fn listen(&self, project: ProjectId, root: &Path, open: &BTreeSet<String>) {
-        let dirs: BTreeSet<PathBuf> = (open.iter())
-            .filter_map(|path| files::within(root, path))
-            .collect();
-        let trees = crate::lock(&self.trees);
-        if let Some(watch) = trees.get(&project).and_then(|shown| shown.watch.as_ref()) {
-            watch.listen(&dirs);
-        }
     }
 
     /// `fresh` (each folder just read; none: it could not be) taken into what the window was
@@ -314,12 +295,6 @@ impl Desk {
             pick,
         })
     }
-}
-
-/// A folder under the root as the tree writes it: its names joined by `/`.
-fn rel_of(under: &Path) -> Option<String> {
-    let names: Option<Vec<&str>> = under.iter().map(|name| name.to_str()).collect();
-    Some(names?.join("/"))
 }
 
 /// A folder's listing as the window draws it.

@@ -1,22 +1,26 @@
-//! What the person does to a project's files from the window's tree, done by localixd
-//! (`_ai.localix/files/*`), the same calls every client makes: an empty file or a folder made, an
-//! entry renamed or moved, one sent to the person's trash. Where a path may go (inside the
-//! root, never over what is there, a link never followed out) is the daemon's to decide; the
-//! window says only what the person asked, and tells them what came back.
+//! A project's files as localixd keeps them (`_ai.localix/files/*`), the same calls every
+//! client makes: a folder's entries listed, a file read and written whole (a write names the
+//! version it replaces, so another hand's change is never written over), an empty file or a
+//! folder made, an entry renamed or moved, one sent to the person's trash. Where a path may go
+//! (inside the root, never over what is there, a link never followed out) is the daemon's to
+//! decide; the window says only what the person asked, and tells them what came back.
 
 use std::collections::BTreeMap;
 
 use super::Client;
 use super::wire::Refused;
 use super::wire::types::{
-    FilesDeleteParams, FilesMkdirParams, FilesRenameParams, FilesWriteParams,
-    FilesWriteParamsTypeObject,
+    FilesDeleteParams, FilesListParams, FilesListResult, FilesMkdirParams, FilesReadParams,
+    FilesReadResult, FilesRenameParams, FilesWriteParams, FilesWriteParamsTypeObject,
+    FilesWriteResult,
 };
 
 const MKDIR: &str = "_ai.localix/files/mkdir";
 const WRITE: &str = "_ai.localix/files/write";
 const RENAME: &str = "_ai.localix/files/rename";
 const DELETE: &str = "_ai.localix/files/delete";
+const LIST: &str = "_ai.localix/files/list";
+const READ: &str = "_ai.localix/files/read";
 
 /// localixd's code for an entry that is not there.
 const MISSING: i64 = -32002;
@@ -32,6 +36,8 @@ pub enum FileRefused {
     Taken,
     /// It would leave the project's folder (a folder into itself, a link out).
     Outside,
+    /// A file was named, and a folder is there.
+    NotAFile,
     /// The daemon or the system would not: their words.
     Failed(String),
 }
@@ -42,24 +48,71 @@ impl From<Refused> for FileRefused {
             (Some(MISSING), _) | (_, Some("missing" | "not-a-folder")) => Self::Gone,
             (Some(CONFLICT), _) | (_, Some("exists" | "not-empty")) => Self::Taken,
             (_, Some("outside")) => Self::Outside,
+            (_, Some("not-a-file")) => Self::NotAFile,
             _ => Self::Failed(refused.message),
         }
     }
 }
 
 impl Client {
-    /// An empty file made at `path` of the folder `root`; refused when anything is there.
-    pub fn make_file(&self, root: &str, path: &str) -> Result<(), FileRefused> {
+    /// The entries of folder `path` of `root` (`""` the root itself), folders first.
+    ///
+    /// # Errors
+    /// [`FileRefused::Gone`] when it is no folder there.
+    pub fn list(&self, root: &str, path: &str) -> Result<FilesListResult, FileRefused> {
+        let params = FilesListParams {
+            root: root.to_owned(),
+            meta: None,
+            path: Some(path.to_owned()),
+            extra: BTreeMap::new(),
+        };
+        self.file_answer(LIST, &params)
+    }
+
+    /// The file at `path` of `root`: its hash and size always, its text when it is text and
+    /// small enough.
+    ///
+    /// # Errors
+    /// [`FileRefused::Gone`] when it is no file there.
+    pub fn read(&self, root: &str, path: &str) -> Result<FilesReadResult, FileRefused> {
+        let params = FilesReadParams {
+            root: root.to_owned(),
+            meta: None,
+            path: path.to_owned(),
+            extra: BTreeMap::new(),
+        };
+        self.file_answer(READ, &params)
+    }
+
+    /// `text` written as the whole of the file at `path` of `root`, in place of the version
+    /// whose hash is `base` (none: a file that must not be there yet); the hash written.
+    ///
+    /// # Errors
+    /// [`FileRefused::Taken`] when the file is not the version `base` names any more (another
+    /// hand wrote it, made it or took it away).
+    pub fn write(
+        &self,
+        root: &str,
+        path: &str,
+        text: &str,
+        base: Option<&str>,
+    ) -> Result<String, FileRefused> {
         let params = FilesWriteParams::Object(FilesWriteParamsTypeObject {
             root: root.to_owned(),
             meta: None,
             path: path.to_owned(),
-            text: String::new(),
+            text: text.to_owned(),
             data: None,
-            base: None,
+            base: base.map(str::to_owned),
             extra: BTreeMap::new(),
         });
-        self.file_call(WRITE, &params)
+        let written: FilesWriteResult = self.file_answer(WRITE, &params)?;
+        Ok(written.hash)
+    }
+
+    /// An empty file made at `path` of the folder `root`; refused when anything is there.
+    pub fn make_file(&self, root: &str, path: &str) -> Result<(), FileRefused> {
+        self.write(root, path, "", None).map(drop)
     }
 
     /// A folder made at `path` of the folder `root`; refused when anything is there.
@@ -104,6 +157,16 @@ impl Client {
         (self.refusable(method, params, super::client::ANSWER_MOST))
             .map(drop)
             .map_err(FileRefused::from)
+    }
+
+    fn file_answer<T: serde::de::DeserializeOwned>(
+        &self,
+        method: &str,
+        params: &impl serde::Serialize,
+    ) -> Result<T, FileRefused> {
+        let said = self.refusable(method, params, super::client::ANSWER_MOST)?;
+        serde_json::from_value(said)
+            .map_err(|why| FileRefused::Failed(format!("localixd's answer does not read: {why}")))
     }
 }
 

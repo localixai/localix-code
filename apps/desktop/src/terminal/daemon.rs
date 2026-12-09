@@ -14,6 +14,7 @@
 mod chrome;
 mod client;
 mod files;
+mod files_watch;
 mod keys;
 mod links;
 mod params;
@@ -34,6 +35,7 @@ use std::path::PathBuf;
 pub use chrome::Unreached;
 pub use client::{Client, Starter};
 pub use files::FileRefused;
+pub use files_watch::{FilesHearer, FilesWatch};
 pub use prefs::{Prefs, PrefsHearer};
 pub use projects::ProjectsHearer;
 pub use surface::DaemonSurface;

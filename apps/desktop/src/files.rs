@@ -1,8 +1,10 @@
 //! A project's files as the window's tree shows them. A folder is read one at a time, and only
 //! one the person opened: its entries in the order a person expects (folders first, then by name
-//! as a file manager sorts them). `watch` hears a folder change from the system as it happens,
-//! `kept` is the folders a person left open in each project, `ops` is what they do to an entry
-//! from the tree, and `text` is one file as an editor holds it.
+//! as a file manager sorts them). What a folder holds, a file's bytes and the news of a change
+//! come from localixd (`ops::Files`); `watch` hears the system for what the window still
+//! follows itself (a repository's changes), `kept` is the folders a person left open in each
+//! project, `ops` is what they do to an entry from the tree, and `text` is one file as an
+//! editor holds it.
 
 pub mod drafts;
 mod kept;
@@ -11,6 +13,7 @@ mod order;
 pub mod text;
 mod watch;
 
+#[cfg(test)]
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -37,29 +40,38 @@ pub struct Listing {
     pub more: usize,
 }
 
-/// The entries of `dir`, read once: no file is opened and no folder below is looked into.
+/// A folder's entries as the tree shows them, from `found` (all it holds but `more`): what no
+/// tree shows taken out, folders first and then names as a file manager sorts them, at most
+/// [`MOST`].
+pub fn shown(found: Vec<Entry>, more: usize) -> Listing {
+    let mut entries: Vec<Entry> = (found.into_iter())
+        .filter(|entry| !UNSHOWN.contains(&entry.name.as_str()))
+        .collect();
+    entries.sort_unstable_by(|a, b| {
+        (b.dir.cmp(&a.dir)).then_with(|| order::natural(&a.name, &b.name))
+    });
+    let more = more + entries.len().saturating_sub(MOST);
+    entries.truncate(MOST);
+    Listing { entries, more }
+}
+
+/// The entries of `dir`, read once from the disk, as the tests' stand-in for localixd lists
+/// them: no file is opened and no folder below is looked into.
+#[cfg(test)]
 pub fn list(dir: &Path) -> io::Result<Listing> {
-    let mut entries = vec![];
+    let mut found = vec![];
     for entry in std::fs::read_dir(dir)? {
         let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
-        if UNSHOWN.contains(&name.as_str()) {
-            continue;
-        }
         // The entry's own kind costs nothing more; only a link is followed, to say what it is.
         let dir = match entry.file_type() {
             Ok(kind) if kind.is_symlink() => entry.path().is_dir(),
             Ok(kind) => kind.is_dir(),
             Err(_) => false,
         };
-        entries.push(Entry { name, dir });
+        found.push(Entry { name, dir });
     }
-    entries.sort_unstable_by(|a, b| {
-        (b.dir.cmp(&a.dir)).then_with(|| order::natural(&a.name, &b.name))
-    });
-    let more = entries.len().saturating_sub(MOST);
-    entries.truncate(MOST);
-    Ok(Listing { entries, more })
+    Ok(shown(found, 0))
 }
 
 /// The folder `rel` names under `root` (`""`: the root itself), as the tree writes a path:

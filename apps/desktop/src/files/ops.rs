@@ -1,12 +1,14 @@
 //! What a person does to a project's files from its tree: a file or a folder made, one renamed,
 //! one moved into another folder, one sent to the trash. The window decides only what the
 //! person asked: a name a folder can hold, a path as the tree writes one (`within`), a folder
-//! never moved into itself. The change itself is made by [`Entries`], localixd's files calls in
+//! never moved into itself. The change itself is made by [`Files`], localixd's files calls in
 //! the app, which never write over what is there: a name in use is refused, and says so.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use super::within;
+use super::text::{Shape, Stamp, Text, Unread, Unwritten};
+use super::{Listing, within};
 
 /// Why nothing was done.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,10 +41,48 @@ impl Refused {
     }
 }
 
-/// What makes a change to a project's entries: in the app localixd, the one owner of a
-/// person's files for every client. Each path is as the tree writes one, under `root`; nothing
-/// is written over what is there.
-pub trait Entries: Send + Sync {
+/// Who hears a root's changes: the folders under it whose entries or files changed, as paths
+/// from it (`""` the root), or none when everything is to be read again. Called on another
+/// thread, so it only hands the news on.
+pub type Heard = Arc<dyn Fn(Option<&[String]>) + Send + Sync>;
+
+/// A root heard while it lives.
+pub type Watching = Box<dyn Send + Sync>;
+
+/// A project's files as the window reads, writes and follows them: in the app localixd, the
+/// one owner of a person's files for every client. Each path is as the tree writes one, under
+/// `root`; nothing is written over what is there.
+pub trait Files: Send + Sync {
+    /// The entries of folder `path` (`""` the root), as the tree shows them; none when it is no
+    /// folder there or cannot be read.
+    fn list(&self, root: &Path, path: &str) -> Option<Listing>;
+
+    /// The file at `path` as an editor holds it.
+    ///
+    /// # Errors
+    /// Why it is not text an editor takes, or is not there.
+    fn read(&self, root: &Path, path: &str) -> Result<Text, Unread>;
+
+    /// `text` written as the file at `path` in `shape`, in place of the bytes `base` names
+    /// (none: a file that must not be there); the stamp of what is written.
+    ///
+    /// # Errors
+    /// [`Unwritten::Moved`] when the file is not what `base` names any more.
+    fn write(
+        &self,
+        root: &Path,
+        path: &str,
+        text: &str,
+        shape: Shape,
+        base: Option<&Stamp>,
+    ) -> Result<Stamp, Unwritten>;
+
+    /// Everything under `root` followed, `heard` told of each change until the answer drops.
+    ///
+    /// # Errors
+    /// Why it is not followed.
+    fn watch(&self, root: &Path, heard: Heard) -> Result<Watching, String>;
+
     /// An empty file (or, `folder`, a folder) made at `path`.
     ///
     /// # Errors
@@ -92,7 +132,7 @@ fn entry(root: &Path, path: &str) -> Result<(), Refused> {
 
 /// An empty file (or, `folder`, a folder) named `name` made in folder `dir` of `root`: its path.
 pub fn make(
-    entries: &dyn Entries,
+    entries: &dyn Files,
     root: &Path,
     dir: &str,
     name: &str,
@@ -108,12 +148,7 @@ pub fn make(
 }
 
 /// The entry at `path` of `root` named `name` from now on, in the folder it is in: its path.
-pub fn rename(
-    entries: &dyn Entries,
-    root: &Path,
-    path: &str,
-    name: &str,
-) -> Result<String, Refused> {
+pub fn rename(entries: &dyn Files, root: &Path, path: &str, name: &str) -> Result<String, Refused> {
     if !named(name) {
         return Err(Refused::Name);
     }
@@ -130,7 +165,7 @@ pub fn rename(
 /// The entry at `path` of `root` moved into folder `into`, under its own name: its path. One
 /// already there stays where it is.
 pub fn move_into(
-    entries: &dyn Entries,
+    entries: &dyn Files,
     root: &Path,
     path: &str,
     into: &str,
@@ -154,12 +189,12 @@ pub fn move_into(
 }
 
 /// The entry at `path` of `root`, a folder whole, moved to the person's trash.
-pub fn trash(entries: &dyn Entries, root: &Path, path: &str) -> Result<(), Refused> {
+pub fn trash(entries: &dyn Files, root: &Path, path: &str) -> Result<(), Refused> {
     entry(root, path)?;
     entries.trash(root, path)
 }
 
-/// [`Entries`] made on the disk itself, as localixd makes them: the tests' stand-in.
+/// [`Files`] made on the disk itself, as localixd makes them: the tests' stand-in.
 #[cfg(test)]
 #[path = "ops_disk_tests.rs"]
 pub(crate) mod disk;

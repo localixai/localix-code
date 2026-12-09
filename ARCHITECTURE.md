@@ -277,15 +277,21 @@ normal tests in CI.
   person's settings localixd keeps (`prefs.rs`: the map read, a key set, `prefs/changed` handed
   to one hearer, the map read again on a connection made anew), with or without the switch.
   `apps/desktop/tests/view_daemon.rs` holds its pixels to the app's own terminal's.
-- **`files.rs`, `files/`** are a project's files: a folder listed one at a time (`files.rs`),
-  heard from the system while it is in sight (`watch.rs` over `fsevents.rs` and `inotify.rs`,
-  no timer: the folders listened to, or every path of a whole subtree for the Git view), the folders a person left open (`kept.rs`), one file as an editor holds it with a
-  stamp of what the disk held (`text.rs`), what was left unsaved (`drafts.rs`), and an entry
-  made, named or moved without ever writing over another (`ops.rs`). They know nothing of the
-  window. `desk/files.rs` reads and watches the trees in sight and tells the window only what
-  is new, through the feed; `desk/files_ops.rs` does what the person asks of an entry and says
-  in the tree what is refused; the side draws them (`browser/tree.rs`, `tree.js`,
-  `host_tree.rs`).
+- **`files.rs`, `files/`** are a project's files as the window shows them. Every byte of them
+  is localixd's: the port `ops::Files` lists a folder, reads a file with its SHA-256, writes
+  one only over the version it names, follows a root (`files/changed`), and makes, names,
+  moves or trashes an entry without ever writing over another; `desk/files_daemon.rs` is it
+  over the app's connection to the daemon (`terminal/daemon/files.rs`, `files_watch.rs`: one
+  watch of a root however many hear it), and `files/ops_disk_tests.rs` the tests' stand-in on
+  the disk. What stays the window's is how it shows them: a folder's order and what no tree
+  shows (`files.rs`), the folders a person left open (`kept.rs`), a file's text as an editor
+  holds it, its line ends and its mark of byte order (`text.rs`), what was left unsaved
+  (`drafts.rs`), and what the person may ask of an entry (`ops.rs`). `watch.rs` over
+  `fsevents.rs` and `inotify.rs` is the system's watch the Git view still takes (every path of
+  a whole subtree, no timer). They know nothing of the window. `desk/files.rs` reads and
+  follows the trees in sight and tells the window only what is new, through the feed;
+  `desk/files_ops.rs` does what the person asks of an entry and says in the tree what is
+  refused; the side draws them (`browser/tree.rs`, `tree.js`, `host_tree.rs`).
 - **`git.rs`, `git/`** are a project's Git, knowing no window and no desk. Pure: the status read
   into conflicts, staged and changes (`status.rs`), their line counts (`numstat.rs`), the newest
   commits a snapshot keeps (`log.rs`), the state the
@@ -327,8 +333,8 @@ normal tests in CI.
   taken as the published package, never by path), and opens showing that; the page loads
   nothing from outside, so a picture is its words. `desk/edit.rs` opens a file into a tab,
   held to its caller's project (`within`), and
-  `desk/edit_disk.rs` is that tab against the disk: the news of a change, and a save that
-  writes only over what the page was last told. `desk/edit_moved.rs` keeps a tab on its file
+  `desk/edit_disk.rs` is that tab against the disk through `files::ops::Files`: the news of a
+  change, and a save that writes only over the version the page was last told. `desk/edit_moved.rs` keeps a tab on its file
   when the file is named anew or moved in the tree, and `desk/edit_link.rs` follows a link of
   a document to another file of the same project, opened as one picked in the tree is.
 - **`desk/`** is the `window` tool. A `Call` (its project and agent, directory, environment) and a

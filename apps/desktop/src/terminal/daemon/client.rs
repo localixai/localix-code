@@ -67,6 +67,8 @@ struct Inner {
     prefs: Mutex<Option<PrefsHearer>>,
     /// The person's projects: who hears them, and the one the window holds (`projects.rs`).
     pub(super) projects: super::projects::Held,
+    /// The roots followed and their hearers (`files_watch.rs`).
+    followed: super::files_watch::Followed,
 }
 
 /// A connection: its number, and its writer's queue.
@@ -96,6 +98,7 @@ impl Client {
             heard: Mutex::default(),
             prefs: Mutex::default(),
             projects: super::projects::Held::default(),
+            followed: super::files_watch::Followed::default(),
         };
         Self {
             inner: Arc::new(inner),
@@ -105,6 +108,11 @@ impl Client {
     /// What the client knows of the person's projects (`projects.rs`).
     pub(super) fn projects_held(&self) -> &super::projects::Held {
         &self.inner.projects
+    }
+
+    /// The roots followed (`files_watch.rs`).
+    pub(super) fn followed(&self) -> &super::files_watch::Followed {
+        &self.inner.followed
     }
 
     /// Request `method` and wait for its answer.
@@ -256,6 +264,7 @@ impl Inner {
                 }
             }
             Incoming::Projects(changed) => self.projects.told(&changed),
+            Incoming::Files(changed) => self.followed.told(&changed),
             Incoming::Other => {}
         }
     }
@@ -282,7 +291,8 @@ impl Inner {
         let client = Client {
             inner: Arc::clone(self),
         };
-        if shown.is_empty() && hearer.is_none() && !client.projects_wanted() {
+        let followed = client.files_followed();
+        if shown.is_empty() && hearer.is_none() && !client.projects_wanted() && !followed {
             return;
         }
         for (id, listener) in shown {
@@ -300,6 +310,7 @@ impl Inner {
             }
         }
         client.projects_again();
+        client.files_again();
     }
 }
 

@@ -8,13 +8,13 @@ use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Weak};
 
 pub(super) use super::edit_disk::Kept;
-use super::edit_disk::{NotOpened, not_opened, shown, watched, within};
+use super::edit_disk::{NotOpened, not_opened, rel, shown, watched, within};
 use super::ledger::Facts;
 use super::{Call, Desk};
 use crate::browser::Panel;
 use crate::editor::{self, Did, Saved};
 use crate::files::drafts;
-use crate::files::text::{self, Unread};
+use crate::files::text::Unread;
 use crate::projects::ProjectId;
 
 /// How much a file's tab is handed at once before the rest is dropped: what the person does
@@ -61,12 +61,17 @@ impl Desk {
             }
             return Ok(key);
         }
-        let held = text::read(&path).map_err(|why| not_opened(asked, &why))?;
+        let root = (call.project.path.canonicalize()).unwrap_or_else(|_| call.project.path.clone());
+        let files = self.files_port();
+        let held =
+            (files.read(&root, &rel(&path, &root))).map_err(|why| not_opened(asked, &why))?;
         let n = self.next_file.fetch_add(1, Ordering::SeqCst);
         let key = format!("f{n}");
         let mut kept = Kept {
             shown: shown(&path, &call.project.path),
             project: call.project.id,
+            root,
+            files,
             shape: held.shape,
             held: Some(held),
             unsaved: false,
@@ -82,9 +87,7 @@ impl Desk {
             .is_ok_and(|draft| draft.is_some());
         let work = self.file_worker(&key);
         kept.work.clone_from(&work);
-        kept.watch = work
-            .as_ref()
-            .and_then(|work| watched(&kept.path, work.clone()));
+        kept.watch = (work.as_ref()).and_then(|work| watched(&kept, work.clone()));
         kept.panel = work.and_then(|work| self.file_panel(n, (&key, aside), &kept, work));
         let (name, at) = (kept.name(), kept.path.clone());
         let detail = kept.shown.clone();

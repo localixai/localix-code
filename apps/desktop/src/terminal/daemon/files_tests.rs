@@ -34,9 +34,52 @@ fn answering(asked: &Arc<Mutex<Vec<Value>>>) -> Script {
             "gone" => error(-32002, json!({})),
             "out" => error(-32602, json!({ "kind": "outside", "path": "out" })),
             "far" => error(-32603, json!({})),
-            _ => answer(message, json!({})),
+            _ => answer(message, done(message)),
         }]
     })
+}
+
+/// What localixd answers a call done: a listing, a file read, a write's new version, `{}`.
+fn done(message: &Value) -> Value {
+    match message["method"].as_str() {
+        Some("_ai.localix/files/list") => json!({ "entries": [
+            { "name": "src", "kind": "directory", "size": 0, "modified": 0 },
+            { "name": "lib", "kind": "symlink", "size": 0, "modified": 0, "target": "directory" },
+        ], "truncated": true, "more": 2 }),
+        Some("_ai.localix/files/read") => json!({ "size": 3, "modified": 0, "hash": "h1",
+            "text": "fn\n", "binary": false, "tooLarge": false }),
+        Some("_ai.localix/files/write") => json!({ "hash": "h2", "size": 3 }),
+        _ => json!({}),
+    }
+}
+
+#[test]
+fn a_listing_a_read_and_a_write_over_the_version_read() {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let fake = Fake::new(answering(&asked));
+    let client = Client::new(fake.socket.clone(), never());
+    let listed = client.list("/w/shop", "").unwrap();
+    assert_eq!(listed.entries.len(), 2);
+    assert_eq!(listed.more.and_then(|more| more.as_i64()), Some(2));
+    let read = client.read("/w/shop", "src/a.rs").unwrap();
+    assert_eq!(
+        (read.hash.as_str(), read.text.as_deref()),
+        ("h1", Some("fn\n"))
+    );
+    let written = client
+        .write("/w/shop", "src/a.rs", "fn\n", Some("h1"))
+        .unwrap();
+    assert_eq!(written, "h2");
+    let asked = asked.lock().unwrap();
+    let write = asked
+        .iter()
+        .find(|m| m["method"] == "_ai.localix/files/write")
+        .unwrap();
+    assert_eq!(
+        write["params"],
+        json!({ "root": "/w/shop", "path": "src/a.rs", "text": "fn\n", "base": "h1" })
+    );
+    drop(fake);
 }
 
 #[test]
