@@ -3,7 +3,8 @@
 //! `apps/desktop/scripts/gen-terminals.sh` and held to the schema by this module's tests, never
 //! edited by hand), the methods by name, JSON-RPC's envelope, and the `initialize` the daemon is
 //! greeted with (ACP v2, the extension advertised under `ai.localix/protocol`). The same types
-//! carry the person's settings that localixd keeps (`_ai.localix/prefs/*`). The app keeps no
+//! carry the person's settings and projects that localixd keeps (`_ai.localix/prefs/*`,
+//! `_ai.localix/projects/*`). The app keeps no
 //! copy of the contract: a change of it is generated again here.
 
 use serde::Serialize;
@@ -28,6 +29,7 @@ pub(super) mod types {
 
 /// What the pointer did, as a `mouse` event says it: a press, a release, a move.
 pub(super) use types::Merged2ObjectAction as Pointed;
+pub use types::Project;
 pub(crate) use types::{
     Integer, TerminalColors, TerminalInput, TerminalLine, TerminalMark, TerminalMods,
     TerminalStyle, TerminalsCopyResult, TerminalsExitedNotification, TerminalsFindResult,
@@ -41,6 +43,10 @@ use types::{
     Merged2ObjectButton as WireButton, Merged2ObjectType as MouseKind,
 };
 pub(super) use types::{PrefsChangedNotification, PrefsGetResult, PrefsSetParams, PrefsSetResult};
+pub(super) use types::{
+    ProjectsChangedNotification, ProjectsCloseParams, ProjectsListResult, ProjectsOpenParams,
+    ProjectsOpenResult,
+};
 
 pub(super) const INITIALIZE: &str = "initialize";
 pub(super) const OPEN: &str = "_ai.localix/terminals/open";
@@ -59,6 +65,10 @@ pub(super) const EXITED: &str = "_ai.localix/terminals/exited";
 pub(super) const PREFS_GET: &str = "_ai.localix/prefs/get";
 pub(super) const PREFS_SET: &str = "_ai.localix/prefs/set";
 pub(super) const PREFS_CHANGED: &str = "_ai.localix/prefs/changed";
+pub(super) const PROJECTS_LIST: &str = "_ai.localix/projects/list";
+pub(super) const PROJECTS_OPEN: &str = "_ai.localix/projects/open";
+pub(super) const PROJECTS_CLOSE: &str = "_ai.localix/projects/close";
+pub(super) const PROJECTS_CHANGED: &str = "_ai.localix/projects/changed";
 
 /// The ACP version spoken.
 const ACP_VERSION: u64 = 2;
@@ -143,6 +153,8 @@ pub(super) enum Incoming {
     Exited(TerminalsExitedNotification),
     /// The person's settings after a change of any client's.
     Prefs(PrefsChangedNotification),
+    /// The person's projects after a change of any client's.
+    Projects(ProjectsChangedNotification),
     /// Anything else (another notification, a request to clients), which no one here needs.
     Other,
 }
@@ -169,6 +181,7 @@ pub(super) fn read(text: &str) -> Incoming {
         Some(FRAME) => serde_json::from_value(params).map(|frame| Incoming::Frame(Box::new(frame))),
         Some(EXITED) => serde_json::from_value(params).map(Incoming::Exited),
         Some(PREFS_CHANGED) => serde_json::from_value(params).map(Incoming::Prefs),
+        Some(PROJECTS_CHANGED) => serde_json::from_value(params).map(Incoming::Projects),
         _ => return Incoming::Other,
     };
     read.unwrap_or_else(|why| {

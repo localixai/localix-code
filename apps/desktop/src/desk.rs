@@ -50,6 +50,7 @@ mod list;
 mod listed;
 mod made;
 mod open;
+mod places;
 mod prefs;
 mod registry;
 mod relay;
@@ -129,6 +130,9 @@ pub struct Desk {
     board_news: Mutex<Option<std::sync::mpsc::SyncSender<ProjectId>>>,
     /// The projects called for in this run, by canonical folder: each found or made once.
     projects: Mutex<HashMap<PathBuf, Project>>,
+    /// The person's projects as localixd keeps them for every client, by root, in its order;
+    /// none until it is read (`places.rs`).
+    kept_projects: Mutex<Option<Vec<PathBuf>>>,
     /// The desk itself, for what the window calls back.
     me: Weak<Self>,
     /// What the window told that is written to the store, in order, on a thread of its own:
@@ -202,6 +206,7 @@ impl Desk {
                 made: made::Tabs::new(),
                 board_news: Mutex::default(),
                 projects: Mutex::default(),
+                kept_projects: Mutex::default(),
                 me: Weak::clone(weak),
                 writes: OnceLock::new(),
                 ledger: Mutex::default(),

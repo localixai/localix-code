@@ -9,7 +9,8 @@
 //! background and leaves it). When the connection ends (the daemon restarted, or was updated),
 //! the reader connects again at once and attaches every terminal still shown: one the daemon no
 //! longer has is told it is lost, never left waiting. The person's settings are read again then
-//! too, while something hears them (`prefs.rs`).
+//! too, while something hears them (`prefs.rs`), and the project the window shows held again
+//! (`projects.rs`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -64,6 +65,8 @@ struct Inner {
     heard: Mutex<BTreeMap<String, Weak<dyn Listener>>>,
     /// What hears the person's settings; none until the app asks for them.
     prefs: Mutex<Option<PrefsHearer>>,
+    /// The person's projects: who hears them, and the one the window holds (`projects.rs`).
+    pub(super) projects: super::projects::Held,
 }
 
 /// A connection: its number, and its writer's queue.
@@ -92,10 +95,16 @@ impl Client {
             waiting: Mutex::default(),
             heard: Mutex::default(),
             prefs: Mutex::default(),
+            projects: super::projects::Held::default(),
         };
         Self {
             inner: Arc::new(inner),
         }
+    }
+
+    /// What the client knows of the person's projects (`projects.rs`).
+    pub(super) fn projects_held(&self) -> &super::projects::Held {
+        &self.inner.projects
     }
 
     /// Request `method` and wait for its answer.
@@ -246,6 +255,7 @@ impl Inner {
                     hearer(&changed.prefs.extra);
                 }
             }
+            Incoming::Projects(changed) => self.projects.told(&changed),
             Incoming::Other => {}
         }
     }
@@ -269,12 +279,12 @@ impl Inner {
             .filter_map(|(id, listener)| Some((id.clone(), listener.upgrade()?)))
             .collect();
         let hearer = lock(&self.prefs).clone();
-        if shown.is_empty() && hearer.is_none() {
-            return;
-        }
         let client = Client {
             inner: Arc::clone(self),
         };
+        if shown.is_empty() && hearer.is_none() && !client.projects_wanted() {
+            return;
+        }
         for (id, listener) in shown {
             let attached = client.call(wire::ATTACH, &super::params::attach(&id));
             if let Err(why) = attached {
@@ -289,6 +299,7 @@ impl Inner {
                 Err(why) => log::warn!("localixd's settings were not read again: {why}"),
             }
         }
+        client.projects_again();
     }
 }
 

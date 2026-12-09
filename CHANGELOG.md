@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-- Projects are localixd's, one list for every client: the folders opened in the app, VS Code,
-  Chrome and the phone show up in the same recent list everywhere, and a folder a window or a
-  chat has open stays warm in the daemon, so the first search or `@` in it answers at once. The
-  phone's projects sheet reads that list; it no longer keeps one of its own. Needs localixd 0.8.0.
+- Projects are localixd's, one list for every client: the folders opened in the app, VS Code
+  and the phone show up in the same recent list everywhere, and a folder a window or a chat has
+  open stays warm in the daemon, so the first search or `@` in it answers at once. The app's
+  switcher lists localixd's projects and holds the one the window shows open there; the phone's
+  projects sheet reads the same list; neither keeps one of its own. The app's recent projects
+  from before are carried to localixd once, in their order. Chrome's own chats' folder is
+  not one of them. Needs localixd 0.8.0.
 - Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
   and the two places agents can run (On this phone, On your computer) are offered right in it.
 

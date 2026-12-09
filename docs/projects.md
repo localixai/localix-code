@@ -14,8 +14,15 @@ out of sight. This replaces the owner string (a path or a name) and its basename
   (`projects::root_of`, one function, in the core). Every client resolves it the same way.
 - **Home** is the project of the home folder (`~`). It always exists and cannot be removed: what
   is opened without a project (the app opened from the Dock, a shell in `~`) is Home's.
-- Projects are rows (below) and outlive the app: the switcher's recent list, each project's tabs to
-  restore, its history.
+- Projects are rows (below) and outlive the app: each project's tabs to restore, its history.
+- **The recent list is localixd's**, one for every client of the machine (the app, VS Code,
+  Chrome, the phone): the switcher lists the daemon's projects in its order
+  (`_ai.localix/projects/list`, heard again on `projects/changed`), each found or made as a row of
+  the window, then any other this run knows. The project the window shows is held open in
+  localixd (`projects/open`, the one before closed), so the daemon puts it first and keeps it
+  warm for search; Home is not held. With no localixd here the switcher lists what this run
+  knows. The app's own recent rows are carried to localixd once (oldest first, Home left out),
+  marked done by the setting `desktop.projects-carried` localixd keeps.
 
 ## Hierarchy
 
@@ -127,6 +134,8 @@ do not.
 ## Layers
 
 - `projects.rs` (core): `root_of`, the `Project` row, find-or-make, opened, recent, labels.
+- `desk/places.rs`: localixd's list heard and the shown project held (over
+  `terminal/daemon/projects.rs`, the app's one connection to localixd); what the switcher lists.
 - `ledger.rs` (core): a project's panes and screens in the store; `desk/ledger.rs` keeps it
   as panes open, change and close, and tells the window each project's past.
 - `desk/`: every call resolved to a project first; the registry keyed by project and agent; the

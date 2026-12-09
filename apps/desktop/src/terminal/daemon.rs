@@ -6,7 +6,7 @@
 //! names them (`keys.rs`, `pointer.rs`), a link's stretch found in its row (`links.rs`), with the
 //! types generated from the daemon's schema (`wire.rs`, `params.rs`). The same connection
 //! carries the agents' calls to the person's Chrome (`chrome.rs`) and the person's settings
-//! that localixd keeps (`prefs.rs`).
+//! that localixd keeps (`prefs.rs`), and the person's projects (`projects.rs`).
 //!
 //! The window shows a daemon's terminal only while [`SWITCH`] is set where the app is opened: the
 //! app's own sessions stay what every terminal is until the contract carries what they do.
@@ -18,6 +18,7 @@ mod links;
 mod params;
 mod pointer;
 mod prefs;
+mod projects;
 mod screen;
 mod surface;
 mod wire;
@@ -32,7 +33,9 @@ use std::path::PathBuf;
 pub use chrome::Unreached;
 pub use client::{Client, Starter};
 pub use prefs::{Prefs, PrefsHearer};
+pub use projects::ProjectsHearer;
 pub use surface::DaemonSurface;
+pub use wire::Project;
 
 /// Set (to anything but `0`) where the app is opened, a terminal's tab shows a terminal of
 /// localixd's rather than one of the app's own: a temporary switch while the move to the

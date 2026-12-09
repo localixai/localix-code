@@ -7,9 +7,6 @@ use super::Desk;
 use crate::feed::{Entity, Op};
 use crate::projects::{self, Project, ProjectId};
 
-/// How many projects the switcher lists, the ones used last.
-const PLACES: usize = 30;
-
 /// Who acts for the person in a project: its own agent's key, the project, its folder, and the
 /// environment its agent last called with.
 pub(super) struct Person {
@@ -63,16 +60,8 @@ impl Desk {
         let Some(browser) = self.browser.as_ref() else {
             return;
         };
-        // The ones used last (kept across runs), the one used last first, and any other this
-        // run knows after them.
-        let mut known =
-            (self.feed.store().read(|db| projects::recent(db, PLACES))).unwrap_or_default();
-        let mut more: Vec<Project> = (crate::lock(&self.projects).values())
-            .filter(|project| !known.iter().any(|recent| recent.id == project.id))
-            .cloned()
-            .collect();
-        more.sort_by_key(|project| std::cmp::Reverse(project.id));
-        known.extend(more);
+        // localixd's, in its order (every client's recent ones), then any other this run knows.
+        let known = self.places_known();
         let labels = projects::labels(&known);
         let places = (known.into_iter())
             .map(|project| crate::browser::Place {
@@ -108,7 +97,7 @@ impl Desk {
     }
 
     /// The window shows the project it keys `group` now, in window `window` (the one in use as
-    /// it told it): it is the one used last, first in the switcher.
+    /// it told it): it is the one used last, held open in localixd, first in the switcher.
     pub(super) fn showing(&self, group: &str, window: Option<crate::layout::WindowId>) {
         let Some(id) = projects::of_key(group) else {
             return;
@@ -122,6 +111,9 @@ impl Desk {
         });
         if let Err(why) = shown {
             log::warn!("the project shown was not kept as the last: {why}");
+        }
+        if let Some(project) = self.project_by_id(id) {
+            super::places::hold_in_daemon(&project.path);
         }
     }
 

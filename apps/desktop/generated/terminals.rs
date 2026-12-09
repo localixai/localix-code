@@ -546,6 +546,132 @@ pub struct PrefsChangedNotificationTypePrefs {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+pub type Project = Project2;
+
+pub type ProjectsListResult = ProjectsListResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsListResultType {
+    pub projects: Vec<Project2>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsListResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsListResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsOpenParams = ProjectsOpenParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsOpenParamsType {
+    pub path: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsOpenParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsOpenParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsOpenResult = ProjectsOpenResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsOpenResultType {
+    pub project: Project2,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsOpenResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsOpenResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsCloseParams = ProjectsCloseParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsCloseParamsType {
+    pub path: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsCloseParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsCloseParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsForgetParams = ProjectsForgetParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsForgetParamsType {
+    pub path: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsForgetParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsForgetParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsForgetResult = ProjectsForgetResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsForgetResultType {
+    pub projects: Vec<Project2>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ProjectsForgetResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsForgetResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type ProjectsChangedNotification = ProjectsChangedNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct ProjectsChangedNotificationType {
+    pub projects: Vec<Project2>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum Merged {
@@ -1125,6 +1251,23 @@ pub struct Merged4Object4 {
 pub enum Merged4Object4Type {
     #[serde(rename = "close")]
     Close,
+}
+
+/// A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Project2 {
+    pub path: String,
+    /// The root's own name: its last segment.
+    pub name: String,
+    pub pinned: bool,
+    /// When a client last opened it.
+    #[serde(rename = "openedAt")]
+    pub opened_at: String,
+    /// Whether its root holds `.git`, as it was when last opened.
+    pub repo: bool,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 /// A JSON integer: any number with no fraction, `1.0` and `1e20` among them. Exact from
