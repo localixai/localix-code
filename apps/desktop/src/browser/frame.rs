@@ -191,6 +191,7 @@ fn dressed_as(page: &str, look: Look, reduced: bool) -> String {
 /// A window as built here, and its glass.
 pub(super) struct Frame {
     pub(super) native: Window,
+    #[cfg(target_os = "macos")]
     look: Look,
     #[cfg(target_os = "macos")]
     glass: Option<native::Glass>,
@@ -239,6 +240,7 @@ impl Frame {
         }
         Ok(Self {
             native,
+            #[cfg(target_os = "macos")]
             look,
             #[cfg(target_os = "macos")]
             glass: None,
@@ -251,6 +253,13 @@ impl Frame {
 
     /// Show the window with its first page, its glass, and, where it is shown to the person, as a
     /// panel (macOS) concealed: [`Frame::reveal`] opens it, when the person expands it.
+    #[cfg_attr(
+        not(target_os = "macos"),
+        expect(
+            clippy::unused_self,
+            reason = "only macOS conceals the window and lays its glass"
+        )
+    )]
     pub(super) fn show(&mut self, first: &WebView) {
         #[cfg(target_os = "macos")]
         {

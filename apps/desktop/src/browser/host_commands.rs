@@ -89,6 +89,13 @@ pub(in super::super) enum Cmd {
     /// Show or close a tab by its key, for the agent: the task goes on whatever closes.
     Act(Click, SyncSender<Result<(), String>>),
     /// What the agent or the person did to the window's presence (presence.rs).
+    #[cfg_attr(
+        all(not(target_os = "macos"), not(test)),
+        expect(
+            dead_code,
+            reason = "only macOS conceals the window and tells of its presence"
+        )
+    )]
     Presence(super::super::presence::Event),
     /// The person pressed in one of the app's windows (an NSWindow's address), at `x`, `y`
     /// points from its top left (presses.rs).
