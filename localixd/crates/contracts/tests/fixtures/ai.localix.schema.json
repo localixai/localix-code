@@ -1467,6 +1467,32 @@
               "modified": {
                 "type": "number",
                 "minimum": 0
+              },
+              "target": {
+                "description": "For a link: what it leads to, followed to its end (a tree opens a link to a folder as a folder). Absent for any other entry, and for a link that leads nowhere. A kind a client does not know is read as `other`.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "file"
+                  },
+                  {
+                    "type": "string",
+                    "const": "dir"
+                  },
+                  {
+                    "type": "string",
+                    "const": "link"
+                  },
+                  {
+                    "type": "string",
+                    "const": "other"
+                  },
+                  {
+                    "title": "other",
+                    "type": "string",
+                    "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+                  }
+                ]
               }
             },
             "required": ["name", "kind", "modified"]
@@ -1474,6 +1500,12 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "more": {
+          "description": "How many entries the folder holds past the list; present when `truncated`.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "_meta": {
           "type": "object",

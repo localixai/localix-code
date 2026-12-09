@@ -11,7 +11,7 @@ use std::time::Duration;
 use localixd_contracts::ext::files::{
     FILE_READ_BYTES, FilesListResult, FilesWriteResult, LIST_ENTRIES,
 };
-use localixd_contracts::wire::SafeInt;
+use localixd_contracts::wire::{Count, SafeInt};
 use localixd_core::{FilesDone, FilesFailure};
 use localixd_files::entries::{kept, order};
 use localixd_files::paths::{folder_of, resolve_inside};
@@ -62,10 +62,14 @@ pub fn list(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
     let (mut entries, found) =
         tree::list(&folder, LIST_ENTRIES).map_err(|error| told(root, &error))?;
     order(&mut entries);
-    let (_, truncated) = kept(found);
+    let (listed, truncated) = kept(found);
+    let more = truncated
+        .then(|| Count::new(u64::try_from(found.saturating_sub(listed)).unwrap_or(u64::MAX)).ok())
+        .flatten();
     Ok(FilesDone::Listed(FilesListResult {
         entries,
         truncated,
+        more,
         meta: None,
     }))
 }

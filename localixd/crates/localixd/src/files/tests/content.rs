@@ -6,8 +6,8 @@
 //! other: that two writes of a file never run at once is the core's); bytes that are not text
 //! are written as they are, with the hash a read gives.
 
-use localixd_contracts::ext::files::WriteContent;
-use localixd_contracts::wire::Base64;
+use localixd_contracts::ext::files::{FileKind, LIST_ENTRIES, WriteContent};
+use localixd_contracts::wire::{Base64, Count};
 use localixd_core::{FilesDone, FilesOp};
 
 use super::{Files, Folder, path};
@@ -82,9 +82,14 @@ async fn folders_first_then_names_as_people_sort_them_links_listed_not_followed(
     };
     let names: Vec<&str> = listed.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
-        (names, listed.truncated),
-        (vec!["src", "a2.txt", "a10.txt", "link"], false)
+        (names, listed.truncated, listed.more),
+        (vec!["src", "a2.txt", "a10.txt", "link"], false, None)
     );
+    // A link says what it leads to; nothing else has a target.
+    let targets: Vec<Option<FileKind>> = (listed.entries.iter())
+        .map(|entry| entry.target.as_ref().and_then(|kind| kind.known().copied()))
+        .collect();
+    assert_eq!(targets, vec![None, None, None, Some(FileKind::Dir)]);
     let list = |at: &str| FilesOp::List { path: path(at) };
     assert_eq!(files.said(&root, list("nope")).await, "missing nope");
     assert_eq!(
@@ -172,4 +177,27 @@ async fn bytes_are_written_as_they_are_with_the_hash_a_read_gives() {
     let next = write_bytes("in/a.bin", b"", Some(&made.hash));
     assert_eq!(files.said(&root, next).await, "ok");
     assert_eq!(std::fs::read(root.at("in/a.bin")).unwrap(), b"");
+}
+
+#[tokio::test]
+async fn a_folder_past_the_most_listed_says_how_many_more_a_dead_link_has_no_target() {
+    let root = Folder::new();
+    root.link("dead", &root.at("nothing-here"));
+    for n in 0..LIST_ENTRIES {
+        root.write(&format!("f{n}"), "");
+    }
+    let files = Files::start();
+    let FilesDone::Listed(listed) = (files.call(&root, FilesOp::List { path: path("") }))
+        .await
+        .unwrap()
+    else {
+        panic!("not a listing");
+    };
+    assert_eq!(
+        (listed.entries.len(), listed.truncated),
+        (LIST_ENTRIES, true)
+    );
+    assert_eq!(listed.more.map(Count::get), Some(1));
+    let dead = listed.entries.iter().find(|entry| entry.name == "dead");
+    assert!(dead.is_none_or(|dead| dead.target.is_none()));
 }

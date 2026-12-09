@@ -696,7 +696,7 @@ function RequestPermissionRequest$(v: unknown): unknown {
   return o
 }
 
-/** #/$defs/SessionId, and 338 more */
+/** #/$defs/SessionId, and 339 more */
 function SessionId$(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   return v
@@ -4253,7 +4253,7 @@ function ApprovalsMeta$(v: unknown): unknown {
   return v
 }
 
-/** #/$defs/At, and 25 more */
+/** #/$defs/At, and 26 more */
 function At$(v: unknown): unknown {
   if (!(typeof v === 'number' && Number.isInteger(v))) return new Fail('', "expected integer")
   if (v < 0) return new Fail('', "expected at least 0")
@@ -4437,9 +4437,15 @@ function FilesListResult$(v: unknown): unknown {
   if (x3 !== undefined) {
     if (!(typeof x3 === 'boolean')) return new Fail("/truncated", "expected boolean")
   }
-  const x4 = v["_meta"]
+  const x4 = v["more"]
   if (x4 !== undefined) {
-    if (!(isObject(x4))) return new Fail("/_meta", "expected object")
+    if (!(typeof x4 === 'number' && Number.isInteger(x4))) return new Fail("/more", "expected integer")
+    if (x4 < 0) return new Fail("/more", "expected at least 0")
+    if (x4 > 9007199254740991) return new Fail("/more", "expected at most 9007199254740991")
+  }
+  const x5 = v["_meta"]
+  if (x5 !== undefined) {
+    if (!(isObject(x5))) return new Fail("/_meta", "expected object")
   }
   return v
 }
@@ -6868,7 +6874,7 @@ function ToolKind$9(v: unknown): unknown {
   return v
 }
 
-/** #/$defs/ToolKind/anyOf/9, and 2 more */
+/** #/$defs/ToolKind/anyOf/9, and 3 more */
 function ToolKind$10(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "other") return new Fail('', "expected \"other\"")
@@ -10778,14 +10784,14 @@ function FilesListResult$1(v: unknown): unknown {
   if (!(Array.isArray(v))) return new Fail('', "expected array")
   for (let i = 0; i < v.length; i++) {
     const x = v[i]
-    const r1 = FilesListResult$6(x)
+    const r1 = FilesListResult$7(x)
     if (r1 instanceof Fail) return r1.at(i)
   }
   return v
 }
 
 /** #/$defs/FilesListResult/properties/entries/items */
-function FilesListResult$6(v: unknown): unknown {
+function FilesListResult$7(v: unknown): unknown {
   if (!(isObject(v))) return new Fail('', "expected object")
   if (v["name"] === undefined) return new Fail('', "missing property `name`")
   if (v["kind"] === undefined) return new Fail('', "missing property `kind`")
@@ -10796,7 +10802,7 @@ function FilesListResult$6(v: unknown): unknown {
   }
   const x2 = v["kind"]
   if (x2 !== undefined) {
-    const r3 = FilesListResult$8(x2)
+    const r3 = FilesListResult$9(x2)
     if (r3 instanceof Fail) return r3.at("kind")
   }
   const x4 = v["size"]
@@ -10810,32 +10816,37 @@ function FilesListResult$6(v: unknown): unknown {
     if (!(typeof x5 === 'number')) return new Fail("/modified", "expected number")
     if (x5 < 0) return new Fail("/modified", "expected at least 0")
   }
+  const x6 = v["target"]
+  if (x6 !== undefined) {
+    const r7 = FilesListResult$9(x6)
+    if (r7 instanceof Fail) return r7.at("target")
+  }
   return v
 }
 
-/** #/$defs/FilesListResult/properties/entries/items/properties/kind */
-function FilesListResult$8(v: unknown): unknown {
+/** #/$defs/FilesListResult/properties/entries/items/properties/kind, and 1 more */
+function FilesListResult$9(v: unknown): unknown {
   const r1 = first(v, B304)
   if (r1 instanceof Fail) return r1
   return v
 }
 
-/** #/$defs/FilesListResult/properties/entries/items/properties/kind/anyOf/0, and 1 more */
-function FilesListResult$11(v: unknown): unknown {
+/** #/$defs/FilesListResult/properties/entries/items/properties/target/anyOf/0, and 2 more */
+function FilesListResult$13(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "file") return new Fail('', "expected \"file\"")
   return v
 }
 
-/** #/$defs/FilesListResult/properties/entries/items/properties/kind/anyOf/1, and 1 more */
-function FilesListResult$12(v: unknown): unknown {
+/** #/$defs/FilesListResult/properties/entries/items/properties/target/anyOf/1, and 2 more */
+function FilesListResult$14(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "dir") return new Fail('', "expected \"dir\"")
   return v
 }
 
-/** #/$defs/FilesListResult/properties/entries/items/properties/kind/anyOf/2 */
-function FilesListResult$13(v: unknown): unknown {
+/** #/$defs/FilesListResult/properties/entries/items/properties/target/anyOf/2, and 1 more */
+function FilesListResult$15(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   if (v !== "link") return new Fail('', "expected \"link\"")
   return v
@@ -12495,8 +12506,8 @@ const B300: readonly Check[] = [AccessRefusal$3, AccessRefusal$4, AccessRefusal$
 const P301: RegExp = new RegExp("^[a-z0-9][a-z0-9_-]{0,63}$", 'u')
 const P302: RegExp = new RegExp("^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$", 'u')
 const B303: readonly Check[] = [AuthMethodTerminal$4, RequestPermissionRequest$10]
-const B304: readonly Check[] = [FilesListResult$11, FilesListResult$12, FilesListResult$13, ToolKind$10, SessionId$]
-const B305: readonly Check[] = [FilesListResult$11, FilesListResult$12, SessionId$]
+const B304: readonly Check[] = [FilesListResult$13, FilesListResult$14, FilesListResult$15, ToolKind$10, SessionId$]
+const B305: readonly Check[] = [FilesListResult$13, FilesListResult$14, SessionId$]
 const B306: readonly Check[] = [GitRefusal$5, GitRefusal$6, GitRefusal$7, GitRefusal$8, GitRefusal$9, ToolCallStatus$5, SessionId$]
 const B307: readonly Check[] = [GitStatusResult$17, GitStatusResult$18, GitStatusResult$19, GitStatusResult$20, GitStatusResult$21, GitStatusResult$22, GitStatusResult$23, GitStatusResult$24, GitStatusResult$25, GitStatusResult$26, SessionId$]
 const B308: readonly Check[] = [HarnessDetail$21, HarnessDetail$22, HarnessDetail$23, HarnessDetail$24, SessionId$]

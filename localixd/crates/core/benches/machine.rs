@@ -38,11 +38,13 @@ fn listing() -> Option<FilesListResult> {
             kind: FileKind::File.into(),
             size: Count::new(n).ok(),
             modified,
+            target: None,
         })
         .collect();
     Some(FilesListResult {
         entries,
         truncated: false,
+        more: None,
         meta: None,
     })
 }

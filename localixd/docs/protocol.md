@@ -912,7 +912,9 @@ that names a call already answered, or another connection's call, does nothing.
 ### `_ai.localix/files/list`
 
 The entries of one folder inside a root, folders first, each by name; at most 5000, then
-`truncated`. `modified` is milliseconds since the epoch. Needs `files.read`.
+`truncated`, and `more` says how many were left out. `modified` is milliseconds since the
+epoch. A link is listed as a link, and its `target` says what it leads to (`dir` for a link a
+tree opens as a folder), absent when it leads nowhere. Needs `files.read`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":12,"method":"_ai.localix/files/list","params":{"root":"/home/ana/shop","path":"src"}}

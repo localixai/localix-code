@@ -15,6 +15,7 @@ fn entry(name: &str, kind: FileKind) -> FileEntry {
         kind: kind.into(),
         size: None,
         modified: NonNegative::try_from(0.0).unwrap(),
+        target: None,
     }
 }
 

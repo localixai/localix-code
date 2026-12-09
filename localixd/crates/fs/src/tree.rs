@@ -72,8 +72,8 @@ fn kind_of(meta: &Metadata) -> FileKind {
 }
 
 /// One folder's entries, as many as `most` in the order the machine lists them, each by `lstat`
-/// (a link is listed as a link, never followed, S2); an entry gone before its `lstat` is left
-/// out. Also how many names the folder held, so the caller says whether the list was cut.
+/// (a link is listed as a link, never opened as a folder here, S2; what it leads to is its
+/// `target`); an entry gone before its `lstat` is left out. Also how many names the folder held, so the caller says whether the list was cut.
 ///
 /// # Errors
 /// [`Error::Missing`], [`Error::NotAFolder`], or [`Error::Io`] for the folder itself.
@@ -95,11 +95,18 @@ pub fn list(folder: &Path, most: usize) -> Result<(Vec<FileEntry>, usize), Error
         let size = matches!(kind, FileKind::File)
             .then(|| Count::new(meta.len()).ok())
             .flatten();
+        // A link is listed as a link; what it leads to is said beside it, by one `stat` that
+        // follows it to its end (none when it leads nowhere).
+        let target = matches!(kind, FileKind::Link)
+            .then(|| fs::metadata(name.path()).ok())
+            .flatten()
+            .map(|led| kind_of(&led).into());
         entries.push(FileEntry {
             name: name.file_name().to_string_lossy().into_owned(),
             kind: kind.into(),
             size,
             modified,
+            target,
         });
     }
     Ok((entries, found))

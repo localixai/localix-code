@@ -7957,9 +7957,13 @@ export type FilesListResult = {
     kind: "file" | "dir" | "link" | "other" | string;
     size?: number;
     modified: number;
+    /** For a link: what it leads to, followed to its end (a tree opens a link to a folder as a folder). Absent for any other entry, and for a link that leads nowhere. A kind a client does not know is read as `other`. */
+    target?: "file" | "dir" | "link" | "other" | string;
     [key: string]: unknown;
   }[];
   truncated: boolean;
+  /** How many entries the folder holds past the list; present when `truncated`. */
+  more?: number;
   _meta?: {
     [key: string]: unknown;
   };

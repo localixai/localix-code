@@ -22,6 +22,8 @@ Every change a person who runs localixd would notice. The format is
 - `files/delete` with `trash: true` moves the entry to the person's trash, where they can put it
   back: Finder's on macOS, the freedesktop.org trash on Linux, the Recycle Bin on Windows (on a
   drive without one the delete is refused and the entry left in place).
+- `files/list` says what a link leads to (`target`, so a tree opens a link to a folder as a
+  folder) and, when a folder holds more than it lists, how many more (`more`).
 - `files/rename` never writes over an entry: the move is one step of the system's that refuses a
   name taken, so a file made under the new name a moment before the move is kept and the move
   refused as `exists`.

@@ -53,6 +53,14 @@ pub struct FileEntry {
     pub size: Option<Count>,
     /// Last modified, in milliseconds since the epoch.
     pub modified: NonNegative,
+    /// For a link: what it leads to, followed to its end (a tree opens a link to a folder as a
+    /// folder). Absent for any other entry, and for a link that leads nowhere.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub target: Option<Open<FileKind>>,
 }
 
 /// `_ai.localix/files/watch` and `/unwatch`'s params: a root and nothing else.
@@ -94,6 +102,13 @@ pub struct FilesListResult {
     pub entries: Vec<FileEntry>,
     /// There were more.
     pub truncated: bool,
+    /// How many entries the folder holds past the list; present when `truncated`.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub more: Option<Count>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
