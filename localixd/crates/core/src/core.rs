@@ -293,6 +293,7 @@ impl Core {
         self.index.event(&mut self.world, event);
         self.access.event(&mut self.world, event);
         self.host.event(&mut self.world, event);
+        self.usage.event(&mut self.world, event);
     }
 
     fn unparsed(&mut self, from: &'static str, error: &Error) {

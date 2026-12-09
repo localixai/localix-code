@@ -34,30 +34,41 @@ impl Usage {
     /// watchers are told when a use or a reset moved. A harness without `limits`, or whose word
     /// is its program's answer, says nothing here.
     pub fn said(&mut self, world: &mut World, harness: &HarnessId, meta: &Meta) {
-        let Some(windows) = self
+        let Some((windows, whole)) = self
             .limits
             .get(harness)
             .filter(|limits| limits.ask.is_none())
-            .map(|limits| limits.read(meta, world.wall_millis()))
-            .filter(|windows| !windows.is_empty())
+            .map(|limits| (limits.read(meta, world.wall_millis()), limits.whole()))
+            .filter(|(windows, _)| !windows.is_empty())
         else {
             return;
         };
-        if self.take(world, harness, windows) {
+        if self.take(world, harness, windows, whole) {
             self.moved(world, harness);
         }
     }
 
-    /// `windows` as the harness's figure from now on, said now: whether a use or a reset moved.
+    /// `windows` as the harness's figure from now on, said now: whether a use or a reset moved,
+    /// or a window went. A `whole` word names every window the harness has, so a window kept
+    /// from before that it leaves out is dropped (another account's plan, a window it lacks);
+    /// a word of one window (`One`) leaves the others as they were.
     pub(super) fn take(
         &mut self,
         world: &World,
         harness: &HarnessId,
         windows: Vec<UsageWindow>,
+        whole: bool,
     ) -> bool {
         let entry = self.entry_mut(harness);
         entry.said = Some(world.wall_millis());
         let mut moved = false;
+        if whole {
+            let before = entry.windows.len();
+            entry
+                .windows
+                .retain(|was| windows.iter().any(|window| window.id == was.id));
+            moved = entry.windows.len() != before;
+        }
         for window in windows {
             match entry.windows.iter_mut().find(|was| was.id == window.id) {
                 Some(was)
@@ -74,6 +85,35 @@ impl Usage {
             }
         }
         moved
+    }
+
+    /// The harness signed in or out (`auth::Event::Signed`): its figure may be another account's,
+    /// so it is dropped, kept as none for the next start, and watchers are told there is none
+    /// until the harness says its windows again.
+    pub(super) fn forget(&mut self, world: &mut World, harness: &HarnessId) {
+        if !self.covers(harness) {
+            return;
+        }
+        self.disarm_reset(world, harness);
+        if self.entries.remove(harness).is_none() {
+            return;
+        }
+        let change = HarnessFacts {
+            usage: Some(KeptUsage {
+                windows: Vec::new(),
+                said_at_ms: world.wall_millis(),
+            }),
+            ..HarnessFacts::default()
+        };
+        let call = StoreCall::SaveFacts {
+            harness: harness.clone(),
+            change: Box::new(change),
+        };
+        world.store(
+            call,
+            machine::Waiting::Usage(Waiting::Kept(harness.clone())),
+        );
+        self.tell(world, harness);
     }
 
     /// The harness's figure moved: kept, its reset armed while someone watches, and told.

@@ -25,6 +25,24 @@ impl Rig {
         ));
     }
 
+    /// The client's `auth/login` (or `auth/logout`) on `alpha`, which its harness answers: done
+    /// when `done`, else refused.
+    pub(crate) fn signs(&mut self, conn: ConnId, method: &str, done: bool) {
+        let req = self.request(conn, method, json!({ "methodId": "browser" }));
+        let ask = self.take(method);
+        let harness = self.harness.unwrap();
+        let result = if done {
+            Ok(json!({}))
+        } else {
+            Err(localixd_contracts::acp::Error::invalid_params())
+        };
+        self.feed(Input::from_harness(
+            harness,
+            Inbound::Answer { ask, result },
+        ));
+        assert!(self.answer(conn, req).is_some(), "the client is answered");
+    }
+
     /// The harness's `session/update` of its session `theirs`.
     pub(crate) fn harness_says(&mut self, theirs: &str, update: &Value) {
         let conn = self.harness.unwrap();

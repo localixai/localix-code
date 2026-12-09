@@ -278,7 +278,10 @@ impl Sessions {
                 }
             }
             machine::Event::Pool(event) => self.on_pool(world, event),
-            machine::Event::Sessions(_) | machine::Event::Access(_) | machine::Event::Peer(_) => {}
+            machine::Event::Sessions(_)
+            | machine::Event::Access(_)
+            | machine::Event::Peer(_)
+            | machine::Event::Auth(_) => {}
         }
     }
 }

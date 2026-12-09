@@ -129,6 +129,22 @@ impl Family for HarnessNote {
 pub enum Waiting {
     /// The harness's answer to a client's call.
     Forward(Caller),
+    /// The harness's answer to a client's `auth/login` or `auth/logout`: answered without an
+    /// error, the harness may be another account now.
+    Signs {
+        /// The client that asked.
+        from: Caller,
+        /// The harness signed in or out.
+        harness: HarnessId,
+    },
+}
+
+/// What sign-in tells the other families.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// The harness answered a sign-in or a sign-out without an error: what the daemon holds of
+    /// its account (its plan usage) may be another account's.
+    Signed(HarnessId),
 }
 
 /// The sign-in family: it keeps nothing of its own.
@@ -157,7 +173,17 @@ impl Machine for Auth {
             .params()
             .map_err(|error| Error::internal_error().data(error.to_string()))
             .and_then(|params| {
-                let waiting = machine::Waiting::Auth(Waiting::Forward(from));
+                let waiting = match &call {
+                    Call::Login(_) | Call::Logout(_) => Waiting::Signs {
+                        from,
+                        harness: harness.clone(),
+                    },
+                    Call::Status(_)
+                    | Call::ProvidersList(_)
+                    | Call::ProvidersSet(_)
+                    | Call::ProvidersDisable(_) => Waiting::Forward(from),
+                };
+                let waiting = machine::Waiting::Auth(waiting);
                 world.ask_harness(&harness, call.method(), params, waiting)
             });
         if let Err(error) = sent {
@@ -189,13 +215,19 @@ impl Machine for Auth {
     }
 
     fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
-        let Waiting::Forward(from) = waiting;
+        let (from, signs) = match waiting {
+            Waiting::Forward(from) => (from, None),
+            Waiting::Signs { from, harness } => (from, Some(harness)),
+        };
         let answer = match reply {
             Reply::Rpc(result) => result,
             Reply::Read(_) | Reply::Store(_) | Reply::Git(_) => {
                 Err(Error::internal_error().data("not the harness's answer"))
             }
         };
+        if let (Some(harness), Ok(_)) = (signs, &answer) {
+            world.emit(machine::Event::Auth(Event::Signed(harness)));
+        }
         world.answer(from.conn, from.req, answer);
     }
 

@@ -321,7 +321,8 @@ impl Machine for Index {
                 | harnesses::Event::SignIn(_),
             )
             | machine::Event::Index(_)
-            | machine::Event::Access(_) => {}
+            | machine::Event::Access(_)
+            | machine::Event::Auth(_) => {}
         }
     }
 

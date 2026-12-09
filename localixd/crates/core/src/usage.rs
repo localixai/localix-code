@@ -44,6 +44,7 @@ pub use limits::{Limits, Named, Path, Resets, ResetsIn, UsedOf, WindowAt};
 
 use self::board::Entry;
 use crate::access::touches::{Touched, Touches};
+use crate::auth;
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::{ConnId, HarnessConn, World};
@@ -132,7 +133,9 @@ impl Usage {
     #[must_use]
     pub fn remembering(mut self, facts: &BTreeMap<HarnessId, HarnessFacts>) -> Self {
         for (harness, facts) in facts {
-            let Some(kept) = facts.usage.as_ref().filter(|_| self.covers(harness)) else {
+            // A figure forgotten at a sign-in is kept with no window: there is nothing to show.
+            let kept = facts.usage.as_ref().filter(|kept| !kept.windows.is_empty());
+            let Some(kept) = kept.filter(|_| self.covers(harness)) else {
                 continue;
             };
             let entry = self.entry_mut(harness);
@@ -193,7 +196,11 @@ impl Machine for Usage {
         }
     }
 
-    fn event(&mut self, _world: &mut World, _event: &machine::Event) {}
+    fn event(&mut self, world: &mut World, event: &machine::Event) {
+        if let machine::Event::Auth(auth::Event::Signed(harness)) = event {
+            self.forget(world, harness);
+        }
+    }
 
     fn closed(&mut self, world: &mut World, conn: ConnId) {
         self.unwatch(world, conn);

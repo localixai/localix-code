@@ -33,3 +33,5 @@ mod limits;
 mod props;
 #[path = "usage/rig.rs"]
 mod rig;
+#[path = "usage/switched.rs"]
+mod switched;

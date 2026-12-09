@@ -6,6 +6,17 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Fixed
+
+- Plan usage after the person signs a harness in with another account. A word that names every
+  window the account has (Claude Code's `unifiedWindows`) is now the harness's whole figure: a
+  window it leaves out is dropped, where before the first account's used-up 5-hour window stayed
+  beside the new account's weekly one, was shown as the fullest, kept across restarts and, past
+  its reset, marked the figure stale for good.
+- A harness signed in or out through the daemon (`auth/login`, `auth/logout` answered without an
+  error) forgets its plan figure, here and in what is kept for the next start, and watchers are
+  told: the old account's numbers are no longer shown under the new one until it says its own.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

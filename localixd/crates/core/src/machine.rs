@@ -136,7 +136,9 @@ impl Waiting {
     #[must_use]
     pub(crate) fn for_client(&self) -> Option<(Caller, Capability)> {
         match self {
-            Self::Auth(auth::Waiting::Forward(from)) => Some((*from, Capability::AgentsLogin)),
+            Self::Auth(auth::Waiting::Forward(from) | auth::Waiting::Signs { from, .. }) => {
+                Some((*from, Capability::AgentsLogin))
+            }
             Self::Sessions(waiting) => waiting
                 .passed_for()
                 .map(|from| (from, Capability::SessionsApprove)),
@@ -162,7 +164,9 @@ impl Waiting {
     #[must_use]
     pub(crate) const fn passed_through(&self) -> Option<Caller> {
         match self {
-            Self::Auth(auth::Waiting::Forward(from)) => Some(*from),
+            Self::Auth(auth::Waiting::Forward(from) | auth::Waiting::Signs { from, .. }) => {
+                Some(*from)
+            }
             Self::Pool(_)
             | Self::Sessions(_)
             | Self::Index(_)
@@ -212,4 +216,6 @@ pub enum Event {
     Access(access::Event),
     /// A client said `initialize` and was answered: it may hear notifications from now on.
     Peer(ConnId),
+    /// Sign-in's (a harness signed in or out through the daemon).
+    Auth(auth::Event),
 }
