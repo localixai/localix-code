@@ -11,7 +11,7 @@ readme = "../../README.md"
 keywords = ["terminal", "coding-agents", "pty", "browser", "kanban"]
 
 [dependencies]
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.154"
 base64 = "0.23.1"
 log = "0.4"
