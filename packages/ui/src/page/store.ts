@@ -17,8 +17,6 @@ import { createSignals } from './signals.ts'
 export interface Saved {
   readonly route: Route
   readonly drafts: Readonly<Record<string, Draft>>
-  /** Page preferences by name; absent in a state saved before they existed. */
-  readonly flags?: Readonly<Record<string, boolean>>
 }
 
 interface Snapshot {
@@ -49,7 +47,6 @@ type Receivers = {
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
   let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' } }
   let drafts: Record<string, Draft> = { ...saved?.drafts }
-  let flags: Record<string, boolean> = { ...saved?.flags }
   const listeners = new Set<() => void>()
   const signals = createSignals()
   let frame: number | null = null
@@ -63,7 +60,7 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       for (const listener of listeners) listener()
     })
   }
-  const persist = () => save({ route: snap.route, drafts, flags })
+  const persist = () => save({ route: snap.route, drafts })
   const signal = signals.send
   const setRoute = (route: Route) => {
     snap = { ...snap, route }
@@ -105,11 +102,6 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
       drafts = { ...drafts, [key]: draft }
       clearTimeout(saving)
       saving = setTimeout(persist, SAVE_DELAY)
-    },
-    readFlag: (key) => flags[key] ?? false,
-    writeFlag: (key, value) => {
-      flags = { ...flags, [key]: value }
-      persist()
     },
     listen: signals.listen,
     signal,

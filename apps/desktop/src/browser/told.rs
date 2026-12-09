@@ -189,7 +189,8 @@ pub struct Arranging {
     pub docs: Vec<String>,
     pub all: Vec<String>,
     pub whole: bool,
-    pub work: Option<i64>,
+    /// The work session it is, every tab being one: its durable number, the tab's id.
+    pub work: i64,
     /// A work session's name, as the person gave it; none, it is called by its number.
     pub named: Option<String>,
 }

@@ -1,21 +1,18 @@
-//! Programs of the person's, run as their terminal would: found on their login shell's PATH (an
-//! app started from the Finder has only the system's), each within a deadline and stopped past
-//! it; and the variables of that shell that say where their agents keep things.
+//! The PATH of the person's login shell, which their terminal has and an app started from the
+//! Finder does not: asked of the shell within a deadline, the shell stopped past it, and kept a
+//! while.
 
-use std::collections::BTreeMap;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::os::unix::fs::OpenOptionsExt as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// What a program said and how it ended.
-pub(crate) struct Ran {
-    pub ok: bool,
-    /// Its output; with its errors after it, unless they were kept apart (`run_fed`).
-    pub out: String,
-    /// Its errors, when they were kept apart.
-    pub err: String,
+struct Ran {
+    ok: bool,
+    /// Its output, with its errors after it.
+    out: String,
 }
 
 /// How long a PATH read is kept: the person installs a version manager or edits their profile
@@ -32,26 +29,10 @@ const ASK_WITHIN: Duration = Duration::from_secs(10);
 /// How long a caller waits for another's question while it has a PATH read before to go on with.
 const STALE_WAIT: Duration = Duration::from_secs(1);
 
-/// What each of the agents' own variables is printed between, as `NAME=value`.
-const VAR_MARK: &str = "__LLX_VAR__";
-
-/// The variables of the login shell kept beside its PATH: where the person's agents keep their
-/// configuration when they moved it from its place under the home directory. An agent's own
-/// command is run with them, so it writes where the agent in their terminal reads.
-const HOMES: [&str; 5] = [
-    "CLAUDE_CONFIG_DIR",
-    "CODEX_HOME",
-    "GEMINI_CLI_HOME",
-    "COPILOT_HOME",
-    "XDG_CONFIG_HOME",
-];
-
 /// What the login shell's reads have come to.
 struct Known {
     /// The last read: when it was made, and the PATH it said (none when the shell did not).
     read: Option<(Instant, Option<String>)>,
-    /// The agents' variables the shell had set, when it last said.
-    vars: Vec<(String, String)>,
     /// A caller is asking the shell now.
     asking: bool,
 }
@@ -70,7 +51,6 @@ impl Known {
 
 static KNOWN: std::sync::Mutex<Known> = std::sync::Mutex::new(Known {
     read: None,
-    vars: vec![],
     asking: false,
 });
 static ANSWERED: std::sync::Condvar = std::sync::Condvar::new();
@@ -109,67 +89,24 @@ pub(crate) fn login_path() -> Option<String> {
     let mut known = crate::lock(&KNOWN);
     // A read that fails keeps what was read before.
     let before = known.path();
-    let path = match asked {
-        Some((path, vars)) => {
-            known.vars = vars;
-            Some(path)
-        }
-        None => before,
-    };
+    let path = asked.or(before);
     known.read = Some((Instant::now(), path));
     known.asking = false;
     ANSWERED.notify_all();
     known.path()
 }
 
-/// The variables of the person's login shell that say where their agents keep things
-/// (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`…), each when it is set: the shell's, else this process's
-/// own (the app started from a terminal). It may ask the shell: never on the window's thread.
-pub(crate) fn login_vars() -> BTreeMap<String, String> {
-    let _ = login_path();
-    let said = crate::lock(&KNOWN).vars.clone();
-    (HOMES.iter())
-        .filter_map(|name| {
-            let value = (said.iter().find(|(known, _)| known == name))
-                .map(|(_, value)| value.clone())
-                .or_else(|| std::env::var(name).ok())
-                .filter(|value| !value.is_empty())?;
-            Some((name.to_string(), value))
-        })
-        .collect()
-}
-
-fn ask_login_shell() -> Option<(String, Vec<(String, String)>)> {
+fn ask_login_shell() -> Option<String> {
     let shell = crate::account::shell();
     let mut asked = Command::new(&shell);
-    // `printf` goes through its format once for each pair it is given: a line for each variable.
-    let pairs: Vec<String> = (HOMES.iter())
-        .map(|name| format!("{name} \"${name}\""))
-        .collect();
     asked.args([
         "-l",
         "-i",
         "-c",
-        &format!(
-            "printf '\\n{MARK}%s{MARK}\\n' \"$PATH\"; printf '{VAR_MARK}%s=%s{VAR_MARK}\\n' {}",
-            pairs.join(" ")
-        ),
+        &format!("printf '\\n{MARK}%s{MARK}\\n' \"$PATH\""),
     ]);
     let ran = within(asked, ASK_WITHIN).ok()?;
-    let path = ran.ok.then(|| path_in(&ran.out)).flatten()?;
-    Some((path, vars_in(&ran.out)))
-}
-
-/// The agents' variables a shell said it has set, each on a line of its own between its marks.
-fn vars_in(said: &str) -> Vec<(String, String)> {
-    (said.lines())
-        .filter_map(|line| {
-            let pair = line.trim().strip_prefix(VAR_MARK)?.strip_suffix(VAR_MARK)?;
-            let (name, value) = pair.split_once('=')?;
-            (HOMES.contains(&name) && !value.is_empty())
-                .then(|| (name.to_string(), value.to_string()))
-        })
-        .collect()
+    ran.ok.then(|| path_in(&ran.out)).flatten()
 }
 
 /// The text between the last pair of marks in what a shell said.
@@ -177,65 +114,6 @@ fn path_in(said: &str) -> Option<String> {
     let (before, _) = said.rsplit_once(MARK)?;
     let (_, path) = before.rsplit_once(MARK)?;
     Some(path.to_string()).filter(|path| !path.is_empty())
-}
-
-/// The program `name` on `path` (a login shell's PATH), without starting anything.
-pub(crate) fn which(name: &str, path: &str) -> Option<PathBuf> {
-    std::env::split_paths(path)
-        .map(|dir| dir.join(name))
-        .find(|program| program.is_file())
-}
-
-/// Why a program that failed did: what it said, or when it said nothing, `what` it means.
-pub(crate) fn failure(ran: &Ran, what: &str) -> String {
-    match ran.out.trim() {
-        "" => what.to_string(),
-        said => said.to_string(),
-    }
-}
-
-/// `program` run with `args`, its PATH `path` and the variables `vars`, stopped past `most`:
-/// what it said (its output, then its errors) and whether it ended well.
-pub(crate) fn run(
-    program: &Path,
-    args: &[&str],
-    path: &str,
-    vars: &BTreeMap<String, String>,
-    most: Duration,
-) -> Result<Ran, String> {
-    let mut command = Command::new(program);
-    command.args(args).env("PATH", path).envs(vars);
-    within(command, most).map_err(|why| format!("{} {} {why}", program.display(), args.join(" ")))
-}
-
-/// `program` run as [`run`] runs it, with `fed` as its input and its errors kept apart from
-/// its output: for a program whose output is read as data (Git's `-z` records, a patch given
-/// to `git apply`).
-pub(crate) fn run_fed(
-    program: &Path,
-    args: &[&str],
-    path: &str,
-    vars: &BTreeMap<String, String>,
-    most: Duration,
-    fed: &[u8],
-) -> Result<Ran, String> {
-    let mut command = Command::new(program);
-    command.args(args).env("PATH", path).envs(vars);
-    let named = || format!("{} {}", program.display(), args.join(" "));
-    let (out_path, out) = private_file()?;
-    let (err_path, err) = private_file()?;
-    let (in_path, mut input) = private_file()?;
-    let ran = std::io::Write::write_all(&mut input, fed)
-        .and_then(|()| input.seek(SeekFrom::Start(0)).map(drop))
-        .map_err(|why| format!("could not write its input ({why})"))
-        .and_then(|()| {
-            command.stdin(input);
-            within_file(&mut command, most, out, Some(err))
-        });
-    for path in [out_path, err_path, in_path] {
-        let _ = std::fs::remove_file(path);
-    }
-    ran.map_err(|why| format!("{} {why}", named()))
 }
 
 /// A file of this run's own, made new (it never follows a link or takes over one that was there)
@@ -259,27 +137,18 @@ fn private_file() -> Result<(PathBuf, std::fs::File), String> {
 fn within(mut command: Command, most: Duration) -> Result<Ran, String> {
     let (path, out) = private_file()?;
     command.stdin(Stdio::null());
-    let ran = within_file(&mut command, most, out, None);
+    let ran = within_file(&mut command, most, out);
     let _ = std::fs::remove_file(path);
     ran
 }
 
-/// What `command` writes to `out` (and its errors, to `apart` when given, else after its
-/// output), when it ends within `most`.
-fn within_file(
-    command: &mut Command,
-    most: Duration,
-    out: std::fs::File,
-    apart: Option<std::fs::File>,
-) -> Result<Ran, String> {
+/// What `command` writes to `out`, its errors after its output, when it ends within `most`.
+fn within_file(command: &mut Command, most: Duration, out: std::fs::File) -> Result<Ran, String> {
     let made = |file: &std::fs::File| {
         file.try_clone()
             .map_err(|why| format!("could not make its temporary file ({why})"))
     };
-    let err = match &apart {
-        Some(apart) => made(apart)?,
-        None => made(&out)?,
-    };
+    let err = made(&out)?;
     let said = made(&out)?;
     crate::fds::as_started(command);
     let mut child = command
@@ -305,7 +174,6 @@ fn within_file(
     Ok(Ran {
         ok,
         out: read_back(said)?,
-        err: apart.map(read_back).transpose()?.unwrap_or_default(),
     })
 }
 

@@ -73,10 +73,7 @@ impl Desk {
             Some("steps") => self.steps(call, args),
             // The guide, for a caller that has no shell to print it with.
             Some("guide") => {
-                let kinds: Vec<_> = (self.made.kinds.iter())
-                    .filter(|kind| kind.tooled())
-                    .map(|kind| kind.about())
-                    .collect();
+                let kinds: Vec<_> = (self.made.kinds.iter()).map(|kind| kind.about()).collect();
                 Ok(super::args::guide(text(args, "topic"), &kinds)?.into())
             }
             // The window is the person's: where it is and how large stay theirs.

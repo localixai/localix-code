@@ -5,6 +5,7 @@
  * a name never leaves its folder.
  */
 import { describe, expect, test } from 'bun:test'
+import { standIn } from '@localix-code/runtime'
 
 import type { AttachDeps } from '../src/attach.ts'
 import {
@@ -27,10 +28,10 @@ function deps() {
   const calls: { readonly method: string; readonly params: unknown }[] = []
   const warned: string[] = []
   const given: AttachDeps = {
-    request: (method, params) => {
+    request: standIn((method, params) => {
       calls.push({ method, params })
       return Promise.resolve({})
-    },
+    }),
     log: {
       debug: () => undefined,
       info: () => undefined,
@@ -148,10 +149,11 @@ describe('partsOf', () => {
     const { given } = deps()
     const refusing: AttachDeps = {
       ...given,
-      request: (method, params) =>
+      request: standIn((method, params) =>
         method === '_ai.localix/files/write' && typeof field(params, 'data') === 'string'
           ? Promise.reject(Object.assign(new Error('invalid params'), { code: -32602 }))
-          : given.request(method, params),
+          : given.request(method as '_ai.localix/files/write', params as never),
+      ),
     }
     const { parts, missed } = await partsOf(refusing, [
       { name: 'brief.pdf', bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0, 1]) },

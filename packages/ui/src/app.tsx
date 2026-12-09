@@ -12,6 +12,7 @@ import { useRef } from 'react'
 
 import { AbilitiesProvider } from './abilities.tsx'
 import { AgentsProvider } from './agents-context.tsx'
+import { FlagsProvider } from './flags.tsx'
 import type { Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider, useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
@@ -92,14 +93,16 @@ export function App({ state, route, host, place, slots = {} }: AppProps) {
                 draftModel={draftModel}
                 favourites={state.favourites}
               >
-                <IconThemeProvider>
-                  <div className="lx-app">
-                    <Corner />
-                    <HistoryProvider state={state} route={route}>
-                      <Screen state={state} route={route} />
-                    </HistoryProvider>
-                  </div>
-                </IconThemeProvider>
+                <FlagsProvider value={state.flags}>
+                  <IconThemeProvider>
+                    <div className="lx-app">
+                      <Corner />
+                      <HistoryProvider state={state} route={route}>
+                        <Screen state={state} route={route} />
+                      </HistoryProvider>
+                    </div>
+                  </IconThemeProvider>
+                </FlagsProvider>
               </AgentsProvider>
             </SlotsProvider>
           </PlaceProvider>

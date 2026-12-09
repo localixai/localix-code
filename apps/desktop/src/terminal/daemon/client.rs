@@ -34,6 +34,10 @@ pub type Starter = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
 /// How long a request waits for its answer.
 pub(super) const ANSWER_MOST: Duration = Duration::from_secs(10);
+/// How long a git read waits: localixd gives git ten seconds, and a little to answer.
+pub(super) const GIT_READ_MOST: Duration = Duration::from_secs(15);
+/// How long a git change waits: a commit's hooks or a pull may take two minutes in localixd.
+pub(super) const GIT_CHANGE_MOST: Duration = Duration::from_secs(130);
 /// The messages that wait for the daemon to read them: more than a person types at once.
 const WAITING: usize = 256;
 

@@ -19,9 +19,10 @@ const UNWATCH: &str = "_ai.localix/files/unwatch";
 
 /// Who hears a root's changes: the folders under it that changed, as paths from it (`""` the
 /// root), or none when everything is to be read again (too much changed to say, the
-/// connection was made anew, the daemon let the watch go). Called on the client's reader
-/// thread, so it only hands the news on.
-pub type FilesHearer = Arc<dyn Fn(Option<&[String]>) + Send + Sync>;
+/// connection was made anew, the daemon let the watch go); and whether the repository there
+/// changed itself (its index, a ref, an operation begun or ended), which names no folder.
+/// Called on the client's reader thread, so it only hands the news on.
+pub type FilesHearer = Arc<dyn Fn(Option<&[String]>, bool) + Send + Sync>;
 
 /// The roots followed, each with its hearers by number.
 #[derive(Default)]
@@ -41,12 +42,12 @@ impl Followed {
             .map(|hearers| hearers.values().cloned().collect())
             .unwrap_or_default();
         let dirs = changed.dirs.as_deref().filter(|_| !dropped);
-        // A notice of the repository alone names no folder: nothing a hearer reads changed.
-        if dirs.is_some_and(<[String]>::is_empty) {
+        // A notice that names no folder and no change of the repository says nothing.
+        if dirs.is_some_and(<[String]>::is_empty) && !changed.git {
             return;
         }
         for hearer in hearers {
-            hearer(dirs);
+            hearer(dirs, changed.git);
         }
     }
 }
@@ -95,7 +96,7 @@ impl Client {
                 log::warn!("localixd does not watch {root} again: {why}");
             }
             for hearer in hearers {
-                hearer(None);
+                hearer(None, true);
             }
         }
     }

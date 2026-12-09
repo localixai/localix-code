@@ -42,9 +42,6 @@ export interface UiHost {
   readonly navigate: (route: Route) => void
   readonly readDraft: (key: string) => Draft
   readonly writeDraft: (key: string, draft: Draft) => void
-  /** A page preference (the list showing every folder), kept across a reload like drafts. */
-  readonly readFlag: (key: string) => boolean
-  readonly writeFlag: (key: string, value: boolean) => void
   /** Hears signals until the returned function is called. */
   readonly listen: (listener: (signal: Signal) => void) => () => void
   /** Hands listeners a signal as if the host sent it: Add to Chat on a link puts it in the composer. */

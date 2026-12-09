@@ -66,7 +66,7 @@ fn new_terminal_and_new_work_session_put_real_terminals_in_different_places() {
     assert_eq!(keys(&desk, &first.tree.stacked()), ["t1", "t2"]);
     assert_eq!(keys(&desk, &first.tree.visible()), ["t2"]);
     assert_eq!(keys(&desk, &second.tree.visible()), ["t3"]);
-    assert!(first.work && second.work && first.id != second.id);
+    assert_ne!(first.id, second.id);
     desk.shutdown();
 }
 
@@ -86,9 +86,8 @@ fn a_new_terminal_in_a_tab_the_person_split_before_sessions_keeps_their_splits()
     desk.person_does(&call, &group, &Asked::Terminal(None))
         .unwrap();
     let tab = tab_of(&desk, "t1");
-    // The tab is a work session, as every tab is; the terminals the person split stay side by
-    // side, and the new one is the session's stack beside them.
-    assert!(tab.work);
+    // The terminals the person split stay side by side, and the new one is the session's
+    // stack beside them.
     assert_eq!(keys(&desk, &tab.tree.stacked()), ["t3"], "{:?}", tab.tree);
     assert_eq!(
         keys(&desk, &tab.tree.visible()),

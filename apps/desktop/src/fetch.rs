@@ -19,7 +19,7 @@ pub use unpack::{inside, listed, untar};
 const TOLD_EVERY: Duration = Duration::from_millis(250);
 
 /// The longest a short answer is kept unless asked otherwise, in bytes: the latest release, a
-/// list of checksums, a catalogue's index.
+/// list of checksums.
 pub const TEXT_MOST: usize = 2 * 1024 * 1024;
 
 /// What a short answer was.

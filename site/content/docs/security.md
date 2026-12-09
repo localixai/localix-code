@@ -19,7 +19,3 @@ The agent never types a password: a sign-in is the person's, asked for in the wi
 ## Terminals and files
 
 A terminal an agent opens runs with the agent's environment, but for the variables that only say which session called, which its integration names. Screenshots are files in the app's home; the newest 30 are kept.
-
-## The Store
-
-An install says what it would write or run before it does, and what an agent asks to install is shown to you the same way. See [the Store](store.md#installing).

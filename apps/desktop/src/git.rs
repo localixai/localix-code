@@ -3,17 +3,19 @@
 //! the Git view and a diff tab ask for (stage, unstage, discard, commit, a change block staged
 //! or reverted, branches, fetch, pull, push).
 //!
-//! What can be pure is pure and tested from real Git output: the status read (`status.rs`),
-//! the line counts beside it (`numstat.rs`), the newest commits (`log.rs`), the state the side
-//! is told (`state.rs`), an operation from a page's words and the commands it runs (`op.rs`),
-//! what is asked first (`asks.rs`), a failure in the person's words (`failure.rs`), one change
-//! block as a patch of its own (`hunk.rs`), and which changes on disk matter (`filter.rs`). The
-//! rest is thin: Git run with the login shell's PATH and a deadline (`run.rs`), a snapshot read
-//! (`read.rs`), a file's comparison read (`diff.rs`), what a chat attaches of the changes or a
-//! commit (`gather.rs`, its cut pure), an operation done (`act.rs`), and the one worker per
-//! project that does them in order and reads again as the disk changes (`repo.rs`). It knows
-//! nothing of the window or the desk: they hold a [`Repo`] while something of the project is
-//! in sight, and are told each [`Snapshot`].
+//! Git itself is localixd's: it reads and changes a folder's repository for every client of
+//! the person's machine, and the window asks it through one port (`port.rs`), which the desk
+//! serves over its connection and the tests serve themselves. What is left here is the window's
+//! own: the status put in the side's groups (`status.rs`), the state the side is told
+//! (`state.rs`), an operation from a page's words and the change it asks (`op.rs`), what is
+//! asked first (`asks.rs`), a refusal in the person's words (`failure.rs`), a change block as
+//! the page saw it (`hunk.rs`), which changes on disk matter (`filter.rs`), a commit's time
+//! (`log.rs`), a snapshot put together (`read.rs`), a file's comparison as a diff tab draws it
+//! (`diff.rs`), what a chat attaches (`gather.rs`, its cut pure), an operation done (`act.rs`),
+//! the repositories under a project (`census.rs`, `nested.rs`), and the one worker per project
+//! that does them in order and reads again as the disk changes (`repo.rs`). It knows nothing
+//! of the window or the desk: they hold a [`Repo`] while something of the project is in sight,
+//! and are told each [`Snapshot`].
 
 mod act;
 pub(crate) mod asks;
@@ -26,17 +28,16 @@ mod hunk;
 mod line;
 mod log;
 pub(crate) mod nested;
-mod numstat;
 mod op;
+pub(crate) mod port;
 mod read;
 mod repo;
-mod run;
 mod state;
 mod status;
 
-pub(crate) use act::{Act, Hunk, HunkAction, Trash};
+pub(crate) use act::{Act, Hunk, HunkAction};
 pub(crate) use asks::Confirm;
-pub(crate) use diff::{Section, model};
+pub(crate) use diff::model;
 pub(crate) use hunk::Block;
 pub(crate) use log::Commit;
 pub(crate) use op::{Checked, Op, check};

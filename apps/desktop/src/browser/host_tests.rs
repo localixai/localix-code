@@ -55,7 +55,7 @@ fn busy(shared: &Shared, projects: usize, sessions: usize) {
                     docs: panes,
                     all,
                     whole: false,
-                    work: i64::try_from(session).ok(),
+                    work: i64::try_from(session).unwrap(),
                     named: Some(format!("Session {session}")),
                 }
             })

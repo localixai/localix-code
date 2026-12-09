@@ -202,8 +202,8 @@ fn rules(sheet: &str) -> Vec<(&str, &str)> {
 }
 
 /// The app's own sheets, each by its name: the tokens, the strip's page with the tree and
-/// the dialog it draws, Settings, the board, the Store and the editor.
-fn sheets() -> [(&'static str, &'static str); 8] {
+/// the dialog it draws, Settings, the board and the editor.
+fn sheets() -> [(&'static str, &'static str); 7] {
     let styles = |page: &'static str| page.split("</style>").next().unwrap_or(page);
     [
         ("frame.css", CSS),
@@ -214,10 +214,6 @@ fn sheets() -> [(&'static str, &'static str); 8] {
         (
             "ui/board/style.css",
             include_str!("../../ui/board/style.css"),
-        ),
-        (
-            "catalog/page.html",
-            styles(include_str!("../catalog/page.html")),
         ),
         (
             "editor/page.html",

@@ -5,6 +5,7 @@
  * crumbs from `/` above them (a tap goes up), and at the foot the one action, opening the folder
  * shown. Opening a project starts the page again in it (`openProject`).
  */
+import type { Request } from '@localix-code/runtime'
 import { Check, ChevronLeft, ChevronRight, Folder, FolderOpen, FolderPlus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
@@ -18,7 +19,7 @@ import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 export interface ProjectsSheetProps {
   readonly open: boolean
   readonly setOpen: (open: boolean) => void
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   readonly server: string
   /** The project open now. */
   readonly folder: string

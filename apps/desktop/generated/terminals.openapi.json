@@ -3,7 +3,7 @@
   "info": {
     "title": "The terminals, the settings and the projects of localixd, as the app takes them",
     "version": "0",
-    "description": "Which of localixd's types (its _ai.localix extension's schema) the app's client of the daemon is generated from: its terminals, the person's settings (prefs) and the person's projects, one list for every client. flowapi names an OpenAPI document's components, so each is one here, a reference into the daemon's schema. scripts/gen-terminals.sh reads this."
+    "description": "Which of localixd's types (its _ai.localix extension's schema) the app's client of the daemon is generated from: its terminals, the person's settings (prefs), the person's projects and their Git, one list for every client. flowapi names an OpenAPI document's components, so each is one here, a reference into the daemon's schema. scripts/gen-terminals.sh reads this."
   },
   "paths": {},
   "components": {
@@ -166,6 +166,123 @@
       },
       "FilesWriteResult": {
         "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/FilesWriteResult"
+      },
+      "GitBranchesParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitBranchesParams"
+      },
+      "GitBranchesResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitBranchesResult"
+      },
+      "GitCheckoutParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitCheckoutParams"
+      },
+      "GitCheckoutResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitCheckoutResult"
+      },
+      "GitCommitParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitCommitParams"
+      },
+      "GitCommitResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitCommitResult"
+      },
+      "GitDiffParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitDiffParams"
+      },
+      "GitDiffResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitDiffResult"
+      },
+      "GitDiscardParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitDiscardParams"
+      },
+      "GitDiscardResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitDiscardResult"
+      },
+      "GitApplyParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitApplyParams"
+      },
+      "GitApplyResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitApplyResult"
+      },
+      "GitUncommitParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitUncommitParams"
+      },
+      "GitUncommitResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitUncommitResult"
+      },
+      "GitBranchParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitBranchParams"
+      },
+      "GitBranchResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitBranchResult"
+      },
+      "GitFetchParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitFetchParams"
+      },
+      "GitFetchResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitFetchResult"
+      },
+      "GitPullParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPullParams"
+      },
+      "GitPullResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPullResult"
+      },
+      "GitPushParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPushParams"
+      },
+      "GitPushResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPushResult"
+      },
+      "GitInitParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitInitParams"
+      },
+      "GitInitResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitInitResult"
+      },
+      "GitPatchParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPatchParams"
+      },
+      "GitPatchResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitPatchResult"
+      },
+      "GitShowParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitShowParams"
+      },
+      "GitShowResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitShowResult"
+      },
+      "GitRepositoriesParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitRepositoriesParams"
+      },
+      "GitRepositoriesResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitRepositoriesResult"
+      },
+      "GitLogParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitLogParams"
+      },
+      "GitLogResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitLogResult"
+      },
+      "GitRefusal": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitRefusal"
+      },
+      "GitStageParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitStageParams"
+      },
+      "GitStageResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitStageResult"
+      },
+      "GitStatusParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitStatusParams"
+      },
+      "GitStatusResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitStatusResult"
+      },
+      "GitUnstageParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitUnstageParams"
+      },
+      "GitUnstageResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitUnstageResult"
       }
     }
   }

@@ -28,7 +28,7 @@ fn session() -> Arranged {
         focused: None,
         docs: docs.iter().map(ToString::to_string).collect(),
         whole: false,
-        work: Some(work),
+        work,
         named: None,
     };
     Arranged {

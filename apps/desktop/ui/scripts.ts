@@ -15,7 +15,7 @@ const tsc = join(import.meta.dir, 'node_modules/.bin/tsc')
  *  `bun run typecheck`): what they list of the app's own tree is emitted, one script each. The
  *  editor's page is checked with the editor's packages, in that project. */
 const plain: readonly string[] = [
-  'tsconfig.strip.json', 'tsconfig.store.json', 'tsconfig.helpers.json', 'tsconfig.demo.json',
+  'tsconfig.strip.json', 'tsconfig.helpers.json', 'tsconfig.demo.json',
   '../editor/tsconfig.json',
 ]
 

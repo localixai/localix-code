@@ -36,6 +36,11 @@ export class Lru<V> {
     }
   }
 
+  /** Every key that starts with `prefix` forgotten. */
+  dropStarting(prefix: string): void {
+    for (const key of this.entries.keys()) if (key.startsWith(prefix)) this.entries.delete(key)
+  }
+
   get size(): number {
     return this.entries.size
   }

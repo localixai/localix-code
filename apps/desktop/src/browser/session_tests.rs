@@ -13,7 +13,7 @@ fn keys(names: &[&str]) -> Vec<String> {
 /// terminal `t2`, the loose documents `f3` and `f4` (`f4` in sight), and a board.
 fn arranged() -> Arranged {
     // The panes in sight side by side, the documents a stack showing the one in sight.
-    let tab = |panes: &[&str], docs: &[&str], all: &[&str]| {
+    let tab = |work: i64, panes: &[&str], docs: &[&str], all: &[&str]| {
         let pane = |key: &str| match docs.contains(&key) {
             true => Tree::Stack {
                 panes: keys(docs),
@@ -39,7 +39,7 @@ fn arranged() -> Arranged {
             docs: keys(docs),
             all: keys(all),
             whole: false,
-            work: None,
+            work,
             named: None,
         }
     };
@@ -48,10 +48,10 @@ fn arranged() -> Arranged {
         group: "a".into(),
         shown: Some("t1".into()),
         tabs: vec![
-            tab(&["t1", "f2"], &["f1", "f2"], &["t1", "f1", "f2"]),
-            tab(&["t2"], &[], &["t2"]),
-            tab(&["f4"], &["f3", "f4"], &["f3", "f4"]),
-            tab(&["b1"], &[], &["b1"]),
+            tab(1, &["t1", "f2"], &["f1", "f2"], &["t1", "f1", "f2"]),
+            tab(2, &["t2"], &[], &["t2"]),
+            tab(3, &["f4"], &["f3", "f4"], &["f3", "f4"]),
+            tab(4, &["b1"], &[], &["b1"]),
         ],
     }
 }
@@ -61,30 +61,13 @@ fn file(id: u32) -> Key {
 }
 
 #[test]
-fn a_session_is_listed_by_its_terminal_and_loose_documents_by_the_one_in_sight() {
-    let led = led(&arranged(), None);
-    let of = |key: &str| led.get(key).map(String::as_str);
-    assert_eq!(of("f1"), Some("t1"));
-    assert_eq!(of("f2"), Some("t1"));
-    assert_eq!(of("f3"), Some("f4"));
-    // What stands for its tab is listed itself.
-    for own in ["t1", "t2", "f4", "b1"] {
-        assert_eq!(of(own), None, "{own}");
-    }
-    // The window shows a loose document the layout has not heard of yet: that one is listed.
-    let led = super::led(&arranged(), Some("f3"));
-    assert_eq!(led.get("f4").map(String::as_str), Some("f3"));
-    assert_eq!(led.get("f3"), None);
-}
-
-#[test]
 fn a_document_the_layout_has_not_told_of_is_no_row_of_the_side() {
     let arranged = arranged();
     let of = |key: &str, shown: Option<&str>| stands_for(Some(&arranged), key, shown);
     // A page just opened, the session it opens in in sight: that session stands for it, by
-    // its terminal whichever of its panes the window shows.
-    assert_eq!(of("f9", Some("t1")).as_deref(), Some("t1"));
-    assert_eq!(of("f9", Some("f1")).as_deref(), Some("t1"));
+    // its lead (the first of its centre's stack) whichever of its panes the window shows.
+    assert_eq!(of("f9", Some("t1")).as_deref(), Some("f1"));
+    assert_eq!(of("f9", Some("f1")).as_deref(), Some("f1"));
     // Shown itself, or with nothing in sight: no row is lit, and it is still none itself.
     assert_eq!(of("f9", Some("f9")).as_deref(), Some("f9"));
     assert_eq!(of("f9", None).as_deref(), Some("f9"));
@@ -97,7 +80,7 @@ fn a_document_the_layout_has_not_told_of_is_no_row_of_the_side() {
     }
     // The board is a document of a session: for the moment before the layout holds it, the
     // session in sight stands for it as it does for a page.
-    assert_eq!(of("b9", Some("t1")).as_deref(), Some("t1"));
+    assert_eq!(of("b9", Some("t1")).as_deref(), Some("f1"));
 }
 
 #[test]
@@ -150,44 +133,7 @@ fn the_documents_row_lies_over_the_one_in_sight() {
 }
 
 #[test]
-fn a_session_of_two_terminals_is_one_row_by_the_terminal_in_focus() {
-    let tree = Tree::Branch {
-        across: true,
-        children: ["t1", "t5", "f1"]
-            .iter()
-            .map(|key| Share {
-                share: 1.0 / 3.0,
-                tree: match *key {
-                    "f1" => Tree::stack_of(key.to_string()),
-                    key => Tree::leaf(key.to_string()),
-                },
-            })
-            .collect(),
-    };
-    let tab = |focused: &str| Arranged {
-        tabs: vec![Arranging {
-            all: tree.panes(),
-            tree: tree.clone(),
-            focused: Some(focused.into()),
-            docs: keys(&["f1"]),
-            whole: false,
-            work: None,
-            named: None,
-        }],
-        ..Arranged::default()
-    };
-    // The terminal in focus stands for the tab: the other and the document are its.
-    let led = led(&tab("t5"), None);
-    assert_eq!(led.get("t1").map(String::as_str), Some("t5"));
-    assert_eq!(led.get("f1").map(String::as_str), Some("t5"));
-    assert!(!led.contains_key("t5"));
-    // A document in focus: the first terminal does.
-    let led = super::led(&tab("f1"), None);
-    assert_eq!(led.get("t5").map(String::as_str), Some("t1"));
-}
-
-#[test]
-fn a_tab_zoomed_is_one_row_by_its_pane_in_sight_marked_with_how_many_are_put_by() {
+fn a_session_zoomed_is_marked_with_how_many_panes_are_put_by() {
     let mut arranged = arranged();
     // t5 beside t6, zoomed on t6; and the session of t1 zoomed on its terminal.
     let pair = Tree::Branch {
@@ -205,22 +151,28 @@ fn a_tab_zoomed_is_one_row_by_its_pane_in_sight_marked_with_how_many_are_put_by(
         docs: vec![],
         all: keys(&["t5", "t6"]),
         whole: true,
-        work: None,
+        work: 5,
         named: None,
     });
     arranged.tabs[0].whole = true;
     arranged.tabs[0].focused = Some("t1".into());
-    let led = led(&arranged, None);
-    assert_eq!(led.get("t5").map(String::as_str), Some("t6"));
-    assert!(!led.contains_key("t6"));
-    let zoomed = zoomed(&arranged, &super::led(&arranged, None));
+    // A session is one row, by its lead, zoomed or not.
+    let led = led(&arranged);
+    assert_eq!(led.get("t6").map(String::as_str), Some("t5"));
+    assert!(!led.contains_key("t5"));
+    // Its lead and the pane drawn are marked with how many panes in sight the zoom puts by.
+    let zoomed = zoomed(&arranged, &super::led(&arranged));
     assert_eq!(zoomed.get("t6"), Some(&1));
+    assert_eq!(zoomed.get("t5"), Some(&1));
     assert_eq!(zoomed.get("t1"), Some(&1), "{zoomed:?}");
     assert!(!zoomed.contains_key("t2"), "a pane alone is no zoom");
-    // Drawn whole again, it is two rows of the side's split once more, and unmarked.
+    // Drawn whole again, it is unmarked, and still one row.
     arranged.tabs[4].whole = false;
-    assert!(!super::led(&arranged, None).contains_key("t5"));
-    assert!(!super::zoomed(&arranged, &super::led(&arranged, None)).contains_key("t6"));
+    assert!(!super::zoomed(&arranged, &super::led(&arranged)).contains_key("t6"));
+    assert_eq!(
+        super::led(&arranged).get("t6").map(String::as_str),
+        Some("t5")
+    );
 }
 
 #[test]
@@ -242,14 +194,14 @@ fn a_work_session_is_one_row_whatever_it_holds() {
         tree,
         docs: vec![],
         whole: false,
-        work: Some(work),
+        work,
         named: None,
     };
     let arranged = Arranged {
         tabs: vec![session(split, 1), session(Tree::leaf("t3".into()), 2)],
         ..Arranged::default()
     };
-    let led = led(&arranged, None);
+    let led = led(&arranged);
     assert_eq!(led.get("t2").map(String::as_str), Some("t1"));
     assert!(!led.contains_key("t1") && !led.contains_key("t3"));
     let rows: Vec<&str> = work_rows(&arranged).map(|(key, _)| key).collect();
@@ -273,7 +225,7 @@ fn what_the_person_shows_in_a_session_is_kept_as_its_focus_whatever_it_holds() {
         docs: keys(&["t1", "f1", "f2"]),
         all: keys(&["t1", "f1", "f2"]),
         whole: false,
-        work: Some(1),
+        work: 1,
         named: None,
     };
     assert!(

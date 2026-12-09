@@ -1,106 +1,46 @@
 //! The Git repositories under a project's folder: a folder opened as a workspace often holds
-//! several side by side (`api/`, `web/`), or one inside another. They are looked for a few
-//! folders down (at most [`DEPTH`]), past what never holds one of the person's own
-//! (`node_modules`, `target`, a hidden folder), and only so many folders are looked into, so a
-//! huge tree costs a bounded walk. A folder is a repository when it holds `.git`, a folder or
-//! the file a worktree or a submodule has.
-//!
-//! A path under the project belongs to the deepest repository holding it: a diff of
+//! several side by side (`api/`, `web/`), or one inside another. localixd finds them, a bounded
+//! walk a few folders down ([`DEPTH`]) past what never holds one of the person's own; here a
+//! path under the project is given to the deepest of them holding it: a diff of
 //! `api/src/main.rs` is `src/main.rs` of `api`'s.
 
 use std::path::{Path, PathBuf};
 
-/// How many folders under the project a repository is looked for.
+use super::port::Daemon;
+
+/// How many folders under the project localixd looks for a repository.
 pub(crate) const DEPTH: usize = 3;
-/// At most so many repositories are told.
-pub(crate) const MOST: usize = 32;
-/// At most so many folders are looked into.
-const LOOKED: usize = 4000;
-/// Folders that hold what a tool made, never a repository of the person's.
-const SKIPPED: [&str; 2] = ["node_modules", "target"];
 
-/// Whether `folder` is a repository's own folder: it holds `.git`.
-pub(crate) fn is_repo(folder: &Path) -> bool {
-    folder.join(".git").symlink_metadata().is_ok()
-}
-
-/// The repositories under `root`, each by its folder under it (`""` for the root itself,
-/// `apps/web`): the root first, then by name.
-pub(crate) fn discover(root: &Path) -> Vec<String> {
-    let mut found = vec![];
-    if is_repo(root) {
-        found.push(String::new());
-    }
-    let mut nested = vec![];
-    let mut looked = 0;
-    let mut level = vec![(root.to_path_buf(), String::new())];
-    for _ in 0..DEPTH {
-        let mut next = vec![];
-        for (folder, rel) in level {
-            let Ok(entries) = std::fs::read_dir(&folder) else {
-                continue;
-            };
-            let mut names: Vec<String> = (entries.flatten())
-                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .filter(|name| !name.starts_with('.') && !SKIPPED.contains(&name.as_str()))
-                .collect();
-            names.sort();
-            for name in names {
-                looked += 1;
-                if looked > LOOKED {
-                    break;
-                }
-                let path = folder.join(&name);
-                let rel = if rel.is_empty() {
-                    name
-                } else {
-                    format!("{rel}/{name}")
-                };
-                if is_repo(&path) {
-                    nested.push(rel.clone());
-                }
-                next.push((path, rel));
-            }
-        }
-        level = next;
-    }
-    nested.sort();
-    found.extend(nested);
-    found.truncate(MOST);
-    found
-}
-
-/// The folder (under `root`) of the deepest repository holding `path` (under `root`, names
-/// joined by `/`); `""` when it is the root's or none's.
-pub(crate) fn owner(root: &Path, path: &str) -> String {
-    let mut parts: Vec<&str> = path.split('/').collect();
-    parts.pop();
-    while !parts.is_empty() {
-        let folder = parts.join("/");
-        if is_repo(&root.join(&folder)) {
-            return folder;
-        }
-        parts.pop();
-    }
-    String::new()
+/// The folder, among `repos` (folders under the project, `""` its own), of the deepest
+/// repository holding `path`; `""` when it is the root's or none's.
+pub(crate) fn owner(repos: &[String], path: &str) -> String {
+    let holds = |folder: &&String| {
+        !folder.is_empty()
+            && (path.starts_with(folder.as_str()))
+            && path.as_bytes().get(folder.len()) == Some(&b'/')
+    };
+    (repos.iter().filter(holds))
+        .max_by_key(|folder| folder.len())
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// The repository's folder that holds `path` (under `root`), and `path` under it; `root` and
-/// `path` as they are when `path` is no plain path under it.
-pub(crate) fn split(root: &Path, path: &str) -> (PathBuf, String) {
-    let folder = match super::relative(path) {
-        true => owner(root, path),
-        false => String::new(),
-    };
-    if folder.is_empty() {
-        return (root.to_path_buf(), path.to_string());
+/// `path` as they are when `path` is no plain path under it or localixd lists none.
+pub(crate) fn split(daemon: &dyn Daemon, root: &Path, path: &str) -> (PathBuf, String) {
+    if !super::relative(path) {
+        return (root.to_path_buf(), path.to_owned());
     }
-    let inner = (path.strip_prefix(folder.as_str()))
-        .unwrap_or(path)
-        .trim_start_matches('/')
-        .to_string();
-    (root.join(folder), inner)
+    let repos = (daemon.repositories(root))
+        .inspect_err(|why| log::debug!("git: no repositories under {}: {why:?}", root.display()))
+        .unwrap_or_default();
+    let folder = owner(&repos, path);
+    match path.strip_prefix(folder.as_str()) {
+        Some(inner) if !folder.is_empty() => {
+            (root.join(&folder), inner.trim_start_matches('/').to_owned())
+        }
+        _ => (root.to_path_buf(), path.to_owned()),
+    }
 }
 
 #[cfg(test)]

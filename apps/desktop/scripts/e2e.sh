@@ -12,8 +12,8 @@
 # own, whose one agent is a stand-in that plays a written turn (apps/desktop/e2e/agent, node needed):
 # no model is asked, and the chat's pictures are the same each run.
 # The app it starts is apart from yours, which keeps running: it has its own socket, data and
-# settings in a scratch folder (LOCALIX_CODE_RUNTIME, LOCALIX_CODE_DATA, XDG_CONFIG_HOME), and only a
-# copy of the Store's index is taken from yours, so the Store is full at once. While it runs
+# settings in a scratch folder (LOCALIX_CODE_RUNTIME, LOCALIX_CODE_DATA, XDG_CONFIG_HOME), and
+# nothing of yours is taken. While it runs
 # the other apps are hidden, yours among them, so that only the desktop is behind the window
 # and around it, and are shown again after: leave the Mac alone for the two minutes it takes.
 # macOS asks once whether the terminal may control System Events and record the screen. The
@@ -125,12 +125,6 @@ start() {
   rm -rf "$work/run" "$work/data" "$work/config" "$demo/.localix"
   mkdir -p "$work/run" "$work/data" "$work/config/localix-code"
   chmod 700 "$work/run"
-  # The Store's index from the person's app, when they have one.
-  local mine="$HOME/.local/share/localix-code"
-  if [ -f "$mine/catalog.sqlite" ]; then
-    cp "$mine/catalog.sqlite" "$work/data/"
-    [ ! -d "$mine/catalog" ] || cp -R "$mine/catalog" "$work/data/"
-  fi
   printf '{"theme":"%s"}\n' "$1" > "$work/config/localix-code/settings.json"
   printf '{"deck":{"x":%s,"y":%s,"width":%s,"height":%s},"side":true,"side_width":248,"files":true}\n' "$x" "$y" "$width" "$height" > "$work/data/window.json"
   serve
@@ -325,8 +319,8 @@ scenes() {
   start "$theme"
   has "the app runs apart from the person's" "$(api app/status)" "pid $pid"
   # The first window welcomes the person over all it holds, once: what the app does, then every
-  # place Localix Code is in, this one marked. Start leaves it for the window, and it is kept as
-  # seen.
+  # place Localix Code is in, this one marked, shown once localixd said it was never seen. Start
+  # leaves it for the window, and localixd keeps it as seen (`page.welcome-seen.desktop`).
   for _ in $(seq 30); do
     welcome_title "Welcome to Localix Code" | grep -q '"total_matches":[1-9]' && break
     sleep 0.5
@@ -344,7 +338,7 @@ scenes() {
   press_named Start button || true
   sleep 1
   has "Start leaves the welcome for the window" "$(welcome_title "Localix Code, wherever you work")" '"total_matches":0'
-  has "the welcome is kept as seen" "$(cat "$work/config/localix-code/settings.json")" '"welcome-seen"'
+  has "localixd keeps the welcome as seen" "$(sqlite3 "$work/localixd/daemon.db" "select value from prefs where key = 'page.welcome-seen.desktop'" 2>&1)" true
   has "a project opened anew has no tabs" "$(call '{"action":"list"}')" "No tabs"
   shot empty
 
@@ -464,15 +458,6 @@ scenes() {
 
   call '{"action":"interact","tab":"b1","op":"show"}' >/dev/null
   shot board
-
-  # The Store, as the person opens it with the keyboard (1 is the S): theirs alone, no tool
-  # reaches it.
-  press 1 'shift down, command'
-  sleep 2
-  has "the Store opens on its key" "$(api app/status)" "p1"
-  has "no tool reaches the Store" "$(call '{"action":"open","kind":"store"}')" "the person's alone"
-  shot store
-  press 13 command
 
   # Settings, as the person opens them with the keyboard: a tab, shut as any tab is.
   press 43 command
@@ -603,7 +588,7 @@ scenes() {
   has "the chat's agent edits the test" "$(cat "$demo/src/cart.test.ts")" "SAVE10 takes 10% off"
   # The README's picture: the project's files on the left, the file the agent edited in the
   # centre, its chat on the right with the turn done. What an earlier scene left open in the
-  # session (the Store, the board) goes first: only the chat and the files stay.
+  # session (the board) goes first: only the chat and the files stay.
   for tab in $(call '{"action":"list"}' | grep -oE '(^|[[:space:]])[a-z][0-9]+ \([a-z]+\)' |
     grep -vE '\((chat|file)\)' | grep -oE '[a-z][0-9]+'); do
     call "{\"action\":\"close\",\"tab\":\"$tab\"}" >/dev/null

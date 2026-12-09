@@ -1,16 +1,15 @@
 //! One file's comparison as a diff tab draws it: what is staged (HEAD against the index), what
 //! changed (the index against the work tree), or the whole file when Git does not track it.
-//! Each section holds the whole file as context, so the page folds unchanged runs itself.
+//! localixd reads each, the whole file as context, so the page folds unchanged runs itself.
 
 use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::run::Git;
+use super::failure;
+use super::port::{Daemon, daemon};
 use super::state::{Drawing, Picture};
 
-/// Context enough for any file: the page shows the whole file, folding what did not change.
-const WHOLE: &str = "--unified=2147483647";
 /// The most a comparison may hold in all.
 const MOST: usize = 512 * 1024;
 
@@ -40,13 +39,24 @@ pub(crate) fn model(
     root: &Path,
     path: &str,
     from: Option<&str>,
+    drawn: (Picture, Drawing),
+) -> Value {
+    model_by(&*daemon(), root, path, from, drawn)
+}
+
+/// As [`model`], asking `daemon`.
+pub(super) fn model_by(
+    daemon: &dyn Daemon,
+    root: &Path,
+    path: &str,
+    from: Option<&str>,
     (picture, drawing): (Picture, Drawing),
 ) -> Value {
     let name = path.rsplit('/').next().unwrap_or(path);
     let picture = picture(name);
     // A path of a repository inside the project's is compared in that one.
-    let (repo, inner) = super::nested::split(root, path);
-    let read = sections(&repo, &inner, from);
+    let (repo, inner) = super::nested::split(daemon, root, path);
+    let read = sections(daemon, &repo, &inner, from);
     let (sections, error) = match read {
         Ok(sections) => (sections, Value::Null),
         Err(why) => (vec![], json!(why)),
@@ -72,81 +82,44 @@ pub(crate) fn model(
 }
 
 /// Each section of `path` that has something to show, in the order the tab shows them.
-fn sections(root: &Path, path: &str, from: Option<&str>) -> Result<Vec<(Section, String)>, String> {
+fn sections(
+    daemon: &dyn Daemon,
+    root: &Path,
+    path: &str,
+    from: Option<&str>,
+) -> Result<Vec<(Section, String)>, String> {
     if !super::relative(path) {
         return Err("This path is not inside the project.".into());
     }
-    let git = Git::find(root).ok_or("Git is not installed.")?;
+    let read = |staged: bool, from: Option<&str>| {
+        (daemon.diff(root, path, staged, from))
+            .map_err(|refusal| failure::refused("Compare", &refusal).line)
+    };
+    let (staged, cut_staged) = read(true, from)?;
+    let (changed, cut_changed) = read(false, None)?;
     let mut found = vec![];
-    for section in [Section::Staged, Section::Changes] {
-        let patch = section_patch(&git, path, from, section)?;
-        if !patch.is_empty() {
-            found.push((section, patch));
-        }
+    if !staged.is_empty() {
+        found.push((Section::Staged, staged));
     }
-    if found.is_empty() && untracked(&git, root, path) {
-        found.push((
-            Section::Untracked,
-            section_patch(&git, path, None, Section::Untracked)?,
-        ));
+    if !changed.is_empty() {
+        // The work tree's comparison of a file git does not track is its whole text, added.
+        let section = match found.is_empty() && untracked(&changed) {
+            true => Section::Untracked,
+            false => Section::Changes,
+        };
+        found.push((section, changed));
     }
-    if found.iter().map(|(_, patch)| patch.len()).sum::<usize>() > MOST {
+    let size: usize = found.iter().map(|(_, patch)| patch.len()).sum();
+    if cut_staged || cut_changed || size > MOST {
         return Err("This comparison is too large to show here.".into());
     }
     Ok(found)
 }
 
-/// Whether `path` is a file Git does not track (and does not ignore), inside the project.
-fn untracked(git: &Git, root: &Path, path: &str) -> bool {
-    let listed = git.read(&[
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "-z",
-        "--",
-        path,
-    ]);
-    let full = root.join(path);
-    let inside = (full.parent().and_then(|above| above.canonicalize().ok()))
-        .zip(root.canonicalize().ok())
-        .is_some_and(|(above, root)| above.starts_with(root));
-    listed.is_ok_and(|ran| ran.ok && !ran.out.is_empty())
-        && inside
-        && full.symlink_metadata().is_ok_and(|meta| !meta.is_dir())
-}
-
-/// One section of `path`'s comparison as Git prints it, the whole file as context; empty when
-/// it has nothing.
-pub(super) fn section_patch(
-    git: &Git,
-    path: &str,
-    from: Option<&str>,
-    section: Section,
-) -> Result<String, String> {
-    let mut args = vec![
-        "diff",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--no-color",
-        WHOLE,
-    ];
-    match section {
-        Section::Staged => args.extend(["--relative", "--cached", "-M", "--", path]),
-        Section::Changes => args.extend(["--relative", "--", path]),
-        // A difference is exit status 1 here.
-        Section::Untracked => args.extend(["--no-index", "--", "/dev/null", path]),
-    }
-    if let (Section::Staged, Some(from)) = (section, from) {
-        args.push(from);
-    }
-    let ran = git
-        .read(&args)
-        .map_err(|_why| "Git did not finish reading the comparison.".to_string())?;
-    match (ran.ok, section) {
-        (true, _) => Ok(ran.out),
-        (false, Section::Untracked) if ran.out.starts_with("diff --git ") => Ok(ran.out),
-        (false, _) => Err("Git could not read the comparison for this file.".into()),
-    }
+/// Whether `patch` is a file's whole text against nothing, as an untracked file is compared.
+fn untracked(patch: &str) -> bool {
+    (patch.lines().take(4)).any(|line| line.starts_with("new file mode"))
+        && patch.lines().any(|line| line == "--- /dev/null")
 }
 
 /// The lines a patch adds and removes, its headers not counted.

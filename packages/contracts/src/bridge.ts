@@ -180,6 +180,7 @@ export const INTENTS = [
   'project.pin',
   'project.forget',
   'setting',
+  'flag',
   'daemon.restart',
   'daemon.log',
   'problems.fix',
@@ -406,6 +407,8 @@ export type Intent =
   | { readonly type: 'project.forget'; readonly path: string }
   /** A setting changed in a page: kept by localixd for every client (`prefs.ts`). */
   | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
+  /** A page flag set or cleared: kept by localixd for every client, as `page.<name>` (`prefs.ts`). */
+  | { readonly type: 'flag'; readonly name: string; readonly on: boolean }
   /** localixd restarts itself (`_ai.localix/daemon/restart`); every client links again. */
   | { readonly type: 'daemon.restart' }
   /** The localixd screen starts or stops following the daemon's own log. */

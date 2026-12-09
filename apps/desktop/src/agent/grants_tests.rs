@@ -29,9 +29,6 @@ fn a_chat_holds_one_grant_and_its_token_is_refused_once_taken_back() {
     assert_eq!(grants.find("new"), Some(grant("c1")));
     grants.revoke("c1");
     assert_eq!(grants.find("new"), None);
-    grants.give("again".into(), grant("c2"));
-    grants.revoke_all();
-    assert_eq!(grants.find("again"), None);
 }
 
 #[test]

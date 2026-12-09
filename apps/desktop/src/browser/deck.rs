@@ -144,6 +144,8 @@ pub(super) struct Deck {
     menu: Option<Menu>,
     /// The app's welcome, while it is up: laid over all the window holds (welcome.rs).
     welcome: Option<WebView>,
+    /// The main window, shown, whose welcome waits for localixd's first answer (welcome.rs).
+    welcome_awaited: bool,
     /// Each terminal's find while its row is open (deck_find.rs).
     finds: finding::Finds,
     /// The loop's own handle: a tab's picture, drawn later, comes back through it.

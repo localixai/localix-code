@@ -11,6 +11,7 @@ import type {
   ConnectionView,
   DraftView,
   HostView,
+  PageFlags,
   PlanUsage,
   ProjectRow,
   Listing,
@@ -79,6 +80,8 @@ export type ViewOp =
   | { readonly op: 'workspace'; readonly workspace: WorkspaceView }
   | { readonly op: 'host'; readonly host: HostView }
   | { readonly op: 'settings'; readonly settings: SettingsView }
+  /** The page's flags, as localixd keeps them; sent once the daemon has answered (`prefs.ts`). */
+  | { readonly op: 'flags'; readonly flags: PageFlags }
   /** The starred models, as localixd keeps them. */
   | { readonly op: 'favourites'; readonly favourites: readonly string[] }
   /** The projects, as localixd keeps them. */

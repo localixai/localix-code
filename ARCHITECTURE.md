@@ -286,34 +286,36 @@ normal tests in CI.
   the disk. What stays the window's is how it shows them: a folder's order and what no tree
   shows (`files.rs`), the folders a person left open (`kept.rs`), a file's text as an editor
   holds it, its line ends and its mark of byte order (`text.rs`), what was left unsaved
-  (`drafts.rs`), and what the person may ask of an entry (`ops.rs`). `watch.rs` over
-  `fsevents.rs` and `inotify.rs` is the system's watch the Git view still takes (every path of
-  a whole subtree, no timer). They know nothing of the window. `desk/files.rs` reads and
+  (`drafts.rs`), and what the person may ask of an entry (`ops.rs`). The window watches no
+  disk: the tests' stand-in tells a change when the test does (`disk::tell`), as localixd's
+  notice comes. They know nothing of the window. `desk/files.rs` reads and
   follows the trees in sight and tells the window only what is new, through the feed;
   `desk/files_ops.rs` does what the person asks of an entry and says in the tree what is
   refused; the side draws them (`browser/tree.rs`, `tree.js`, `host_tree.rs`).
-- **`git.rs`, `git/`** are a project's Git, knowing no window and no desk. Pure: the status read
-  into conflicts, staged and changes (`status.rs`), their line counts (`numstat.rs`), the newest
-  commits a snapshot keeps (`log.rs`), the state the
-  side is told (`state.rs`), an operation from a page's words checked against the last snapshot
-  and the commands it runs (`op.rs`), what is asked first (`asks.rs`), a failure in the person's
-  words (`failure.rs`), one change block as a patch of its own, applied only where the page saw
-  it (`hunk.rs`), and which changes on disk matter (`filter.rs`). Thin: Git on the login shell's
-  PATH within a deadline (`run.rs`, through `agents::run_fed`), a snapshot read (`read.rs`), a
-  file's comparison (`diff.rs`), what a chat attaches of the changes or a commit, cut at 200 KB
-  (`gather.rs`, the cut pure), an operation done (`act.rs`), and one worker per project
-  (`repo.rs`): operations in order, a read after each and as the disk changes (one at a time,
-  300 ms after the last change heard), each snapshot numbered and told to whoever holds the
-  project's `Repo`. The side holds it while its Git view is in sight (`desk/git_view.rs`, which
-  asks in the window's dialog and tells `Browser::git`), each diff tab while it is open, each
-  window's status bar for the project it shows (`desk/git_status.rs`, `Browser::git_status`,
-  whether or not the Git view is in sight), and each chat for its project: the bar and a chat's
-  chips read the same snapshot, so they count the same. A
-  project folder may hold several repositories: `nested.rs` finds them a bounded walk down (at
-  most three folders, past `node_modules`, `target` and hidden folders) and names the one a path
-  belongs to (a diff tab's), and `census.rs` lists them with their branch and changes, kept
-  true by a watch of the project while the view is in sight (`census_watch.rs`), and says which
-  one the view shows; the desk opens that one's `Repo` (`desk/git_repos.rs`).
+- **`git.rs`, `git/`** are a project's Git, knowing no window and no desk, and running no git:
+  every read and change is localixd's (`_ai.localix/git/*`), asked through one port
+  (`port.rs`: the `Daemon` trait, served once by the desk, `desk/git_daemon.rs`, over the app's
+  connection, `terminal/daemon/git.rs`; `port_fake.rs` the tests' stand-in). Pure: localixd's
+  status put into conflicts, staged and changes with their line counts (`status.rs`), the
+  newest commits a snapshot keeps (`log.rs`), the state the side is told (`state.rs`), an
+  operation from a page's words checked against the last snapshot and the change it asks
+  (`op.rs`), what is asked first (`asks.rs`), a refusal in the person's words (`failure.rs`),
+  one change block as the page saw it (`hunk.rs`; localixd applies it only where it still is),
+  and which changes on disk matter (`filter.rs`, by what git ignores). Thin: a snapshot read
+  (`read.rs`), a file's comparison (`diff.rs`), what a chat attaches of the changes or a
+  commit, cut at 200 KB (`gather.rs`, the cut pure), an operation done (`act.rs`), and one
+  worker per project (`repo.rs`): operations in order, a read after each and as localixd's
+  watch of the folder says it changed (one at a time, 300 ms after the last change heard), each
+  snapshot numbered and told to whoever holds the project's `Repo`. The side holds it while its
+  Git view is in sight (`desk/git_view.rs`, which asks in the window's dialog and tells
+  `Browser::git`), each diff tab while it is open, each window's status bar for the project it
+  shows (`desk/git_status.rs`, `Browser::git_status`, whether or not the Git view is in sight),
+  and each chat for its project: the bar and a chat's chips read the same snapshot, so they
+  count the same. A project folder may hold several repositories: localixd lists them a
+  bounded walk down, `nested.rs` names the one a path belongs to (a diff tab's), and
+  `census.rs` lists them with their branch and changes, kept true by localixd's watch of the
+  project while the view is in sight (`census_watch.rs`), and says which one the view shows;
+  the desk opens that one's `Repo` (`desk/git_repos.rs`).
 - **`compare.rs`** is a turn's changes the chat showed (Open diff, Review all) as a document
   kind, found by its role (`Kind::shows_changes`): the chat makes each file's patch from its
   text before and after (`packages/patch` `createPatch`, the whole file as context) and asks
@@ -499,35 +501,21 @@ normal tests in CI.
   snapshots; no timer. `desk/made_tab.rs` is a kind's tab as the kind sees it.
   Rust embeds the generated bundle by its CSP hash, with no network or Bun at runtime.
 - **`apps/desktop/ui/shells/`** generates the initial markup for the app's remaining WebViews.
-  Strip, Settings, and Store mount React components where those components own the DOM;
+  Strip and Settings mount React components where those components own the DOM;
   window gestures, the shortcut recorder, and editor adapters keep their native messages.
   The frame shares one compiled, prefixed Tailwind stylesheet without a global reset.
-- **`catalog.rs`, `catalog/`** are the Store. `model.rs` is its vocabulary, which names no
-  source and no agent (`Listing`, `Recipe`, `Need`, `Plan`). A `Source` (`source.rs`,
-  `source/`) reads one place listings come from into batches, resuming from the mark it left;
-  the `Index` (`index.rs`, `index/`) keeps them in a SQLite file of its own with full-text
-  search, a derived file that is rebuilt rather than migrated; a `Target` (`target.rs`,
-  `target/`) puts a listing into one agent through the places and programs `agents` knows, says
-  what it would do first (`plan`), and reads files only to say what is installed (`has`).
-  `archive.rs` fetches and unpacks a repository's archive, refusing what would leave its
-  folder. `kind.rs` and `kind/` are the Store's tab over these ports (`person.rs` what the
-  person does in the page, `agent.rs` the tool's `store` field, `work.rs` what takes time, on
-  threads of its own); `installed.rs` is its note of what it installed, set right against the
-  agents' files. An install, a source added and a source removed are asked in the window's
-  own dialog (`kind::Tab::ask`, `asking.rs`) and done only on the person's yes, an agent's
-  install among them. A new source or a new agent is one file behind its port.
 - **`page.rs`, `page/kit.ts`** are what the app's own pages share, whatever draws them: the
   script each page runs before its own (what it posts to the app, how it builds an element
   and a line glyph, the system's menu and the pick handed back), joined to the page's script
   so the two run under one hash, and how a title and data are put into a page so that neither
-  is read as markup or script. The board and the Store use the kit; a test
+  is read as markup or script. The board and the chat use the kit; a test
   fails when one of them defines again what it gives. `page/across.js` is the one row that
-  scrolls sideways (the window's row of documents, the Store's tabs, categories and facts).
+  scrolls sideways (the window's row of documents, the strip's crumbs).
   `page/find.html` and `page/find.js` are the one find row, its markup and its words and keys,
   which the browser's toolbar takes.
 - **`fetch.rs`, `fetch/`** fetch over the network with the system's `curl` (HTTPS only, a size
-  cap, a deadline, an ETag for what has not changed) and unpack archives; the updater and the
-  Store both use it.
+  cap, a deadline, an ETag for what has not changed) and unpack archives; the updater uses it, to update
+  the app and to install localixd.
 - **`update.rs`, `update/`** keep the app up to date. `Updater` is the one owner of how far an
   update is (`Stage`: idle, checking, fetching, ready, failed); Settings, the Event Center (`desk/center/updates.rs`) and the
   app menu read it and ask it, each following its changes, and none keeps a copy. `release.rs` reads the latest release and
@@ -551,12 +539,8 @@ normal tests in CI.
   shell `agents` asks both open this one, so an app started with a bare environment (the Finder,
   `open` under `env -i`) still opens the person's own shell.
 - **`agents.rs`, `agents/`** are what the app knows of the person's own setup for their coding
-  agents, which the Store installs into on the person's yes and the window looks for agents by:
-  their login shell's PATH and the variables that move an agent's folder, a program of theirs
-  run within a deadline and stopped past it (`shell.rs`), and where each agent keeps its
-  configuration and how a file of it is read (JSON with comments, a TOML table's values) and
-  written whole (`config.rs`). It writes nothing by itself. `setup.rs` is only the name
-  `catalog/target/` still imports it by.
+  agents, which the window looks for agents by: their login shell's PATH, asked of the shell
+  within a deadline and kept a while (`shell.rs`). It reads and writes nothing of theirs.
 - **`browser/alerts.rs`, `browser/alerts_macos.rs`** say what waits for the person outside the
   Event Center's list, read from that list and never a source of their own: which tabs wait (the
   strip's dot and second line), and, on macOS in the app's bundle, a silent notice for each new

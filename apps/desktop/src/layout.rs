@@ -11,7 +11,7 @@ use crate::{ledger::Row as PaneId, projects::ProjectId};
 mod nodes;
 mod tree;
 
-pub use nodes::{mark_work, name_work, pick, set_tree, set_whole, tab, tab_of, tabs};
+pub use nodes::{name_work, pick, set_tree, set_whole, tab, tab_of, tabs};
 pub use tree::{LEAST, Share, Tree, geometry};
 
 pub type WindowId = i64;
@@ -45,8 +45,6 @@ pub struct Tab {
     pub focused: Option<PaneId>,
     /// Whether it shows its pane in focus alone, the rest of what it has in sight put by.
     pub whole: bool,
-    /// This tab is a work session with role-based placement.
-    pub work: bool,
     /// The name the person gave it; none, it is called by its number.
     pub title: Option<String>,
     /// The pane the person last brought into sight in it: what it shows when they come back.

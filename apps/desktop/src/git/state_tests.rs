@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 
-use super::super::numstat::Counts;
-use super::super::status::{Change, Groups, Head, Porcelain};
-use super::{Counted, Head as Told, Repo, Snapshot, State, entries, files};
+use super::super::port::Status;
+use super::super::status::{Change, Groups};
+use super::{Counted, Counts, Head as Told, Repo, Snapshot, State, entries, files};
 
 fn change(path: &str, status: char) -> Change {
     Change {
@@ -66,13 +66,10 @@ fn at_most_the_limit_is_told_and_the_rest_counted() {
 
 #[test]
 fn the_side_is_told_the_contracts_words() {
-    let read = Porcelain {
-        head: Head::Branch("feature/x".into()),
-        oid: Some("abc1234".into()),
-        upstream: None,
-        ahead: 0,
-        behind: 0,
-        groups: Groups::default(),
+    let read = Status {
+        branch: Some("feature/x".into()),
+        head: Some("abc1234ffff".into()),
+        ..Status::default()
     };
     let mut state = State::of(Repo::Ok, 7);
     state.head = Told::of(&read);

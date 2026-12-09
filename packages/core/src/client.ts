@@ -94,6 +94,7 @@ export function init(persisted: Persisted | null, now: number): Stepped<CoreStat
     writes: {},
     peeks: {},
     prefs: {},
+    prefsHeard: false,
     held: {},
     draft: { fetch: -1, chosen: {}, cwd: null },
     seq: 0,

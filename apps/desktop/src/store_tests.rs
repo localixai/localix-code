@@ -41,6 +41,49 @@ fn existing_migrations_are_unchanged_and_new_ones_are_appended() {
 }
 
 #[test]
+fn a_tab_kept_from_before_sessions_opens_as_one_once_its_mark_is_gone() {
+    let scratch = Scratch::new();
+    let path = scratch.path().join("old.db");
+    // A database as the build before this step left it, with a tab never marked a session.
+    {
+        let old = Connection::open(&path).unwrap();
+        for step in &STEPS[..11] {
+            old.execute_batch(step).unwrap();
+        }
+        old.pragma_update(None, "user_version", 11).unwrap();
+        old.execute_batch(
+            "INSERT INTO projects (id, path, name, created, opened) VALUES (1, '/p', 'p', 1, 1);
+             INSERT INTO windows (id, opened) VALUES (1, 1);
+             INSERT INTO workspaces (id, window, project, opened) VALUES (1, 1, 1, 1);
+             INSERT INTO tabs (id, workspace, place, opened, work) VALUES (7, 1, 0, 1, 0);",
+        )
+        .unwrap();
+    }
+    let store = Store::open(&path).unwrap();
+    assert_eq!(steps(&store), STEPS.len());
+    let tabs: Vec<i64> = store
+        .read(|db| {
+            let mut query = db
+                .prepare("SELECT id FROM tabs")
+                .map_err(|why| why.to_string())?;
+            let ids = query.query_map([], |row| row.get(0));
+            ids.and_then(Iterator::collect)
+                .map_err(|why| why.to_string())
+        })
+        .unwrap();
+    assert_eq!(tabs, [7], "the tab is kept");
+    let mark = store.read(|db| {
+        db.prepare("SELECT work FROM tabs")
+            .map(drop)
+            .map_err(|why| why.to_string())
+    });
+    assert!(
+        mark.is_err(),
+        "no tab is marked a session any more: every tab is one"
+    );
+}
+
+#[test]
 fn a_database_is_made_with_every_step_and_opened_again_as_it_was() {
     let scratch = Scratch::new();
     let path = scratch.path().join("deep").join("desk.db");

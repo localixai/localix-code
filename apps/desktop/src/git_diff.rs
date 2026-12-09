@@ -12,9 +12,7 @@ use std::sync::{Arc, Mutex, Weak};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::git::{
-    Act, Block, Checked, Drawing, Hunk, HunkAction, Listening, Picture, Repo, Section,
-};
+use crate::git::{Act, Block, Checked, Drawing, Hunk, HunkAction, Listening, Picture, Repo};
 use crate::kind::{About, Kind, Said, Tab};
 
 pub(crate) static ABOUT: About = About {
@@ -35,9 +33,9 @@ pub(crate) static ABOUT: About = About {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "kebab-case")]
 enum Posted {
+    /// A change block of the comparison; which section it is of follows from the action.
     Hunk {
         action: HunkAction,
-        section: Section,
         block: Block,
     },
     File {
@@ -84,7 +82,8 @@ impl Diff {
         }
         let path = tab.shows()?.to_string();
         // The path's own repository: the project's, or one inside it (`api/`).
-        let (root, inner) = crate::git::nested::split(tab.folder(), &path);
+        let (root, inner) =
+            crate::git::nested::split(&*crate::git::port::daemon(), tab.folder(), &path);
         let repo = Repo::open(&root, self.pictures.0);
         let told: Arc<Mutex<Option<String>>> = Arc::default();
         let (painted, weak, pictures) = (Arc::clone(&told), Arc::downgrade(tab), self.pictures);
@@ -121,7 +120,8 @@ impl Diff {
             return;
         };
         // The path as the repository holding it names it.
-        let (_, path) = crate::git::nested::split(tab.folder(), shown);
+        let (_, path) =
+            crate::git::nested::split(&*crate::git::port::daemon(), tab.folder(), shown);
         // The page is told the comparison again, whatever it was told before.
         let again = {
             let (repo, told) = (repo.clone(), Arc::clone(&told));
@@ -133,11 +133,7 @@ impl Diff {
         let action = match posted {
             Posted::Refresh => return again(),
             Posted::File { action } => action,
-            Posted::Hunk {
-                action,
-                section,
-                block,
-            } => {
+            Posted::Hunk { action, block } => {
                 if action == HunkAction::Revert && !asked(tab, &crate::git::asks::revert()) {
                     return again();
                 }
@@ -148,7 +144,6 @@ impl Diff {
                 });
                 return repo.act(Act::Hunk(Hunk {
                     action,
-                    section,
                     path,
                     from,
                     block,
@@ -180,11 +175,7 @@ impl Diff {
         {
             return again();
         }
-        let trash_in = Arc::clone(tab);
-        repo.act(Act::Op {
-            checked,
-            trash: Arc::new(move |path: &Path| trash_in.trash(path)),
-        });
+        repo.act(Act::Op(checked));
     }
 }
 

@@ -1,17 +1,20 @@
 //! [`Files`] made on the disk itself, as localixd makes them, for the tests of the tree and the
 //! editor: a folder listed, a file read with its SHA-256 and written only over the version a
-//! write names, a root followed through the system's own watch, nothing written over what is
+//! write names, a root's changes told when the test tells them ([`tell`]: the disk is followed by
+//! nobody, as localixd's notice comes only when it comes), nothing written over what is
 //! there (the same entry under another case of its name aside), a missing entry or folder told
 //! as gone, and the trash a plain delete.
 
 use std::io::{self, Read as _};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha2::{Digest as _, Sha256};
 
+use super::super::Listing;
 use super::super::text::{self, LARGEST, Shape, Stamp, Text, Unread, Unwritten};
-use super::super::{Change, Listing, Watch};
 use super::{Files, Heard, Refused, Watching};
 
 /// How much of a file's start is looked at for what no text holds.
@@ -65,11 +68,42 @@ fn bytes(at: &Path) -> Result<Option<Vec<u8>>, Unread> {
     Ok(Some(bytes))
 }
 
-/// The folder under `root` whose entries or files `path` changed, as a path from `root`.
-fn folder_of(root: &Path, path: &Path) -> Option<String> {
-    let under = path.strip_prefix(root).ok()?;
-    let folder = under.parent().unwrap_or_else(|| Path::new(""));
-    Some(folder.to_string_lossy().into_owned())
+/// A root listened to: who hears it, by the number its watch drops it by.
+struct Listener {
+    number: u64,
+    root: PathBuf,
+    heard: Heard,
+}
+
+/// Every root a test's tree or editor listens to. Each test works in a folder of its own, so
+/// tests that run side by side never hear each other.
+static LISTENING: Mutex<Vec<Listener>> = Mutex::new(Vec::new());
+
+/// The number of the next watch.
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+/// A watch of the stand-in: dropped, its root is heard no more.
+struct Listening(u64);
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        crate::lock(&LISTENING).retain(|listener| listener.number != self.0);
+    }
+}
+
+/// What localixd's notice would say of `root`: these folders (paths from `root`, `""` the root
+/// itself) changed, or with `None` everything is to be read again. Each watch of `root` hears
+/// it, on the caller's thread, as a watch hears the daemon's notice on the client's.
+pub(crate) fn tell(root: &Path, dirs: Option<&[&str]>) {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
+    let dirs: Option<Vec<String>> = dirs.map(|dirs| dirs.iter().map(|&dir| dir.into()).collect());
+    let heard: Vec<Heard> = (crate::lock(&LISTENING).iter())
+        .filter(|listener| listener.root == root)
+        .map(|listener| std::sync::Arc::clone(&listener.heard))
+        .collect();
+    for heard in heard {
+        heard(dirs.as_deref());
+    }
 }
 
 impl Files for OnDisk {
@@ -116,26 +150,13 @@ impl Files for OnDisk {
 
     fn watch(&self, root: &Path, heard: Heard) -> Result<Watching, String> {
         let root: PathBuf = root.canonicalize().map_err(|why| why.to_string())?;
-        let under = root.clone();
-        let watch = Watch::subtree(&root, move |change| match change {
-            Change::All => heard(None),
-            Change::Paths(paths) => {
-                let mut dirs: Vec<String> = (paths.iter())
-                    .filter_map(|path| folder_of(&under, path))
-                    .collect();
-                dirs.sort_unstable();
-                dirs.dedup();
-                heard(Some(&dirs));
-            }
-            Change::Dirs(folders) => {
-                let dirs: Vec<String> = (folders.iter())
-                    .filter_map(|folder| folder.strip_prefix(&under).ok())
-                    .map(|folder| folder.to_string_lossy().into_owned())
-                    .collect();
-                heard(Some(&dirs));
-            }
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        crate::lock(&LISTENING).push(Listener {
+            number,
+            root,
+            heard,
         });
-        Ok(Box::new(watch.map_err(|why| why.to_string())?))
+        Ok(Box::new(Listening(number)))
     }
 
     fn make(&self, root: &Path, path: &str, folder: bool) -> Result<(), Refused> {

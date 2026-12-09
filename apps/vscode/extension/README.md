@@ -105,7 +105,12 @@ editor, the terminal and other clients share the same sessions.
   **Add Context…** opens the same levels in the editor's own picker, with images from disk.
 - Context is read when you send: a selection as its current text, problems as
   `file:line:col` lines, a terminal's last command (needs shell integration), a repository's
-  diff through the built-in git extension.
+  diff from localixd.
+- The project's files and Git are localixd's: an agent's edit shown as a diff, a link in the
+  chat, a picked image, the `@` list's folders and search, the branch and changes over the
+  composer and the commit message's diff are read through the daemon; the extension reads no
+  file and runs no git of its own. A path outside the workspace and the chats' folders is
+  neither read nor written, and the editor says so.
 - The focused editor and its selection are offered as context (Manage localixd, Chat: Offer
   What’s Open as Context).
 - Add to the chat from the editor (selection, file), the explorer (files and folders), a tab,
@@ -135,7 +140,7 @@ editor, the terminal and other clients share the same sessions.
   a token made for the window.
 - Paths in the chat open in the editor at their lines; code blocks go to the cursor, a new file
   or the terminal (typed, not run).
-- Attach files and images (up to 5 MB each).
+- Attach files and images (up to 4 MiB each).
 - An agent's file edits open in the editor's diff view, a turn's in one multi-file diff, and
   the files agents changed in open sessions are marked in the explorer.
 - Long work shows in the editor's own progress: installing or updating localixd is a

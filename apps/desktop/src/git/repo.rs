@@ -1,7 +1,9 @@
 //! One worker per project, the one way its Git is read and changed: operations one at a time in
 //! the order they came, a read after each, and reads as the disk changes (one at a time; one
-//! heard while another runs makes one more after it, 300 ms after the last change heard). Each
-//! snapshot is told to whoever listens, numbered so an older one is never shown over a newer.
+//! heard while another runs makes one more after it, 300 ms after the last change heard). Git
+//! itself is localixd's: the worker asks it to read and to change, and follows the folder
+//! through it. Each snapshot is told to whoever listens, numbered so an older one is never
+//! shown over a newer.
 //!
 //! A project's worker and its watch live while something holds its [`Repo`]: the side while
 //! its Git view is in sight, each diff tab of the project while it is open. The first holder
@@ -13,10 +15,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use crate::files::{Change, Watch};
-
 use super::act::{self, Act};
-use super::filter::{self, Heard};
+use super::filter;
+use super::port::{Daemon, Watching, daemon};
 use super::read;
 use super::state::{Failure, Picture, Snapshot};
 
@@ -51,8 +52,6 @@ impl Due {
 struct Work {
     acts: VecDeque<Act>,
     read: Option<Due>,
-    /// What Git ignores is to be read again first.
-    ignores: bool,
     stopped: bool,
     seq: u64,
     /// The last operation's failure, told until the next operation.
@@ -61,20 +60,22 @@ struct Work {
 
 struct Inner {
     root: PathBuf,
+    daemon: Arc<dyn Daemon>,
     picture: Picture,
     work: Mutex<Work>,
     wake: Condvar,
     listeners: Mutex<Vec<(u64, Arc<Listener>)>>,
     next: AtomicU64,
     last: Mutex<Option<Arc<Snapshot>>>,
-    /// What Git ignores under the root, read by the watch's own thread.
+    /// What git ignores under the root, as the last read said: the watch's changes there
+    /// wake nothing.
     ignored: Mutex<Vec<String>>,
 }
 
 /// What holders share: the worker's state and the watch, let go of with the last holder.
 struct Handle {
     inner: Arc<Inner>,
-    _watch: Option<Watch>,
+    _watch: Option<Watching>,
 }
 
 impl Drop for Handle {
@@ -95,6 +96,11 @@ impl Repo {
     /// The project at `root`'s Git: its worker, started now when nothing held it, with a first
     /// read under way.
     pub(crate) fn open(root: &Path, picture: Picture) -> Self {
+        Self::with(daemon(), root, picture)
+    }
+
+    /// As [`Repo::open`], asking `daemon`.
+    pub(crate) fn with(daemon: Arc<dyn Daemon>, root: &Path, picture: Picture) -> Self {
         let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
         let mut repos = crate::lock(&REPOS);
         repos.retain(|_, held| held.strong_count() > 0);
@@ -103,10 +109,10 @@ impl Repo {
         }
         let inner = Arc::new(Inner {
             root: root.clone(),
+            daemon,
             picture,
             work: Mutex::new(Work {
                 read: Some(Due::now(false)),
-                ignores: true,
                 ..Work::default()
             }),
             wake: Condvar::new(),
@@ -116,11 +122,14 @@ impl Repo {
             ignored: Mutex::default(),
         });
         let heard = Arc::downgrade(&inner);
-        let watch = Watch::subtree(&root, move |change| {
-            if let Some(inner) = heard.upgrade() {
-                inner.heard(&change);
-            }
-        });
+        let watch = inner.daemon.watch(
+            &root,
+            Arc::new(move |dirs, git| {
+                if let Some(inner) = heard.upgrade() {
+                    inner.heard(dirs, git);
+                }
+            }),
+        );
         let watch = (watch
             .inspect_err(|why| log::warn!("git: {} is not watched: {why}", root.display())))
         .ok();
@@ -210,36 +219,22 @@ impl Due {
 /// What the worker does next.
 enum Next {
     Act(Act),
-    Read { ignores: bool },
+    Read,
 }
 
 impl Inner {
-    /// The watch heard `change` under the root: a read is due once it settles, if it matters.
-    fn heard(&self, change: &Change) {
-        let mut meant = Heard::Nothing;
-        match change {
-            Change::All => meant = Heard::Ignores,
-            Change::Dirs(paths) | Change::Paths(paths) => {
+    /// The folders `dirs` under the root changed (none: anything may have), and with `git`
+    /// the repository itself: a read is due once it settles, if it matters.
+    fn heard(&self, dirs: Option<&[String]>, git: bool) {
+        let matters = git
+            || dirs.is_none_or(|dirs| {
                 let ignored = crate::lock(&self.ignored);
-                for path in paths {
-                    let Some(rel) = path.strip_prefix(&self.root).ok().and_then(Path::to_str)
-                    else {
-                        continue;
-                    };
-                    match filter::heard(rel, &ignored) {
-                        Heard::Nothing => {}
-                        Heard::Change if meant == Heard::Nothing => meant = Heard::Change,
-                        Heard::Change => {}
-                        Heard::Ignores => meant = Heard::Ignores,
-                    }
-                }
-            }
-        }
-        if meant == Heard::Nothing {
+                dirs.iter().any(|dir| filter::matters(dir, &ignored))
+            });
+        if !matters {
             return;
         }
         let mut work = crate::lock(&self.work);
-        work.ignores |= meant == Heard::Ignores;
         let now = Instant::now();
         work.read = Some(match work.read {
             Some(due) => Due {
@@ -258,12 +253,7 @@ impl Inner {
         while let Some(next) = self.next() {
             match next {
                 Next::Act(act) => self.act(act),
-                Next::Read { ignores } => {
-                    if ignores {
-                        *crate::lock(&self.ignored) = read::ignored(&self.root);
-                    }
-                    self.read();
-                }
+                Next::Read => self.read(),
             }
         }
     }
@@ -288,8 +278,7 @@ impl Inner {
             let left = due.at().saturating_duration_since(Instant::now());
             if left.is_zero() {
                 work.read = None;
-                let ignores = std::mem::take(&mut work.ignores);
-                return Some(Next::Read { ignores });
+                return Some(Next::Read);
             }
             work = crate::wait_timeout(&self.wake, work, left);
         }
@@ -300,14 +289,14 @@ impl Inner {
         let last = crate::lock(&self.last).clone();
         let last = match last {
             Some(last) => last,
-            None => Arc::new(read::snapshot(&self.root, self.picture, 0)),
+            None => Arc::new(read::snapshot(&*self.daemon, &self.root, self.picture, 0).0),
         };
         let mut busy = (*last).clone();
         busy.state.busy = Some(act.busy());
         busy.state.error = None;
         crate::lock(&self.work).error = None;
         self.publish(busy);
-        let done = act::act(&self.root, &last, act);
+        let done = act::act(&*self.daemon, &self.root, act);
         crate::lock(&self.work).error = done.err();
         // The read after it is now; one already due is this one.
         crate::lock(&self.work).read = None;
@@ -315,7 +304,8 @@ impl Inner {
     }
 
     fn read(&self) {
-        let snap = read::snapshot(&self.root, self.picture, 0);
+        let (snap, ignored) = read::snapshot(&*self.daemon, &self.root, self.picture, 0);
+        *crate::lock(&self.ignored) = ignored;
         self.publish(snap);
     }
 

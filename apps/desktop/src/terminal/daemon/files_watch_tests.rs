@@ -21,23 +21,25 @@ fn answering() -> Script {
     Arc::new(|message: &Value| vec![answer(message, json!({}))])
 }
 
+type Heard = (Option<Vec<String>>, bool);
+
 /// A hearer, and what it hears.
-fn hearer() -> (FilesHearer, Receiver<Option<Vec<String>>>) {
+fn hearer() -> (FilesHearer, Receiver<Heard>) {
     let (tell, told) = sync_channel(16);
     let tell = Mutex::new(tell);
-    let hearer: FilesHearer = Arc::new(move |dirs: Option<&[String]>| {
-        drop(crate::lock(&tell).send(dirs.map(<[String]>::to_vec)));
+    let hearer: FilesHearer = Arc::new(move |dirs: Option<&[String]>, git: bool| {
+        drop(crate::lock(&tell).send((dirs.map(<[String]>::to_vec), git)));
     });
     (hearer, told)
 }
 
-fn next(told: &Receiver<Option<Vec<String>>>) -> Option<Vec<String>> {
+fn next(told: &Receiver<Heard>) -> Heard {
     told.recv_timeout(Duration::from_secs(2))
         .expect("a change heard")
 }
 
-fn changed(dirs: &Value, dropped: bool) -> Value {
-    let mut params = json!({ "root": "/w/shop", "dirs": dirs, "git": false });
+fn changed(dirs: &Value, git: bool, dropped: bool) -> Value {
+    let mut params = json!({ "root": "/w/shop", "dirs": dirs, "git": git });
     if dropped {
         params["dropped"] = json!(true);
     }
@@ -53,15 +55,24 @@ fn one_watch_for_two_hearers_each_told_and_let_go_of_with_the_last() {
     let second = client.watch_files("/w/shop", two).unwrap();
     assert_eq!(fake.sent("_ai.localix/files/watch", 2).len(), 1);
 
-    fake.push(&changed(&json!(["src", ""]), false));
-    let src = Some(vec!["src".to_owned(), String::new()]);
+    fake.push(&changed(&json!(["src", ""]), false, false));
+    let src = (Some(vec!["src".to_owned(), String::new()]), false);
     assert_eq!((next(&one_told), next(&two_told)), (src.clone(), src));
-    // The repository's own notice names no folder: no hearer is woken by it.
-    fake.push(&changed(&json!([]), false));
-    fake.push(&changed(&Value::Null, false));
-    assert_eq!((next(&one_told), next(&two_told)), (None, None));
-    fake.push(&changed(&json!(["src"]), true));
-    assert_eq!((next(&one_told), next(&two_told)), (None, None));
+    // A notice of nothing wakes no hearer; the repository's own names no folder.
+    fake.push(&changed(&json!([]), false, false));
+    fake.push(&changed(&json!([]), true, false));
+    let git = (Some(vec![]), true);
+    assert_eq!((next(&one_told), next(&two_told)), (git.clone(), git));
+    fake.push(&changed(&Value::Null, false, false));
+    assert_eq!(
+        (next(&one_told), next(&two_told)),
+        ((None, false), (None, false))
+    );
+    fake.push(&changed(&json!(["src"]), false, true));
+    assert_eq!(
+        (next(&one_told), next(&two_told)),
+        ((None, false), (None, false))
+    );
 
     drop(first);
     assert!(fake.sent("_ai.localix/files/unwatch", 1).is_empty());

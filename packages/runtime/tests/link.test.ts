@@ -139,7 +139,7 @@ describe('the connection', () => {
 
   test('a request with no connection is refused at once', async () => {
     const link = new DaemonLink({ feed: () => {}, log: quiet, client: { name: 't', version: '0' } })
-    expect(link.request('session/list', {})).rejects.toThrow('not connected')
+    expect(link.request('_ai.localix/daemon/info', {})).rejects.toThrow('not connected')
   })
 
   test('an answer and the notification right after it are fed in the order they came', async () => {

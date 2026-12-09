@@ -5,6 +5,18 @@ written here. The format follows Keep a Changelog, and versions follow Semantic 
 
 ## [Unreleased]
 
+- The project's files and Git come from localixd, as in the app: the text an agent's edit is
+  shown against and an undo's write (which names the version it replaces, so a file changed
+  meanwhile is never written over), a link in the chat, a picked or dropped image, the `@`
+  list's folders and file search, the changes over the composer (heard from the daemon's watch
+  of the folders), a repository's changes, commits and branch as context, and the diff a commit
+  message is written from. The extension reads no file and asks the editor's git extension
+  nothing. A path outside the workspace and the chats' folders is neither read nor written, and
+  a warning says so; a link to one is no link. Generate Commit Message from the command palette
+  copies the message when no Source Control box is at hand. An image is attached as one up to
+  4 MiB (5 MB before), the most localixd reads of a file at once; a larger one goes as a file.
+  Needs localixd 0.8.0.
+
 - Everything that informs you uses the editor's own surfaces, through one event center: installing
   or updating localixd is a notification with a progress bar (the download filled by its bytes)
   and a Cancel, an update that goes by itself and the commit message being written are quiet

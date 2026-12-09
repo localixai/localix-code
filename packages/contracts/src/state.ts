@@ -236,6 +236,9 @@ export interface GitView {
   readonly removed: number | null
 }
 
+/** The page flags that are on, by name; a flag absent is off. */
+export type PageFlags = Readonly<Record<string, true>>
+
 /** The person's settings, kept by localixd for every client of it (`prefs.ts`). */
 export interface SettingsView {
   /** Enter sends and Shift+Enter breaks a line; otherwise Cmd/Ctrl+Enter sends. */
@@ -345,6 +348,12 @@ export interface ViewState {
   readonly limits: readonly PlanUsage[]
   readonly workspace: WorkspaceView
   readonly settings: SettingsView
+  /**
+   * The page's own marks (the welcome seen, every folder listed), kept by localixd like the
+   * settings (`page.<flag>`, `prefs.ts`) so every client shows the same; null until the daemon
+   * has answered, so nothing that waits on one shows before its answer.
+   */
+  readonly flags: PageFlags | null
   /**
    * Model values the person starred, in the order starred: localixd keeps them, so every client
    * of it shows one list (`_ai.localix/models/favorites`).

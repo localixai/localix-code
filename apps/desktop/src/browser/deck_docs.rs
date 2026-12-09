@@ -152,7 +152,7 @@ impl Deck {
         let Some(arranged) = shared.arranged_of(&project) else {
             return HashMap::new();
         };
-        let mut led = session::led(&arranged, shown.as_deref());
+        let mut led = session::led(&arranged);
         for tab in Self::project_tabs(listed, &project) {
             if let Some(of) = session::stands_for(Some(&arranged), &tab.id, shown.as_deref()) {
                 led.insert(tab.id.clone(), of);

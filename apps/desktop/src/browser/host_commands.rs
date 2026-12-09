@@ -60,6 +60,9 @@ pub(in super::super) enum Cmd {
     Restyle,
     /// The app's welcome was finished, skipped or put away (welcome.rs): seen, and let go.
     Welcomed,
+    /// localixd told the settings it keeps (`settings_daemon.rs`): a welcome waiting for them
+    /// is weighed.
+    DaemonTold,
     /// Tell the strip what the window holds (a tab's title changed).
     Strip,
     /// The window goes to the project of this key (one the app just made, the person's pick).
@@ -178,6 +181,7 @@ impl Cmd {
             | Cmd::Link(..)
             | Cmd::Outside(_)
             | Cmd::Welcomed
+            | Cmd::DaemonTold
             | Cmd::Exit(_) => Route::Current,
         }
     }
@@ -221,6 +225,7 @@ impl Cmd {
             | Cmd::Ask(..)
             | Cmd::Link(..)
             | Cmd::Outside(_)
+            | Cmd::DaemonTold
             | Cmd::Exit(_) => Drawn::Itself,
         }
     }

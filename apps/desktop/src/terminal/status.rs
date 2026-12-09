@@ -191,7 +191,8 @@ impl Records {
         self.changes
     }
 
-    /// The records, the root first, then by id, each with the app it is of.
+    /// The records, the root first, then by id, each with the app it is of: what the tests read.
+    #[cfg(test)]
     pub(super) fn rows(&self) -> Vec<Status> {
         let apps = self.apps();
         let mut rows: Vec<Status> = (self.kept.iter())

@@ -5,6 +5,7 @@
  * leaves the chat in the chats' folder itself, still inside what the browser may reach.
  */
 import { describe, expect, test } from 'bun:test'
+import { standIn } from '@localix-code/runtime'
 
 import type { Intent } from '@localix-code/contracts'
 
@@ -33,10 +34,10 @@ describe('a folder for each chat', () => {
     const act = withOwnFolders({
       chats: CHATS,
       act: (intent) => acted.push(intent),
-      request: async (method, params) => {
+      request: standIn(async (method, params) => {
         made.push({ method, params })
         return {}
-      },
+      }),
       name: () => 'one',
       log: () => undefined,
     })
@@ -53,7 +54,7 @@ describe('a folder for each chat', () => {
     const act = withOwnFolders({
       chats: CHATS,
       act: (intent) => acted.push(intent),
-      request: async () => ({}),
+      request: standIn(async () => ({})),
       name: () => 'two',
       log: () => undefined,
     })

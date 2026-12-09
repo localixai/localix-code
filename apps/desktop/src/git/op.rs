@@ -1,10 +1,11 @@
 //! An operation as a page asks for it (`git do <json>`), checked against the last snapshot
-//! before anything runs, and the Git commands it is. A path a page names must be in the
-//! snapshot's group the operation takes from; a folder (`src/`) means everything of that
-//! group under it. Nothing here runs: `act.rs` does.
+//! before anything runs, and the change localixd is asked for. A path a page names must be in
+//! the snapshot's group the operation takes from; a folder (`src/`) means everything of that
+//! group under it. Nothing here runs: `act.rs` asks.
 
 use serde::Deserialize;
 
+use super::port::{Doing, Paths};
 use super::state::{Repo, Snapshot};
 use super::status::Change;
 
@@ -119,31 +120,6 @@ impl Checked {
     }
 }
 
-/// How long a command may take.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Limit {
-    /// A change to the repository on this machine.
-    Local,
-    /// A commit, whose hooks may run a while.
-    Commit,
-    /// Fetch, pull, push.
-    Network,
-}
-
-/// One Git command: its arguments after the ones every call takes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Step {
-    pub(crate) args: Vec<String>,
-    pub(crate) limit: Limit,
-}
-
-/// What an operation does: files moved to the Trash first, then the commands in order.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Plan {
-    pub(crate) trash: Vec<String>,
-    pub(crate) steps: Vec<Step>,
-}
-
 /// `op` checked against `snap`; why not, when it does not hold.
 pub(crate) fn check(op: Op, snap: &Snapshot) -> Result<Checked, String> {
     let state = &snap.state;
@@ -233,107 +209,49 @@ fn branch_name(name: &str) -> Result<String, String> {
     }
 }
 
-/// The commands `checked` runs against `snap`. An undo, which depends on whether the commit
-/// has a parent, and a discard of every change, which reads the untracked folders first, are
-/// finished by `act.rs`.
-pub(crate) fn plan(checked: &Checked, snap: &Snapshot) -> Plan {
-    let local = |args: &[&str]| Step {
-        args: args.iter().map(ToString::to_string).collect(),
-        limit: Limit::Local,
-    };
-    let with_paths = |args: &[&str], changes: &[Change], from_too: bool| {
-        let mut step = local(args);
-        step.args.push("--".into());
+/// The change `checked` asks localixd for; none for what is no change of Git's (a branch's
+/// name still to ask, a file to open).
+pub(crate) fn doing(checked: &Checked) -> Option<Doing> {
+    let paths = |changes: &[Change], from_too: bool| {
+        let mut paths = vec![];
         for change in changes {
-            step.args.push(change.path.clone());
-            if let Some(from) = change.from.as_ref().filter(|_| from_too) {
-                step.args.push(from.clone());
+            paths.push(change.path.clone());
+            if let Some(from) = change
+                .from
+                .as_ref()
+                .filter(|from| from_too && super::relative(from))
+            {
+                paths.push(from.clone());
             }
         }
-        step
+        Paths::These(paths)
     };
-    let born = snap.state.head.head.is_some();
-    let mut plan = Plan::default();
-    match checked {
-        Checked::Stage(changes) => plan.steps.push(with_paths(&["add", "-A"], changes, false)),
-        Checked::Unstage(changes) if born => {
-            plan.steps
-                .push(with_paths(&["restore", "--staged"], changes, true));
-        }
-        Checked::Unstage(changes) => {
-            (plan.steps).push(with_paths(&["rm", "--cached", "-r", "-q"], changes, true));
-        }
-        Checked::Discard(changes) => {
-            let (untracked, tracked): (Vec<Change>, Vec<Change>) = changes
-                .iter()
-                .cloned()
-                .partition(|change| change.status == 'U');
-            plan.trash = untracked.into_iter().map(|change| change.path).collect();
-            if !tracked.is_empty() {
-                plan.steps
-                    .push(with_paths(&["restore", "--worktree"], &tracked, false));
-            }
-        }
-        Checked::StageAll => plan.steps.push(local(&["add", "-A", "--", "."])),
-        Checked::UnstageAll if born => plan.steps.push(local(&["reset", "-q", "--", "."])),
-        Checked::UnstageAll => plan
-            .steps
-            .push(local(&["rm", "--cached", "-r", "-q", "--", "."])),
-        Checked::DiscardAll => {
-            if (snap.groups.changes.iter()).any(|change| change.status != 'U') {
-                plan.steps
-                    .push(local(&["restore", "--worktree", "--", "."]));
-            }
-        }
+    Some(match checked {
+        Checked::Stage(changes) => Doing::Stage(paths(changes, false)),
+        // A staged rename is unstaged whole: the path it left too.
+        Checked::Unstage(changes) => Doing::Unstage(paths(changes, true)),
+        Checked::Discard(changes) => Doing::Discard(paths(changes, false)),
+        Checked::StageAll => Doing::Stage(Paths::All),
+        Checked::UnstageAll => Doing::Unstage(Paths::All),
+        Checked::DiscardAll => Doing::Discard(Paths::All),
         Checked::Commit {
             message,
             amend,
             tracked,
-        } => plan.steps.extend(commit(message, *amend, *tracked)),
-        Checked::Checkout(branch) => plan.steps.push(local(&["switch", branch])),
-        Checked::NewBranch(name) => plan.steps.push(local(&["switch", "-c", name])),
-        Checked::Fetch => plan.steps.push(network(&["fetch"])),
-        Checked::Pull => plan.steps.push(network(&["pull", "--no-edit"])),
-        Checked::Push => match (&snap.state.head.upstream, &snap.remote) {
-            (None, Some(remote)) => plan.steps.push(network(&["push", "-u", remote, "HEAD"])),
-            _ => plan.steps.push(network(&["push"])),
+        } => Doing::Commit {
+            message: (!(*amend && message.trim().is_empty())).then(|| message.clone()),
+            amend: *amend,
+            all: *tracked,
         },
-        Checked::Init => plan.steps.push(local(&["init"])),
-        Checked::UndoCommit | Checked::NameBranch | Checked::Open(_) => {}
-    }
-    plan
-}
-
-fn network(args: &[&str]) -> Step {
-    Step {
-        args: args.iter().map(ToString::to_string).collect(),
-        limit: Limit::Network,
-    }
-}
-
-/// A commit's commands: tracked files staged first (`Commit Tracked`), and an amend with no
-/// message keeps the last one.
-fn commit(message: &str, amend: bool, tracked: bool) -> Vec<Step> {
-    let mut steps = vec![];
-    if tracked {
-        steps.push(Step {
-            args: ["add", "-u", "--", "."].map(String::from).to_vec(),
-            limit: Limit::Local,
-        });
-    }
-    let mut args = vec!["commit".to_string()];
-    if amend {
-        args.push("--amend".into());
-    }
-    match message.trim() {
-        "" if amend => args.push("--no-edit".into()),
-        _ => args.push(format!("--message={message}")),
-    }
-    steps.push(Step {
-        args,
-        limit: Limit::Commit,
-    });
-    steps
+        Checked::UndoCommit => Doing::Uncommit,
+        Checked::Checkout(branch) => Doing::Checkout(branch.clone()),
+        Checked::NewBranch(name) => Doing::Branch(name.clone()),
+        Checked::Fetch => Doing::Fetch,
+        Checked::Pull => Doing::Pull,
+        Checked::Push => Doing::Push,
+        Checked::Init => Doing::Init,
+        Checked::NameBranch | Checked::Open(_) => return None,
+    })
 }
 
 #[cfg(test)]

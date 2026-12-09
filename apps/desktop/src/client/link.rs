@@ -112,11 +112,6 @@ impl Link {
         })
     }
 
-    /// Whether the connection still stands.
-    pub fn is_open(&self) -> bool {
-        crate::lock(&self.shared.pending).closed.is_none()
-    }
-
     /// `method` asked, waiting `limit` for the answer (for ever without one).
     pub fn request(
         &self,

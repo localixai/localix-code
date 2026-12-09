@@ -1,33 +1,33 @@
 //! A project's list of repositories kept true while its Git view is in sight: the project's
-//! folder watched, a `.git` that came or went (a clone, a `git init`, a folder removed) makes
-//! the list read again whole, and a change inside one repository reads that one's line again.
-//! Reads wait for a burst of changes to settle, one at a time on a thread of the census's own,
-//! and the list is told whoever made the census after each.
+//! folder followed through localixd, a folder shallow enough to hold a new repository changed
+//! makes the list asked for again (and read again whole when it differs), and a change inside
+//! one repository reads that one's line again. Reads wait for a burst of changes to settle, one
+//! at a time on a thread of the census's own, and the list is told whoever made the census
+//! after each.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 
-use crate::files::{Change, Watch};
-
-use super::super::nested::{self, DEPTH};
-use super::{Summary, summary, survey};
+use super::super::nested::DEPTH;
+use super::super::port::{Daemon, Watching, daemon};
+use super::{Summary, listed, summary, survey};
 
 /// A read waits this long after the last change heard...
 const SETTLE: Duration = Duration::from_millis(500);
-/// ...and never longer than this after the first.
+/// ...but never longer than this after the first.
 const SETTLE_MOST: Duration = Duration::from_secs(3);
-/// Folders whose changes are a tool's, never a change to a repository's line.
+/// Folders whose changes are a tool's, never a repository's.
 const QUIET: [&str; 2] = ["node_modules", "target"];
 
 type Told = dyn Fn(&[Summary]) + Send + Sync;
 
-/// What waits for the census's thread.
+/// What waits to be read.
 #[derive(Default)]
 struct Pending {
-    /// The whole list is read again.
-    all: bool,
+    /// The list is asked for again.
+    list: bool,
     /// These repositories' lines are read again.
     some: BTreeSet<String>,
     first: Option<Instant>,
@@ -37,16 +37,17 @@ struct Pending {
 
 struct Inner {
     root: PathBuf,
+    daemon: Arc<dyn Daemon>,
     repos: Mutex<Vec<Summary>>,
     pending: Mutex<Pending>,
     wake: Condvar,
     told: Box<Told>,
 }
 
-/// A project's repositories, watched until this is let go of.
+/// A project's repositories, followed until this is let go of.
 pub(crate) struct Census {
     inner: Arc<Inner>,
-    _watch: Option<Watch>,
+    _watch: Option<Watching>,
 }
 
 impl Drop for Census {
@@ -57,26 +58,39 @@ impl Drop for Census {
 }
 
 impl Census {
-    /// The project at `root`'s repositories, read now, then watched; `told` hears the list
-    /// each time it changes, on the census's thread.
+    /// The project at `root`'s repositories, read now, then followed; `told` hears the list
+    /// each time it changes.
     pub(crate) fn open(root: &Path, told: impl Fn(&[Summary]) + Send + Sync + 'static) -> Self {
+        Self::with(daemon(), root, told)
+    }
+
+    /// As [`Census::open`], asking `daemon`.
+    pub(crate) fn with(
+        daemon: Arc<dyn Daemon>,
+        root: &Path,
+        told: impl Fn(&[Summary]) + Send + Sync + 'static,
+    ) -> Self {
         let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
         let inner = Arc::new(Inner {
-            repos: Mutex::new(survey(&root)),
+            repos: Mutex::new(survey(&*daemon, &root)),
             root: root.clone(),
+            daemon,
             pending: Mutex::default(),
             wake: Condvar::new(),
             told: Box::new(told),
         });
         let heard = Arc::downgrade(&inner);
-        let watch = Watch::subtree(&root, move |change| {
-            if let Some(inner) = Weak::upgrade(&heard) {
-                inner.heard(&change);
-            }
-        });
+        let watch = inner.daemon.watch(
+            &root,
+            Arc::new(move |dirs, _| {
+                if let Some(inner) = Weak::upgrade(&heard) {
+                    inner.heard(dirs);
+                }
+            }),
+        );
         let watch = (watch.inspect_err(|why| {
             log::warn!(
-                "git: {}'s repositories are not watched: {why}",
+                "git: {}'s repositories are not followed: {why}",
                 root.display()
             );
         }))
@@ -97,13 +111,13 @@ impl Census {
         }
     }
 
-    /// The repositories as last read.
+    /// The list as last read.
     pub(crate) fn repos(&self) -> Vec<Summary> {
         crate::lock(&self.inner.repos).clone()
     }
 
-    /// Repository `folder`'s branch and count as its own read found them, newer than the
-    /// census's: kept, and told when they changed.
+    /// What the view's own read of repository `folder` says, kept in the list: the line the
+    /// view shows is never older than the view.
     pub(crate) fn seen(&self, folder: &str, branch: Option<String>, changes: usize) {
         let mut repos = crate::lock(&self.inner.repos);
         let Some(repo) = repos.iter_mut().find(|repo| repo.folder == folder) else {
@@ -121,35 +135,27 @@ impl Census {
 }
 
 impl Inner {
-    /// The watch heard `change` under the root.
-    fn heard(&self, change: &Change) {
-        let (all, some) = match change {
-            Change::All => (true, BTreeSet::new()),
-            Change::Dirs(paths) | Change::Paths(paths) => {
-                let known: Vec<String> = (crate::lock(&self.repos).iter())
-                    .map(|repo| repo.folder.clone())
-                    .collect();
-                let mut some = BTreeSet::new();
-                let mut all = false;
-                for path in paths {
-                    let Some(rel) = path.strip_prefix(&self.root).ok().and_then(Path::to_str)
-                    else {
-                        continue;
-                    };
-                    match meant(&self.root, rel, &known) {
-                        Meant::Nothing => {}
-                        Meant::All => all = true,
-                        Meant::One(folder) => drop(some.insert(folder)),
-                    }
+    /// The folders `dirs` under the root changed (none: anything may have).
+    fn heard(&self, dirs: Option<&[String]>) {
+        let known: Vec<String> = (crate::lock(&self.repos).iter())
+            .map(|repo| repo.folder.clone())
+            .collect();
+        let (mut list, mut some) = (false, BTreeSet::new());
+        match dirs {
+            None => list = true,
+            Some(dirs) => {
+                for dir in dirs {
+                    let meant = meant(dir, &known);
+                    list |= meant.list;
+                    some.extend(meant.line);
                 }
-                (all, some)
             }
-        };
-        if !all && some.is_empty() {
+        }
+        if !list && some.is_empty() {
             return;
         }
         let mut pending = crate::lock(&self.pending);
-        pending.all |= all;
+        pending.list |= list;
         pending.some.extend(some);
         let now = Instant::now();
         pending.first.get_or_insert(now);
@@ -158,11 +164,11 @@ impl Inner {
         self.wake.notify_all();
     }
 
-    /// The thread: each settled burst read, until the census is let go of.
+    /// The census's thread: each settled burst read, until let go of.
     fn work(&self) {
         loop {
             let mut pending = crate::lock(&self.pending);
-            let (all, some) = loop {
+            let (list, some) = loop {
                 if pending.stopped {
                     return;
                 }
@@ -178,29 +184,35 @@ impl Inner {
                     pending.first = None;
                     pending.last = None;
                     break (
-                        std::mem::take(&mut pending.all),
+                        std::mem::take(&mut pending.list),
                         std::mem::take(&mut pending.some),
                     );
                 }
                 pending = crate::wait_timeout(&self.wake, pending, left);
             };
             drop(pending);
-            self.read(all, &some);
+            self.read(list, &some);
         }
     }
 
-    /// The list read again: whole, or the lines of `some`.
-    fn read(&self, all: bool, some: &BTreeSet<String>) {
-        let list = if all {
-            survey(&self.root)
-        } else {
-            let mut list = crate::lock(&self.repos).clone();
-            for repo in list.iter_mut().filter(|repo| some.contains(&repo.folder)) {
-                if let Some(read) = summary(&self.root, &repo.folder) {
-                    *repo = read;
+    /// The list read again: whole when localixd lists other repositories than it holds, else
+    /// the lines of `some`.
+    fn read(&self, list: bool, some: &BTreeSet<String>) {
+        let known: Vec<String> = (crate::lock(&self.repos).iter())
+            .map(|repo| repo.folder.clone())
+            .collect();
+        let folders = list.then(|| listed(&*self.daemon, &self.root));
+        let list = match folders {
+            Some(folders) if !same(&folders, &known) => survey(&*self.daemon, &self.root),
+            _ => {
+                let mut list = crate::lock(&self.repos).clone();
+                for repo in list.iter_mut().filter(|repo| some.contains(&repo.folder)) {
+                    if let Some(read) = summary(&*self.daemon, &self.root, &repo.folder) {
+                        *repo = read;
+                    }
                 }
+                list
             }
-            list
         };
         let mut repos = crate::lock(&self.repos);
         if *repos == list {
@@ -212,52 +224,57 @@ impl Inner {
     }
 }
 
-/// What a change at `rel` under the project means to its list.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Meant {
-    Nothing,
-    /// A repository came or went: the list is read again whole.
-    All,
-    /// This repository's line is read again.
-    One(String),
+/// Whether `folders` localixd listed are the repositories `known` holds, the project's own
+/// aside (listed always, held only when it is one).
+fn same(folders: &[String], known: &[String]) -> bool {
+    let nested = |list: &[String]| -> BTreeSet<String> {
+        (list.iter())
+            .filter(|folder| !folder.is_empty())
+            .cloned()
+            .collect()
+    };
+    nested(folders) == nested(known)
 }
 
-/// What a change at `rel` (under the project at `root`) means, `known` being the repositories'
-/// folders as last read.
-pub(super) fn meant(root: &Path, rel: &str, known: &[String]) -> Meant {
-    let parts: Vec<&str> = rel.split('/').collect();
+/// What a change of one folder means to the list.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Meant {
+    /// A repository may have come or gone: the list is asked for again.
+    pub(super) list: bool,
+    /// This repository's line is read again.
+    pub(super) line: Option<String>,
+}
+
+/// What a change of folder `dir` (under the project, `""` itself) means, `known` being the
+/// repositories' folders as last read.
+pub(super) fn meant(dir: &str, known: &[String]) -> Meant {
+    let parts: Vec<&str> = dir.split('/').filter(|part| !part.is_empty()).collect();
     if let Some(at) = parts.iter().position(|part| *part == ".git") {
+        // Inside a repository's own folder: its index, head and refs change its line.
         let folder = parts[..at].join("/");
-        let here = nested::is_repo(&root.join(&folder));
-        let listed = known.contains(&folder);
-        if at <= DEPTH && here != listed && !parts[..at].iter().any(|part| quiet(part)) {
-            return Meant::All;
-        }
-        // Inside a repository's own folder: its index and refs change its line.
-        let inside = parts[at + 1..].join("/");
-        return match listed && matters(&inside) {
-            true => Meant::One(folder),
-            false => Meant::Nothing,
-        };
+        let inside = parts.get(at + 1).copied();
+        let line =
+            (known.contains(&folder) && matches!(inside, None | Some("refs"))).then_some(folder);
+        return Meant { list: false, line };
     }
     if parts.iter().any(|part| quiet(part)) {
-        return Meant::Nothing;
+        return Meant::default();
     }
     let holds = |folder: &&String| {
-        folder.is_empty() || rel == folder.as_str() || rel.starts_with(&format!("{folder}/"))
+        folder.is_empty() || dir == folder.as_str() || dir.starts_with(&format!("{folder}/"))
     };
-    match known.iter().filter(holds).max_by_key(|folder| folder.len()) {
-        Some(folder) => Meant::One(folder.clone()),
-        None => Meant::Nothing,
+    Meant {
+        // A folder this shallow may have gained or lost a repository of its own.
+        list: parts.len() < DEPTH,
+        line: known
+            .iter()
+            .filter(holds)
+            .max_by_key(|folder| folder.len())
+            .cloned(),
     }
 }
 
 /// Whether a part's changes are a tool's or the system's, never the person's.
 fn quiet(part: &str) -> bool {
-    QUIET.contains(&part) || (part.starts_with('.') && part != ".gitignore")
-}
-
-/// Whether a change at `inside` (under a repository's `.git`) changes what its line says.
-fn matters(inside: &str) -> bool {
-    inside == "index" || inside == "HEAD" || inside.starts_with("refs/")
+    QUIET.contains(&part) || part.starts_with('.')
 }

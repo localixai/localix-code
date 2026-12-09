@@ -3,3 +3,6 @@
 /chrome/ /docs/chrome 302
 /chrome/privacy /chrome-privacy 301
 /chrome/privacy/ /chrome-privacy 301
+# The Store was removed from the app; its page goes to the docs' start.
+/docs/store /docs 301
+/docs/store/ /docs 301

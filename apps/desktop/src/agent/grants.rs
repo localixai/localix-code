@@ -43,11 +43,6 @@ impl Grants {
         self.lock().retain(|(_, held)| held.chat != chat);
     }
 
-    /// Every grant taken back.
-    pub fn revoke_all(&self) {
-        self.lock().clear();
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<(String, Grant)>> {
         self.0
             .lock()

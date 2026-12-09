@@ -13,6 +13,7 @@ import type { DragEvent } from 'react'
 import { useRef, useState } from 'react'
 
 import { useCan, useDropHint } from '../abilities.tsx'
+import { usePageFlag } from '../flags.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { ComposerHandle, Slot } from './composer-handle.tsx'
@@ -26,7 +27,7 @@ import { readBase64, readImages } from './read-input.ts'
 const MAX_DROP_BYTES = 25 * 1024 * 1024
 
 /** The page flag that remembers the Shift hint was seen and dismissed. */
-const HINT_SEEN = 'dropShiftHint'
+const HINT_SEEN = 'drop.shift-hint-seen'
 
 const NOTES = ['hint', 'large', 'files'] as const
 type Note = (typeof NOTES)[number]
@@ -59,6 +60,7 @@ function keep(event: DragEvent): void {
 
 function useDrop(slot: DropZoneProps['slot']) {
   const host = useHost()
+  const hintSeen = usePageFlag(HINT_SEEN)
   const keepsFiles = useCan('attach.file')
   const hint = useDropHint()
   const depth = useRef(0)
@@ -76,14 +78,14 @@ function useDrop(slot: DropZoneProps['slot']) {
     landed: () => setLanding(null),
     note,
     dismiss: () => {
-      if (note === 'hint') host.writeFlag(HINT_SEEN, true)
+      if (note === 'hint') hintSeen.set(true)
       setNote(null)
     },
     props: {
       onDragEnter: (event: DragEvent) => {
         depth.current += 1
         if (!usableDrag(types(event))) {
-          if (hint && !host.readFlag(HINT_SEEN)) setNote('hint')
+          if (hint && hintSeen.known && !hintSeen.on) setNote('hint')
           return
         }
         keep(event)

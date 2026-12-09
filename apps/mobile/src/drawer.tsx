@@ -9,6 +9,7 @@
  * button over the chat or a swipe to the right across it opens the drawer (`drawer-pull.ts`); a swipe back, the
  * system's Back or going somewhere from it closes it.
  */
+import type { Request } from '@localix-code/runtime'
 import type { PageStore } from '@localix-code/ui'
 import { SessionList } from '@localix-code/ui'
 import type { LucideIcon } from 'lucide-react'
@@ -28,7 +29,7 @@ export interface DrawerProps {
   readonly store: PageStore
   readonly open: boolean
   readonly setOpen: (open: boolean) => void
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   /** The project: the folder new chats start in. */
   readonly folder: string
   readonly daemons: Daemons

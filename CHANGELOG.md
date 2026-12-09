@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- The welcome, the session list's "every folder" and the drop hint's "seen" are kept by
+  localixd for every client, each under its own `page.` setting: the welcome seen in the app
+  stays seen after a reinstall, and the list's choice follows the person from VS Code to the
+  app and back. Neither the app's `settings.json` nor the extension's page keeps flags of its
+  own any more, and a welcome waits for localixd's answer instead of showing on a guess. A
+  welcome seen before this version is shown once more.
+- The Store is gone: its tab, its keys (⇧⌘S) and its page. Localix Code installs nothing into
+  an agent; an agent's plugins, skills and MCP servers are set up as its maker says. The index
+  it kept (`~/.local/share/localix-code/catalog.sqlite` and `catalog/` beside it) is no longer
+  read and may be deleted. The address of its page on the site goes to the docs.
+- Every tab is a work session, with nothing kept for the tabs of before sessions: the app no
+  longer reshapes them as it starts (a tab from then opens as a session as it is), and the
+  window draws no tab as the old split of a terminal and its documents.
+- VS Code reads the project through localixd too: files (an agent's edit shown as a diff, an
+  undo, a link, a picked image, the `@` list's folders and search) and Git (the changes over
+  the composer, a repository's changes, commits and branch as context, a commit message's
+  diff). The extension reads no file of the project and asks the editor's git nothing; a path
+  outside the workspace and the chats' folders is refused, and said. Needs localixd 0.8.0.
+- Git is localixd's: the Git view, the status bar's branch, a diff tab and what a chat attaches
+  of the changes or a commit are read through the daemon, and every operation (stage, unstage,
+  discard, commit, a change block, branches, fetch, pull, push) is asked of it; the app runs no
+  git of its own. A project folder inside a repository sees only its own paths, a repository
+  inside the project is no change of the outer one, a discarded new file goes to the system's
+  trash, and with no git on the machine the view says so. A change block is applied only where
+  the page saw it; if the file moved meanwhile, the view reads it again. Needs localixd 0.8.0.
 - Projects are localixd's, one list for every client: the folders opened in the app, VS Code
   and the phone show up in the same recent list everywhere, and a folder a window or a chat has
   open stays warm in the daemon, so the first search or `@` in it answers at once. The app's

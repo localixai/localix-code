@@ -8,9 +8,7 @@ import * as vscode from 'vscode'
 
 import type { Log } from '@localix-code/runtime'
 import { describeError } from '@localix-code/runtime'
-import { withinBudget } from './budget.ts'
-
-export const SLOW_BUDGET_MS = 1500
+import { SLOW_BUDGET_MS, withinBudget } from './budget.ts'
 
 export interface Slow {
   readonly rows: readonly Suggestion[]

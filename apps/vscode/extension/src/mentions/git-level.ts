@@ -6,7 +6,7 @@
  */
 import type { Crumb } from '@localix-code/contracts'
 
-import type { RepoSummary } from '../context/git.ts'
+import type { RepoSummary } from '../project/project-git.ts'
 import { relativePath } from '../workspace-path.ts'
 import type { Levels, MentionSources } from './level-types.ts'
 import { repositoriesIn } from './top-level.ts'

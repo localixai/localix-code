@@ -1,4 +1,4 @@
-//! What a panel shows: the page its caller gives (the board, the Store, Settings), or a terminal
+//! What a panel shows: the page its caller gives (the board, the chat, Settings), or a terminal
 //! drawn by the window itself from its `Surface` (`term_view`). The window places, shows,
 //! focuses and moves either one the same way; only a page runs scripts.
 

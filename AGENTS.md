@@ -179,8 +179,8 @@ Each of these has already cost a round.
 - **Nothing waits for a chance redraw.** What must be shown is shown when its cause happens,
   with the window in front or behind.
 - **Nothing is written into an agent's settings or the person's home.** A terminal of the app
-  is a plain terminal, with nothing of the app's in its environment; the Store writes into an
-  agent only on the person's yes.
+  is a plain terminal, with nothing of the app's in its environment, and the app installs
+  nothing into an agent.
 
 ## A change is done when
 

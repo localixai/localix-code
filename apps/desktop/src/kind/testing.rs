@@ -32,8 +32,6 @@ pub struct Echo {
     pub about: Option<&'static About>,
     /// Its tab is a session's companion, as the chat's is.
     pub companion: bool,
-    /// It is the person's alone, as the Store is: no tool acts in it.
-    pub personal: bool,
     /// Its tabs show a turn's changes, opened only from a chat.
     pub changes: bool,
     /// Woken as it is told something (`told`).
@@ -149,10 +147,6 @@ impl Kind for Echo {
 
     fn shows_changes(&self) -> bool {
         self.changes
-    }
-
-    fn tooled(&self) -> bool {
-        !self.personal
     }
 
     fn told(&self, _: &Arc<dyn Tab>, told: &Told<'_>) {

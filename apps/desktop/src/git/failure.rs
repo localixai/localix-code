@@ -1,7 +1,9 @@
 //! What Git printed when an operation failed, said as the Git view shows it: a title, Git's
-//! own error line, a hint for the common cases, and the output. Git runs with `LC_ALL=C`, so
-//! its words are the ones matched here.
+//! own error line, a hint for the common cases, and the output. localixd runs git with
+//! `LC_ALL=C`, so its words are the ones matched here; what localixd refuses by kind before git
+//! runs (nothing staged, no remote) is said by that kind.
 
+use super::port::{Refusal, Why};
 use super::state::Failure;
 
 /// How many of the output's last lines are kept.
@@ -14,6 +16,9 @@ struct Case {
     title: Option<&'static str>,
     hint: &'static str,
 }
+
+/// How a person who never told git who they are does so.
+const IDENTITY: &str = "Set your name and email once in a terminal: git config --global user.name \"Your Name\" and git config --global user.email you@example.com.";
 
 const CASES: &[Case] = &[
     Case {
@@ -33,7 +38,7 @@ const CASES: &[Case] = &[
             "empty ident name",
         ],
         title: None,
-        hint: "Set your name and email once in a terminal: git config --global user.name \"Your Name\" and git config --global user.email you@example.com.",
+        hint: IDENTITY,
     },
     Case {
         says: &[
@@ -121,6 +126,33 @@ pub(super) fn failure(what: &str, said: &str) -> Failure {
         line: line.to_string(),
         output: last_lines(said, KEPT),
         hint,
+    }
+}
+
+/// What operation `what` refused by localixd is told as: git's own words through the cases
+/// above when git ran, else the refusal's kind.
+pub(super) fn refused(what: &str, refusal: &Refusal) -> Failure {
+    let known = |title: Option<&str>, hint: Option<&str>| Failure {
+        title: title.map_or_else(|| format!("{what} failed"), Into::into),
+        line: refusal.message.clone(),
+        output: String::new(),
+        hint: hint.map(Into::into),
+    };
+    match (refusal.why, refusal.output.as_deref()) {
+        (_, Some(output)) if !output.trim().is_empty() => failure(what, output),
+        (Why::NothingStaged, _) => known(Some("Nothing to commit"), Some("Stage changes first.")),
+        (Why::NotARepository, _) => known(
+            Some("Not a Git repository"),
+            Some("Initialize a repository first."),
+        ),
+        (Why::NoGit, _) => known(Some("Git is not installed."), None),
+        (Why::WouldOverwrite, _) => known(None, Some("Commit or stash your changes first.")),
+        (Why::NoRemote, _) => known(None, Some("Add a remote in a terminal first.")),
+        (Why::Unreached, _) => known(None, Some("Start localixd, then try again.")),
+        (Why::NoIdentity, _) => known(None, Some(IDENTITY)),
+        (Why::UnknownBranch | Why::Stale | Why::NoCommit | Why::Failed | Why::Other, _) => {
+            failure(what, &refusal.message)
+        }
     }
 }
 

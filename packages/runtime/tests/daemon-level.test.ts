@@ -5,16 +5,17 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { standIn } from '../src/daemon-files.ts'
 import { mentionLevel } from '../src/mentions/daemon-level.ts'
 
 type Call = { readonly method: string; readonly params: unknown }
 
 const daemon = (answers: Readonly<Record<string, unknown>>) => {
   const calls: Call[] = []
-  const request = (method: string, params: unknown): Promise<unknown> => {
+  const request = standIn((method, params) => {
     calls.push({ method, params })
     return Promise.resolve(answers[method] ?? {})
-  }
+  })
   return { calls, request }
 }
 

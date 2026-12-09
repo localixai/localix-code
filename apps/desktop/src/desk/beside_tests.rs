@@ -98,21 +98,6 @@ fn started() -> (Arc<Desk>, Scratch) {
     (desk_on(store), Scratch::new())
 }
 
-/// Whether every tab of `mine`'s project is a work session.
-fn work_tabs(desk: &Desk, mine: &Caller) -> bool {
-    let project = mine.project.id;
-    (desk.feed.store())
-        .read(|db| {
-            let window = layout::windows(db)?[0].id;
-            let space = (layout::workspaces(db, window)?.into_iter())
-                .find(|space| space.project == project);
-            layout::tabs(db, space.map_or(0, |space| space.id))
-        })
-        .unwrap()
-        .iter()
-        .all(|tab| tab.work)
-}
-
 /// The window shows the tab of pane `key`, that pane in focus: what it tells as the person goes
 /// to a tab.
 fn sees(desk: &Desk, key: &str) {
@@ -245,7 +230,6 @@ fn what_is_asked_from_no_session_keeps_to_a_session_and_never_leaks_into_the_one
     file(&desk, &mine.call(), "b.rs");
     assert_eq!(panes(&desk, &mine), [["f2"]]);
     assert_eq!(docs(&desk, &mine), [["f1", "f2"]]);
-    assert!(work_tabs(&desk, &mine), "every tab is a work session");
 
     // Its terminal is a session too; the files stay in theirs.
     open(&desk, &mine.call());
@@ -262,7 +246,6 @@ fn what_is_asked_from_no_session_keeps_to_a_session_and_never_leaks_into_the_one
         .unwrap();
     assert_eq!(docs(&desk, &mine), [vec!["f1", "f2", "f3"], vec!["f4"]]);
     assert_eq!(panes(&desk, &mine), [vec!["f3"], vec!["t1", "f4"]]);
-    assert!(work_tabs(&desk, &mine), "every tab is a work session");
 
     // A terminal of another project is no session of this one's, nor its file this one's.
     let astray = Call {

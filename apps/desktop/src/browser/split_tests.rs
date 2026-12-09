@@ -28,7 +28,7 @@ fn tab(tree: Drawn, focused: &str) -> Arranging {
         focused: Some(focused.to_string()),
         docs: vec![],
         whole: false,
-        work: None,
+        work: 1,
         named: None,
     }
 }

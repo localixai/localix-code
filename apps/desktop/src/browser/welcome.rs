@@ -4,9 +4,13 @@
 //! place of Localix Code shows), so the window names no kind. The window lays it over every view
 //! it holds, which stay out of reach beneath it as under a dialog (`Deck::layout`), until the
 //! person finishes it, skips it or presses Escape. Then its page says `welcome done`: the window
-//! keeps that as the pages' flag `welcome-seen` in the settings, which the chats read too, and
-//! lets the page go. Where the window cannot lay a page over its others (GTK's column) it shows no
-//! welcome of its own, and the chat shows it as before.
+//! has localixd keep that as the page flag `page.welcome-seen.desktop` (`WELCOME_KEY`), and lets
+//! the page go. Whether it was seen is localixd's word alone: until localixd has answered the
+//! window shows no welcome, and when the answer comes later it is laid over the main window then
+//! (`Deck::welcome_late`), once a run. Where the window cannot lay a page over its others (GTK's
+//! column) it shows no welcome of its own, and the chat shows it as before.
+
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::Value;
 use tao::event_loop::EventLoopProxy;
@@ -14,19 +18,20 @@ use wry::{WebView, WebViewBuilder};
 
 use super::frame::{self, Look};
 use super::host::Cmd;
-use super::settings::Settings;
+use super::settings::daemon::{Kept, held};
 use super::tab_view::{build_own, own_page};
-
-/// The pages' flag that says the person has seen it (the chat's welcome keeps the same one).
-pub(super) const SEEN: &str = "welcome-seen";
 
 /// Whether the window lays the welcome over all it holds: where its views can lie over each other.
 pub(super) const OVER_WINDOW: bool = super::platform::OVER_PAGES;
 
-/// Whether the welcome is due: the window can lay it over the rest, and it was never seen.
-pub(super) fn due(settings: &Settings) -> bool {
-    OVER_WINDOW && !settings.page_flags.get(SEEN).copied().unwrap_or(false)
+/// Whether the welcome is due: the window can lay it over the rest, and localixd said it was
+/// never seen; never on a guess, before localixd has answered.
+pub(super) fn due(kept: Option<Kept>) -> bool {
+    OVER_WINDOW && kept.is_some_and(|kept| !kept.welcome_seen)
 }
+
+/// The welcome was weighed this run, as localixd's answer came: it is never offered twice.
+static WEIGHED: AtomicBool = AtomicBool::new(false);
 
 /// What the welcome's page said, as the window hears it.
 #[derive(Debug, PartialEq, Eq)]
@@ -52,16 +57,25 @@ fn page() -> Option<String> {
     crate::kind::all().iter().find_map(|kind| kind.welcome())
 }
 
-/// The welcome's view in `native`, when it is due and a kind has a page for it: built at once, its
-/// place and its stacking the window's (`Deck::layout`).
+/// Whether the welcome is still to be weighed: localixd has not answered yet this run.
+pub(super) fn awaited() -> bool {
+    !WEIGHED.load(Ordering::Relaxed)
+}
+
+/// The welcome's view in `native`, when localixd has answered, it is due and a kind has a page for
+/// it: built at once, its place and its stacking the window's (`Deck::layout`). Weighed once a
+/// run: after localixd's first answer it is never built again.
 pub(super) fn view(
     native: &tao::window::Window,
     proxy: &EventLoopProxy<Cmd>,
 ) -> Result<Option<WebView>, String> {
-    let settings = super::settings::now();
-    if !due(&settings) {
+    let Some(kept) = held().known() else {
+        return Ok(None);
+    };
+    if WEIGHED.swap(true, Ordering::Relaxed) || !due(Some(kept)) {
         return Ok(None);
     }
+    let settings = super::settings::now();
     let Some(page) = page() else {
         return Ok(None);
     };
@@ -72,7 +86,7 @@ pub(super) fn view(
         // On the window's opaque ground in either look: over the window's other views, a ground
         // the glass let through would show them.
         .with_html(frame::dress(&page, Look::Opaque))
-        // The person's fonts and the pages' flags, before the page's own script (settings.rs).
+        // The person's fonts, before the page's own script (settings.rs).
         .with_initialization_script(super::settings::look_script(&settings))
         .with_transparent(false)
         .with_ipc_handler(move |posted| match said(posted.body()) {

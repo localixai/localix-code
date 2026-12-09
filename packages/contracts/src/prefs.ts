@@ -8,7 +8,7 @@
  */
 import { array, boolean, string } from './decode.ts'
 import type { Decoder } from './decode.ts'
-import type { SettingsView } from './state.ts'
+import type { PageFlags, SettingsView } from './state.ts'
 
 /** A setting by its place in the view. */
 export type SettingField = keyof SettingsView
@@ -18,6 +18,30 @@ interface Pref<F extends SettingField> {
   readonly key: string
   readonly fallback: SettingsView[F]
   readonly read: Decoder<SettingsView[F]>
+}
+
+/** Where a page flag lives in the daemon's map: `page.<flag>`, true while it is on. */
+export const PAGE_FLAG_PREFIX = 'page.'
+
+/** A flag's name: dotted parts of `a-z`, `0-9` and `-`, each starting with a letter. */
+const FLAG_NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/
+
+/** The longest a daemon key is (`_ai.localix/prefs/set`): a flag's name leaves room for its prefix. */
+const PREF_KEY_MAX = 64
+
+/** Whether `name` can be a page flag: a daemon key once it has its prefix. */
+export function isFlagName(name: string): boolean {
+  return FLAG_NAME.test(name) && PAGE_FLAG_PREFIX.length + name.length <= PREF_KEY_MAX
+}
+
+/** The flags that are on in the daemon's map: every `page.` key that holds `true`. */
+export function flagsOf(prefs: Readonly<Record<string, unknown>>): PageFlags {
+  const on: Record<string, true> = {}
+  for (const [key, value] of Object.entries(prefs)) {
+    if (key.startsWith(PAGE_FLAG_PREFIX) && value === true)
+      on[key.slice(PAGE_FLAG_PREFIX.length)] = true
+  }
+  return on
 }
 
 /** The most recent models kept: the picker's recent menu shows these. */

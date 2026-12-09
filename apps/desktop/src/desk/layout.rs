@@ -72,7 +72,6 @@ impl Desk {
         if let Err(why) = gathered {
             log::warn!("the windows of the run before stay as they were: {why}");
         }
-        self.sessions_shaped();
     }
 
     /// The person closed window `window` (its tabs closed first): the layout closes it.

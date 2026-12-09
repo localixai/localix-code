@@ -36,6 +36,7 @@ mod files;
 mod files_daemon;
 mod files_ops;
 mod files_reveal;
+mod git_daemon;
 mod git_repos;
 mod git_status;
 mod git_view;
@@ -178,6 +179,11 @@ impl Desk {
     ) -> Arc<Self> {
         // A command the app starts in a terminal is looked for where its agents are found.
         crate::terminal::look_for_commands_on(crate::browser::commands_path);
+        // Every project's Git is localixd's, asked over the app's connection; a test serves
+        // its own.
+        if !cfg!(test) {
+            crate::git::port::serve(Arc::new(git_daemon::Git));
+        }
         let desk = Arc::new_cyclic(|weak: &Weak<Self>| {
             if let Some(browser) = &browser {
                 let weak = Weak::clone(weak);

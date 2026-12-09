@@ -91,9 +91,10 @@ impl Deck {
         };
         let (docs, chats) = (row(false)?, row(true)?);
         // The app's welcome, in the main window alone, made last so it lies over the rest.
-        let welcome = match (steps, &strip) {
-            (0, Some(_)) => super::super::welcome::view(&frame.native, proxy)?,
-            _ => None,
+        let main = steps == 0 && strip.is_some();
+        let welcome = match main {
+            true => super::super::welcome::view(&frame.native, proxy)?,
+            false => None,
         };
         let (side_open, side_width) = {
             let kept = crate::lock(&shared.kept);
@@ -131,6 +132,7 @@ impl Deck {
             shown: Shown::Nothing,
             menu: None,
             welcome,
+            welcome_awaited: main,
             finds: super::finding::Finds::new(),
             proxy: proxy.clone(),
         })

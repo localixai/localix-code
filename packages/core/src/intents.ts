@@ -40,7 +40,7 @@ import { log } from './tx.ts'
 import { onFavouriteIntent } from './favourites.ts'
 import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
-import { onSettingIntent } from './prefs.ts'
+import { onFlagIntent, onSettingIntent } from './prefs.ts'
 import { onChangeUndo } from './undo.ts'
 import { onUsageRefresh } from './usage.ts'
 import { onRoute } from './views.ts'
@@ -109,6 +109,7 @@ const INTENTS: Intents = {
   'project.pin': (tx, _view, intent) => onPinIntent(tx, intent),
   'project.forget': (tx, _view, intent) => onForgetIntent(tx, intent),
   setting: (tx, _view, intent) => onSettingIntent(tx, intent),
+  flag: (tx, _view, intent) => onFlagIntent(tx, intent),
   'daemon.restart': (tx) => onRestartIntent(tx),
   'daemon.log': (tx, _view, intent) => onLogIntent(tx, intent),
   'problems.fix': hosts,

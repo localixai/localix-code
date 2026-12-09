@@ -4,6 +4,7 @@
  * `git/status` and mark their files with a letter and their closed folders with a dot. A tap on
  * a folder opens or closes it; a tap on a file opens it (`pick`).
  */
+import type { Request } from '@localix-code/runtime'
 import { useCallback, useEffect, useState } from 'react'
 
 import type { FileEntry, GitFile } from './kit/contracts.ts'
@@ -16,7 +17,7 @@ import { TreeNoteRow, TreeRow } from './kit/widgets/workspace-files/tree/tree-ro
 
 export interface FileTreeProps {
   readonly root: string
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   /** A file the person tapped, by its absolute path. */
   readonly pick: (path: string) => void
 }

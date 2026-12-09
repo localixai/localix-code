@@ -1,4 +1,4 @@
-//! Tabs in the one window (deck.rs) that show what a caller paints: the board, the Store, an
+//! Tabs in the one window (deck.rs) that show what a caller paints: the board, the chat, an
 //! editor, Settings, a terminal's tab. A panel shows the page its caller gives and runs the frames
 //! painted into it, and hands what the person does in it to its caller's keyboard; it never
 //! navigates past its own page. A terminal's tab is a panel whose view the window draws itself

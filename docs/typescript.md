@@ -94,6 +94,13 @@ host that does not read it.
   workspaces, then what the types it changes ask for here.
 - `bun run build`: the page (Vite) and the extension (esbuild) into `apps/vscode/extension/dist/`.
 - `bun run package`: a `.vsix` in `apps/vscode/extension/`.
+- `apps/vscode/extension/scripts/e2e-twin.sh`: this tree's extension and localixd in a real VS Code
+  in a twin (localix-twin 0.2.0 or later, its ready image), on the app's demo project made a
+  repository with changes, a branch and a remote whose address holds a password, the chat's
+  agent the app's stand-in. It fails when the extension logs an error or the password is found
+  in the daemon's or VS Code's files, and pictures the window into `target/e2e/vscode.png`;
+  `TWIN_KEEP=1` leaves the twin up with VS Code open, to drive it (`twin click`, `twin type`,
+  `twin screenshot`). Run it after a change a person sees in the editor and look at the picture.
 
 ## Rules
 

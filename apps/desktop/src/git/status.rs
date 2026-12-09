@@ -1,24 +1,18 @@
-//! What `git status --porcelain=v2 --branch -z --untracked-files=all` says, read into the
-//! branch and the three groups the Git view shows: conflicts, what is staged (the index
-//! against HEAD, the first letter) and what changed (the working tree against the index, the
-//! second letter). A file staged in part is in both.
+//! A folder's changed files, as localixd's status names them, put in the three groups the Git
+//! view shows: conflicts, what is staged (the index against the head) and what changed (the
+//! work tree against the index). A file staged in part is in both; what git ignores is in none.
 
-/// Where HEAD is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Head {
-    /// On this branch (which may have no commit yet).
-    Branch(String),
-    /// On a commit, no branch.
-    Detached,
-}
+use std::collections::BTreeMap;
+
+use super::port::{File, Mark};
+use super::state::{Counted, Counts};
 
 /// One path in a group, as status names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Change {
     /// Under the project's folder, names joined by `/`.
     pub(crate) path: String,
-    /// Where a rename or a copy came from: under the project when it is, else as the
-    /// repository names it.
+    /// Where a rename or a copy came from.
     pub(crate) from: Option<String>,
     /// One of `M A D R C T U !`.
     pub(crate) status: char,
@@ -32,124 +26,63 @@ pub(crate) struct Groups {
     pub(crate) changes: Vec<Change>,
 }
 
-/// A status read whole.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Porcelain {
-    pub(super) head: Head,
-    /// HEAD's commit, abbreviated; none on a branch with no commit yet.
-    pub(super) oid: Option<String>,
-    pub(super) upstream: Option<String>,
-    pub(super) ahead: u32,
-    pub(super) behind: u32,
-    pub(super) groups: Groups,
-}
-
-/// The status records in `text`, with paths made relative to `prefix` (the project's folder
-/// under the repository's, `app/`, or empty): a path outside it is not the project's.
-pub(super) fn parse(text: &str, prefix: &str) -> Porcelain {
-    let mut read = Porcelain {
-        head: Head::Detached,
-        oid: None,
-        upstream: None,
-        ahead: 0,
-        behind: 0,
-        groups: Groups::default(),
-    };
-    let mut records = text.split('\0');
-    while let Some(record) = records.next() {
-        if let Some(header) = record.strip_prefix("# ") {
-            branch_line(&mut read, header);
-            continue;
+/// `files` in their groups, each sorted by path, and the lines counted of each.
+pub(super) fn grouped(files: &[File]) -> (Groups, Counted) {
+    let mut groups = Groups::default();
+    let mut counted = Counted::default();
+    let count = |into: &mut BTreeMap<String, Counts>, path: &str, lines: Option<Counts>| {
+        if let Some(lines) = lines {
+            into.insert(path.to_owned(), lines);
         }
-        // A rename's or a copy's first path is followed by where it came from, a record of its own.
-        let from = if record.starts_with("2 ") {
-            records.next()
-        } else {
-            None
+    };
+    for file in files {
+        let change = |status: char| Change {
+            path: file.path.clone(),
+            from: file.from.clone().filter(|_| matches!(status, 'R' | 'C')),
+            status,
         };
-        entry(&mut read.groups, record, from, prefix);
+        match (file.index, file.worktree) {
+            (Mark::Ignored, _) | (_, Mark::Ignored) => {}
+            (Mark::Conflicted, _) | (_, Mark::Conflicted) => groups.conflicts.push(change('!')),
+            (Mark::Untracked, _) | (_, Mark::Untracked) => {
+                groups.changes.push(change('U'));
+                count(&mut counted.untracked, &file.path, file.changed);
+            }
+            (index, worktree) => {
+                if let Some(letter) = letter(index) {
+                    groups.staged.push(change(letter));
+                    count(&mut counted.staged, &file.path, file.staged);
+                }
+                if let Some(letter) = letter(worktree) {
+                    groups.changes.push(change(letter));
+                    count(&mut counted.tree, &file.path, file.changed);
+                }
+            }
+        }
     }
     for group in [
-        &mut read.groups.conflicts,
-        &mut read.groups.staged,
-        &mut read.groups.changes,
+        &mut groups.conflicts,
+        &mut groups.staged,
+        &mut groups.changes,
     ] {
         group.sort_by(|a, b| a.path.cmp(&b.path));
     }
-    read
+    (groups, counted)
 }
 
-/// One `# branch.…` header.
-fn branch_line(read: &mut Porcelain, header: &str) {
-    let Some((name, value)) = header.split_once(' ') else {
-        return;
-    };
-    match name {
-        "branch.oid" if value != "(initial)" => {
-            read.oid = Some(value.chars().take(7).collect());
+/// A state's letter as the view shows it; none when nothing changed. One the window does not
+/// know reads as modified.
+fn letter(mark: Mark) -> Option<char> {
+    match mark {
+        Mark::Unmodified => None,
+        Mark::Added => Some('A'),
+        Mark::Deleted => Some('D'),
+        Mark::Renamed => Some('R'),
+        Mark::Copied => Some('C'),
+        Mark::TypeChanged => Some('T'),
+        Mark::Modified | Mark::Untracked | Mark::Ignored | Mark::Conflicted | Mark::Other => {
+            Some('M')
         }
-        "branch.head" if value == "(detached)" => read.head = Head::Detached,
-        "branch.head" => read.head = Head::Branch(value.into()),
-        "branch.upstream" => read.upstream = Some(value.into()),
-        "branch.ab" => {
-            let mut counts = value
-                .split(' ')
-                .map(|count| count.trim_start_matches(['+', '-']).parse().unwrap_or(0));
-            read.ahead = counts.next().unwrap_or(0);
-            read.behind = counts.next().unwrap_or(0);
-        }
-        _ => {}
-    }
-}
-
-/// One entry record, put in its groups.
-fn entry(groups: &mut Groups, record: &str, from: Option<&str>, prefix: &str) {
-    let fields = match record.as_bytes().first() {
-        Some(b'1') => 9,
-        Some(b'2') => 10,
-        Some(b'u') => 11,
-        Some(b'?') => 2,
-        _ => return,
-    };
-    let mut parts = record.splitn(fields, ' ');
-    let (Some(_), Some(xy)) = (parts.next(), parts.next()) else {
-        return;
-    };
-    let path = if fields == 2 {
-        Some(xy)
-    } else {
-        parts.nth(fields - 3)
-    };
-    let Some(path) = path.and_then(|path| path.strip_prefix(prefix)) else {
-        return;
-    };
-    let from = from.map(|from| from.strip_prefix(prefix).unwrap_or(from).to_string());
-    let change = |status: char| Change {
-        path: path.into(),
-        from: from.clone().filter(|_| matches!(status, 'R' | 'C')),
-        status,
-    };
-    match fields {
-        2 => groups.changes.push(change('U')),
-        11 => groups.conflicts.push(change('!')),
-        _ => {
-            let mut letters = xy.chars();
-            let (index, tree) = (letters.next(), letters.next());
-            if let Some(letter) = index.filter(|letter| *letter != '.') {
-                groups.staged.push(change(known(letter)));
-            }
-            if let Some(letter) = tree.filter(|letter| *letter != '.') {
-                groups.changes.push(change(known(letter)));
-            }
-        }
-    }
-}
-
-/// A status letter as the view shows it: one it does not know reads as modified.
-fn known(letter: char) -> char {
-    match letter {
-        'M' | 'A' | 'D' | 'R' | 'C' | 'T' => letter,
-        _ => 'M',
     }
 }
 

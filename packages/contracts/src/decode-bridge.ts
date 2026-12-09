@@ -37,9 +37,15 @@ import { terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
 import { asCommand } from './own-agent.ts'
-import { SETTING_FIELDS } from './prefs.ts'
+import { SETTING_FIELDS, isFlagName } from './prefs.ts'
 import type { Route } from './state.ts'
 import { ACTIONS } from './state.ts'
+
+/** A page flag's name: only one the daemon could keep as a key. */
+const flagName: Decoder<string> = (input) => {
+  const name = string(input)
+  return name !== null && isFlagName(name) ? name : null
+}
 
 /** A value that is there at all; what it must be is the setting's to say. */
 const present: Decoder<unknown> = (input) => (input === undefined || input === null ? null : input)
@@ -218,6 +224,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'project.forget': fields({ type: literal('project.forget'), path: string }),
   // Any value here: the core checks it against the setting's own decoder before keeping it.
   setting: fields({ type: literal('setting'), field: oneOf(SETTING_FIELDS), value: present }),
+  flag: fields({ type: literal('flag'), name: flagName, on: boolean }),
   'daemon.restart': fields({ type: literal('daemon.restart') }),
   'daemon.log': fields({ type: literal('daemon.log'), on: boolean }),
   'draft.option': fields({

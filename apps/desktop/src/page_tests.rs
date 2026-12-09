@@ -23,8 +23,6 @@ fn no_page_defines_again_what_the_kit_gives_it() {
     let pages = [
         ("board", include_str!("../ui/board/entry.tsx")),
         ("chat", include_str!("../ui/chat/entry.tsx")),
-        ("catalog", include_str!("catalog/page.js")),
-        ("catalog", include_str!("catalog/page_one.js")),
     ];
     for given in [
         "const post =",
@@ -47,8 +45,6 @@ fn a_row_that_scrolls_sideways_is_written_once() {
     let across = include_str!("page/across.js");
     let pages = [
         ("strip", include_str!("browser/strip.html")),
-        ("catalog", include_str!("catalog/page.js")),
-        ("catalog", include_str!("catalog/page_one.js")),
         ("board", include_str!("../ui/board/entry.tsx")),
         ("chat", include_str!("../ui/chat/entry.tsx")),
     ];
@@ -63,10 +59,6 @@ fn a_row_that_scrolls_sideways_is_written_once() {
             assert!(!script.contains(given), "{page} defines {given} again");
         }
     }
-    // The Store's rows scroll; none puts what does not fit under a menu.
-    let store = include_str!("catalog/page.js");
-    assert!(store.contains("across(row, "));
-    assert!(!store.contains("\"More\""));
 }
 
 #[test]

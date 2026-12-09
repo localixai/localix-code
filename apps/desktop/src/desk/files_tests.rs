@@ -1,18 +1,15 @@
 //! Tests of the trees in sight, from what the window is told: a tree read whole as it comes
-//! into sight, a folder opened or shut, a change on disk told as it happens and only for what
-//! changed, and nothing read or heard of a tree no window shows.
+//! into sight, a folder opened or shut, a change localixd tells of read again and told only for
+//! what changed, and nothing read or heard of a tree no window shows. The stand-in for localixd
+//! tells of a change when the test does (`disk::tell`), so nothing here waits on the system.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use super::super::tests::{caller, desk};
 use super::*;
 use crate::files::ops::Files;
-use crate::files::ops::disk::OnDisk;
+use crate::files::ops::disk::{OnDisk, tell};
 use crate::testing::Scratch;
-
-/// Long enough for the system to tell of a change on a busy machine.
-const SOON: Duration = Duration::from_secs(10);
 
 /// A project with a few files, its tree in sight, and the news of it read whole.
 pub(in crate::desk) fn seen(scratch: &Scratch) -> (Arc<Desk>, ProjectId, Tree) {
@@ -36,25 +33,16 @@ pub(in crate::desk) fn names(branch: &Branch) -> Vec<&str> {
         .collect()
 }
 
-/// The news of `project`'s tree once the system has told of a change.
-fn news_soon(desk: &Desk, project: ProjectId) -> Tree {
-    let deadline = Instant::now() + SOON;
-    loop {
-        if let Some(news) = desk.tree_news(project) {
-            return news;
-        }
-        assert!(Instant::now() < deadline, "no change was told");
-        crate::backoff(Duration::from_millis(5));
-    }
+/// The news of `project`'s tree once localixd has told of a change in `dirs` under `root`.
+fn told(desk: &Desk, project: ProjectId, root: &Path, dirs: &[&str]) -> Tree {
+    tell(root, Some(dirs));
+    desk.tree_news(project).expect("the change was told")
 }
 
-/// Nothing is news of `project`'s tree for as long as a change that would be told takes.
-fn quiet(desk: &Desk, project: ProjectId) {
-    let deadline = Instant::now() + Duration::from_millis(400);
-    while Instant::now() < deadline {
-        assert_eq!(desk.tree_news(project), None);
-        crate::backoff(Duration::from_millis(10));
-    }
+/// Nothing is news of `project`'s tree once localixd has told of a change in `dirs`.
+fn quiet(desk: &Desk, project: ProjectId, root: &Path, dirs: &[&str]) {
+    tell(root, Some(dirs));
+    assert_eq!(desk.tree_news(project), None);
 }
 
 #[test]
@@ -128,11 +116,12 @@ fn only_a_folder_the_tree_shows_can_be_opened() {
 fn a_change_on_disk_is_told_as_it_happens_and_only_for_the_folder_it_is_in() {
     let scratch = Scratch::new();
     let (desk, project, _) = seen(&scratch);
+    let root = scratch.path();
     desk.tree_folder(project, "src", true);
     desk.tree_news(project).unwrap();
 
     scratch.file("src/new.rs", "");
-    let news = news_soon(&desk, project);
+    let news = told(&desk, project, root, &["src"]);
     assert_eq!(news.dirs.len(), 1);
     assert_eq!(
         (news.dirs[0].path.as_str(), names(&news.dirs[0])),
@@ -140,16 +129,27 @@ fn a_change_on_disk_is_told_as_it_happens_and_only_for_the_folder_it_is_in() {
     );
 
     // A file only written to changes nothing the tree draws.
-    std::fs::write(scratch.path().join("src/new.rs"), "fn main() {}").unwrap();
+    std::fs::write(root.join("src/new.rs"), "fn main() {}").unwrap();
+    quiet(&desk, project, root, &["src"]);
     // A change in a folder that is shut is nobody's news.
     scratch.file("docs/b.md", "");
-    quiet(&desk, project);
+    quiet(&desk, project, root, &["docs"]);
 
-    std::fs::remove_file(scratch.path().join("Cargo.toml")).unwrap();
-    let news = news_soon(&desk, project);
+    std::fs::remove_file(root.join("Cargo.toml")).unwrap();
+    let news = told(&desk, project, root, &[""]);
     assert_eq!(
         (news.dirs[0].path.as_str(), names(&news.dirs[0])),
         ("", vec!["docs", "src"])
+    );
+
+    // Everything to be read again reads what is open, and tells only what changed.
+    scratch.file("docs/c.md", "");
+    scratch.file("late.txt", "");
+    tell(root, None);
+    let news = desk.tree_news(project).expect("the root was read again");
+    assert_eq!(
+        (news.dirs[0].path.as_str(), names(&news.dirs[0])),
+        ("", vec!["docs", "src", "late.txt"])
     );
 }
 
@@ -157,26 +157,24 @@ fn a_change_on_disk_is_told_as_it_happens_and_only_for_the_folder_it_is_in() {
 fn an_open_folder_that_goes_is_shut_and_does_not_open_again_when_it_comes_back() {
     let scratch = Scratch::new();
     let (desk, project, _) = seen(&scratch);
+    let root = scratch.path();
     desk.tree_folder(project, "src", true);
     desk.tree_folder(project, "src/ui", true);
     desk.tree_news(project).unwrap();
 
-    std::fs::remove_dir_all(scratch.path().join("src")).unwrap();
-    // The system may tell of the folder's own end before its parent's: both are waited for,
-    // the folder shut and the root told without it. A folder back before the root was read
-    // again would leave the root as it was told, and nothing to tell.
-    let left = |news: &Tree| {
-        (news.dirs.iter()).any(|dir| dir.path.is_empty() && !names(dir).contains(&"src"))
-    };
-    let mut news = news_soon(&desk, project);
-    let mut gone = left(&news);
-    while !(gone && news.open == [""]) {
-        news = news_soon(&desk, project);
-        gone |= left(&news);
-    }
+    std::fs::remove_dir_all(root.join("src")).unwrap();
+    // localixd may tell of the folder's own end before its parent's, or both at once: either
+    // way the folder is shut and the root told without it.
+    tell(root, Some(&["src/ui", "src"]));
+    let news = told(&desk, project, root, &[""]);
+    assert_eq!(news.open, [""]);
+    let top = (news.dirs.iter())
+        .find(|dir| dir.path.is_empty())
+        .map(names);
+    assert_eq!(top, Some(vec!["docs", "Cargo.toml"]));
 
     scratch.file("src/ui/side.css", "");
-    let back = news_soon(&desk, project);
+    let back = told(&desk, project, root, &[""]);
     assert_eq!(back.open, [""], "it comes back shut");
     assert_eq!(names(&back.dirs[0]), ["docs", "src", "Cargo.toml"]);
 }
@@ -187,7 +185,7 @@ fn a_tree_out_of_sight_is_not_watched() {
     let (desk, project, _) = seen(&scratch);
     desk.tree_seen(project, false);
     scratch.file("late.txt", "");
-    quiet(&desk, project);
+    quiet(&desk, project, scratch.path(), &[""]);
     assert!(crate::lock(&desk.trees).is_empty());
 }
 

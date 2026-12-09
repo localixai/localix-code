@@ -57,9 +57,8 @@ left it, even after a restart.
   [localixd](localixd/README.md) on your machine; any command-line agent runs in a
   terminal as its maker ships it. Agents of the ACP registry are added, and signed in, from the
   chat's Manage Agents, without a terminal, and so is any other ACP agent, by its command.
-- One window for the task. Terminals, the editor, Git, the project's board, and a Store of
-  plugins, skills and MCP servers for your agents. Web pages open in your Chrome, through
-  Localix Code for Chrome (below).
+- One window for the task. Terminals, the editor, Git and the project's board. Web pages open
+  in your Chrome, through Localix Code for Chrome (below).
 - The agent works the window. The agent in the chat reads the window as it stands (the project,
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
@@ -69,6 +68,9 @@ left it, even after a restart.
 - Agents pick up where they were. A coding agent left running in a terminal goes on in its
   session when the app opens again. Whether it does, and when a command that finished out of
   sight is told, are kept by localixd, so every client of the machine shares them.
+- Files and Git through the daemon. The tree, the editor and the Git view read and change the
+  disk through localixd, by the rules it keeps for every client: nothing outside the project,
+  nothing written over a change another hand made, a discarded file to the system's trash.
 - Native and local. One small Rust program on the system's WebView, no Electron. No account and
   no model inside: the agents are the ones you already run.
 - In your editor too. The same chat and agents in VS Code, Cursor and Windsurf, and the same
@@ -111,7 +113,7 @@ On [code.localix.ai/docs](https://code.localix.ai/docs/getting-started):
 - [Getting started](https://code.localix.ai/docs/getting-started): install, update, build from source
 - [Connecting agents](https://code.localix.ai/docs/agents): which agents, and what they tell you
 - [Terminals and sessions](https://code.localix.ai/docs/terminals)
-- [The board](https://code.localix.ai/docs/board), [the Store](https://code.localix.ai/docs/store)
+- [The board](https://code.localix.ai/docs/board)
 - [Files and the editor](https://code.localix.ai/docs/files), [projects and windows](https://code.localix.ai/docs/projects)
 - [Shortcuts and settings](https://code.localix.ai/docs/shortcuts), [configuration](https://code.localix.ai/docs/configuration)
 - [Security](https://code.localix.ai/docs/security): what the app can reach, and what it never does
@@ -124,7 +126,8 @@ The app's chat as an extension for VS Code, Cursor, Windsurf and the other edito
 Code. It works without the app: on its first run it installs localixd and keeps it updated.
 Beside the chat, it gives the agent what your editor knows of the code (problems, definitions,
 references), sends a selection or a failed test to the chat in one click, and writes commit
-messages from the staged changes.
+messages from the staged changes. Like the app, it reads your project's files and Git only
+through localixd, and nothing outside the project's folders.
 
 <p align="center">
   <img src="assets/vscode-dark.png" width="860" alt="VS Code on the same shop's project: the explorer on the left, cart.ts open in the centre with the agent's edit, and the Localix Code chat in the Secondary Side Bar after the agent edited two files and ran the tests"><br>

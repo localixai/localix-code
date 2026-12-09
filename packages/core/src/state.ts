@@ -274,6 +274,8 @@ export interface CoreState {
   readonly held: Readonly<Record<string, string | null>>
   /** The person's settings: localixd's map, this client's changes on top (`prefs.ts`). */
   readonly prefs: Readonly<Record<string, unknown>>
+  /** Whether localixd has said its map yet: the page flags are sent only after (`prefs.ts`). */
+  readonly prefsHeard: boolean
   /** Chats resumed only to be read for a held prompt, by id. */
   readonly peeks: Readonly<Record<SessionId, Peek>>
   /** Undos written, waiting for their `written`. */

@@ -1,6 +1,6 @@
 //! What a menu offers, for every platform: items (with a second line of detail where the system
 //! shows one), headings of a group, lines between groups, and submenus. A page of
-//! a panel sends its own (the board's card menu, the Store's), the strip's buttons theirs; the
+//! a panel sends its own (the board's card menu), the strip's buttons theirs; the
 //! system's menu shows them (menu.rs, menu_gtk.rs) and answers the place of the item picked.
 
 use serde::Deserialize;

@@ -109,7 +109,6 @@ fn the_persons_board_opens_in_the_session_in_sight_or_in_a_new_one() {
     // A project with no session: the board makes one, a shell with the board beside it.
     desk.person_does(&person, &group, &Asked::Board).unwrap();
     let session = tab_of(&desk, "t1");
-    assert!(session.work);
     assert_eq!(tab_of(&desk, "b1").id, session.id);
     assert_eq!(tabs(&desk), 1);
     // Pressed again, it is shown where it is: no second session.

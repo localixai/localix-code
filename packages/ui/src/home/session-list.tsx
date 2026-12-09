@@ -9,7 +9,7 @@ import type { HarnessView, Listing, SessionRow as Row } from '@localix-code/cont
 import { useMemo, useState } from 'react'
 
 import { SkeletonRows } from '../controls/skeleton.tsx'
-import { useHost } from '../host.tsx'
+import { usePageFlag } from '../flags.tsx'
 import { Icon } from '../icons/icon.tsx'
 import { inFolders, matchesQuery } from '../lib/paths.ts'
 import { groupByDay } from '../lib/time.ts'
@@ -18,7 +18,7 @@ import { useClock } from '../motion/use-clock.ts'
 import { SessionGroups } from './session-groups.tsx'
 
 /** The page preference that shows chats of every folder. */
-const ALL_FOLDERS = 'sessions.allFolders'
+const ALL_FOLDERS = 'sessions.all-folders'
 /** Rows drawn at first, and added by each "Show more". */
 const PAGE = 80
 
@@ -131,17 +131,14 @@ function ListNotes({ query, empty, partial, start, showAll }: NotesProps) {
 
 /** The rows a scope shows, and how many the workspace scope leaves out. */
 function useScoped(rows: readonly Row[], folders: readonly string[]) {
-  const host = useHost()
-  const [all, setAll] = useState(() => host.readFlag(ALL_FOLDERS))
+  const flag = usePageFlag(ALL_FOLDERS)
+  const all = flag.on
   const scoped = folders.length > 0
   const inside = useMemo(
     () => (scoped ? rows.filter((row) => inFolders(row.cwd, folders)) : rows),
     [rows, folders, scoped],
   )
-  const setScope = (next: boolean) => {
-    setAll(next)
-    host.writeFlag(ALL_FOLDERS, next)
-  }
+  const setScope = (next: boolean) => flag.set(next)
   return {
     all: all || !scoped,
     scoped,

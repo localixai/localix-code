@@ -1,5 +1,5 @@
 //! Localix Code, the native workspace for many coding agents at once. Work sessions
-//! across projects: a chat with an agent beside its terminals, a browser, a board and a Store. Sessions
+//! across projects: a chat with an agent beside its terminals, a browser and a board. Sessions
 //! in a PTY, painted into tabs of the window; pages on the system's WebView (WKWebView on macOS,
 //! WebKitGTK on Linux), each driven through a probe script; a bar and a side that list the tabs of one project at a time, kept as one layout of
 //! windows, workspaces and tabs; on macOS a small preview in a screen corner. The app is the
@@ -21,7 +21,6 @@ pub(crate) mod agents;
 pub mod board;
 pub mod browser;
 pub mod bundle;
-pub mod catalog;
 pub mod client;
 mod compare;
 pub mod desk;

@@ -11,10 +11,12 @@ import { createRoot } from 'react-dom/client'
 
 import { SlotsProvider } from '../src/slots.tsx'
 import type { SignIn, SignInWay } from '../src/welcome/account.tsx'
+import { isFlagName } from '@localix-code/contracts'
+
 import { PRODUCTS, productFace } from '../src/welcome/products.ts'
 import type { Product } from '../src/welcome/products.ts'
 import { mountWelcome } from '../src/page/welcome-page.tsx'
-import { shouldWelcome, WELCOME_FLAG } from '../src/welcome/use-welcome.ts'
+import { shouldWelcome, welcomeFlag } from '../src/welcome/use-welcome.ts'
 import { Welcome } from '../src/welcome/welcome.tsx'
 
 const page = new Window()
@@ -119,8 +121,9 @@ test('Back returns, Start and Skip finish, Escape skips', async () => {
   expect(escaped.done()).toBe(1)
 })
 
-const unseen = (): boolean => false
-const seen = (key: string): boolean => key === WELCOME_FLAG
+const unseen = { on: false, known: true }
+const seen = { on: true, known: true }
+const unknown = { on: false, known: false }
 
 test('it shows once, only where the host named its product and localixd answered', () => {
   expect(shouldWelcome('vscode', 'ready', unseen)).toBe(true)
@@ -128,6 +131,15 @@ test('it shows once, only where the host named its product and localixd answered
   expect(shouldWelcome('vscode', 'missing', unseen)).toBe(false)
   expect(shouldWelcome('vscode', 'starting', unseen)).toBe(false)
   expect(shouldWelcome(undefined, 'ready', unseen)).toBe(false)
+})
+
+test('it waits for localixd to say whether it was seen, never shows on a guess', () => {
+  expect(shouldWelcome('vscode', 'ready', unknown)).toBe(false)
+})
+
+test('each product keeps its own mark, a daemon key once prefixed', () => {
+  expect(new Set(PRODUCTS.map(welcomeFlag)).size).toBe(PRODUCTS.length)
+  for (const product of PRODUCTS) expect(isFlagName(welcomeFlag(product))).toBe(true)
 })
 
 test('a host that shows the welcome over its whole window never shows it in a chat', () => {

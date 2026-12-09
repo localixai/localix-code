@@ -11,7 +11,7 @@ import * as vscode from 'vscode'
 import { droppedFile } from './attach/dropped-file.ts'
 import { pickAttachments } from './attach/pick-files.ts'
 import { fixProblemsParts, reviewChangesParts } from './commands/request-parts.ts'
-import type { RepoSummary } from './context/git.ts'
+import type { RepoSummary } from './project/project-git.ts'
 import { installInTerminal } from './daemon/install/terminal.ts'
 import type { ContextReaders } from '@localix-code/runtime'
 import { resolveDraft } from '@localix-code/runtime'
@@ -21,6 +21,7 @@ import { openFile, revealInExplorer } from './editor/open-file.ts'
 import { openImage, showRef, showText } from './editor/show-refs.ts'
 import type { HostIntents } from '@localix-code/runtime'
 import type { LinkResolver } from './links/link-resolver.ts'
+import type { ProjectFiles } from './project/project-files.ts'
 import type { MentionQueries, Search } from './mentions/queries.ts'
 import { pickContext } from './pick/context-picker.ts'
 import { promptChain } from '@localix-code/runtime'
@@ -38,6 +39,8 @@ export interface HostIntentDeps {
   readonly queries: MentionQueries
   readonly search: Search
   readonly links: LinkResolver
+  /** The project's files, through localixd. */
+  readonly files: ProjectFiles
   readonly readers: ContextReaders
   /** What a page that came up is told about the focused editor. */
   /** What a page that just came up is told of what is open: the editor and the terminal. */
@@ -138,13 +141,13 @@ export function hostIntents(deps: HostIntentDeps): HostIntents {
         .then((hits) => hub.postFromHost(view, { type: 'links', base: intent.base, hits }))
         .catch(logFailure(log, 'resolving links')),
     attach: (view) =>
-      void pickAttachments().then(insert(view)).catch(logFailure(log, 'attaching files')),
+      void pickAttachments(deps.files).then(insert(view)).catch(logFailure(log, 'attaching files')),
     'attach.file': (view, intent) =>
-      void droppedFile(intent.name, intent.data)
+      void droppedFile(deps.files, intent.name, intent.data)
         .then((part) => insert(view)([part]))
         .catch(logFailure(log, `attaching ${intent.name}`)),
     'context.pick': (view) =>
-      void pickContext(deps.search, log)
+      void pickContext(deps.search, deps.files, log)
         .then(insert(view))
         .catch(logFailure(log, 'picking context')),
     prompt: (view, intent) => chain.prompt(view, intent),

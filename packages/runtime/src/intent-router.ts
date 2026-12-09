@@ -131,6 +131,7 @@ export function intentHandlers(
     'project.pin': toCore,
     'project.forget': toCore,
     setting: toCore,
+    flag: toCore,
     'daemon.restart': toCore,
     'daemon.log': toCore,
     'agents.catalog': toCore,

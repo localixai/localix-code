@@ -11,9 +11,10 @@ import { partOf } from '../attach/pick-files.ts'
 import type { OnceConnect } from '../commit/ask-once.ts'
 import type { NativeCenter } from '../notify/center.ts'
 import { generateCommitCommand } from '../commit/generate-commit.ts'
-import type { RepoSummary } from '../context/git.ts'
+import type { ProjectGit, RepoSummary } from '../project/project-git.ts'
 import type { Chat } from '../chat.ts'
 import type { Log } from '@localix-code/runtime'
+import type { ProjectFiles } from '../project/project-files.ts'
 import { ASK_COMMAND, askParts, FIX_COMMAND, fixParts } from './code-actions.ts'
 import { actionArgs, scmRoot, terminalName } from './command-args.ts'
 import { editorRequestCommands } from './editor-requests.ts'
@@ -37,6 +38,10 @@ export interface CommandDeps {
   readonly commitInstructions: () => string
   /** The event center: progress and failures on the editor's own surfaces. */
   readonly center: NativeCenter
+  /** The project's files, through localixd. */
+  readonly files: ProjectFiles
+  /** The workspace's Git, through localixd. */
+  readonly git: ProjectGit
 }
 
 function selectionParts(editor: vscode.TextEditor): readonly DraftPart[] {
@@ -51,12 +56,17 @@ function selectionParts(editor: vscode.TextEditor): readonly DraftPart[] {
   })
 }
 
-function fileParts(clicked: unknown, all: unknown): Promise<readonly DraftPart[]> {
+function fileParts(
+  files: ProjectFiles,
+  clicked: unknown,
+  all: unknown,
+): Promise<readonly DraftPart[]> {
   const picked: unknown[] = Array.isArray(all) && all.length > 0 ? all : [clicked]
   const fromEditor = vscode.window.activeTextEditor?.document.uri
   const uris = picked.filter((item): item is vscode.Uri => item instanceof vscode.Uri)
   const list = uris.length > 0 ? uris : fromEditor === undefined ? [] : [fromEditor]
-  return Promise.all(list.filter((uri) => uri.scheme === 'file').map(partOf))
+  const onDisk = list.filter((uri) => uri.scheme === 'file')
+  return Promise.all(onDisk.map((uri) => partOf(files, uri.fsPath)))
 }
 
 function terminalParts(arg: unknown): readonly DraftPart[] {
@@ -88,7 +98,7 @@ function contextCommands(deps: CommandDeps): vscode.Disposable[] {
       return editor === undefined ? undefined : chat.insert(selectionParts(editor))
     }),
     run('localix.addFile', (clicked, all) =>
-      fileParts(clicked, all).then((parts) => insertSome(chat, parts)),
+      fileParts(deps.files, clicked, all).then((parts) => insertSome(chat, parts)),
     ),
     run('localix.addTerminal', (arg) => insertSome(chat, terminalParts(arg))),
     run('localix.addChanges', (arg) =>
@@ -121,7 +131,11 @@ export function registerCommands(deps: CommandDeps): vscode.Disposable[] {
     run('localix.openChatInEditor', () => chat.openInEditor({ kind: 'home' })),
     ...contextCommands(deps),
     ...editorRequestCommands(chat),
-    generateCommitCommand(deps.once, deps.commitInstructions, deps.log, deps.center),
+    generateCommitCommand(
+      { git: deps.git, connect: deps.once, personal: deps.commitInstructions },
+      deps.log,
+      deps.center,
+    ),
     ...webviewMenuCommands(chat, deps.log),
     run('localix.focus', () => chat.focus()),
     run('localix.restartDaemon', () => chat.restart()),

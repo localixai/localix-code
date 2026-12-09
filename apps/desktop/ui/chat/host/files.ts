@@ -3,8 +3,7 @@
 //! is replaced only while it still has the hash it had when it was read with the text expected,
 //! so an undo never overwrites what changed since.
 
-/** A request of the tab's own to localixd: its method's name and params. */
-export type Request = (method: string, params: unknown) => Promise<unknown>
+import type { Request } from '@localix-code/runtime'
 
 /** localixd's answer to a write whose base is no longer the file's. */
 const CONFLICT = -32010

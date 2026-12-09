@@ -113,7 +113,12 @@ impl Files for Daemon {
 
     fn watch(&self, root: &Path, heard: Heard) -> Result<Watching, String> {
         let (client, root) = (client()?, root_of(root)?);
-        let hearer: crate::terminal::daemon::FilesHearer = Arc::new(move |dirs| heard(dirs));
+        // The repository's own change names no folder: nothing the tree shows changed.
+        let hearer: crate::terminal::daemon::FilesHearer = Arc::new(move |dirs, _| {
+            if !dirs.is_some_and(<[String]>::is_empty) {
+                heard(dirs);
+            }
+        });
         Ok(Box::new(client.watch_files(root, hearer)?))
     }
 

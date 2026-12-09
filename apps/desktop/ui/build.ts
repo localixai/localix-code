@@ -73,19 +73,14 @@ if (!only || only === 'shells') {
   await emit(join(source, 'browser/utilities.css'), styles)
   // The strip's and the diff tab's scripts end with the pages' kit (`post`, `act`, the system's
   // menu): after the bundle, so its "use strict" is a plain statement and governs nothing else.
-  const [settings, strip, store, diff] = await Promise.all([
+  const [settings, strip, diff] = await Promise.all([
     bundle('shells/settings-entry.tsx', react),
     bundle('shells/strip-entry.ts', react).then((script) => script + kit),
-    bundle('shells/store-entry.tsx', react),
     bundle('shells/git-diff-entry.tsx', react).then((script) => script + kit),
   ])
   await shells(source, emit, { settings, strip }, script)
-  await emit(join(source, 'catalog/store.bundle.js'), store)
   await emit(join(source, 'git_diff/diff.bundle.js'), diff)
   await emit(join(source, 'git_diff/diff.sha384'), createHash('sha384').update(diff).digest('base64'))
-  const catalog = await script('catalog/page.js') + await script('catalog/page_one.js')
-  await emit(join(source, 'catalog/store.sha384'),
-    createHash('sha384').update(kit + across + store + catalog).digest('base64'))
 }
 if (!only || only === 'chat') {
   await panel('chat', 'acp', kit + across + find, [...react, flowdown])

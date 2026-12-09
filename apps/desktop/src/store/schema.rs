@@ -232,4 +232,7 @@ pub(super) const STEPS: &[&str] = &[
     // 11: the window offers nothing in a bar of its own any more, so no answer to an offer is
     // kept: updates are the Event Center's, Chrome's offer is said over the chats.
     "DROP TABLE answers;",
+    // 12: every tab is a work session, so none is marked one: the mark goes, and a tab kept
+    // from before sessions opens as one too.
+    "ALTER TABLE tabs DROP COLUMN work;",
 ];

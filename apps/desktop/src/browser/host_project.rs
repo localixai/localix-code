@@ -103,7 +103,8 @@ impl On<'_> {
             .map(|(key, tab)| {
                 let agent = self.shared.fronts.agent(&tab.id);
                 let mark = agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
-                let work = space.and_then(|space| session::tab_of(space, &tab.id)?.work);
+                let work =
+                    space.and_then(|space| session::tab_of(space, &tab.id).map(|tab| tab.work));
                 Entry::Item {
                     label: if let Some(id) = work {
                         format!("Work Session {id}")

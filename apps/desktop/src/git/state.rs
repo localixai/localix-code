@@ -3,13 +3,19 @@
 //! most 500), and what an operation is checked against.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use serde::Serialize;
 
 use super::log::Commit;
-use super::numstat::Counts;
-use super::status::{self, Change, Groups, Porcelain};
+use super::port::Status;
+use super::status::{Change, Groups};
+
+/// The lines a file gained and lost; none where git counts none (a binary file).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Counts {
+    pub(crate) added: Option<u32>,
+    pub(crate) removed: Option<u32>,
+}
 
 /// A file's picture by its name, as the window's file view draws it (`rust`, `markdown`).
 pub(crate) type Picture = fn(&str) -> &'static str;
@@ -23,7 +29,7 @@ pub(crate) enum Repo {
     Ok,
     /// Not a repository.
     None,
-    /// Git is not installed where the login shell looks.
+    /// Git is not installed where localixd looks for it.
     NoGit,
 }
 
@@ -85,18 +91,14 @@ pub(crate) struct Head {
 }
 
 impl Head {
-    pub(super) fn of(read: &Porcelain) -> Self {
-        let branch = match &read.head {
-            status::Head::Branch(name) => Some(name.clone()),
-            status::Head::Detached => None,
-        };
+    pub(super) fn of(status: &Status) -> Self {
         Self {
-            detached: branch.is_none(),
-            branch,
-            head: read.oid.clone(),
-            upstream: read.upstream.clone(),
-            ahead: read.ahead,
-            behind: read.behind,
+            detached: status.branch.is_none(),
+            branch: status.branch.clone(),
+            head: (status.head.as_deref()).map(|head| head.chars().take(7).collect()),
+            upstream: status.upstream.clone(),
+            ahead: status.ahead,
+            behind: status.behind,
         }
     }
 }
@@ -152,7 +154,7 @@ impl State {
 }
 
 /// The counts of each group's files, by path.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Counted {
     pub(super) staged: BTreeMap<String, Counts>,
     pub(super) tree: BTreeMap<String, Counts>,
@@ -226,8 +228,6 @@ pub(crate) struct Snapshot {
     pub(crate) default_branch: Option<String>,
     /// The remote a branch with no upstream is published to (`origin`, else the first).
     pub(crate) remote: Option<String>,
-    /// The repository's own folder (`.git`, or a worktree's own under the main one).
-    pub(crate) git_dir: Option<PathBuf>,
     /// The newest commits of HEAD, newest first; none before the first.
     pub(crate) commits: Vec<Commit>,
 }
@@ -240,7 +240,6 @@ impl Snapshot {
             groups: Groups::default(),
             default_branch: None,
             remote: None,
-            git_dir: None,
             commits: vec![],
         }
     }

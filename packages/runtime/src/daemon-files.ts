@@ -1,57 +1,103 @@
 /**
- * The core's `read` and `write` ports for a host that is not on the machine localixd runs on (the
- * phone, the browser): the files live where localixd runs, so they are read and written through
- * its files methods (`_ai.localix/files/read`, `files/write`), inside the chat's folder. A write is the daemon's compare-and-swap: the file is replaced only while it still
- * has the hash it had when it was read with the text expected, so an undo never overwrites what
- * changed since. The app's window does the same over its own link (`apps/desktop`).
+ * The core's `read` and `write` ports over localixd's files methods (`_ai.localix/files/read`,
+ * `files/write`), for every host: the files live where localixd runs, so a host never reads or
+ * writes the disk itself, and the daemon's grants decide what it may touch. A path is read inside
+ * the deepest of the host's folders that holds it (the chat's folder, the editor's workspace
+ * folders); one outside them all is refused before anything is asked. A write is the daemon's
+ * compare-and-swap: the file is replaced only while it still has the hash it had when it was read
+ * with the text expected, so an undo never overwrites what changed since. The same calls read a
+ * file's bytes, for what a chat attaches.
  */
+import type { AgentRequests, FilesReadResult, OursOf, Requester } from '@localix-ai/localixd-sdk'
 
-/** A request of the app's own to localixd: its method's name and params. */
-export type Request = (method: string, params: unknown) => Promise<unknown>
+/** A request of a host's own to localixd's extension, typed by its contract. */
+export type Request = Requester<OursOf<AgentRequests>>['request']
+
+/**
+ * A `Request` answered by `answer`, by the method's name and the params as sent: a stand-in
+ * daemon for a test, which answers what the case needs and nothing is checked of its shape.
+ */
+export function standIn(answer: (method: string, params: unknown) => Promise<unknown>): Request {
+  return ((method: string, params: unknown) => answer(method, params)) as Request
+}
 
 /** localixd's answer to a write whose base is no longer the file's. */
 const CONFLICT = -32010
 
-const field = (value: unknown, key: string): unknown =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined
-
-/** A path as the files methods take it, relative to `root`; null outside it. */
-function inFolder(root: string, path: string): string | null {
-  if (!path.startsWith('/')) return path
-  const base = root.endsWith('/') ? root : `${root}/`
-  return path.startsWith(base) ? path.slice(base.length) : null
+/** A file's place as the files methods take it: one of the host's folders, and the path in it. */
+export type Place = {
+  readonly root: string
+  readonly path: string
 }
 
-export function daemonFiles(request: Request, root: () => string) {
-  const located = (path: string) => {
-    const inside = inFolder(root(), path)
-    return inside === null ? null : { root: root(), path: inside }
+/** Why a path was not read: it lies outside every folder of the host. */
+export class OutsideFolders extends Error {
+  constructor(readonly path: string) {
+    super(`${path} is outside this window's folders`)
+    this.name = 'OutsideFolders'
   }
-  const readHashed = async (where: { readonly root: string; readonly path: string }) => {
-    const read = await request('_ai.localix/files/read', where)
-    const text = field(read, 'text')
-    const hash = field(read, 'hash')
-    return typeof text === 'string' && typeof hash === 'string' ? { text, hash } : null
+}
+
+const trimmed = (path: string): string => (path.length > 1 ? path.replace(/\/+$/, '') : path)
+
+/**
+ * `path` inside the deepest of `roots` that holds it; null outside them all, or for a path that
+ * steps up (`..`) or is not absolute. A root is a place of its own (`path` empty).
+ */
+export function placeIn(roots: readonly string[], path: string): Place | null {
+  if (!path.startsWith('/') || path.split('/').includes('..')) return null
+  const at = trimmed(path)
+  const holding = roots
+    .map(trimmed)
+    .filter((root) => at === root || at.startsWith(root === '/' ? '/' : `${root}/`))
+    .toSorted((a, b) => b.length - a.length)[0]
+  if (holding === undefined) return null
+  const inside = at === holding ? '' : at.slice(holding === '/' ? 1 : holding.length + 1)
+  return { root: holding, path: inside }
+}
+
+/** The bytes of a file a chat attaches: its size, and its bytes while it is small enough. */
+export interface FileBytes {
+  readonly size: number
+  /** Null past the daemon's read limit. */
+  readonly bytes: Uint8Array | null
+}
+
+function decoded(data: string): Uint8Array {
+  return Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
+}
+
+export function daemonFiles(request: Request, roots: () => readonly string[]) {
+  const placed = (path: string): Place => {
+    const place = placeIn(roots(), path)
+    if (place === null) throw new OutsideFolders(path)
+    return place
+  }
+  const readHashed = async (place: Place) => {
+    const read: FilesReadResult = await request('_ai.localix/files/read', place)
+    return read.text === undefined ? null : { text: read.text, hash: read.hash }
   }
   return {
-    /** A file's text, or null when it is outside the folder, binary, too large or gone. */
-    read: async (path: string): Promise<string | null> => {
-      const where = located(path)
-      return where === null ? null : ((await readHashed(where))?.text ?? null)
-    },
+    /** A file's text, or null when it is binary, too large or gone; refused outside the folders. */
+    read: async (path: string): Promise<string | null> =>
+      (await readHashed(placed(path)))?.text ?? null,
     /** Replaces a file's text while it reads `expected`; whether it did. */
     write: async (path: string, expected: string, text: string): Promise<boolean> => {
-      const where = located(path)
-      if (where === null) return false
-      const now = await readHashed(where)
+      const place = placed(path)
+      const now = await readHashed(place)
       if (now === null || now.text !== expected) return false
       try {
-        await request('_ai.localix/files/write', { ...where, text, base: now.hash })
+        await request('_ai.localix/files/write', { ...place, text, base: now.hash })
         return true
       } catch (error) {
-        if (field(error, 'code') === CONFLICT) return false
+        if ((error as { readonly code?: unknown } | null)?.code === CONFLICT) return false
         throw error
       }
+    },
+    /** A file's bytes, whatever they are; refused outside the folders. */
+    bytes: async (path: string): Promise<FileBytes> => {
+      const read = await request('_ai.localix/files/read', { ...placed(path), bytes: true })
+      return { size: read.size, bytes: read.data === undefined ? null : decoded(read.data) }
     },
   }
 }

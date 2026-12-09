@@ -29,12 +29,10 @@ impl On<'_> {
                 crate::browser::session::work_focus(tabs, key).name()
             )),
             "close" => {
-                let members = crate::browser::session::holding(tabs, &name)
-                    .filter(|tab| crate::browser::session::is_work(tab))
-                    .map_or_else(
-                        || vec![key],
-                        |tab| tab.all.iter().filter_map(|pane| Key::parse(pane)).collect(),
-                    );
+                let members = crate::browser::session::holding(tabs, &name).map_or_else(
+                    || vec![key],
+                    |tab| tab.all.iter().filter_map(|pane| Key::parse(pane)).collect(),
+                );
                 self.close_all(members, true);
             }
             "terminal" => {

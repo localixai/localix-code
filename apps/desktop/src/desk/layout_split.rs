@@ -159,7 +159,6 @@ impl Desk {
             // Out on its own, it is a work session of its own.
             let lone = crate::desk::sessions::work_surface::lone(tx, pane, false)?;
             let out = layout::open_tab(tx, tab.workspace, &lone, Some(pane), at, now)?;
-            layout::mark_work(tx, out)?;
             if tab.focused == Some(pane) {
                 layout::show_tab(tx, tab.workspace, Some(out))?;
             }

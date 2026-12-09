@@ -3,7 +3,9 @@
 //! out of sight is told (`desktop.command-notice`). localixd keeps every client's settings as
 //! one map of keys to JSON and never reads a value (`_ai.localix/prefs/*`): the app owns these
 //! two keys, their values the words its Settings page uses, read at this edge into their types,
-//! the default where a value is missing or not one this app knows.
+//! the default where a value is missing or not one this app knows. Beside them it reads one page
+//! flag, the welcome's mark (`page.welcome-seen.desktop`): the same `page.` keys every client's
+//! pages keep their own preferences under, each product its own welcome.
 //!
 //! They are held here in memory, the one place the app reads them from: told as the app reaches
 //! localixd (and again whenever it reaches it anew), and in place of what was held whenever
@@ -25,6 +27,8 @@ use crate::browser::agents::Resuming;
 pub(crate) const RESUME_KEY: &str = "desktop.resume-agents";
 /// The key of when a command that finished out of sight is told.
 pub(crate) const NOTICE_KEY: &str = "desktop.command-notice";
+/// The mark that the window's welcome was seen (welcome.rs): a page flag, `true` or absent.
+pub(crate) const WELCOME_KEY: &str = "page.welcome-seen.desktop";
 /// The Settings page's name of each row, beside its key in localixd.
 const ROWS: [(&str, &str); 2] = [
     ("resume_agents", RESUME_KEY),
@@ -39,6 +43,8 @@ pub(crate) type Prefs = BTreeMap<String, Value>;
 pub(in crate::browser) struct Kept {
     pub(in crate::browser) resume_agents: Resuming,
     pub(in crate::browser) command_notice: CommandNotice,
+    /// The welcome was seen, in this app or by its mark set anew from another of its windows.
+    pub(in crate::browser) welcome_seen: bool,
 }
 
 /// `prefs`' value under `key` as a `T`; the default where there is none or it is not one.
@@ -54,6 +60,7 @@ impl Kept {
         Self {
             resume_agents: read(prefs, RESUME_KEY),
             command_notice: read(prefs, NOTICE_KEY),
+            welcome_seen: read(prefs, WELCOME_KEY),
         }
     }
 
@@ -123,6 +130,15 @@ impl DaemonSettings {
         match known {
             Known::Read(kept) => kept,
             Known::Unread | Known::Unreached => Kept::default(),
+        }
+    }
+
+    /// What localixd told, once it has; none before its first answer or where it was not reached.
+    pub(in crate::browser) fn known(&self) -> Option<Kept> {
+        let known = *crate::lock(&self.known);
+        match known {
+            Known::Read(kept) => Some(kept),
+            Known::Unread | Known::Unreached => None,
         }
     }
 

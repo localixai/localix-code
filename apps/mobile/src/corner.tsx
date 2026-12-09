@@ -4,6 +4,7 @@
  * server's form, the projects and the folder walk, a file of the project, the settings, and the
  * chat menu's rename and delete, and the servers' own sheets (`server-sheets.tsx`).
  */
+import type { Request } from '@localix-code/runtime'
 import type { Intent } from '@localix-code/contracts'
 import type { PageStore } from '@localix-code/ui'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
@@ -24,7 +25,7 @@ import { ServerSheets, useServerSheets } from './server-sheets.tsx'
 
 export interface CornerProps {
   readonly store: PageStore
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   readonly folder: string
   /** Opens a folder of this server as its project. */
   readonly openFolder: (folder: string) => void

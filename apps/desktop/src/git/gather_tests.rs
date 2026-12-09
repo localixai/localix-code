@@ -1,19 +1,16 @@
-//! Tests of `gather`: the cut and the changes as one text, and a repository's changes read,
-//! the work tree's or only what is staged.
+//! Tests of `gather`: the cut and the changes as one text, and what localixd says of a
+//! repository's changes and commits turned into what a chat attaches.
 
 use std::path::Path;
 
-use super::super::op::Limit;
-use super::super::run::Git;
-use super::{changes, changes_text, cut};
-use crate::testing::Scratch;
+use super::super::port::fake::Fake;
+use super::super::port::{Patch, Refusal, Status, Why};
+use super::{changes_by, changes_text, commit_by, cut};
 
-fn git(dir: &Path, args: &[&str]) {
-    let ran = Git::find(dir)
-        .unwrap()
-        .write(args, Limit::Local, &[])
-        .unwrap();
-    assert!(ran.ok, "git {args:?}: {}{}", ran.err, ran.out);
+fn repository() -> std::sync::Arc<Fake> {
+    let fake = Fake::new();
+    fake.set(Path::new("/r"), Status::default());
+    fake
 }
 
 #[test]
@@ -56,84 +53,44 @@ fn the_changes_are_the_diff_then_the_untracked_files() {
 }
 
 #[test]
-fn the_work_trees_changes_hold_every_change_and_the_staged_ones_only_what_is_staged() {
-    let dir = Scratch::new();
-    dir.file("staged.txt", "one\n");
-    dir.file("changed.txt", "one\n");
-    git(dir.path(), &["init", "-q"]);
-    git(dir.path(), &["add", "-A"]);
-    git(
-        dir.path(),
-        &[
-            "-c",
-            "user.name=A",
-            "-c",
-            "user.email=a@b",
-            "commit",
-            "-qm",
-            "a",
-        ],
+fn the_changes_are_localixds_patch_and_untracked_files_and_its_cut_is_kept() {
+    let fake = repository();
+    *fake.patch.lock().unwrap() = Patch {
+        patch: "diff --git a/a.rs b/a.rs\n+new\n".into(),
+        untracked: vec!["new.txt".into()],
+        truncated: true,
+    };
+    let (text, cut_off) = changes_by(&*fake, Path::new("/r"), false).unwrap();
+    assert_eq!(
+        text,
+        "diff --git a/a.rs b/a.rs\n+new\n\nUntracked files:\nnew.txt\n"
     );
-    dir.file("staged.txt", "one\nstaged line\n");
-    dir.file("changed.txt", "one\nchanged line\n");
-    dir.file("new.txt", "new\n");
-    git(dir.path(), &["add", "staged.txt"]);
+    assert!(cut_off, "localixd's cut is the chat's cut");
+}
 
-    let (working, _) = changes(dir.path(), false).unwrap();
-    for held in ["+staged line", "+changed line", "Untracked files:\nnew.txt"] {
-        assert!(working.contains(held), "{held}: {working}");
-    }
-    let (staged, _) = changes(dir.path(), true).unwrap();
-    assert!(staged.contains("+staged line"), "{staged}");
-    assert!(
-        !staged.contains("changed line") && !staged.contains("new.txt"),
-        "{staged}"
+#[test]
+fn a_refusal_reads_as_what_git_said_or_else_its_message() {
+    let fake = repository();
+    let mut refusal = Refusal::new(Why::Failed, "git failed");
+    refusal.output = Some("fatal: bad object\n".into());
+    *fake.refuse.lock().unwrap() = Some(refusal);
+    assert_eq!(
+        changes_by(&*fake, Path::new("/r"), false),
+        Err("fatal: bad object".into())
+    );
+    assert_eq!(
+        changes_by(&*fake, Path::new("/nowhere"), true),
+        Err(Fake::NOT_A_REPOSITORY.into())
     );
 }
 
-/// What a message's context costs to gather: a repository of 200 files, 40 of them changed,
-/// read as the work tree's changes and as its last commit. Run with `cargo test --release --lib
-/// gather_bench -- --ignored --nocapture`; the figures go to the plan's item.
 #[test]
-#[ignore = "a measurement: run on demand, in release"]
-fn gather_bench_a_messages_changes_are_read_at_once() {
-    let dir = Scratch::new();
-    for n in 0..200 {
-        dir.file(
-            &format!("src/file{n}.ts"),
-            "export const line = 1\n".repeat(40),
-        );
-    }
-    git(dir.path(), &["init", "-q"]);
-    git(dir.path(), &["add", "-A"]);
-    let who = ["-c", "user.name=A", "-c", "user.email=a@b"];
-    git(dir.path(), &[&who[..], &["commit", "-qm", "a"]].concat());
-    for n in 0..40 {
-        dir.file(
-            &format!("src/file{n}.ts"),
-            "export const line = 2\n".repeat(40),
-        );
-    }
-    let mut times = vec![];
-    let mut size = 0;
-    for _ in 0..20 {
-        let started = std::time::Instant::now();
-        let (text, _) = changes(dir.path(), false).unwrap();
-        times.push(started.elapsed());
-        size = text.len();
-    }
-    times.sort_unstable();
-    let head = (Git::find(dir.path()).unwrap())
-        .write(&["rev-parse", "HEAD"], Limit::Local, &[])
-        .unwrap();
-    let sha = head.out.trim().to_string();
-    let started = std::time::Instant::now();
-    let (commit, _) = super::commit(dir.path(), &sha).unwrap();
-    let once = started.elapsed();
-    println!(
-        "changes of 40 files: median {:?}, {size} bytes; the last commit: {once:?}, {} bytes",
-        times[times.len() / 2],
-        commit.len()
+fn a_commit_is_shown_only_when_its_name_reads_as_one() {
+    let fake = repository();
+    *fake.shown.lock().unwrap() = "commit abc1234\n".into();
+    assert_eq!(
+        commit_by(&*fake, Path::new("/r"), "abc1234"),
+        Ok(("commit abc1234\n".into(), false))
     );
-    assert!(times[times.len() / 2] < std::time::Duration::from_millis(250));
+    assert!(commit_by(&*fake, Path::new("/r"), "--output=/tmp/x").is_err());
 }

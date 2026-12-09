@@ -141,13 +141,6 @@ fn a_pane_taken_out_of_a_split_is_a_tab_of_its_own_after_it() {
     assert_eq!(tabs(&store, project), [vec![one, two]]);
     desk.whole_told("t2");
     assert_eq!(tabs(&store, project), [vec![one], vec![two]]);
-    let work = store
-        .read(|db| {
-            let id = layout::tab_of(db, two)?.unwrap();
-            Ok(layout::tab(db, id)?.unwrap().work)
-        })
-        .unwrap();
-    assert!(work, "taken out, it is a work session of its own");
     desk.shutdown();
 }
 

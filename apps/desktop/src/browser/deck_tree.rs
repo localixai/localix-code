@@ -123,7 +123,7 @@ impl Deck {
         }
         let arranged = shared.arranged_of(&self.shown_project(shared))?;
         let shown = shown.name();
-        let lead = session::led(&arranged, Some(&shown)).remove(&shown)?;
+        let lead = session::led(&arranged).remove(&shown)?;
         (Key::parse(&lead).filter(|lead| lead.kind() == "term")).map(Key::name)
     }
 

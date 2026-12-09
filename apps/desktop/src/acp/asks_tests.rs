@@ -204,16 +204,10 @@ fn a_turns_changes_are_an_ask_to_compare_with_their_title_and_files() {
 }
 
 #[test]
-fn a_page_flag_is_an_ask_kept_for_the_app() {
+fn a_page_flag_is_no_ask_of_the_app() {
+    // A page's flags are localixd's (`page.*` settings), kept through the chat's core.
     assert_eq!(
         read(r#"{"llx":"flag","key":"welcome-seen","value":true}"#),
-        Some(Ask::Flag {
-            key: "welcome-seen".into(),
-            value: true
-        })
-    );
-    assert_eq!(
-        read(r#"{"llx":"flag","key":"welcome-seen"}"#),
-        Some(Ask::Other("flag with no key or value".into()))
+        Some(Ask::Other(r#""flag""#.into()))
     );
 }

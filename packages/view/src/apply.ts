@@ -133,6 +133,7 @@ const HANDLERS: Handlers = {
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
+  flags: (state, op) => ({ ...state, flags: op.flags }),
   favourites: (state, op) => ({ ...state, favourites: op.favourites }),
   projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),

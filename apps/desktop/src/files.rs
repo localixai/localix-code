@@ -1,24 +1,21 @@
 //! A project's files as the window's tree shows them. A folder is read one at a time, and only
 //! one the person opened: its entries in the order a person expects (folders first, then by name
 //! as a file manager sorts them). What a folder holds, a file's bytes and the news of a change
-//! come from localixd (`ops::Files`); `watch` hears the system for what the window still
-//! follows itself (a repository's changes), `kept` is the folders a person left open in each
-//! project, `ops` is what they do to an entry from the tree, and `text` is one file as an
-//! editor holds it.
+//! come from localixd (`ops::Files`). `kept` is the folders a person left open in each
+//! project, `ops` is what they do to an entry from the tree, `text` is one file as an editor
+//! holds it. The window follows no disk itself: localixd tells it what changed.
 
 pub mod drafts;
 mod kept;
 pub mod ops;
 mod order;
 pub mod text;
-mod watch;
 
 #[cfg(test)]
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
 pub use kept::{moved, open, open_dirs, shut};
-pub use watch::{Change, Watch};
 
 /// The most entries of one folder the tree lists; what is past them is counted, not shown.
 pub const MOST: usize = 2000;

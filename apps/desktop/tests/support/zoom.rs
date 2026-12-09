@@ -29,7 +29,7 @@ fn arranged(tree: &Drawn, focused: &str, whole: bool) -> Vec<Arranged> {
         shown: Some(focused.into()),
         tabs: vec![Arranging {
             all: tree.panes(),
-            work: None,
+            work: 1,
             tree: tree.clone(),
             focused: Some(focused.into()),
             docs: vec![],

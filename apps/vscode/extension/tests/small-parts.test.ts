@@ -12,7 +12,7 @@ import { selectionLines } from '../src/commands/selection.ts'
 import { DiffStore, parseSideQuery } from '../src/diff/diff-store.ts'
 import { decodePersisted } from '../src/persisted.ts'
 import { statusText } from '../src/status/status-text.ts'
-import { countChanges, countProblems, NO_COUNTS, readWorkspace } from '../src/workspace-info.ts'
+import { countProblems, NO_COUNTS, readWorkspace } from '../src/workspace-info.ts'
 
 const quiet = {
   running: 0,
@@ -154,6 +154,5 @@ describe('workspace info', () => {
     ]
     expect(countProblems(files, ['/w/shop'])).toEqual({ errors: 2, warnings: 2 })
     expect(countProblems(files, [])).toEqual({ errors: 0, warnings: 0 })
-    expect(countChanges([['/a', '/b'], ['/b', '/c'], []])).toBe(3)
   })
 })

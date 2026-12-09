@@ -158,15 +158,6 @@ impl Home {
         unsafe { libc::kill(pid, 0) == 0 }
     }
 
-    /// The server killed outright (it gets no chance to clean up), waited for.
-    pub fn kill_app(&self) {
-        if let Some(pid) = self.pid() {
-            // SAFETY: a signal to the pid this test's own lock names.
-            unsafe { libc::kill(pid, libc::SIGKILL) };
-            Self::wait_gone(pid);
-        }
-    }
-
     /// Until `pid` is gone, for five seconds.
     pub fn wait_gone(pid: i32) {
         for _ in 0..50 {

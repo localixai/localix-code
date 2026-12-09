@@ -12,7 +12,6 @@ const SHOTS = {
   window:
     'A work session on a shop’s project: the project’s files on the left, cart.ts open in the centre beside the other sources, and on the right the session’s chat, where Claude Code searched, read three files, edited two and ran the tests',
   board: 'The project’s board: cards in Todo, one an agent is doing, one handed in for review',
-  store: 'The Store: plugins, skills and MCP servers for coding agents, in one list with a search field',
   editor: 'A file of the project in the editor, more open in tabs beside it, with the work sessions in the side',
   chat: 'The chat beside the project’s files: Claude Code looked at how the cart adds up, edited two files and ran the tests, with the two changed files and their lines under its answer and the branch and changes over the composer',
   chrome:
@@ -37,13 +36,6 @@ const CARDS: Card[] = [
     text: 'The project’s kanban, kept in the project as `.localix/board.json` for git. Hand a card to an agent and it starts in a terminal of the project; what it hands in comes back to Review, and only you accept.',
     links: [{ href: `${DOCS}/board`, label: 'The board' }],
     media: shot('board'),
-  },
-  {
-    tag: 'Store',
-    title: 'One Store for every agent',
-    text: 'Plugins, skills and MCP servers in one searchable list, installed into Claude Code, Codex, Gemini CLI, GitHub Copilot or OpenCode. Before anything is written or run you are shown exactly what it would do.',
-    links: [{ href: `${DOCS}/store`, label: 'The Store' }],
-    media: shot('store'),
   },
   {
     tag: 'Projects',

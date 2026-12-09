@@ -9,7 +9,7 @@ use crate::browser::{Asked, Heard, icons, session};
 impl On<'_> {
     /// The title bar's one Create menu adds a work session or content to the current one: a
     /// terminal, the board, its chat (reached when it has one, as Open Chat does), a tab of each kind
-    /// a person opens (the Store), an agent's terminal.
+    /// a person opens, an agent's terminal.
     pub(super) fn add_work_content(&mut self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
             return;

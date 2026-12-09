@@ -198,10 +198,7 @@ impl Desk {
             let Some(id) = crate::layout::tab_of(write.tx(), pane)? else {
                 return Ok(false);
             };
-            let Some(tab) = crate::layout::tab(write.tx(), id)? else {
-                return Ok(false);
-            };
-            if !(tab.work || work(write.tx(), &tab.tree)?) {
+            if crate::layout::tab(write.tx(), id)?.is_none() {
                 return Ok(false);
             }
             let named = (!words.is_empty()).then_some(words);
@@ -227,7 +224,7 @@ impl Desk {
                 let Some(tab) = crate::layout::tab(db, id)? else {
                     return Ok(None);
                 };
-                Ok((tab.work || work(db, &tab.tree)?).then_some(tab))
+                Ok(Some(tab))
             })
             .ok()
             .flatten()

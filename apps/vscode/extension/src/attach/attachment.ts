@@ -1,10 +1,11 @@
 /**
  * What a picked file becomes in the prompt, pure: an image the agent sees (by its extension,
- * at most 5 MB) or a file part the agent reads by its path.
+ * at most 4 MiB, the most localixd reads of a file at once) or a file part the agent reads by its
+ * path.
  */
 import { extname } from 'node:path'
 
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024
 
 const IMAGE_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',

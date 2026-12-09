@@ -2,88 +2,59 @@
 //! (the work tree against HEAD, and the untracked files by name; or what is staged, the index
 //! against HEAD) and one commit (its header,
 //! what it touched and its patch). Each at most [`MOST`] bytes, cut at a line with a note at
-//! its end. Git runs on the caller's thread, which is never the window's.
+//! its end. localixd is asked on the caller's thread, which is never the window's.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 use super::log::is_named;
-use super::run::Git;
+use super::port::{Daemon, Refusal, daemon};
 
 /// The most a gathered text holds, in bytes.
 pub(crate) const MOST: usize = 200 * 1024;
-/// The tree with nothing in it: what a repository with no commit yet is compared with.
-const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 /// The project's uncommitted changes as one text (`staged`: only what is staged), and whether
 /// it was cut.
 pub(crate) fn changes(root: &Path, staged: bool) -> Result<(String, bool), String> {
-    let git = found(root)?;
-    let head = git.read(&["rev-parse", "--verify", "--quiet", "HEAD"]);
-    let base = if head.is_ok_and(|ran| ran.ok) {
-        "HEAD"
-    } else {
-        EMPTY_TREE
-    };
-    // The work tree against `base`, or (`--cached`) the index against it.
-    let against: &[&str] = if staged { &["--cached", base] } else { &[base] };
-    let args = [
-        &["diff", "--no-color", "--no-ext-diff"],
-        against,
-        &["--", "."],
-    ]
-    .concat();
-    let diff = said(&git, &args)?;
-    if staged {
-        return Ok(cut(changes_text(&diff, &[]), MOST));
-    }
-    let untracked = said(
-        &git,
-        &[
-            "ls-files",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            ".",
-        ],
-    )?;
-    let names: Vec<&str> = untracked
-        .split('\0')
-        .filter(|name| !name.is_empty())
-        .collect();
-    Ok(cut(changes_text(&diff, &names), MOST))
+    changes_by(&*daemon(), root, staged)
 }
 
-/// Commit `sha` as `git show` tells it with what it touched, and whether it was cut.
+/// As [`changes`], asking `daemon`.
+pub(crate) fn changes_by(
+    daemon: &dyn Daemon,
+    root: &Path,
+    staged: bool,
+) -> Result<(String, bool), String> {
+    let said = daemon.patch(root, staged).map_err(words)?;
+    let names: Vec<&str> = said.untracked.iter().map(String::as_str).collect();
+    let (text, cut_here) = cut(changes_text(&said.patch, &names), MOST);
+    Ok((text, cut_here || said.truncated))
+}
+
+/// Commit `sha` as git shows it with what it touched, and whether it was cut.
 pub(crate) fn commit(root: &Path, sha: &str) -> Result<(String, bool), String> {
+    commit_by(&*daemon(), root, sha)
+}
+
+/// As [`commit`], asking `daemon`.
+pub(crate) fn commit_by(
+    daemon: &dyn Daemon,
+    root: &Path,
+    sha: &str,
+) -> Result<(String, bool), String> {
     if !is_named(sha) {
         return Err(format!("{sha:?} names no commit"));
     }
-    let git = found(root)?;
-    let args = [
-        "show",
-        "--no-color",
-        "--no-ext-diff",
-        "--stat",
-        "--patch",
-        sha,
-        "--",
-    ];
-    Ok(cut(said(&git, &args)?, MOST))
+    let (shown, cut_there) = daemon.show(root, sha).map_err(words)?;
+    let (text, cut_here) = cut(shown, MOST);
+    Ok((text, cut_here || cut_there))
 }
 
-fn found(root: &Path) -> Result<Git, String> {
-    Git::find(root).ok_or_else(|| "Git is not installed where the login shell looks".to_string())
-}
-
-/// What `git <args>` printed, or why it did not.
-fn said(git: &Git, args: &[&str]) -> Result<String, String> {
-    let ran = git.read(args)?;
-    if ran.ok {
-        Ok(ran.out)
-    } else {
-        Err(ran.err.trim().to_string())
+/// Why localixd did not say, as a chat shows it.
+fn words(refusal: Refusal) -> String {
+    match refusal.output {
+        Some(output) if !output.trim().is_empty() => output.trim().to_string(),
+        _ => refusal.message,
     }
 }
 

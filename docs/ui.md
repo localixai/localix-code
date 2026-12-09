@@ -454,8 +454,7 @@ define colours of its own beyond its `--ground`.
   chosen item is kept in view. A row never wraps, narrows its items or puts the rest under a
   menu, and a name in it is never cut. The window's row of documents, the status bar's items,
   the side's bands (the Git view's repository and branch, the Files view's folder), the offer
-  bar's sentence, the search's scopes, the chat's Git chips and the Store's tabs, categories
-  and facts are this row. What a row's place acts on stays put at its end, out of what
+  bar's sentence, the search's scopes and the chat's Git chips are this row. What a row's place acts on stays put at its end, out of what
   scrolls (the Git view's sync and More, an offer's buttons, a status line's). A button in
   the row draws the keyboard's ring inside itself, since the row clips what is outside it,
   and a hairline over or under the row is its holder's, so it never fades with the items.
@@ -643,7 +642,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
     (`.field`). The default button waits for what is required, the keys going to the first
     field left empty; Return in a field is the default button;
   - a tab's page asks through the same dialog (`kind::Tab::ask`) and never draws one of its
-    own: the Store's installs, a source added and a source removed are asked this way.
+    own.
 - **News and work in progress are the Event Center's, never a dialog or a bar.** An update
   being fetched or installed is a row of its "In Progress" section: a quiet dot, the work's
   words, a still hairline bar under them and its share in the time's place where it is known;

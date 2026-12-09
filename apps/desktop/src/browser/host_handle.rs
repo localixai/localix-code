@@ -148,15 +148,6 @@ impl Browser {
         let _ = self.proxy.send_event(Cmd::Copy(text.to_string()));
     }
 
-    /// A page's own preference `key` kept (`value`) in the settings, which every page is told
-    /// as it starts.
-    pub fn flag(&self, key: &str, value: bool) {
-        let change = serde_json::json!({ "flag": [key, value] });
-        if let Err(why) = crate::browser::settings::change(&change) {
-            log::warn!("settings: the page's flag {key} was not kept: {why}");
-        }
-    }
-
     /// For checks: what the person's click on the strip says (`show t1`, `close t2`).
     #[doc(hidden)]
     pub fn click(&self, said: &str) {
@@ -195,6 +186,7 @@ impl Browser {
     /// localixd refused the person's change.
     pub fn settings_said(&self, error: Option<&str>) {
         super::events::settings_said(&self.shared, error);
+        let _ = self.proxy.send_event(Cmd::DaemonTold);
     }
 
     /// A command the person typed in terminal `id` ended, after `took`, with `code` when the

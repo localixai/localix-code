@@ -6,7 +6,7 @@
  */
 import type { Suggestion } from '@localix-code/contracts'
 
-import { capText } from '../context/git-history.ts'
+import { capText } from '../context/cap-text.ts'
 import { ago } from '@localix-code/runtime'
 
 const GITHUB_KINDS = ['issues', 'pulls'] as const

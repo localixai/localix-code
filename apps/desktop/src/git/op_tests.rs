@@ -1,10 +1,11 @@
 //! Tests of `op`: a page's words read as an operation, checked against the last snapshot (a
 //! path it does not hold is refused, a folder means everything of its group under it), and
-//! the Git commands each one runs.
+//! the change each one asks of localixd.
 
+use super::super::port::{Doing, Paths};
 use super::super::state::{Branch, LastCommit, Repo, Snapshot, State};
 use super::super::status::{Change, Groups};
-use super::{Checked, Limit, Op, check, plan};
+use super::{Checked, Op, check, doing};
 
 fn change(path: &str, from: Option<&str>, status: char) -> Change {
     Change {
@@ -50,12 +51,12 @@ fn op(json: &str) -> Op {
     serde_json::from_str(json).unwrap()
 }
 
-fn args(checked: &Checked, snap: &Snapshot) -> Vec<Vec<String>> {
-    plan(checked, snap)
-        .steps
-        .into_iter()
-        .map(|step| step.args)
-        .collect()
+fn asked(json: &str, snap: &Snapshot) -> Option<Doing> {
+    doing(&check(op(json), snap).unwrap())
+}
+
+fn these(paths: &[&str]) -> Paths {
+    Paths::These(paths.iter().map(|path| (*path).to_owned()).collect())
 }
 
 #[test]
@@ -115,74 +116,76 @@ fn a_folder_means_everything_of_its_group_under_it() {
 }
 
 #[test]
-fn each_operation_runs_its_commands() {
+fn each_operation_asks_its_change() {
     let snap = snapshot();
-    let checked = check(
-        op(r#"{"op":"stage","paths":["src/a.rs","README.md"]}"#),
-        &snap,
-    );
     assert_eq!(
-        args(&checked.unwrap(), &snap),
-        [["add", "-A", "--", "src/a.rs", "README.md"]]
+        asked(r#"{"op":"stage","paths":["src/a.rs","README.md"]}"#, &snap),
+        Some(Doing::Stage(these(&["src/a.rs", "README.md"])))
     );
     // A rename is unstaged with where it came from.
-    let checked = check(op(r#"{"op":"unstage","paths":["src/new.rs"]}"#), &snap).unwrap();
     assert_eq!(
-        args(&checked, &snap),
-        [["restore", "--staged", "--", "src/new.rs", "src/old.rs"]]
+        asked(r#"{"op":"unstage","paths":["src/new.rs"]}"#, &snap),
+        Some(Doing::Unstage(these(&["src/new.rs", "src/old.rs"])))
     );
-    // Untracked files go to the Trash; the rest are restored from the index.
-    let checked = check(op(r#"{"op":"discard","paths":["src/"]}"#), &snap).unwrap();
-    let planned = plan(&checked, &snap);
-    assert_eq!(planned.trash, ["src/n.txt"]);
+    // A folder discards every change of its group under it; localixd trashes the untracked.
     assert_eq!(
-        planned.steps[0].args,
-        ["restore", "--worktree", "--", "src/a.rs", "src/deep/b.rs"]
+        asked(r#"{"op":"discard","paths":["src/"]}"#, &snap),
+        Some(Doing::Discard(these(&[
+            "src/a.rs",
+            "src/deep/b.rs",
+            "src/n.txt"
+        ])))
     );
-    let checked = check(
-        op(r#"{"op":"commit","message":"-m x","amend":false,"tracked":true}"#),
-        &snap,
-    )
-    .unwrap();
-    let planned = plan(&checked, &snap);
-    assert_eq!(planned.steps[0].args, ["add", "-u", "--", "."]);
-    assert_eq!(planned.steps[1].args, ["commit", "--message=-m x"]);
-    assert_eq!(planned.steps[1].limit, Limit::Commit);
-    let amend = check(
-        op(r#"{"op":"commit","message":"","amend":true,"tracked":false}"#),
-        &snap,
-    )
-    .unwrap();
-    assert_eq!(args(&amend, &snap), [["commit", "--amend", "--no-edit"]]);
+    assert_eq!(
+        asked(r#"{"op":"stage-all"}"#, &snap),
+        Some(Doing::Stage(Paths::All))
+    );
+    assert_eq!(
+        asked(
+            r#"{"op":"commit","message":"-m x","amend":false,"tracked":true}"#,
+            &snap
+        ),
+        Some(Doing::Commit {
+            message: Some("-m x".into()),
+            amend: false,
+            all: true
+        })
+    );
+    // An amend with no words keeps the last message.
+    assert_eq!(
+        asked(
+            r#"{"op":"commit","message":" ","amend":true,"tracked":false}"#,
+            &snap
+        ),
+        Some(Doing::Commit {
+            message: None,
+            amend: true,
+            all: false
+        })
+    );
+    assert_eq!(
+        asked(r#"{"op":"undo-commit"}"#, &snap),
+        Some(Doing::Uncommit)
+    );
+    assert_eq!(asked(r#"{"op":"push"}"#, &snap), Some(Doing::Push));
+    assert_eq!(
+        asked(r#"{"op":"checkout","branch":"dev"}"#, &snap),
+        Some(Doing::Checkout("dev".into()))
+    );
 }
 
 #[test]
-fn pushing_a_branch_with_no_upstream_publishes_it() {
-    let mut snap = snapshot();
-    let checked = check(op(r#"{"op":"push"}"#), &snap).unwrap();
-    let planned = plan(&checked, &snap);
-    assert_eq!(planned.steps[0].args, ["push", "-u", "origin", "HEAD"]);
-    assert_eq!(planned.steps[0].limit, Limit::Network);
-    snap.state.head.upstream = Some("origin/main".into());
-    let checked = check(op(r#"{"op":"push"}"#), &snap).unwrap();
-    assert_eq!(args(&checked, &snap), [["push"]]);
-}
-
-#[test]
-fn an_unborn_branch_unstages_by_removing_from_the_index() {
-    let mut snap = snapshot();
-    snap.state.head.head = None;
-    let checked = check(op(r#"{"op":"unstage-all"}"#), &snap).unwrap();
-    assert_eq!(
-        args(&checked, &snap),
-        [["rm", "--cached", "-r", "-q", "--", "."]]
-    );
+fn a_branch_with_no_name_asks_the_person_first() {
+    let snap = snapshot();
+    assert_eq!(asked(r#"{"op":"new-branch"}"#, &snap), None);
 }
 
 #[test]
 fn a_branch_name_that_reads_as_an_option_is_refused() {
     let snap = snapshot();
     assert!(check(op(r#"{"op":"new-branch","name":"-f"}"#), &snap).is_err());
-    let named = check(op(r#"{"op":"new-branch","name":"feature/x"}"#), &snap).unwrap();
-    assert_eq!(args(&named, &snap), [["switch", "-c", "feature/x"]]);
+    assert_eq!(
+        asked(r#"{"op":"new-branch","name":"feature/x"}"#, &snap),
+        Some(Doing::Branch("feature/x".into()))
+    );
 }

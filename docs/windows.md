@@ -28,7 +28,7 @@ or agent terminal to the session in sight, whichever of its panes is in use. **S
 adds one where it has none. A terminal an agent
 opens from a work session's terminal stays in that session too, out of focus. Every tab is a
 work session, so the side lists sessions and nothing else: an agent started from the window, a
-session continued from the Event Center, a tab of a kind (the Store) and a file the person opens
+session continued from the Event Center, a tab of a kind and a file the person opens
 join the session in sight, or start one where none is; what an agent outside the window opens
 goes into a session of its own (the one its first pane started), never into the one in sight; a
 pane taken out of a split is a session of its own. A document joining a session goes into its
@@ -171,7 +171,6 @@ CREATE TABLE tabs (
     opened INTEGER NOT NULL,
     closed INTEGER,
     whole INTEGER NOT NULL DEFAULT 0,
-    work INTEGER NOT NULL DEFAULT 0,
     title TEXT,
     picked INTEGER
 );
@@ -593,9 +592,7 @@ opened from any of its terminals joins it.
 - A worker the person ran from the board is known by its terminal (`desk/workers.rs`), and its
   documents join that session. Its terminal joins the session the board is shown in, out of
   focus, as an agent's terminal does, never a loose tab.
-- The tabs a run before left are brought to this shape as the app starts: a document split
-  beside a terminal is that terminal's first document, on the side it stood, and one alone in
-  a tab joins a session of its project (one tab of documents where it has no terminal).
+- A tab kept from before sessions opens as a session, as it is: nothing reshapes it.
 
 A session is always a tab of the caller's own project in the window it works in. A pane of
 another project is no session, a file tab holds only a file under its project's folder as it

@@ -799,6 +799,8 @@ pub struct FilesReadParamsType {
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<FilesReadParamsTypeMeta>,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<bool>,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -823,6 +825,8 @@ pub struct FilesReadResultType {
     pub binary: bool,
     #[serde(rename = "tooLarge")]
     pub too_large: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<String>,
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<FilesReadResultTypeMeta>,
     /// Every other property.
@@ -959,6 +963,900 @@ pub struct FilesWriteResultType {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct FilesWriteResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitBranchesParams = GitBranchesParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchesParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitBranchesParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchesParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitBranchesResult = GitBranchesResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchesResultType {
+    pub repository: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<String>,
+    pub branches: Vec<GitBranchesResultTypeBranchesItem>,
+    pub truncated: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitBranchesResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchesResultTypeBranchesItem {
+    pub name: String,
+    pub head: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream: Option<String>,
+    pub ahead: Integer,
+    pub behind: Integer,
+    pub gone: bool,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchesResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitCheckoutParams = GitCheckoutParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCheckoutParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitCheckoutParamsTypeMeta>,
+    pub branch: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCheckoutParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitCheckoutResult = GitCheckoutResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCheckoutResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitCheckoutResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCheckoutResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitCommitParams = GitCommitParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCommitParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitCommitParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amend: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCommitParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitCommitResult = GitCommitResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCommitResultType {
+    pub commit: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitCommitResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitCommitResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitDiffParams = GitDiffParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiffParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitDiffParamsTypeMeta>,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whole: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiffParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitDiffResult = GitDiffResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiffResultType {
+    pub diff: String,
+    pub truncated: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitDiffResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiffResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitDiscardParams = GitDiscardParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiscardParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitDiscardParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiscardParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitDiscardResult = GitDiscardResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiscardResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitDiscardResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitDiscardResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitApplyParams = GitApplyParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitApplyParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitApplyParamsTypeMeta>,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    pub action: GitApplyParamsTypeAction,
+    pub block: GitApplyParamsTypeBlock,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitApplyParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum GitApplyParamsTypeAction {
+    #[serde(rename = "stage")]
+    Stage,
+    #[serde(rename = "unstage")]
+    Unstage,
+    #[serde(rename = "revert")]
+    Revert,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitApplyParamsTypeBlock {
+    #[serde(rename = "oldStart")]
+    pub old_start: Integer,
+    #[serde(rename = "oldLines")]
+    pub old_lines: Integer,
+    #[serde(rename = "newStart")]
+    pub new_start: Integer,
+    #[serde(rename = "newLines")]
+    pub new_lines: Integer,
+    pub lines: Vec<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitApplyResult = GitApplyResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitApplyResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitApplyResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitApplyResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitUncommitParams = GitUncommitParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUncommitParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitUncommitParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUncommitParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitUncommitResult = GitUncommitResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUncommitResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitUncommitResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUncommitResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitBranchParams = GitBranchParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitBranchParamsTypeMeta>,
+    pub branch: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitBranchResult = GitBranchResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitBranchResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitBranchResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitFetchParams = GitFetchParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitFetchParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitFetchParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitFetchParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitFetchResult = GitFetchResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitFetchResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitFetchResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitFetchResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPullParams = GitPullParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPullParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPullParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPullParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPullResult = GitPullResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPullResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPullResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPullResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPushParams = GitPushParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPushParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPushParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPushParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPushResult = GitPushResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPushResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPushResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPushResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitInitParams = GitInitParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitInitParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitInitParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitInitParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitInitResult = GitInitResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitInitResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitInitResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitInitResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPatchParams = GitPatchParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPatchParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPatchParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPatchParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitPatchResult = GitPatchResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPatchResultType {
+    pub patch: String,
+    pub untracked: Vec<String>,
+    pub truncated: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitPatchResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitPatchResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitShowParams = GitShowParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitShowParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitShowParamsTypeMeta>,
+    pub commit: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitShowParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitShowResult = GitShowResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitShowResultType {
+    pub text: String,
+    pub truncated: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitShowResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitShowResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitRepositoriesParams = GitRepositoriesParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitRepositoriesParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitRepositoriesParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitRepositoriesParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitRepositoriesResult = GitRepositoriesResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitRepositoriesResultType {
+    pub repositories: Vec<String>,
+    pub truncated: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitRepositoriesResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitRepositoriesResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitLogParams = GitLogParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitLogParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitLogParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip: Option<Integer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<Integer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitLogParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitLogResult = GitLogResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitLogResultType {
+    pub commits: Vec<GitLogResultTypeCommitsItem>,
+    pub more: bool,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitLogResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitLogResultTypeCommitsItem {
+    pub hash: String,
+    pub subject: String,
+    pub author: String,
+    pub date: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitLogResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitRefusal = GitRefusalType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitRefusalType {
+    /// A kind a client does not know is read as `failed`.
+    pub kind: String,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitStageParams = GitStageParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStageParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitStageParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStageParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitStageResult = GitStageResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStageResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitStageResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStageResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitStatusParams = GitStatusParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitStatusParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counts: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ignored: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitStatusResult = GitStatusResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusResultType {
+    pub repository: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream: Option<String>,
+    pub ahead: Integer,
+    pub behind: Integer,
+    pub files: Vec<GitStatusResultTypeFilesItem>,
+    pub truncated: bool,
+    /// An operation a client does not know is shown as one under way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<String>,
+    #[serde(rename = "remoteUrl", default, skip_serializing_if = "Option::is_none")]
+    pub remote_url: Option<String>,
+    #[serde(rename = "defaultBranch", default, skip_serializing_if = "Option::is_none")]
+    pub default_branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ignored: Option<Vec<String>>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitStatusResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusResultTypeFilesItem {
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// A state a client does not know is shown as a change.
+    pub index: String,
+    /// A state a client does not know is shown as a change.
+    pub worktree: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged: Option<GitStatusResultTypeFilesItemStaged>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed: Option<GitStatusResultTypeFilesItemChanged>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusResultTypeFilesItemStaged {
+    pub added: Integer,
+    pub removed: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusResultTypeFilesItemChanged {
+    pub added: Integer,
+    pub removed: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitStatusResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitUnstageParams = GitUnstageParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUnstageParamsType {
+    pub root: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitUnstageParamsTypeMeta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paths: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub all: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUnstageParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type GitUnstageResult = GitUnstageResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUnstageResultType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<GitUnstageResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct GitUnstageResultTypeMeta {
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,

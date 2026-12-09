@@ -122,6 +122,8 @@ pub(crate) struct Refused {
     pub(crate) message: String,
     pub(crate) code: Option<i64>,
     pub(crate) reason: Option<String>,
+    /// What a program the daemon ran said, its end: git's, when a git call failed.
+    pub(crate) output: Option<String>,
 }
 
 impl From<String> for Refused {
@@ -130,6 +132,7 @@ impl From<String> for Refused {
             message,
             code: None,
             reason: None,
+            output: None,
         }
     }
 }
@@ -177,6 +180,7 @@ pub(super) fn read(text: &str) -> Incoming {
                 reason: (error["data"]["reason"].as_str())
                     .or_else(|| error["data"]["kind"].as_str())
                     .map(str::to_owned),
+                output: error["data"]["output"].as_str().map(str::to_owned),
             }),
             None => Ok(message["result"].take()),
         };

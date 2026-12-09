@@ -149,7 +149,7 @@ impl Deck {
         // Who stands for whom, worked out once per project: the zoom marks read it too.
         let (led, zoomed): (Vec<_>, Vec<_>) = (arranged.values())
             .map(|arranged| {
-                let of = session::led(arranged.as_ref(), shown);
+                let of = session::led(arranged.as_ref());
                 let zoomed = session::zoomed(arranged, &of);
                 (of, zoomed)
             })

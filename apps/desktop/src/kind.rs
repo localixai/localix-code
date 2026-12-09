@@ -106,9 +106,6 @@ pub trait Tab: Send + Sync {
     fn git(&self, _words: &str) {}
     /// Text the person copied in its page, put on the system's pasteboard.
     fn copy(&self, _text: &str) {}
-    /// A preference of its page's own (`welcome-seen`), kept in the app's settings for every
-    /// page, a new one's too.
-    fn flag(&self, _key: &str, _value: bool) {}
     /// A turn's changes its page made patches of (`{title, files: [{path, patch, added,
     /// removed}]}`), shown in a tab of its session (`Kind::shows_changes`).
     fn compare(&self, _changes: &Value) {}
@@ -255,13 +252,6 @@ pub trait Kind: Send + Sync {
         false
     }
 
-    /// The window tool offers it: an agent opens, reads and acts on its tabs. A kind that is the
-    /// person's alone (the Store) is left out of the tool's description and schema, and the desk
-    /// refuses a call on it that is not the person's.
-    fn tooled(&self) -> bool {
-        true
-    }
-
     /// Its tabs compare a file of the project with Git: the side's Git view opens one for a
     /// path it picks. At most one kind does.
     fn compares(&self) -> bool {
@@ -301,14 +291,6 @@ pub fn lettered(letter: char) -> Option<(usize, Arc<dyn Kind>)> {
 /// What each kind says of itself.
 pub fn abouts() -> Vec<&'static About> {
     all().iter().map(|kind| kind.about()).collect()
-}
-
-/// What each kind the window tool offers says of itself (`Kind::tooled`).
-pub fn tooled() -> Vec<&'static About> {
-    (all().into_iter())
-        .filter(|kind| kind.tooled())
-        .map(|kind| kind.about())
-        .collect()
 }
 
 /// The kinds a person opens a tab of by a command (the window's search, the empty window's

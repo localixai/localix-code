@@ -2,13 +2,15 @@
 //! that replaces a file only while it still reads what the core expects.
 import { describe, expect, test } from 'bun:test'
 
-import { inProject, projectFiles, type Request } from './files'
+import { standIn } from '@localix-code/runtime'
+
+import { inProject, projectFiles } from './files'
 
 /** A localixd with one folder of files, keyed by their path relative to `/p`. */
 function daemon(files: Record<string, string>) {
   const asked: { method: string; params: Record<string, unknown> }[] = []
   const hash = (text: string) => `h:${text}`
-  const request: Request = async (method, raw) => {
+  const answer = async (method: string, raw: unknown): Promise<unknown> => {
     const params = raw as Record<string, unknown>
     asked.push({ method, params })
     const path = String(params.path)
@@ -29,7 +31,7 @@ function daemon(files: Record<string, string>) {
     files[path] = String(params.text)
     return { hash: hash(files[path]), size: 0 }
   }
-  return { request, asked, files }
+  return { request: standIn(answer), answer, asked, files }
 }
 
 describe('a path as localixd takes it', () => {
@@ -73,10 +75,10 @@ describe('the chat reads and writes through localixd', () => {
 
   test('a file changed between the read and the write is left as it is', async () => {
     const d = daemon({ 'a.ts': 'after' })
-    const racing: Request = async (method, params) => {
+    const racing = standIn(async (method, params) => {
       if (method === '_ai.localix/files/write') d.files['a.ts'] = 'raced'
-      return d.request(method, params)
-    }
+      return d.answer(method, params)
+    })
     expect(await projectFiles(racing, () => '/p').write('/p/a.ts', 'after', 'before')).toBe(false)
     expect(d.files['a.ts']).toBe('raced')
   })

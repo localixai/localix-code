@@ -4,7 +4,7 @@
   "scripts": {
     "build": "bun build.ts",
     "test": "bun test",
-    "typecheck": "tsc && tsc -p tsconfig.test.json && tsc -p tsconfig.strip.json && tsc -p tsconfig.store.json && tsc -p tsconfig.probe.json && tsc -p tsconfig.helpers.json && tsc -p tsconfig.demo.json && tsc -p ../editor/tsconfig.json"
+    "typecheck": "tsc && tsc -p tsconfig.test.json && tsc -p tsconfig.strip.json && tsc -p tsconfig.probe.json && tsc -p tsconfig.helpers.json && tsc -p tsconfig.demo.json && tsc -p ../editor/tsconfig.json"
   },
   "dependencies": {
     "@localix-ai/flowdown": "0.10.0",

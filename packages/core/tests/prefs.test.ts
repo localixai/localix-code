@@ -10,6 +10,7 @@ import type { SettingsView } from '@localix-code/contracts'
 import { Driver, plain } from './support/driver.ts'
 
 const settings = (driver: Driver) => plain(driver.replayed().settings) as SettingsView
+const flags = (driver: Driver) => plain(driver.replayed().flags)
 
 describe('the settings kept by localixd', () => {
   test('are asked once it is ready, and shown as it answers, the rest at their defaults', () => {
@@ -72,5 +73,61 @@ describe('the settings kept by localixd', () => {
     driver.intent({ type: 'setting', field: 'showThoughts', value: true })
     driver.fail('_ai.localix/prefs/set', -32602, 'Invalid params')
     expect(driver.count('_ai.localix/prefs/get')).toBe(2)
+  })
+})
+
+describe('the page flags kept by localixd', () => {
+  test('are unknown until localixd answers, then every `page.` key that is true', () => {
+    const driver = new Driver().ready()
+    expect(flags(driver)).toBeNull()
+    driver.answer('_ai.localix/prefs/get', {
+      prefs: {
+        'page.welcome-seen.vscode': true,
+        'page.drop.shift-hint-seen': 'yes',
+        'chat.enter-sends': true,
+      },
+    })
+    expect(flags(driver)).toEqual({ 'welcome-seen.vscode': true })
+  })
+
+  test('a flag set shows at once and is kept as `page.<name>`; cleared, its key goes', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/prefs/get', { prefs: {} })
+    driver.intent({ type: 'flag', name: 'sessions.all-folders', on: true })
+    expect(flags(driver)).toEqual({ 'sessions.all-folders': true })
+    expect(driver.last('_ai.localix/prefs/set')?.params).toEqual({
+      key: 'page.sessions.all-folders',
+      value: true,
+    })
+    driver.intent({ type: 'flag', name: 'sessions.all-folders', on: false })
+    expect(flags(driver)).toEqual({})
+    expect(driver.last('_ai.localix/prefs/set')?.params).toEqual({
+      key: 'page.sessions.all-folders',
+      value: null,
+    })
+  })
+
+  test('a flag set before localixd answered is sent, and still unknown till it answers', () => {
+    const driver = new Driver().ready()
+    driver.intent({ type: 'flag', name: 'welcome-seen.desktop', on: true })
+    expect(driver.count('_ai.localix/prefs/set')).toBe(1)
+    expect(flags(driver)).toBeNull()
+  })
+
+  test('another client’s flag is followed', () => {
+    const driver = new Driver().ready()
+    driver.line({
+      jsonrpc: '2.0',
+      method: '_ai.localix/prefs/changed',
+      params: { prefs: { 'page.welcome-seen.chrome': true } },
+    })
+    expect(flags(driver)).toEqual({ 'welcome-seen.chrome': true })
+  })
+
+  test('a name the daemon could not keep is not sent', () => {
+    const driver = new Driver().ready()
+    driver.answer('_ai.localix/prefs/get', { prefs: {} })
+    driver.intent({ type: 'flag', name: 'Bad Name', on: true })
+    expect(driver.count('_ai.localix/prefs/set')).toBe(0)
   })
 })

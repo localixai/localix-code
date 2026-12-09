@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::browser::Asked;
 use crate::git::census::{Census, changed};
-use crate::git::{Act, Checked, Listening, Op, Repo, Trash};
+use crate::git::{Act, Checked, Listening, Op, Repo};
 use crate::layout::WindowId;
 use crate::projects::{self, ProjectId};
 
@@ -173,9 +173,7 @@ impl Desk {
                 }
             }
         }
-        let trash: Trash =
-            Arc::new(|path| super::files_daemon::trash(path).map_err(|why| why.said()));
-        repo.act(Act::Op { checked, trash });
+        repo.act(Act::Op(checked));
     }
 
     /// `confirm` asked in the window's dialog: what the person gave when they went on.

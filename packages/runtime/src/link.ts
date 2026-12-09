@@ -29,6 +29,8 @@ import type {
 } from '@localix-ai/localixd-sdk'
 import { ConnectError, connect, METHOD_PREFIX, RpcError } from '@localix-ai/localixd-sdk'
 
+import type { Request } from './daemon-files.ts'
+import type { HostNotes } from './host-notes.ts'
 import type { Log } from './log.ts'
 import type { Toolbox } from './mcp/protocol.ts'
 import { respond } from './mcp/protocol.ts'
@@ -69,6 +71,8 @@ export interface LinkDeps {
    * `mcp/message`, answered here apart from the core. Left out, such a message is refused.
    */
   readonly mcp?: Toolbox
+  /** What the host hears itself: a folder's files changed, a connection made. */
+  readonly notes?: HostNotes
 }
 
 /** A question of the daemon waiting for the core's answer. */
@@ -164,16 +168,15 @@ export class DaemonLink {
   }
 
   /**
-   * A request of the host's own, outside the core: what a host asks the daemon for its own parts
-   * (the files an `@` lists in the app). Rejects when there is no connection, or with the daemon's
-   * error.
+   * A request of the host's own to the daemon's extension, outside the core, typed by its
+   * contract: what a host asks for its own parts (a file's text, a folder's entries, a
+   * repository's status). Rejects when there is no connection, or with the daemon's error.
    */
-  request(method: string, params: unknown): Promise<unknown> {
-    const conn = this.conn
-    if (conn === null) return Promise.reject(new Error('localixd is not connected'))
-    const api = this.apiOf(conn, method)
-    if (api === null) return Promise.reject(new Error(`${method} is not a method of localixd`))
-    return api.request(method, params)
+  readonly request: Request = (method, ...args) => {
+    const api = this.conn?.localix
+    if (api === undefined) return Promise.reject(new Error('localixd is not connected'))
+    if (api === null) return Promise.reject(new Error('localixd does not speak the extension'))
+    return api.request(method, ...args)
   }
 
   reply(effect: Extract<Effect, { kind: 'reply' }>): void {
@@ -201,6 +204,7 @@ export class DaemonLink {
     else {
       this.conn = conn
       this.deps.feed({ kind: 'connected', answer: conn.agent })
+      this.deps.notes?.connected()
     }
     return conn.ended.then(NOTHING)
   }
@@ -256,9 +260,9 @@ export class DaemonLink {
   private notifications(mine: number): ClientNotificationHandlers {
     const note = (method: NoteMethod) => (params: unknown) =>
       this.answer(mine, { kind: 'notified', note: { method, params } as DaemonNote })
-    return Object.fromEntries(
-      NOTE_METHODS.map((method) => [method, note(method)]),
-    ) as ClientNotificationHandlers
+    const core = Object.fromEntries(NOTE_METHODS.map((method) => [method, note(method)]))
+    const host = this.deps.notes?.handlers(() => mine === this.current) ?? {}
+    return { ...core, ...host }
   }
 
   private issue(issue: PeerIssue): void {

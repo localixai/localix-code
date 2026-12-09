@@ -123,7 +123,6 @@ fn a_terminal_an_agent_opens_from_a_work_session_stays_in_it_and_out_of_focus() 
     desk.person_does(&call, &group, &Asked::WorkSession)
         .unwrap();
     let session = tab_of(&desk, "t1");
-    assert!(session.work);
     let agent = Call {
         from: Some("t1"),
         ..mine.call()
@@ -178,7 +177,7 @@ fn a_work_session_keeps_the_name_the_person_gave_it_until_they_take_it_away() {
 
 #[test]
 fn what_the_person_opens_lands_in_the_session_in_sight_and_never_in_a_tab_of_its_own() {
-    // A tab that draws itself and is no document (the Store's kind is one).
+    // A tab that draws itself and is no document.
     crate::kind::testing::Echo::installed();
     let store = Arc::new(crate::store::Store::memory().unwrap());
     let (desk, scratch, empty) = (desk_on(Arc::clone(&store)), Scratch::new(), Scratch::new());
@@ -212,20 +211,6 @@ fn what_the_person_opens_lands_in_the_session_in_sight_and_never_in_a_tab_of_its
         .unwrap();
     let started = tab_of(&desk, "t3");
     assert_ne!(started.id, session);
-    assert!(started.work);
 
-    // Every tab of the window is a work session: the side lists them alone.
-    let tabs = store
-        .read(|db| {
-            let mut all = vec![];
-            for window in layout::windows(db)? {
-                for space in layout::workspaces(db, window.id)? {
-                    all.extend(layout::tabs(db, space.id)?);
-                }
-            }
-            Ok(all)
-        })
-        .unwrap();
-    assert!(tabs.iter().all(|tab| tab.work), "{tabs:?}");
     desk.shutdown();
 }

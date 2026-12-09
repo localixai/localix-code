@@ -9,7 +9,7 @@
  */
 import type { Action, CoreIntent, DraftPart, HostMessage, ViewId } from '@localix-code/contracts'
 import type { HostEvent } from '@localix-code/core'
-import type { ContextReaders, HostIntents, Log } from '@localix-code/runtime'
+import type { ContextReaders, HostIntents, Log, Request } from '@localix-code/runtime'
 
 import { bytesOf, missedText, partsOf, pickFiles } from './attach.ts'
 import { tell } from './toast.tsx'
@@ -21,7 +21,7 @@ export interface PhoneIntentDeps {
   readonly post: (message: HostMessage) => void
   readonly feed: (event: HostEvent) => void
   /** A request of the app's own to localixd. */
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   /** The folder new chats start in. */
   readonly folder: () => string
   readonly copy: (text: string) => Promise<void>

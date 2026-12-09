@@ -6,7 +6,6 @@
 import type { Intent } from '@localix-code/contracts'
 import { ChatCorner, createPageStore, mount, mountWelcome } from '@localix-code/ui'
 import { createClient } from './host/client'
-import { flagKeeper } from './host/flags'
 import { joinFindRow } from './find-row'
 import { followWebLinks } from './web-links'
 
@@ -14,9 +13,8 @@ declare global {
   /** What the window calls on the chat's page: a frame of localixd's or of the host's. */
   interface Window {
     A: (name: string, data: unknown, link?: number) => void
-    /** The settings' look the window gives its pages; here, the pages' own flags it keeps. */
+    /** The settings' look the window gives its pages. */
     __deskLook?: {
-      readonly flags?: Readonly<Record<string, boolean>>
       /** The window shows the welcome over all it holds, so its chats never do. */
       readonly windowWelcome?: boolean
     }
@@ -27,14 +25,11 @@ declare global {
 function chat(): void {
   // The store posts what the person does; the client is made next, so it is reached late.
   const intents: { act: (intent: Intent) => void } = { act: () => {} }
-  // The page remembers nothing of its own: its flags are the app's, told at its start and kept by
-  // the app for every chat page (`host/flags.ts`).
-  const flags = window.__deskLook?.flags ?? {}
-  const keepFlags = flagKeeper(flags, (key, value) => act({ llx: 'flag', key, value }))
+  // The page remembers nothing of its own: its flags are localixd's (`ViewState.flags`).
   const store = createPageStore({
     post: (intent) => intents.act(intent),
-    saved: { route: { kind: 'home' }, drafts: {}, flags },
-    save: (saved) => keepFlags(saved.flags),
+    saved: { route: { kind: 'home' }, drafts: {} },
+    save: () => {},
   })
   // localixd's messages are JSON text already: they go out as an action (`k`) as they are.
   const client = createClient({

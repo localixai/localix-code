@@ -79,6 +79,7 @@ impl Client {
             root: root.to_owned(),
             meta: None,
             path: path.to_owned(),
+            bytes: None,
             extra: BTreeMap::new(),
         };
         self.file_answer(READ, &params)

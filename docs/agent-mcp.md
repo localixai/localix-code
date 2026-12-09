@@ -38,7 +38,7 @@ the desk knows the other.
 
 One tool, `window`: what it does is its `action`, what it works on the tab's `kind`, and each
 kind says its own fields (`kind::About`); a new thing in the window is a new kind, never a new
-tool. A kind that is the person's alone (`Kind::tooled`, the Store) is left out of it.
+tool.
 
 - Its description and schema are the desk's own (`desk::description`, `desk::schema`), its guide
   a topic at a time with the `guide` action.

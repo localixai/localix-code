@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto'
 import { Strip } from './strip'
 import { Settings } from './settings'
 import { Editor } from './editor'
-import { Store } from './store'
 import { Find } from './find'
 
 /** Writes `contents` at `path`, or, checking, fails where what is there differs. */
@@ -16,7 +15,6 @@ const pages: readonly (readonly [string, () => React.JSX.Element, string])[] = [
   ['strip', Strip, 'browser/strip.html'],
   ['settings', Settings, 'browser/settings.html'],
   ['editor', Editor, 'editor/page.html'],
-  ['store', Store, 'catalog/page.html'],
 ]
 
 /** The script between a page's `<script>` and `</script>`. */

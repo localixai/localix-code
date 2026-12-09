@@ -11,7 +11,8 @@ use super::{Session, Shared};
 
 impl Session {
     /// What the program says of its state: its root record first, then its parts'. Plain words
-    /// of the program's, for the person and no agent.
+    /// of the program's, for the person and no agent; read whole by the tests.
+    #[cfg(test)]
     pub fn program_status(&self) -> Vec<Status> {
         self.shared.lock().screen.status().rows()
     }

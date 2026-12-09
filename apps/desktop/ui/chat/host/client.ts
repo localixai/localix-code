@@ -151,7 +151,7 @@ export function createClient(deps: ClientDeps) {
       deps.post(message)
       queueMicrotask(startDue)
     },
-    ...projectFiles((method, params) => link.request(method, params), () => project),
+    ...projectFiles(link.request, () => project),
     ...compare,
     notify: (level, text) => deps.notify({ level, text }),
     status: () => {},

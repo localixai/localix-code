@@ -142,7 +142,13 @@ impl On<'_> {
             Cmd::DocsClicked(chats, said) => self.row_clicked(chats, &said),
             Cmd::StatusClicked(said) => self.clicked_below(&said, Deck::status_top),
             Cmd::Restyle => self.restyled(),
-            Cmd::Welcomed => self.on_deck(Deck::welcomed),
+            Cmd::Welcomed => {
+                let seen = serde_json::Value::Bool(true);
+                let key = crate::browser::settings::daemon::WELCOME_KEY;
+                self.shared.heard("", Heard::Setting { key, value: &seen });
+                self.on_deck(Deck::welcomed);
+            }
+            Cmd::DaemonTold => self.on_deck(Deck::welcome_late),
             // Find in a terminal draws itself: the row, the terminal over it.
             Cmd::Seek(seek) => self.on_deck(|open| open.seek(seek)),
             Cmd::Act(said, reply) => self.agent_act(said, &reply),

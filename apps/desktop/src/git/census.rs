@@ -1,5 +1,6 @@
 //! The repositories of a project as the Git view's band shows them: each by its folder, with
-//! its branch and how many paths changed, read with one `git status` each; and which one the
+//! its branch and how many paths changed, read from localixd's list and one status each; and
+//! which one the
 //! view shows: the one the person picked, else the one their session's terminal is in, else the
 //! first with changes, else the first. [`Census`] keeps the list true as the disk changes.
 
@@ -8,13 +9,11 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use super::nested::{self, discover};
-use super::run::Git;
-use super::status::{self, Change, Head};
+use super::port::Daemon;
+use super::status::{self, Change};
 
 #[path = "census_watch.rs"]
 mod watch;
-
 pub(crate) use watch::Census;
 
 /// A repository under a project, as the band and its menu show it.
@@ -31,47 +30,32 @@ pub(crate) struct Summary {
 }
 
 /// Every repository under the project at `root` (`root` itself when it is in one), read now.
-pub(crate) fn survey(root: &Path) -> Vec<Summary> {
-    let mut folders = discover(root);
-    if folders.first().is_none_or(|first| !first.is_empty()) {
-        // The project may be a folder inside a repository whose own folder is above it.
-        folders.insert(0, String::new());
-    }
+pub(crate) fn survey(daemon: &dyn Daemon, root: &Path) -> Vec<Summary> {
+    let folders = listed(daemon, root);
     (folders.iter())
-        .filter_map(|folder| summary(root, folder))
+        .filter_map(|folder| summary(daemon, root, folder))
         .collect()
 }
 
-/// Repository `folder` under `root`, read now; none when it is no repository Git can read.
-pub(crate) fn summary(root: &Path, folder: &str) -> Option<Summary> {
-    let at = root.join(folder);
-    let git = Git::find(&at)?;
-    let ran = git
-        .read(&["rev-parse", "--show-prefix"])
-        .ok()
-        .filter(|ran| ran.ok)?;
-    let prefix = ran.out.lines().next().unwrap_or_default().to_string();
-    let args = [
-        "status",
-        "--porcelain=v2",
-        "--branch",
-        "-z",
-        "--untracked-files=normal",
-        "--",
-        ".",
-    ];
-    let said = git.read(&args).ok().filter(|ran| ran.ok)?;
-    let mut read = status::parse(&said.out, &prefix);
-    not_repos(&at, &mut read.groups.changes);
-    let branch = match read.head {
-        Head::Branch(name) => Some(name),
-        Head::Detached => None,
-    };
-    let groups = &read.groups;
+/// The folders of the repositories localixd lists under `root`, the root's own first even when
+/// its repository's folder is above it.
+pub(crate) fn listed(daemon: &dyn Daemon, root: &Path) -> Vec<String> {
+    let mut folders = (daemon.repositories(root))
+        .inspect_err(|why| log::debug!("git: no repositories under {}: {why:?}", root.display()))
+        .unwrap_or_default();
+    folders.retain(|folder| !folder.is_empty());
+    folders.insert(0, String::new());
+    folders
+}
+
+/// Repository `folder` under `root`, read now; none when it is no repository git can read.
+pub(crate) fn summary(daemon: &dyn Daemon, root: &Path, folder: &str) -> Option<Summary> {
+    let status = daemon.status(&root.join(folder), false).ok()?;
+    let (groups, _) = status::grouped(&status.files);
     Some(Summary {
         folder: folder.to_string(),
         name: named(root, folder),
-        branch,
+        branch: status.branch,
         changes: changed([&groups.conflicts, &groups.staged, &groups.changes]),
     })
 }
@@ -92,16 +76,6 @@ fn named(root: &Path, folder: &str) -> String {
             .to_string(),
         folder => folder.to_string(),
     }
-}
-
-/// `changes` without the folders that are repositories of their own (Git names one untracked,
-/// `api/`): each is shown as itself, not as a change of the one around it.
-pub(crate) fn not_repos(root: &Path, changes: &mut Vec<Change>) {
-    changes.retain(|change| {
-        !(change.status == 'U'
-            && change.path.ends_with('/')
-            && nested::is_repo(&root.join(&change.path)))
-    });
 }
 
 /// The folder of the repository the view shows among `repos`: `kept` (the person's pick) while

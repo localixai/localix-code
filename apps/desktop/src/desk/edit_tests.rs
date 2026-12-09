@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::super::tests::{caller, desk};
 use super::*;
 use crate::editor::At;
+use crate::files::ops::disk::tell;
 use crate::testing::Scratch;
 
 fn posted(what: &Value) -> Work {
@@ -205,8 +206,9 @@ fn the_disk_changing_or_the_file_going_is_told_and_a_save_makes_it_again() {
     let me = caller(&desk, scratch.path(), None);
     let key = (desk.open_file(&me.call(), &file, None)).unwrap_or_else(|no| panic!("{}", no.why));
 
-    // The system's own notice reaches the tab: no one asks.
+    // localixd's notice reaches the tab: no one asks.
     std::fs::write(&file, "two\n").unwrap();
+    tell(scratch.path(), Some(&[""]));
     let deadline = Instant::now() + Duration::from_secs(10);
     while desk.file_text(&key).unwrap() != "two\n" {
         assert!(Instant::now() < deadline, "the change was not told");
@@ -214,6 +216,7 @@ fn the_disk_changing_or_the_file_going_is_told_and_a_save_makes_it_again() {
     }
 
     std::fs::remove_file(&file).unwrap();
+    tell(scratch.path(), Some(&[""]));
     let deadline = Instant::now() + Duration::from_secs(10);
     while !desk.file_gone(&key) {
         assert!(Instant::now() < deadline, "the file's going was not told");

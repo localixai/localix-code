@@ -3,8 +3,6 @@
  * settings and the workspace go through one loop into `step`; its effects come back through the
  * effect table to the adapter that owns each. What commands need is the `Chat` it returns.
  */
-import { readFile } from 'node:fs/promises'
-
 import type { HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { SessionId, ViewState } from '@localix-code/contracts'
@@ -28,8 +26,7 @@ import { announceUpdate } from './whats-new.ts'
 import { DiffView, diffPorts } from './diff/diff-view.ts'
 import { DueTimer } from './due-timer.ts'
 import type { EditorFeatures } from './editor-features.ts'
-import { editorFeatures } from './editor-features.ts'
-import { writeIfUnchanged } from './edits/write-file.ts'
+import { followProject, projectEditor } from './project/project-parts.ts'
 import { chatPlacement, pagePorts, titlesOf } from './host-parts.ts'
 import { hostIntents } from './host-intents.ts'
 import type { HostIntents, IntentHandlers } from '@localix-code/runtime'
@@ -44,7 +41,6 @@ import { describeError } from '@localix-code/runtime'
 import { createStatusBar } from './status/status-bar.ts'
 import { ChatPages } from './webview/chat-pages.ts'
 import { ViewHub } from './webview/view-hub.ts'
-import { WorkspaceWatch } from './context/workspace-watch.ts'
 
 const FOCUS_COMMAND = 'localix.focus'
 
@@ -98,21 +94,6 @@ function chatOf(parts: Parts): Chat {
       await daemon.stop()
     },
   }
-}
-
-function subscribe(parts: {
-  readonly context: vscode.ExtensionContext
-  readonly feed: (event: HostEvent) => void
-  readonly log: SafeLog
-}): WorkspaceWatch {
-  const { context, feed, log } = parts
-  const watch = new WorkspaceWatch((workspace) => feed({ kind: 'workspace', workspace }), log)
-  context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(() => watch.publish()),
-    watch,
-  )
-  watch.start()
-  return watch
 }
 
 interface Adapters {
@@ -173,8 +154,8 @@ function effectTable(adapters: Adapters, diff: DiffView): ReturnType<typeof effe
     },
     timer: (at) => timer.set(at),
     ...diffPorts(diff),
-    read: (path) => readFile(path, 'utf8'),
-    write: writeIfUnchanged,
+    read: (path) => features.files.read(path),
+    write: (path, expected, text) => features.files.write(path, expected, text),
     notify: notifyEffect(center, () => pages.visible(), adapters.openSession),
     status: (view) => {
       attention.status(view)
@@ -215,7 +196,7 @@ function editorAnswers(parts: {
   readonly pages: ReturnType<typeof pagesOf>
   readonly log: SafeLog
   readonly chat: ReturnType<typeof chatOf>
-  readonly features: ReturnType<typeof editorFeatures>
+  readonly features: EditorFeatures
   readonly icons: ReturnType<typeof pagePorts>['icons']
   readonly picks: ReturnType<typeof pagePorts>['picks']
   readonly installer: ReturnType<typeof daemonParts>['installer']
@@ -231,6 +212,7 @@ function editorAnswers(parts: {
     queries: features.queries,
     search: features.search,
     links: features.links,
+    files: features.files,
     readers: features.readers,
     editor: () => features.editor.messages(),
     icons: (view) => icons.send(view),
@@ -250,7 +232,9 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
   const parts = daemonParts({ context, hub, feed, log, center })
   const { daemon, installer, updates } = parts
   const timer = new DueTimer(() => feed({ kind: 'due' }))
-  const features = editorFeatures({
+  const { features, project } = projectEditor({
+    request: parts.link.request,
+    notes: parts.notes,
     log,
     broadcast: (message) => hub.postFromCore(null, message),
     answer: (view, message) => hub.postFromHost(view, message),
@@ -299,7 +283,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
       own: editorOwn(context.extension.packageJSON),
     }),
   })
-  const watch = subscribe({ context, feed, log })
+  const watch = followProject({ context, feed, log, project, features, notes: parts.notes })
   const window = vscodeWindow({ workspace: () => watch.current(), terminals: features.terminals })
   startEditorMcp(context, feed, log, window)
   const client = { name: 'localix.code', version: clientVersion(context) }
@@ -311,5 +295,7 @@ export function startHost(context: vscode.ExtensionContext, log: SafeLog): Comma
     install: () => installer.installNow(),
     once: daemonOnce({ locate, client, log }),
     commitInstructions: () => features.decorations.viewState().settings.commitInstructions,
+    files: features.files,
+    git: features.git,
   }
 }

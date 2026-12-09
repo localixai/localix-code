@@ -1,12 +1,11 @@
 /**
  * GitHub's pure parts, without the network: the list and search paths, items parsed (pull
  * requests told from issues), rows (assigned to the person first), an item's text and its cap,
- * the cache that expires on read; and a commit's text from a fake repository, with its cap.
+ * the cache that expires on read; and the cap a long text is cut at.
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { GitCommit, GitRepository } from '../src/context/git-api.ts'
-import { capText, commitText, EMPTY_TREE, MAX_HISTORY_BYTES } from '../src/context/git-history.ts'
+import { capText, MAX_HISTORY_BYTES } from '../src/context/cap-text.ts'
 import {
   Expiring,
   itemRows,
@@ -81,46 +80,9 @@ describe('GitHub paths and rows', () => {
   })
 })
 
-function fakeRepo(commit: GitCommit, patch: string): { repo: GitRepository; asked: string[] } {
-  const asked: string[] = []
-  const repo: GitRepository = {
-    rootUri: { fsPath: '/w' },
-    state: { workingTreeChanges: [], indexChanges: [] },
-    diff: async () => '',
-    inputBox: { value: '' },
-    getCommit: async () => commit,
-    diffBetween: async (from, to, path) => {
-      asked.push(`${from}..${to}${path === undefined ? '' : ` ${path}`}`)
-      return path === undefined ? [{ uri: { fsPath: '/w/a.ts' } }] : patch
-    },
-  }
-  return { repo, asked }
-}
-
-describe('commit text', () => {
-  const commit: GitCommit = {
-    hash: 'abc123',
-    message: 'Fix cart\n\nWhy it broke.',
-    parents: ['p1'],
-    authorName: 'Ann',
-    authorDate: new Date('2026-11-29T10:00:00Z'),
-  }
-
-  test('header, body, then the patch against the parent', async () => {
-    const { repo, asked } = fakeRepo(commit, '--- a/a.ts\n+++ b/a.ts\n')
-    const text = await commitText(repo, 'abc123')
-    expect(text).toBe(
-      'commit abc123\nAuthor: Ann\nDate: 2026-11-29T10:00:00.000Z\n\n    Fix cart\n\n    Why it broke.\n\n--- a/a.ts\n+++ b/a.ts',
-    )
-    expect(asked).toEqual(['p1..abc123', 'p1..abc123 /w/a.ts'])
-  })
-
-  test('the first commit is diffed against the empty tree; a long one is cut', async () => {
-    const { repo, asked } = fakeRepo({ ...commit, parents: [] }, '+x\n'.repeat(40_000))
-    const text = (await commitText(repo, 'abc123')) ?? ''
-    expect(asked[0]).toBe(`${EMPTY_TREE}..abc123`)
-    expect(Buffer.byteLength(text)).toBeLessThan(MAX_HISTORY_BYTES + 100)
-    expect(text.endsWith('cut at 64 KiB)')).toBe(true)
-    expect(capText('short', 10, 'x')).toBe('short')
-  })
+test('a long text is cut at a line, saying where', () => {
+  const text = capText('+x\n'.repeat(40_000), MAX_HISTORY_BYTES, 'commit')
+  expect(Buffer.byteLength(text)).toBeLessThan(MAX_HISTORY_BYTES + 100)
+  expect(text.endsWith('(the commit is longer; cut at 64 KiB)')).toBe(true)
+  expect(capText('short', 10, 'x')).toBe('short')
 })

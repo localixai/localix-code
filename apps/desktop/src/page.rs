@@ -1,4 +1,4 @@
-//! What the app's own pages share, whatever draws them (the board, the Store, an editor, a
+//! What the app's own pages share, whatever draws them (the board, the chat, an editor, a
 //! terminal): the script each runs before its own (`page/kit.js`: what a page posts, how it
 //! builds an element, the system's menu), and how words and data are put into a page so that
 //! none of them is read as markup or as script. A page's module joins the kit to its script

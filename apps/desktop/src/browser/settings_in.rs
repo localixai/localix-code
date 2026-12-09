@@ -63,14 +63,12 @@ pub(super) fn place() -> Option<Place> {
 /// beside the panes when the session has none. The session it is in, by its number, which
 /// keeps it there once that pane is gone; none when no session holds it.
 pub(super) fn put(arranged: &mut Arranged, pane: &str, session: Option<i64>) -> Option<i64> {
-    let holds = |tab: &&mut Arranging| {
-        session.is_some_and(|session| tab.work == Some(session))
-            || tab.all.iter().any(|one| one == pane)
-    };
+    let holds =
+        |tab: &&mut Arranging| session == Some(tab.work) || tab.all.iter().any(|one| one == pane);
     let tab = arranged.tabs.iter_mut().find(holds)?;
     let session = tab.work;
     put_in(tab);
-    Some(session.unwrap_or_default())
+    Some(session)
 }
 
 fn put_in(tab: &mut Arranging) {

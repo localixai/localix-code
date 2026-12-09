@@ -30,7 +30,7 @@ pub(crate) fn arranged_in(
         shown: Some(focused.into()),
         tabs: vec![Arranging {
             all: tree.panes(),
-            work: None,
+            work: 1,
             tree: tree.clone(),
             focused: Some(focused.into()),
             docs: vec![],

@@ -5,6 +5,7 @@
  * coloured by flowdown with its line numbers; a file with no text to show (binary, too large)
  * says so. A swipe down, a tap above the sheet, its close button or the system's Back closes it.
  */
+import type { Request } from '@localix-code/runtime'
 import { CodeView, fileCode, Markdown } from '@localix-code/ui'
 import { Code, Eye } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -15,7 +16,7 @@ import { MobileDrawer } from './kit/shared/ui/mobile-drawer.tsx'
 
 export interface FileSheetProps {
   readonly root: string
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   /** The file shown, by its absolute path; null while none is. */
   readonly file: string | null
   readonly close: () => void

@@ -6,7 +6,7 @@
  */
 import { fields, string } from '@localix-code/contracts'
 import type { HostEvent } from '@localix-code/core'
-import { DaemonLink } from '@localix-code/runtime'
+import { DaemonLink, HostNotes } from '@localix-code/runtime'
 import * as vscode from 'vscode'
 
 import { DaemonProcess } from './daemon/daemon-process.ts'
@@ -33,6 +33,8 @@ export const clientVersion = (context: vscode.ExtensionContext): string =>
 export interface DaemonParts {
   readonly daemon: DaemonProcess
   readonly link: DaemonLink
+  /** What the host hears from localixd itself: files changed, a connection made. */
+  readonly notes: HostNotes
   readonly installer: DaemonInstaller
   readonly updates: DaemonUpdates
   readonly guard: ProtocolGuard
@@ -47,7 +49,8 @@ export function daemonParts(deps: {
 }): DaemonParts {
   const { context, hub, feed, log, center } = deps
   const client = { name: 'localix.code', version: clientVersion(context) }
-  const link = new DaemonLink({ feed, log, client })
+  const notes = new HostNotes()
+  const link = new DaemonLink({ feed, log, client, notes })
   const installer = new DaemonInstaller({
     log,
     center,
@@ -92,5 +95,5 @@ export function daemonParts(deps: {
       if (state.focused) updates.focused()
     }),
   )
-  return { daemon, link, installer, updates, guard }
+  return { daemon, link, notes, installer, updates, guard }
 }

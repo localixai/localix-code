@@ -65,7 +65,7 @@ pub fn schema() -> Value {
     p.extend(board_fields());
     p.extend(fields::said());
     p.extend(steps::fields());
-    (crate::kind::tooled().into_iter()).for_each(|about| kinds::fields(&mut p, about));
+    (crate::kind::abouts().into_iter()).for_each(|about| kinds::fields(&mut p, about));
     json!({"type": "object", "required": ["action"], "properties": p})
 }
 

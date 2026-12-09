@@ -13,6 +13,7 @@ import type { CoreState, HostEvent } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
 import type { McpServer, Transport } from '@localix-ai/localixd-sdk'
 
+import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
 import { effectHandlers } from '../handlers.ts'
 import type { HostIntents } from '../intent-router.ts'
@@ -27,9 +28,13 @@ import type { ContextReaders } from '../resolve-draft.ts'
 import { daemonPort } from './port.ts'
 
 /** What the host's own answers are given: the core's input, requests to localixd, the folder. */
+
+/** The core's file ports of the daemon's files: a file's text and its replacement. */
+const ports = ({ read, write }: ReturnType<typeof daemonFiles>) => ({ read, write })
+
 export interface PageParts {
   readonly feed: (event: HostEvent) => void
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
   readonly folder: () => string
 }
 
@@ -65,7 +70,7 @@ export interface PageClient {
   /** Ends the connection; the client is not used again. */
   readonly close: () => Promise<void>
   /** A request of the host's own to localixd (a file tree, the `@` list). */
-  readonly request: (method: string, params: unknown) => Promise<unknown>
+  readonly request: Request
 }
 
 /** The folder as the core's workspace: the one folder new chats start in, no Git read. */
@@ -95,14 +100,14 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     ...(deps.mcp === undefined ? {} : { mcp: deps.mcp.tools }),
   })
   const daemon = daemonPort({ feed, connect: deps.connect, open: (t) => link.open(t) })
-  const request = (method: string, params: unknown) => link.request(method, params)
+  const request = link.request
   let due: ReturnType<typeof setTimeout> | undefined
   const handlers = effectHandlers({
     feed,
     daemon,
     link,
     post: (_view, message) => deps.post(message),
-    ...daemonFiles(request, () => deps.folder),
+    ...ports(daemonFiles(request, () => [deps.folder])),
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
     status: () => undefined,
     persist: () => undefined,

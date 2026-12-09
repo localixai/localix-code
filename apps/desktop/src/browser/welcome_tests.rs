@@ -1,17 +1,31 @@
-//! The app's welcome: due until the person has seen it, where the window can lay a page over all
+//! The app's welcome: due until localixd says the person has seen it, where the window can lay a page over all
 //! it holds, and what its page says.
 
 use super::*;
 
 #[test]
-fn it_is_due_until_seen_where_the_window_lays_a_page_over_the_rest() {
-    let mut settings = Settings::default();
-    assert_eq!(due(&settings), super::super::platform::OVER_PAGES);
-    settings.page_flags.insert(SEEN.into(), true);
-    assert!(!due(&settings));
-    // A flag put back to false is a welcome not seen.
-    settings.page_flags.insert(SEEN.into(), false);
-    assert_eq!(due(&settings), super::super::platform::OVER_PAGES);
+fn it_is_due_until_localixd_says_it_was_seen_and_never_on_a_guess() {
+    use super::super::settings::daemon::{Kept, Prefs, WELCOME_KEY};
+    let told = |prefs: &[(&str, Value)]| {
+        let prefs: Prefs = prefs
+            .iter()
+            .map(|(key, value)| ((*key).into(), value.clone()))
+            .collect();
+        Some(Kept::of(&prefs))
+    };
+    let over = super::super::platform::OVER_PAGES;
+    assert_eq!(due(told(&[])), over);
+    assert!(!due(told(&[(WELCOME_KEY, serde_json::json!(true))])));
+    // Another product's welcome seen is not this one's.
+    assert_eq!(
+        due(told(&[(
+            "page.welcome-seen.vscode",
+            serde_json::json!(true)
+        )])),
+        over
+    );
+    // localixd not answered, or not reached: nothing is shown on a guess.
+    assert!(!due(None));
 }
 
 #[test]

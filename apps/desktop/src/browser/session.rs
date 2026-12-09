@@ -30,19 +30,6 @@ pub(super) fn chat(key: Key) -> bool {
     crate::kind::companion().is_some_and(|about| key.kind() == about.id)
 }
 
-/// Layouts using the centre stack and agent companion rather than the legacy split.
-pub(super) fn is_work(tab: &Arranging) -> bool {
-    tab.work.is_some()
-        || tab
-            .docs
-            .iter()
-            .any(|pane| Key::parse(pane).is_some_and(|key| key.kind() == "term"))
-        || tab
-            .all
-            .iter()
-            .any(|pane| Key::parse(pane).is_some_and(chat))
-}
-
 /// The pane that stands for work session `tab` in the side: its first document (its centre's
 /// stack), else its first pane. One per session, whatever the session holds.
 fn lead(tab: &Arranging) -> Option<&String> {
@@ -55,7 +42,7 @@ pub(super) fn work_rows(arranged: &Arranged) -> impl Iterator<Item = (&str, Work
         Some((
             lead(tab)?.as_str(),
             Work {
-                id: tab.work?,
+                id: tab.work,
                 named: tab.named.as_deref(),
                 panes: &tab.all,
             },
@@ -85,61 +72,20 @@ pub(super) fn tells_focus(tab: &Arranging, shown: &str, told: Option<&str>) -> b
 /// An outer tab restores its last focused pane instead of selecting its representative.
 pub(super) fn work_focus(tabs: &[Arranging], key: Key) -> Key {
     holding(tabs, &key.name())
-        .filter(|tab| is_work(tab))
         .and_then(|tab| tab.focused.as_deref())
         .and_then(Key::parse)
         .unwrap_or(key)
 }
 
 /// The panes of `arranged` that are not listed themselves, each with the pane that stands for
-/// its tab in the side: a session's terminal in focus, else its first (the other terminals and
-/// the documents are its); of documents with no session, the one in sight (`shown`, the tab
-/// the window shows, when it is one of them: the layout hears of it after); of a tab zoomed,
-/// the pane drawn.
-pub(super) fn led(arranged: &Arranged, shown: Option<&str>) -> HashMap<String, String> {
+/// its session in the side (`lead`): every tab is a work session, one row whatever it holds.
+pub(super) fn led(arranged: &Arranged) -> HashMap<String, String> {
     let mut led = HashMap::new();
-    // A work session is one row, whatever it holds: a terminal alone, terminals side by side.
-    for tab in arranged.tabs.iter().filter(|tab| tab.work.is_some()) {
+    for tab in &arranged.tabs {
         if let Some(lead) = lead(tab) {
             for pane in tab.all.iter().filter(|pane| *pane != lead) {
                 led.insert(pane.clone(), lead.clone());
             }
-        }
-    }
-    let others = arranged.tabs.iter().filter(|tab| tab.work.is_none());
-    for tab in others.clone().filter(|tab| !tab.docs.is_empty()) {
-        if is_work(tab) {
-            if let Some(lead) = tab.docs.first() {
-                for pane in tab.all.iter().filter(|pane| *pane != lead) {
-                    led.insert(pane.clone(), lead.clone());
-                }
-            }
-            continue;
-        }
-        let focused =
-            (tab.focused.as_ref()).filter(|pane| tab.all.contains(pane) && !doc(tab, pane));
-        let session = focused.or_else(|| tab.all.iter().find(|pane| !doc(tab, pane)));
-        let seen = shown.filter(|shown| doc(tab, shown));
-        let sight = tab.tree.visible().into_iter().find(|pane| doc(tab, pane));
-        let Some(lead) = (session.map(String::as_str)).or(seen).or(sight.as_deref()) else {
-            continue;
-        };
-        let others = match session.is_some() {
-            true => &tab.all,
-            false => &tab.docs,
-        };
-        for pane in others.iter().filter(|pane| *pane != lead) {
-            led.insert(pane.clone(), lead.to_string());
-        }
-    }
-    // A tab zoomed is one row too, by the pane drawn over it.
-    for tab in others.filter(|tab| tab.docs.is_empty()) {
-        let drawn = super::split::drawn(tab);
-        let [lead] = drawn.as_slice() else {
-            continue;
-        };
-        for pane in tab.all.iter().filter(|pane| *pane != lead) {
-            led.insert(pane.clone(), lead.clone());
         }
     }
     led
@@ -185,13 +131,7 @@ pub(super) fn stands_for(
     }
     let session = shown
         .and_then(|shown| tab_of(arranged, shown))
-        .and_then(|tab| {
-            if is_work(tab) {
-                tab.docs.first().or_else(|| tab.all.first())
-            } else {
-                tab.all.iter().find(|pane| !doc(tab, pane))
-            }
-        });
+        .and_then(lead);
     Some(session.map_or_else(|| key.to_string(), Clone::clone))
 }
 

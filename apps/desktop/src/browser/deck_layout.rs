@@ -67,13 +67,25 @@ impl Deck {
             || (self.strip.is_some() && super::super::dialog::up())
     }
 
-    /// The welcome is done (welcome.rs): kept as seen, its page let go, and what the window holds
-    /// back in reach and in use.
-    pub(in super::super) fn welcomed(&mut self) {
-        let seen = serde_json::json!({ "flag": [super::super::welcome::SEEN, true] });
-        if let Err(why) = super::super::settings::change(&seen) {
-            log::warn!("welcome: that it was seen was not kept: {why}");
+    /// localixd told the settings it keeps: the main window's welcome, while it waits for that
+    /// answer, laid over all the window holds when it is due (welcome.rs).
+    pub(in super::super) fn welcome_late(&mut self) {
+        if !self.welcome_awaited || self.welcome.is_some() || !super::super::welcome::awaited() {
+            return;
         }
+        match super::super::welcome::view(&self.frame.native, &self.proxy) {
+            Ok(None) => {}
+            Ok(Some(view)) => {
+                self.welcome = Some(view);
+                self.layout();
+            }
+            Err(why) => log::warn!("welcome: its page was not made: {why}"),
+        }
+    }
+
+    /// The welcome is done (welcome.rs): its page let go, and what the window holds back in reach
+    /// and in use. That it was seen is kept by localixd (`host_dispatch`).
+    pub(in super::super) fn welcomed(&mut self) {
         self.welcome = None;
         self.layout();
         self.focus_shown();

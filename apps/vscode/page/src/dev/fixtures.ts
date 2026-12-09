@@ -163,6 +163,8 @@ export function listState(now: number): ViewState {
       loading: false,
     },
     favourites: ['claude/opus', 'codex/gpt-6.2-sol', 'opencode/google/gemini-3.8-flash'],
+    // The welcome was seen, as localixd would say: the dev page opens on the list.
+    flags: { 'welcome-seen.vscode': true },
     settings: {
       ...EMPTY_STATE.settings,
       recentModels: [

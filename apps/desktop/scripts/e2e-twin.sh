@@ -4,7 +4,7 @@
 # Events and assistive tools) the twin's agent may, and your Mac stays yours while it runs.
 #   apps/desktop/scripts/e2e-twin.sh [--update] [dark|light]
 # It takes the same arguments as e2e.sh, builds this tree's app unless `E2E_APP` names one,
-# puts it in the twin with the demo project, the Store's index from your app and
+# puts it in the twin with the demo project and
 # `agent-desktop` when you have it and this tree's localixd, runs e2e.sh there at a Retina 1512x982, and brings the
 # pictures back to target/e2e (with `--update`, the README's to assets/ as well).
 # It needs `twin` (localix-twin) on the PATH and its ready image: `TWIN_IMAGE`, `tahoe` unless
@@ -90,12 +90,6 @@ twin put "$name" apps/desktop/scripts/e2e.sh "$guest/apps/desktop/scripts/e2e.sh
 twin put "$name" apps/desktop/scripts/api.mjs "$guest/apps/desktop/scripts/api.mjs" >/dev/null
 twin put "$name" apps/desktop/e2e "$guest/apps/desktop/e2e" >/dev/null
 twin put "$name" "$app" "$guest/Localix Code.app" >/dev/null
-mine="$HOME/.local/share/localix-code"
-if [ -f "$mine/catalog.sqlite" ]; then
-  twin sh "$name" -- 'mkdir -p ~/.local/share/localix-code' >/dev/null
-  twin put "$name" "$mine/catalog.sqlite" /Users/twin/.local/share/localix-code/catalog.sqlite >/dev/null
-  [ ! -d "$mine/catalog" ] || twin put "$name" "$mine/catalog" /Users/twin/.local/share/localix-code/catalog >/dev/null
-fi
 # The chat's daemon is this tree's localixd (`E2E_LOCALIXD` names another), built when it is not,
 # so a change to the daemon is seen with the app's; on the guest's PATH, where the app looks.
 daemon=${E2E_LOCALIXD:-$PWD/localixd/target/release/localixd}
