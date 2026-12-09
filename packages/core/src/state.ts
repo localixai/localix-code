@@ -36,6 +36,12 @@ export type Tag =
   /** The starred models asked or changed (`favourites.ts`). */
   | { readonly kind: 'favourites' }
   | { readonly kind: 'star' }
+  /** The projects asked (`projects`), one pinned or forgotten (`project`), and this
+   *  connection's hold of a workspace folder (`projectOpen`, `projectClose`) (`projects.ts`). */
+  | { readonly kind: 'projects' }
+  | { readonly kind: 'project' }
+  | { readonly kind: 'projectOpen'; readonly folder: string }
+  | { readonly kind: 'projectClose' }
   /** The settings asked (`prefs`) or one changed (`pref`) (`prefs.ts`). */
   | { readonly kind: 'prefs' }
   | { readonly kind: 'pref' }
@@ -261,6 +267,11 @@ export interface CoreState {
     /** The folder a page drafts in (`draft.folder`); null for the workspace's first. */
     readonly cwd: string | null
   }
+  /**
+   * The workspace's folders held open on this connection, each with the project root localixd
+   * answered (null while the open is asked) (`projects.ts`).
+   */
+  readonly held: Readonly<Record<string, string | null>>
   /** The person's settings: localixd's map, this client's changes on top (`prefs.ts`). */
   readonly prefs: Readonly<Record<string, unknown>>
   /** Chats resumed only to be read for a held prompt, by id. */

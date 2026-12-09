@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 
-import { COMMANDS } from '../src/haptics.ts'
+import { COMMANDS, TOUCHES } from '../src/haptics.ts'
 
 const capability = JSON.parse(
   readFileSync(new URL('../src-tauri/capabilities/default.json', import.meta.url), 'utf8'),
@@ -18,5 +18,24 @@ const allowed = new Set(
 describe('haptics capability', () => {
   test.each([...COMMANDS])('allows %s', (command) => {
     expect(allowed.has(`haptics:allow-${command.replaceAll('_', '-')}`)).toBe(true)
+  })
+})
+
+const kotlin = (name: string) =>
+  readFileSync(
+    new URL(`../src-tauri/gen/android/app/src/main/java/ai/localix/code/${name}`, import.meta.url),
+    'utf8',
+  )
+
+describe("Android's own feedback", () => {
+  const played = new Set([...kotlin('Haptics.kt').matchAll(/"([a-z]+)"/g)].map((hit) => hit[1]))
+
+  test.each([...TOUCHES])('the window plays %s', (touch) => {
+    expect(played.has(touch)).toBe(true)
+  })
+
+  test('the window takes a touch from the page, and plays no waveform of its own', () => {
+    expect(kotlin('MainActivity.kt')).toContain('fun feel(touch: String)')
+    expect(kotlin('Haptics.kt')).not.toMatch(/VibrationEffect|vibrate\(/)
   })
 })

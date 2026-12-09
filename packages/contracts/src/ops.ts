@@ -12,6 +12,7 @@ import type {
   DraftView,
   HostView,
   PlanUsage,
+  ProjectRow,
   Listing,
   SettingsView,
   ViewState,
@@ -80,6 +81,8 @@ export type ViewOp =
   | { readonly op: 'settings'; readonly settings: SettingsView }
   /** The starred models, as localixd keeps them. */
   | { readonly op: 'favourites'; readonly favourites: readonly string[] }
+  /** The projects, as localixd keeps them. */
+  | { readonly op: 'projects'; readonly projects: readonly ProjectRow[] }
   /** What localixd says of itself, as it answered (null: not yet, or no longer linked). */
   | { readonly op: 'machine'; readonly machine: MachineView | null }
   /** Its own log as the screen follows it, whole. */

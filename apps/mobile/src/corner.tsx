@@ -17,7 +17,6 @@ import { ChatSheets } from './chat-sheets.tsx'
 import { chatFolders } from './folders.ts'
 import { TopBar } from './top-bar.tsx'
 import type { Daemons } from './connections.ts'
-import { projectsOf } from './connections.ts'
 import { useConnectionName } from './connection-name.ts'
 import { StoppedCover } from './local-stopped.tsx'
 import type { Updates } from './update.ts'
@@ -86,7 +85,7 @@ export function PhoneCorner(props: CornerProps) {
         request={request}
         server={serverName}
         folder={folder}
-        projects={projectsOf(daemons.current)}
+        projects={[...new Set([folder, ...view.projects.map((project) => project.path)])]}
         seen={chatFolders(folder, view.sessions)}
         openFolder={openFolder}
       />

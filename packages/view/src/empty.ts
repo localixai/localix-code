@@ -16,6 +16,7 @@ export const EMPTY_STATE: ViewState = {
   workspace: { folders: [], problems: { errors: 0, warnings: 0 }, changes: 0, git: null },
   settings: DEFAULT_SETTINGS,
   favourites: [],
+  projects: [],
   machine: null,
   log: NO_LOG,
   agents: {

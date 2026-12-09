@@ -931,6 +931,19 @@ html {
   transform: scale(0.98);
 }
 
+/* A new chat on a phone with no server yet: the first screen's question and its two places, at
+   the width the first screen gives them. */
+.phone-no-server {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px;
+  text-align: center;
+}
+
 /* A server's form in a sheet: the sheet's own title is its heading, so the form starts at its
    first field and keeps the sheet's insets. */
 .phone-setup-sheet {

@@ -32,7 +32,9 @@ allowed_origins = ["http://tauri.localhost"]
 
 `localixd devices add phone --token` prints the token once; the app's first screen takes it with
 the port and the folder new chats start in (a path inside the daemon's system), and keeps them on
-the phone.
+the phone. The projects sheet lists that daemon's projects, the one list localixd keeps for every
+client (`_ai.localix/projects/list`): a folder opened on the Mac or in VS Code is there on the
+phone too, and the folder the chat has open stays warm in the daemon while it is open.
 
 ## Servers on this phone
 
@@ -94,9 +96,13 @@ Haptics answer what the person did, while Settings keeps them on (`src/haptics.t
 vocabulary): a tick for a choice, a light tap for a switch, a sent message and the moment a drag
 passes the point where letting go would act, a firm one for starting a server, the system's
 success, warning and error for a turn or task that ended, a dialog that asks before something is
-lost, and a failure. Nothing plays for what only goes by on its own (an agent's steps). Each
-command the plugin takes is allowed by name in `src-tauri/capabilities/default.json`: its
-`default` set allows none.
+lost, and a failure. Nothing plays for what only goes by on its own (an agent's steps). On
+Android the window plays each as the system's own feedback (`LocalixWindow.feel`, `Haptics.kt`:
+a segment tick, a toggle, confirm and reject), which the phone's maker tunes to its motor and
+the person's touch-feedback setting governs; a raw waveform is never played, since on most
+motors it is a dull hum. On iOS the haptics plugin plays it with the system's generators; each
+command it takes is allowed by name in `src-tauri/capabilities/default.json`: its `default` set
+allows none.
 
 ## Updates
 

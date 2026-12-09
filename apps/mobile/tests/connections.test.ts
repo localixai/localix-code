@@ -9,7 +9,6 @@ import {
   addConnection,
   chooseConnection,
   openProject,
-  projectsOf,
   readConnections,
   removeConnection,
   replaceConnection,
@@ -92,41 +91,25 @@ describe('connections', () => {
 })
 
 describe('projects', () => {
-  test("a server's projects: the open one first, then the ones opened before, newest first", () => {
-    const kept = shelf()
-    const added = addConnection(kept, phone)
-    expect(projectsOf(added)).toEqual(['/root'])
-    openProject(kept, added.id, '/root/shop')
-    openProject(kept, added.id, '/root/site')
-    const current = readConnections(kept).current
-    expect(current?.folder).toBe('/root/site')
-    expect(current === null ? [] : projectsOf(current)).toEqual([
-      '/root/site',
-      '/root/shop',
-      '/root',
-    ])
-  })
-
-  test('opening a project again moves it to the front, once; another server keeps its own', () => {
+  test('opening a project makes its server current with that folder; another keeps its own', () => {
     const kept = shelf()
     const first = addConnection(kept, phone)
     const second = addConnection(kept, mac)
     openProject(kept, first.id, '/root/shop')
-    openProject(kept, first.id, '/root')
     const { all, current } = readConnections(kept)
     expect(current?.id).toBe(first.id)
-    const one = all.find((each) => each.id === first.id)
-    expect(one === undefined ? [] : projectsOf(one)).toEqual(['/root', '/root/shop'])
-    const other = all.find((each) => each.id === second.id)
-    expect(other === undefined ? [] : projectsOf(other)).toEqual(['/Users/me'])
+    expect(current?.folder).toBe('/root/shop')
+    expect(all.find((each) => each.id === second.id)?.folder).toBe('/Users/me')
   })
 
-  test('a kept list of projects that does not read is none, the server still kept', () => {
+  test("an older version's own list of projects is let go: localixd keeps the list", () => {
     const raw = JSON.stringify({
       current: 'a',
-      all: [{ id: 'a', ...phone, projects: [1, '/root/x', null] }],
+      all: [{ id: 'a', ...phone, projects: ['/root/x'] }],
     })
-    const read = readConnections(shelf({ 'localix.mobile.daemons': raw })).current
-    expect(read === null ? [] : projectsOf(read)).toEqual(['/root', '/root/x'])
+    const kept = shelf({ 'localix.mobile.daemons': raw })
+    openProject(kept, 'a', '/root/x')
+    expect(kept.getItem('localix.mobile.daemons')).not.toContain('projects')
+    expect(readConnections(kept).current?.folder).toBe('/root/x')
   })
 })

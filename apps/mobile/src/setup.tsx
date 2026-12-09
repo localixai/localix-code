@@ -19,10 +19,10 @@ import { oneOf } from './local-wire.ts'
 import { SetupForm } from './setup-form.tsx'
 import type { SetupProps } from './setup-form.tsx'
 import { InstallStep } from './setup-install.tsx'
-import { choseLater, keepLater } from './setup-later.ts'
+import { keepLater, takePlace } from './setup-later.ts'
 import { WhereChoice } from './where-choice.tsx'
 
-const STEPS = ['start', 'later', 'phone', 'form', 'install'] as const
+const STEPS = ['start', 'phone', 'form', 'install'] as const
 type Step = (typeof STEPS)[number]
 
 /** Which way the last move went, for the step's slide. */
@@ -39,7 +39,11 @@ function useSteps(first: Step): {
 } {
   const [at, setAt] = useState<{ step: Step; way: Way }>({ step: first, way: 'on' })
   useEffect(() => {
-    window.history.replaceState({ setup: first }, '')
+    // A step opened straight from the chat with no server still has the choice behind its Back.
+    if (first === 'phone' || first === 'form') {
+      window.history.replaceState({ setup: 'start' }, '')
+      window.history.pushState({ setup: first }, '')
+    } else window.history.replaceState({ setup: first }, '')
     const popped = (event: PopStateEvent): void => {
       const step = oneOf(STEPS, (event.state as { setup?: unknown } | null)?.setup) ?? 'start'
       setAt((now) => (now.step === 'install' ? now : { step, way: 'back' }))
@@ -71,29 +75,6 @@ function StepHead({ title }: { readonly title: string }) {
   )
 }
 
-/**
- * The page after Skip: no server is here yet, what comes once there is one, and the one way back
- * to the choice. The app opens on it again until a server is added.
- */
-function Later({ go }: { readonly go: (to: Step) => void }) {
-  return (
-    <>
-      <div className="setup-top">
-        <ProductPicture product="mobile" size="hero" />
-        <h1 className="phone-title setup-title">No server yet</h1>
-        <p className="phone-lead">
-          Your chats will be here once your agents have a place to run. Choosing takes a minute.
-        </p>
-      </div>
-      <div className="setup-actions">
-        <button type="button" className="phone-primary" onClick={() => go('start')}>
-          Choose where agents run
-        </button>
-      </div>
-    </>
-  )
-}
-
 function Start(props: {
   readonly go: (to: Step) => void
   readonly skip?: (() => void) | undefined
@@ -118,25 +99,28 @@ function Start(props: {
   )
 }
 
+/** Skip opens the app with no server: it says so, and offers the choice again. */
+function skipSetup(): void {
+  keepLater(localStorage)
+  location.reload()
+}
+
 /** The first screen of an app that can run a server: this phone first, the form behind a tap. */
 function FirstScreen(props: SetupProps & { readonly local: Local }) {
   const { local, createLocal, openLocal } = props
   // A server already here was being set up when the app last closed: its install goes on.
   const [setting, setSetting] = useState(() => local.snapshot().servers[0]?.id ?? null)
-  const first: Step = setting !== null ? 'install' : choseLater(localStorage) ? 'later' : 'start'
+  const [first] = useState<Step>(() =>
+    setting !== null ? 'install' : (takePlace(localStorage) ?? 'start'),
+  )
   const { step, way, go } = useSteps(first)
-  const skip = (): void => {
-    keepLater(localStorage)
-    go('later')
-  }
   const create = async (agents: readonly AgentKey[]): Promise<void> => {
     if (createLocal === undefined) return
     setSetting(await createLocal(agents))
     go('install')
   }
   const shown: { readonly [S in Step]: () => ReactNode } = {
-    start: () => <Start go={go} skip={skip} />,
-    later: () => <Later go={go} />,
+    start: () => <Start go={go} skip={skipSetup} />,
     phone: () => (
       <>
         <StepHead title="On this phone" />

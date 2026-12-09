@@ -134,6 +134,7 @@ const HANDLERS: Handlers = {
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),
   favourites: (state, op) => ({ ...state, favourites: op.favourites }),
+  projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),
   log: (state, op) => ({ ...state, log: op.log }),
 }

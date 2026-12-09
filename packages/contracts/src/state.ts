@@ -322,6 +322,19 @@ export interface KeyBinding {
   readonly mac: string
 }
 
+/** A project localixd keeps: a folder by its root (a repository's, or the folder opened). */
+export interface ProjectRow {
+  /** The root's absolute path. */
+  readonly path: string
+  /** The root's last segment. */
+  readonly name: string
+  readonly pinned: boolean
+  /** When it was last opened, in milliseconds. */
+  readonly openedAt: number
+  /** Whether its root held `.git` when it was opened. */
+  readonly repo: boolean
+}
+
 export interface ViewState {
   readonly host: HostView
   readonly connection: ConnectionView
@@ -337,6 +350,11 @@ export interface ViewState {
    * of it shows one list (`_ai.localix/models/favorites`).
    */
   readonly favourites: readonly string[]
+  /**
+   * The projects the person opened on this machine, as localixd keeps them for every client
+   * (`_ai.localix/projects/list`): the pinned first, then the last opened first.
+   */
+  readonly projects: readonly ProjectRow[]
   readonly agents: AgentsView
   /** What localixd says of itself (`_ai.localix/daemon/info`); null until it answered. */
   readonly machine: MachineView | null

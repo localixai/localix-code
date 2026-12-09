@@ -38,6 +38,7 @@ import { onDelete, onNew, onRename, onTerminalCancel, onToolCancel } from './ses
 import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
 import { onFavouriteIntent } from './favourites.ts'
+import { onForgetIntent, onPinIntent } from './projects.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
 import { onSettingIntent } from './prefs.ts'
 import { onChangeUndo } from './undo.ts'
@@ -105,6 +106,8 @@ const INTENTS: Intents = {
   'code.terminal': hosts,
   pick: hosts,
   'model.favorite': (tx, _view, intent) => onFavouriteIntent(tx, intent),
+  'project.pin': (tx, _view, intent) => onPinIntent(tx, intent),
+  'project.forget': (tx, _view, intent) => onForgetIntent(tx, intent),
   setting: (tx, _view, intent) => onSettingIntent(tx, intent),
   'daemon.restart': (tx) => onRestartIntent(tx),
   'daemon.log': (tx, _view, intent) => onLogIntent(tx, intent),

@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import type { Slot } from '../composer/composer-handle.tsx'
 import { useComposerSlot } from '../composer/composer-handle.tsx'
+import { useSlots } from '../slots.tsx'
 import { DropZone } from '../composer/drop-zone.tsx'
 import { Dock } from '../dock/dock.tsx'
 import type { Draft, UiHost } from '../host.tsx'
@@ -99,6 +100,9 @@ const blank = (draft: Draft): boolean => draft.text.trim() === '' && draft.parts
 
 function Starting() {
   const step = useSetupStep()
+  const { noDaemon } = useSlots()
+  if (noDaemon !== undefined)
+    return <div className="lx-draft-body lx-draft-waiting">{noDaemon}</div>
   if (step !== null) {
     return (
       <div className="lx-draft-body">

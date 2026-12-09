@@ -214,6 +214,8 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   'changes.show': fields({ type: literal('changes.show') }),
   'folder.open': fields({ type: literal('folder.open') }),
   'model.favorite': fields({ type: literal('model.favorite'), value: string, on: boolean }),
+  'project.pin': fields({ type: literal('project.pin'), path: string, pinned: boolean }),
+  'project.forget': fields({ type: literal('project.forget'), path: string }),
   // Any value here: the core checks it against the setting's own decoder before keeping it.
   setting: fields({ type: literal('setting'), field: oneOf(SETTING_FIELDS), value: present }),
   'daemon.restart': fields({ type: literal('daemon.restart') }),

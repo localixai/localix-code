@@ -17,8 +17,11 @@
  *   question, a dialog that asks before something is lost.
  * - `error`: the system's error, something the person asked for that failed.
  *
- * A page with no app around it plays none. Each command the plugin takes must be allowed in the
- * window's capability (`src-tauri/capabilities/default.json`, `tests/haptics.test.ts`).
+ * On Android the window plays each touch as the system's own feedback (`LocalixWindow.feel`,
+ * `Haptics.kt`): crisp and tuned to the phone's motor, where the plugin's waveforms hum. Elsewhere
+ * (iOS) the plugin plays it with the system's generators. A page with no app around it plays
+ * none. Each command the plugin takes must be allowed in the window's capability
+ * (`src-tauri/capabilities/default.json`, `tests/haptics.test.ts`).
  */
 import { consoleLog } from '@localix-code/runtime'
 import { impactFeedback, notificationFeedback, selectionFeedback } from '@tauri-apps/plugin-haptics'
@@ -55,11 +58,23 @@ const PLAY: { readonly [T in Touch]: () => Promise<unknown> } = {
   error: () => notificationFeedback('error'),
 }
 
+/** Every touch by name: the window's `Haptics.kt` plays each one (`tests/haptics.test.ts`). */
+export const TOUCHES = Object.keys(PLAY) as readonly Touch[]
+
+interface WindowBridge {
+  readonly feel?: (touch: string) => void
+}
+
 let refusalSaid = false
 
 /** Plays `touch`, when haptics are on and the app is there to play it. */
 export function feel(touch: Touch): void {
   if (!prefs.get().haptics || !('__TAURI_INTERNALS__' in window)) return
+  const bridge = (window as unknown as { LocalixWindow?: WindowBridge }).LocalixWindow
+  if (bridge?.feel) {
+    bridge.feel(touch)
+    return
+  }
   PLAY[touch]().catch((error: unknown) => {
     // A phone without a vibrator, or one the system silenced, refuses quietly; a refusal by the
     // app's own permissions is a fault in the build, said once so it is never silent again.

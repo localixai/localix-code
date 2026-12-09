@@ -40,6 +40,13 @@ import { onPeekFailed, onPeekResult, onPeekUpdate } from './handover-answer.ts'
 import { onCreated, onCreateFailed, onDeleted, onSessionCallFailed } from './sessions.ts'
 import { onFavourites, onFavouritesFailed, onStarFailed } from './favourites.ts'
 import {
+  onOpened,
+  onOpenFailed,
+  onProjectFailed,
+  onProjects,
+  onProjectsFailed,
+} from './projects.ts'
+import {
   onLogFailed,
   onLogged,
   onLogs,
@@ -78,6 +85,19 @@ const ANSWERS: Answers = {
     ok: (tx, _tag, result) => onFavourites(tx, result),
     fail: (tx, _tag, error) => onStarFailed(tx, error),
   },
+  projects: {
+    ok: (tx, _tag, result) => onProjects(tx, result),
+    fail: (tx, _tag, error) => onProjectsFailed(tx, error),
+  },
+  project: {
+    ok: (tx, _tag, result) => onProjects(tx, result),
+    fail: (tx, _tag, error) => onProjectFailed(tx, error),
+  },
+  projectOpen: {
+    ok: (tx, tag, result) => onOpened(tx, tag.folder, result),
+    fail: (tx, tag, error) => onOpenFailed(tx, tag.folder, error),
+  },
+  projectClose: { ok: quiet, fail: quiet },
   prefs: {
     ok: (tx, _tag, result) => onPrefs(tx, result),
     fail: (tx, _tag, error) => onPrefsFailed(tx, error),
@@ -214,6 +234,7 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/usage/changed': (tx, params) => onUsage(tx, params, false),
   '_ai.localix/models/favorites_changed': (tx, params) => onFavourites(tx, params),
   '_ai.localix/prefs/changed': (tx, params) => onPrefs(tx, params),
+  '_ai.localix/projects/changed': (tx, params) => onProjects(tx, params),
   '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),
   '_ai.localix/harnesses/changed': onHarnesses,
   '_ai.localix/harnesses/preparing': onPreparing,

@@ -63,7 +63,9 @@ import type { Local } from './local.ts'
 import { appShell, createLocal } from './local.ts'
 import { cueOf } from './local-status.ts'
 import type { AgentKey, Phase } from './local-wire.ts'
+import { NoServer } from './no-server.tsx'
 import { Setup } from './setup.tsx'
+import { choseLater } from './setup-later.ts'
 import { typedOf } from './settings.ts'
 
 function rootElement(): HTMLElement {
@@ -83,7 +85,17 @@ async function makeLocal(local: Local, agents: readonly AgentKey[]): Promise<voi
 }
 
 /** The chat's way to a server: its saved port and token, or those of one this phone runs. */
+/**
+ * No server yet: the person skipped the first screen to look around. The chat opens as it does
+ * while a server starts, and never connects, so no failure is shown for a server nobody added;
+ * the menu adds one. It is never kept with the servers.
+ */
+const NO_SERVER: Connection = { id: 'none', name: 'No server', port: 0, token: '', folder: '' }
+
 function connectTo(current: Connection, local: Local | null) {
+  if (current === NO_SERVER) {
+    return () => new Promise<never>(() => undefined)
+  }
   const mine = current.local
   if (mine === undefined) return () => connectDaemon(current, pageNet, location.origin)
   return async () => {
@@ -182,7 +194,7 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
     folder: current.folder,
     version: manifest.version,
     copy: (text) => navigator.clipboard.writeText(text),
-    settings: () => forms.open('edit'),
+    settings: () => forms.open(current === NO_SERVER ? 'add' : 'edit'),
     log: consoleLog,
   })
   intents.act = client.act
@@ -208,6 +220,7 @@ function startChat(current: Connection, all: readonly Connection[], phone: Phone
     here: 'mobile',
     panel: (panel) => <PanelSheet {...panel} />,
     agentsOffer: <AgentsOffer local={local} current={current} />,
+    ...(current === NO_SERVER ? { noDaemon: <NoServer /> } : {}),
     useLayer: (open: boolean, close: () => void) => {
       useLayer({ open, close })
     },
@@ -296,6 +309,7 @@ setKitFeel(feel)
 
 void Promise.all([loadLocal(), loadUpdates()]).then(([local, updates]) => {
   const { current, all } = readConnections(localStorage)
-  if (current === null) showSetup(local)
-  else startChat(current, all, { local, updates })
+  if (current !== null) startChat(current, all, { local, updates })
+  else if (choseLater(localStorage)) startChat(NO_SERVER, all, { local, updates })
+  else showSetup(local)
 })

@@ -1,7 +1,7 @@
 /**
  * The daemons this phone connects to: several kept at once, each with its name, port, device
- * token, its projects (folders on that machine the person opened, newest first) and the one open
- * now, where its new chats start; one daemon is current. The top bar's first crumb
+ * token and the folder open now, where its new chats start (the projects opened before are
+ * localixd's, one list for every client); one daemon is current. The top bar's first crumb
  * switches between them, and the setup form adds or edits one. A server this phone runs for itself
  * is one of them too, named by its id in the app's shell (`local`): its port and token are the
  * shell's, asked for as the chat connects. They live in the WebView's `localStorage`; what an
@@ -16,22 +16,12 @@ import { readSettings } from './settings.ts'
 export interface Connection extends Settings {
   readonly id: string
   readonly name: string
-  /** The folders opened before, newest first; the open one is `folder`. */
-  readonly projects?: readonly string[] | undefined
   /** The id of the server this phone runs for itself, when it is one. */
   readonly local?: string | undefined
 }
 
 /** A daemon as the setup form gives it, before it has an id. */
-export type NewConnection = Omit<Connection, 'id' | 'projects'>
-
-/** As many projects as a server keeps. */
-const MAX_PROJECTS = 20
-
-/** A server's projects: the open one first, then the ones opened before, each once. */
-export function projectsOf(connection: Connection): readonly string[] {
-  return [...new Set([connection.folder, ...(connection.projects ?? [])])]
-}
+export type NewConnection = Omit<Connection, 'id'>
 
 export interface Connections {
   readonly current: Connection | null
@@ -68,16 +58,6 @@ function isConnection(value: unknown): value is Connection {
   )
 }
 
-/** A kept daemon with only the projects that read as paths. */
-function withProjects(connection: Connection): Connection {
-  const kept: unknown = connection.projects
-  if (kept === undefined) return connection
-  const projects = Array.isArray(kept)
-    ? kept.filter((path): path is string => typeof path === 'string' && path.startsWith('/'))
-    : []
-  return { ...connection, projects }
-}
-
 function readKept(shelf: Shelf): Kept | null {
   const raw = shelf.getItem(KEY)
   if (raw === null) {
@@ -95,7 +75,7 @@ function readKept(shelf: Shelf): Kept | null {
   if (typeof value !== 'object' || value === null) return null
   const { current, all } = value as Record<string, unknown>
   if (typeof current !== 'string' || !Array.isArray(all)) return null
-  return { current, all: all.filter(isConnection).map(withProjects) }
+  return { current, all: all.filter(isConnection) }
 }
 
 const keep = (shelf: Shelf, kept: Kept): void => shelf.setItem(KEY, JSON.stringify(kept))
@@ -144,16 +124,16 @@ export function removeConnection(shelf: Shelf, id: string): void {
 }
 
 /**
- * Opens `folder` on a kept daemon, which becomes current: the folder is the project open there
- * and the newest one, the one open before it next.
+ * Opens `folder` on a kept daemon, which becomes current: the folder is the project open there.
+ * The list of projects is localixd's: the chat holds the folder open and the daemon records it.
  */
 export function openProject(shelf: Shelf, id: string, folder: string): void {
   const kept = readKept(shelf)
   if (kept === null || !kept.all.some((each) => each.id === id)) return
   const all = kept.all.map((each) => {
     if (each.id !== id) return each
-    const projects = [...new Set([folder, ...projectsOf(each)])].slice(0, MAX_PROJECTS)
-    return { ...each, folder, projects: projects.slice(1) }
+    const { projects: _older, ...rest } = each as Connection & { readonly projects?: unknown }
+    return { ...rest, folder }
   })
   keep(shelf, { current: id, all })
 }

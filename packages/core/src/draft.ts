@@ -25,6 +25,7 @@ import { describe } from './errors.ts'
 import { commandsOf, optionsOf, typedOf, withValue } from './options.ts'
 import { noteModel } from './prefs.ts'
 import { nextSeq } from './reads.ts'
+import { holdFolders } from './projects.ts'
 import { askEverySignIn, askSignIn } from './sign-in.ts'
 import type { Tx } from './tx.ts'
 import { call, emit, log } from './tx.ts'
@@ -61,6 +62,7 @@ function draftFolder(tx: Tx): string | undefined {
 export function onWorkspace(tx: Tx, workspace: WorkspaceView): void {
   const before = draftFolder(tx)
   emit(tx, { op: 'workspace', workspace })
+  holdFolders(tx)
   if (draftFolder(tx) !== before) fetchDraft(tx)
 }
 

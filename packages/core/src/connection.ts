@@ -20,6 +20,7 @@ import { askEverySignIn } from './sign-in.ts'
 import { askFavourites } from './favourites.ts'
 import { askMachine } from './machine.ts'
 import { askPrefs } from './prefs.ts'
+import { askProjects, holdFolders } from './projects.ts'
 import { osName, systemsWords, systemWords } from './systems.ts'
 import { detachAll, resumeAll } from './open.ts'
 import type { Tx } from './tx.ts'
@@ -105,6 +106,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   }
   const info = daemonInfo(verdict.daemon)
   setConn(tx, { greeted: true, attempts: 0 })
+  tx.state = { ...tx.state, held: {} }
   setConnection(tx, {
     phase: 'ready',
     daemon: { version: info.version, protocol: info.protocol },
@@ -124,6 +126,8 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   askFavourites(tx)
   askPrefs(tx)
   askMachine(tx)
+  askProjects(tx)
+  holdFolders(tx)
 }
 
 function onGreetFailed(tx: Tx, error: CallError): void {

@@ -60,6 +60,11 @@ export interface Slots {
    * its field takes the keys. `close` is the dialog's Cancel.
    */
   readonly frameDialog?: (card: ReactNode, close: () => void) => ReactNode
+  /**
+   * What a new chat shows in place of "Starting localixd" when the host has no daemon to start:
+   * the phone, opened with no server yet, says so and offers to add one. None elsewhere.
+   */
+  readonly noDaemon?: ReactNode
 }
 
 const SlotsContext = createContext<Slots>({})

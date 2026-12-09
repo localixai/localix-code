@@ -1,6 +1,6 @@
 /**
- * Skip on the first screen: it opens the page that says no server is here yet, with one way back
- * to the choice, and the app opens on that page again next time instead of asking at once.
+ * Skip on the first screen: it keeps that choice and opens the app with no server, which says so
+ * where a connection would fail and adds one from its Settings; the question is not asked again.
  */
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { Window } from 'happy-dom'
@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client'
 
 import type { Local } from '../src/local.ts'
 import { Setup } from '../src/setup.tsx'
-import { choseLater } from '../src/setup-later.ts'
+import { choosePlace, choseLater } from '../src/setup-later.ts'
 
 const page = new Window()
 
@@ -27,6 +27,11 @@ beforeAll(() => {
     getComputedStyle: page.getComputedStyle.bind(page),
     localStorage: page.localStorage,
     IS_REACT_ACT_ENVIRONMENT: true,
+    // The form's row of agents measures its edges; the test page has nothing to measure.
+    ResizeObserver: class {
+      observe(): void {}
+      disconnect(): void {}
+    },
   })
 })
 
@@ -66,22 +71,25 @@ const button = (host: HTMLElement, words: string): HTMLButtonElement => {
   return found
 }
 
-test('Skip opens the page that says no server is here yet, and keeps that choice', async () => {
+test('Skip keeps the choice and opens the app with no server', async () => {
   localStorage.clear()
+  let reloaded = 0
+  Object.assign(globalThis, { location: { reload: () => (reloaded += 1) } })
   const host = await drawn()
   await act(async () => button(host, 'Skip for now').click())
-  expect(host.textContent).toContain('No server yet')
   expect(choseLater(localStorage)).toBe(true)
+  expect(reloaded).toBe(1)
 })
 
-test('after Skip the app opens on that page, and its one button leads back to the choice', async () => {
+test('a place chosen in the chat with no server opens its step once, with the choice behind Back', async () => {
   localStorage.clear()
   localStorage.setItem('setup.later', '1')
+  choosePlace(localStorage, 'form')
+  expect(choseLater(localStorage)).toBe(false)
   const host = await drawn()
-  expect(host.textContent).toContain('No server yet')
-  await act(async () => button(host, 'Choose where agents run').click())
-  expect(host.textContent).toContain('On this phone')
-  expect(host.textContent).toContain('On your computer')
+  expect(host.textContent).toContain('Enter the details')
+  expect(window.history.state).toEqual({ setup: 'form' })
+  expect(localStorage.getItem('setup.place')).toBeNull()
 })
 
 test("the form's answer and its buttons stand together at the screen's foot: Connect never moves", async () => {

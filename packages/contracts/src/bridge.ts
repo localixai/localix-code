@@ -177,6 +177,8 @@ export const INTENTS = [
   'code.terminal',
   'pick',
   'model.favorite',
+  'project.pin',
+  'project.forget',
   'setting',
   'daemon.restart',
   'daemon.log',
@@ -398,6 +400,10 @@ export type Intent =
   | { readonly type: 'folder.open' }
   /** Star or unstar a model value; the host keeps the list in `localix.favoriteModels`. */
   | { readonly type: 'model.favorite'; readonly value: string; readonly on: boolean }
+  /** Pin a project to the top of the list, or put it back among the rest (localixd keeps it). */
+  | { readonly type: 'project.pin'; readonly path: string; readonly pinned: boolean }
+  /** Take a project off the list (its folder stays as it is). */
+  | { readonly type: 'project.forget'; readonly path: string }
   /** A setting changed in a page: kept by localixd for every client (`prefs.ts`). */
   | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
   /** localixd restarts itself (`_ai.localix/daemon/restart`); every client links again. */

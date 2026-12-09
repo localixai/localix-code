@@ -65,11 +65,18 @@ class MainActivity : TauriActivity() {
   }
 
   /**
-   * What the page may tell the window: whether its ground is light, and to step behind the other
-   * apps when Back has nothing left to close (the app is not closed: its server keeps running).
-   * Nothing else is exposed.
+   * What the page may tell the window: whether its ground is light, to step behind the other apps
+   * when Back has nothing left to close (the app is not closed: its server keeps running), and a
+   * touch to play (`Haptics`). Nothing else is exposed.
    */
   private inner class Bars {
+    /** Plays one of the page's touches by its name; called straight from the page, so it is felt
+     * with the tap and not a round trip later. */
+    @JavascriptInterface
+    fun feel(touch: String) {
+      runOnUiThread { Haptics.play(web ?: window.decorView, touch) }
+    }
+
     @JavascriptInterface
     fun toBack() {
       runOnUiThread { moveTaskToBack(true) }

@@ -22,7 +22,7 @@ export interface ProjectsSheetProps {
   readonly server: string
   /** The project open now. */
   readonly folder: string
-  /** This server's projects, the open one first. */
+  /** This server's projects as localixd keeps them for every client, the open one first. */
   readonly projects: readonly string[]
   /** Folders the server's chats were in. */
   readonly seen: readonly string[]

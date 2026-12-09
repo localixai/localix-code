@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Projects are localixd's, one list for every client: the folders opened in the app, VS Code,
+  Chrome and the phone show up in the same recent list everywhere, and a folder a window or a
+  chat has open stays warm in the daemon, so the first search or `@` in it answers at once. The
+  phone's projects sheet reads that list; it no longer keeps one of its own. Needs localixd 0.8.0.
+- Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
+  and the two places agents can run (On this phone, On your computer) are offered right in it.
+
+- The phone's haptics on Android are the system's own: a crisp tick for a choice, a toggle's
+  click, confirm and reject, tuned by the phone's maker to its motor, where they were a dull hum
+  of 40 to 60 milliseconds. They follow the phone's own touch-feedback setting too.
+
 - A button is never a hue and never bold, in the app, VS Code, Chrome and the phone: the one
   primary of a screen (Next, Install, Retry) is the text's colour with the ground on it, as
   everywhere else, whatever colour an editor's theme gives its own buttons; every button is
