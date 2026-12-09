@@ -45,7 +45,10 @@ async fn a_link_out_of_the_root_is_refused_for_a_file_and_for_a_new_file_under_i
     root.link("out", &outside.path);
     root.link("leak", &outside.at("secret"));
     let files = Files::start();
-    let read = |at: &str| FilesOp::Read { path: path(at) };
+    let read = |at: &str| FilesOp::Read {
+        path: path(at),
+        bytes: false,
+    };
     assert_eq!(
         files.said(&root, read("out/secret")).await,
         "outside out/secret"
@@ -110,6 +113,7 @@ async fn text_comes_with_its_hash_a_write_names_the_hash_it_replaces() {
     );
     let read = FilesOp::Read {
         path: path("docs/a.md"),
+        bytes: false,
     };
     let FilesDone::Read(first) = files.call(&root, read.clone()).await.unwrap() else {
         panic!("not a read");
@@ -126,7 +130,10 @@ async fn text_comes_with_its_hash_a_write_names_the_hash_it_replaces() {
     let next = write("docs/a.md", "two", Some(&made));
     let next = hash(files.call(&root, next).await.unwrap());
     assert_eq!(hash(files.call(&root, read).await.unwrap()), next);
-    let read = |at: &str| FilesOp::Read { path: path(at) };
+    let read = |at: &str| FilesOp::Read {
+        path: path(at),
+        bytes: false,
+    };
     assert_eq!(files.said(&root, read("docs")).await, "not-a-file docs");
     assert_eq!(files.said(&root, read("gone.md")).await, "missing gone.md");
 }
@@ -150,7 +157,7 @@ async fn two_writes_from_one_version_one_wins_the_other_is_a_conflict() {
 }
 
 #[tokio::test]
-async fn bytes_are_written_as_they_are_with_the_hash_a_read_gives() {
+async fn bytes_are_written_and_read_back_as_they_are_with_the_hash_a_read_gives() {
     let root = Folder::new();
     let files = Files::start();
     let bytes: Vec<u8> = (0..=255_u8).chain([0xff, 0xfe, 0, 0x80]).collect();
@@ -164,6 +171,7 @@ async fn bytes_are_written_as_they_are_with_the_hash_a_read_gives() {
     assert_eq!(made.size.get(), 260);
     let read = FilesOp::Read {
         path: path("in/a.bin"),
+        bytes: true,
     };
     let FilesDone::Read(read) = files.call(&root, read).await.unwrap() else {
         panic!("not a read");
@@ -172,6 +180,8 @@ async fn bytes_are_written_as_they_are_with_the_hash_a_read_gives() {
         (read.hash.as_str(), read.binary),
         (made.hash.as_str(), true)
     );
+    // The bytes asked for come back as they were written.
+    assert_eq!(read.data.map(Base64::into_bytes), Some(bytes.clone()));
     let stale = write_bytes("in/a.bin", b"x", None);
     assert_eq!(files.said(&root, stale).await, "conflict in/a.bin");
     let next = write_bytes("in/a.bin", b"", Some(&made.hash));

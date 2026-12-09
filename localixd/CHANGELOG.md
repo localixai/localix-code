@@ -8,6 +8,12 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- `_ai.localix/files/read` takes `bytes`: the answer then carries the file's bytes as `data`
+  (base64) whatever they are, up to 4 MiB, so a client attaches an image through the daemon and
+  never reads the disk itself.
+- `_ai.localix/git/status` gives the remote's fetch address as `remoteUrl`, any user name and
+  password in it left out; `git/patch` and `git/log` take `base`, a branch: the head's commits
+  since it, as one patch and as a page, what a chat attaches of a branch.
 - Projects, one list for every client of the machine: `_ai.localix/projects/list`, `open`,
   `close`, `pin`, `forget`, and `_ai.localix/projects/changed` to each client at a change. A
   folder opened is recorded by its project's root, the repository above it or the folder itself;
@@ -28,8 +34,32 @@ Every change a person who runs localixd would notice. The format is
   name taken, so a file made under the new name a moment before the move is kept and the move
   refused as `exists`.
 
+- Git for a whole client: `git/apply` stages, unstages or reverts one change block, refused as
+  `stale` when the file moved on; `git/uncommit`, `git/branch`, `git/init`, `git/fetch`,
+  `git/pull` and `git/push` (none asks a question; a remote that wants an unsaved password fails
+  in two minutes); `git/patch` and `git/show` for what a chat attaches; `git/repositories`, the
+  repositories under a folder. `status` can count each file's lines (`counts`) and list what git
+  ignores (`ignored`), and says the operation in progress, the remote a push goes to and its default branch; `diff` can show
+  the whole file (`whole`) and a staged rename (`from`); `stage`, `unstage` and `discard` take
+  `all`; `discard` can move untracked files to the trash (`trash`); `commit` can `amend` and stage
+  every tracked file first (`all`). A refusal that is git's own failure carries the end of what
+  git said (`output`).
+
 ### Changed
 
+- Git calls cover the folder they name and what is under it. A folder inside a repository sees
+  only its own changes, by paths from the folder, where before `status` listed the whole
+  repository by paths from its top and a `diff` of one of them missed.
+- `git/branches` lists the newest branches first.
+- `git/status` asks git in parts that wait on none of the others (the files, their counts, what
+  git ignores, the operation under way, the remote) and runs them side by side, so it takes as
+  long as its slowest part: about half the time of a plain status, and less than half of one with
+  counts and ignored files.
+- On macOS git runs as the developer tools' own git where the `PATH` finds only the system's
+  `/usr/bin/git`, a launcher that looks it up again on every run: each git call is about 5 ms
+  shorter (`git/log` about a third of its time before), and so is a file search in a repository.
+- `git/status` no longer lists a repository inside the folder as an untracked change of it;
+  `git/repositories` lists it.
 - The registry's agents come in the order to offer them: Localix CLI, Claude Code and Codex first,
   then the best known (GitHub Copilot, Gemini CLI, Cursor, OpenCode, Qwen Code, Cline, Goose,
   Kimi Code, Kilo, Grok), then the rest as the registry lists them. Every client shows one order.

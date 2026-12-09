@@ -2,8 +2,8 @@
 //! touches for the gate: its `root`.
 
 use localixd_contracts::ext::files::{
-    AtEntry, FilesDeleteParams, FilesListParams, FilesRenameParams, FilesSearchParams,
-    FilesWriteParams, InRoot,
+    AtEntry, FilesDeleteParams, FilesListParams, FilesReadParams, FilesRenameParams,
+    FilesSearchParams, FilesWriteParams, InRoot,
 };
 use serde_json::Value;
 
@@ -17,7 +17,7 @@ pub enum Call {
     /// `_ai.localix/files/list`.
     List(Box<FilesListParams>),
     /// `_ai.localix/files/read`.
-    Read(Box<AtEntry>),
+    Read(Box<FilesReadParams>),
     /// `_ai.localix/files/write`.
     Write(Box<FilesWriteParams>),
     /// `_ai.localix/files/mkdir`.
@@ -80,7 +80,8 @@ impl Call {
     pub(crate) fn root(&self) -> &str {
         match self {
             Self::List(p) => p.root.as_str(),
-            Self::Read(p) | Self::Mkdir(p) => p.root.as_str(),
+            Self::Read(p) => p.root.as_str(),
+            Self::Mkdir(p) => p.root.as_str(),
             Self::Write(p) => p.root.as_str(),
             Self::Rename(p) => p.root.as_str(),
             Self::Delete(p) => p.root.as_str(),
@@ -105,7 +106,10 @@ impl From<Call> for Then {
     fn from(call: Call) -> Self {
         match call {
             Call::List(p) => Self::Op(FilesOp::List { path: p.path }),
-            Call::Read(p) => Self::Op(FilesOp::Read { path: p.path }),
+            Call::Read(p) => Self::Op(FilesOp::Read {
+                path: p.path,
+                bytes: p.bytes == Some(true),
+            }),
             Call::Write(p) => {
                 let FilesWriteParams {
                     path,

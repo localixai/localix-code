@@ -26,10 +26,12 @@ pub enum FilesOp {
         /// The folder, `""` the root.
         path: RelativePath,
     },
-    /// A file's size, time, hash and text (`_ai.localix/files/read`).
+    /// A file's size, time, hash and text, and its bytes when `bytes` (`_ai.localix/files/read`).
     Read {
         /// The file.
         path: EntryPath,
+        /// Its bytes are wanted too.
+        bytes: bool,
     },
     /// A file written whole and atomically, its mode kept (0644 for a new one), refused as
     /// `conflict` when it is not the version `base` names (`_ai.localix/files/write`). The core

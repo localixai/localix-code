@@ -9,6 +9,7 @@ mod machine;
 mod moves;
 mod places;
 mod shell;
+mod tools;
 mod trash;
 
 /// The Unix implementation of every port.

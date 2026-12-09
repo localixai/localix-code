@@ -14,7 +14,7 @@ fn answered(content: Content) -> localixd_contracts::ext::files::FilesReadResult
         hash: content.hash,
         bytes: content.bytes,
     };
-    answer(file, content.modified).unwrap()
+    answer(file, content.modified, false).unwrap()
 }
 
 #[test]

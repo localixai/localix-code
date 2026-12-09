@@ -64,7 +64,12 @@ pub(crate) fn located(hide: &Hide, answer: &Answer) -> Option<InRepository> {
     if !answer.exited(0) {
         return None;
     }
-    let top = resolve(hide.1, "/", answer.text().trim());
+    in_repository(hide, answer.text().trim())
+}
+
+/// What of `hide` is in the repository whose top git printed as `top`.
+pub(crate) fn in_repository(hide: &Hide, top: &str) -> Option<InRepository> {
+    let top = resolve(hide.1, "/", top);
     let folders: Vec<String> = hide
         .0
         .iter()

@@ -129,6 +129,28 @@ pub struct AtEntry {
     pub meta: Option<Meta>,
 }
 
+/// `_ai.localix/files/read`'s params: one file of a root, and whether its bytes are wanted too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub struct FilesReadParams {
+    /// The folder.
+    pub root: Root,
+    /// The file.
+    pub path: EntryPath,
+    /// Send the file's bytes too (`data`), whatever they are, when it is no larger than
+    /// [`FILE_READ_BYTES`]: an image a chat attaches. Not said: no bytes.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bytes: Option<bool>,
+    /// ACP's extension space.
+    #[serde(rename = "_meta", default, deserialize_with = "present")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meta: Option<Meta>,
+}
+
 /// `_ai.localix/files/read`'s result: text when it is text, nothing when binary or too large.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
@@ -151,6 +173,14 @@ pub struct FilesReadResult {
     pub binary: bool,
     /// Larger than the read's limit: no text is sent.
     pub too_large: bool,
+    /// The file's bytes, when the read asked for them and it is no larger than
+    /// [`FILE_READ_BYTES`].
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub data: Option<Base64>,
     /// ACP's extension space.
     #[serde(rename = "_meta", default, deserialize_with = "present")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -367,6 +397,7 @@ crate::wire::objects!(
     FilesListParams,
     FilesListResult,
     AtEntry,
+    FilesReadParams,
     FilesReadResult,
     WriteWire,
     FilesWriteResult,

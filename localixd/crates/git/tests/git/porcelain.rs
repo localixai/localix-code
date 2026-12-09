@@ -149,10 +149,16 @@ fn files(model: &Model) -> Vec<GitFile> {
         from: from.map(str::to_owned),
         index: index.into(),
         worktree: worktree.into(),
+        staged: None,
+        changed: None,
     };
     model
         .records
         .iter()
+        // A folder git names untracked is a repository of its own, not a change.
+        .filter(|record| {
+            !matches!(record, Record::Untracked { path, ignored: false } if path.ends_with('/'))
+        })
         .map(|record| match record {
             Record::Changed { xy, path } => file(path, None, state(xy[0]), state(xy[1])),
             Record::Moved { xy, path, from } => file(path, Some(from), state(xy[0]), state(xy[1])),

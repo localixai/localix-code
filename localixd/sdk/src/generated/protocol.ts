@@ -311,7 +311,7 @@ export interface AgentRequests {
    */
   "_ai.localix/files/list": { params: T.FilesListParams; result: T.FilesListResult };
   /**
-   * One file: its text when it is text and small enough, and always its size and hash.
+   * One file: its text when it is text and small enough, and always its size and hash; with `bytes`, its bytes too (`data`, base64) when it is no larger than 4 MiB.
    */
   "_ai.localix/files/read": { params: T.FilesReadParams; result: T.FilesReadResult };
   /**
@@ -378,6 +378,46 @@ export interface AgentRequests {
    * Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms.
    */
   "_ai.localix/git/discard": { params: T.GitDiscardParams; result: T.GitDiscardResult };
+  /**
+   * Stages, unstages or reverts one change block of a file, only while its diff still has the block where the client saw it.
+   */
+  "_ai.localix/git/apply": { params: T.GitApplyParams; result: T.GitApplyResult };
+  /**
+   * Undoes the last commit: the branch goes back to its parent (none for the first commit), its changes left staged.
+   */
+  "_ai.localix/git/uncommit": { params: T.GitUncommitParams; result: T.GitUncommitResult };
+  /**
+   * Makes a local branch at the head and switches to it.
+   */
+  "_ai.localix/git/branch": { params: T.GitBranchParams; result: T.GitBranchResult };
+  /**
+   * Fetches from the remotes, never asking at a prompt.
+   */
+  "_ai.localix/git/fetch": { params: T.GitFetchParams; result: T.GitFetchResult };
+  /**
+   * Pulls the branch's upstream into it, never asking at a prompt.
+   */
+  "_ai.localix/git/pull": { params: T.GitPullParams; result: T.GitPullResult };
+  /**
+   * Pushes the branch to its upstream, or to the remote, making it the upstream; never asks at a prompt.
+   */
+  "_ai.localix/git/push": { params: T.GitPushParams; result: T.GitPushResult };
+  /**
+   * Makes the folder a repository.
+   */
+  "_ai.localix/git/init": { params: T.GitInitParams; result: T.GitInitResult };
+  /**
+   * The uncommitted changes under the folder (with `staged`, what is staged) against the head as one patch, and the untracked files by name.
+   */
+  "_ai.localix/git/patch": { params: T.GitPatchParams; result: T.GitPatchResult };
+  /**
+   * One commit: its header, what it touched and its patch.
+   */
+  "_ai.localix/git/show": { params: T.GitShowParams; result: T.GitShowResult };
+  /**
+   * The repositories under the folder, three folders down at most, past `node_modules`, `target` and hidden folders.
+   */
+  "_ai.localix/git/repositories": { params: T.GitRepositoriesParams; result: T.GitRepositoriesResult };
   /**
    * Each harness's usage as it last said it in the `_meta` of its updates and answers, read by its definition's `limits`; a harness without `limits` is `unavailable`, `not-supported`. Only the harnesses the device may see.
    */

@@ -53,8 +53,8 @@ pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,
-    GitFailure, GitOp, ListingCall, MachineFacts, Print, ProjectRead, ReadAnswer, ReadCall,
-    RootKind, WatchCall, WatchEvent,
+    GitFailure, GitMaking, GitOp, GitPaths, ListingCall, MachineFacts, Print, ProjectRead,
+    ReadAnswer, ReadCall, RootKind, WatchCall, WatchEvent,
 };
 pub use io::{McpCall, McpCallId, McpReply};
 pub use localixd_contracts::access::DeviceGrant;

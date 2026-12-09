@@ -6,6 +6,7 @@
 //! environment, `localixd_git::environment`), else a walk of the tree. A warm project's root
 //! (the core's `ListingCall`) is read as it warms and kept until a change under it.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -22,6 +23,7 @@ use localixd_files::listing::{
 };
 use localixd_files::listings::{Ask, Listings, Ticket};
 use localixd_files::rank::rank;
+use localixd_os::Tools as _;
 use localixd_process::{Ended, Exit, Program, Run};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
@@ -227,7 +229,15 @@ async fn listing_of(
 /// What `git ls-files` lists under `root`; `None` when the root is in no repository or git
 /// cannot say (it failed, or ran past its deadline).
 async fn git_listing(root: &str, env: &[(OsString, OsString)]) -> Option<Listing> {
-    let program = Program::new("git")
+    let named: BTreeMap<String, String> = (env.iter())
+        .map(|(name, value)| {
+            (
+                name.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    let program = Program::new(localixd_os::Native::git(&named))
         .args(["-C", root])
         .args(GIT_ARGS)
         .env(localixd_git::environment(env));

@@ -105,6 +105,8 @@ fn tracked(fields: &[u8], skip: usize) -> Option<GitFile> {
             .map(|i| rest.get(i + 1..))??;
     }
     (!rest.is_empty()).then(|| GitFile {
+        staged: None,
+        changed: None,
         path: text(rest),
         from: None,
         index: state(xy.first()).into(),
@@ -114,6 +116,8 @@ fn tracked(fields: &[u8], skip: usize) -> Option<GitFile> {
 
 fn untracked(path: &[u8], kind: GitState) -> GitFile {
     GitFile {
+        staged: None,
+        changed: None,
         path: text(path),
         from: None,
         index: kind.into(),
@@ -148,6 +152,9 @@ pub fn parse_status(output: &[u8], cap: usize, mut keep: impl FnMut(&GitFile) ->
                 worktree: GitState::Conflicted.into(),
                 ..file
             }),
+            // Every untracked file is listed one by one, so a folder named here is a
+            // repository of its own (it has a `.git`): not this one's change.
+            Some(b'?') if rest.ends_with(b"/") => None,
             Some(b'?') => Some(untracked(rest, GitState::Untracked)),
             Some(b'!') => Some(untracked(rest, GitState::Ignored)),
             _ => None,
@@ -172,6 +179,8 @@ mod tests {
 
     fn file(path: &str, from: Option<&str>, index: GitState, worktree: GitState) -> GitFile {
         GitFile {
+            staged: None,
+            changed: None,
             path: path.to_owned(),
             from: from.map(str::to_owned),
             index: index.into(),
@@ -192,6 +201,7 @@ mod tests {
             "old name.txt",
             "u UU N... 100644 100644 100644 100644 aa bb cc both.txt",
             "? new.txt",
+            "? nested repository/",
             "",
         ]
         .join("\0");

@@ -4,113 +4,44 @@
 //! (`files::said`). Nothing is read on a timer: a client reads again when
 //! `_ai.localix/files/changed` says the repository changed.
 
-use localixd_contracts::ext::files::{InRoot, Root};
-use localixd_contracts::ext::git::{
-    GitCheckoutParams, GitCommitParams, GitCommitResult, GitDiffParams, GitLogParams,
-    GitPathsParams,
-};
+mod parse;
+
+use localixd_contracts::ext::files::Root;
+use localixd_contracts::ext::git::GitCommitResult;
 use serde_json::Value;
 
 use crate::access::touches::{Touched, Touches};
 use crate::files::{given, said};
 use crate::io::{GitAnswer, GitCall, GitDone, GitOp, ReadAnswer, ReadCall};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
-use crate::route::{Family, Parsed, params};
+use crate::route::{Family, Parsed};
 use crate::{ConnId, HarnessConn, World};
 
-/// A client's request of a folder's repository.
+/// A `_ai.localix/git/*` call: its method, the folder it names and what it asks.
 #[derive(Debug, PartialEq)]
-pub enum Call {
-    /// `_ai.localix/git/status`.
-    Status(Box<InRoot>),
-    /// `_ai.localix/git/diff`.
-    Diff(Box<GitDiffParams>),
-    /// `_ai.localix/git/branches`.
-    Branches(Box<InRoot>),
-    /// `_ai.localix/git/log`.
-    Log(Box<GitLogParams>),
-    /// `_ai.localix/git/stage`.
-    Stage(Box<GitPathsParams>),
-    /// `_ai.localix/git/unstage`.
-    Unstage(Box<GitPathsParams>),
-    /// `_ai.localix/git/commit`.
-    Commit(Box<GitCommitParams>),
-    /// `_ai.localix/git/checkout`.
-    Checkout(Box<GitCheckoutParams>),
-    /// `_ai.localix/git/discard`.
-    Discard(Box<GitPathsParams>),
+pub struct Call {
+    method: &'static str,
+    root: Root,
+    op: GitOp,
 }
 
 impl Family for Call {
-    fn parse(method: &str, given: Value) -> Parsed<Self> {
-        let given = self::given(given);
-        Parsed::Mine(match method {
-            "_ai.localix/git/status" => params(given).map(|p| Self::Status(Box::new(p))),
-            "_ai.localix/git/diff" => params(given).map(|p| Self::Diff(Box::new(p))),
-            "_ai.localix/git/branches" => params(given).map(|p| Self::Branches(Box::new(p))),
-            "_ai.localix/git/log" => params(given).map(|p| Self::Log(Box::new(p))),
-            "_ai.localix/git/stage" => params(given).map(|p| Self::Stage(Box::new(p))),
-            "_ai.localix/git/unstage" => params(given).map(|p| Self::Unstage(Box::new(p))),
-            "_ai.localix/git/commit" => params(given).map(|p| Self::Commit(Box::new(p))),
-            "_ai.localix/git/checkout" => params(given).map(|p| Self::Checkout(Box::new(p))),
-            "_ai.localix/git/discard" => params(given).map(|p| Self::Discard(Box::new(p))),
-            _ => return Parsed::Other(given),
-        })
+    fn parse(method: &str, params: Value) -> Parsed<Self> {
+        let params = given(params);
+        match parse::parsed(method, params.clone()) {
+            None => Parsed::Other(params),
+            Some((method, read)) => Parsed::Mine(read.map(|(root, op)| Self { method, root, op })),
+        }
     }
 
     fn method(&self) -> &'static str {
-        match self {
-            Self::Status(_) => "_ai.localix/git/status",
-            Self::Diff(_) => "_ai.localix/git/diff",
-            Self::Branches(_) => "_ai.localix/git/branches",
-            Self::Log(_) => "_ai.localix/git/log",
-            Self::Stage(_) => "_ai.localix/git/stage",
-            Self::Unstage(_) => "_ai.localix/git/unstage",
-            Self::Commit(_) => "_ai.localix/git/commit",
-            Self::Checkout(_) => "_ai.localix/git/checkout",
-            Self::Discard(_) => "_ai.localix/git/discard",
-        }
+        self.method
     }
 }
 
-impl Call {
-    fn root(&self) -> &Root {
-        match self {
-            Self::Status(p) | Self::Branches(p) => &p.root,
-            Self::Diff(p) => &p.root,
-            Self::Log(p) => &p.root,
-            Self::Stage(p) | Self::Unstage(p) | Self::Discard(p) => &p.root,
-            Self::Commit(p) => &p.root,
-            Self::Checkout(p) => &p.root,
-        }
-    }
-
-    /// What the shell asks git.
-    fn op(self) -> GitOp {
-        match self {
-            Self::Status(_) => GitOp::Status,
-            Self::Diff(p) => GitOp::Diff {
-                path: p.path,
-                staged: p.staged,
-            },
-            Self::Branches(_) => GitOp::Branches,
-            Self::Log(p) => GitOp::Log {
-                skip: p.skip,
-                limit: p.limit,
-            },
-            Self::Stage(p) => GitOp::Stage(p.paths),
-            Self::Unstage(p) => GitOp::Unstage(p.paths),
-            Self::Commit(p) => GitOp::Commit(p.message),
-            Self::Checkout(p) => GitOp::Checkout(p.branch),
-            Self::Discard(p) => GitOp::Discard(p.paths),
-        }
-    }
-}
-
-/// Every git call touches its root.
 impl Touches for Call {
     fn touches(&self) -> Touched<'_> {
-        Touched::root(self.root().as_str())
+        Touched::root(self.root.as_str())
     }
 }
 
@@ -154,11 +85,11 @@ impl Machine for Git {
     type HarnessNote = machine::Unfilled;
 
     fn call(&mut self, world: &mut World, from: Caller, call: Call) {
-        let root = call.root().as_str().to_owned();
+        let root = call.root.as_str().to_owned();
         let waiting = machine::Waiting::Git(Waiting::Root {
             from,
             root: root.clone(),
-            op: call.op(),
+            op: call.op,
         });
         world.read(ReadCall::Folder(root), waiting);
     }
@@ -185,6 +116,9 @@ impl Machine for Git {
                     Ok(GitDone::Diff(result)) => world.serialized(&result),
                     Ok(GitDone::Branches(result)) => world.serialized(&result),
                     Ok(GitDone::Log(result)) => world.serialized(&result),
+                    Ok(GitDone::Patch(result)) => world.serialized(&result),
+                    Ok(GitDone::Show(result)) => world.serialized(&result),
+                    Ok(GitDone::Repositories(result)) => world.serialized(&result),
                     Ok(GitDone::Changed) => Ok(Value::Object(serde_json::Map::new())),
                     Ok(GitDone::Committed(commit)) => {
                         world.serialized(&GitCommitResult { commit, meta: None })

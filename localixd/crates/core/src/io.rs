@@ -22,7 +22,7 @@ pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};
 pub use files::{FolderRead, Print, ProjectRead, ReadAnswer, ReadCall, RootKind};
 pub use files_call::{FilesCall, FilesDone, FilesFailure, FilesOp};
-pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
+pub use git::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths};
 pub use harness_change::{ChangeFailure, HarnessChange};
 pub use machine_facts::MachineFacts;
 pub use mcp::{McpCall, McpCallId, McpReply};

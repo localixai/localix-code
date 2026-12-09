@@ -3,7 +3,9 @@
 //! deletes one.
 
 use localixd_contracts::ext::git::{CommitMessage, LogLimit, LogSkip};
-use localixd_git::{Commit, Diff, Discard, GitError, GitPath, Hide, Log, Stage, Status, Unstage};
+use localixd_git::{
+    Asking, Commit, Diff, Discard, GitError, GitPath, Hide, Log, Making, Shown, Stage, Unstage,
+};
 
 use super::support::{Repo, entry, root};
 
@@ -28,7 +30,7 @@ fn holding_home() -> (Repo, Hide) {
 }
 
 fn sorted_paths(repo: &Repo, folder: &std::path::Path, hide: &Hide) -> Vec<String> {
-    let status = repo.op(Status::start(&root(folder), hide)).unwrap();
+    let status = repo.status(&root(folder), hide, Asking::default()).unwrap();
     let mut paths: Vec<String> = status.files.into_iter().map(|file| file.path).collect();
     paths.sort();
     paths
@@ -39,8 +41,11 @@ fn status_names_the_persons_files_never_the_daemons() {
     let (repo, hide) = holding_home();
     let mine = ["a.txt", "b.txt", "src/c.txt"];
     assert_eq!(sorted_paths(&repo, &repo.path, &hide), mine);
-    // Paths are from the repository's top, as git's `-z` status gives them.
-    assert_eq!(sorted_paths(&repo, &repo.path.join("src"), &hide), mine);
+    // A folder in the repository is told only what is under it, each path from the folder.
+    assert_eq!(
+        sorted_paths(&repo, &repo.path.join("src"), &hide),
+        ["c.txt"]
+    );
 }
 
 /// A path like `.localixd/../.localixd/harnesses.toml` cannot reach an operation here: an
@@ -52,7 +57,7 @@ fn a_diff_of_a_hidden_file_is_refused_staging_everything_leaves_them_out() {
     let refused = repo.op(Diff::start(
         &root,
         &entry(".localixd/daemon.db"),
-        false,
+        Shown::default(),
         &hide,
     ));
     assert!(
@@ -69,7 +74,9 @@ fn a_diff_of_a_hidden_file_is_refused_staging_everything_leaves_them_out() {
     assert_eq!(staged, ["a.txt", "b.txt", "src/c.txt"]);
     let made = repo.op(Commit::start(
         &root,
-        &CommitMessage::try_from("all".to_owned()).unwrap(),
+        Making::New(CommitMessage::try_from("all".to_owned()).unwrap()),
+        false,
+        &hide,
     ));
     assert!(made.is_ok(), "{made:?}");
     let committed = repo.git(&["show", "--name-only", "--format=", "HEAD"]);
@@ -82,6 +89,7 @@ fn a_diff_of_a_hidden_file_is_refused_staging_everything_leaves_them_out() {
         &root,
         LogSkip::new(0).unwrap(),
         LogLimit::new(5).unwrap(),
+        None,
     ));
     assert_eq!(page.unwrap().commits.len(), 2);
 }
@@ -89,8 +97,13 @@ fn a_diff_of_a_hidden_file_is_refused_staging_everything_leaves_them_out() {
 #[test]
 fn discarding_everything_deletes_the_persons_new_files_never_the_daemons() {
     let (repo, hide) = holding_home();
-    repo.op(Discard::start(&repo.root(), &[GitPath::root()], &hide))
-        .unwrap();
+    repo.op(Discard::start(
+        &repo.root(),
+        &[GitPath::root()],
+        false,
+        &hide,
+    ))
+    .unwrap();
     assert_eq!(repo.read("b.txt"), None);
     assert_eq!(repo.read("a.txt").as_deref(), Some("one\n"));
     for kept in [
@@ -114,7 +127,7 @@ fn hidden_folders_are_left_out_through_a_linked_root() {
     let links = tempfile::tempdir().unwrap();
     let link = links.path().join("linked");
     std::os::unix::fs::symlink(&repo.path, &link).unwrap();
-    let top = repo.op(Status::start(&root(&link), &hide)).unwrap();
+    let top = repo.status(&root(&link), &hide, Asking::default()).unwrap();
     assert!(
         top.files
             .iter()

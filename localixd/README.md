@@ -140,7 +140,8 @@ advertises `ai.localix/terminals` also gets a command's output, and one that adv
 `ai.localix/state` what still runs in a session after its turn (commands, watchers, subagents),
 which v1 has no update for. Besides sessions, a client can read
 and write the machine's files (a write takes text or any bytes, so a phone can put a file it
-picked where an agent reads it) and git and each agent's plan usage through the daemon's own methods: what
+picked where an agent reads it), use git (status, diffs, staging a single block, commits,
+branches, fetch, pull and push, with the person's own git and identity) and read each agent's plan usage through the daemon's own methods: what
 the agent says in its stream or answers from its own program (Claude Code and Codex out of the
 box), kept across restarts; the daemon never reads a credential to learn it. It also keeps the
 models the person starred, one list for every client of the machine (`_ai.localix/models/favorites`,

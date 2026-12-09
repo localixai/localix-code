@@ -74,11 +74,12 @@ pub fn list(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
     }))
 }
 
-/// `files/read`: a file's size, time, hash, and its text when it is text and small enough.
+/// `files/read`: a file's size, time, hash, and its text when it is text and small enough; with
+/// `bytes`, its bytes too while it is small enough.
 ///
 /// # Errors
 /// `outside`, `missing`, `not-a-file` about `path`; the machine's failure.
-pub fn read(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
+pub fn read(root: &str, path: &str, bytes: bool) -> Result<FilesDone, FilesFailure> {
     let root = Path::new(root);
     let file = resolve(root, path)?;
     let content =
@@ -88,8 +89,8 @@ pub fn read(root: &str, path: &str) -> Result<FilesDone, FilesFailure> {
         hash: content.hash,
         bytes: content.bytes,
     };
-    let answered =
-        answer(read, content.modified).map_err(|error| FilesFailure::Failed(error.to_string()))?;
+    let answered = answer(read, content.modified, bytes)
+        .map_err(|error| FilesFailure::Failed(error.to_string()))?;
     Ok(FilesDone::Read(Box::new(answered)))
 }
 

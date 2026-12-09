@@ -3,7 +3,7 @@
 //! given up on after the daemon's 2 s); what to send is decided here.
 
 use localixd_contracts::ext::files::{FILE_READ_BYTES, FilesReadResult};
-use localixd_contracts::wire::{Count, NonNegative, WireError};
+use localixd_contracts::wire::{Base64, Count, NonNegative, WireError};
 
 /// How much of a file is looked at to tell text from binary: a NUL byte in it means binary.
 pub const SNIFF_BYTES: usize = 8000;
@@ -65,14 +65,20 @@ pub struct ReadFile {
 
 /// `files/read`'s answer for `file`, modified at `modified` (milliseconds since the epoch, with
 /// their fraction as `stat` gives it): text when it is text and no larger than
-/// [`FILE_READ_BYTES`], decoded as `TextDecoder` does (a byte that is not UTF-8 replaced).
+/// [`FILE_READ_BYTES`], decoded as `TextDecoder` does (a byte that is not UTF-8 replaced); with
+/// `bytes`, the bytes themselves too, under the same limit.
 ///
 /// # Errors
 /// A size past what the wire's numbers hold (2^53 bytes), which no file has.
-pub fn answer(file: ReadFile, modified: NonNegative) -> Result<FilesReadResult, WireError> {
+pub fn answer(
+    file: ReadFile,
+    modified: NonNegative,
+    bytes: bool,
+) -> Result<FilesReadResult, WireError> {
     let binary = !is_text(&file.bytes);
     let too_large = !read_whole(file.size);
     let size = Count::new(file.size)?;
+    let data = (bytes && !too_large).then(|| Base64::new(file.bytes.clone()));
     let text = (!binary && !too_large).then(|| match String::from_utf8(file.bytes) {
         Ok(text) => text,
         Err(bytes) => String::from_utf8_lossy(bytes.as_bytes()).into_owned(),
@@ -84,6 +90,7 @@ pub fn answer(file: ReadFile, modified: NonNegative) -> Result<FilesReadResult, 
         text,
         binary,
         too_large,
+        data,
         meta: None,
     })
 }

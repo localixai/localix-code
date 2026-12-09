@@ -9,7 +9,8 @@
 //! - [`Machine`]: what the machine is (kernel, host, processors, memory, its names);
 //! - [`Shell`]: the person's shell, how a terminal's shell says its marks, the login `PATH`, a
 //!   script line, the console's width;
-//! - [`Trash`]: the person's trash, where a deleted file waits to be put back.
+//! - [`Trash`]: the person's trash, where a deleted file waits to be put back;
+//! - [`Tools`]: which file git is run as.
 //!
 //! Blocking calls of std's file system only: an async caller runs them where it may block. On
 //! Windows the module `windows` also holds the safe pieces the adapters' own Windows sides are
@@ -20,6 +21,7 @@ mod files;
 mod machine;
 mod places;
 mod shell;
+mod tools;
 mod trash;
 
 #[cfg(unix)]
@@ -35,6 +37,7 @@ pub use files::{FileId, PrivateFiles};
 pub use machine::{Machine, MachineSaid};
 pub use places::{BrowserFolder, PathStyle, Places};
 pub use shell::{Marked, Shell};
+pub use tools::Tools;
 pub use trash::Trash;
 
 /// Every port as this system implements it, chosen once, here.

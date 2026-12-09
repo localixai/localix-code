@@ -86,7 +86,35 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/git/discard",
-        done("tracked files back to the index, untracked ones deleted"),
+        done("tracked files back to the index, untracked ones deleted or to the trash"),
+    ),
+    (
+        "_ai.localix/git/apply",
+        done("one block, only while the diff has it there; `stale` when not"),
+    ),
+    (
+        "_ai.localix/git/uncommit",
+        done("`git reset --soft HEAD~1`; the first commit's branch made unborn"),
+    ),
+    (
+        "_ai.localix/git/branch",
+        done("`git switch -c` at the head"),
+    ),
+    ("_ai.localix/git/fetch", done("never asks at a prompt")),
+    ("_ai.localix/git/pull", done("never asks at a prompt")),
+    (
+        "_ai.localix/git/push",
+        done("to the upstream, else to the remote with `-u`; never asks at a prompt"),
+    ),
+    ("_ai.localix/git/init", done("`git init`")),
+    (
+        "_ai.localix/git/patch",
+        done("against the head, untracked files by name"),
+    ),
+    ("_ai.localix/git/show", done("`git show --stat --patch`")),
+    (
+        "_ai.localix/git/repositories",
+        done("three folders down, past `node_modules`, `target` and hidden folders"),
     ),
     (
         "_ai.localix/usage/list",

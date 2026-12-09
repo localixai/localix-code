@@ -37,7 +37,7 @@
       "_ai.localix/files/read": {
         "request": "#/$defs/FilesReadParams",
         "result": "#/$defs/FilesReadResult",
-        "description": "One file: its text when it is text and small enough, and always its size and hash."
+        "description": "One file: its text when it is text and small enough, and always its size and hash; with `bytes`, its bytes too (`data`, base64) when it is no larger than 4 MiB."
       },
       "_ai.localix/files/write": {
         "request": "#/$defs/FilesWriteParams",
@@ -118,6 +118,56 @@
         "request": "#/$defs/GitDiscardParams",
         "result": "#/$defs/GitDiscardResult",
         "description": "Throws away the work tree changes of the paths: a tracked file goes back to the index, an untracked one is deleted. The index is left as it is. Destructive: the client confirms."
+      },
+      "_ai.localix/git/apply": {
+        "request": "#/$defs/GitApplyParams",
+        "result": "#/$defs/GitApplyResult",
+        "description": "Stages, unstages or reverts one change block of a file, only while its diff still has the block where the client saw it."
+      },
+      "_ai.localix/git/uncommit": {
+        "request": "#/$defs/GitUncommitParams",
+        "result": "#/$defs/GitUncommitResult",
+        "description": "Undoes the last commit: the branch goes back to its parent (none for the first commit), its changes left staged."
+      },
+      "_ai.localix/git/branch": {
+        "request": "#/$defs/GitBranchParams",
+        "result": "#/$defs/GitBranchResult",
+        "description": "Makes a local branch at the head and switches to it."
+      },
+      "_ai.localix/git/fetch": {
+        "request": "#/$defs/GitFetchParams",
+        "result": "#/$defs/GitFetchResult",
+        "description": "Fetches from the remotes, never asking at a prompt."
+      },
+      "_ai.localix/git/pull": {
+        "request": "#/$defs/GitPullParams",
+        "result": "#/$defs/GitPullResult",
+        "description": "Pulls the branch's upstream into it, never asking at a prompt."
+      },
+      "_ai.localix/git/push": {
+        "request": "#/$defs/GitPushParams",
+        "result": "#/$defs/GitPushResult",
+        "description": "Pushes the branch to its upstream, or to the remote, making it the upstream; never asks at a prompt."
+      },
+      "_ai.localix/git/init": {
+        "request": "#/$defs/GitInitParams",
+        "result": "#/$defs/GitInitResult",
+        "description": "Makes the folder a repository."
+      },
+      "_ai.localix/git/patch": {
+        "request": "#/$defs/GitPatchParams",
+        "result": "#/$defs/GitPatchResult",
+        "description": "The uncommitted changes under the folder (with `staged`, what is staged) against the head as one patch, and the untracked files by name."
+      },
+      "_ai.localix/git/show": {
+        "request": "#/$defs/GitShowParams",
+        "result": "#/$defs/GitShowResult",
+        "description": "One commit: its header, what it touched and its patch."
+      },
+      "_ai.localix/git/repositories": {
+        "request": "#/$defs/GitRepositoriesParams",
+        "result": "#/$defs/GitRepositoriesResult",
+        "description": "The repositories under the folder, three folders down at most, past `node_modules`, `target` and hidden folders."
       },
       "_ai.localix/usage/list": {
         "request": "#/$defs/UsageListParams",
@@ -1575,6 +1625,9 @@
         "path": {
           "type": "string",
           "maxLength": 4096
+        },
+        "bytes": {
+          "type": "boolean"
         }
       },
       "required": ["root", "path"],
@@ -1604,6 +1657,11 @@
         },
         "tooLarge": {
           "type": "boolean"
+        },
+        "data": {
+          "type": "string",
+          "maxLength": 33554432,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
         },
         "_meta": {
           "type": "object",
@@ -1837,7 +1895,14 @@
         }
       },
       "required": ["root", "path", "base"],
-      "oneOf": [{ "required": ["text"] }, { "required": ["data"] }],
+      "oneOf": [
+        {
+          "required": ["text"]
+        },
+        {
+          "required": ["data"]
+        }
+      ],
       "x-side": "agent",
       "x-method": "_ai.localix/files/write"
     },
@@ -1997,9 +2062,17 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536
+        },
+        "amend": {
+          "default": false,
+          "type": "boolean"
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "message"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/commit"
     },
@@ -2043,6 +2116,14 @@
         "staged": {
           "default": false,
           "type": "boolean"
+        },
+        "whole": {
+          "default": false,
+          "type": "boolean"
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
         }
       },
       "required": ["root", "path"],
@@ -2093,9 +2174,17 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
+        },
+        "trash": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/discard"
     },
@@ -2112,6 +2201,438 @@
       },
       "x-side": "agent",
       "x-method": "_ai.localix/git/discard"
+    },
+    "GitApplyParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "from": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "action": {
+          "type": "string",
+          "enum": ["stage", "unstage", "revert"]
+        },
+        "block": {
+          "type": "object",
+          "properties": {
+            "oldStart": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "oldLines": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "newStart": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "newLines": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["oldStart", "oldLines", "newStart", "newLines", "lines"]
+        }
+      },
+      "required": ["root", "path", "action", "block"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/apply"
+    },
+    "GitApplyResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/apply"
+    },
+    "GitUncommitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/uncommit"
+    },
+    "GitUncommitResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/uncommit"
+    },
+    "GitBranchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root", "branch"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branch"
+    },
+    "GitBranchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/branch"
+    },
+    "GitFetchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/fetch"
+    },
+    "GitFetchResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/fetch"
+    },
+    "GitPullParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/pull"
+    },
+    "GitPullResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/pull"
+    },
+    "GitPushParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/push"
+    },
+    "GitPushResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/push"
+    },
+    "GitInitParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/init"
+    },
+    "GitInitResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/init"
+    },
+    "GitPatchParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "staged": {
+          "default": false,
+          "type": "boolean"
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/patch"
+    },
+    "GitPatchResult": {
+      "type": "object",
+      "properties": {
+        "patch": {
+          "type": "string"
+        },
+        "untracked": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["patch", "untracked", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/patch"
+    },
+    "GitShowParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{4,64}$"
+        }
+      },
+      "required": ["root", "commit"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/show"
+    },
+    "GitShowResult": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["text", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/show"
+    },
+    "GitRepositoriesParams": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["root"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/repositories"
+    },
+    "GitRepositoriesResult": {
+      "type": "object",
+      "properties": {
+        "repositories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["repositories", "truncated"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/git/repositories"
     },
     "GitLogParams": {
       "type": "object",
@@ -2139,6 +2660,11 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        },
+        "base": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
         }
       },
       "required": ["root"],
@@ -2212,6 +2738,22 @@
             },
             {
               "type": "string",
+              "const": "stale"
+            },
+            {
+              "type": "string",
+              "const": "no-remote"
+            },
+            {
+              "type": "string",
+              "const": "no-commit"
+            },
+            {
+              "type": "string",
+              "const": "no-git"
+            },
+            {
+              "type": "string",
               "const": "failed"
             },
             {
@@ -2229,6 +2771,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "output": {
+          "type": "string"
         }
       },
       "required": ["kind", "message"]
@@ -2256,9 +2801,13 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/stage"
     },
@@ -2290,6 +2839,14 @@
             "type": "string"
           },
           "additionalProperties": {}
+        },
+        "counts": {
+          "default": false,
+          "type": "boolean"
+        },
+        "ignored": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": ["root"],
@@ -2431,6 +2988,38 @@
                     "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
                   }
                 ]
+              },
+              "staged": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["added", "removed"]
+              },
+              "changed": {
+                "type": "object",
+                "properties": {
+                  "added": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "removed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": ["added", "removed"]
               }
             },
             "required": ["path", "index", "worktree"]
@@ -2438,6 +3027,47 @@
         },
         "truncated": {
           "type": "boolean"
+        },
+        "operation": {
+          "description": "An operation a client does not know is shown as one under way.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "merge"
+            },
+            {
+              "type": "string",
+              "const": "rebase"
+            },
+            {
+              "type": "string",
+              "const": "cherry-pick"
+            },
+            {
+              "type": "string",
+              "const": "revert"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "remote": {
+          "type": "string"
+        },
+        "remoteUrl": {
+          "type": "string"
+        },
+        "defaultBranch": {
+          "type": "string"
+        },
+        "ignored": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "_meta": {
           "type": "object",
@@ -2474,9 +3104,13 @@
             "type": "string",
             "maxLength": 4096
           }
+        },
+        "all": {
+          "default": false,
+          "type": "boolean"
         }
       },
-      "required": ["root", "paths"],
+      "required": ["root"],
       "x-side": "agent",
       "x-method": "_ai.localix/git/unstage"
     },

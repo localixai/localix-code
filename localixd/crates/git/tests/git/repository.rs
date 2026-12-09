@@ -2,7 +2,7 @@
 //! person's own git.
 
 use localixd_contracts::ext::git::{GitFile, GitState};
-use localixd_git::{Diff, Hide, Status};
+use localixd_git::{Asking, Diff, Hide, Shown};
 
 use super::support::{Repo, entry};
 use GitState::{Modified, Renamed, Unmodified, Untracked};
@@ -14,7 +14,7 @@ fn a_real_repository_its_branch_a_change_a_rename_staged_a_new_file() {
     repo.git(&["mv", "old name.txt", "new name.txt"]);
     repo.write("b.txt", "new\n");
     let status = repo
-        .op(Status::start(&repo.root(), &Hide::nothing()))
+        .status(&repo.root(), &Hide::nothing(), Asking::default())
         .unwrap();
     assert!(status.repository && !status.truncated);
     assert_eq!(status.branch.as_deref(), Some("main"));
@@ -23,6 +23,8 @@ fn a_real_repository_its_branch_a_change_a_rename_staged_a_new_file() {
         from: from.map(str::to_owned),
         index: index.into(),
         worktree: worktree.into(),
+        staged: None,
+        changed: None,
     };
     assert_eq!(
         status.files,
@@ -36,16 +38,26 @@ fn a_real_repository_its_branch_a_change_a_rename_staged_a_new_file() {
         .ran
         .borrow()
         .iter()
-        .map(|plan| plan.args().collect::<Vec<_>>().join(" "))
+        .map(|plan| plan.args().skip(5).collect::<Vec<_>>().join(" "))
         .collect();
-    assert_eq!(asked.len(), 1, "nothing hidden asks for no top: {asked:?}");
+    // The folder in its repository, its status, the operation under way, the remotes: no more,
+    // and nothing that counts or lists what is ignored unless asked.
+    assert_eq!(
+        asked,
+        [
+            "rev-parse --show-toplevel --show-prefix",
+            "status --porcelain=v2 -z --branch --untracked-files=all -- .",
+            "cat-file --batch-check",
+            "remote -v",
+        ]
+    );
 }
 
 #[test]
 fn a_folder_outside_any_repository_says_so() {
     let folder = Repo::folder();
     let status = folder
-        .op(Status::start(&folder.root(), &Hide::nothing()))
+        .status(&folder.root(), &Hide::nothing(), Asking::default())
         .unwrap();
     assert!(!status.repository && status.files.is_empty());
 }
@@ -66,7 +78,7 @@ fn reading_the_status_never_writes_the_index() {
         std::fs::metadata(&index).unwrap().modified().unwrap()
     };
     let before = dated();
-    repo.op(Status::start(&repo.root(), &Hide::nothing()))
+    repo.status(&repo.root(), &Hide::nothing(), Asking::default())
         .unwrap();
     assert_eq!(
         std::fs::metadata(&index).unwrap().modified().unwrap(),
@@ -86,7 +98,15 @@ fn the_work_tree_the_index_and_a_new_file_as_all_added() {
     let repo = Repo::committed();
     repo.write("a.txt", "two\n");
     let diff = |path: &str, staged: bool| {
-        let step = Diff::start(&repo.root(), &entry(path), staged, &Hide::nothing());
+        let step = Diff::start(
+            &repo.root(),
+            &entry(path),
+            Shown {
+                staged,
+                ..Shown::default()
+            },
+            &Hide::nothing(),
+        );
         repo.op(step).unwrap().diff
     };
     assert!(diff("a.txt", false).contains("-one\n+two"));

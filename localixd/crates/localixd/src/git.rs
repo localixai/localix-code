@@ -4,20 +4,25 @@
 //! each [`Answer`], until it ends. What it ended with is mailed to the core as [`Input::Git`].
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
+use std::io;
 use std::path::{Path, PathBuf};
 
-use localixd_os::Places as _;
+use localixd_os::{Places as _, Tools as _};
 use std::sync::Arc;
 
 use localixd_contracts::ext::files::{EntryPath, Root};
+use localixd_contracts::ext::git::{GitErrorKind, GitRefusal, GitStatusResult};
 use localixd_contracts::frame::AskId;
-use localixd_core::{GitAnswer, GitCall, GitDone, GitFailure, GitOp, Input};
+use localixd_core::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths, Input};
 use localixd_git::{
-    Answer, Branches, Checkout, Commit, Diff, Discard, Exit as GitExit, GitError, GitPath, Hide,
-    Log, Op, Plan, Stage, Status, Step, Unstage,
+    Answer, Apply, Asking, Branches, Checkout, Commit, Diff, Discard, Everything, Exit as GitExit,
+    GitError, GitPath, Hide, Log, Making, Once, Op, Parts, Patch, Plan, Reach, Remote, Said, Show,
+    Shown, Stage, Step, Uncommit, Unstage, Whole, joined, status,
 };
-use localixd_process::{Ended, Exit, Program, Run};
+use localixd_process::{Ended, Exit, ProcessError, Program, Run};
+
+mod repositories;
 
 use crate::adapters::Mailbox;
 use crate::shell::Mail;
@@ -34,6 +39,8 @@ const ERROR_BYTES: usize = 64 * 1024;
 pub struct GitShell {
     hide: Hide,
     base: Arc<[(OsString, OsString)]>,
+    /// The file git is run as (`localixd_os::Tools::git`), found once.
+    program: Arc<OsStr>,
 }
 
 impl GitShell {
@@ -52,6 +59,7 @@ impl GitShell {
                 .iter()
                 .map(|(name, value)| (OsString::from(name), OsString::from(value)))
                 .collect(),
+            program: localixd_os::Native::git(env).into(),
         }
     }
 
@@ -69,45 +77,166 @@ impl GitShell {
     async fn ended(&self, root: &Root, op: GitOp) -> Result<GitDone, GitFailure> {
         let hide = &self.hide;
         match op {
-            GitOp::Status => self
-                .drive(Status::start(root, hide))
+            GitOp::Status { counts, ignored } => self
+                .status(status(root, hide, Asking { counts, ignored }))
                 .await
                 .map(|status| GitDone::Status(Box::new(status))),
-            GitOp::Diff { path, staged } => self
-                .drive(Diff::start(root, &path, staged, hide))
+            GitOp::Diff {
+                path,
+                staged,
+                whole,
+                from,
+            } => {
+                self.diff(
+                    root,
+                    &path,
+                    Shown {
+                        staged,
+                        whole,
+                        from,
+                    },
+                )
                 .await
-                .map(GitDone::Diff),
+            }
             GitOp::Branches => self
                 .drive(Branches::start(root))
                 .await
                 .map(GitDone::Branches),
-            GitOp::Log { skip, limit } => self
-                .drive(Log::start(root, skip, limit))
+            GitOp::Log { skip, limit, base } => self
+                .drive(Log::start(root, skip, limit, base))
                 .await
                 .map(GitDone::Log),
-            GitOp::Stage(paths) => {
-                let paths = git_paths(&paths);
-                self.drive(Stage::start(root, &paths, hide)).await?;
-                Ok(GitDone::Changed)
+            GitOp::Stage(GitPaths::Some(paths)) => {
+                self.changed(Stage::start(root, &git_paths(&paths), hide))
+                    .await
             }
-            GitOp::Unstage(paths) => {
-                let paths = git_paths(&paths);
-                self.drive(Unstage::start(root, &paths, hide)).await?;
-                Ok(GitDone::Changed)
+            GitOp::Unstage(GitPaths::Some(paths)) => {
+                self.changed(Unstage::start(root, &git_paths(&paths), hide))
+                    .await
             }
-            GitOp::Commit(message) => self
-                .drive(Commit::start(root, &message))
+            GitOp::Stage(GitPaths::All) => self.whole(root, Everything::Stage).await,
+            GitOp::Unstage(GitPaths::All) => self.whole(root, Everything::Unstage).await,
+            GitOp::Commit { making, all } => self.commit(root, making, all).await,
+            GitOp::Checkout(branch) => self.changed(Checkout::start(root, &branch)).await,
+            GitOp::Discard { paths, trash } => self.discard(root, paths, trash).await,
+            GitOp::Apply {
+                path,
+                from,
+                action,
+                block,
+            } => {
+                let start = Apply::start(root, (&path, from.as_ref()), action, block, hide);
+                self.changed(start).await
+            }
+            GitOp::Uncommit => self.changed(Uncommit::start(root)).await,
+            GitOp::Branch(name) => self.changed(Once::branch(root, &name)).await,
+            GitOp::Init => self.changed(Once::init(root)).await,
+            GitOp::Fetch => self.changed(Remote::start(root, Reach::Fetch)).await,
+            GitOp::Pull => self.changed(Remote::start(root, Reach::Pull)).await,
+            GitOp::Push => self.changed(Remote::start(root, Reach::Push)).await,
+            GitOp::Patch(of) => self
+                .drive(Patch::start(root, of, hide))
                 .await
-                .map(GitDone::Committed),
-            GitOp::Checkout(branch) => {
-                self.drive(Checkout::start(root, &branch)).await?;
-                Ok(GitDone::Changed)
+                .map(GitDone::Patch),
+            GitOp::Show(commit) => self
+                .drive(Show::start(root, &commit, hide))
+                .await
+                .map(GitDone::Show),
+            GitOp::Repositories => Ok(GitDone::Repositories(repositories::under(root, hide).await)),
+        }
+    }
+
+    async fn diff(
+        &self,
+        root: &Root,
+        path: &EntryPath,
+        shown: Shown,
+    ) -> Result<GitDone, GitFailure> {
+        let start = Diff::start(root, path, shown, &self.hide);
+        self.drive(start).await.map(GitDone::Diff)
+    }
+
+    async fn commit(
+        &self,
+        root: &Root,
+        making: GitMaking,
+        all: bool,
+    ) -> Result<GitDone, GitFailure> {
+        let making = match making {
+            GitMaking::New(message) => Making::New(message),
+            GitMaking::Amend(message) => Making::Amend(message),
+        };
+        let start = Commit::start(root, making, all, &self.hide);
+        self.drive(start).await.map(GitDone::Committed)
+    }
+
+    /// Everything under the folder staged or unstaged.
+    async fn whole(&self, root: &Root, what: Everything) -> Result<GitDone, GitFailure> {
+        self.drive(Whole::start(root, what, &self.hide)).await?;
+        Ok(GitDone::Changed)
+    }
+
+    /// A discard, then the untracked files it left moved to the trash.
+    async fn discard(
+        &self,
+        root: &Root,
+        paths: GitPaths,
+        trash: bool,
+    ) -> Result<GitDone, GitFailure> {
+        let hide = &self.hide;
+        let left = match paths {
+            GitPaths::Some(paths) => {
+                self.drive(Discard::start(root, &git_paths(&paths), trash, hide))
+                    .await?
             }
-            GitOp::Discard(paths) => {
-                let paths = git_paths(&paths);
-                self.drive(Discard::start(root, &paths, hide)).await?;
-                Ok(GitDone::Changed)
+            GitPaths::All => {
+                self.drive(Whole::start(root, Everything::Discard { trash }, hide))
+                    .await?
             }
+        };
+        trashed(root, left).await?;
+        Ok(GitDone::Changed)
+    }
+
+    /// A change with nothing to answer, driven to its end.
+    async fn changed<O: Op<Output = ()>>(&self, step: Step<O>) -> Result<GitDone, GitFailure> {
+        self.drive(step).await?;
+        Ok(GitDone::Changed)
+    }
+
+    /// A status's parts run side by side, then joined: as long as the slowest part takes.
+    async fn status(&self, parts: Parts) -> Result<GitStatusResult, GitFailure> {
+        let Parts {
+            files,
+            staged,
+            changed,
+            ignored,
+            underway,
+            pushing,
+        } = parts;
+        let (files, staged, changed, ignored, underway, pushing) = futures::join!(
+            self.drive(files),
+            self.asked(staged),
+            self.asked(changed),
+            self.asked(ignored),
+            self.drive(underway),
+            self.drive(pushing),
+        );
+        Ok(joined(Said {
+            files: files?,
+            staged: staged?,
+            changed: changed?,
+            ignored: ignored?,
+            underway: underway?,
+            pushing: pushing?,
+        }))
+    }
+
+    /// A part driven when it was asked for.
+    async fn asked<O: Op>(&self, step: Option<Step<O>>) -> Result<Option<O::Output>, GitFailure> {
+        match step {
+            Some(step) => self.drive(step).await.map(Some),
+            None => Ok(None),
         }
     }
 
@@ -123,16 +252,19 @@ impl GitShell {
 
     /// One plan run as it says; a git that cannot be started fails the call.
     async fn run(&self, plan: &Plan) -> Result<Answer, GitFailure> {
-        let program = Program::new(plan.program())
+        let program = Program::new(&*self.program)
             .args(plan.args())
             .env(plan.environment(&self.base));
-        let run = Run::new(program)
+        let mut run = Run::new(program)
             .limit(plan.limit())
             .errors(ERROR_BYTES)
             .deadline(plan.deadline());
+        if let Some(input) = plan.input() {
+            run = run.input(input.to_vec());
+        }
         let output = localixd_process::run(&run)
             .await
-            .map_err(|error| GitFailure::Failed(error.to_string()))?;
+            .map_err(|error| started(&error))?;
         let exit = match output.ended {
             Ended::Exit(Exit::Code(code)) => GitExit::Code(code),
             Ended::Exit(Exit::Killed(_)) | Ended::TimedOut => GitExit::Stopped,
@@ -158,9 +290,48 @@ pub async fn git(mailbox: Mailbox, ask: AskId, shell: Option<GitShell>, call: Gi
     drop(mailbox.send(Mail::Input(Input::Git(ask, answer))).await);
 }
 
+/// The untracked files a discard left for the trash, moved there; the first that will not go
+/// fails the call, naming it.
+/// Done on a blocking thread (async-spawn-blocking).
+async fn trashed(root: &Root, left: Vec<String>) -> Result<(), GitFailure> {
+    if left.is_empty() {
+        return Ok(());
+    }
+    let root = PathBuf::from(root.as_str());
+    let moved = tokio::task::spawn_blocking(move || {
+        let env = localixd_os::Native::environment();
+        for name in left {
+            localixd_fs::entries::trash_entry(&root.join(&name), &env)
+                .map_err(|error| format!("{name} not moved to the trash: {error}"))?;
+        }
+        Ok(())
+    })
+    .await;
+    match moved {
+        Ok(done) => done.map_err(GitFailure::Failed),
+        Err(error) => Err(GitFailure::Failed(error.to_string())),
+    }
+}
+
 /// The paths a change names, as git is given them.
 fn git_paths(paths: &[EntryPath]) -> Vec<GitPath> {
     paths.iter().map(GitPath::from).collect()
+}
+
+/// The failure of a git that did not run: one not installed where the daemon looks is
+/// refused as such, so a client can say so.
+fn started(error: &ProcessError) -> GitFailure {
+    if let ProcessError::Start { source, .. } = error
+        && source.kind() == io::ErrorKind::NotFound
+    {
+        return GitFailure::Refused(GitRefusal {
+            kind: GitErrorKind::NoGit.into(),
+            message: "git is not installed where localixd looks for it".to_owned(),
+            paths: None,
+            output: None,
+        });
+    }
+    GitFailure::Failed(error.to_string())
 }
 
 /// The core's failure for an operation's error.

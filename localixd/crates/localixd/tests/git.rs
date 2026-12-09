@@ -19,7 +19,7 @@ use localixd_contracts::ext::files::{EntryPath, Root};
 use localixd_contracts::ext::git::{
     BranchName, CommitMessage, GitErrorKind, GitState, LogLimit, LogSkip,
 };
-use localixd_core::{GitAnswer, GitCall, GitDone, GitFailure, GitOp};
+use localixd_core::{GitAnswer, GitCall, GitDone, GitFailure, GitMaking, GitOp, GitPaths};
 use tempfile::TempDir;
 
 /// A new repository on `main` with an identity of its own, the daemon's home inside it (as when
@@ -78,7 +78,13 @@ impl Repo {
     }
 
     async fn files(&self) -> Vec<(String, GitState, GitState)> {
-        match self.call(GitOp::Status).await {
+        match self
+            .call(GitOp::Status {
+                counts: false,
+                ignored: false,
+            })
+            .await
+        {
             Ok(GitDone::Status(status)) => status
                 .files
                 .into_iter()
@@ -128,7 +134,10 @@ async fn a_repository_is_read_staged_committed_and_paged_through_the_driver() {
     );
 
     let staged = repo
-        .call(GitOp::Stage(entries(&["a.txt", ".localixd/daemon.db"])))
+        .call(GitOp::Stage(GitPaths::Some(entries(&[
+            "a.txt",
+            ".localixd/daemon.db",
+        ]))))
         .await;
     assert_eq!(staged, Ok(GitDone::Changed));
     assert_eq!(
@@ -137,7 +146,13 @@ async fn a_repository_is_read_staged_committed_and_paged_through_the_driver() {
     );
 
     let message = CommitMessage::try_from("first".to_owned()).unwrap();
-    let Ok(GitDone::Committed(hash)) = repo.call(GitOp::Commit(message)).await else {
+    let Ok(GitDone::Committed(hash)) = repo
+        .call(GitOp::Commit {
+            making: GitMaking::New(message),
+            all: false,
+        })
+        .await
+    else {
         panic!("not committed");
     };
     assert_eq!(hash.len(), 40);
@@ -146,6 +161,7 @@ async fn a_repository_is_read_staged_committed_and_paged_through_the_driver() {
     let page = GitOp::Log {
         skip: LogSkip::new(0).unwrap(),
         limit: LogLimit::new(10).unwrap(),
+        base: None,
     };
     let Ok(GitDone::Log(log)) = repo.call(page).await else {
         panic!("not a log");
@@ -183,6 +199,8 @@ async fn refusals_and_hidden_paths_are_the_cores_failures() {
     let hidden = GitOp::Diff {
         path: entries(&[".localixd/daemon.db"]).remove(0),
         staged: false,
+        whole: false,
+        from: None,
     };
     assert_eq!(
         repo.call(hidden).await,
@@ -192,7 +210,13 @@ async fn refusals_and_hidden_paths_are_the_cores_failures() {
     );
 
     let nothing = CommitMessage::try_from("empty".to_owned()).unwrap();
-    match repo.call(GitOp::Commit(nothing)).await {
+    match repo
+        .call(GitOp::Commit {
+            making: GitMaking::New(nothing),
+            all: false,
+        })
+        .await
+    {
         Err(GitFailure::Refused(refusal)) => assert_eq!(refusal.kind, GitErrorKind::NothingStaged),
         other => panic!("not refused: {other:?}"),
     }
@@ -203,7 +227,13 @@ async fn a_folder_in_no_repository_is_refused_as_one() {
     let repo = Repo::new();
     std::fs::remove_dir_all(repo.path.join(".git")).unwrap();
     let message = CommitMessage::try_from("first".to_owned()).unwrap();
-    match repo.call(GitOp::Commit(message)).await {
+    match repo
+        .call(GitOp::Commit {
+            making: GitMaking::New(message),
+            all: false,
+        })
+        .await
+    {
         Err(GitFailure::Refused(refusal)) => {
             assert_eq!(refusal.kind, GitErrorKind::NotARepository);
         }
@@ -218,7 +248,10 @@ async fn a_shell_given_no_git_fails_the_call_rather_than_hide_nothing() {
     let ask = localixd_contracts::frame::AskId::new(1);
     let call = GitCall {
         root,
-        op: GitOp::Status,
+        op: GitOp::Status {
+            counts: false,
+            ignored: false,
+        },
     };
     localixd::git::git(mailbox, ask, None, call).await;
     match mail.recv().await {
@@ -227,5 +260,67 @@ async fn a_shell_given_no_git_fails_the_call_rather_than_hide_nothing() {
             GitAnswer::Ended(Err(GitFailure::Failed(words))),
         ))) => assert!(words.contains("not set up"), "{words}"),
         other => panic!("not a failure: {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn everything_is_staged_committed_and_thrown_away_past_the_daemons_own_folder() {
+    let repo = Repo::new();
+    repo.write("a.txt", "one\n");
+    repo.write("lib/b.txt", "two\n");
+    repo.write(".localixd/daemon.db", "the daemon's own\n");
+    let all = |op: fn(GitPaths) -> GitOp| op(GitPaths::All);
+    assert_eq!(repo.call(all(GitOp::Stage)).await, Ok(GitDone::Changed));
+    let message = CommitMessage::try_from("first".to_owned()).unwrap();
+    let made = GitOp::Commit {
+        making: GitMaking::New(message),
+        all: false,
+    };
+    assert!(matches!(repo.call(made).await, Ok(GitDone::Committed(_))));
+    assert_eq!(
+        repo.files().await,
+        Vec::new(),
+        "the daemon's own folder stays out"
+    );
+
+    repo.write("a.txt", "changed\n");
+    repo.write("new.txt", "untracked\n");
+    let discard = GitOp::Discard {
+        paths: GitPaths::All,
+        trash: false,
+    };
+    assert_eq!(repo.call(discard).await, Ok(GitDone::Changed));
+    assert_eq!(
+        std::fs::read_to_string(repo.path.join("a.txt")).unwrap(),
+        "one\n"
+    );
+    assert!(!repo.path.join("new.txt").exists());
+    assert!(
+        repo.path.join(".localixd/daemon.db").exists(),
+        "never the daemon's own"
+    );
+
+    std::fs::create_dir_all(repo.path.join("api")).unwrap();
+    sh(&repo.path.join("api"), &["init", "-q"]);
+    let Ok(GitDone::Repositories(found)) = repo.call(GitOp::Repositories).await else {
+        panic!("the repositories under the folder")
+    };
+    assert_eq!(found.repositories, ["", "api"]);
+}
+
+#[tokio::test]
+async fn a_machine_without_git_is_refused_as_such() {
+    let dir = tempfile::tempdir().unwrap();
+    let env = BTreeMap::from([("PATH".to_owned(), "/nowhere".to_owned())]);
+    let shell = GitShell::new(&dir.path().join(".localixd"), &env);
+    let root = Root::try_from(dir.path().to_string_lossy().into_owned()).unwrap();
+    let op = GitOp::Status {
+        counts: false,
+        ignored: false,
+    };
+    let GitAnswer::Ended(ended) = shell.call(GitCall { root, op }).await;
+    match ended {
+        Err(GitFailure::Refused(refusal)) => assert_eq!(refusal.kind, GitErrorKind::NoGit),
+        other => panic!("not refused as no git: {other:?}"),
     }
 }

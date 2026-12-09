@@ -16,13 +16,15 @@ use crate::ext::devices::{
     DevicesInviteParams, DevicesInviteResult, DevicesListResult, DevicesRevokeParams,
 };
 use crate::ext::files::{
-    AtEntry, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadResult,
+    AtEntry, FilesDeleteParams, FilesListParams, FilesListResult, FilesReadParams, FilesReadResult,
     FilesRenameParams, FilesSearchParams, FilesSearchResult, FilesWriteParams, FilesWriteResult,
     InRoot,
 };
 use crate::ext::git::{
-    GitBranchesResult, GitCheckoutParams, GitCommitParams, GitCommitResult, GitDiffParams,
-    GitDiffResult, GitLogParams, GitLogResult, GitPathsParams, GitStatusResult,
+    GitApplyParams, GitBranchesResult, GitCheckoutParams, GitCommitParams, GitCommitResult,
+    GitDiffParams, GitDiffResult, GitDiscardParams, GitLogParams, GitLogResult, GitPatchParams,
+    GitPatchResult, GitPathsParams, GitRepositoriesResult, GitShowParams, GitShowResult,
+    GitStatusParams, GitStatusResult,
 };
 use crate::ext::harnesses::{HarnessesListResult, HarnessesRefreshResult};
 use crate::ext::machine::MachineInfoResult;
@@ -194,7 +196,7 @@ methods! {
     /// The entries of one folder inside a root, folders first, each by name.
     FilesList = "_ai.localix/files/list": FilesListParams => FilesListResult;
     /// One file: its text when it is text and small enough, and always its size and hash.
-    FilesRead = "_ai.localix/files/read": AtEntry => FilesReadResult;
+    FilesRead = "_ai.localix/files/read": FilesReadParams => FilesReadResult;
     /// Writes a file whole, atomically, over the version `base` names.
     FilesWrite = "_ai.localix/files/write": FilesWriteParams => FilesWriteResult;
     /// Makes a folder, and the folders above it that are missing.
@@ -210,7 +212,7 @@ methods! {
     /// Stops the changes of a root reaching this connection.
     FilesUnwatch = "_ai.localix/files/unwatch": InRoot => Bare;
     /// The folder's repository: branch, upstream distance and every changed file.
-    GitStatus = "_ai.localix/git/status": InRoot => GitStatusResult;
+    GitStatus = "_ai.localix/git/status": GitStatusParams => GitStatusResult;
     /// One file's unified diff.
     GitDiff = "_ai.localix/git/diff": GitDiffParams => GitDiffResult;
     /// The local branches, the one checked out, and how far each is from its upstream.
@@ -226,7 +228,27 @@ methods! {
     /// Switches to an existing local branch.
     GitCheckout = "_ai.localix/git/checkout": GitCheckoutParams => Bare;
     /// Throws away the work tree changes of the paths.
-    GitDiscard = "_ai.localix/git/discard": GitPathsParams => Bare;
+    GitDiscard = "_ai.localix/git/discard": GitDiscardParams => Bare;
+    /// Stages, unstages or reverts one change block of a file.
+    GitApply = "_ai.localix/git/apply": GitApplyParams => Bare;
+    /// Undoes the last commit, its changes left staged.
+    GitUncommit = "_ai.localix/git/uncommit": InRoot => Bare;
+    /// Makes a local branch at the head and switches to it.
+    GitBranch = "_ai.localix/git/branch": GitCheckoutParams => Bare;
+    /// Fetches from the remotes.
+    GitFetch = "_ai.localix/git/fetch": InRoot => Bare;
+    /// Pulls the branch's upstream into it.
+    GitPull = "_ai.localix/git/pull": InRoot => Bare;
+    /// Pushes the branch to its upstream, or to the remote, making it the upstream.
+    GitPush = "_ai.localix/git/push": InRoot => Bare;
+    /// Makes the folder a repository.
+    GitInit = "_ai.localix/git/init": InRoot => Bare;
+    /// The uncommitted (or staged) changes under the folder as one patch.
+    GitPatch = "_ai.localix/git/patch": GitPatchParams => GitPatchResult;
+    /// One commit: its header, what it touched and its patch.
+    GitShow = "_ai.localix/git/show": GitShowParams => GitShowResult;
+    /// The repositories under the folder.
+    GitRepositories = "_ai.localix/git/repositories": InRoot => GitRepositoriesResult;
     /// Each harness's usage as it last said it.
     UsageList = "_ai.localix/usage/list": Bare => UsageListResult;
     /// Each harness's usage as the board holds it now: nothing is read, a harness tells its own.

@@ -34,6 +34,18 @@ impl GitError {
             kind: kind.into(),
             message: message.into(),
             paths: None,
+            output: None,
+        })
+    }
+
+    /// The refusal of a run that failed otherwise: git's last words, and the end of what it
+    /// said.
+    pub(crate) fn failed_run(answer: &Answer) -> Self {
+        Self::Refused(GitRefusal {
+            kind: GitErrorKind::Failed.into(),
+            message: said(answer),
+            paths: None,
+            output: output(answer),
         })
     }
 
@@ -87,6 +99,31 @@ pub(crate) fn said(answer: &Answer) -> String {
     }
 }
 
+/// The most lines of what git said a refusal carries.
+const OUTPUT_LINES: usize = 200;
+/// The most bytes of them.
+const OUTPUT_BYTES: usize = 16 * 1024;
+
+/// The end of what git said, at most [`OUTPUT_LINES`] lines and [`OUTPUT_BYTES`] bytes, cut at a
+/// line; none when it said nothing.
+pub(crate) fn output(answer: &Answer) -> Option<String> {
+    let text = answer.said();
+    let text = text.trim_end();
+    let lines: Vec<&str> = text.lines().collect();
+    let mut kept = lines
+        .get(lines.len().saturating_sub(OUTPUT_LINES)..)
+        .unwrap_or(&[])
+        .join("\n");
+    while kept.len() > OUTPUT_BYTES {
+        let Some(at) = kept.find('\n') else {
+            kept.clear();
+            break;
+        };
+        kept.drain(..=at);
+    }
+    (!kept.trim().is_empty()).then_some(kept)
+}
+
 /// Refuses as `not-a-repository` or `failed` when the run did not succeed.
 pub(crate) fn check(answer: &Answer) -> Result<(), GitError> {
     if answer.exited(0) {
@@ -94,7 +131,7 @@ pub(crate) fn check(answer: &Answer) -> Result<(), GitError> {
     } else if not_a_repository(answer) {
         Err(GitError::not_a_repository())
     } else {
-        Err(GitError::refused(GitErrorKind::Failed, said(answer)))
+        Err(GitError::failed_run(answer))
     }
 }
 
@@ -133,7 +170,26 @@ mod tests {
         let other = check(&answer(Exit::Code(1), "error: nope"));
         assert_eq!(
             other,
-            Err(GitError::refused(GitErrorKind::Failed, "error: nope"))
+            Err(GitError::Refused(GitRefusal {
+                kind: GitErrorKind::Failed.into(),
+                message: "error: nope".to_owned(),
+                paths: None,
+                output: Some("error: nope".to_owned()),
+            }))
         );
+    }
+
+    #[test]
+    fn the_output_is_the_last_lines_within_its_bytes_cut_at_a_line() {
+        let many: Vec<String> = (1..=300).map(|n| format!("line {n}")).collect();
+        let kept = output(&answer(Exit::Code(1), &many.join("\n"))).unwrap();
+        assert_eq!(kept.lines().count(), 200);
+        assert!(kept.starts_with("line 101\n") && kept.ends_with("line 300"));
+        let wide: Vec<String> = (0..100)
+            .map(|n| format!("{n:03}{}", "x".repeat(400)))
+            .collect();
+        let kept = output(&answer(Exit::Code(1), &wide.join("\n"))).unwrap();
+        assert!(kept.len() <= 16 * 1024 && kept.starts_with('0') && kept.ends_with('x'));
+        assert_eq!(output(&answer(Exit::Code(1), " \n")), None);
     }
 }

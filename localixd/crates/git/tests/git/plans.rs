@@ -4,10 +4,14 @@
 //! bounded number of runs; and the batches cover the paths in order, each under its budget.
 
 use localixd_contracts::ext::files::Root;
-use localixd_contracts::ext::git::{BranchName, CommitMessage, LogLimit, LogSkip};
+use localixd_contracts::ext::git::{
+    BranchName, CommitHash, CommitMessage, GitBlock, GitBlockAction, LogLimit, LogSkip, PatchOf,
+};
+use localixd_contracts::wire::Count;
 use localixd_git::{
-    Answer, BATCH_BYTES, Branches, Checkout, Commit, Diff, Discard, Exit, GitError, GitPath, Hide,
-    Log, Op, Pathspecs, Plan, Stage, Status, Step, Unstage, batches,
+    Answer, Apply, Asking, BATCH_BYTES, Branches, Checkout, Commit, Diff, Discard, Everything,
+    Exit, GitError, GitPath, Hide, Log, Making, Once, Op, Parts, Patch, Pathspecs, Plan, Reach,
+    Remote, Show, Shown, Stage, Step, Uncommit, Unstage, Whole, batches, status,
 };
 use proptest::prelude::*;
 
@@ -123,6 +127,20 @@ fn drive<O: Op>(
     }
 }
 
+/// Every part of a status driven as [`drive`] drives one operation.
+fn parts(parts: Parts, answers: &[Answer], named: &[&str]) -> Result<(), TestCaseError> {
+    drive(parts.files, answers, named)?;
+    for counts in [parts.staged, parts.changed].into_iter().flatten() {
+        drive(counts, answers, named)?;
+    }
+    if let Some(ignored) = parts.ignored {
+        drive(ignored, answers, named)?;
+    }
+    drive(parts.underway, answers, named)?;
+    drive(parts.pushing, answers, named)?;
+    Ok(())
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
 
@@ -134,16 +152,42 @@ proptest! {
         let named: Vec<&str> = paths.iter().map(GitPath::as_str).collect();
         let message = CommitMessage::try_from("-m --amend".to_owned()).unwrap();
         let branch = BranchName::try_from("feature".to_owned()).unwrap();
-        drive(Status::start(&root, &hide), &answers, &named)?;
-        drive(Diff::start(&root, &entry("-p0"), false, &hide), &answers, &named)?;
-        drive(Diff::start(&root, &entry(":(glob)*"), true, &hide), &answers, &named)?;
+        parts(status(&root, &hide, Asking::default()), &answers, &named)?;
+        drive(Diff::start(&root, &entry("-p0"), Shown::default(), &hide), &answers, &named)?;
+        drive(Diff::start(&root, &entry(":(glob)*"), Shown { staged: true, ..Shown::default() }, &hide), &answers, &named)?;
         drive(Branches::start(&root), &answers, &named)?;
-        drive(Log::start(&root, LogSkip::new(3).unwrap(), LogLimit::new(7).unwrap()), &answers, &named)?;
+        drive(Log::start(&root, LogSkip::new(3).unwrap(), LogLimit::new(7).unwrap(), None), &answers, &named)?;
+        drive(Log::start(&root, LogSkip::new(0).unwrap(), LogLimit::new(7).unwrap(), Some(branch.clone())), &answers, &named)?;
         drive(Stage::start(&root, &paths, &hide), &answers, &named)?;
         drive(Unstage::start(&root, &paths, &hide), &answers, &named)?;
-        drive(Commit::start(&root, &message), &answers, &named)?;
+        drive(Commit::start(&root, Making::New(message), false, &hide), &answers, &named)?;
         drive(Checkout::start(&root, &branch), &answers, &named)?;
-        drive(Discard::start(&root, &paths, &hide), &answers, &named)?;
+        drive(Discard::start(&root, &paths, true, &hide), &answers, &named)?;
+        let asking = Asking { counts: true, ignored: true };
+        parts(status(&root, &hide, asking), &answers, &named)?;
+        let renamed = Shown { staged: true, whole: true, from: Some(entry(":(glob)*")) };
+        drive(Diff::start(&root, &entry("-p0"), renamed, &hide), &answers, &named)?;
+        let message = CommitMessage::try_from("--no-verify".to_owned()).unwrap();
+        drive(Commit::start(&root, Making::Amend(Some(message)), true, &hide), &answers, &named)?;
+        drive(Commit::start(&root, Making::Amend(None), false, &hide), &answers, &named)?;
+        for what in [Everything::Stage, Everything::Unstage, Everything::Discard { trash: false }, Everything::Discard { trash: true }] {
+            drive(Whole::start(&root, what, &hide), &answers, &named)?;
+        }
+        for action in [GitBlockAction::Stage, GitBlockAction::Unstage, GitBlockAction::Revert] {
+            let block = GitBlock { old_start: Count::new(1).unwrap(), old_lines: Count::new(1).unwrap(), new_start: Count::new(1).unwrap(), new_lines: Count::new(1).unwrap(), lines: vec!["-a".to_owned(), "+b".to_owned()] };
+            drive(Apply::start(&root, (&entry("-p0"), Some(&entry(":(glob)*"))), action, block, &hide), &answers, &named)?;
+        }
+        drive(Once::branch(&root, &branch), &answers, &named)?;
+        drive(Once::init(&root), &answers, &named)?;
+        drive(Uncommit::start(&root), &answers, &named)?;
+        for reach in [Reach::Fetch, Reach::Pull, Reach::Push] {
+            drive(Remote::start(&root, reach), &answers, &named)?;
+        }
+        drive(Patch::start(&root, PatchOf::WorkTree, &hide), &answers, &named)?;
+        drive(Patch::start(&root, PatchOf::Staged, &hide), &answers, &named)?;
+        drive(Patch::start(&root, PatchOf::Since(branch), &hide), &answers, &named)?;
+        let commit = CommitHash::try_from("abc123".to_owned()).unwrap();
+        drive(Show::start(&root, &commit, &hide), &answers, &named)?;
     }
 
     #[test]
@@ -250,6 +294,7 @@ fn the_environment_drops_every_git_variable_and_the_locale() {
         ("PATH", "/bin"),
         ("HOME", "/home/p"),
         ("GIT_TERMINAL_PROMPT", "0"),
+        ("GIT_EDITOR", "true"),
         ("GIT_OPTIONAL_LOCKS", "0"),
         ("GIT_LITERAL_PATHSPECS", "1"),
         ("LC_ALL", "C"),

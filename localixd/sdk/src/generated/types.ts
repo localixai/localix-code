@@ -7992,6 +7992,7 @@ export type FilesReadParams = {
     [key: string]: unknown;
   };
   path: string;
+  bytes?: boolean;
   [key: string]: unknown;
 };
 
@@ -8002,6 +8003,7 @@ export type FilesReadResult = {
   text?: string;
   binary: boolean;
   tooLarge: boolean;
+  data?: string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8161,7 +8163,9 @@ export type GitCommitParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  message: string;
+  message?: string;
+  amend?: boolean;
+  all?: boolean;
   [key: string]: unknown;
 };
 
@@ -8180,6 +8184,8 @@ export type GitDiffParams = {
   };
   path: string;
   staged?: boolean;
+  whole?: boolean;
+  from?: string;
   [key: string]: unknown;
 };
 
@@ -8197,11 +8203,185 @@ export type GitDiscardParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
+  trash?: boolean;
   [key: string]: unknown;
 };
 
 export type GitDiscardResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitApplyParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  path: string;
+  from?: string;
+  action: "stage" | "unstage" | "revert";
+  block: {
+    oldStart: number;
+    oldLines: number;
+    newStart: number;
+    newLines: number;
+    lines: string[];
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitApplyResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitUncommitParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitUncommitResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitBranchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  branch: string;
+  [key: string]: unknown;
+};
+
+export type GitBranchResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitFetchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitFetchResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPullParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPullResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPushParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPushResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitInitParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitInitResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitPatchParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  staged?: boolean;
+  base?: string;
+  [key: string]: unknown;
+};
+
+export type GitPatchResult = {
+  patch: string;
+  untracked: string[];
+  truncated: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitShowParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  commit: string;
+  [key: string]: unknown;
+};
+
+export type GitShowResult = {
+  text: string;
+  truncated: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitRepositoriesParams = {
+  root: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type GitRepositoriesResult = {
+  repositories: string[];
+  truncated: boolean;
   _meta?: {
     [key: string]: unknown;
   };
@@ -8215,6 +8395,7 @@ export type GitLogParams = {
   };
   skip?: number;
   limit?: number;
+  base?: string;
   [key: string]: unknown;
 };
 
@@ -8235,9 +8416,10 @@ export type GitLogResult = {
 
 export type GitRefusal = {
   /** A kind a client does not know is read as `failed`. */
-  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "failed" | string;
+  kind: "not-a-repository" | "nothing-staged" | "no-identity" | "unknown-branch" | "would-overwrite" | "stale" | "no-remote" | "no-commit" | "no-git" | "failed" | string;
   message: string;
   paths?: string[];
+  output?: string;
   [key: string]: unknown;
 };
 
@@ -8246,7 +8428,8 @@ export type GitStageParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
   [key: string]: unknown;
 };
 
@@ -8262,6 +8445,8 @@ export type GitStatusParams = {
   _meta?: {
     [key: string]: unknown;
   };
+  counts?: boolean;
+  ignored?: boolean;
   [key: string]: unknown;
 };
 
@@ -8279,9 +8464,25 @@ export type GitStatusResult = {
     index: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
     /** A state a client does not know is shown as a change. */
     worktree: "unmodified" | "modified" | "added" | "deleted" | "renamed" | "copied" | "type-changed" | "untracked" | "ignored" | "conflicted" | string;
+    staged?: {
+      added: number;
+      removed: number;
+      [key: string]: unknown;
+    };
+    changed?: {
+      added: number;
+      removed: number;
+      [key: string]: unknown;
+    };
     [key: string]: unknown;
   }[];
   truncated: boolean;
+  /** An operation a client does not know is shown as one under way. */
+  operation?: "merge" | "rebase" | "cherry-pick" | "revert" | string;
+  remote?: string;
+  remoteUrl?: string;
+  defaultBranch?: string;
+  ignored?: string[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -8293,7 +8494,8 @@ export type GitUnstageParams = {
   _meta?: {
     [key: string]: unknown;
   };
-  paths: [string, ...string[]];
+  paths?: [string, ...string[]];
+  all?: boolean;
   [key: string]: unknown;
 };
 

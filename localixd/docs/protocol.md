@@ -924,8 +924,10 @@ tree opens as a folder), absent when it leads nowhere. Needs `files.read`.
 ### `_ai.localix/files/read`
 
 One file: its text when it is UTF-8 and at most 4 MiB, and always its size, modification time and
-SHA-256. `binary` or `tooLarge` say why there is no text. Needs `files.read`; a missing file is
-`-32002`.
+SHA-256. `binary` or `tooLarge` say why there is no text. With `"bytes": true` the answer also
+carries the file's bytes as `data` (base64, standard alphabet and padding) whatever they are,
+while the file is at most 4 MiB: what a client attaches of an image. Needs `files.read`; a
+missing file is `-32002`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":13,"method":"_ai.localix/files/read","params":{"root":"/home/ana/shop","path":"src/main.ts"}}
@@ -1013,10 +1015,19 @@ free. Both answer `{}`.
 
 ### `_ai.localix/git/status`, `git/diff`, `git/branches`, `git/log`
 
-The folder's repository, read with the person's own git. `status` gives the branch, the distance
-from its upstream and every changed file (5000 at most). `diff` gives one file's unified diff: the
+The folder's repository, read with the person's own git. Every git call covers the folder and
+what is under it: a folder inside a repository sees only its own files, and paths, asked and
+answered, are the folder's. `status` gives the branch, the distance from its upstream and every
+changed file under the folder (5000 at most; a folder that is a repository of its own is no
+change of this one, and `repositories` lists it); with `counts`, each file's lines `staged` and
+`changed` (`added`, `removed`; none for a binary file); with `ignored`, what git ignores under the
+folder, its ignored folders whole. It also says the operation the repository is in the middle of
+(`operation`: `merge`, `rebase`, `cherry-pick`, `revert` or `bisect`), the `remote` a push
+goes to with its fetch address (`remoteUrl`, any user name and password of a URL left out) and
+the branch that remote's `HEAD` names (`defaultBranch`). `diff` gives one file's unified diff: the
 work tree against the index, or with `staged` the index against the head; an untracked file is
-its whole text as added (2 MiB at most). `branches` lists the local branches, the one checked out
+its whole text as added (2 MiB at most). With `whole` the file is shown whole around its changes,
+and `from` names where a staged rename came from. `branches` lists the local branches, the one checked out
 and how far each is from its upstream. `log` gives a page of the commits reachable from the head,
 newest first: `skip` of them left out, at most `limit` (50 unless said, 200 at most), `more` when
 there are others after. Each needs `files.read`.
@@ -1058,9 +1069,71 @@ needs `git.write`.
 {"jsonrpc":"2.0","id":31,"result":{}}
 ```
 
+`stage`, `unstage` and `discard` take `all: true` instead of `paths` for everything under the
+folder: one of the two, else `-32602`. `discard` with `trash: true` moves untracked files to the
+person's trash rather than deleting them. `commit` with `amend` makes the last commit again, its
+message kept when none is given (a new commit needs one), and with `all` stages every tracked file
+under the folder first.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":32,"method":"_ai.localix/git/discard","params":{"root":"/home/ana/shop","all":true,"trash":true}}
+{"jsonrpc":"2.0","id":32,"result":{}}
+{"jsonrpc":"2.0","id":33,"method":"_ai.localix/git/commit","params":{"root":"/home/ana/shop","amend":true}}
+{"jsonrpc":"2.0","id":33,"result":{"commit":"7b31d0e4a2c9"}}
+```
+
 Git's refusals are `-32011` with `data.kind`: `not-a-repository`, `nothing-staged`,
-`no-identity`, `unknown-branch`, `would-overwrite` (with the `paths`) or `failed`. A branch name
-git would not take, or a path outside the root, is `-32602`.
+`no-identity`, `unknown-branch`, `would-overwrite` (with the `paths`), `stale`, `no-remote`,
+`no-commit`, `no-git` (git is not installed where the daemon looks for it) or `failed`, which carries the end of what git said as `output` (its last 200 lines).
+A branch name git would not take, or a path outside the root, is `-32602`.
+
+### `_ai.localix/git/apply`
+
+One change block of a file's diff staged, unstaged or reverted (`action`: `stage`, `unstage`,
+`revert`), as the client saw it in `git/diff`: its `oldStart`, `oldLines`, `newStart`,
+`newLines` and its `lines`, each with its `+`, `-` or space. The daemon finds that block in the
+file's diff as it is now and applies it alone; a block no longer there is refused as `stale`, and
+the client reads the diff again. `from` names where a staged rename came from. Needs `git.write`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":34,"method":"_ai.localix/git/apply","params":{"root":"/home/ana/shop","path":"src/main.ts","action":"stage","block":{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-const port = 80","+const port = 8080"]}}}
+{"jsonrpc":"2.0","id":34,"result":{}}
+```
+
+### `_ai.localix/git/uncommit`, `git/branch`, `git/init`, `git/fetch`, `git/pull`, `git/push`
+
+`uncommit` undoes the last commit and leaves its changes staged (`no-commit` when there is none).
+`branch` makes a local branch at the head and switches to it. `init` makes the folder a
+repository. `fetch` fetches every remote, `pull` pulls the upstream (a merge it makes takes git's own
+message), `push` pushes the branch to its remote and makes that its upstream; each is refused
+as `no-remote` when there is nowhere to reach, and asks no question: a remote that wants a
+password the person has not saved is refused as `failed` within two minutes. Each needs
+`git.write` and answers `{}`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":35,"method":"_ai.localix/git/branch","params":{"root":"/home/ana/shop","branch":"feature"}}
+{"jsonrpc":"2.0","id":35,"result":{}}
+{"jsonrpc":"2.0","id":36,"method":"_ai.localix/git/push","params":{"root":"/home/ana/shop"}}
+{"jsonrpc":"2.0","id":36,"error":{"code":-32011,"message":"no remote to push to","data":{"kind":"no-remote","message":"no remote to push to"}}}
+```
+
+### `_ai.localix/git/patch`, `git/show`, `git/repositories`
+
+`patch` gives the changes under the folder as one unified diff, the work tree against the head
+or with `staged` what is staged, and the untracked files by name (none with `staged`), as a chat
+attaches them; with `base`, a branch local or remote-tracking, the head's commits since its merge
+base with it instead (a branch as a chat attaches it; not with `staged`); 2 MiB at most, then
+`truncated`. `log` with `base` pages only the head's commits that branch does not hold. A `base`
+that names no commit is refused `unknown-branch`. `show` gives one commit, named by its hash or
+the start of it (4 to 64 hex digits), as git shows it with its diff, cut the same way.
+`repositories` lists the repositories under the folder by their folders (`""` the folder itself),
+a few folders down and past hidden folders, `node_modules` and `target`: at most 32, then
+`truncated`. Each needs `files.read`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":37,"method":"_ai.localix/git/repositories","params":{"root":"/home/ana/work"}}
+{"jsonrpc":"2.0","id":37,"result":{"repositories":["api","web"],"truncated":false}}
+```
 
 ### `_ai.localix/usage/list`, `usage/refresh`, `usage/watch`, `usage/unwatch`
 

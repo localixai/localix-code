@@ -14,6 +14,8 @@ pub const READ_DEADLINE: Duration = Duration::from_secs(10);
 pub const COMMIT_DEADLINE: Duration = Duration::from_secs(120);
 /// How long switching branches may take: a large work tree is rewritten.
 pub const CHECKOUT_DEADLINE: Duration = Duration::from_secs(60);
+/// How long a fetch, a pull or a push may take: the network, and the person's hooks.
+pub const NETWORK_DEADLINE: Duration = Duration::from_secs(120);
 /// How much of a command's output is read; past it the run is cut and stopped.
 pub const OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 
@@ -39,6 +41,8 @@ pub fn environment(
 ) -> impl Iterator<Item = (&OsStr, &OsStr)> + use<'_> {
     let set = [
         ("GIT_TERMINAL_PROMPT", "0"),
+        // A merge a pull makes takes git's own message: no editor opens where nobody sees it.
+        ("GIT_EDITOR", "true"),
         ("GIT_OPTIONAL_LOCKS", "0"),
         ("LC_ALL", "C"),
     ];
@@ -69,6 +73,7 @@ pub struct Plan {
     pathspecs: Pathspecs,
     limit: usize,
     deadline: Duration,
+    input: Option<Vec<u8>>,
 }
 
 impl Plan {
@@ -85,6 +90,7 @@ impl Plan {
             pathspecs: Pathspecs::Literal,
             limit: OUTPUT_BYTES,
             deadline: READ_DEADLINE,
+            input: None,
         }
     }
 
@@ -104,6 +110,18 @@ impl Plan {
     pub(crate) fn until(mut self, deadline: Duration) -> Self {
         self.deadline = deadline;
         self
+    }
+
+    /// The same run, `bytes` written to its input, which is then closed.
+    pub(crate) fn fed(mut self, bytes: Vec<u8>) -> Self {
+        self.input = Some(bytes);
+        self
+    }
+
+    /// What is written to its input; none when it reads nothing.
+    #[must_use]
+    pub fn input(&self) -> Option<&[u8]> {
+        self.input.as_deref()
     }
 
     /// The program: `git`, found on the `PATH` of [`Plan::environment`].

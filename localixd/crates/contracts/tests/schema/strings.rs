@@ -67,6 +67,11 @@ pub(crate) fn patterned(rng: &mut Rng, pattern: &str, node: &Value) -> String {
             localixd_contracts::wire::base64::encode(&bytes)
         }
         "^[a-z0-9][a-z0-9_-]{0,63}$" => id(rng, b"abc0_-"),
+        // A commit's hash, whole or its start.
+        "^[0-9a-fA-F]{4,64}$" => {
+            let length = rng.between(4, 64);
+            text(rng, b"09afAF", length)
+        }
         "^[a-z][a-z0-9-]*$" => id(rng, b"abc0-"),
         // A pref's key: one to three such segments, joined by dots (at most 41 bytes of 64).
         "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$" => {

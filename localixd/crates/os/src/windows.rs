@@ -27,6 +27,7 @@ mod places;
 pub mod process;
 mod security;
 mod shell;
+mod tools;
 mod trash;
 
 /// The Windows implementation of every port.
