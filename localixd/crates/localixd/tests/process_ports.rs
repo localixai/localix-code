@@ -61,9 +61,14 @@ async fn a_stopped_launch_takes_everything_it_started() {
             stdin: _stdin,
         } = launch(&tree).await.unwrap();
         let mut stdout = BufReader::new(stdout);
+        // The child shares the stdout and says `up` when it starts, which can come before or
+        // after the parent's `child:` line.
         let mut line = String::new();
-        stdout.read_line(&mut line).await.unwrap();
-        assert!(line.starts_with("child:"), "{line:?}");
+        while !line.starts_with("child:") {
+            line.clear();
+            let read = stdout.read_line(&mut line).await.unwrap();
+            assert!(read > 0, "the output ended before the child was named");
+        }
         let finished = life.run(async {}).await.unwrap();
         assert!(finished.stopped);
         assert!(
