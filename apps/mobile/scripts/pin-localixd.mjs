@@ -2,7 +2,8 @@
  * Points `src-tauri/pins.json`'s localixd at the release of the SDK's version, once that release
  * is on dl.localix.ai: its address, SHA-256 (from the release's SHA256SUMS) and size. The daemon
  * is released first, then this is run, then the app (`tests/localixd-pin.test.ts` fails until it
- * is). Usage: bun apps/mobile/scripts/pin-localixd.mjs
+ * is). The app's own copy, `BUILTIN` in `src-tauri/src/local/pins.rs`, is written the same, as
+ * its test asks. Usage: bun apps/mobile/scripts/pin-localixd.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -33,4 +34,18 @@ const path = here('../src-tauri/pins.json')
 const pins = JSON.parse(readFileSync(path, 'utf8'))
 pins.localixd = { version, url: `${base}/${name}`, sha256: line.split(' ')[0], size }
 writeFileSync(path, `${JSON.stringify(pins, null, 2)}\n`)
-console.log(`pins.json: localixd ${version}, ${size} bytes`)
+const rust = here('../src-tauri/src/local/pins.rs')
+const block = /( {4}localixd: Download \{\n)[\s\S]*?(\n {4}\},\n)/
+const source = readFileSync(rust, 'utf8')
+if (!block.test(source)) {
+  console.error(`${rust.pathname}: no BUILTIN localixd block to write`)
+  process.exit(1)
+}
+const fields = [
+  `        version: Cow::Borrowed("${version}"),`,
+  `        url: Cow::Borrowed("${base}/${name}"),`,
+  `        sha256: Cow::Borrowed("${line.split(' ')[0]}"),`,
+  `        size: ${size.toLocaleString('en-US').replaceAll(',', '_')},`,
+].join('\n')
+writeFileSync(rust, source.replace(block, `$1${fields}$2`))
+console.log(`pins.json and BUILTIN: localixd ${version}, ${size} bytes`)

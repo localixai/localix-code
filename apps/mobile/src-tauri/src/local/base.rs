@@ -250,9 +250,9 @@ mod tests {
             old.mark(step)?;
         }
         let mut to = pins::BUILTIN;
-        to.localixd.version = "0.7.0".into();
+        to.localixd.version = "0.7.1".into();
         to.localixd.url =
-            "https://dl.localix.ai/localixd/0.7.0/localixd-0.7.0-linux-arm64.gz".into();
+            "https://dl.localix.ai/localixd/0.7.1/localixd-0.7.1-linux-arm64.gz".into();
         assert!(only_localixd(&pins::BUILTIN, &to));
         let mut node = to.clone();
         node.node.version = "27.0.0".into();
@@ -265,7 +265,7 @@ mod tests {
         let held = fs::read(new.root().join("usr/local/bin/localixd"))?;
         assert_eq!(held, b"new localixd");
         let mark = fs::read_to_string(new.dir().join("done/localixd"))?;
-        assert_eq!(mark, "localixd-0.7.0-linux-arm64.gz");
+        assert_eq!(mark, "localixd-0.7.1-linux-arm64.gz");
         Ok(())
     }
 

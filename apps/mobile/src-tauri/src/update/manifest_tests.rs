@@ -32,11 +32,11 @@ pub(crate) const SAMPLE: &str = r#"{
     "size": 63136600
   },
   "localixd": {
-    "version": "0.7.0",
-    "url": "https://dl.localix.ai/localixd/0.7.0/localixd-0.7.0-linux-arm64.gz",
+    "version": "0.8.0",
+    "url": "https://dl.localix.ai/localixd/0.8.0/localixd-0.8.0-linux-arm64.gz",
     "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
     "size": 6900000,
-    "min": "0.7.0"
+    "min": "0.8.0"
   },
   "system": { "version": "2", "min": "1" },
   "agents": { "claude": { "version": "2.1.30" }, "future-agent": { "version": "1.0.0" } }
@@ -68,10 +68,10 @@ fn decoded(text: &str, held: Option<u64>) -> Result<Manifest, String> {
 fn a_signed_whole_manifest_is_read_with_its_layers_and_mins() -> Result<(), String> {
     let manifest = decoded(SAMPLE, None)?;
     assert_eq!(manifest.app.code, 2000);
-    assert_eq!(manifest.localixd.min.as_deref(), Some("0.7.0"));
+    assert_eq!(manifest.localixd.min.as_deref(), Some("0.8.0"));
     assert_eq!(
         manifest.pins().localixd.file(),
-        "localixd-0.7.0-linux-arm64.gz"
+        "localixd-0.8.0-linux-arm64.gz"
     );
     assert_eq!(manifest.pins().system, "2");
     assert_eq!(manifest.agents["claude"].version, "2.1.30");
@@ -88,7 +88,7 @@ fn a_manifest_signed_by_another_key_or_tampered_is_refused() {
     let sig = sign(&other, SAMPLE.as_bytes(), NAMESPACE);
     assert!(decode(SAMPLE.as_bytes(), &sig, &key_line(&key()), false, None).is_err());
     let sig = sign(&key(), SAMPLE.as_bytes(), NAMESPACE);
-    let tampered = SAMPLE.replace("0.7.0-linux", "0.7.1-linux");
+    let tampered = SAMPLE.replace("0.8.0-linux", "0.8.1-linux");
     let refused = decode(tampered.as_bytes(), &sig, &key_line(&key()), false, None);
     assert_eq!(
         refused,
@@ -115,12 +115,12 @@ fn a_signed_manifest_that_is_not_whole_is_still_refused() {
     for (from, to, says) in [
         (r#""format": 1"#, r#""format": 2"#, "format 2"),
         (
-            "https://dl.localix.ai/localixd/0.7.0/",
-            "http://dl.localix.ai/localixd/0.7.0/",
+            "https://dl.localix.ai/localixd/0.8.0/",
+            "http://dl.localix.ai/localixd/0.8.0/",
             "https",
         ),
         ("2222222222222222", "22", "SHA-256"),
-        (r#""min": "0.7.0""#, r#""min": "soon""#, "soon"),
+        (r#""min": "0.8.0""#, r#""min": "soon""#, "soon"),
         (r#""size": 31000000"#, r#""size": 0"#, "size"),
     ] {
         let text = SAMPLE.replacen(from, to, 1);
