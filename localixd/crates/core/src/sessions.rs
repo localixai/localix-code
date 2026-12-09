@@ -245,23 +245,6 @@ impl Sessions {
         self.streams.total_bytes()
     }
 
-    /// Raises `Turned` when the session's turn as a list shows it changed since last said.
-    fn turned(&mut self, world: &mut World, id: &SessionId) {
-        let Some(live) = self.live.get_mut(id) else {
-            return;
-        };
-        let state = live.turn_state();
-        if state != live.turn {
-            live.turn = state;
-            let at = world.now();
-            world.emit(machine::Event::Sessions(Event::Turned {
-                session: id.clone(),
-                state,
-                at,
-            }));
-        }
-    }
-
     fn heard(&mut self, world: &mut World, event: &machine::Event) {
         match event {
             machine::Event::Index(index::Event::Listed(id)) => {
@@ -281,7 +264,8 @@ impl Sessions {
             machine::Event::Sessions(_)
             | machine::Event::Access(_)
             | machine::Event::Peer(_)
-            | machine::Event::Auth(_) => {}
+            | machine::Event::Auth(_)
+            | machine::Event::Projects(_) => {}
         }
     }
 }

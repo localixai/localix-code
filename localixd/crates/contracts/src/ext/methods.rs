@@ -32,6 +32,9 @@ use crate::ext::manage::{
 };
 use crate::ext::models::{ModelsFavoriteParams, ModelsFavoritesResult};
 use crate::ext::prefs::{PrefsResult, PrefsSetParams};
+use crate::ext::projects::{
+    ProjectsListResult, ProjectsOpenResult, ProjectsPathParams, ProjectsPinParams,
+};
 use crate::ext::sessions::{
     SessionHistoryParams, SessionHistoryResult, SessionRenameParams, SessionsSinceParams,
     SessionsSinceResult,
@@ -287,6 +290,16 @@ methods! {
     PrefsGet = "_ai.localix/prefs/get": Bare => PrefsResult;
     /// Gives a key a value, or takes it away with `null`; answers every setting after the call.
     PrefsSet = "_ai.localix/prefs/set": PrefsSetParams => PrefsResult;
+    /// The projects the person opened, the pinned first, then the last opened first.
+    ProjectsList = "_ai.localix/projects/list": Bare => ProjectsListResult;
+    /// Opens a folder's project: its record made or freshened, held warm for this connection.
+    ProjectsOpen = "_ai.localix/projects/open": ProjectsPathParams => ProjectsOpenResult;
+    /// This connection holds a project open no more.
+    ProjectsClose = "_ai.localix/projects/close": ProjectsPathParams => Bare;
+    /// Pins a project or takes its pin away; answers the list after the call.
+    ProjectsPin = "_ai.localix/projects/pin": ProjectsPinParams => ProjectsListResult;
+    /// Takes a project off the list (its files untouched); answers the list after the call.
+    ProjectsForget = "_ai.localix/projects/forget": ProjectsPathParams => ProjectsListResult;
     /// The daemon's facts for the person who manages it: its folders, addresses, program, link.
     DaemonInfo = "_ai.localix/daemon/info": Bare => DaemonInfoResult;
     /// Restarts the daemon in place, once the turns in flight end or their grace has passed.

@@ -274,6 +274,31 @@
         "result": "#/$defs/PrefsSetResult",
         "description": "Gives `key` the JSON `value`, or takes the key away when `value` is null, and answers every setting after the call. A key is segments of a-z, 0-9 and -, each starting with a letter, joined by dots, at most 64 bytes; its first segment may name the product that owns it. The daemon keeps at most 256 keys, each value at most 16 KiB of JSON: a key or a value past a limit is refused with -32602 and nothing is kept. Setting a key to the value it has, or removing one that is not there, changes nothing and is told to no one. Any device may call it; a change is told to every client as _ai.localix/prefs/changed, the caller included."
       },
+      "_ai.localix/projects/list": {
+        "request": "#/$defs/ProjectsListParams",
+        "result": "#/$defs/ProjectsListResult",
+        "description": "The projects the person opened, one list for the machine kept in `daemon.db`, so every client shows the same recent and pinned projects: the pinned first, in the order pinned, then the rest, the last opened first. Only the projects whose root the device may read (files.read) are listed. At most 100 are kept: past it, the one opened longest ago that is not pinned goes."
+      },
+      "_ai.localix/projects/open": {
+        "request": "#/$defs/ProjectsOpenParams",
+        "result": "#/$defs/ProjectsOpenResult",
+        "description": "Opens the project of the folder `path`, an absolute path to a folder that exists: its root is the nearest folder at or above it that holds `.git` (a folder above the person's home is never looked at), else the folder itself, by its real path. Its record is made, or its `openedAt` moved to now, and it is held open for this connection until `_ai.localix/projects/close` or the connection goes. While any connection holds it, the daemon keeps it warm: it follows its files and keeps the listing `_ai.localix/files/search` ranks, read at once and again only after a change, so a search there does not wait. The person's home folder may be a project and is never kept warm. Answered as soon as the record is kept; the warming runs on its own. Needs files.read on the folder and on the root (-32003); a path that is not a folder is -32602. A change of the list is told to every client as _ai.localix/projects/changed."
+      },
+      "_ai.localix/projects/close": {
+        "request": "#/$defs/ProjectsCloseParams",
+        "result": "#/$defs/ProjectsCloseResult",
+        "description": "This connection holds the project `path` (its root, as the list names it) open no more; once no connection holds it, the daemon stops keeping it warm. Closing one not held changes nothing. The list is not changed."
+      },
+      "_ai.localix/projects/pin": {
+        "request": "#/$defs/ProjectsPinParams",
+        "result": "#/$defs/ProjectsPinResult",
+        "description": "Pins the project `path` (`pinned`: true; it goes last among the pinned) or takes its pin away (`pinned`: false), and answers the list after the call. A path that is no project on the list, or a pin past 32, is refused with -32602. Pinning a pinned project or unpinning one not pinned changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed."
+      },
+      "_ai.localix/projects/forget": {
+        "request": "#/$defs/ProjectsForgetParams",
+        "result": "#/$defs/ProjectsForgetResult",
+        "description": "Takes the project `path` off the list, pinned or not, and answers the list after the call; its files are not touched, and the connections that held it hold it no more. Forgetting one not on the list changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed."
+      },
       "_ai.localix/daemon/info": {
         "request": "#/$defs/DaemonInfoParams",
         "result": "#/$defs/DaemonInfoResult",
@@ -402,6 +427,10 @@
       "_ai.localix/prefs/changed": {
         "notification": "#/$defs/PrefsChangedNotification",
         "description": "A setting changed (`_ai.localix/prefs/set`, from any client): every setting now, each key with its value. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the map."
+      },
+      "_ai.localix/projects/changed": {
+        "notification": "#/$defs/ProjectsChangedNotification",
+        "description": "The projects changed (opened, pinned, unpinned or forgotten, by any client): every project now, in the list's order. Sent to every client that advertised the extension, the one that made the change included, each with only the projects whose root its device may read."
       }
     }
   },
@@ -3473,6 +3502,35 @@
       "x-side": "client",
       "x-method": "_ai.localix/session/terminal"
     },
+    "Project": {
+      "description": "A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "name": {
+          "description": "The root's own name: its last segment.",
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "openedAt": {
+          "description": "When a client last opened it.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "repo": {
+          "description": "Whether its root holds `.git`, as it was when last opened.",
+          "type": "boolean"
+        }
+      },
+      "required": ["path", "name", "pinned", "openedAt", "repo"]
+    },
     "SessionEntry": {
       "type": "object",
       "properties": {
@@ -5791,6 +5849,198 @@
       "x-side": "agent",
       "x-method": "_ai.localix/prefs/set"
     },
+    "ProjectsListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/list"
+    },
+    "ProjectsListResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/list"
+    },
+    "ProjectsOpenParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/open"
+    },
+    "ProjectsOpenResult": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "$ref": "#/$defs/Project"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["project"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/open"
+    },
+    "ProjectsCloseParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/close"
+    },
+    "ProjectsCloseResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/close"
+    },
+    "ProjectsPinParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path", "pinned"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/pin"
+    },
+    "ProjectsPinResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/pin"
+    },
+    "ProjectsForgetParams": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["path"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/forget"
+    },
+    "ProjectsForgetResult": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["projects"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/projects/forget"
+    },
     "DaemonInfoParams": {
       "type": "object",
       "properties": {
@@ -6193,6 +6443,20 @@
       "required": ["prefs"],
       "x-side": "client",
       "x-method": "_ai.localix/prefs/changed"
+    },
+    "ProjectsChangedNotification": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Project"
+          }
+        }
+      },
+      "required": ["projects"],
+      "x-side": "client",
+      "x-method": "_ai.localix/projects/changed"
     },
     "TerminalsBellNotification": {
       "type": "object",

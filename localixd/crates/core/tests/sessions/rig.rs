@@ -255,6 +255,7 @@ impl Rig {
                 | Effect::Log(_)
                 | Effect::Devices(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Read(..)
                 | Effect::Git(..)
                 | Effect::FollowLog(_) => {}

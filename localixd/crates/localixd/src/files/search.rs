@@ -3,7 +3,8 @@
 //! once after a change the daemon made. `localixd-files`'s `Listings` decides; one task owns it
 //! (P2), asked over a bounded channel, each answer on a oneshot. A listing is what `git ls-files`
 //! lists when the root is in a repository (run by `localixd-process`, with every git run's
-//! environment, `localixd_git::environment`), else a walk of the tree.
+//! environment, `localixd_git::environment`), else a walk of the tree. A warm project's root
+//! (the core's `ListingCall`) is read as it warms and kept until a change under it.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,7 @@ use futures::StreamExt as _;
 use futures::stream::FuturesUnordered;
 use localixd_contracts::ext::files::{FilesSearchResult, SearchLimit, SearchQuery};
 use localixd_contracts::time::Now;
-use localixd_core::{FilesDone, FilesFailure};
+use localixd_core::{FilesDone, FilesFailure, ListingCall};
 use localixd_files::bounded::READ_DEADLINE;
 use localixd_files::listing::{
     GIT_ARGS, GIT_TIMEOUT_MS, LISTING_BYTES, Listing, Walk, from_git, walks_below,
@@ -38,11 +39,17 @@ enum Order {
     Listing { root: String, reply: Reply },
     Forget,
     Hold { key: Key, waiter: Waiter },
+    Warm { root: String },
+    Cool { root: String },
+    Stale { root: String },
 }
 
 /// The listings' end the files calls send to.
 #[derive(Debug, Clone)]
-pub struct FilesLink(mpsc::Sender<Order>);
+pub struct FilesLink {
+    orders: mpsc::Sender<Order>,
+    home: Option<Arc<Path>>,
+}
 
 impl std::fmt::Debug for Order {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -58,14 +65,34 @@ impl FilesLink {
     #[must_use]
     pub fn start(base: Arc<[(OsString, OsString)]>, home: Option<Arc<Path>>) -> Self {
         let (send, orders) = mpsc::channel(QUEUE);
-        tokio::spawn(run(orders, base, home));
-        Self(send)
+        tokio::spawn(run(orders, base, home.clone()));
+        Self { orders: send, home }
+    }
+
+    /// The person's home by its real path, as the listings were started with.
+    #[must_use]
+    pub fn home(&self) -> Option<Arc<Path>> {
+        self.home.clone()
+    }
+
+    /// What the core said of a warm project's root: warm (read now and kept), cool (kept no
+    /// longer than any other) or stale (read again at the next search).
+    pub async fn listing_call(&self, call: ListingCall) {
+        let order = match call {
+            ListingCall::Warm { root } => Order::Warm { root },
+            ListingCall::Cool { root } => Order::Cool { root },
+            ListingCall::Stale { root } => Order::Stale { root },
+        };
+        drop(self.orders.send(order).await);
     }
 
     /// `root`'s listing, fresh or read now; `None` when it could not be read or the task is gone.
     async fn listing(&self, root: String) -> Option<Arc<Listing>> {
         let (reply, answer) = oneshot::channel();
-        self.0.send(Order::Listing { root, reply }).await.ok()?;
+        self.orders
+            .send(Order::Listing { root, reply })
+            .await
+            .ok()?;
         answer.await.ok().flatten()
     }
 
@@ -76,14 +103,14 @@ impl FilesLink {
         let (granted, granting) = oneshot::channel();
         let waiter = Waiter { ended, granted };
         let key = (root, path);
-        self.0.send(Order::Hold { key, waiter }).await.ok()?;
+        self.orders.send(Order::Hold { key, waiter }).await.ok()?;
         granting.await.ok()?;
         Some(Held { _ended: held })
     }
 
     /// The daemon changed files: every root is listed again on its next search.
     pub async fn forget(&self) {
-        drop(self.0.send(Order::Forget).await);
+        drop(self.orders.send(Order::Forget).await);
     }
 }
 
@@ -101,20 +128,23 @@ async fn run(
         tokio::select! {
             order = orders.recv() => match order {
                 Some(Order::Listing { root, reply }) => {
-                    let now = Now::from_millis(
-                        u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-                    );
-                    match listings.ask(now, &root) {
+                    match listings.ask(since(started), &root) {
                         Ask::Ready(listing) => drop(reply.send(Some(listing))),
                         Ask::Pending(ticket) => wait(&mut listings, ticket, reply),
                         Ask::Start(ticket) => {
                             wait(&mut listings, ticket, reply);
-                            let read = tokio::spawn(listing_of(root, Arc::clone(&env), home.clone()));
-                            reads.push(async move { (ticket, read.await.ok().flatten()) });
+                            reads.push(reading(ticket, root, Arc::clone(&env), home.clone()));
                         }
                     }
                 }
                 Some(Order::Forget) => listings.forget(),
+                Some(Order::Warm { root }) => {
+                    if let Some(ticket) = listings.warm(since(started), &root) {
+                        reads.push(reading(ticket, root, Arc::clone(&env), home.clone()));
+                    }
+                }
+                Some(Order::Cool { root }) => listings.cool(&root),
+                Some(Order::Stale { root }) => listings.changed(&root),
                 Some(Order::Hold { key, waiter }) => {
                     if let Some(waiter) = holds.hold(key.clone(), waiter) {
                         writes.push(grant(key, waiter));
@@ -141,6 +171,22 @@ async fn run(
             }
         }
     }
+}
+
+/// `ticket`'s read of `root`'s listing, on a task of its own; `None` when it could not be read.
+fn reading(
+    ticket: Ticket,
+    root: String,
+    env: Arc<[(OsString, OsString)]>,
+    home: Option<Arc<Path>>,
+) -> impl Future<Output = (Ticket, Option<Listing>)> {
+    let read = tokio::spawn(listing_of(root, env, home));
+    async move { (ticket, read.await.ok().flatten()) }
+}
+
+/// The listings' moment: how long their task has run.
+fn since(started: Instant) -> Now {
+    Now::from_millis(u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX))
 }
 
 /// Lets `waiter` run, and ends with its file's key once it has ended.

@@ -250,6 +250,12 @@ impl Executor for Adapters {
                 ));
             }
             Effect::Watch(call) => self.watch.call(call).await,
+            // Before `serve_git` nothing searches, so there is no listing to keep.
+            Effect::Listing(call) => {
+                if let Some(files) = &self.files {
+                    files.listing_call(call).await;
+                }
+            }
             Effect::Log(log) => self.log.write(&log),
             Effect::Exit => {}
             Effect::FollowLog(on) => {

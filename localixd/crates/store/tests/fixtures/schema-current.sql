@@ -1,4 +1,4 @@
--- user_version 7
+-- user_version 8
 
 -- table favorites on favorites
 CREATE TABLE favorites (
@@ -23,6 +23,16 @@ CREATE TABLE prefs (
   )
 
 -- index sqlite_autoindex_prefs_1 on prefs, made by SQLite
+
+-- table projects on projects
+CREATE TABLE projects (
+    path text primary key not null,
+    pinned integer,
+    opened integer not null,
+    repo integer not null
+  )
+
+-- index sqlite_autoindex_projects_1 on projects, made by SQLite
 
 -- table sessions on sessions
 CREATE TABLE sessions (

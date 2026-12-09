@@ -37,6 +37,7 @@ fn follows(world: &mut World) -> Vec<(bool, String)> {
             Effect::Watch(WatchCall::FollowInstall { place }) => Some((true, place)),
             Effect::Watch(WatchCall::UnfollowInstall { place }) => Some((false, place)),
             Effect::Watch(_)
+            | Effect::Listing(_)
             | Effect::Client(..)
             | Effect::CloseClient(_)
             | Effect::Spawn(_)

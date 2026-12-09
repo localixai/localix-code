@@ -6,6 +6,24 @@ Every change a person who runs localixd would notice. The format is
 
 ## [Unreleased]
 
+### Added
+
+- Projects, one list for every client of the machine: `_ai.localix/projects/list`, `open`,
+  `close`, `pin`, `forget`, and `_ai.localix/projects/changed` to each client at a change. A
+  folder opened is recorded by its project's root, the repository above it or the folder itself;
+  the pinned come first in the order pinned, the rest by when last opened (at most 100, 32 of them
+  pinned), each device seeing only the roots it may read. The list is kept in `daemon.db`, whose
+  format is now 8 (an older file is migrated in place, a copy kept beside it).
+- A project a client holds open is kept warm: its files are watched and its search listing read
+  as it opens and kept, so `files/search` there answers at once and lists it again only after a
+  change under it. It cools when no client holds it; the home is never warm.
+
+### Changed
+
+- The registry's agents come in the order to offer them: Localix CLI, Claude Code and Codex first,
+  then the best known (GitHub Copilot, Gemini CLI, Cursor, OpenCode, Qwen Code, Cline, Goose,
+  Kimi Code, Kilo, Grok), then the rest as the registry lists them. Every client shows one order.
+
 ### Fixed
 
 - Plan usage after the person signs a harness in with another account. A word that names every

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use localixd_contracts::frame::AskId;
-use localixd_core::{FilesFailure, FolderRead, Input, Print, ReadAnswer, ReadCall};
+use localixd_core::{FilesFailure, FolderRead, Input, Print, ProjectRead, ReadAnswer, ReadCall};
 use localixd_files::bounded::READ_DEADLINE;
 
 use crate::adapters::Mailbox;
@@ -31,6 +31,14 @@ pub async fn read(
             let read = tokio::task::spawn_blocking(move || folder(Path::new(&path))).await;
             // A read that panicked tells the request nothing is there, never hangs it.
             ReadAnswer::Folder(read.unwrap_or(FolderRead::Missing))
+        }
+        ReadCall::Project(path) => {
+            let home = files.as_ref().and_then(FilesLink::home);
+            let read = tokio::task::spawn_blocking(move || {
+                crate::files::project::project(Path::new(&path), home.as_deref())
+            })
+            .await;
+            ReadAnswer::Project(read.unwrap_or(ProjectRead::Missing))
         }
         ReadCall::Print(path) => {
             let read = localixd_fs::bounded(READ_DEADLINE, move || {

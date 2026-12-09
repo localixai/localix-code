@@ -83,6 +83,21 @@ pub(crate) const STEPS: &[Step] = &[
   );
 ",
     },
+    Step {
+        version: 8,
+        kind: Kind::Plain,
+        sql: "
+  -- The projects the person opened (`_ai.localix/projects/list`): each root by its real path,
+  -- its place among the pinned (the first pinned lowest; null when not pinned), when a client
+  -- last opened it in milliseconds since the Unix epoch, and whether it held `.git` then.
+  create table projects (
+    path text primary key not null,
+    pinned integer,
+    opened integer not null,
+    repo integer not null
+  );
+",
+    },
 ];
 
 /// The version the last step produces: the format this daemon writes.

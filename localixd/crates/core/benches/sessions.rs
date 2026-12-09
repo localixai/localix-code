@@ -141,10 +141,12 @@ impl Rig {
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
-                    | ReadCall::Ask(_),
+                    | ReadCall::Ask(_)
+                    | ReadCall::Project(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit
@@ -220,7 +222,8 @@ fn stored(call: &StoreCall) -> StoreAnswer {
         | StoreCall::Keep(_)
         | StoreCall::SaveFacts { .. }
         | StoreCall::SetFavorites(_)
-        | StoreCall::SetPref { .. } => StoreAnswer::Done,
+        | StoreCall::SetPref { .. }
+        | StoreCall::SetProjects(_) => StoreAnswer::Done,
     }
 }
 

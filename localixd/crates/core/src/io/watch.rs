@@ -1,4 +1,4 @@
-//! Watches the core opens, and what they report: the session index's outside changes. The shell
+//! Watches the core opens, what they report, and the listings of the roots it keeps warm: the session index's outside changes. The shell
 //! opens a machine watch of the folder (`localixd-fs`), folds its events into the names changed
 //! (`localixd-files`'s `Watches::watch_names`, its quiet and its reopening after a failure are due
 //! moments there), and hands the core each burst as one [`WatchEvent::Names`].
@@ -39,6 +39,28 @@ pub enum WatchCall {
     UnfollowInstall {
         /// The folder.
         place: String,
+    },
+}
+
+/// What the shell does with a root's search listing (`files/search`), for a project held warm:
+/// one followed by a watch, so a change to its files is heard and nothing need be read again on a
+/// timer (E5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ListingCall {
+    /// Read `root`'s listing now and keep it, fresh, until a change is heard or it cools.
+    Warm {
+        /// The root, a real path.
+        root: String,
+    },
+    /// `root` is no longer warm: its listing is kept only as any search's is.
+    Cool {
+        /// The root.
+        root: String,
+    },
+    /// A change was heard under `root`: its listing is read again at its next use.
+    Stale {
+        /// The root.
+        root: String,
     },
 }
 

@@ -1,0 +1,17 @@
+{
+  "first": [
+    "localix-cli",
+    "claude-acp",
+    "codex-acp",
+    "github-copilot-cli",
+    "gemini",
+    "cursor",
+    "opencode",
+    "qwen-code",
+    "cline",
+    "goose",
+    "kimi-code",
+    "kilo",
+    "grok-build"
+  ]
+}

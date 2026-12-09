@@ -10,12 +10,29 @@ use serde_json::{Value, json};
 use super::feed::JoinFrom;
 use super::live::Work;
 use super::prompt_keys::{Once, stamp};
-use super::{Sessions, Wait, Waiting};
+use super::{Event, Sessions, Wait, Waiting};
 use crate::World;
 use crate::effect::StoreCall;
 use crate::machine::{self, Caller};
 
 impl Sessions {
+    /// Raises `Turned` when the session's turn as a list shows it changed since last said.
+    pub(super) fn turned(&mut self, world: &mut World, id: &SessionId) {
+        let Some(live) = self.live.get_mut(id) else {
+            return;
+        };
+        let state = live.turn_state();
+        if state != live.turn {
+            live.turn = state;
+            let at = world.now();
+            world.emit(machine::Event::Sessions(Event::Turned {
+                session: id.clone(),
+                state,
+                at,
+            }));
+        }
+    }
+
     pub(super) fn prompt(
         &mut self,
         world: &mut World,

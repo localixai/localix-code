@@ -17,6 +17,10 @@ pub enum ReadCall {
     /// resolved): every harness is handed a session's folder by its real path, as each stores and
     /// filters by folder its own way.
     Folder(String),
+    /// The project of a folder (`_ai.localix/projects/open`): the folder's real path, then the
+    /// nearest folder at or above it that holds `.git`, never looking above the person's home,
+    /// else the folder itself.
+    Project(String),
     /// Which file is at a path now and how it ends ([`Print`]): a harness's session file,
     /// compared with the print the sessions kept to tell whether it changed.
     Print(String),
@@ -53,6 +57,8 @@ pub enum ReadCall {
 pub enum ReadAnswer {
     /// What the path of a [`ReadCall::Folder`] is.
     Folder(FolderRead),
+    /// What the folder of a [`ReadCall::Project`] is.
+    Project(ProjectRead),
     /// What the file of a [`ReadCall::Print`] is now; `None` when no regular file is there, or
     /// the machine would not say (either is a file not known unchanged).
     Print(Option<Print>),
@@ -96,6 +102,24 @@ pub struct Print {
 pub enum FolderRead {
     /// A folder, by its real path.
     Real(String),
+    /// Nothing is there.
+    Missing,
+    /// Something other than a folder is there.
+    NotAFolder,
+}
+
+/// What a folder asked as a project turned out to be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProjectRead {
+    /// A folder: its project's root by its real path, and what the root is.
+    Root {
+        /// The root.
+        path: String,
+        /// Whether it holds `.git`.
+        repo: bool,
+        /// Whether it is the person's home folder, which is never kept warm.
+        home: bool,
+    },
     /// Nothing is there.
     Missing,
     /// Something other than a folder is there.

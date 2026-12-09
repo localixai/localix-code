@@ -7,6 +7,7 @@ use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
 use crate::ext::methods::Shape;
 use crate::ext::models::ModelsFavoritesChanged;
 use crate::ext::prefs::PrefsChanged;
+use crate::ext::projects::ProjectsChanged;
 use crate::ext::sessions::{SessionState, SessionTerminal, SessionsChanged, SessionsPending};
 use crate::ext::terminal_events::{
     TerminalBell, TerminalClipboard, TerminalFolder, TerminalForegroundChanged, TerminalNotice,
@@ -60,6 +61,8 @@ notifications! {
     ModelsFavoritesChangedNote = "_ai.localix/models/favorites_changed": ModelsFavoritesChanged;
     /// A setting changed: every setting now.
     PrefsChangedNote = "_ai.localix/prefs/changed": PrefsChanged;
+    /// The projects changed: every project the connection's device may read now.
+    ProjectsChangedNote = "_ai.localix/projects/changed": ProjectsChanged;
     /// A watcher did not get every update of a session after its cursor.
     SessionGapNote = "_ai.localix/session/gap": SessionGap;
     /// What runs in a session, for a v1 client that advertised `ai.localix/state`.

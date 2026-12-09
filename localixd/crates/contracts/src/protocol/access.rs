@@ -177,6 +177,19 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/prefs/set",
         MethodAccess::Free("a setting is a choice of the person, shared by every device"),
     ),
+    // A project is a folder: read, pinned or forgotten as its files are read (S1), and listed
+    // only where the device may read.
+    (
+        "_ai.localix/projects/list",
+        MethodAccess::Free("only the projects whose root the device may read"),
+    ),
+    ("_ai.localix/projects/open", needs(FilesRead, Target::Root)),
+    ("_ai.localix/projects/close", ONLY_STOPS),
+    ("_ai.localix/projects/pin", needs(FilesRead, Target::Root)),
+    (
+        "_ai.localix/projects/forget",
+        needs(FilesRead, Target::Root),
+    ),
     // The daemon's folders, addresses and program, its log (what every device did) and its
     // restart (every device's connection closed) are the manager's of the machine: the owner
     // profile's alone (`full` and below have no devices.manage).

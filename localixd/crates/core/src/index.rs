@@ -322,7 +322,8 @@ impl Machine for Index {
             )
             | machine::Event::Index(_)
             | machine::Event::Access(_)
-            | machine::Event::Auth(_) => {}
+            | machine::Event::Auth(_)
+            | machine::Event::Projects(_) => {}
         }
     }
 

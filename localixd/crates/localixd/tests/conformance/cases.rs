@@ -32,6 +32,7 @@ pub(crate) use crate::machine::{
 pub(crate) use crate::models::models_starred_told_and_kept;
 pub(crate) use crate::moves::session_moved_by_a_plain_client;
 pub(crate) use crate::prefs::prefs_set_told_and_kept;
+pub(crate) use crate::projects::projects_opened_pinned_and_kept;
 pub(crate) use crate::reopen::session_reopen_without_replay;
 pub(crate) use crate::restart::session_reopened_by_a_new_daemon;
 pub(crate) use crate::rules::{

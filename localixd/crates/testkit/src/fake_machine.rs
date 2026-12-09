@@ -13,7 +13,7 @@ use localixd_contracts::ids::HarnessId;
 use localixd_contracts::wire::Count;
 use localixd_core::{
     AskFailure, DaemonFacts, FilesFailure, FolderRead, GitAnswer, GitFailure, HarnessEntry, Input,
-    Launch, LogTail, MachineFacts, Print, ReadAnswer, ReadCall,
+    Launch, LogTail, MachineFacts, Print, ProjectRead, ReadAnswer, ReadCall,
 };
 
 /// A files call's answer: the fake machine has no files.
@@ -138,6 +138,12 @@ pub(crate) fn read(
         // Every folder of the fake machine is one, by the path it was named by.
         ReadCall::Folder(path) => ReadAnswer::Folder(FolderRead::Real(path)),
         ReadCall::Print(path) => ReadAnswer::Print(printed(&path)),
+        // A project is the folder named, with no repository, never the home.
+        ReadCall::Project(path) => ReadAnswer::Project(ProjectRead::Root {
+            path,
+            repo: false,
+            home: false,
+        }),
         // No files and no repositories: each call fails as the machine failing would; the
         // machine's and the daemon's facts are fixed.
         ReadCall::Files(_) => return Some(files(ask)),

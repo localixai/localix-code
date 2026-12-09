@@ -37,6 +37,8 @@ mod models;
 mod moves;
 #[path = "conformance/prefs.rs"]
 mod prefs;
+#[path = "conformance/projects.rs"]
+mod projects;
 #[path = "conformance/reopen.rs"]
 mod reopen;
 #[path = "conformance/restart.rs"]
@@ -87,6 +89,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| usage::shape(case))
         .or_else(|| models::shape(case))
         .or_else(|| prefs::shape(case))
+        .or_else(|| projects::shape(case))
         .or_else(|| daemon::shape(case))
         .or_else(|| extension::shape(case))
         .or_else(|| moves::shape(case))
@@ -170,6 +173,7 @@ cases!(
     terminals_viewed_selected_found,
     models_starred_told_and_kept,
     prefs_set_told_and_kept,
+    projects_opened_pinned_and_kept,
     daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,
 );

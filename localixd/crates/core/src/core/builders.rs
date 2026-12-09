@@ -3,12 +3,14 @@
 
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs as Kept;
+use localixd_contracts::store::ProjectRecord;
 
 use super::Core;
 use crate::daemon::Restart;
 use crate::harnesses;
 use crate::models::Models;
 use crate::prefs::Prefs;
+use crate::projects::Projects;
 use crate::terminals::TerminalLimits;
 
 impl Core {
@@ -49,6 +51,14 @@ impl Core {
     #[must_use]
     pub fn with_prefs(mut self, prefs: Kept) -> Self {
         self.prefs = Prefs::new(prefs);
+        self
+    }
+
+    /// The same, with the projects the person opened as the store kept them: the list the
+    /// daemon starts from, none held or warm.
+    #[must_use]
+    pub fn with_projects(mut self, projects: Vec<ProjectRecord>) -> Self {
+        self.projects = Projects::new(projects);
         self
     }
 

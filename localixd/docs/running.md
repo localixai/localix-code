@@ -197,7 +197,7 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 | `registry.cache.json`                                           | the ACP registry as last fetched                                                                                                                                          |
 | `token`                                                         | the owner's token for the TCP port (0600, made when missing)                                                                                                              |
 | `link.token`, `link.invite`, `link.status.json`, `identity.key` | the link (0600)                                                                                                                                                           |
-| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, each harness's last options and slash commands (SQLite, 0600; format 7: an older file is migrated in place, below) |
+| `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, each harness's last options and slash commands (SQLite, 0600; format 8: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
 | `daemon.pid`                                                    | the pid of the `serve` that claimed the socket, locked while a claim is made (0600)                                                                                       |
 | `daemon.log`                                                    | the log of a `serve` that `acp` started, unless `LOCALIXD_LOG_FILE` names another (0600)                                                                                  |
@@ -210,7 +210,7 @@ each harness, nothing of a conversation: sessions stay where the agents keep the
 
 ### The store's format
 
-`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 7. A file of
+`daemon.db` carries its format's number (`pragma user_version`); this daemon writes 8. A file of
 an older format a released localixd wrote (5, written by 0.1.0 to 0.6.1) is migrated in place the
 first time a newer daemon opens it, one step per format, each step all or nothing. Before the
 first step, a file that holds anything is copied whole beside itself, as

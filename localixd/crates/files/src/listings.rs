@@ -3,8 +3,14 @@
 //! of one query share it; it is read again after that, at use, never on a timer (E5), or at once
 //! after a change the daemon made itself ([`Listings::forget`]). At most [`KEPT_ROOTS`] roots are
 //! kept, the one used longest ago going first.
+//!
+//! A warm root (a project some client holds open, [`Listings::warm`]) is read when it becomes
+//! warm, before anyone searches, and its listing serves every search for as long as it stays
+//! warm, past [`FRESH_MS`]: its folder is watched, and a change there ([`Listings::changed`])
+//! drops the listing, read again at the next search. At most [`WARM_ROOTS`] are warm, and a warm
+//! root's listing is never the one dropped to make room.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use localixd_contracts::time::Now;
@@ -16,6 +22,10 @@ pub const FRESH_MS: u64 = 10_000;
 
 /// How many roots' listings are kept at once.
 pub const KEPT_ROOTS: usize = 8;
+
+/// How many roots are kept warm at once; fewer than [`KEPT_ROOTS`], so a search outside them
+/// still has room. A root past it is searched as any other.
+pub const WARM_ROOTS: usize = 6;
 
 /// One read of a root's listing: what its answer is matched to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -46,6 +56,8 @@ pub struct Listings<W> {
     kept: Vec<(String, Now, Kept)>,
     waiting: BTreeMap<Ticket, Vec<W>>,
     tickets: u64,
+    /// The warm roots; at most [`WARM_ROOTS`].
+    warm: BTreeSet<String>,
 }
 
 impl<W> Default for Listings<W> {
@@ -62,6 +74,7 @@ impl<W> Listings<W> {
             kept: Vec::with_capacity(KEPT_ROOTS.saturating_add(1)),
             waiting: BTreeMap::new(),
             tickets: 0,
+            warm: BTreeSet::new(),
         }
     }
 
@@ -70,7 +83,8 @@ impl<W> Listings<W> {
     pub fn ask(&mut self, now: Now, root: &str) -> Ask {
         if let Some(at) = self.kept.iter().position(|(kept, _, _)| kept == root) {
             let (_, began, kept) = &self.kept[at];
-            if now.as_millis().saturating_sub(began.as_millis()) < FRESH_MS {
+            let fresh = now.as_millis().saturating_sub(began.as_millis()) < FRESH_MS;
+            if fresh || self.warm.contains(root) {
                 return match kept {
                     Kept::Reading(ticket) => Ask::Pending(*ticket),
                     Kept::Ready(listing) => Ask::Ready(Arc::clone(listing)),
@@ -78,15 +92,63 @@ impl<W> Listings<W> {
             }
             self.kept.remove(at);
         }
+        Ask::Start(self.read(now, root))
+    }
+
+    /// A read of `root` begun at `now`: kept as being read, the one used longest ago that is not
+    /// warm dropped past [`KEPT_ROOTS`].
+    fn read(&mut self, now: Now, root: &str) -> Ticket {
         self.tickets = self.tickets.saturating_add(1);
         let ticket = Ticket(self.tickets);
         self.kept
             .push((root.to_owned(), now, Kept::Reading(ticket)));
         if self.kept.len() > KEPT_ROOTS {
-            self.kept.remove(0);
+            let cold = self
+                .kept
+                .iter()
+                .position(|(kept, _, _)| !self.warm.contains(kept));
+            self.kept.remove(cold.unwrap_or(0));
         }
         self.waiting.insert(ticket, Vec::new());
-        Ask::Start(ticket)
+        ticket
+    }
+
+    /// `root` (a real path) became warm at `now`: its listing kept while it stays warm. The
+    /// ticket of the read to make now, unless one is kept or being read, or [`WARM_ROOTS`] are
+    /// warm already; its answer goes to [`Listings::listed`] as a search's does, with no search
+    /// waiting on it.
+    pub fn warm(&mut self, now: Now, root: &str) -> Option<Ticket> {
+        if !self.warm.contains(root) && self.warm.len() >= WARM_ROOTS {
+            return None;
+        }
+        self.warm.insert(root.to_owned());
+        let at = self.kept.iter().position(|(kept, _, _)| kept == root);
+        if let Some(at) = at {
+            let (_, began, kept) = &self.kept[at];
+            let fresh = now.as_millis().saturating_sub(began.as_millis()) < FRESH_MS;
+            if fresh || matches!(kept, Kept::Reading(_)) {
+                return None;
+            }
+            self.kept.remove(at);
+        }
+        Some(self.read(now, root))
+    }
+
+    /// `root` is warm no more: its listing serves for [`FRESH_MS`] from its read, as any other.
+    pub fn cool(&mut self, root: &str) {
+        self.warm.remove(root);
+    }
+
+    /// Something under `root` changed: its listing is dropped and read again at the next search.
+    /// A read in flight still answers the searches waiting on it.
+    pub fn changed(&mut self, root: &str) {
+        self.kept.retain(|(kept, _, _)| kept != root);
+    }
+
+    /// Whether `root` is warm.
+    #[must_use]
+    pub fn is_warm(&self, root: &str) -> bool {
+        self.warm.contains(root)
     }
 
     /// A search waiting on `ticket`'s read; one for a read already answered is handed back.

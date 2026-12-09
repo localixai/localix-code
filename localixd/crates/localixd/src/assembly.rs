@@ -57,7 +57,8 @@ pub fn terminal_limits(settings: &DaemonSettings) -> TerminalLimits {
     }
 }
 
-/// The core over what was read at boot: the models the person starred and the settings, the
+/// The core over what was read at boot: the models the person starred, the settings and the
+/// projects, the
 /// terminals' limits `daemon.toml` gives, the shell a terminal of the shell source runs
 /// (`crate::shell_marks`, from the daemon's environment `env` and its folder `home`), the
 /// person's home in `env`, where a
@@ -75,6 +76,7 @@ pub(crate) async fn core(
     Core::new(started)
         .with_favorites(chosen.favorites)
         .with_prefs(chosen.prefs)
+        .with_projects(chosen.projects)
         .with_terminal_limits(limits)
         .with_shell(Some(shell))
         .with_home(Native::home(env).map(str::to_owned))

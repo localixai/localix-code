@@ -212,6 +212,7 @@ impl Rig {
                 | Effect::Stop(_)
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Devices(..)
                 | Effect::Terminal(_)
                 | Effect::Mcp(..)
@@ -243,7 +244,8 @@ impl Rig {
             | StoreCall::Keep(_)
             | StoreCall::SaveFacts { .. }
             | StoreCall::SetFavorites(_)
-            | StoreCall::SetPref { .. } => StoreAnswer::Done,
+            | StoreCall::SetPref { .. }
+            | StoreCall::SetProjects(_) => StoreAnswer::Done,
         }
     }
 

@@ -118,10 +118,12 @@ fn settle(
                     | ReadCall::Harnesses { .. }
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
-                    | ReadCall::Ask(_),
+                    | ReadCall::Ask(_)
+                    | ReadCall::Project(_),
                 )
                 | Effect::Git(..)
                 | Effect::Watch(_)
+                | Effect::Listing(_)
                 | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Exit

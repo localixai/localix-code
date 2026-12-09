@@ -209,6 +209,28 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         done("one key set, `null` removes it; bounded (`-32602`); `prefs/changed` to every client"),
     ),
     (
+        "_ai.localix/projects/list",
+        done(
+            "kept in `daemon.db`; pinned first, then the last opened; only roots the device reads",
+        ),
+    ),
+    (
+        "_ai.localix/projects/open",
+        done("the root found upward by `.git`; held warm (watch, listing) until close or gone"),
+    ),
+    (
+        "_ai.localix/projects/close",
+        done("this connection's hold let go; the last one cools the root"),
+    ),
+    (
+        "_ai.localix/projects/pin",
+        done("at most 32 pinned (`-32602` past it); `projects/changed` to every client"),
+    ),
+    (
+        "_ai.localix/projects/forget",
+        done("taken off the list, files untouched; `projects/changed` to every client"),
+    ),
+    (
         "_ai.localix/daemon/info",
         done("version, protocol, pid, folders, addresses, store, link and program; read anew"),
     ),

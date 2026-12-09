@@ -20,6 +20,7 @@ use crate::io::WatchEvent;
 use crate::machine::{Caller, Event, Machine, Reply, Waiting};
 use crate::models::Models;
 use crate::prefs::Prefs;
+use crate::projects::Projects;
 use crate::protocol::Protocol;
 use crate::route::{Call, Note};
 use crate::sessions::Sessions;
@@ -49,6 +50,7 @@ pub struct Core {
     terminals: Terminals,
     models: Models,
     prefs: Prefs,
+    projects: Projects,
     daemon: Daemon,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
@@ -82,6 +84,7 @@ impl Core {
             terminals: Terminals::default(),
             models: Models::default(),
             prefs: Prefs::default(),
+            projects: Projects::default(),
             daemon: Daemon::default(),
             held: BTreeMap::new(),
             retiring: false,
@@ -247,6 +250,7 @@ impl Core {
                 self.host.closed(&mut self.world, conn);
                 self.usage.closed(&mut self.world, conn);
                 self.terminals.closed(&mut self.world, conn);
+                self.projects.closed(&mut self.world, conn);
                 self.daemon.closed(&mut self.world, conn);
             }
         }
@@ -292,6 +296,7 @@ impl Core {
         self.sessions.event(&mut self.world, event);
         self.index.event(&mut self.world, event);
         self.access.event(&mut self.world, event);
+        self.files.event(&mut self.world, event);
         self.host.event(&mut self.world, event);
         self.usage.event(&mut self.world, event);
     }

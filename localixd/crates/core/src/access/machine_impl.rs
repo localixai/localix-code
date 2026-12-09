@@ -60,7 +60,8 @@ impl Machine for Access {
                         | ReadAnswer::Harnesses(_)
                         | ReadAnswer::HarnessChanged(_)
                         | ReadAnswer::RegistryAgents(_)
-                        | ReadAnswer::Asked(_),
+                        | ReadAnswer::Asked(_)
+                        | ReadAnswer::Project(_),
                     )
                     | Reply::Rpc(_)
                     | Reply::Store(_)

@@ -4,7 +4,9 @@
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::{PrefKey, Prefs};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::{HarnessFacts, SessionKey, SessionRecord, Store, StoreError};
+use localixd_contracts::store::{
+    HarnessFacts, ProjectRecord, SessionKey, SessionRecord, Store, StoreError,
+};
 
 use crate::{Error, SqliteStore};
 
@@ -119,6 +121,48 @@ impl Store for SqliteStore {
     ) -> Result<(), StoreError> {
         let text = value.map(serde_json::Value::to_string);
         Self::set_pref(self, key.as_str(), text.as_deref()).map_err(StoreError::from)
+    }
+
+    fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError> {
+        let kept = Self::projects(self).map_err(StoreError::from)?;
+        // A row with an empty path, a negative number or a `repo` other than 0 and 1 (damaged
+        // by hand) reads as nothing (S4).
+        Ok(kept
+            .into_iter()
+            .filter_map(|(path, pinned, opened, repo)| {
+                let pinned = match pinned {
+                    Some(place) => Some(u32::try_from(place).ok()?),
+                    None => None,
+                };
+                let repo = match repo {
+                    0 => false,
+                    1 => true,
+                    _ => return None,
+                };
+                (!path.is_empty()).then_some(())?;
+                Some(ProjectRecord {
+                    path,
+                    pinned,
+                    opened: u64::try_from(opened).ok()?,
+                    repo,
+                })
+            })
+            .collect())
+    }
+
+    fn set_projects(&mut self, projects: &[ProjectRecord]) -> Result<(), StoreError> {
+        let rows: Vec<crate::projects::ProjectRow> = projects
+            .iter()
+            .map(|project| {
+                (
+                    project.path.clone(),
+                    project.pinned.map(i64::from),
+                    i64::try_from(project.opened).unwrap_or(i64::MAX),
+                    i64::from(project.repo),
+                )
+            })
+            .collect();
+        Self::set_projects(self, &rows).map_err(StoreError::from)
     }
 }
 

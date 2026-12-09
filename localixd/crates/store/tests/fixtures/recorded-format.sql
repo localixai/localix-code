@@ -27,7 +27,16 @@ begin;
     key text primary key not null,
     value text not null
   );
-  pragma user_version = 7;
+  -- The projects the person opened (`_ai.localix/projects/list`): each root by its real path,
+  -- its place among the pinned (the first pinned lowest; null when not pinned), when a client
+  -- last opened it in milliseconds since the Unix epoch, and whether it held `.git` then.
+  create table projects (
+    path text primary key not null,
+    pinned integer,
+    opened integer not null,
+    repo integer not null
+  );
+  pragma user_version = 8;
 commit;
 insert into sessions (id, harness, harness_session, cwd, kept) values ('2ebebf9b-244e-4ce8-89d2-3a28a69a3541', 'claude-code', 'sess-one', '/home/p/app', 1);
 insert into sessions (id, harness, harness_session, cwd, kept) values ('af4a1967-ae00-4173-b606-a2e68a8ccfac', 'codex', 'thr_1', '/home/p/other', 1);
@@ -55,4 +64,13 @@ insert into prefs (key, value) values ('desktop.zoom', '1.25');
 delete from prefs where key = 'desktop.zoom';
 insert into prefs (key, value) values ('Not A Key', '1');
 insert into prefs (key, value) values ('broken.value', '{not json');
+insert into projects (path, pinned, opened, repo) values ('/home/p/app', null, 1765200000000, 1);
+insert into projects (path, pinned, opened, repo) values ('/home/p/other', 1, 1765100000000, 1);
+insert into projects (path, pinned, opened, repo) values ('/home/p/notes', null, 1765300000000, 0);
+insert into projects (path, pinned, opened, repo) values ('/home/p/gone', null, 1765000000000, 1);
+delete from projects where path = '/home/p/gone';
+update projects set pinned = 2, opened = 1765400000000 where path = '/home/p/app';
+insert into projects (path, pinned, opened, repo) values ('', null, 1765000000000, 0);
+insert into projects (path, pinned, opened, repo) values ('/home/p/negative', null, -5, 0);
+insert into projects (path, pinned, opened, repo) values ('/home/p/odd', null, 1765000000000, 7);
 pragma wal_checkpoint(truncate);

@@ -503,6 +503,26 @@ export interface AgentRequests {
    */
   "_ai.localix/prefs/set": { params: T.PrefsSetParams; result: T.PrefsSetResult };
   /**
+   * The projects the person opened, one list for the machine kept in `daemon.db`, so every client shows the same recent and pinned projects: the pinned first, in the order pinned, then the rest, the last opened first. Only the projects whose root the device may read (files.read) are listed. At most 100 are kept: past it, the one opened longest ago that is not pinned goes.
+   */
+  "_ai.localix/projects/list": { params?: T.ProjectsListParams; result: T.ProjectsListResult };
+  /**
+   * Opens the project of the folder `path`, an absolute path to a folder that exists: its root is the nearest folder at or above it that holds `.git` (a folder above the person's home is never looked at), else the folder itself, by its real path. Its record is made, or its `openedAt` moved to now, and it is held open for this connection until `_ai.localix/projects/close` or the connection goes. While any connection holds it, the daemon keeps it warm: it follows its files and keeps the listing `_ai.localix/files/search` ranks, read at once and again only after a change, so a search there does not wait. The person's home folder may be a project and is never kept warm. Answered as soon as the record is kept; the warming runs on its own. Needs files.read on the folder and on the root (-32003); a path that is not a folder is -32602. A change of the list is told to every client as _ai.localix/projects/changed.
+   */
+  "_ai.localix/projects/open": { params: T.ProjectsOpenParams; result: T.ProjectsOpenResult };
+  /**
+   * This connection holds the project `path` (its root, as the list names it) open no more; once no connection holds it, the daemon stops keeping it warm. Closing one not held changes nothing. The list is not changed.
+   */
+  "_ai.localix/projects/close": { params: T.ProjectsCloseParams; result: T.ProjectsCloseResult };
+  /**
+   * Pins the project `path` (`pinned`: true; it goes last among the pinned) or takes its pin away (`pinned`: false), and answers the list after the call. A path that is no project on the list, or a pin past 32, is refused with -32602. Pinning a pinned project or unpinning one not pinned changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed.
+   */
+  "_ai.localix/projects/pin": { params: T.ProjectsPinParams; result: T.ProjectsPinResult };
+  /**
+   * Takes the project `path` off the list, pinned or not, and answers the list after the call; its files are not touched, and the connections that held it hold it no more. Forgetting one not on the list changes nothing. Needs files.read on the root; a change is told to every client as _ai.localix/projects/changed.
+   */
+  "_ai.localix/projects/forget": { params: T.ProjectsForgetParams; result: T.ProjectsForgetResult };
+  /**
    * The daemon's facts for the person who manages the machine: its version, start and uptime (as `_ai.localix/machine/info` says them), its protocol number, process id, folder, log file, the socket and TCP address it listens on, its store's path, format and size, its link (state, address, since when; never a credential), its program's path and whether it lies under the daemon's own folder, and whether it can restart. Read anew at each call. Only a device with devices.manage (the owner profile) may call it; any other is refused with -32003.
    */
   "_ai.localix/daemon/info": { params?: T.DaemonInfoParams; result: T.DaemonInfoResult };
@@ -715,6 +735,10 @@ export interface ClientNotifications {
    * A setting changed (`_ai.localix/prefs/set`, from any client): every setting now, each key with its value. Sent to every client that advertised the extension, the one that made the change included, and only after a change that altered the map.
    */
   "_ai.localix/prefs/changed": T.PrefsChangedNotification;
+  /**
+   * The projects changed (opened, pinned, unpinned or forgotten, by any client): every project now, in the list's order. Sent to every client that advertised the extension, the one that made the change included, each with only the projects whose root its device may read.
+   */
+  "_ai.localix/projects/changed": T.ProjectsChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */

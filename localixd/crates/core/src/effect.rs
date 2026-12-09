@@ -13,10 +13,10 @@ use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::PrefKey;
 use localixd_contracts::frame::{AskId, ToClient, ToHarness};
 use localixd_contracts::ids::{HarnessId, SessionId};
-use localixd_contracts::store::HarnessFacts;
 pub use localixd_contracts::store::SessionKey;
+use localixd_contracts::store::{HarnessFacts, ProjectRecord};
 
-use crate::io::{GitCall, McpCallId, McpReply, ReadCall, TerminalCall, WatchCall};
+use crate::io::{GitCall, ListingCall, McpCallId, McpReply, ReadCall, TerminalCall, WatchCall};
 use crate::{ConnId, HarnessConn};
 
 /// One command for the shell.
@@ -42,6 +42,8 @@ pub enum Effect {
     Git(AskId, GitCall),
     /// A watch opened or closed (the session index).
     Watch(WatchCall),
+    /// A root's search listing kept warm, let cool or read again at its next use.
+    Listing(ListingCall),
     /// A line for the log (S7: what happened and to what, never what a call carried).
     Log(Log),
     /// Nothing runs any more after [`Input::Shutdown`](crate::Input::Shutdown): the shell ends.
@@ -129,6 +131,8 @@ pub enum StoreCall {
     Keep(SessionId),
     /// Keeps the models the person starred, the whole list in its order.
     SetFavorites(Vec<ModelValue>),
+    /// Keeps the projects the person opened, the whole list.
+    SetProjects(Vec<ProjectRecord>),
     /// Keeps one of the person's settings: `value` under `key`, or the key forgotten when none.
     SetPref {
         /// The key.

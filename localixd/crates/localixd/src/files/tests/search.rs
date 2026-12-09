@@ -2,13 +2,14 @@
 //! In a repository, what git lists, with ignored files and nested repositories left out;
 //! elsewhere, a walk that skips `.git` and `node_modules` and never follows a link; keystrokes
 //! close together share one listing, and a change the daemon made reads it again (the read again
-//! after `FRESH_MS` is `crates/files/tests/files/listings.rs`, on a clock the test moves).
+//! after `FRESH_MS` is `crates/files/tests/files/listings.rs`, on a clock the test moves); a warm
+//! project's root is listed as it warms, not again past `FRESH_MS`, and again after a change.
 
 use std::path::Path;
 use std::process::Command;
 
 use localixd_contracts::wire::Whole;
-use localixd_core::{FilesDone, FilesOp};
+use localixd_core::{FilesDone, FilesOp, ListingCall};
 
 use super::{Files, Folder, path};
 
@@ -96,4 +97,34 @@ async fn keystrokes_close_together_share_one_listing_a_change_made_here_reads_ag
         .await;
     assert!(made.is_ok());
     assert_eq!(search(&files, &root, "two").await.0, ["two.txt"]);
+}
+
+#[tokio::test]
+async fn a_warm_root_is_listed_as_it_warms_and_not_again_until_a_change_under_it() {
+    let root = Folder::new();
+    root.write("a.txt", "");
+    let files = Files::start();
+    let warm = ListingCall::Warm { root: root.root() };
+    files.0.listing_call(warm).await;
+    // The first search joins the read the warming began.
+    assert_eq!(search(&files, &root, "a.txt").await.0, ["a.txt"]);
+    root.write("b.txt", "");
+    // A minute on, far past `FRESH_MS`: a warm root's listing still serves, not read again.
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(60)).await;
+    tokio::time::resume();
+    assert_eq!(search(&files, &root, "b.txt").await.0, Vec::<String>::new());
+    let stale = ListingCall::Stale { root: root.root() };
+    files.0.listing_call(stale).await;
+    assert_eq!(search(&files, &root, "b.txt").await.0, ["b.txt"]);
+    // Cooled, it ages as any other root's: read again past `FRESH_MS`.
+    root.write("c.txt", "");
+    files
+        .0
+        .listing_call(ListingCall::Cool { root: root.root() })
+        .await;
+    tokio::time::pause();
+    tokio::time::advance(std::time::Duration::from_secs(60)).await;
+    tokio::time::resume();
+    assert_eq!(search(&files, &root, "c.txt").await.0, ["c.txt"]);
 }

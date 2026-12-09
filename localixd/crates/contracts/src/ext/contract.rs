@@ -11,6 +11,7 @@ use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
 use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
+use crate::ext::projects::Project;
 use crate::ext::sessions::SessionEntry;
 use crate::ext::sign_in::HarnessAuthMethod;
 use crate::ext::terminal_events::{TerminalForeground, TerminalStatus};
@@ -58,6 +59,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<GitRefusal>("GitRefusal");
     visit.shape::<BrowserRefusal>("BrowserRefusal");
     visit.shape::<HarnessUsage>("HarnessUsage");
+    visit.shape::<Project>("Project");
     visit.shape::<SessionEntry>("SessionEntry");
     visit.shape::<TerminalSource>("TerminalSource");
     visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");

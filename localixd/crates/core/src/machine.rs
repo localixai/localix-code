@@ -16,7 +16,7 @@ use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
     ConnId, HarnessConn, World, access, auth, daemon, files, git, harnesses, host, index, models,
-    prefs, sessions, terminals, usage,
+    prefs, projects, sessions, terminals, usage,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -124,6 +124,8 @@ pub enum Waiting {
     Models(models::Waiting),
     /// The settings' (the store keeping a change).
     Prefs(prefs::Waiting),
+    /// The projects' (a folder's root read, the store keeping a change).
+    Projects(projects::Waiting),
     /// The daemon's own (its facts, its log read).
     Daemon(daemon::Waiting),
 }
@@ -152,6 +154,7 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
+            | Self::Projects(_)
             | Self::Daemon(_) => None,
         }
     }
@@ -178,6 +181,7 @@ impl Waiting {
             | Self::Terminals(_)
             | Self::Models(_)
             | Self::Prefs(_)
+            | Self::Projects(_)
             | Self::Daemon(_) => None,
         }
     }
@@ -218,4 +222,6 @@ pub enum Event {
     Peer(ConnId),
     /// Sign-in's (a harness signed in or out through the daemon).
     Auth(auth::Event),
+    /// The projects' (a root warm, or warm no more).
+    Projects(projects::Event),
 }

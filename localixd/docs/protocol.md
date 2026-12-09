@@ -201,7 +201,7 @@ and a new value of an enum a client receives (every one is open) raise no number
 client must follow raises it, the daemon keeps serving the clients of the release before, and the
 daemon's version rises with any change to the contract (`scripts/version-check`). A client that puts it in its own request is sent the
 extension's notifications (`_ai.localix/sessions/changed`, `sessions/pending`, `harnesses/changed`,
-`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
+`harnesses/preparing`, `usage/changed`, `models/favorites_changed`, `prefs/changed`, `projects/changed`, `files/changed`, `session/gap`, `access/changed`) and, if its device may manage
 devices, the `_ai.localix/access/ask` requests. A client without it gets plain ACP only;
 `_ai.localix/session/terminal` and `_ai.localix/session/state` go by their own markers,
 `ai.localix/terminals` and `ai.localix/state`, to a v1 client. Any client
@@ -807,7 +807,9 @@ the ids whose state changed. Asked by a client, never run on a timer. Needs `ses
 
 Every agent the ACP registry lists, fetched now: how each would be installed on this machine
 (`install`), or why it cannot be (`unavailable`), and whether it is `added`. An `icon` is there
-when the daemon keeps one. Needs `daemon.update`.
+when the daemon keeps one. The list comes in the order to offer it: the agents of the daemon's
+`crates/registry/data/rank.json` first, in its order (the best known), then the rest as the
+registry lists them; a client keeps that order. Needs `daemon.update`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":13,"method":"_ai.localix/harnesses/available","params":{}}
@@ -1240,6 +1242,54 @@ daemon accepts reads and changes the one map.
 {"jsonrpc":"2.0","id":50,"result":{"prefs":{"desktop.theme":"dark"}}}
 ```
 
+### `_ai.localix/projects/list`, `projects/open`, `projects/close`, `projects/pin`, `projects/forget`
+
+The projects the person opened: one list for the machine, kept in `daemon.db` (it survives a
+restart), so every client shows the same recent and pinned projects and hears when another
+changes them. A project is a folder by its root: `open` takes any folder (`path`, absolute) and
+records the nearest folder at or above it that holds `.git` (a repository's folder, or a
+worktree's or submodule's file), else the folder itself, by its real path; the walk up stops
+below the person's home, so a home kept under git takes in no folder beneath it. A project is
+`path` (its root), `name` (the root's last segment), `pinned`, `openedAt` (when it was last
+opened) and `repo` (whether its root held `.git` then).
+
+The list is in one order: the pinned first, in the order they were pinned, then the rest by
+`openedAt`, the last opened first. `open` answers the project (`project`), made or with its
+`openedAt` brought to now; it stays first among the unpinned. `pin` with `pinned: true` puts a
+project last among the pinned, with `false` back among the rest by when it was opened; `forget`
+takes it off the list. Both answer the whole list (`projects`). The list holds at most 100
+projects; past that the one opened longest ago that is not pinned goes. At most 32 are pinned:
+a pin past that, or of a root not on the list, is refused with `-32602` and its reason in
+`data`. A folder that is not there, or a file, is `-32602` as any root is. A change that leaves
+the list as it was (pinning a pinned one, forgetting one not listed) is answered and neither
+written nor told. A change is kept by the store before it is answered; then every client that
+advertised the extension is sent `_ai.localix/projects/changed` with the list as its device may
+read it, the one that made the change too.
+
+`open`, `pin` and `forget` need `files.read` for the root (scoped by the device's folders; a
+root found above a folder the device may read is refused with `-32003`). `list` is free and
+answers only the projects whose root the device may read. `close` is free: it lets go of this
+connection's hold of a project, as leaving does, and answers `{}`.
+
+A project some connection holds open (opened on it and not closed, the connection still there)
+is warm: the daemon follows its root with the same watch `files/watch` uses and keeps its
+`files/search` listing read and ready, so the first search in it answers at once and later ones
+never list it again until something under it changes. It cools when no connection holds it, or
+when it leaves the list. The person's home is never warm. Nothing about warmth is on the wire.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/projects/open","params":{"path":"/Users/ana/code/shop/src"}}
+{"jsonrpc":"2.0","id":51,"result":{"project":{"path":"/Users/ana/code/shop","name":"shop","pinned":false,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/projects/pin","params":{"path":"/Users/ana/code/shop","pinned":true}}
+{"jsonrpc":"2.0","id":52,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true},{"path":"/Users/ana/notes","name":"notes","pinned":false,"openedAt":"2026-12-08T17:30:00.000Z","repo":false}]}}
+{"jsonrpc":"2.0","id":53,"method":"_ai.localix/projects/forget","params":{"path":"/Users/ana/notes"}}
+{"jsonrpc":"2.0","id":53,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}]}}
+{"jsonrpc":"2.0","id":54,"method":"_ai.localix/projects/close","params":{"path":"/Users/ana/code/shop"}}
+{"jsonrpc":"2.0","id":54,"result":{}}
+{"jsonrpc":"2.0","id":55,"method":"_ai.localix/projects/list","params":{}}
+{"jsonrpc":"2.0","id":55,"result":{"projects":[{"path":"/Users/ana/code/shop","name":"shop","pinned":true,"openedAt":"2026-12-09T10:00:00.000Z","repo":true}]}}
+```
+
 ### `_ai.localix/daemon/info`, `daemon/restart`, `daemon/logs`, `daemon/logs/follow`
 
 The daemon itself, for whoever manages the machine: only a device with `devices.manage` (the
@@ -1473,6 +1523,28 @@ its value. Sent after a change that altered the map, not for one that changed no
   "jsonrpc": "2.0",
   "method": "_ai.localix/prefs/changed",
   "params": { "prefs": { "desktop.theme": "dark" } }
+}
+```
+
+`_ai.localix/projects/changed`: the projects changed, from any client: the whole list in its
+order, as the device of the connection told may read it. Sent after a change that altered the
+list, not for one that changed nothing.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/projects/changed",
+  "params": {
+    "projects": [
+      {
+        "path": "/Users/ana/code/shop",
+        "name": "shop",
+        "pinned": true,
+        "openedAt": "2026-12-09T10:00:00.000Z",
+        "repo": true
+      }
+    ]
+  }
 }
 ```
 

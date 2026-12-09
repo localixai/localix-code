@@ -203,6 +203,19 @@ nothing is answered and neither written nor told; a key that is no `PrefKey` is 
 parse, and a value past `PREF_VALUE_MAX` (16 KiB of JSON) or a new key past `PREFS_MAX` (256) is
 `-32602` here, nothing kept and no key dropped.
 
+`src/projects.rs` serves `_ai.localix/projects/list`, `open`, `close`, `pin` and `forget` and tells
+`_ai.localix/projects/changed`: the projects the person opened, one list for the machine (D5),
+read from the store once, at boot (`Core::with_projects`). `open` asks the shell for the folder's
+project root (`ReadCall::Project`: the nearest folder holding `.git`, else the folder, by its real
+path, never walking up to the home), checks `files.read` there when the root is above the folder
+asked (S1), and holds the root for the connection. Every change is a new list from
+`src/projects/list.rs` (pure: the order, `PROJECTS_MAX` 100, `PINNED_MAX` 32), written whole
+(`StoreCall::SetProjects`) and answered and told only once kept; a refusal puts the list back. A
+root held, listed and not the home is warm: the projects raise `Event::Warmed`, and the files
+family follows it with its one watch (`files/watches.rs`) and has the shell keep its search
+listing (`Effect::Listing`: `ListingCall::Warm`, `Stale` at a change under it, `Cool`), until
+`Event::Cooled` when no connection holds it or it leaves the list. Events only, no timer (E5).
+
 `src/daemon.rs` serves the daemon's own family, for `devices.manage` alone (S1):
 `_ai.localix/daemon/info` reads the shell's facts (`ReadCall::Daemon`) and adds the version,
 protocol and start the core knows; `_ai.localix/daemon/logs` reads the log's tail
@@ -277,6 +290,14 @@ merge into one file.
   that change nothing, both bounds, bad keys, the store refusing, the restart, any device, and 256
   seeded scripts of two clients against a plain map); `crates/localixd/tests/conformance/prefs.rs`
   runs it through the real daemon and its SQLite store, restart included.
+- The projects: `tests/projects.rs` (a folder and a repository's subfolder opened, the order, pins
+  and their bound, forgetting, the list's bound, folders refused, each device's view and the
+  root above its folders refused, the store refusing, the restart) and `tests/projects/warm.rs`
+  (holds per connection, close and leaving, forgetting, the home, stale and dropped watches, and
+  256 seeded scripts of three clients against a plain model of the list and the warm roots);
+  `crates/files/tests/files/listings.rs` and `crates/localixd/src/files/tests/search.rs` hold a
+  warm root's listing past `FRESH_MS` until a change; `crates/localixd/tests/conformance/projects.rs`
+  runs the family through the real daemon and its SQLite store, restart included.
 - The daemon's own family: `tests/daemon.rs` (info, logs cut by count and level, following and
   its effects, any other device refused) and `tests/sessions/restart.rs` (refused, answered and
   gone with no turn, prompts refused while a turn runs, the grace over, a stop winning);

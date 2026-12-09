@@ -79,5 +79,10 @@
     "chat.enter-sends": true,
     "desktop.theme": "light",
     "vscode.location": { "side": "right", "width": 320, "pinned": ["chat", "git"] }
-  }
+  },
+  "projects": [
+    { "path": "/home/p/app", "pinned": 2, "opened": 1765400000000, "repo": true },
+    { "path": "/home/p/notes", "opened": 1765300000000, "repo": false },
+    { "path": "/home/p/other", "pinned": 1, "opened": 1765100000000, "repo": true }
+  ]
 }

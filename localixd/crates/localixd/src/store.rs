@@ -8,7 +8,7 @@ use std::path::Path;
 use localixd_contracts::ext::models::ModelValue;
 use localixd_contracts::ext::prefs::Prefs;
 use localixd_contracts::frame::AskId;
-use localixd_contracts::store::Store;
+use localixd_contracts::store::{ProjectRecord, Store};
 use localixd_core::{Input, Level, Log, StoreAnswer, StoreCall};
 use localixd_store::{Error, SqliteStore};
 use tokio::sync::mpsc;
@@ -113,6 +113,11 @@ fn answer(store: &mut SqliteStore, call: StoreCall) -> StoreAnswer {
                 .set_pref(key.as_str(), text.as_deref())
                 .map(|()| StoreAnswer::Done)
         }
+        // Through the port, which turns records into rows; its error is said as any other's.
+        StoreCall::SetProjects(projects) => Ok(Store::set_projects(store, &projects).map_or_else(
+            |error| StoreAnswer::Failed(error.to_string()),
+            |()| StoreAnswer::Done,
+        )),
     };
     answered.unwrap_or_else(|error| StoreAnswer::Failed(error.to_string()))
 }
@@ -124,9 +129,12 @@ pub(crate) struct Chosen {
     pub(crate) favorites: Vec<ModelValue>,
     /// The settings the person's clients keep.
     pub(crate) prefs: Prefs,
+    /// The projects the person opened.
+    pub(crate) projects: Vec<ProjectRecord>,
 }
 
-/// The models the person starred and the settings, as the store kept them; either is none when
+/// The models the person starred, the settings and the projects, as the store kept them; each is
+/// none when
 /// it cannot be read, said in the log (the list is then written whole at the next change, and a
 /// setting kept again when a client sets it).
 pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
@@ -138,5 +146,13 @@ pub(crate) fn chosen(store: &SqliteStore, log: Logger) -> Chosen {
         log.write(&Log::new(Level::Warn, "store.prefs_unread").with("error", error));
         Prefs::new()
     });
-    Chosen { favorites, prefs }
+    let projects = Store::projects(store).unwrap_or_else(|error| {
+        log.write(&Log::new(Level::Warn, "store.projects_unread").with("error", error));
+        Vec::new()
+    });
+    Chosen {
+        favorites,
+        prefs,
+        projects,
+    }
 }

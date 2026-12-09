@@ -32,6 +32,7 @@ impl Core {
             Call::Terminals(call) => self.terminals.call(&mut self.world, from, call),
             Call::Models(call) => self.models.call(&mut self.world, from, call),
             Call::Prefs(call) => self.prefs.call(&mut self.world, from, call),
+            Call::Projects(call) => self.projects.call(&mut self.world, from, call),
             Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
         }
     }
@@ -56,6 +57,9 @@ impl Core {
             }
             Waiting::Models(waiting) => self.models.answered(&mut self.world, waiting, reply),
             Waiting::Prefs(waiting) => self.prefs.answered(&mut self.world, waiting, reply),
+            Waiting::Projects(waiting) => {
+                self.projects.answered(&mut self.world, waiting, reply);
+            }
             Waiting::Daemon(waiting) => self.daemon.answered(&mut self.world, waiting, reply),
         }
     }

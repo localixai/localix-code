@@ -8639,6 +8639,21 @@ export type SessionTerminalNotification = {
   [key: string]: unknown;
 };
 
+/**
+ * A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.
+ */
+export type Project = {
+  path: string;
+  /** The root's own name: its last segment. */
+  name: string;
+  pinned: boolean;
+  /** When a client last opened it. */
+  openedAt: string;
+  /** Whether its root holds `.git`, as it was when last opened. */
+  repo: boolean;
+  [key: string]: unknown;
+};
+
 export type SessionEntry = {
   sessionId: string;
   cwd: string;
@@ -9568,6 +9583,85 @@ export type PrefsSetResult = {
   [key: string]: unknown;
 };
 
+export type ProjectsListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsListResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsOpenParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsOpenResult = {
+  project: Project;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsCloseParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsCloseResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsPinParams = {
+  path: string;
+  pinned: boolean;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsPinResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsForgetParams = {
+  path: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type ProjectsForgetResult = {
+  projects: Project[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 export type DaemonInfoParams = {
   _meta?: {
     [key: string]: unknown;
@@ -9731,6 +9825,11 @@ export type PrefsChangedNotification = {
   prefs: {
     [key: string]: unknown;
   };
+  [key: string]: unknown;
+};
+
+export type ProjectsChangedNotification = {
+  projects: Project[];
   [key: string]: unknown;
 };
 

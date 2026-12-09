@@ -15,6 +15,7 @@ mod content;
 mod entries;
 mod follow;
 mod held;
+mod project;
 mod search;
 
 use std::path::{Path, PathBuf};

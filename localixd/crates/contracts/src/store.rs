@@ -1,7 +1,8 @@
 //! The store port: what the daemon keeps on the machine and nowhere else (D5): which harness
 //! session each of its session ids stands for and whether the harness keeps it yet, the titles
-//! people gave, the models they starred, the settings their clients keep, and each harness's
-//! last facts (its options, slash commands, sign-in methods and plan windows).
+//! people gave, the models they starred, the settings their clients keep, the projects they
+//! opened, and each harness's last facts (its options, slash commands, sign-in methods and plan
+//! windows).
 //! The adapter is `localixd-store` (SQLite in a recorded format, `STORE_VERSION`, migrated
 //! forward in place, so a machine keeps its ids from one build to the next).
 
@@ -12,6 +13,19 @@ use crate::ext::models::ModelValue;
 use crate::ext::prefs::{PrefKey, Prefs};
 use crate::ext::usage::UsageWindow;
 use crate::ids::{HarnessId, SessionId};
+
+/// A project the person opened, as the store keeps it (`_ai.localix/projects/*`).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProjectRecord {
+    /// Its root, absolute and real (S2).
+    pub path: String,
+    /// Its place among the pinned, the first pinned lowest; none when not pinned.
+    pub pinned: Option<u32>,
+    /// When a client last opened it, in milliseconds since the Unix epoch.
+    pub opened: u64,
+    /// Whether its root held `.git` when it was last opened.
+    pub repo: bool,
+}
 
 /// One of the daemon's sessions: the id clients see, and the harness session it stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -256,4 +270,16 @@ pub trait Store: Send {
         key: &PrefKey,
         value: Option<&serde_json::Value>,
     ) -> Result<(), StoreError>;
+
+    /// The projects the person opened, in no order; none when none were.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the read.
+    fn projects(&self) -> Result<Vec<ProjectRecord>, StoreError>;
+
+    /// Replaces the projects with `projects` in one transaction.
+    ///
+    /// # Errors
+    /// [`StoreError::Backend`] when the database refuses the write; the old list stays.
+    fn set_projects(&mut self, projects: &[ProjectRecord]) -> Result<(), StoreError>;
 }

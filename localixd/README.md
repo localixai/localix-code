@@ -147,7 +147,11 @@ models the person starred, one list for every client of the machine (`_ai.locali
 `favorite`, and `favorites_changed` to each client at a change), and the person's settings, one
 map of keys to JSON values every client reads and sets, a key of one product under its name
 (`desktop.theme`) and a shared one plain (`_ai.localix/prefs/get`, `prefs/set`, and
-`prefs/changed` to each client at a change). The machine's owner can ask the daemon about itself,
+`prefs/changed` to each client at a change), and the projects the person opened, one list of
+recent and pinned folders for every client, each a repository's root or a plain folder
+(`_ai.localix/projects/list`, `open`, `close`, `pin`, `forget`, and `projects/changed` to each
+client at a change); a project a client holds open is kept warm, its files watched and its search
+listing ready, so a search there answers at once. The machine's owner can ask the daemon about itself,
 restart it in place and read or follow its log (`_ai.localix/daemon/info`, `daemon/restart`,
 `daemon/logs`, `daemon/logs/follow`).
 

@@ -108,7 +108,9 @@ impl Rig {
                 }
                 StoreAnswer::Done
             }
-            StoreCall::SetFavorites(_) | StoreCall::SetPref { .. } => StoreAnswer::Done,
+            StoreCall::SetFavorites(_) | StoreCall::SetPref { .. } | StoreCall::SetProjects(_) => {
+                StoreAnswer::Done
+            }
             StoreCall::Keep(id) => {
                 if let Some(record) = self.records.get_mut(id.as_str()) {
                     record.kept = true;

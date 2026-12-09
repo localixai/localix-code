@@ -1,6 +1,6 @@
 //! A `daemon.db` in the store's current format (`tests/fixtures/recorded-format.db`:
-//! `STORE_VERSION` 7, the tables `sessions`, `harness_facts`, `favorites` and `prefs`, WAL) opens
-//! here with
+//! `STORE_VERSION` 8, the tables `sessions`, `harness_facts`, `favorites`, `prefs` and
+//! `projects`, WAL) opens here with
 //! every id, record and fact as `tests/fixtures/recorded-format.json` says it reads back: a
 //! machine's file keeps every session id a client holds across a new build, and the facts'
 //! validity rule agrees with the typed reading here, damaged rows included (a row that is not
@@ -10,8 +10,10 @@
 //! kept by it, two kept), one
 //! removed, facts for two harnesses (options learned at a version, sign-in methods, saved in two
 //! steps), the models starred (one taken away again, one row damaged by hand), the settings kept
-//! (one set twice, one removed, a row whose key is no key and one whose value is no JSON) and two
-//! harness rows damaged by hand. It is the current format's contract: a change to the format is a new step
+//! (one set twice, one removed, a row whose key is no key and one whose value is no JSON), the
+//! projects opened (one pinned later and opened again, one forgotten, three rows damaged by hand:
+//! an empty path, a negative moment, a `repo` neither 0 nor 1) and two harness rows damaged by
+//! hand. It is the current format's contract: a change to the format is a new step
 //! and a new recorded file, made by hand and reviewed, the one before kept in `past/` for the
 //! migration tests (`migrations.rs`, `tests/fixtures/README.md`). The checks of a recording are
 //! shared with those tests, which hold a migrated file to its own recording.
@@ -105,6 +107,35 @@ pub(super) fn prefs_read_as_recorded(store: &SqliteStore, expected: &Value) {
     assert_eq!(read, recorded, "the rows damaged by hand read as nothing");
 }
 
+/// The projects by path; a recording of a format before `projects` has none.
+pub(super) fn projects_read_as_recorded(store: &SqliteStore, expected: &Value) {
+    let mut read = Store::projects(store).unwrap();
+    read.sort();
+    let read: Vec<Value> = read
+        .iter()
+        .map(|project| {
+            let mut row = json!({
+                "path": project.path,
+                "opened": project.opened,
+                "repo": project.repo,
+            });
+            if let Some(place) = project.pinned {
+                row["pinned"] = json!(place);
+            }
+            row
+        })
+        .collect();
+    let recorded = expected
+        .get("projects")
+        .cloned()
+        .unwrap_or_else(|| json!([]));
+    assert_eq!(
+        Value::from(read),
+        recorded,
+        "the rows damaged by hand read as nothing"
+    );
+}
+
 #[test]
 fn every_session_reads_as_recorded() {
     let (expected, mut store, _dir) = opened();
@@ -127,6 +158,12 @@ fn the_favorites_read_as_recorded_in_their_order() {
 fn the_prefs_read_as_recorded() {
     let (expected, store, _dir) = opened();
     prefs_read_as_recorded(&store, &expected);
+}
+
+#[test]
+fn the_projects_read_as_recorded() {
+    let (expected, store, _dir) = opened();
+    projects_read_as_recorded(&store, &expected);
 }
 
 #[test]
