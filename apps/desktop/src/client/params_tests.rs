@@ -15,13 +15,13 @@ fn a_callers_params_are_its_project_and_name_and_what_is_added() {
 }
 
 #[test]
-fn a_caller_in_a_folder_of_a_repository_is_the_repositorys() {
+fn a_caller_names_its_project_as_it_is_the_root_being_localixds() {
     let scratch = crate::testing::Scratch::new();
     let repository = scratch.path().join("site");
     std::fs::create_dir_all(repository.join(".git")).unwrap();
     std::fs::create_dir_all(repository.join("src")).unwrap();
     assert_eq!(
         Caller::at(&repository.join("src"), None).project,
-        repository
+        repository.join("src")
     );
 }

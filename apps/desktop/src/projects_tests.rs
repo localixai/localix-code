@@ -5,19 +5,6 @@ use crate::store::Store;
 use crate::testing::Scratch;
 
 #[test]
-fn a_project_is_the_folder_with_git_at_or_above() {
-    let scratch = Scratch::new();
-    let repo = scratch.path().join("shop");
-    let deep = repo.join("src").join("cart");
-    std::fs::create_dir_all(&deep).unwrap();
-    std::fs::create_dir_all(repo.join(".git")).unwrap();
-    assert_eq!(root_of(&deep), repo);
-    let loose = scratch.path().join("notes");
-    std::fs::create_dir_all(&loose).unwrap();
-    assert_eq!(root_of(&loose), loose);
-}
-
-#[test]
 fn a_project_is_known_by_its_canonical_folder() {
     let scratch = Scratch::new();
     assert!(

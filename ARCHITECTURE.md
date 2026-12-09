@@ -103,8 +103,8 @@ normal tests in CI.
 
 ## Layer map
 
-- **`projects.rs`** is the scope everything is kept in: a project is a folder (the nearest one with a
-  `.git` around where the caller works, `projects::root_of`), a row of `projects` found by its
+- **`projects.rs`** is the scope everything is kept in: a project is a folder (the root localixd finds for
+  what the person opened: the nearest `.git` at or above it, never above home), a row of `projects` found by its
   canonical path, never by its name; Home (`~`) is the project of what has no folder. Two of one
   name are told apart by the folder above (`labels`). Under a project: its tabs (the ledger), its
   board, its Event Center events, and its agents (`--as NAME`: an agent's own tabs and notes within

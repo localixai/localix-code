@@ -10,8 +10,10 @@ out of sight. This replaces the owner string (a path or a name) and its basename
 - A project is identified by its folder: an absolute, canonical path (links resolved). Its name is
   the folder's name; two projects of the same name are told apart by their parent
   (`app — work`, `app — side`).
-- Which project a path is in: the nearest folder above it with `.git`, else the path itself
-  (`projects::root_of`, one function, in the core). Every client resolves it the same way.
+- Which project a path is in is localixd's to say, one rule for every client: the nearest folder
+  at or above it with `.git`, never above the person's home, links followed, else the path
+  itself (`projects/open` answers the root). A folder the person opens in the app opens at that
+  root; with no localixd here, at the folder itself.
 - **Home** is the project of the home folder (`~`). It always exists and cannot be removed: what
   is opened without a project (the app opened from the Dock, a shell in `~`) is Home's.
 - Projects are rows (below) and outlive the app: each project's tabs to restore, its history.
@@ -81,7 +83,7 @@ change_events, change_cursors                          -- the feed, as now
 
 - Every call names its project by path: `project` (absolute) replaces `owner`, with `agent`
   (optional) and `cwd`. The server canonicalizes it and finds or makes its row.
-- A client resolves the project as `root_of(folder)` (`client::Caller`).
+- A caller names its project as it is (`client::Caller`); the server takes it as named.
 - `window/present` with `go`: the window on the project of `cwd`.
 - A note (`comment/added`) carries the project's path and the agent's name. It reaches the
   tab's owner and, as well, the session in the terminal of the app's that the opening call came
@@ -133,7 +135,7 @@ do not.
 
 ## Layers
 
-- `projects.rs` (core): `root_of`, the `Project` row, find-or-make, opened, recent, labels.
+- `projects.rs` (core): the `Project` row, find-or-make, opened, recent, labels.
 - `desk/places.rs`: localixd's list heard and the shown project held (over
   `terminal/daemon/projects.rs`, the app's one connection to localixd); what the switcher lists.
 - `ledger.rs` (core): a project's panes and screens in the store; `desk/ledger.rs` keeps it

@@ -39,7 +39,12 @@ impl Desk {
                 }
                 self.closed_later(key, owner, true);
             }
-            Heard::Folder(folder) => self.open_folder(folder),
+            Heard::Folder(folder) => {
+                // localixd is asked for its project: off the window's loop, in turn with the
+                // writes that follow it.
+                let (desk, folder) = (Arc::clone(self), folder.to_path_buf());
+                self.write_later(move || desk.open_folder(&folder));
+            }
             Heard::Showing => {
                 let (desk, group, window) = (Arc::clone(self), key.to_string(), self.in_use());
                 self.status_follows(&group, window);

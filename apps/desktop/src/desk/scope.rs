@@ -86,10 +86,11 @@ impl Desk {
         })
     }
 
-    /// The person picked `folder` to open: its project, found or made, is the one the window
-    /// shows.
+    /// The person picked `folder` to open: the project it is in (localixd's root of it), found
+    /// or made, is the one the window shows.
     pub(super) fn open_folder(&self, folder: &Path) {
-        match (self.project(folder), self.browser.as_ref()) {
+        let root = super::places::root_in_daemon(folder);
+        match (self.project(&root), self.browser.as_ref()) {
             (Ok(project), Some(browser)) => browser.go(&projects::key(project.id)),
             (Ok(_), None) => {}
             (Err(why), _) => log::warn!("{} did not open as a project: {why}", folder.display()),

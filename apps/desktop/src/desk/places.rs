@@ -69,7 +69,7 @@ impl Desk {
         let home = projects::home();
         for project in recent.iter().rev().filter(|project| project.path != home) {
             let folder = project.path.display().to_string();
-            if let Err(why) = client.remember_project(&folder) {
+            if let Err(why) = client.remember_project(&folder).map(drop) {
                 log::warn!("{folder} was not carried to localixd's projects: {why}");
             }
         }
@@ -128,6 +128,22 @@ pub(super) fn hold_in_daemon(folder: &Path) {
         });
     if let Err(why) = held {
         log::warn!("localixd was not told the project shown (no thread: {why})");
+    }
+}
+
+/// The project `folder` is in, as localixd finds it for every client (the nearest repository at
+/// or above it, never above the person's home); `folder` itself with no localixd here, or when
+/// it refuses. Asks the daemon: called where the person opened a folder, off the main thread.
+pub(super) fn root_in_daemon(folder: &Path) -> PathBuf {
+    let Some(client) = daemon_here() else {
+        return folder.to_path_buf();
+    };
+    match client.remember_project(&folder.display().to_string()) {
+        Ok(root) => PathBuf::from(root),
+        Err(why) => {
+            log::warn!("localixd did not say {}'s project: {why}", folder.display());
+            folder.to_path_buf()
+        }
     }
 }
 

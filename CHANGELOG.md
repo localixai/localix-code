@@ -7,7 +7,9 @@
   open stays warm in the daemon, so the first search or `@` in it answers at once. The app's
   switcher lists localixd's projects and holds the one the window shows open there; the phone's
   projects sheet reads the same list; neither keeps one of its own. The app's recent projects
-  from before are carried to localixd once, in their order. Chrome's own chats' folder is
+  from before are carried to localixd once, in their order. A folder opened inside a repository
+  opens as that repository's project, by localixd's rule for every client (never a folder above
+  the home folder). Chrome's own chats' folder is
   not one of them. Needs localixd 0.8.0.
 - Phone: Skip for now opens the chat itself with no server, where the No server yet page was,
   and the two places agents can run (On this phone, On your computer) are offered right in it.

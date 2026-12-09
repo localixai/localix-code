@@ -117,27 +117,32 @@ impl Client {
         }
     }
 
-    /// `folder` put on localixd's list as opened now, and let go at once unless it is the one
-    /// the window holds: the app's recent projects carried to the daemon. A folder it refuses (no
-    /// longer there) is said why.
-    pub fn remember_project(&self, folder: &str) -> Result<(), String> {
+    /// The project `folder` is in, as localixd finds it (the nearest repository at or above it,
+    /// never above the person's home, links followed), put on its list as opened now and let go
+    /// at once unless it is the one the window holds: what the person opened, or the app's
+    /// recent projects carried to the daemon. Returns that project's root. A folder it refuses
+    /// (no longer there) is said why.
+    pub fn remember_project(&self, folder: &str) -> Result<String, String> {
         let _settling = lock(&self.projects_held().settling);
         let params = ProjectsOpenParams {
             path: folder.to_owned(),
             meta: None,
             extra: std::collections::BTreeMap::new(),
         };
-        self.call(wire::PROJECTS_OPEN, &params)?;
-        let held = self.projects_held().state().held.as_deref() == Some(folder);
+        let said = self.call(wire::PROJECTS_OPEN, &params)?;
+        let opened = serde_json::from_value::<ProjectsOpenResult>(said)
+            .map_err(|why| format!("localixd's project does not read: {why}"))?;
+        let root = opened.project.path;
+        let held = self.projects_held().state().held.as_deref() == Some(root.as_str());
         if !held {
             let params = ProjectsCloseParams {
-                path: folder.to_owned(),
+                path: root.clone(),
                 meta: None,
                 extra: std::collections::BTreeMap::new(),
             };
             self.tell(wire::PROJECTS_CLOSE, &params);
         }
-        Ok(())
+        Ok(root)
     }
 
     /// A connection made anew: the folder held again (the daemon let go of the old one's) and

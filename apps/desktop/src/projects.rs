@@ -21,17 +21,6 @@ pub struct Project {
     pub name: String,
 }
 
-/// The project folder `dir` is in: the nearest folder at or above it with a `.git`, else `dir`.
-pub fn root_of(dir: &Path) -> PathBuf {
-    repository_of(dir).unwrap_or_else(|| dir.to_path_buf())
-}
-
-/// The nearest folder at or above `dir` with a `.git`, if there is one.
-pub fn repository_of(dir: &Path) -> Option<PathBuf> {
-    let found = dir.ancestors().find(|at| at.join(".git").exists());
-    found.map(Path::to_path_buf)
-}
-
 /// The home folder: Home's.
 pub fn home() -> PathBuf {
     std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)

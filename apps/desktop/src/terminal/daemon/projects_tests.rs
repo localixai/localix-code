@@ -1,7 +1,8 @@
 //! The person's projects against a stand-in `serve` that keeps them as localixd does: the list
 //! read and another client's change heard, the folder the window shows held (the one before let
 //! go first, the same one asked twice opened once), and, once a restarted daemon is reached, the
-//! folder held again and the list read again.
+//! folder held again and the list read again; a folder opened answered with the root localixd
+//! finds for it, and that root let go.
 
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -144,4 +145,37 @@ fn after_the_daemon_restarts_the_folder_is_held_again_and_the_list_read_again() 
     }
     assert_eq!(last, Some(roots(&["/w/shop", "/w/notes"])));
     assert_eq!(fake.sent(PROJECTS_LIST, 2).len(), 2);
+}
+
+/// A serve that finds each folder's root as localixd does here: the folder `/w/shop` holds a
+/// repository, so a folder inside it is `/w/shop`'s.
+fn rooting() -> Script {
+    Arc::new(|message: &Value| {
+        let path = message["params"]["path"].as_str().unwrap_or_default();
+        let root = if path.starts_with("/w/shop") {
+            "/w/shop"
+        } else {
+            path
+        };
+        match message["method"].as_str() {
+            Some(PROJECTS_OPEN) => vec![answer(message, json!({ "project": project(root) }))],
+            _ => vec![answer(message, json!({}))],
+        }
+    })
+}
+
+#[test]
+fn a_folder_opened_is_its_project_as_localixd_finds_it_and_that_root_let_go() {
+    let fake = Fake::new(rooting());
+    let client = Client::new(fake.socket.clone(), never());
+    assert_eq!(
+        client.remember_project("/w/shop/src/cart").unwrap(),
+        "/w/shop"
+    );
+    let closed = fake.sent(PROJECTS_CLOSE, 1);
+    assert_eq!(
+        closed[0]["params"]["path"], "/w/shop",
+        "the root is let go, not the folder"
+    );
+    assert_eq!(client.remember_project("/w/notes").unwrap(), "/w/notes");
 }

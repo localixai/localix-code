@@ -12,11 +12,10 @@ pub struct Caller {
 }
 
 impl Caller {
-    /// The caller in project `project` (the project around it, if it is a folder within one),
-    /// named `agent`.
+    /// The caller in project `project`, as it names it (the root of it is localixd's to find,
+    /// for whoever opens the folder), named `agent`.
     pub fn at(project: &std::path::Path, agent: Option<String>) -> Self {
-        let project = crate::projects::root_of(project);
-        let project = std::path::absolute(&project).unwrap_or(project);
+        let project = std::path::absolute(project).unwrap_or_else(|_| project.to_path_buf());
         Self { project, agent }
     }
 
