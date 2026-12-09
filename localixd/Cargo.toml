@@ -49,7 +49,7 @@ agent-client-protocol-schema = { version = "=1.22.0", default-features = false, 
   "unstable_session_options",
 ] }
 flowschema = { git = "https://github.com/localixai/flowschema", rev = "76bd12f977e11f17ed22c748a3c6e3293953846a" }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 # The `Sink` and `Stream` traits the ACP SDK's `Lines` is made of (`localixd-acp`, and the
 # transports that make lines): the copy the SDK already links, no feature of its own beyond std.
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
