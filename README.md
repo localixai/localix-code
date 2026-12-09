@@ -36,8 +36,8 @@
 </p>
 
 <p align="center">
-  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
-  <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
+  <img src="assets/places-dark.jpg" width="860" alt="Localix Code in four places: the app's window, VS Code and an Android phone on the same shop's project, where the agent added a promo code, edited two files and ran the tests, and Chrome beside a booking form the agent filled in"><br>
+  <sub>One chat in four places: the app, VS Code, Chrome and Android</sub>
 </p>
 
 ## What it is
@@ -47,6 +47,11 @@ the agent's chat on the right, and around it the terminals and files it opens an
 the board; the web pages it opens are in your Chrome. What one session opens stays in it, so agents work side by side, in one
 project or across many, and you move between them with ⌘1–9. Every session comes back as you
 left it, even after a restart.
+
+<p align="center">
+  <img src="assets/window-dark.png" width="860" alt="A Localix Code window on a shop's project: the project's files on the left, cart.ts open in the centre, and on the right the work session's chat, where Claude Code searched the code, read three files, edited two and ran the tests, with the changed files under its answer"><br>
+  <sub>The app on macOS: a project's files, the editor and the session's chat</sub>
+</p>
 
 - Any agent. Claude Code, Codex, OpenCode or any ACP agent talks in the chat, through
   [localixd](localixd/README.md) on your machine; any command-line agent runs in a

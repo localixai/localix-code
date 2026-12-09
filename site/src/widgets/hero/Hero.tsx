@@ -12,7 +12,7 @@ import './Hero.css';
  *  one thing: the download and the other ways in as a row of actions where the site has builds,
  *  the install command otherwise; then one quiet line. */
 export function Hero() {
-  const { title, lede, under, links, film, tour } = LANDING.hero;
+  const { title, lede, under, links, film, tour, picture } = LANDING.hero;
   return (
     <section className="hero wrap">
       <div className="hero-copy">
@@ -44,7 +44,11 @@ export function Hero() {
           </>
         )}
       </div>
-      {(tour ?? film) && (
+      {picture ? (
+        <figure className="hero-demo hero-picture">
+          <img src={picture.src} alt={picture.alt} width={picture.width} height={picture.height} decoding="async" fetchPriority="high" />
+        </figure>
+      ) : (tour ?? film) && (
         <figure className="hero-demo">{tour ? <Tour tour={tour} /> : film && <Film src={film.src} label={film.label} />}</figure>
       )}
     </section>

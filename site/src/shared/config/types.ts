@@ -119,6 +119,9 @@ export type LandingContent = {
     /** The product's window in a few stills, for a product that is an app; shown instead of the
      *  recording when both are given. */
     tour?: Tour;
+    /** A picture in the demo's place (a file under public/, with its size in pixels); a hero
+     *  shows one demo, the picture when it is set. */
+    picture?: { src: string; alt: string; width: number; height: number };
   };
   /** Where the product runs, as a row of equal links under the hero: a picture of it there,
    *  its name, one line and the way in (`label`, at `href`). */

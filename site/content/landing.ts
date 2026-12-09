@@ -14,7 +14,6 @@ const SHOTS = {
   board: 'The project’s board: cards in Todo, one an agent is doing, one handed in for review',
   store: 'The Store: plugins, skills and MCP servers for coding agents, in one list with a search field',
   editor: 'A file of the project in the editor, more open in tabs beside it, with the work sessions in the side',
-  git: 'Git in the side: the branch, the commit message, and the staged and changed files as a tree, each with its counts and status',
   chat: 'The chat beside the project’s files: Claude Code looked at how the cart adds up, edited two files and ran the tests, with the two changed files and their lines under its answer and the branch and changes over the composer',
   chrome:
     'Localix Code in Chrome’s side panel beside a booking form: the agent filled in the form, picked the destination from its list, submitted it, and reports the confirmation the page shows',
@@ -84,14 +83,11 @@ const landing: LandingContent = {
     lede: 'A session per task for Claude Code, Codex or any ACP agent: the chat beside its terminals, files and Git. In the app, in VS Code, in Chrome and on Android.',
     under: 'Free and open source, MIT',
     links: [{ label: 'Get started', href: `${DOCS}/getting-started` }],
-    tour: {
-      label: 'The app’s window in three stills: a work session, the board and Git',
-      ...SHOT,
-      scenes: [
-        { label: 'Sessions', src: '/shots/window.jpg', alt: SHOTS.window },
-        { label: 'Board', src: '/shots/board.jpg', alt: SHOTS.board },
-        { label: 'Git', src: '/shots/git.jpg', alt: SHOTS.git },
-      ],
+    picture: {
+      src: '/shots/places.jpg',
+      alt: 'Localix Code in four places: the app’s window, VS Code and an Android phone on the same shop’s project, where the agent added a promo code, edited two files and ran the tests, and Chrome beside a booking form the agent filled in',
+      width: 2400,
+      height: 1500,
     },
   },
   places: {
