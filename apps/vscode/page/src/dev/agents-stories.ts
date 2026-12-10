@@ -4,8 +4,14 @@
  * installed with the daemon's step running, an agent added by its command, and a change that
  * failed.
  */
-import type { AgentsView, LogView, MachineView, RegistryAgentView } from '@localix-code/contracts'
-import { harnessId } from '@localix-code/contracts'
+import type {
+  AgentsView,
+  LocalixAccountView,
+  LogView,
+  MachineView,
+  RegistryAgentView,
+} from '@localix-code/contracts'
+import { harnessId, NO_ACCOUNT } from '@localix-code/contracts'
 
 import { listState, must } from './fixtures.ts'
 import type { Story } from './story-types.ts'
@@ -104,7 +110,47 @@ function machineAt(now: number): MachineView {
   }
 }
 
+/** A signed-in account with two devices, as localixd's trust log holds it. */
+const ACCOUNT: LocalixAccountView = {
+  state: 'signedIn',
+  email: 'ana@example.com',
+  name: 'Ana',
+  attempt: null,
+  standing: 'member',
+  fingerprint: '4F2A-91C3-07BE-D58E',
+  devices: [
+    { id: 'a1'.repeat(16), name: 'Ana’s MacBook Pro', platform: 'macos', here: true },
+    { id: 'b2'.repeat(16), name: 'build-box', platform: 'linux', here: false },
+  ],
+  requests: [],
+  joining: null,
+  problem: null,
+}
+
+function withAccount(now: number, account: LocalixAccountView): Story {
+  const story = agentsStory(now, ACCOUNTS)
+  return { ...story, state: { ...story.state, machine: machineAt(now), account }, screen: 'daemon' }
+}
+
 export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = {
+  'account-request': (now) =>
+    withAccount(now, {
+      ...ACCOUNT,
+      requests: [{ rid: 'r'.repeat(22), name: 'Ana’s iPhone', platform: 'ios', ready: true }],
+    }),
+  account: (now) => withAccount(now, ACCOUNT),
+  'account-signed-out': (now) => withAccount(now, NO_ACCOUNT),
+  'account-signing-in': (now) =>
+    withAccount(now, {
+      ...NO_ACCOUNT,
+      state: 'signingIn',
+      attempt: { id: 'a', url: 'https://account.localix.ai/device', userCode: 'WDJB-MJHT' },
+    }),
+  'account-request-waiting': (now) =>
+    withAccount(now, {
+      ...ACCOUNT,
+      requests: [{ rid: 'w'.repeat(22), name: 'MacBook Air', platform: 'macos', ready: false }],
+    }),
   daemon: (now) => {
     const story = agentsStory(now, ACCOUNTS)
     return { ...story, state: { ...story.state, machine: machineAt(now) }, screen: 'daemon' }

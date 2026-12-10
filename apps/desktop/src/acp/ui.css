@@ -3357,6 +3357,85 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   margin-top: var(--lx-space-4);
 }
 
+/* A code typed into cells (`controls/code-cells.tsx`): the field's own look per cell, the real
+   field over them all and invisible, so a press anywhere puts the keys in it. The cell the next
+   digit goes into shows the field's focus and a caret while the field has the keys; the two
+   halves of an even code stand a step apart, as the other screen shows them. */
+.lx-code {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--lx-space-2);
+  margin-top: var(--lx-space-5);
+}
+
+.lx-code-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  font-size: 16px;
+  cursor: text;
+}
+
+.lx-code-cell {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 48px;
+  border: 1px solid var(--lx-composer-border);
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-composer-bg);
+  color: var(--lx-field-fg);
+  font-size: var(--lx-text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lx-code-cell[data-gap] {
+  margin-left: var(--lx-space-3);
+}
+
+.lx-code:hover .lx-code-cell {
+  border-color: var(--lx-composer-border-hover);
+}
+
+.lx-code-field:focus-visible ~ .lx-code-cell[data-next],
+.lx-code-field:focus ~ .lx-code-cell[data-next] {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+  border-color: var(--lx-focus);
+}
+
+.lx-code-field:focus ~ .lx-code-cell[data-next]::after {
+  content: '';
+  width: 1.5px;
+  height: 22px;
+  background: var(--lx-field-fg);
+  animation: lx-code-caret 1s step-end infinite;
+}
+
+.lx-code[data-disabled='true'] {
+  opacity: 0.5;
+}
+
+@keyframes lx-code-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-code-field:focus ~ .lx-code-cell[data-next]::after {
+    animation: none;
+  }
+}
+
 .lx-dialog-acts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -8887,6 +8966,13 @@ img.lx-file-icon {
 
 .lx-dgroup > textarea.lx-input:focus-visible {
   border-color: var(--lx-focus);
+}
+
+/* A page's own buttons under its groups (the account's Sign Out), at its right edge. */
+.lx-dpage-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
 }
 
 /*

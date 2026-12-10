@@ -23,6 +23,7 @@ import type { SignInTerminal, TerminalFrame } from './terminal.ts'
 import type { ShownTerminal, TerminalEntry } from './terminals.ts'
 import type { Item } from './transcript.ts'
 import type { LogView, MachineView } from './machine.ts'
+import type { LocalixAccountView } from './localix-account.ts'
 
 export const OP_NAMES = [
   'snapshot',
@@ -91,6 +92,8 @@ export type ViewOp =
   | { readonly op: 'projects'; readonly projects: readonly ProjectRow[] }
   /** What localixd says of itself, as it answered (null: not yet, or no longer linked). */
   | { readonly op: 'machine'; readonly machine: MachineView | null }
+  /** The Localix Account and its devices, as localixd holds them. */
+  | { readonly op: 'account'; readonly account: LocalixAccountView }
   /** Its own log as the screen follows it, whole. */
   | { readonly op: 'log'; readonly log: LogView }
   | { readonly op: 'draft'; readonly draft: DraftView }

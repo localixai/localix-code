@@ -9,6 +9,7 @@ import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
 import type { LogView, MachineView } from './machine.ts'
+import type { LocalixAccountView } from './localix-account.ts'
 
 export const PHASES = ['starting', 'ready', 'missing', 'failed', 'stopped'] as const
 /**
@@ -372,6 +373,8 @@ export interface ViewState {
   readonly machine: MachineView | null
   /** Its own log, while the localixd screen follows it. */
   readonly log: LogView
+  /** The Localix Account signed in to localixd and its devices. */
+  readonly account: LocalixAccountView
 }
 
 export const ROUTE_KINDS = ['home', 'session'] as const

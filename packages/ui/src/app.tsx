@@ -20,6 +20,7 @@ import { ConnectionScreen } from './home/connection-screen.tsx'
 import { IconThemeProvider } from './controls/file-icon.tsx'
 import { DraftScreen } from './home/draft-screen.tsx'
 import { HistoryProvider } from './home/history.tsx'
+import { JoinAsks } from './home/account-section.tsx'
 import { SessionScreen } from './session/session-screen.tsx'
 import type { Slots } from './slots.tsx'
 import { Corner, SlotsProvider, useSlots } from './slots.tsx'
@@ -102,6 +103,7 @@ export function App({ state, route, asked = null, host, place, slots = {} }: App
                       <HistoryProvider state={state} route={route} asked={asked}>
                         <Screen state={state} route={route} />
                       </HistoryProvider>
+                      <JoinAsks account={state.account} />
                     </div>
                   </IconThemeProvider>
                 </FlagsProvider>

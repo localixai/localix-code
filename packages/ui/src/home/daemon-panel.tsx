@@ -13,12 +13,14 @@ import { useState } from 'react'
 import { useDaemonActions } from '../abilities.tsx'
 import { IconButton } from '../controls/button.tsx'
 import { useHost } from '../host.tsx'
+import { DevicePage } from './account-device.tsx'
+import { AccountPage, AccountRow } from './account-section.tsx'
 import { ChatSettings, CommitRules } from './chat-settings.tsx'
 import { DaemonLog } from './daemon-log.tsx'
 import { Group, Page, Row } from './daemon-rows.tsx'
 import { AboutPage, Status } from './machine-section.tsx'
 
-type Shown = 'main' | 'starred' | 'log' | 'about'
+type Shown = 'main' | 'starred' | 'log' | 'about' | 'account' | { readonly device: string }
 
 /** The agents as their row says them: the first two names and how many more. */
 export function agentsSaid(names: readonly string[]): string {
@@ -81,6 +83,15 @@ export function DaemonPanel(props: {
   if (shown === 'starred') return <StarredPage state={state} back={back} />
   if (shown === 'log') return <DaemonLog state={state} back={back} />
   if (shown === 'about' && machine) return <AboutPage machine={machine} back={back} />
+  if (shown === 'account')
+    return (
+      <AccountPage account={state.account} openDevice={(device) => show({ device })} back={back} />
+    )
+  if (typeof shown === 'object') {
+    const device = state.account.devices.find((one) => one.id === shown.device)
+    // A device gone from the account (removed here or elsewhere) leaves its page.
+    if (device) return <DevicePage device={device} back={() => show('account')} />
+  }
   const starred = state.favourites.length
   const log =
     machine && ready
@@ -91,6 +102,7 @@ export function DaemonPanel(props: {
   return (
     <div className="lx-dpanel">
       <Status state={state} />
+      <AccountRow account={state.account} open={() => show('account')} />
       <Group>
         <Row
           name="Agents"

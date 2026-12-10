@@ -49,6 +49,7 @@ import type { Tx } from './tx.ts'
 import { log } from './tx.ts'
 import { onFavouriteIntent } from './favourites.ts'
 import { onForgetIntent, onPinIntent } from './projects.ts'
+import { onAccountIntent } from './localix-account.ts'
 import { onLogIntent, onRestartIntent } from './machine.ts'
 import { onFlagIntent, onSettingIntent } from './prefs.ts'
 import { onChangeUndo } from './undo.ts'
@@ -130,6 +131,13 @@ const INTENTS: Intents = {
   flag: (tx, _view, intent) => onFlagIntent(tx, intent),
   'daemon.restart': (tx) => onRestartIntent(tx),
   'daemon.log': (tx, _view, intent) => onLogIntent(tx, intent),
+  'account.signin': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'account.signin.cancel': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'account.signout': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.approve': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.deny': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.remove': (tx, _view, intent) => onAccountIntent(tx, intent),
+  'device.rename': (tx, _view, intent) => onAccountIntent(tx, intent),
   'problems.fix': hosts,
   'branch.pick': hosts,
   'changes.show': hosts,

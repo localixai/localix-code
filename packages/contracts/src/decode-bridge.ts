@@ -33,6 +33,7 @@ import {
   tagged,
 } from './decode.ts'
 import type { ViewOp } from './ops.ts'
+import { ACCOUNT_INTENTS } from './decode-account.ts'
 import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
@@ -228,6 +229,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
   flag: fields({ type: literal('flag'), name: flagName, on: boolean }),
   'daemon.restart': fields({ type: literal('daemon.restart') }),
   'daemon.log': fields({ type: literal('daemon.log'), on: boolean }),
+  ...ACCOUNT_INTENTS,
   'draft.option': fields({
     type: literal('draft.option'),
     option: string,

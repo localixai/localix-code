@@ -107,6 +107,11 @@ The first time each place (the app, VS Code, Chrome, the phone) reaches localixd
 in two steps: what it does, then the other places Localix Code is in. Skip or Escape closes it,
 and it does not come back.
 
+Signed in to your Localix Account, localixd reaches your other machines through it. A new device
+joins only when you allow it on one you already trust: a window over whatever is on the screen
+asks for the six digits the new device shows. The account's page in localixd's panel lists your
+devices, and one removed loses its access at once.
+
 ## Documentation
 
 On [code.localix.ai/docs](https://code.localix.ai/docs/getting-started):

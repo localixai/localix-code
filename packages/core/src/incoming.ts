@@ -55,6 +55,8 @@ import {
   onProjects,
   onProjectsFailed,
 } from './projects.ts'
+import type { Answers } from './answers.ts'
+import { ACCOUNT_ANSWERS, onAuthChanged, onRequest, onTrust } from './localix-account.ts'
 import {
   onLogFailed,
   onLogged,
@@ -67,13 +69,6 @@ import { onPrefFailed, onPrefs, onPrefsFailed } from './prefs.ts'
 import type { Tag } from './state.ts'
 import type { Tx } from './tx.ts'
 import { log, settle } from './tx.ts'
-
-type Answers = {
-  readonly [K in Tag['kind']]: {
-    readonly ok: (tx: Tx, tag: Extract<Tag, { kind: K }>, result: unknown) => void
-    readonly fail: (tx: Tx, tag: Extract<Tag, { kind: K }>, error: CallError) => void
-  }
-}
 
 const quiet = () => undefined
 
@@ -126,6 +121,8 @@ const ANSWERS: Answers = {
     fail: (tx, _tag, error) => onLogFailed(tx, error),
   },
   follow: { ok: () => undefined, fail: (tx, _tag, error) => onLogFailed(tx, error) },
+  ...ACCOUNT_ANSWERS,
+
   usage: {
     ok: (tx, _tag, result) => onUsage(tx, result, true),
     fail: (tx, _tag, error) => log(tx, 'warn', `usage could not be read: ${error.message}`),
@@ -252,6 +249,9 @@ const NOTIFICATIONS: Notes = {
   '_ai.localix/prefs/changed': (tx, params) => onPrefs(tx, params),
   '_ai.localix/projects/changed': (tx, params) => onProjects(tx, params),
   '_ai.localix/daemon/log': (tx, params) => onLogged(tx, params),
+  '_ai.localix/auth/changed': (tx, params) => onAuthChanged(tx, params),
+  '_ai.localix/trust/changed': (tx, params) => onTrust(tx, params),
+  '_ai.localix/trust/request': (tx, params) => onRequest(tx, params),
   '_ai.localix/harnesses/changed': onHarnesses,
   '_ai.localix/harnesses/preparing': onPreparing,
   'auth/status_update': onSignInChanged,

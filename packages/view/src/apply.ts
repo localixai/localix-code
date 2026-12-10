@@ -154,6 +154,7 @@ const HANDLERS: Handlers = {
   projects: (state, op) => ({ ...state, projects: op.projects }),
   machine: (state, op) => ({ ...state, machine: op.machine }),
   log: (state, op) => ({ ...state, log: op.log }),
+  account: (state, op) => ({ ...state, account: op.account }),
 }
 
 /** The state after `op`. */

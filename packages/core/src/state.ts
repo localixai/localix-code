@@ -53,6 +53,15 @@ export type Tag =
   | { readonly kind: 'restart' }
   | { readonly kind: 'logs' }
   | { readonly kind: 'follow' }
+  /** The Localix Account and its devices (`localix-account.ts`): the sign-in asked (`account`) or
+   *  begun (`accountBegin`); an act answered by the devices as they are now (`trust`), or by
+   *  nothing to show (`accountAct`); the requests waiting (`trustRequests`). `what` names the act
+   *  for its refusal; `rid` the request it answers, gone once answered. */
+  | { readonly kind: 'account' }
+  | { readonly kind: 'accountBegin' }
+  | { readonly kind: 'accountAct'; readonly what: string }
+  | { readonly kind: 'trust'; readonly what: string | null; readonly rid: string | null }
+  | { readonly kind: 'trustRequests' }
   | { readonly kind: 'catalog' }
   | { readonly kind: 'agent'; readonly id: HarnessId; readonly action: AgentAction }
   | { readonly kind: 'signedIn'; readonly id: HarnessId }

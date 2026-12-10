@@ -4,9 +4,9 @@
  * (`decode-bridge.ts`, LS-TS-3) before acting on it.
  */
 import type { PrefIntent } from './prefs.ts'
-import type { TerminalIntent } from './terminals.ts'
 import type { SignInRunIntent } from './terminal.ts'
-import { TERMINAL_INTENT_NAMES } from './terminals.ts'
+import { ACCOUNT_INTENT_NAMES, type AccountIntent } from './localix-account.ts'
+import { TERMINAL_INTENT_NAMES, type TerminalIntent } from './terminals.ts'
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
@@ -186,6 +186,7 @@ export const INTENTS = [
   'flag',
   'daemon.restart',
   'daemon.log',
+  ...ACCOUNT_INTENT_NAMES,
   'problems.fix',
   'changes.review',
   'branch.pick',
@@ -403,6 +404,7 @@ export type Intent =
   | { readonly type: 'daemon.restart' }
   /** The localixd screen starts or stops following the daemon's own log. */
   | { readonly type: 'daemon.log'; readonly on: boolean }
+  | AccountIntent
   /**
    * Choose an option of the new chat before it exists; a model of another harness makes that the
    * chat's harness (the daemon is asked for its options again).

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- localixd's panel has the Localix Account: sign in through the browser or with a code, sign
+  out, and the account's devices, each renamed or removed on its own page. A device asking to
+  join comes up in a window over any screen, asking for the six digits it shows; Allow sends
+  them to localixd, Deny turns it away. While this machine waits to be let in, its panel shows
+  the code to type on a trusted one.
+- The one dialog can ask for a code: its field drawn as a cell per digit, pasted or typed whole.
+  A key pressed while a dialog is open no longer reaches the screen under it.
 - The app no longer starts, marks or resumes coding agents in terminals: one typed into a
   terminal is a program like any other, and what it says of itself through its own hooks (at
   work, waiting, asking leave) still shows on its tab and in the Event Center. The agents of "+",

@@ -24,6 +24,7 @@ const GRANT = {
   'mcp.local': 'allow',
   'daemon.update': 'allow',
   'devices.manage': 'allow',
+  'account.manage': 'allow',
   'terminals.shell': 'deny',
 }
 

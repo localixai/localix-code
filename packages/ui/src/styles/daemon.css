@@ -183,3 +183,10 @@
 .lx-dgroup > textarea.lx-input:focus-visible {
   border-color: var(--lx-focus);
 }
+
+/* A page's own buttons under its groups (the account's Sign Out), at its right edge. */
+.lx-dpage-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lx-space-2);
+}

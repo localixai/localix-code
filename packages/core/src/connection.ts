@@ -18,6 +18,7 @@ import type { CallError } from './link.ts'
 import { requestList } from './list.ts'
 import { askEverySignIn } from './sign-in.ts'
 import { askFavourites } from './favourites.ts'
+import { askAccount } from './localix-account.ts'
 import { askMachine } from './machine.ts'
 import { askPrefs } from './prefs.ts'
 import { askProjects, holdFolders } from './projects.ts'
@@ -126,6 +127,7 @@ export function onConnected(tx: Tx, event: Extract<HostEvent, { kind: 'connected
   askFavourites(tx)
   askPrefs(tx)
   askMachine(tx)
+  askAccount(tx)
   askProjects(tx)
   holdFolders(tx)
 }
