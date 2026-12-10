@@ -3,7 +3,8 @@
 Another device of a person reaches their machine through the Localix relay. While the machine is
 signed in to a Localix Account ([account.md](account.md)), localixd dials out to the relay and
 keeps a WebSocket open to it; the relay carries each stream another device of the same account
-opens to the machine as binary frames it cannot read. The relay protocol is `localix-relay/1`;
+opens to the machine as binary frames it cannot read. Which devices are the account's is the
+account's trust log ([trust.md](trust.md)), which the devices sign and the relay only stores. The relay protocol is `localix-relay/1`;
 what follows is enough to write a relay, or the side of a device that opens a stream.
 
 ```text
@@ -21,8 +22,8 @@ key that opens a frame.
 localixd login                    # sign in: the machine links while it is signed in
 localixd link --status            # the relay, up or down since when, the last error
 localixd identity                 # this machine's key fingerprint and device id
-localixd machines [--json]        # the account's other machines online, paired here or not
-localixd machines pair <device> <code>
+localixd machines [--json]        # the account's other machines online, in its trust log
+localixd devices                  # the account's trust log: its devices, requests, fingerprint
 localixd acp --machine <device>   # ACP to that machine, end to end encrypted
 localixd logout                   # sign out: the link closes
 ```
@@ -40,13 +41,13 @@ enabled = true
 only, for a test's relay; it is `https://relay.localix.ai` unless `daemon.toml` names another.
 The link's credential is the account's own, so nothing of the link is written to `daemon.toml`.
 
-Pairing is how a device comes to trust a machine. On the machine, `localixd devices add` shows a
-one-time code; on the other device, `localixd machines pair <device> <code>` pairs with the machine
-over the relay and keeps its key in `machines.json`; from then on `localixd acp --machine
-<device>` (or a client of the other device's socket at `/acp?machine=<device>`) speaks ACP to it,
-end to end encrypted. A browser pairs the same way. Every paired device of a machine is a device
-of its own there, `web-<8 hex of its key's SHA-256>`, with its own grant
-([devices.md](devices.md#another-machine-of-yours)).
+The account's machines trust each other by its trust log: a machine that joined it (approved by
+a six-digit code on a device of the log, or with an enrolment key, [trust.md](trust.md)) is
+reached with `localixd acp --machine <device>` (or a client of the other machine's socket at
+`/acp?machine=<device>`), end to end encrypted to the Noise key the log holds for it, with the
+grant `access.toml` gives the account's devices ([devices.md](devices.md#another-machine-of-yours)).
+A browser pairs with one machine by a code instead ([below](#pairing-codes)) and is a device of
+its own there, `web-<8 hex of its key's SHA-256>`.
 
 ## Keys
 
@@ -54,7 +55,8 @@ A machine holds two keys, made by the first `serve` and kept 0600 in its folder:
 
 - `device.key`, Ed25519: the device's proof of itself to the relay. Its id is the first 16 bytes
   of the SHA-256 of its public key, as 32 lower-case hex characters.
-- `identity.key`, X25519: the Noise static key a paired device pins.
+- `identity.key`, X25519: the Noise static key; the trust log holds it for the account's other
+  machines, and a paired browser pins it.
 
 `localixd identity` shows the X25519 key's fingerprint and the device id.
 
@@ -67,6 +69,7 @@ A machine holds two keys, made by the first `serve` and kept 0600 in its folder:
 | `GET /v1/stream/spare`       | the machine, ahead of need       | a stream dialled before a device asks, taken by the next one  |
 | `GET /v1/connect/<device>`   | another device of the account    | its stream to that machine: binary frames, end to end         |
 | `GET /v1/machines`           | another device of the account    | plain HTTPS: the account's machines online                    |
+| `GET`, `POST /v1/log`        | any device of the account        | plain HTTPS: the account's trust log, read and grown          |
 
 Each path is under the relay's origin, `wss://` for a WebSocket. TLS, for the relay and every
 HTTPS request, trusts the system's store only (Security.framework on macOS, the system's bundle
@@ -158,8 +161,10 @@ The device's bytes are held back a while (said once; the machine logs it and doe
 { "throttled": { "retryAfterMs": 2000 } }
 ```
 
-Anything else on the link is ignored. A link closed `4403 proof` or `4429 limited` is down with
-that reason in `link --status`, and dialled again on the backoff below.
+Frames about the account's trust log and its enrolments come on the link too
+([below](#the-trust-log)). Anything else on the link is ignored. A link closed `4403`, `4401`,
+`4410`, `4429 limited` or `1013` is down with that reason in `link --status`, and dialled again on
+the backoff below.
 
 ### Liveness
 
@@ -192,10 +197,89 @@ relay that does not do spares costs one dial per link. Streams outlive a drop of
 stream is one device's for its life; the relay passes binary frames both ways unchanged and in
 order, and closes a stream that sends text with `1003`, as the daemon does.
 
+## The trust log
+
+The relay keeps one trust log per account ([trust.md](trust.md)) and serves it over plain HTTPS,
+the bearer token alone, as `/v1/machines`. Ids and heads are lower-case hex, entries base64url.
+
+`GET /v1/log?after=<seq>` answers the entries after `seq` (0 when `after` is left out), at most 256
+a page, with `more` when others follow. Here `after=0`, while the log of the vectors' first chain
+([trust.md](trust.md#vectors)) held its genesis alone:
+
+```json link log-page
+{
+  "logId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+  "seq": 1,
+  "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c",
+  "entries": [
+    "bG9jYWxpeC10cnVzdC8xAAoKCgoKCgoKCgoKCgoKCgoAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATR1D5i9Wfz8lG2kWqq-kzsAjIqI4910CfGV_VLbLTy6XXLKZwm_HZQSG_N0iAG0D29ce06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxMAA21hYwAFbWFjb3NE7QslytCjUOe7EGkQc5L73Dw59Iw9sl03y5p_BTrnpopTOCc-Fe6DKqlaGabMZk4sWkOEG7T5hO-OZIFCeP4FOg1qXlR4HQHRIVfJzdXPsw7kF0hg1CWW1ThH3MLlM_F9HsKryPTp2FXKKE_mmgVMAs_Wdd2f9-oQch2mwZQIAA"
+  ],
+  "more": false
+}
+```
+
+An account with no log answers `{"seq":0,"entries":[]}`. `POST /v1/log` takes one entry, here
+that chain's second, B added by A:
+
+```json link log-entry
+{
+  "entry": "bG9jYWxpeC10cnVzdC8xAAoKCgoKCgoKCgoKCgoKCgoAAAAAAAAAAn3XUDTel85bo-l8WvOfjjotc1r5ayuFVpOvBCnQSc0MAjR1D5i9Wfz8lG2kWqq-kzsAjIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOUBSpQdzrI2Rdz8tyWYuEvDe_pFeQVuKHI4gpaPWqyuEMAA3ZwcwAFbGludXjNdoRfNDCihi_RtBrQa2VhDNwaCnxd9OFj_sOORApbyT3p5MXqSfTZJmbpaGMyyy_YBljLOdLjJFdsLiXVLecKFioGXnS4aTvaxHqxSDqWBZ2uSt_M-KdkhjxFHoLPMx8tGu7XjcThyyHWYlksUlKytFUwSgAweOtHTtw5PvP9BA"
+}
+```
+
+and answers `201` with the place and head it reached, or `409` with them when the entry does not
+follow the log's last (another device wrote first: build it again on that head and post it again):
+
+```json link log-tip
+{ "seq": 2, "head": "8e1af80c9c01ed93f6649ff46b44ba37094ed4929c1595d241ade9b8d98d6c70" }
+```
+
+An entry the log's rule refuses is `400` with the reason, one of `too_long`, `malformed`,
+`trailing_bytes`, `unknown_kind`, `bad_text`, `other_log`, `not_next`, `log_full`, `no_genesis`,
+`genesis_exists`, `unknown_signer`, `bad_signature`, `bad_pop`, `id_taken`, `key_consumed`,
+`unknown_target`, `last_device`, `too_many_devices`, `too_many_keys`, `expired`:
+
+```json link log-refused
+{ "error": "bad_signature" }
+```
+
+While the relay's store is down it answers `503`, and closes links `1013`: the machine tries again
+on its backoff. After every entry it takes, and right after a hello, the relay tells every link of
+the account where the log stands (`seq` 0 and a head of 64 zeros while it has none); the machine
+reads what it lacks:
+
+```json link log
+{ "log": { "seq": 1, "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c" } }
+```
+
+A device outside the log is linked but waiting: the relay lists it to no one, and `/v1/connect`
+from it or to it closes `4403 untrusted`. The entry that adds it lets it in on the link it holds;
+a `remove` closes every socket of the device removed, `4410 removed`. The steps of an enrolment
+([trust.md](trust.md#enrolment)) are text frames on the link, which the relay passes between the
+new device and the devices of the log, with `from`, the sender's id, added:
+
+```json link enroll
+{ "enroll": { "cancel": { "rid": "CwsLCwsLCwsLCwsLCwsLCw", "reason": "denied" } } }
+```
+
+The machine renews its token for the relay a minute before it ends, and says the new one on the
+link, which the relay checks as at admission and acknowledges with the token's end in unix
+seconds; a token of another account, or one that does not hold, closes the link `4401 token`, and
+a device whose last token ran out has every socket closed `4401 expired`:
+
+```json link auth
+{ "auth": "TOKEN" }
+```
+
+```json link auth-ok
+{ "authOk": { "exp": 1767225600 } }
+```
+
 ## Connecting to a machine
 
 Another device of the account (a browser, or another machine's localixd) finds the machines with
-`GET /v1/machines`, the bearer token alone, no proof: the account's machines online.
+`GET /v1/machines`, the bearer token alone, no proof: the account's machines online that are in
+its trust log, `since` in unix seconds.
 
 ```json link machines
 [
@@ -205,30 +289,26 @@ Another device of the account (a browser, or another machine's localixd) finds t
     "hostname": "ana-laptop.local",
     "version": "0.9.0",
     "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q",
-    "since": "2026-12-10T09:30:00.000Z"
+    "since": 1796895000
   }
 ]
 ```
 
-`localixd machines` (`_ai.localix/machines/list`, [protocol.md](protocol.md)) shows that list
-without the machine itself, each marked paired when `machines.json` holds the key the machine says
-now in its `noise`.
+`localixd machines` (`_ai.localix/machines/list`, [protocol.md](protocol.md)) shows the machines
+of the trust log this machine holds that the list says are online, without the machine itself.
 
 It reaches one by `/v1/connect/<device>`, admitted as every connection is. The relay closes it
-`4404 offline` when that machine holds no link or is another account's, the same for both, so it
-says nothing of another account's machines. Otherwise the socket is a stream of the machine, and
-carries binary frames only, starting with the handshake's first byte ([below](#the-first-frame)):
+`4403 untrusted` when the caller or that device is outside the caller's account's log, which says
+nothing of another account's machines, and `4404 offline` when that machine holds no link.
+Otherwise the socket is a stream of the machine, and carries binary frames only, starting with the
+handshake's first byte ([below](#the-first-frame)).
 
-- `localixd machines pair <device> <code>` (`_ai.localix/machines/pair`) pairs with the code that
-  `localixd devices add` showed on that machine: `XXpsk3` under the code's key, this machine's
-  name in message 3, then a sealed `initialize`. Only when the other machine answers it is its
-  key, from message 2, written to `machines.json` (0600). The pairing has 30 seconds once
-  connected.
-- `localixd acp --machine <device>`, or any client of the local socket at `/acp?machine=<device>`
-  ([running.md](running.md)), is carried to that machine: `IK` to the pinned key with the
-  client's `initialize` in message 1, then each line sealed into one frame and each frame opened
-  into one line. A machine not paired, not online, or out of reach is told to the client as the
-  answer to its `initialize`, so it says why.
+`localixd acp --machine <device>`, or any client of the local socket at `/acp?machine=<device>`
+([running.md](running.md)), is carried to that machine: `IK` to the Noise key the trust log holds
+for it, with where this machine's log stands and the client's `initialize` in message 1
+([below](#opening-ik)), then each line sealed into one frame and each frame opened into one line.
+A machine not in the log, not online, or out of reach is told to the client as the answer to its
+`initialize`, so it says why.
 
 ## Closes
 
@@ -237,10 +317,15 @@ The relay's close codes, besides the daemon's own on a stream ([below](#close-co
 | Code   | Reason               | Meaning                                                        |
 | ------ | -------------------- | -------------------------------------------------------------- |
 | `4403` | `proof`              | the device's proof was wrong, or did not come within 10 s      |
-| `4404` | `offline`            | the machine is not online, or is another account's             |
+| `4403` | `untrusted`          | a stream from or to a device outside the account's trust log   |
+| `4401` | `token`              | the token said on the link is not one the relay takes          |
+| `4401` | `expired`            | the device's last token ran out                                |
+| `4404` | `offline`            | the machine is not online                                      |
+| `4410` | `removed`            | the account's trust log removed the device                     |
 | `4409` | `replaced`           | a newer link of the same device                                |
 | `4429` | `limited`            | past the device's streams or the account's machines            |
 | `1012` | `restarting`         | the relay restarts                                             |
+| `1013` |                      | the relay's store is down: dial again later                    |
 | `1003` | `binary frames only` | a text frame on a stream                                       |
 | `1008` | `message too large`  | a frame over 32 MiB                                            |
 
@@ -299,7 +384,7 @@ The opening device's first frame starts with one byte in the clear that names th
 
 | First bytes                | Handshake                          | When                                  |
 | -------------------------- | ---------------------------------- | ------------------------------------- |
-| `0x01`                     | `Noise_IK_25519_AESGCM_SHA256`     | the device pinned this machine's key  |
+| `0x01`                     | `Noise_IK_25519_AESGCM_SHA256`     | the device knows this machine's key   |
 | `0x02` + 16-byte nameplate | `Noise_XXpsk3_25519_AESGCM_SHA256` | pairing under a code's pre-shared key |
 
 The first handshake message follows the header in the same frame. The Noise prologue of both is
@@ -335,18 +420,23 @@ The opening device is the initiator, with its own static X25519 key and the code
 A wrong code fails message 3: `4400 e2e_failed`. Once message 3 opens, the device is a device of
 the machine's own, `web-` and the first 8 hex characters of the SHA-256 of its public key (more
 when two keys share them), with the invite's profile. The device then pins the machine's static
-key from message 2 and sends `initialize` as its first sealed frame. `localixd machines pair` does
-exactly this and keeps the key once `initialize` is answered.
+key from message 2 and sends `initialize` as its first sealed frame.
 
 ### Opening: IK
 
-A paired device opens every later stream with `IK` to the key it pinned.
+A paired browser opens every later stream with `IK` to the key it pinned; another machine of the
+account, to the key the trust log holds for this one.
 
-1. Device: `0x01 || message 1`, whose payload is its `initialize` request as UTF-8 JSON.
+1. Device: `0x01 || message 1`, whose payload is its `initialize` request as UTF-8 JSON. Between
+   two machines of the account it is `{"trust": <head>, "acp": <initialize>}`, where the head is
+   where the sender's log stands, `{"logId", "seq", "head"}` (`{"seq": 0}` with no log).
 2. Machine: message 1 opens only under its own key; one that does not (another key was pinned, or
    the relay changed it) closes `4400 key_mismatch`. A device key that is no device here closes
-   `4403 unknown_key`, a revoked one `4403 revoked`. Otherwise it answers message 2 (empty
-   payload) and then the `initialize` answer as its first sealed frame.
+   `4403 unknown_key`, a revoked or removed one `4403 revoked`. Between machines, the static key
+   must be a device's of the log, and the two heads are compared: the one behind reads the relay
+   first, and one place of the log held two ways closes `4403 split`
+   ([trust.md](trust.md#on-each-machine)). Otherwise it answers message 2, empty or, between
+   machines, `{"trust": <head>}`, and then the `initialize` answer as its first sealed frame.
 
 ### Sealed frames
 
@@ -384,6 +474,7 @@ device can tell its states apart (a hint only: the relay could forge a close).
 | `4403` | `unknown_key`        | the device's key is no device here                                             |
 | `4403` | `no_invite`          | no invite holds the pairing's nameplate                                        |
 | `4403` | `revoked`            | the device was revoked, now or before                                          |
+| `4403` | `split`              | the two machines were shown two different trust logs of their account          |
 | `4426` | `update`             | the first byte names no handshake this daemon knows                            |
 | `1000` |                      | the machine closed the stream (it signed out, or the daemon is stopping)       |
 | `1003` | `binary frames only` | a text frame on a stream                                                       |
@@ -451,9 +542,11 @@ The relay sees, and may log:
 
 It cannot read a message, learn a device's static key (it travels encrypted in the handshake), or
 change, drop, repeat, reorder or inject a frame without the stream failing. It joins only devices
-of one account, but which device a machine serves is the machine's own decision: a pairing by a
-code, then `IK` to the key the device pinned. A relay that sent a stream to another machine of the
-account would be found out: an `IK` message 1 opens only under the pinned machine's private key.
+of one account, but which device a machine serves is the machine's own decision: the account's
+trust log, which the relay stores but cannot write, or a pairing by a code, then `IK` to the key
+the log holds or the device pinned. A relay that sent a stream to another machine of the account
+would be found out: an `IK` message 1 opens only under that machine's private key. A relay that
+showed the account's devices two logs is found when two of them meet.
 The relay can always refuse to carry a stream.
 
 ## The minimum a relay serves
@@ -466,8 +559,10 @@ As the test relay in `crates/conformance/src/relay/` serves it:
 3. `/v1/stream/spare`: hold it until a device takes it.
 4. `/v1/stream/<id>`: check the id is pending for this device (else 4404), join it to the
    device's socket and pass binary frames both ways.
-5. `/v1/connect/<device>`: check the machine is online and the same account's (else 4404), then
-   give it a stream as above.
-6. `GET /v1/machines`: the bearer's account's machines online.
+5. `/v1/connect/<device>`: check both devices are in the caller's account's log (else 4403
+   `untrusted`) and the machine is online (else 4404), then give it a stream as above.
+6. `GET /v1/machines`: the bearer's account's machines online that are in its log.
+7. `GET`, `POST /v1/log`: the account's trust log, each entry taken by its rule, the tip told on
+   every link after it; the enrolment's frames passed between a new device and the log's.
 
 [quickstart.md](quickstart.md#write-a-relay) walks through it.

@@ -184,5 +184,5 @@ cases!(
     daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,
     account_embedded_keeps_none,
-    machines_embedded_reach_none,
+    trust_embedded_reach_none,
 );

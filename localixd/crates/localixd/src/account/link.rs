@@ -2,8 +2,9 @@
 //! [`Effect::Account`](localixd_core::Effect::Account) asked on a task of its own, the answer
 //! mailed back as [`Input::Account`]: the sign-in's calls of the keeper, the machines' calls of
 //! the relay's client (`crate::relay`); and every change of the sign-in mailed as
-//! [`Input::AccountChanged`], the first at once. With no keeper (`acp --embedded`, which keeps
-//! no sign-in) every call says so; with the relay off, every machines call says that.
+//! [`Input::AccountChanged`], the first at once; the trust log's calls, of its keeper
+//! (`crate::trust`). With no keeper (`acp --embedded`, which keeps no sign-in) every call says so;
+//! with the relay off, every machines and trust call says that.
 
 use localixd_contracts::frame::AskId;
 use localixd_core::{AccountAnswer, AccountAsk, Input};
@@ -13,6 +14,7 @@ use super::AccountKeeper;
 use crate::adapters::Mailbox;
 use crate::relay::Machines;
 use crate::shell::Mail;
+use crate::trust::TrustHandle;
 
 /// What a call is told when the daemon keeps no sign-in.
 const NO_ACCOUNT: &str = "this daemon keeps no sign-in: run localixd serve";
@@ -24,7 +26,7 @@ const RELAY_OFF: &str = "the relay is off ([relay] enabled = false in daemon.tom
 pub struct AccountLink {
     mailbox: Mailbox,
     keeper: Option<AccountKeeper>,
-    machines: Option<Machines>,
+    machines: Option<(Machines, TrustHandle)>,
 }
 
 impl AccountLink {
@@ -38,13 +40,13 @@ impl AccountLink {
         }
     }
 
-    /// Serves the account calls with `keeper`, and the machines' with `machines` while the relay
-    /// is on, from now on; tells the core where the sign-in stands now and at every change, on a
-    /// task of `tasks`.
+    /// Serves the account calls with `keeper`, and the machines' and the trust log's with
+    /// `machines` while the relay is on, from now on; tells the core where the sign-in stands now
+    /// and at every change, on a task of `tasks`.
     pub fn serve(
         &mut self,
         keeper: AccountKeeper,
-        machines: Option<Machines>,
+        machines: Option<(Machines, TrustHandle)>,
         tasks: &mut JoinSet<()>,
     ) {
         let mut changes = keeper.changes();
@@ -72,13 +74,11 @@ impl AccountLink {
         tasks.spawn(async move {
             let answer = match (keeper, machines, call) {
                 (None, _, _) => AccountAnswer::Failed(NO_ACCOUNT.to_owned()),
-                (Some(_), None, AccountAsk::Machines | AccountAsk::Pair { .. }) => {
+                (Some(_), None, AccountAsk::Machines | AccountAsk::Trust(_)) => {
                     AccountAnswer::Refused(RELAY_OFF.to_owned())
                 }
-                (Some(_), Some(machines), AccountAsk::Machines) => machines.list().await,
-                (Some(_), Some(machines), AccountAsk::Pair { device, code }) => {
-                    machines.pair(device, &code).await
-                }
+                (Some(_), Some((machines, _)), AccountAsk::Machines) => machines.list().await,
+                (Some(_), Some((_, trust)), AccountAsk::Trust(ask)) => trust.ask(ask).await,
                 (Some(keeper), _, call) => keeper.ask(call).await,
             };
             drop(mailbox.send(Mail::Input(Input::Account(ask, answer))).await);

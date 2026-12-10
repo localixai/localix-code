@@ -6,7 +6,7 @@ use std::fmt;
 
 use zeroize::Zeroizing;
 
-use crate::dh::{KEY_BYTES, fill_random, public_of};
+use crate::dh::{KEY_BYTES, fill_random, public_of, shared};
 use crate::error::E2eError;
 
 /// PKCS #8 for an X25519 private key is this fixed DER prefix and the 32 raw bytes (RFC 8410).
@@ -119,6 +119,15 @@ impl KeyPair {
     #[must_use]
     pub const fn public(&self) -> PublicKey {
         self.public
+    }
+
+    /// The X25519 shared secret with a peer's public key (RFC 7748), what a short code is derived
+    /// from (`docs/trust.md`).
+    ///
+    /// # Errors
+    /// `Malformed` when the result is all zeros: the peer's key is of low order.
+    pub fn agree(&self, peer: &PublicKey) -> Result<Zeroizing<[u8; KEY_BYTES]>, E2eError> {
+        shared(&self.secret, peer.0).ok_or(E2eError::Malformed("a low-order public key"))
     }
 
     /// The private half, for snow's builder only.

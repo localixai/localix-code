@@ -54,6 +54,7 @@ pub mod shell;
 pub mod shell_marks;
 pub mod stop;
 pub mod store;
+pub mod trust;
 pub mod versions;
 pub mod warm;
 pub mod watch;

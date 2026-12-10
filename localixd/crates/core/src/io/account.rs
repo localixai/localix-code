@@ -6,7 +6,10 @@
 use localixd_contracts::ext::account::{
     AttemptId, AuthBeginResult, AuthHow, AuthSignOutResult, AuthSnapshot,
 };
-use localixd_contracts::ext::machines::{MachineId, MachinesListResult, MachinesPairResult};
+use localixd_contracts::ext::machines::{MachineId, MachinesListResult};
+use localixd_contracts::ext::trust::{
+    RequestId, TrustEnrollKeyResult, TrustRequestsResult, TrustState,
+};
 
 /// One call to the keeper, answered by [`Input::Account`](crate::Input::Account).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,13 +24,49 @@ pub enum AccountAsk {
     SignOut,
     /// `_ai.localix/machines/list`: the account's machines, as the relay has them now.
     Machines,
-    /// `_ai.localix/machines/pair`: one machine paired by the code its `devices add` showed.
-    Pair {
-        /// The machine.
-        device: MachineId,
+    /// `_ai.localix/trust/*`: the account's trust log (`docs/trust.md`).
+    Trust(TrustAsk),
+}
+
+/// One call of the account's trust log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrustAsk {
+    /// `_ai.localix/trust/state`.
+    State,
+    /// `_ai.localix/trust/requests`: the requests waiting, each new one answered as it is shown.
+    Requests,
+    /// `_ai.localix/trust/approve`.
+    Approve {
         /// The code, as the person typed it (the shell reads it).
         code: String,
+        /// The request; `None` matches the code among every request ready.
+        rid: Option<RequestId>,
     },
+    /// `_ai.localix/trust/deny`.
+    Deny(RequestId),
+    /// `_ai.localix/trust/remove`.
+    Remove(MachineId),
+    /// `_ai.localix/trust/rename`.
+    Rename {
+        /// The device.
+        device: MachineId,
+        /// Its new name, as given (the shell holds it to the log's rule).
+        name: String,
+    },
+    /// `_ai.localix/trust/join`.
+    Join {
+        /// An enrolment key, `lxe_…`, as given.
+        enroll_key: Option<String>,
+    },
+    /// `_ai.localix/trust/enrollKey`.
+    EnrollKey {
+        /// What it is for, as given.
+        label: String,
+        /// How long it may be used, in seconds, when said.
+        ttl_seconds: Option<u64>,
+    },
+    /// `_ai.localix/trust/reset`.
+    Reset,
 }
 
 /// The keeper's answer to an [`AccountAsk`].
@@ -47,13 +86,19 @@ pub enum AccountAnswer {
     UnknownAttempt,
     /// The account's machines online, this one left out.
     Machines(Box<MachinesListResult>),
-    /// A machine paired and its key pinned.
-    Paired(Box<MachinesPairResult>),
-    /// A machines call that cannot be made as things stand (not signed in, the relay off, the
-    /// machine not online, a code it did not take): `-32600` with these words.
+    /// The trust log as it is now.
+    Trust(Box<TrustState>),
+    /// The requests to join waiting on this device.
+    Requests(Box<TrustRequestsResult>),
+    /// An enrolment key made, shown once.
+    EnrollKey(Box<TrustEnrollKeyResult>),
+    /// Done, with nothing to answer.
+    Done,
+    /// A machines or trust call that cannot be made as things stand (not signed in, the relay
+    /// off, no such request, a code that matches none): `-32600` with these words.
     Refused(String),
-    /// A machines call whose params are not usable (a code that is not one): `-32602` with
-    /// these words.
+    /// A call whose params are not usable (a code that is not six digits, a name too long):
+    /// `-32602` with these words.
     Unusable(String),
     /// The attempt could not start, or no keeper runs (`acp --embedded`): `-32603` with these
     /// words.

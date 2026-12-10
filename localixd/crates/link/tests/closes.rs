@@ -121,7 +121,7 @@ fn a_refused_proof_or_too_many_machines_is_down_with_its_reason() {
     let out = run.control(1, Control::Closed(4403));
     assert_eq!(
         downs(&out)[0].0,
-        "the relay refused this device's proof (4403)"
+        "the relay refused this device's proof, or the account's trust log does not hold it (4403)"
     );
     run.next();
     run.control(2, Control::Opened);
@@ -130,4 +130,26 @@ fn a_refused_proof_or_too_many_machines_is_down_with_its_reason() {
         downs(&out)[0].0,
         "the account has more machines linked than the relay takes (4429)"
     );
+}
+
+#[test]
+fn a_spent_token_a_removal_and_a_store_down_are_down_with_their_reason() {
+    let (mut run, _) = Run::start(settings());
+    let out = run.control(1, Control::Closed(4401));
+    assert_eq!(
+        downs(&out)[0].0,
+        "the relay refused the account's token: it ran out (4401)"
+    );
+    run.next();
+    run.control(2, Control::Opened);
+    let out = run.control(2, Control::Closed(4410));
+    assert_eq!(
+        downs(&out)[0].0,
+        "this device was removed from the account's trust log (4410)"
+    );
+    run.next();
+    run.control(3, Control::Opened);
+    let out = run.control(3, Control::Closed(1013));
+    assert_eq!(downs(&out)[0].0, "the relay's store is down (1013)");
+    assert!(!run.link.is_stopped());
 }

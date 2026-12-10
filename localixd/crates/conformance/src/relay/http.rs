@@ -81,11 +81,14 @@ impl Head {
 pub(crate) fn answer(socket: &mut TcpStream, status: u16, body: &str) {
     let reason = match status {
         200 => "OK",
+        201 => "Created",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
+        409 => "Conflict",
         426 => "Upgrade Required",
+        503 => "Service Unavailable",
         _ => "Refused",
     };
     let text = format!(

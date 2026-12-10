@@ -72,6 +72,18 @@ impl AccessFollow {
     }
 }
 
+impl AccessFollow {
+    /// Access read again because the account's trust log changed (`crate::trust`): the link's
+    /// keeper told, then every device's grant to the core, which closes every connection of a
+    /// device no longer let in.
+    pub(crate) async fn regrant(&self, mailbox: &crate::adapters::Mailbox) {
+        if let Some(grants) = self.changed(None).await {
+            let told = crate::shell::Mail::Input(localixd_core::Input::Grants(grants));
+            drop(mailbox.send(told).await);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,7 +1,7 @@
 //! What access says of every credential now: the grant of each device let in today, which device
-//! each paired browser's key and each program's token is. Read whole and handed to the link's
-//! keeper, so a browser that connects is decided without a read; read anew for each request to the
-//! TCP port.
+//! each paired browser's key, each program's token and each Noise key of the account's trust log
+//! is (`docs/trust.md`). Read whole and handed to the link's keeper, so a browser or a machine that
+//! connects is decided without a read; read anew for each request to the TCP port.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -34,6 +34,8 @@ pub struct AccessView {
     pub keys: BTreeMap<String, DeviceId>,
     /// The device of each program's token, by the token's SHA-256 in hex.
     pub tokens: BTreeMap<String, DeviceId>,
+    /// The device of each Noise key of the account's trust log.
+    pub account: BTreeMap<[u8; 32], DeviceId>,
     /// Whether `local` is let in: unlisted, or listed with a known profile and not expired
     /// (`grants` holds its grant either way, every capability refused when it is not).
     pub local_admitted: bool,
@@ -50,23 +52,23 @@ impl AccessView {
         let holds = if *device == DeviceId::local() || *device == DeviceId::browser() {
             self.local_admitted
         } else {
-            self.tokens
-                .values()
+            (self.tokens.values())
                 .chain(self.keys.values())
+                .chain(self.account.values())
                 .any(|each| each == device)
         };
         holds.then(|| grant.clone())
     }
 
-    /// The grant of the device a browser's public key is.
+    /// The grant of the device a static Noise key is: a device of the account's trust log, or a
+    /// paired browser.
     ///
     /// # Errors
-    /// [`KeyRefusal::UnknownKey`] for a key `devices.json` does not hold, [`KeyRefusal::Revoked`]
-    /// for one whose device is not let in today.
+    /// [`KeyRefusal::UnknownKey`] for a key neither the log nor `devices.json` holds,
+    /// [`KeyRefusal::Revoked`] for one whose device is not let in today.
     pub fn device_of(&self, key: &[u8; 32]) -> Result<DeviceGrant, KeyRefusal> {
-        let device = self
-            .keys
-            .get(&hex::key_hash(key))
+        let device = (self.account.get(key))
+            .or_else(|| self.keys.get(&hex::key_hash(key)))
             .ok_or(KeyRefusal::UnknownKey)?;
         self.grants
             .iter()
@@ -76,7 +78,9 @@ impl AccessView {
     }
 }
 
-/// Reads `access.toml` and `devices.json` in `home` (blocking: callers use `spawn_blocking`).
+/// Reads `access.toml`, `devices.json` and the devices of the trust log kept in `home`
+/// (blocking: callers use `spawn_blocking`). A trust log that does not read admits no device of
+/// the account; the trust keeper says why.
 ///
 /// # Errors
 /// [`BootError::Read`] when a file cannot be read, [`BootError::Config`] when one does not
@@ -84,7 +88,15 @@ impl AccessView {
 pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessView, BootError> {
     let access = AccessFile::read(home, env)?;
     let local_admitted = access.grant(&DeviceId::local()).is_some();
-    let grants = access.grants();
+    let mut grants = access.grants();
+    let mut account = BTreeMap::new();
+    for each in crate::trust::devices(home).unwrap_or_default() {
+        grants.retain(|grant| grant.device != each.device);
+        if let Some(grant) = access.account_grant(&each.device, &each.name) {
+            grants.push(grant);
+            account.insert(each.noise, each.device);
+        }
+    }
     let path = home.join(DEVICES_FILE);
     let file = match std::fs::read_to_string(&path) {
         Ok(text) => DevicesFile::parse(&text).map_err(|source| BootError::Config {
@@ -108,6 +120,7 @@ pub fn read_view(home: &Path, env: &BTreeMap<String, String>) -> Result<AccessVi
         grants,
         keys,
         tokens,
+        account,
         local_admitted,
     })
 }

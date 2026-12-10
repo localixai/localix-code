@@ -83,6 +83,8 @@ pub enum E2eCloseReason {
     NoInvite,
     /// The device was revoked.
     Revoked,
+    /// The two machines were shown different trust logs of their account.
+    Split,
     /// With [`E2eClose::Outdated`].
     Outdated,
 }
@@ -97,6 +99,7 @@ impl E2eCloseReason {
             Self::UnknownKey => "unknown_key",
             Self::NoInvite => "no_invite",
             Self::Revoked => "revoked",
+            Self::Split => "split",
             Self::Outdated => "update",
         }
     }
@@ -106,7 +109,7 @@ impl E2eCloseReason {
     pub const fn close(self) -> E2eClose {
         match self {
             Self::Failed | Self::KeyMismatch => E2eClose::Failed,
-            Self::UnknownKey | Self::NoInvite | Self::Revoked => E2eClose::Refused,
+            Self::UnknownKey | Self::NoInvite | Self::Revoked | Self::Split => E2eClose::Refused,
             Self::Outdated => E2eClose::Outdated,
         }
     }

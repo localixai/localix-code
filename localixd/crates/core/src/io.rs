@@ -18,7 +18,7 @@ mod mcp;
 mod terminal;
 mod watch;
 
-pub use account::{AccountAnswer, AccountAsk};
+pub use account::{AccountAnswer, AccountAsk, TrustAsk};
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};

@@ -1,7 +1,8 @@
 //! The examples that are not ACP: what the relay's frames and its list of machines carry, each
 //! read by the code that reads it on the daemon (`localixd-link`'s `frames`, the contract's
-//! `PairingHello`) or, where only the relay reads it, held to what the daemon writes; and the
-//! configuration files, read by `localixd-config` as the daemon reads them.
+//! `PairingHello`, `localixd-trust`'s readers of the trust log) or, where only the relay reads it,
+//! held to what the daemon writes; and the configuration files, read by `localixd-config` as the
+//! daemon reads them.
 
 use localixd_config::access::AccessConfig;
 use localixd_config::daemon::DaemonSettings;
@@ -10,6 +11,7 @@ use localixd_contracts::link_e2e::PairingHello;
 use localixd_contracts::wire::base64::decode_url;
 use localixd_link::StreamId;
 use localixd_link::frames::{self, Hello, Said};
+use localixd_trust::{Entry, frames as trust_frames, relay};
 use serde_json::{Map, Value};
 
 fn object(body: &str) -> Result<Map<String, Value>, String> {
@@ -109,6 +111,38 @@ fn ticket(fields: &Map<String, Value>) -> Result<(), String> {
     Ok(())
 }
 
+/// The trust log's shapes (`docs/link.md`, "The trust log"), each read by the trust crate's
+/// reader of it: a page, an answer to an entry, a refusal, the link's frames about the log and an
+/// enrolment's step; the two that only the relay reads held to what the daemon writes.
+fn trust(shape: &str, body: &str) -> Result<(), String> {
+    let read = |taken: bool| taken.then_some(()).ok_or_else(|| format!("not a {shape}"));
+    match shape {
+        "log-page" => read(relay::read_page(body.as_bytes()).is_some()),
+        "log-tip" => read(relay::read_tip(body.as_bytes()).is_some()),
+        "log-refused" => read(relay::read_error(body.as_bytes()).is_some()),
+        "log" => read(relay::read_log_frame(body).is_some()),
+        "enroll" => read(trust_frames::read(body).is_some()),
+        "log-entry" => {
+            let fields = object(body)?;
+            keys(&fields, &["entry"])?;
+            let bytes = decode_url(text(&fields, "entry")?).map_err(|error| error.to_string())?;
+            Entry::parse(&bytes)
+                .map(drop)
+                .map_err(|error| error.to_string())
+        }
+        "auth" => object(body).and_then(|fields| {
+            keys(&fields, &["auth"])?;
+            text(&fields, "auth").map(drop)
+        }),
+        "auth-ok" => {
+            let fields = inner(body, "authOk")?;
+            keys(&fields, &["exp"])?;
+            read(fields["exp"].is_u64())
+        }
+        _ => Err(format!("no link shape {shape}")),
+    }
+}
+
 /// What is wrong with a `json link <shape>` block.
 pub(crate) fn check(shape: &str, body: &str) -> Vec<String> {
     let checked = match shape {
@@ -123,7 +157,7 @@ pub(crate) fn check(shape: &str, body: &str) -> Vec<String> {
             .map(drop)
             .map_err(|error| error.to_string()),
         "ticket" => object(body).and_then(|fields| ticket(&fields)),
-        _ => Err(format!("no link shape {shape}")),
+        _ => trust(shape, body),
     };
     checked.err().into_iter().collect()
 }

@@ -50,6 +50,12 @@ pub enum Input {
     /// Where the Localix Account sign-in stands now, whole: the keeper's report of a change,
     /// and its first at start. Told to every client as `_ai.localix/auth/changed`.
     AccountChanged(Box<localixd_contracts::ext::account::AuthSnapshot>),
+    /// The account's trust log changed here: all of it now. Told to every client that manages
+    /// devices as `_ai.localix/trust/changed`.
+    TrustChanged(Box<localixd_contracts::ext::trust::TrustState>),
+    /// A step of an enrolment, on either side. Told to every client that manages devices as
+    /// `_ai.localix/trust/request`.
+    TrustRequest(Box<localixd_contracts::ext::trust::TrustRequestNote>),
     /// The daemon started: the folders of its `PATH`, followed while a client listens (a command
     /// installed there checks the machine again), and a check of the machine now, which makes the
     /// harnesses ready (the shell's warm-up) whether or not a client listens.

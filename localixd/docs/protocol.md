@@ -1282,30 +1282,61 @@ issuer could not be told. `begin`, `cancel` and `signOut` need `account.manage`.
 A daemon that is not the folder's `serve` (`acp --embedded`) keeps no sign-in: each of the four
 is `-32603` with the reason `this daemon keeps no sign-in: run localixd serve`.
 
-### `_ai.localix/machines/list` and `machines/pair`
+### `_ai.localix/machines/list`
 
-The account's other machines, reached through the relay with the account's own token
-([link.md](link.md#connecting-to-a-machine)), so both need `account.manage`. `list` answers the
-machines that hold a link now, this one left out, in the relay's order: each one's `device` id,
-`name`, `hostname`, `version`, `since` (when the relay said) and `paired`, whether this daemon
-holds the key that machine says now. `pair` pairs with one by the code `localixd devices add`
-showed on it and answers its `device` and the `fingerprint` of its key, the one `localixd
-identity` prints there; the key is kept in `machines.json`, and from then on `localixd acp
---machine <device>` reaches it.
+The account's other machines that hold a link now and are devices of the account's trust log as
+this machine holds it ([link.md](link.md#connecting-to-a-machine)), this one left out, in the
+relay's order: each one's `device` id, `name`, `hostname`, `version` and `since` (when the relay
+said). Read with the account's own token, so it needs `account.manage`; from then on `localixd acp
+--machine <device>` reaches one.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":48,"method":"_ai.localix/machines/list","params":{}}
-{"jsonrpc":"2.0","id":48,"result":{"machines":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"ana-laptop","hostname":"ana-laptop.local","version":"0.9.0","since":"2026-12-10T09:30:00.000Z","paired":false}]}}
-{"jsonrpc":"2.0","id":49,"method":"_ai.localix/machines/pair","params":{"device":"34750f98bd59fcfc946da45aaabe933b","code":"7K3M-9QPX-T2HV"}}
-{"jsonrpc":"2.0","id":49,"result":{"device":"34750f98bd59fcfc946da45aaabe933b","fingerprint":"4CYE-TXT4-4F3T-FY8J"}}
+{"jsonrpc":"2.0","id":48,"result":{"machines":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"ana-laptop","hostname":"ana-laptop.local","version":"0.9.0","since":"2026-12-10T09:30:00Z"}]}}
 ```
 
-A device id that is not 32 lower-case hex characters, or a code that does not read as one, is
-`-32602`. What the person puts right is `-32600` with the reason: the machine is not signed in,
-the relay refused the account's token, the machine is not online for this account (the relay
-does not say whether it is another account's), or it did not take the code (a new one is shown by
-`devices add` on it). Anything else that fails, or a pairing not done 30 seconds after it
-connected, is `-32603`. An embedded daemon answers both `-32603` as it does the sign-in's.
+What the person puts right is `-32600` with the reason: the machine is not signed in, or the relay
+refused the account's token. An embedded daemon answers `-32603` as it does the sign-in's.
+
+### `_ai.localix/trust/*`
+
+The account's trust log as this machine holds it ([trust.md](trust.md)): `state` reads it, free
+to every device; the rest need `devices.manage`. Each call that changes the log answers its new
+state, the same every `_ai.localix/trust/changed` carries ([below](#notifications-of-the-extension)).
+
+- `state`: `standing` is `unknown` (signed out, or no log read yet; with `problem` when the
+  relay's log could not be read, until a read succeeds), `member`, `outside` (the
+  account has a log this machine is not in), `joining` (with `joining`: its request, and the
+  `code` to type once a device of the log answered), `conflict` or `split` (with `problem`, until
+  `trust/reset`); `device` is this machine's id; `logId`, `seq`, `head` and `fingerprint` say
+  where the log stands; `devices` and the `enrollKeys` not used yet list what it holds.
+- `requests`: the devices asking to join, each with its `rid`, `device`, `name`, `platform` and
+  `ready`, whether its code can be typed yet. `approve` takes the six digits the new device shows
+  (`rid` when more than one is ready), adds it, and answers once the relay took the entry; a code
+  that matches no request is `-32600`. `deny` ends one by its `rid`.
+- `remove` and `rename` name a device of the log; `remove` names an enrolment key not used too.
+- `enrollKey` writes a key a machine with no screen joins with once, `label` what it is for,
+  `ttlSeconds` how long it may be used (an hour unless said, a day at most), and answers the key,
+  `lxe_…`, shown this once.
+- `join` asks again to join (with `enrollKey`, joins with it at once); `reset` forgets the log kept
+  here and reads the relay's again.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/trust/state","params":{}}
+{"jsonrpc":"2.0","id":49,"result":{"standing":"member","device":"34750f98bd59fcfc946da45aaabe933b","logId":"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a","seq":2,"head":"8e1af80c9c01ed93f6649ff46b44ba37094ed4929c1595d241ade9b8d98d6c70","fingerprint":"4CYE-TXT4-4F3T-FY8J","devices":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"mac","platform":"macos","added":1,"this":true},{"device":"9c1d3f6a0e2b48d7a5c4b3e2f1a0d9c8","name":"vps","platform":"linux","added":2,"this":false}],"enrollKeys":[]}}
+{"jsonrpc":"2.0","id":50,"method":"_ai.localix/trust/requests","params":{}}
+{"jsonrpc":"2.0","id":50,"result":{"requests":[{"rid":"CwsLCwsLCwsLCwsLCwsLCw","device":"6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60","name":"box","platform":"linux","ready":true}]}}
+{"jsonrpc":"2.0","id":51,"method":"_ai.localix/trust/deny","params":{"rid":"CwsLCwsLCwsLCwsLCwsLCw"}}
+{"jsonrpc":"2.0","id":51,"result":{}}
+{"jsonrpc":"2.0","id":52,"method":"_ai.localix/trust/enrollKey","params":{"label":"ci","ttlSeconds":3600}}
+{"jsonrpc":"2.0","id":52,"result":{"device":"5e8a1c3b7d9f2e4a6c8b0d1f3a5c7e9b","key":"lxe_AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM","expiresAt":"2026-12-10T13:00:00Z"}}
+```
+
+A device id or request id that does not read as one is `-32602`. What the person puts right is
+`-32600` with the reason: the machine is not signed in or not in the log, the log is stopped by a
+problem, no request matches, the log holds no such device, or the relay refused the entry, in its
+words (`last_device`, `key_consumed`, `expired`…). An embedded daemon answers every one `-32603`
+as it does the sign-in's.
 
 ### `_ai.localix/terminals/*`
 
@@ -1819,6 +1850,49 @@ could not be kept. The whole snapshot, as `_ai.localix/auth/status` gives it, to
       "emailVerified": true,
       "name": "Ana"
     }
+  }
+}
+```
+
+`_ai.localix/trust/changed`: the account's trust log as this machine holds it moved: an entry
+read or written, a request to join begun or ended, a conflict or a split found. The whole state,
+as `_ai.localix/trust/state` gives it, to every client.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/trust/changed",
+  "params": {
+    "standing": "joining",
+    "device": "6d2b8e4f1a3c5d7e9f0a1b2c3d4e5f60",
+    "logId": "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a",
+    "seq": 1,
+    "head": "7dd75034de97ce5ba3e97c5af39f8e3a2d735af96b2b855693af0429d049cd0c",
+    "fingerprint": "4CYE-TXT4-4F3T-FY8J",
+    "devices": [
+      { "device": "34750f98bd59fcfc946da45aaabe933b", "name": "mac", "platform": "macos",
+        "added": 1, "this": false }
+    ],
+    "enrollKeys": [],
+    "joining": { "rid": "CwsLCwsLCwsLCwsLCwsLCw", "code": "659 230" }
+  }
+}
+```
+
+`_ai.localix/trust/request`: a step of an enrolment, to the devices allowed `devices.manage`. On
+a device of the log (`side` `approve`), another device asks to join, and later how its request
+ended; on the machine that asks (`join`), the code it shows once both sides have it, then how it
+ended (`added`, `denied`, `mismatch`, `commitment`, `timeout`, `accepted`, `limited`, `user`).
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/trust/request",
+  "params": {
+    "rid": "CwsLCwsLCwsLCwsLCwsLCw",
+    "side": "approve",
+    "name": "box",
+    "platform": "linux"
   }
 }
 ```

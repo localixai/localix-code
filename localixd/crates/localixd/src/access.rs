@@ -172,6 +172,19 @@ impl AccessFile {
         }
     }
 
+    /// What a device of the account's trust log, named `name` there, may do today (`docs/trust.md`):
+    /// its own listing when the file has one, else `[defaults] account_profile`, `owner` unsaid.
+    #[must_use]
+    pub fn account_grant(&self, device: &DeviceId, name: &str) -> Option<DeviceGrant> {
+        let day = today()?;
+        let real = |folder: &str| self.real(folder);
+        let reals = Reals {
+            paths: paths(),
+            real: &real,
+        };
+        self.config.account_grant(device, name, &day, reals)
+    }
+
     /// Every device let in today, with its grant: `local` first ([`AccessFile::local`]), then
     /// this machine's browser ([`AccessFile::browser`]), then each device the file lists whose profile is known and that has not expired. Whether a paired
     /// device still holds a token or a key is `devices.json`'s (`crate::devices::AccessView`).

@@ -1,20 +1,30 @@
 //! The account's commands: `login`, `logout`, `account`, `machines` (`crate::account_command`).
 
 use super::super::Command;
-use super::{Spec, arg, flag, leaf};
+use super::{Spec, flag, leaf, valued};
 use crate::account_command::AccountCommand;
 
 pub(super) const LOGIN: Spec = leaf(
     "login",
-    "sign in to your Localix Account: in a browser on this machine, or with --code on any device",
+    "sign in to your Localix Account: in a browser on this machine, or with --code on any device; \
+     then this machine joins the account's devices, approved on one of them by the code it shows",
     &[],
-    &[flag(
-        "--code",
-        "a code to type on any device, for a machine with no browser",
-    )],
+    &[
+        flag(
+            "--code",
+            "a code to type on any device, for a machine with no browser",
+        ),
+        valued(
+            "--enroll-key <key>",
+            "--enroll-key",
+            "join with an enrolment key (localixd devices enroll-key on a device of the account), \
+             no code to type; or LOCALIXD_ENROLL_KEY",
+        ),
+    ],
     |given| {
         Command::Account(AccountCommand::Login {
             code: given.flag("--code"),
+            enroll_key: given.value("--enroll-key"),
         })
     },
 );
@@ -35,39 +45,15 @@ pub(super) const ACCOUNT: Spec = leaf(
     |_| Command::Account(AccountCommand::Show),
 );
 
-pub(super) const MACHINES: Spec = Spec {
-    name: "machines",
-    description: "the other machines of your Localix Account that are online, and whether each is \
-                  paired here",
-    args: &[],
-    options: &[flag("--json", "as JSON")],
-    commands: &[leaf(
-        "pair",
-        "pair with one by the code localixd devices add shows on it, so localixd acp --machine \
-         reaches it end to end encrypted",
-        &[
-            arg(
-                "device",
-                true,
-                "its device id, as localixd machines lists it",
-            ),
-            arg(
-                "code",
-                true,
-                "the code, XXXX-XXXX-XXXX (any case, the dashes optional)",
-            ),
-        ],
-        &[],
-        |given| {
-            Command::Account(AccountCommand::Pair {
-                device: given.must(0),
-                code: given.must(1),
-            })
-        },
-    )],
-    run: Some(|given| {
+pub(super) const MACHINES: Spec = leaf(
+    "machines",
+    "the other machines of your Localix Account that are online and in its trust log; \
+     localixd acp --machine <id> reaches one",
+    &[],
+    &[flag("--json", "as JSON")],
+    |given| {
         Command::Account(AccountCommand::Machines {
             json: given.flag("--json"),
         })
-    }),
-};
+    },
+);

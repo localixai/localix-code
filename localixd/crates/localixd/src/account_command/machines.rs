@@ -1,13 +1,10 @@
-//! `localixd machines [--json]` and `machines pair <device> <code>`: the account's other machines
-//! as the relay lists them, and one paired by the code its `localixd devices add` showed. Only a
-//! running `serve` holds the relay's token and this machine's keys, so both go through it.
+//! `localixd machines [--json]`: the account's other machines online that its trust log holds
+//! (`docs/trust.md`), each reached by `localixd acp --machine <id>`. Only a running `serve` holds
+//! the relay's token and the log, so it goes through it.
 
-use std::fmt::Write as _;
 use std::path::Path;
 
-use localixd_contracts::ext::machines::{
-    AccountMachine, MachineId, MachinesListResult, MachinesPairResult,
-};
+use localixd_contracts::ext::machines::{AccountMachine, MachinesListResult};
 use localixd_core::AccountAsk;
 
 use super::way::Way;
@@ -41,59 +38,29 @@ pub(super) async fn list(home: &Path, json: bool) -> Result<(), String> {
 
 /// One machine as `localixd machines` says it.
 fn line(machine: &AccountMachine) -> String {
-    let mut text = format!(
+    format!(
         "{}  {} ({}, localixd {})",
         machine.device, machine.name, machine.hostname, machine.version
-    );
-    let _infallible = write!(
-        text,
-        "  {}",
-        if machine.paired {
-            "paired"
-        } else {
-            "not paired"
-        }
-    );
-    text
-}
-
-/// `localixd machines pair <device> <code>`.
-pub(super) async fn pair(home: &Path, device: &str, code: &str) -> Result<(), String> {
-    let device = MachineId::try_from(device.to_owned()).map_err(|_not| {
-        format!("{device} is not a device id: 32 lower-case hex characters, as localixd machines lists them")
-    })?;
-    let mut way = serve(home).await?;
-    let call = AccountAsk::Pair {
-        device: device.clone(),
-        code: code.to_owned(),
-    };
-    let paired: MachinesPairResult = parse(way.call(call).await?)?;
-    say(&format!("Paired with {device}."));
-    say(&format!(
-        "Its key: {} (localixd identity on it shows the same).",
-        paired.fingerprint
-    ));
-    say(&format!("localixd acp --machine {device} reaches it now."));
-    Ok(())
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use localixd_contracts::ext::machines::MachineId;
 
     #[test]
-    fn a_machine_is_one_line_with_whether_it_is_paired() {
+    fn a_machine_is_one_line() {
         let machine = AccountMachine {
             device: MachineId::try_from("0123456789abcdef0123456789abcdef".to_owned()).unwrap(),
             name: "Studio".to_owned(),
             hostname: "studio.local".to_owned(),
             version: "0.9.0".to_owned(),
             since: None,
-            paired: true,
         };
         assert_eq!(
             line(&machine),
-            "0123456789abcdef0123456789abcdef  Studio (studio.local, localixd 0.9.0)  paired"
+            "0123456789abcdef0123456789abcdef  Studio (studio.local, localixd 0.9.0)"
         );
     }
 }

@@ -15,17 +15,25 @@ pub const PROTOCOL: &str = "localix-relay.v1";
 
 /// The relay's close codes, each with the reason it sends.
 pub mod close {
-    /// The device's proof of its key was wrong, or did not come within 10 s.
+    /// The account's token was refused (`token`), or the last one taken ran out (`expired`):
+    /// the device signs in again (`docs/link.md`, "The token").
+    pub const TOKEN: u16 = 4401;
+    /// The device's proof of its key was wrong, or did not come within 10 s (`proof`); or a
+    /// connection to or from a device not in the account's trust log (`untrusted`).
     pub const PROOF: u16 = 4403;
-    /// The machine asked for is not online, or is another account's: the relay does not say
-    /// which.
+    /// The machine asked for is not online. One outside the caller's trust log, another
+    /// account's included, is [`PROOF`] (`untrusted`).
     pub const OFFLINE: u16 = 4404;
     /// A newer link of the same device replaced this one.
     pub const REPLACED: u16 = 4409;
+    /// The device was removed from the account's trust log (`removed`): every socket of it.
+    pub const REMOVED: u16 = 4410;
     /// Past the account's machines or the device's streams.
     pub const LIMITED: u16 = 4429;
     /// The relay restarts.
     pub const RESTARTING: u16 = 1012;
+    /// The relay's store (the trust logs) is down: dialled again on the backoff.
+    pub const STORE_DOWN: u16 = 1013;
     /// A text frame on a stream, which carries binary frames only.
     pub const TEXT: u16 = 1003;
     /// A frame larger than 32 MiB.
@@ -122,6 +130,18 @@ impl RelayUrl {
     pub fn machines(&self) -> String {
         format!("{}/v1/machines", self.origin())
     }
+
+    /// The account's trust log's entries after the place `after`, `GET` (`docs/link.md`).
+    #[must_use]
+    pub fn log(&self, after: u64) -> String {
+        format!("{}/v1/log?after={after}", self.origin())
+    }
+
+    /// Where an entry of the account's trust log is posted, `https://<relay>/v1/log`.
+    #[must_use]
+    pub fn log_post(&self) -> String {
+        format!("{}/v1/log", self.origin())
+    }
 }
 
 #[cfg(test)]
@@ -168,6 +188,8 @@ mod tests {
             "wss://relay.localix.ai/v1/stream/spare"
         );
         assert_eq!(default.machines(), "https://relay.localix.ai/v1/machines");
+        assert_eq!(default.log(7), "https://relay.localix.ai/v1/log?after=7");
+        assert_eq!(default.log_post(), "https://relay.localix.ai/v1/log");
         let local = relay("ws://127.0.0.1:9/").unwrap();
         assert_eq!(local.origin(), "http://127.0.0.1:9");
         assert_eq!(local.connect("ab"), "ws://127.0.0.1:9/v1/connect/ab");

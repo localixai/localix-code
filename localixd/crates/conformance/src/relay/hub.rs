@@ -2,9 +2,14 @@
 //! and every ask of a case is a message to this thread, and each ask is answered on its own
 //! channel. It keeps the account's machines as the relay does (docs/link.md, "The machine's
 //! side"): one link a device, a newer one replacing the older (4409), and the spare each machine
-//! holds; how a stream is routed to one is in [`streams`].
+//! holds; how a stream is routed to one is in [`streams`], the accounts' trust logs in [`trust`]
+//! and the enrolments passed between devices in [`enroll`]. A device the log does not hold may
+//! keep its link, but no stream (4403 `untrusted`).
 
+mod enroll;
 mod streams;
+mod trust;
+pub(super) use trust::TrustCall;
 
 use super::{Closed, Dial, Received, Seen, Tamper, Way};
 use serde_json::Value;
@@ -77,9 +82,11 @@ pub(super) struct StreamParts {
     pub(super) tamper: Option<Tamper>,
 }
 
-/// A socket admitted: its connection, the account its token names, the device its proof names.
+/// A socket admitted: its connection, its bearer and the account it names, the device its proof
+/// names.
 pub(super) struct Admitted {
     pub(super) conn: u64,
+    pub(super) token: String,
     pub(super) account: String,
     pub(super) device: String,
     pub(super) commands: SyncSender<Command>,
@@ -92,6 +99,8 @@ pub(super) enum Until {
     Dialled(usize),
     /// Exactly this many links open now.
     Open(usize),
+    /// The device of the `n`-th link dialled (from 1) held by its account's log.
+    Trusted(usize),
 }
 
 /// Everything the hub hears.
@@ -102,17 +111,18 @@ pub(super) enum ToHub {
         hello: Value,
         dial: Dial,
     },
-    Spare(Admitted),
+    Spare(Admitted, SyncSender<bool>),
     Claim {
         id: String,
         who: Admitted,
-        reply: SyncSender<Option<Attached>>,
+        reply: SyncSender<Result<Attached, Refusal>>,
     },
     Connect {
         who: Admitted,
         to: String,
-        reply: SyncSender<bool>,
+        reply: SyncSender<Result<(), Refusal>>,
     },
+    Trust(TrustCall),
     Machines {
         account: String,
         reply: SyncSender<String>,
@@ -130,6 +140,12 @@ pub(super) enum ToHub {
     Stop,
 }
 
+/// Why a stream was not joined: the close code and its reason.
+pub(super) type Refusal = (u16, &'static str);
+
+/// A stream of a device the log does not hold.
+pub(super) const UNTRUSTED: Refusal = (4403, "untrusted");
+
 /// What a case reads of the relay at once.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Look {
@@ -145,7 +161,7 @@ struct Link {
     account: String,
     device: String,
     hello: Value,
-    since: String,
+    since: u64,
     commands: SyncSender<Command>,
     open: bool,
 }
@@ -156,14 +172,24 @@ pub(super) struct Hub {
     look: Look,
     links: Vec<Link>,
     spares: BTreeMap<String, (u64, SyncSender<Command>)>,
-    conns: BTreeMap<u64, SyncSender<Command>>,
+    /// Every socket admitted, with its device.
+    conns: BTreeMap<u64, (String, SyncSender<Command>)>,
     pending: BTreeMap<String, streams::Pending>,
     waiters: Vec<(Until, SyncSender<()>)>,
     tamper: Option<Tamper>,
     streams: usize,
+    trust: trust::Trust,
+    requests: enroll::Requests,
 }
 
 impl Hub {
+    /// The hub of the relay at `origin`, the audience of the tokens it admits.
+    pub(super) fn new(origin: String) -> Self {
+        let mut hub = Self::default();
+        hub.trust.origin = origin;
+        hub
+    }
+
     /// Serves every message until the relay stops.
     pub(super) fn run(mut self, heard: &Receiver<ToHub>) {
         while let Ok(message) = heard.recv() {
@@ -171,7 +197,7 @@ impl Hub {
                 break;
             }
         }
-        for commands in self.conns.values() {
+        for (_, commands) in self.conns.values() {
             // A socket already gone has nothing to stop.
             let _gone = commands.try_send(Command::Stop);
         }
@@ -185,7 +211,9 @@ impl Hub {
                 self.look.dials.push(dial);
                 self.linked(who, hello);
             }
-            ToHub::Spare(who) => self.spare(who),
+            ToHub::Spare(who, reply) => {
+                let _left = reply.try_send(self.spare(who));
+            }
             ToHub::Claim { id, who, reply } => self.claim(&id, who, &reply),
             ToHub::Connect { who, to, reply } => {
                 let _left = reply.try_send(self.connect(who, &to));
@@ -193,6 +221,7 @@ impl Hub {
             ToHub::Machines { account, reply } => {
                 let _left = reply.try_send(self.machines(&account));
             }
+            ToHub::Trust(call) => self.trust_call(call),
             ToHub::Gone(conn) => self.gone(conn),
             ToHub::Seen(seen) => self.look.seen.push(seen),
             ToHub::Tamper(tamper) => self.tamper = tamper,
@@ -219,9 +248,12 @@ impl Hub {
         true
     }
 
-    /// A link up: an older open link of the same device closes 4409.
+    /// A link up: an older open link of the same device closes 4409; the log's tip is said, and
+    /// a trusted device is sent the enrolments waiting.
     fn linked(&mut self, who: Admitted, hello: Value) {
-        self.conns.insert(who.conn, who.commands.clone());
+        self.conns
+            .insert(who.conn, (who.device.clone(), who.commands.clone()));
+        (self.trust.tokens).insert(who.token.clone(), who.device.clone());
         for older in self
             .links
             .iter_mut()
@@ -231,8 +263,10 @@ impl Hub {
             let replaced = Command::Close(4409, "replaced".into());
             let _gone = older.commands.try_send(replaced);
         }
-        let since = localixd_contracts::time::Timestamp::from_unix_millis(unix_millis())
-            .map_or_else(String::new, |at| at.as_str().to_owned());
+        // The relay says since when in unix seconds.
+        let since = unix_millis() / 1000;
+        let (account, device) = (who.account.clone(), who.device.clone());
+        let _gone = (who.commands).try_send(Command::Text(self.tip(&account, &device)));
         self.links.push(Link {
             conn: who.conn,
             account: who.account,
@@ -242,15 +276,24 @@ impl Hub {
             commands: who.commands,
             open: true,
         });
+        if self.trusted(&account, &device) {
+            self.replay(&account, &device);
+        }
         self.wake();
     }
 
-    /// A machine's spare: one a device, a newer one closing the older (1000).
-    fn spare(&mut self, who: Admitted) {
-        self.conns.insert(who.conn, who.commands.clone());
+    /// A machine's spare: one a device, a newer one closing the older (1000); `false` (4403) for
+    /// a device the log does not hold.
+    fn spare(&mut self, who: Admitted) -> bool {
+        if !self.trusted(&who.account, &who.device) {
+            return false;
+        }
+        (self.conns).insert(who.conn, (who.device.clone(), who.commands.clone()));
+        (self.trust.tokens).insert(who.token, who.device.clone());
         if let Some((_, older)) = self.spares.insert(who.device, (who.conn, who.commands)) {
             let _gone = older.try_send(Command::Close(1000, "a newer spare".into()));
         }
+        true
     }
 
     fn gone(&mut self, conn: u64) {
@@ -275,20 +318,29 @@ impl Hub {
                 let _gone = link.commands.try_send(command());
             }
         } else {
-            for commands in self.conns.values() {
+            for (_, commands) in self.conns.values() {
                 let _gone = commands.try_send(command());
             }
         }
     }
 
-    /// Answers every wait the links so far meet.
+    /// Answers every wait the links and logs so far meet.
     fn wake(&mut self) {
         let (dialled, open) = (self.links.len(), self.open().count());
-        self.waiters.retain(|(until, reply)| {
-            let met = match until {
+        let trusted = |n: usize| {
+            let link = self.links.get(n.wrapping_sub(1));
+            link.is_some_and(|link| self.trusted(&link.account, &link.device))
+        };
+        let met: Vec<bool> = (self.waiters.iter())
+            .map(|(until, _)| match until {
                 Until::Dialled(n) => *n <= dialled,
                 Until::Open(n) => *n == open,
-            };
+                Until::Trusted(n) => trusted(*n),
+            })
+            .collect();
+        let mut met = met.into_iter();
+        self.waiters.retain(|(_, reply)| {
+            let met = met.next().unwrap_or(false);
             if met {
                 let _left = reply.try_send(());
             }

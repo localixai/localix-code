@@ -18,6 +18,7 @@ use localixd_link::{DialFailure, StreamEvent, StreamKey};
 use localixd_transport::{
     CLIENT_MESSAGE_BYTES, DialError, StreamFrames, StreamSender, dial_stream,
 };
+use localixd_trust::{Standing, payload};
 use tokio::sync::{mpsc, oneshot};
 
 use super::{Ask, KeeperMail};
@@ -26,6 +27,7 @@ use crate::adapters::Mailbox;
 use crate::devices::KeyRefusal;
 use crate::log::Logger;
 use crate::relay::{Admission, dial_to};
+use crate::trust::TrustHandle;
 
 /// What the keeper says to a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +60,9 @@ pub(super) struct Dialing {
     pub mailbox: Mailbox,
     /// The log.
     pub log: Logger,
+    /// The account's trust log: a machine of the account is let in only where its log and this
+    /// one agree.
+    pub trust: Option<TrustHandle>,
 }
 
 /// A stream whose browser proved its key: the device's grant and the sealed channel.
@@ -225,10 +230,10 @@ async fn handshake(
             match ask(dialing, |reply| Ask::Identify { key, reply }).await? {
                 Err(KeyRefusal::UnknownKey) => Close::UnknownKey,
                 Err(KeyRefusal::Revoked) => Close::Revoked,
-                Ok(grant) => match verdict.admit(FrameOptions::default()) {
-                    Ok(opened) => {
+                Ok(grant) => match admit(dialing, verdict, &key).await {
+                    Ok((opened, first)) => {
                         sender.send(opened.reply).await.ok()?;
-                        return Some(served(dialing, grant, opened.channel, Some(opened.first)));
+                        return Some(served(dialing, grant, opened.channel, Some(first)));
                     }
                     Err(close) => close,
                 },
@@ -257,6 +262,38 @@ async fn handshake(
     };
     refuse(dialing, sender, refused).await;
     None
+}
+
+/// Lets an open in: a browser as it is; a machine of the account only once its trust log and
+/// this one's agree (`docs/link.md`, "Opening"). Its message 1 says where its log stands beside
+/// its `initialize`; a log further on is caught up with first, and one that is not in this
+/// machine's history is a split, closed `4403 split` and kept for the person to settle. Message 2
+/// says where this machine's log stands. Answers the reply and the client's first ACP message.
+async fn admit(
+    dialing: &Dialing,
+    verdict: respond::IkVerdict,
+    key: &[u8; 32],
+) -> Result<(respond::Opened, Vec<u8>), Close> {
+    let trust = dialing.trust.as_ref();
+    let machine = trust.is_some_and(|trust| {
+        let now = trust.now();
+        now.log
+            .state()
+            .and_then(|state| state.by_noise(key))
+            .is_some()
+    });
+    let (Some(trust), true) = (trust, machine) else {
+        let opened = verdict.admit(FrameOptions::default())?;
+        let first = opened.first.clone();
+        return Ok((opened, first));
+    };
+    let (head, first) = payload::read_opening(verdict.payload()).ok_or(Close::Failed)?;
+    if trust.peer(head).await == Standing::Split {
+        return Err(Close::Split);
+    }
+    let ours = payload::answer(&trust.now().log.head());
+    let opened = verdict.admit_saying(FrameOptions::default(), &ours)?;
+    Ok((opened, first))
 }
 
 /// The pairing's third message: the browser proves the code, says its name, and is made a

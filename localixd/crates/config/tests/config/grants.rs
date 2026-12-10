@@ -13,16 +13,16 @@ fn home(folder: &str) -> String {
 }
 
 /// Folders read on a Unix machine whose home is [`HOME`], links not followed.
-const POSIX: Reals<'static> = Reals {
+pub(super) const POSIX: Reals<'static> = Reals {
     paths: PathFlavor::Posix,
     real: &home,
 };
 
-fn id(text: &str) -> DeviceId {
+pub(super) fn id(text: &str) -> DeviceId {
     DeviceId::try_from(text.to_owned()).unwrap()
 }
 
-fn day(text: &str) -> Date {
+pub(super) fn day(text: &str) -> Date {
     Date::try_from(text.to_owned()).unwrap()
 }
 

@@ -1,9 +1,14 @@
 //! The daemon as a person runs it for the link: `localixd serve` in a [`Home`], asked to end when
 //! dropped (`ending.rs`), signed in by `localixd login --code` as a person approves it at the
-//! fake issuer ([`sign_in`]), and its one-shot commands (`devices add`, `devices revoke <id>`,
-//! `identity`, `link --status`, `machines`) run to their end with what they printed.
+//! fake issuer ([`sign_in`], [`Login`]), its one-shot commands (`devices add`, `devices revoke
+//! <id>`, `identity`, `link --status`, `machines`) run to their end with what they printed, and
+//! an ACP client of it held open ([`Acp`]).
 
-use crate::issuer::Served;
+mod acp;
+mod login;
+pub use acp::Acp;
+pub use login::{Ended, Login, sign_in};
+
 use crate::{Failure, Home};
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
@@ -142,59 +147,6 @@ pub fn write_relay(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure
         .map_err(|error| Failure(format!("daemon.toml: {error}")))
 }
 
-/// `localixd login --code` in `home`, whose `serve` runs, approved at `issuer` as the person
-/// approves it on another device: done once it says it signed in.
-///
-/// # Errors
-/// A [`Failure`] quoting what it printed when it did not sign in within 30 s.
-pub fn sign_in(binary: &Path, home: &Home, issuer: &Served) -> Result<(), Failure> {
-    let mut child = command(binary, home)
-        .args(["login", "--code"])
-        .env("LOCALIXD_LOG", "warn")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| Failure(format!("login did not start: {error}")))?;
-    let stdout = child.stdout.take();
-    let (said, lines) = sync_channel(64);
-    std::thread::Builder::new()
-        .name("login-lines".into())
-        .spawn(move || {
-            for line in stdout
-                .map(BufReader::new)
-                .into_iter()
-                .flat_map(BufRead::lines)
-            {
-                let Ok(line) = line else { break };
-                if said.send(line).is_err() {
-                    break;
-                }
-            }
-        })
-        .map_err(|error| Failure(format!("login: {error}")))?;
-    let mut heard = Vec::new();
-    let code = line(&lines, &mut heard, |line| {
-        line.strip_prefix("and enter the code ").map(str::to_owned)
-    });
-    if let Some(code) = &code {
-        issuer.approve(code);
-    }
-    let signed = code.and_then(|_| {
-        line(&lines, &mut heard, |line| {
-            line.starts_with("Signed in as ").then_some(())
-        })
-    });
-    let ended = child
-        .wait()
-        .map_err(|error| Failure(format!("login: {error}")))?;
-    if signed.is_some() && ended.success() {
-        Ok(())
-    } else {
-        Err(Failure(format!("login --code ended {ended}: {heard:?}")))
-    }
-}
-
 /// `localixd <args>` in `home` given `line` on its stdin: the first line it answers, within 30
 /// s; it is ended then (for `acp`, which serves until its stdin ends).
 ///
@@ -245,7 +197,7 @@ pub fn first_answer(
 }
 
 /// The first line `pick` takes something from, within [`WITHIN`]; each line kept in `heard`.
-fn line<T>(
+pub(crate) fn line<T>(
     lines: &Receiver<String>,
     heard: &mut Vec<String>,
     pick: impl Fn(&str) -> Option<T>,
@@ -286,7 +238,7 @@ pub fn eventually(within: Duration, mut holds: impl FnMut() -> bool) -> bool {
 }
 
 /// The daemon at `binary`, in `home`, with the conformance suite's environment.
-fn command(binary: &Path, home: &Home) -> Command {
+pub(crate) fn command(binary: &Path, home: &Home) -> Command {
     let mut command = Command::new(binary);
     let path = crate::daemon::path_with(home.bin());
     command

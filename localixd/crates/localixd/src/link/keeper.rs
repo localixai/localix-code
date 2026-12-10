@@ -32,6 +32,7 @@ use crate::devices::AccessView;
 use crate::invites::{InviteAsk, InviteDesk, Invites};
 use crate::log::Logger;
 use crate::relay::Admission;
+use crate::trust::TrustHandle;
 
 /// What the keeper starts from, as `serve` read it.
 pub struct Setup {
@@ -55,6 +56,9 @@ pub struct Setup {
     pub identity: Arc<KeyPair>,
     /// The daemon's device key.
     pub device: Arc<DeviceKey>,
+    /// The account's trust log, told the link's frames about it; `None` in the keeper's
+    /// simulation.
+    pub trust: Option<TrustHandle>,
 }
 
 /// The link as it runs now.
@@ -65,6 +69,8 @@ pub(super) struct Current {
     pub(super) admission: Admission,
     pub(super) token: Arc<str>,
     pub(super) controls: BTreeMap<DialId, AbortHandle>,
+    /// Where each dial takes the frames the daemon says, once its socket is open.
+    pub(super) says: BTreeMap<DialId, mpsc::Sender<String>>,
     pub(super) streams: BTreeMap<StreamKey, mpsc::Sender<Order>>,
 }
 
@@ -86,6 +92,7 @@ pub(super) struct Keeper {
     pub(super) generation: u64,
     pub(super) seed: u64,
     pub(super) stopped: bool,
+    pub(super) trust: Option<TrustHandle>,
     /// Where dials go and the status file is written.
     pub(super) wire: Box<dyn Wire>,
 }
@@ -136,6 +143,7 @@ pub(super) async fn start_on(
         generation: 0,
         seed: setup.seed,
         stopped: false,
+        trust: setup.trust,
         wire,
     };
     // The status file is written once at the start: off, or the link begun.
@@ -210,6 +218,7 @@ impl Keeper {
                         Control::Failed(_) | Control::Closed(_) | Control::Ended(_)
                     ) {
                         current.controls.remove(&dial);
+                        current.says.remove(&dial);
                     }
                     self.step(Input::Control(dial, event)).await;
                 }
@@ -228,6 +237,7 @@ impl Keeper {
             }
             KeeperMail::Ask(ask) => self.answer(ask),
             KeeperMail::Enrolled { result, reply } => self.enrolled(result, reply),
+            KeeperMail::Say(text) => self.say(text),
             KeeperMail::Stop => self.stopped = true,
         }
     }
@@ -250,11 +260,28 @@ impl Keeper {
         self.carry(out).await;
     }
 
-    /// Follows the account's token: a refresh is only the token the next dial carries (a link a
-    /// newer one replaced stays so); a sign-in starts a link; a sign-out stops it.
+    /// Says `text` on the dial that is up; nothing while none is, or while that dial's socket
+    /// has a full queue: the keeper never waits on one socket, and whoever said the frame learns
+    /// it was lost by its own deadline.
+    fn say(&self, text: String) {
+        let Some(current) = self.current.as_ref() else {
+            return;
+        };
+        let up = current.link.up_dial();
+        if let Some(says) = up.and_then(|dial| current.says.get(&dial)) {
+            drop(says.try_send(text));
+        }
+    }
+
+    /// Follows the account's token: a refresh is the token the next dial carries (a link a newer
+    /// one replaced stays so), and is said on the link that is up, which the relay holds to it
+    /// (`{"auth": …}`); a sign-in starts a link; a sign-out stops it.
     async fn follow(&mut self, token: Option<Secret>) {
         match (token, self.current.as_mut()) {
-            (Some(token), Some(current)) => current.token = token.expose().into(),
+            (Some(token), Some(current)) => {
+                current.token = token.expose().into();
+                self.say(localixd_trust::relay::auth_frame(token.expose()));
+            }
             (Some(token), None) => self.begin(token.expose().into()).await,
             (None, Some(_)) => {
                 self.stop_current().await;
@@ -290,6 +317,7 @@ impl Keeper {
             admission: self.admission.clone(),
             token,
             controls: BTreeMap::new(),
+            says: BTreeMap::new(),
             streams: BTreeMap::new(),
         });
         self.carry(out).await;

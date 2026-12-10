@@ -1,9 +1,9 @@
 //! `localixd acp --machine <device>`: ACP on stdin and stdout with another machine of the
-//! person's account, paired here (`localixd machines pair`). The running `serve` holds the
-//! account's token and this machine's keys, so the command reaches it as `acp` does (started in
-//! the background when none runs) at `?machine=<device>`, and `serve` carries the connection to
-//! that machine end to end encrypted ([`crate::relay`]). There is no embedded fallback: another
-//! machine is reached only through `serve`.
+//! person's account, one the account's trust log holds (`localixd devices`). The running `serve`
+//! holds the account's token and this machine's keys, so the command reaches it as `acp` does
+//! (started in the background when none runs) at `?machine=<device>`, and `serve` carries the
+//! connection to that machine end to end encrypted ([`crate::relay`]). There is no embedded
+//! fallback: another machine is reached only through `serve`.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;

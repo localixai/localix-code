@@ -85,6 +85,19 @@ impl DeviceKey {
         device_id(&self.public())
     }
 
+    /// The 32-byte seed the key is made of: what an enrolment key is handed over as, once.
+    #[must_use]
+    pub fn seed(&self) -> Zeroizing<[u8; DEVICE_KEY_BYTES]> {
+        Zeroizing::new(self.0.to_bytes())
+    }
+
+    /// The Ed25519 signature of `message` (RFC 8032, deterministic): what the device's trust log
+    /// entries and its answers in an enrolment are signed with.
+    #[must_use]
+    pub fn sign(&self, message: &[u8]) -> [u8; SIGNATURE_BYTES] {
+        self.0.sign(message).to_bytes()
+    }
+
     /// The proof the relay asks for: the signature of [`proof_message`].
     ///
     /// # Errors
@@ -145,6 +158,21 @@ pub fn proof_message(
     Ok(message)
 }
 
+/// Whether `signature` is `public`'s signature of `message` by RFC 8032's strict verification: a
+/// small-order key or a non-canonical signature is refused.
+#[must_use]
+pub fn verify(
+    public: &[u8; DEVICE_KEY_BYTES],
+    message: &[u8],
+    signature: &[u8; SIGNATURE_BYTES],
+) -> bool {
+    let Ok(key) = VerifyingKey::from_bytes(public) else {
+        return false;
+    };
+    key.verify_strict(message, &Signature::from_bytes(signature))
+        .is_ok()
+}
+
 /// Whether `signature` is `public`'s proof for `(origin, challenge, token)`, by RFC 8032's strict
 /// verification (a signature of a small-order key or a non-canonical one is refused): what the
 /// relay checks.
@@ -157,9 +185,5 @@ pub fn verify_proof(
     let Ok(message) = proof_message(origin, challenge, token) else {
         return false;
     };
-    let Ok(key) = VerifyingKey::from_bytes(public) else {
-        return false;
-    };
-    key.verify_strict(&message, &Signature::from_bytes(signature))
-        .is_ok()
+    verify(public, &message, signature)
 }

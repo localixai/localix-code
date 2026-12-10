@@ -611,13 +611,45 @@ export interface AgentRequests {
    */
   "_ai.localix/auth/signOut": { params?: T.AuthSignOutParams; result: T.AuthSignOutResult };
   /**
-   * The person's other machines that hold a link to the relay now, signed in to the same Localix Account: each machine's `device` id, `name`, `hostname`, daemon `version`, since when it is up, and whether this daemon has `paired` it (its key pinned here). This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile).
+   * The person's other machines that hold a link to the relay now, signed in to the same Localix Account and devices of its trust log (`_ai.localix/trust/state`): each machine's `device` id, `name`, `hostname`, daemon `version` and since when it is up. This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile).
    */
   "_ai.localix/machines/list": { params?: T.MachinesListParams; result: T.MachinesListResult };
   /**
-   * Pairs one of the account's machines by the code `localixd devices add` showed on it: an end-to-end `XXpsk3` handshake through the relay under the code, after which that machine knows this daemon as one of its devices (with the profile the code was made for) and this daemon pins that machine's key, answered with its `fingerprint`. A later connection to it (`localixd acp --machine`) is `IK` to the pinned key. -32600 while not signed in, with the relay off, for a machine not online, or a code the machine did not take; -32602 for a code that is not one; -32603 when the relay cannot be reached. Needs account.manage (the owner profile).
+   * The account's trust log as this machine holds it (`docs/trust.md`): where this machine stands, the log's id, last place, head and fingerprint, its devices, its enrolment keys not used yet, this machine's own request to join while it waits, and a `problem` in words. The devices of the log are the account's machines that may reach each other through the relay; the relay keeps the log but cannot write it. Needs devices.manage (the owner profile).
    */
-  "_ai.localix/machines/pair": { params: T.MachinesPairParams; result: T.MachinesPairResult };
+  "_ai.localix/trust/state": { params?: T.TrustStateParams; result: T.TrustStateResult };
+  /**
+   * The requests to join waiting on this device, each with the new device's id, name and platform and whether its code is `ready` to be typed. Listing them is showing them to a person: each request not answered yet is answered now, and the new device then shows its code. -32600 while this machine is not a device of the log. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/requests": { params?: T.TrustRequestsParams; result: T.TrustRequestsResult };
+  /**
+   * Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the log after it. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/approve": { params: T.TrustApproveParams; result: T.TrustApproveResult };
+  /**
+   * Refuses a request to join: the new device is told `denied`. -32600 when no such request waits. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/deny": { params: T.TrustDenyParams; result: T.TrustDenyResult };
+  /**
+   * Removes a device, or an enrolment key not used yet, from the log: every device that applies the entry closes that device's sessions and streams at once, and the relay refuses its link (4410). The last device cannot be removed. -32600 for a device not in the log, the last one, or a machine not in it. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/remove": { params: T.TrustRemoveParams; result: T.TrustRemoveResult };
+  /**
+   * Renames a device of the log. -32600 for a device not in it; -32602 for a name that is not one. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/rename": { params: T.TrustRenameParams; result: T.TrustRenameResult };
+  /**
+   * Joins the account's log: with no log yet this machine writes its first entry; with one, it asks the devices of the log to approve it, and `_ai.localix/trust/request` carries the code to show; with `enrollKey`, it adds itself signed by that key, once. Answered with the log as it stands then. -32600 while not signed in, with the relay off, or already a device of the log; -32602 for a key that is not one. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/join": { params?: T.TrustJoinParams; result: T.TrustJoinResult };
+  /**
+   * Adds an enrolment key to the log, for a machine that cannot be approved by a person (a server, CI) to join with once (`localixd login --enroll-key`, `LOCALIXD_ENROLL_KEY`). The key is answered once and kept nowhere. At most 16 unused keys. -32600 while this machine is not a device of the log; -32602 for a label or a time that is not one. Needs devices.manage (the owner profile).
+   */
+  "_ai.localix/trust/enrollKey": { params: T.TrustEnrollKeyParams; result: T.TrustEnrollKeyResult };
+  /**
+   * Forgets the log kept here after a conflict or a split and reads it anew from the relay. Only the person at this machine (the device `local`) may.
+   */
+  "_ai.localix/trust/reset": { params?: T.TrustResetParams; result: T.TrustResetResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -819,6 +851,14 @@ export interface ClientNotifications {
    * The sign-in to the person's account changed: where it stands now, whole, as `_ai.localix/auth/status` answers it. Sent to every client that advertised the extension, at every change: an attempt begun, ended or finished, a sign-out, a sign-in the server stopped taking, a problem keeping it on disk.
    */
   "_ai.localix/auth/changed": T.AuthChangedNotification;
+  /**
+   * The trust log as this machine holds it changed: a device added, removed or renamed, an enrolment key added or used, a conflict, a split, a reset. The log whole, as `_ai.localix/trust/state` answers it. Sent to every client that advertised the extension and manages devices.
+   */
+  "_ai.localix/trust/changed": T.TrustChangedNotification;
+  /**
+   * A step of an enrolment, on either side: on a device of the log, a new device asks to join (`side` `approve`); on the machine that asks, the code to show once a device has answered (`side` `join`, `code`); and how either ended (`ended`). Sent to every client that advertised the extension and manages devices.
+   */
+  "_ai.localix/trust/request": T.TrustRequestNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */

@@ -21,7 +21,8 @@ use crate::log::Logger;
 const INBOX: usize = 32;
 
 /// What a machines call is told by a keeper with no relay client beside it.
-const NO_RELAY: &str = "the account's machines are reached through localixd serve: start it";
+const NO_RELAY: &str =
+    "the account's machines and devices are reached through localixd serve: start it";
 
 /// A call of the keeper, and where its answer goes.
 #[derive(Debug)]
@@ -166,9 +167,10 @@ impl Desk {
             }
             AccountAsk::Cancel(attempt) => Input::Cancel { call, attempt },
             AccountAsk::SignOut => Input::SignOut(call),
-            // The machines are the relay's, reached by `serve`'s relay client (`crate::relay`),
-            // never by the sign-in's keeper; a keeper asked is one a command started alone.
-            AccountAsk::Machines | AccountAsk::Pair { .. } => {
+            // The machines and the trust log are reached by `serve` (`crate::relay`,
+            // `crate::trust`), never by the sign-in's keeper; a keeper asked is one a command
+            // started alone.
+            AccountAsk::Machines | AccountAsk::Trust(_) => {
                 drop(ask.reply.send(AccountAnswer::Refused(NO_RELAY.to_owned())));
                 return None;
             }

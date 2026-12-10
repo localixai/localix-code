@@ -30,7 +30,9 @@
 {"args":["link","a"],"code":2,"stdout":"","stderr":"error: too many arguments for 'link'. Expected 0 arguments but got 1: a.\n"}
 {"args":["link","--service"],"code":2,"stdout":"","stderr":"error: unknown option '--service'\n"}
 {"args":["machines","a"],"code":2,"stdout":"","stderr":"error: too many arguments for 'machines'. Expected 0 arguments but got 1: a.\n"}
-{"args":["machines","pair"],"code":2,"stdout":"","stderr":"error: missing required argument 'device'\n"}
-{"args":["machines","pair","a"],"code":2,"stdout":"","stderr":"error: missing required argument 'code'\n"}
+{"args":["devices","approve"],"code":2,"stdout":"","stderr":"error: missing required argument 'code'\n"}
+{"args":["devices","rename","a"],"code":2,"stdout":"","stderr":"error: missing required argument 'name'\n"}
+{"args":["devices","trust","--jsn"],"code":2,"stdout":"","stderr":"error: unknown option '--jsn'\n(Did you mean --json?)\n"}
+{"args":["devices","enroll-key","--ttl"],"code":2,"stdout":"","stderr":"error: option '--ttl <time>' argument missing\n"}
 {"args":["acp","--machine"],"code":2,"stdout":"","stderr":"error: option '--machine <device>' argument missing\n"}
 {"args":["acp","--machine","not-a-device"],"code":2,"stdout":"","stderr":"localixd: not-a-device is not a device id: 32 lower-case hex characters, as localixd machines lists them\n"}

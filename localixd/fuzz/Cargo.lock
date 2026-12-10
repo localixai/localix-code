@@ -1073,6 +1073,7 @@ dependencies = [
  "localixd-harness",
  "localixd-link",
  "localixd-registry",
+ "localixd-trust",
  "localixd-vt",
  "serde_json",
 ]
@@ -1114,6 +1115,19 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "localixd-trust"
+version = "0.8.0"
+dependencies = [
+ "hkdf",
+ "localixd-contracts",
+ "localixd-e2e",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror",
+ "zeroize",
 ]
 
 [[package]]

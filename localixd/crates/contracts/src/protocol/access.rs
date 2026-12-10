@@ -246,15 +246,53 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
         "_ai.localix/auth/signOut",
         needs(AccountManage, Target::Nothing),
     ),
-    // The account's machines are reached with the account's own token, so who lists and pairs
-    // them is who manages the account (S1).
+    // The account's machines are reached with the account's own token, so who lists them is
+    // who manages the account (S1).
     (
         "_ai.localix/machines/list",
         needs(AccountManage, Target::Nothing),
     ),
+    // The account's trust log decides which devices reach which: reading it, approving a device,
+    // removing one and making an enrolment key are who manages devices (S1). Starting over after
+    // a conflict throws away what this machine kept, so only the person at it may.
     (
-        "_ai.localix/machines/pair",
-        needs(AccountManage, Target::Nothing),
+        "_ai.localix/trust/state",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/requests",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/approve",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/deny",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/remove",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/rename",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/join",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/enrollKey",
+        needs(DevicesManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/trust/reset",
+        MethodAccess::Only(
+            LOCAL_DEVICE,
+            "only the person at this machine forgets the trust log it kept",
+        ),
     ),
     // Who serves the person's own Chrome, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.

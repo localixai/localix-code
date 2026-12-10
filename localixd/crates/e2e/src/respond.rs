@@ -76,15 +76,31 @@ impl IkVerdict {
         &self.key
     }
 
+    /// Message 1's payload, before the key is let in: a machine of the account says where its
+    /// trust log stands in it (`docs/link.md`, "Opening").
+    #[must_use]
+    pub fn payload(&self) -> &[u8] {
+        &self.first
+    }
+
     /// Lets the browser in: message 2 written (an empty payload) and the
     /// stream's frames from here on.
     ///
     /// # Errors
     /// [`Close::Failed`] when message 2 cannot be written.
     pub fn admit(self, options: FrameOptions) -> Result<Opened, Close> {
+        self.admit_saying(options, b"")
+    }
+
+    /// [`admit`](Self::admit) with `payload` in message 2: a machine of the account answers with
+    /// where its own trust log stands.
+    ///
+    /// # Errors
+    /// As [`admit`](Self::admit).
+    pub fn admit_saying(self, options: FrameOptions, payload: &[u8]) -> Result<Opened, Close> {
         let (session, reply) = self
             .answering
-            .write_answer(b"")
+            .write_answer(payload)
             .map_err(|_unwritten| Close::Failed)?;
         Ok(Opened {
             reply,

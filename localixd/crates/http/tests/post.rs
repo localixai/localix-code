@@ -1,5 +1,5 @@
-//! `Client::post_form` against a plain-HTTP server on this machine (an issuer's `POST /token`):
-//! the form and its headers arrive, any status is answered with its
+//! `Client::post_form` against a plain-HTTP server on this machine (an issuer's `POST /token`),
+//! and `Client::post_json_bearer` (the relay's trust log): the body and its headers arrive, any status is answered with its
 //! body, a redirect is answered as its status and never followed, the body is cut at its cap, and
 //! an address that may not be fetched is refused before anything is sent.
 
@@ -124,4 +124,24 @@ async fn a_body_past_its_cap_or_an_address_not_to_fetch_is_refused() {
         plain,
         HttpError::NotFetchable("http://example.com/token".to_owned())
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn posts_json_with_the_bearer_token_and_answers_any_status() {
+    let (base, mut heard) = serve(409, "", br#"{"seq":2}"#).await;
+    let sent = br#"{"entry":"AA"}"#;
+    let answer = client()
+        .post_json_bearer(&format!("{base}/v1/log"), "t0k", sent, 1024)
+        .await
+        .unwrap();
+    assert_eq!(answer, (409, br#"{"seq":2}"#.to_vec()));
+    let request = heard.recv().await.unwrap();
+    assert!(
+        request.head.starts_with("post /v1/log "),
+        "{}",
+        request.head
+    );
+    assert!(request.head.contains("content-type: application/json\r\n"));
+    assert!(request.head.contains("authorization: bearer t0k\r\n"));
+    assert_eq!(request.body, sent);
 }

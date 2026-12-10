@@ -28,6 +28,9 @@ const LAYERS: &[(&str, Option<&[&str]>)] = &[
     ("e2e", Some(&[])),
     // A password login keys e2e's sealed frames (R2).
     ("login", Some(&["e2e"])),
+    // The account's device trust log: entries signed by e2e's device key, the short code's
+    // X25519 by e2e's key pair, the clock and base64 of `contracts` (R2, 2026-12-10).
+    ("trust", Some(&["contracts", "e2e"])),
     // A terminal's screen, the one crate that may use `unsafe`, in its adapter alone (P5).
     ("vt", Some(&["contracts"])),
     ("files", Some(&["contracts"])),
@@ -68,6 +71,7 @@ const PURE: &[&str] = &[
     "account",
     "e2e",
     "login",
+    "trust",
     "vt",
     "files",
     "git",

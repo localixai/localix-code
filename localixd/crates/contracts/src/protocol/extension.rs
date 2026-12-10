@@ -25,10 +25,7 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         "_ai.localix/harnesses/remove",
         done("in the queue of checks; only what was added from the registry"),
     ),
-    (
-        "_ai.localix/files/list",
-        done("folders first; at most `LIST_ENTRIES`"),
-    ),
+    ("_ai.localix/files/list", done("dirs first, `LIST_ENTRIES`")),
     (
         "_ai.localix/files/read",
         done("text up to `FILE_READ_BYTES`, always size and SHA-256"),
@@ -62,10 +59,7 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         "_ai.localix/git/status",
         done("`git status --porcelain=v2`, at most `GIT_FILES` files"),
     ),
-    (
-        "_ai.localix/git/diff",
-        done("unified, at most `GIT_DIFF_BYTES`"),
-    ),
+    ("_ai.localix/git/diff", done("unified, `GIT_DIFF_BYTES`")),
     (
         "_ai.localix/git/branches",
         done("local branches with their upstream distance"),
@@ -294,12 +288,14 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     ("_ai.localix/auth/begin", done("loopback PKCE, or device")),
     ("_ai.localix/auth/cancel", done("ended `cancelled`")),
     ("_ai.localix/auth/signOut", done("RFC 7009, then forgotten")),
-    (
-        "_ai.localix/machines/list",
-        done("the relay's list, self left out"),
-    ),
-    (
-        "_ai.localix/machines/pair",
-        done("XXpsk3 over the relay, then pinned"),
-    ),
+    ("_ai.localix/machines/list", done("trusted, self out")),
+    ("_ai.localix/trust/state", done("kept in `trust/`")),
+    ("_ai.localix/trust/requests", done("held, shown")),
+    ("_ai.localix/trust/approve", done("code, then add")),
+    ("_ai.localix/trust/deny", done("`cancel denied`")),
+    ("_ai.localix/trust/remove", done("`remove` posted")),
+    ("_ai.localix/trust/rename", done("`rename` posted")),
+    ("_ai.localix/trust/join", done("SAS or a key")),
+    ("_ai.localix/trust/enrollKey", done("key posted")),
+    ("_ai.localix/trust/reset", done("forgotten")),
 ];

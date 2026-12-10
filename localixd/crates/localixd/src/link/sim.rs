@@ -87,6 +87,7 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
             token,
             identity: Arc::new(KeyPair::from_secret(&[7; 32])),
             device: Arc::new(DeviceKey::from_seed(&[9; 32])),
+            trust: None,
         };
         let (link, _desk, running) = start_on(setup, Box::new(relay)).await.unwrap();
         let steps = Arc::new(AtomicU64::new(0));

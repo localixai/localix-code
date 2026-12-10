@@ -2,8 +2,10 @@
 //! the Localix relay does (docs/link.md): every upgrade admitted by the subprotocol, a bearer the
 //! fake issuer signed for this relay ([`crate::issuer`]) and the device's proof of its key; then
 //! the machine's link `/v1/link` with its hello, its spare and its streams `/v1/stream/<id>`,
-//! another daemon's `/v1/connect/<device>`, and `GET /v1/machines`. A case holds the client's end
-//! of a stream itself ([`Relay::stream`]). Like the relay it reads no frame of a stream; unlike
+//! another daemon's `/v1/connect/<device>`, `GET /v1/machines`, and each account's trust log
+//! (`GET` and `POST /v1/log`, the enrolments passed between its devices, a stream only between
+//! devices the log holds). A case holds the client's end of a stream itself ([`Relay::stream`]),
+//! and may have the relay lie about a log ([`Relay::lie`]). Like the relay it reads no frame of a stream; unlike
 //! it, it keeps every byte both ways (`seen`), can change, drop, repeat or inject frames
 //! (`tamper`), and can go silent, half-close, close or restart a link.
 //!
@@ -14,12 +16,14 @@ mod admit;
 mod conn;
 pub(crate) mod http;
 mod hub;
+mod log;
+mod logs;
 mod stream;
 mod upgraded;
 pub use stream::StreamEnd;
 
 use crate::Failure;
-use hub::{Hub, Look, ToHub, Until};
+use hub::{Hub, Look, ToHub, TrustCall, Until};
 use serde_json::Value;
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -91,6 +95,16 @@ pub enum Received {
 /// it, two repeat or inject). The index counts that stream's frames of that way, from 0.
 pub type Tamper = Arc<dyn Fn(Way, usize, &[u8]) -> Vec<Vec<u8>> + Send + Sync>;
 
+/// A lie the relay tells about the accounts' trust logs (`docs/trust.md`, "What the relay can
+/// and cannot do").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lie {
+    /// Every log shown with only its first entries, this many.
+    Rollback(usize),
+    /// From now on each device sees and writes a log of its own, starting from the account's.
+    Fork,
+}
+
 /// The relay, serving until dropped.
 #[derive(Debug)]
 pub struct Relay {
@@ -112,10 +126,11 @@ impl Relay {
             .map_err(|error| Failure(format!("relay: {error}")))?
             .port();
         let (hub, heard) = sync_channel(4096);
-        thread("relay-hub", move || Hub::default().run(&heard))?;
+        let origin = format!("http://127.0.0.1:{port}");
+        let audience = origin.clone();
+        thread("relay-hub", move || Hub::new(audience).run(&heard))?;
         let stop = Arc::new(AtomicBool::new(false));
         let (accepting, stopping) = (hub.clone(), Arc::clone(&stop));
-        let origin = format!("http://127.0.0.1:{port}");
         thread("relay-accept", move || {
             let conns = AtomicU64::new(0);
             for socket in listener.incoming() {
@@ -172,6 +187,31 @@ impl Relay {
                 "{until:?} not met in {within:?} ({error}); dials: {dials:?}"
             ))
         })
+    }
+
+    /// Waits until the device of the `n`-th link dialled (from 1) is in its account's log.
+    ///
+    /// # Errors
+    /// As [`Relay::wait_link`].
+    pub fn wait_trusted(&self, n: usize, within: Duration) -> Result<(), Failure> {
+        self.wait(Until::Trusted(n), within)
+    }
+
+    /// From now on the relay tells `lie` (`None`: the truth again), and says each link the tip
+    /// it then shows.
+    pub fn lie(&self, lie: Option<Lie>) {
+        let _stopped = self.hub.send(ToHub::Trust(TrustCall::Lie(lie)));
+    }
+
+    /// How many entries `account`'s log truly holds.
+    #[must_use]
+    pub fn log_seq(&self, account: &str) -> usize {
+        let (reply, answered) = sync_channel(1);
+        let asked = self.ask(ToHub::Trust(TrustCall::Seq(account.to_owned(), reply)));
+        asked
+            .ok()
+            .and_then(|()| answered.recv_timeout(ASK_WITHIN).ok())
+            .unwrap_or(0)
     }
 
     /// The links admitted so far.

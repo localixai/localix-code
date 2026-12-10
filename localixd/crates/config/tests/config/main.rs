@@ -1,7 +1,7 @@
 //! The configuration's evidence, one test binary:
 //!
-//! - `harnesses`, `sources`, `icon`, `resolve`, `access`, `grants`, `daemon`, `json`: the cases
-//!   that hold the files' text and values, each named by what it shows;
+//! - `harnesses`, `sources`, `icon`, `resolve`, `access`, `grants`, `account_grants`, `daemon`,
+//!   `json`: the cases that hold the files' text and values, each named by what it shows;
 //! - `listen`: where `serve` listens, decided from its flags and `[listen]`, protected mode, and
 //!   the allow list against a model of an address block (V1);
 //! - `recorded`: answers recorded on a set of files (`fixtures/`), replayed against this crate;
@@ -21,6 +21,7 @@
 )]
 
 mod access;
+mod account_grants;
 mod daemon;
 mod edits;
 mod entries;

@@ -27,11 +27,25 @@ Every change a person who runs localixd would notice. The format is
   `resource`, held in memory) and the machine's proof of its new Ed25519 key, `device.key`,
   signed over the relay's challenge; the machine says its name, host name, version and Noise key
   in its hello. `localixd identity` shows the device id beside the key's fingerprint.
-- The account's other machines: `localixd machines [--json]` lists those online,
-  `localixd machines pair <device> <code>` pairs with one by the code its `devices add` showed
-  (its key kept in `machines.json`, 0600), and `localixd acp --machine <device>` (the socket's
-  `/acp?machine=<device>`) speaks ACP to it, end to end encrypted to that key. Clients take part
-  through `_ai.localix/machines/list` and `machines/pair`, which need `account.manage`.
+- The account's devices are an append-only trust log the devices sign and the relay only stores
+  (`docs/trust.md`, `localix-trust/1`): the first machine to sign in writes its genesis, every
+  other asks to join at `localixd login`, shows a six-digit code (`localix-sas/1`, its keys
+  committed before the approving side's are known) and is let in when that code is typed on a
+  device of the log (`localixd devices requests`, `devices approve <code>`, `devices deny`); a
+  machine with no screen joins with a key made on one, used once (`devices enroll-key`, `login
+  --enroll-key` or `LOCALIXD_ENROLL_KEY`); a relay that cannot be read is said at `login`, the
+  sign-in kept, and `devices join` asks later. `devices remove` and `devices rename` change the log,
+  and a removed machine's connections close on every machine at once. The log is kept in
+  `trust/log.json` (0600) and only its continuation is taken: a relay that serves it shorter or
+  another way stops it as a conflict, and two machines shown two logs find it when they meet
+  (`split`); `devices trust-reset` settles either. `localixd devices` shows it with its
+  fingerprint. `localixd machines [--json]` lists the machines of the log online, and
+  `localixd acp --machine <device>` (the socket's `/acp?machine=<device>`) speaks ACP to one, end
+  to end encrypted to the Noise key the log holds; a machine of the log is granted the profile
+  `[defaults] account_profile` names in `access.toml`, `owner` unless it names another. Clients
+  take part through `_ai.localix/machines/list` and `_ai.localix/trust/*` with the notifications
+  `trust/changed` and `trust/request`; changes need `devices.manage`. The link renews its token
+  on the relay (`{"auth"}`) and is down with its reason at `4401`, `4410` and `1013`.
 - A terminal frame's style says the palette entry its ground was chosen by (`bgIndex`), as it
   does for the text's and the underline's, so a client draws colours 0 to 15 behind text in its
   own theme rather than the daemon's.

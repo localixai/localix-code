@@ -2,7 +2,7 @@
 //! (docs/link.md, "What the relay sees", "Close codes"), and what it carries stays sealed.
 
 use crate::rig::{LINK_WITHIN, Rig};
-use localixd_conformance::{Failure, Home, Outcome, Way, ensure};
+use localixd_conformance::{Failure, Outcome, Way, ensure};
 use localixd_e2e::KeyPair;
 use serde_json::json;
 use std::sync::Arc;
@@ -80,14 +80,12 @@ pub(crate) fn link_replayed_first(rig: &mut Rig) -> Outcome {
     }
 }
 
-/// A second machine of the same account links with its own keys. A browser that pinned the
-/// first machine's key, sent to the second by the relay, is refused `4400 key_mismatch` and
-/// never served a frame; the first machine still serves it.
+/// A second machine of the same account, in its trust log, links with its own keys. A browser
+/// that pinned the first machine's key, sent to the second by the relay, is refused `4400
+/// key_mismatch` and never served a frame; the first machine still serves it.
 pub(crate) fn link_other_machine_refuses_the_pin(rig: &mut Rig) -> Outcome {
     let (browser, _paired) = rig.paired()?;
-    let other = Home::new();
-    let _other_serves = rig.serve_in(&other)?;
-    rig.sign_in(&other)?;
+    let _other = crate::members::keyed(rig)?;
     rig.relay.wait_link(2, LINK_WITHIN)?;
     let stolen = rig.relay.stream_via(2)?;
     let number = stolen.number();

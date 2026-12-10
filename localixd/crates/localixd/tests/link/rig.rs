@@ -68,11 +68,18 @@ impl Rig {
             .map_or_else(|| Failure(why.into()), |serve| serve.failed(why))
     }
 
-    /// `serve` started and signed in, its link up.
+    /// `serve` started and signed in, its link up and the machine the first device of the
+    /// account's trust log, so the relay lets its streams through.
     pub(crate) fn linked(&mut self) -> Outcome {
         self.serve()?;
         self.sign_in(&self.home)?;
-        self.relay.wait_link(1, LINK_WITHIN)
+        self.relay.wait_link(1, LINK_WITHIN)?;
+        self.relay.wait_trusted(1, LINK_WITHIN)
+    }
+
+    /// The daemon at work in the case.
+    pub(crate) fn binary(&self) -> &Path {
+        &self.binary
     }
 
     /// `localixd devices add --profile owner`: the code it shows for one browser, the person's

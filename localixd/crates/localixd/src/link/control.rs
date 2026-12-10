@@ -2,7 +2,10 @@
 //! with this device's proof and then the machine's hello (its name and host name read anew at each
 //! dial, the daemon's version, its Noise key), then watched: every text frame, ping and pong is
 //! told to the keeper, whose link machine keeps the silence deadline, and the end however it
-//! comes, a close by its code. The keeper gives a dial up, or drops the link, by aborting this
+//! comes, a close by its code. The relay's frames about the account's trust log, and a close
+//! that says this device is not or no longer in it, go to the trust keeper too
+//! (`crate::trust`); what the daemon says on the link (a renewed token, an enrolment's step) is
+//! sent between reads. The keeper gives a dial up, or drops the link, by aborting this
 //! task: the socket goes with it, with no close handshake to wait on.
 
 use std::sync::Arc;
@@ -15,6 +18,7 @@ use tokio::task::AbortHandle;
 
 use super::KeeperMail;
 use crate::relay::{Admission, dial_to};
+use crate::trust::TrustHandle;
 
 /// The most a frame on the link may hold: it carries the relay's short texts and nothing else.
 const CONTROL_BYTES: usize = 64 * 1024;
@@ -35,6 +39,11 @@ pub(super) struct Dialing {
     pub noise: [u8; 32],
     /// Where what happens is told.
     pub keeper: mpsc::Sender<KeeperMail>,
+    /// The frames the daemon says on the link once it is open.
+    pub outgoing: mpsc::Receiver<String>,
+    /// Where the relay's frames about the account's trust log go (`{"log"…}`, `{"enroll"…}`,
+    /// `{"authOk"…}`), besides the link machine, which hears every frame as a sign of life.
+    pub trust: Option<TrustHandle>,
 }
 
 /// Starts the dial on a task of its own; the handle aborts it.
@@ -51,6 +60,8 @@ async fn run(dialing: Dialing) {
         admission,
         noise,
         keeper,
+        mut outgoing,
+        trust,
     } = dialing;
     let say = |event| {
         let keeper = keeper.clone();
@@ -88,7 +99,24 @@ async fn run(dialing: Dialing) {
         return;
     }
     loop {
-        let (event, last) = match socket.next().await {
+        let heard = tokio::select! {
+            heard = socket.next() => heard,
+            Some(text) = outgoing.recv() => {
+                // A frame that cannot be said is lost with the link, whose end the next read
+                // tells.
+                drop(socket.send(text).await);
+                continue;
+            }
+        };
+        if let (ControlEvent::Text(text), Some(trust)) = (&heard, &trust)
+            && crate::trust::is_trust_frame(text)
+        {
+            trust.relay(text.clone()).await;
+        }
+        if let (ControlEvent::Closed(code), Some(trust)) = (&heard, &trust) {
+            trust.closed(*code).await;
+        }
+        let (event, last) = match heard {
             ControlEvent::Text(text) => (Control::Text(text), false),
             ControlEvent::Heard => (Control::Heard, false),
             ControlEvent::Closed(code) => (Control::Closed(code), true),

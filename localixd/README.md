@@ -89,16 +89,17 @@ starts as a client opens a new chat in it and stops after ten minutes nobody use
 update ends it once no turn is running, and the next client starts the new version, which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
 ([running](docs/running.md#the-stores-format)). To reach the machine from a phone, a browser or another machine of yours, sign it in to
-your Localix Account and keep `serve` running: it links to the relay while signed in. On
-another machine signed in to the same account, pair with it once by the code `localixd devices
-add` shows here, then speak ACP to it:
+your Localix Account and keep `serve` running: it links to the relay while signed in. Your
+machines trust each other by the account's trust log, which they sign and the relay only stores:
+another machine that signs in shows a six-digit code, which you type on this one once; then
+speak ACP to it:
 
 ```sh
-localixd login
 tmux new -d -s localixd localixd serve
-# on the other machine
+localixd login
+# on the other machine, its serve running too
+localixd login                     # prints the code; on this machine: localixd devices approve <code>
 localixd machines
-localixd machines pair <device> XXXX-XXXX-XXXX
 localixd acp --machine <device>
 ```
 
@@ -135,7 +136,7 @@ localixd acp --machine <device>
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
-| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a device pairs once by a code, `localixd acp --machine` reaches it from another machine | [Link](docs/link.md#commands), [Devices](docs/devices.md#another-machine-of-yours) |
+| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a browser pairs once by a code, another machine joins the account's trust log by one, `localixd acp --machine` reaches it | [Link](docs/link.md#commands), [Trust log](docs/trust.md), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
 | your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 | a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |
@@ -202,6 +203,7 @@ run.
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
 | [Localix Account](docs/account.md)    | signing the machine in and out, the two ways, the issuer, what is kept and renewed                 |
+| [Trust log](docs/trust.md)            | the account's devices as a log they sign: entries, the relay's part, joining by a code or a key, vectors |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
 | [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says, waiting for it to settle |
 | [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |

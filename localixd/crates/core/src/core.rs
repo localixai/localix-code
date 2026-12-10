@@ -214,6 +214,8 @@ impl Core {
                 }
             }
             Input::AccountChanged(snapshot) => Account::changed(&mut self.world, &snapshot),
+            Input::TrustChanged(state) => Account::trust_changed(&mut self.world, &state),
+            Input::TrustRequest(note) => Account::trust_request(&mut self.world, &note),
         }
     }
 

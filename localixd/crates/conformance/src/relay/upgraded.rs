@@ -1,9 +1,10 @@
 //! One admitted socket's WebSocket, read and written by its own thread alone, told what to do by
 //! the hub, pinged when quiet as the relay pings (docs/link.md, "Liveness"). What it reads of a
 //! stream is seen, tampered with and carried to the stream's other end; a text frame on a stream
-//! closes it 1003, as the relay closes one.
+//! closes it 1003, as the relay closes one, and one on a link is told to the hub (a renewed
+//! token, an enrolment's step).
 
-use super::hub::{Attached, Command, ToHub, lost};
+use super::hub::{Attached, Command, ToHub, TrustCall, lost};
 use super::{Closed, Received, Seen};
 use std::io::ErrorKind;
 use std::net::{Shutdown, TcpStream};
@@ -30,6 +31,7 @@ enum Mode {
 /// An upgraded socket and what it carries.
 pub(super) struct Upgraded<'a> {
     ws: WebSocket<TcpStream>,
+    conn: u64,
     hub: &'a SyncSender<ToHub>,
     attached: Option<Attached>,
     /// A stream's socket (binary frames only), not a link.
@@ -46,12 +48,13 @@ pub(super) struct Upgraded<'a> {
 impl<'a> Upgraded<'a> {
     pub(super) fn new(
         ws: WebSocket<TcpStream>,
-        hub: &'a SyncSender<ToHub>,
+        (conn, hub): (u64, &'a SyncSender<ToHub>),
         attached: Option<Attached>,
         stream: bool,
     ) -> Self {
         Self {
             ws,
+            conn,
             hub,
             attached,
             stream,
@@ -158,7 +161,15 @@ impl<'a> Upgraded<'a> {
                 self.close(text.code, text.reason.clone());
                 self.tell(Received::Closed(text));
             }
-            Ok(Message::Text(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_)) => {
+            Ok(Message::Text(text)) => {
+                self.last = Instant::now();
+                let said = TrustCall::Said {
+                    conn: self.conn,
+                    text: text.to_string(),
+                };
+                let _stopped = self.hub.send(ToHub::Trust(said));
+            }
+            Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_)) => {
                 self.last = Instant::now();
             }
             Err(Error::Io(error))

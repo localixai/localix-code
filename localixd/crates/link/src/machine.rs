@@ -73,7 +73,14 @@ fn control_failure(failure: DialFailure) -> String {
 /// Why the relay's close took the link down, for the log.
 fn closed_reason(code: u16) -> String {
     match code {
-        close::PROOF => "the relay refused this device's proof (4403)".to_owned(),
+        close::PROOF => {
+            "the relay refused this device's proof, or the account's trust log does not hold it \
+             (4403)"
+                .to_owned()
+        }
+        close::TOKEN => "the relay refused the account's token: it ran out (4401)".to_owned(),
+        close::REMOVED => "this device was removed from the account's trust log (4410)".to_owned(),
+        close::STORE_DOWN => "the relay's store is down (1013)".to_owned(),
         close::LIMITED => {
             "the account has more machines linked than the relay takes (4429)".to_owned()
         }
@@ -137,6 +144,19 @@ impl Link {
     #[must_use]
     pub fn is_up(&self) -> bool {
         matches!(self.line, Line::Up { .. })
+    }
+
+    /// The dial whose socket is open now, the one a text frame of the daemon is said on.
+    #[must_use]
+    pub const fn up_dial(&self) -> Option<DialId> {
+        match self.line {
+            Line::Up { dial, .. } => Some(dial),
+            Line::Idle
+            | Line::Waiting { .. }
+            | Line::Dialling { .. }
+            | Line::Replaced
+            | Line::Stopped => None,
+        }
     }
 
     /// Whether the link stopped: every later input is ignored.

@@ -72,9 +72,11 @@ impl Issuer {
             if !(resource.starts_with("https://") || resource.starts_with("http://")) {
                 return error("invalid_target");
             }
+            // `jti` makes each token its own, as an issuer's are: two machines of one person
+            // signed in within a second hold two tokens, and the relay tells them apart.
             let claims = json!({
                 "iss": self.url, "sub": subject, "aud": resource, "client_id": "localixd",
-                "iat": unix_s, "exp": unix_s + LASTS_S,
+                "iat": unix_s, "exp": unix_s + LASTS_S, "jti": self.fresh("jti"),
             });
             let access = key::sign(&self.key, &claims);
             let answer = json!({ "access_token": access, "token_type": "Bearer",

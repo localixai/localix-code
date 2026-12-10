@@ -8,10 +8,14 @@ use std::sync::Arc;
 
 use localixd_core::{Level, Log};
 use localixd_link::{Effect, Report, Target};
+use tokio::sync::mpsc;
 
 use super::keeper::Keeper;
 use super::stream::Order;
 use super::{control, files, stream};
+
+/// How many frames the daemon says may wait for one dial's socket (S6).
+const SAID_QUEUE: usize = 16;
 
 impl Keeper {
     /// Carries out the machine's effects, in the order it gave them.
@@ -23,6 +27,7 @@ impl Keeper {
                     let Some(current) = self.current.as_mut() else {
                         continue;
                     };
+                    let (says, outgoing) = mpsc::channel(SAID_QUEUE);
                     let dialing = control::Dialing {
                         generation: current.generation,
                         dial,
@@ -31,8 +36,11 @@ impl Keeper {
                         admission: current.admission.clone(),
                         noise: *current.identity.public().as_bytes(),
                         keeper: self.own.clone(),
+                        outgoing,
+                        trust: self.trust.clone(),
                     };
                     current.controls.insert(dial, self.wire.control(dialing));
+                    current.says.insert(dial, says);
                 }
                 Effect::DropControl(dial) => {
                     if let Some(control) = self
@@ -41,6 +49,9 @@ impl Keeper {
                         .and_then(|current| current.controls.remove(&dial))
                     {
                         control.abort();
+                    }
+                    if let Some(current) = self.current.as_mut() {
+                        current.says.remove(&dial);
                     }
                 }
                 Effect::DialStream { key, url, target } => {
@@ -58,6 +69,7 @@ impl Keeper {
                         keeper: self.own.clone(),
                         mailbox: self.mailbox.clone(),
                         log: self.log,
+                        trust: self.trust.clone(),
                     };
                     current.streams.insert(key, self.wire.stream(dialing));
                 }

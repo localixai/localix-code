@@ -1,11 +1,13 @@
 //! The person's Localix Account on this machine (`docs/account.md`): `_ai.localix/auth/status`,
-//! `begin`, `cancel` and `signOut`, `_ai.localix/auth/changed`, and the account's other machines
-//! through the relay (`_ai.localix/machines/list` and `pair`, `docs/link.md`). The sign-in is the shell's
+//! `begin`, `cancel` and `signOut`, `_ai.localix/auth/changed`, the account's other machines
+//! through the relay (`_ai.localix/machines/list`, `docs/link.md`) and its trust log
+//! (`_ai.localix/trust/*`, [`trust`], `docs/trust.md`). The sign-in is the shell's
 //! keeper's (`localixd-account`, one per daemon, so every client sees one sign-in): each call is
 //! handed to it ([`Effect::Account`]) and its answer comes back ([`Input::Account`]); every change
 //! it reports ([`Input::AccountChanged`]) is told to every client that said `initialize` and
 //! speaks the extension. The gate has already asked `account.manage` of a begin, a cancel and a
-//! sign-out (their rows); any device may read where the sign-in stands. A client that leaves
+//! sign-out (their rows), and `devices.manage` of every trust call; any device may read where
+//! the sign-in stands. A client that leaves
 //! ends no attempt: the person may finish it in the browser all the same.
 //!
 //! [`Effect::Account`]: crate::Effect::Account
@@ -15,8 +17,8 @@
 use localixd_contracts::acp::Error;
 use localixd_contracts::ext::Bare;
 use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSnapshot};
-use localixd_contracts::ext::machines::MachinesPairParams;
 use localixd_contracts::ext::notifications::{AuthChangedNote, Notify};
+use localixd_contracts::ext::trust::{TrustRequestNote, TrustState};
 use serde_json::{Value, json};
 
 use crate::access::touches::{Touched, Touches};
@@ -25,6 +27,8 @@ use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
 use crate::route::{Family, Parsed, params};
 use crate::world::Dest;
 use crate::{ConnId, Effect, HarnessConn, World};
+
+mod trust;
 
 /// A client's request of the account.
 #[derive(Debug, PartialEq)]
@@ -39,8 +43,8 @@ pub enum Call {
     SignOut(Bare),
     /// `_ai.localix/machines/list`.
     Machines(Bare),
-    /// `_ai.localix/machines/pair`.
-    Pair(MachinesPairParams),
+    /// `_ai.localix/trust/*`.
+    Trust(trust::Call),
 }
 
 impl Family for Call {
@@ -51,8 +55,12 @@ impl Family for Call {
             "_ai.localix/auth/cancel" => params(given).map(Self::Cancel),
             "_ai.localix/auth/signOut" => params(given).map(Self::SignOut),
             "_ai.localix/machines/list" => params(given).map(Self::Machines),
-            "_ai.localix/machines/pair" => params(given).map(Self::Pair),
-            _ => return Parsed::Other(given),
+            _ => {
+                return match trust::Call::parse(method, given) {
+                    Parsed::Mine(call) => Parsed::Mine(call.map(Self::Trust)),
+                    Parsed::Other(given) => Parsed::Other(given),
+                };
+            }
         })
     }
 
@@ -63,7 +71,7 @@ impl Family for Call {
             Self::Cancel(_) => "_ai.localix/auth/cancel",
             Self::SignOut(_) => "_ai.localix/auth/signOut",
             Self::Machines(_) => "_ai.localix/machines/list",
-            Self::Pair(_) => "_ai.localix/machines/pair",
+            Self::Trust(call) => call.method(),
         }
     }
 }
@@ -77,7 +85,7 @@ impl Touches for Call {
             | Self::Cancel(_)
             | Self::SignOut(_)
             | Self::Machines(_)
-            | Self::Pair(_) => Touched::NOTHING,
+            | Self::Trust(_) => Touched::NOTHING,
         }
     }
 }
@@ -100,7 +108,9 @@ impl Account {
         match answer {
             AccountAnswer::Status(snapshot) => world.answer_with(from.conn, from.req, &*snapshot),
             AccountAnswer::Begun(begun) => world.answer_with(from.conn, from.req, &*begun),
-            AccountAnswer::Cancelled => world.answer_with(from.conn, from.req, &Bare::default()),
+            AccountAnswer::Cancelled | AccountAnswer::Done => {
+                world.answer_with(from.conn, from.req, &Bare::default());
+            }
             AccountAnswer::SignedOut(done) => world.answer_with(from.conn, from.req, &done),
             AccountAnswer::SignedIn => {
                 let words = "already signed in; sign out first".to_owned();
@@ -111,7 +121,11 @@ impl Account {
                 world.answer(from.conn, from.req, error(-32602, "Invalid params", words));
             }
             AccountAnswer::Machines(list) => world.answer_with(from.conn, from.req, &*list),
-            AccountAnswer::Paired(paired) => world.answer_with(from.conn, from.req, &*paired),
+            AccountAnswer::Trust(state) => world.answer_with(from.conn, from.req, &*state),
+            AccountAnswer::Requests(requests) => {
+                world.answer_with(from.conn, from.req, &*requests);
+            }
+            AccountAnswer::EnrollKey(key) => world.answer_with(from.conn, from.req, &*key),
             AccountAnswer::Refused(words) => {
                 world.answer(from.conn, from.req, error(-32600, "Invalid request", words));
             }
@@ -139,6 +153,18 @@ impl Account {
     }
 }
 
+impl Account {
+    /// The trust keeper's report of a changed log, told to the clients that manage devices.
+    pub(crate) fn trust_changed(world: &mut World, state: &TrustState) {
+        trust::changed(world, state);
+    }
+
+    /// The trust keeper's report of a step of an enrolment, told to the same clients.
+    pub(crate) fn trust_request(world: &mut World, note: &TrustRequestNote) {
+        trust::request(world, note);
+    }
+}
+
 impl Machine for Account {
     type Call = Call;
     type Note = machine::Unfilled;
@@ -154,10 +180,7 @@ impl Machine for Account {
             Call::Cancel(cancel) => AccountAsk::Cancel(cancel.attempt_id),
             Call::SignOut(_) => AccountAsk::SignOut,
             Call::Machines(_) => AccountAsk::Machines,
-            Call::Pair(pair) => AccountAsk::Pair {
-                device: pair.device,
-                code: pair.code,
-            },
+            Call::Trust(call) => AccountAsk::Trust(call.ask()),
         };
         let asked = world.ask(machine::Waiting::Account(Waiting(from)), Dest::Machine);
         world.out.push(Effect::Account(asked, ask));

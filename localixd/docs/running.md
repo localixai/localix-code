@@ -199,7 +199,7 @@ without regard to case. The verbatim forms (`\\?\C:\…`, `\\.\…`) are refused
 | `token`                                                         | the owner's token for the TCP port (0600, made when missing)                                                                                                              |
 | `account.json`                                                  | the Localix Account this machine is signed in to and its refresh token ([account](account.md#what-is-kept); 0600, written by the daemon) |
 | `device.key`, `identity.key`                                    | the machine's Ed25519 key it proves itself to the relay with, and its X25519 Noise key ([link](link.md#keys); 0600, made by the first `serve`) |
-| `machines.json`                                                 | the keys of the account's other machines paired here, by device id ([link](link.md#connecting-to-a-machine); 0600, written by the daemon) |
+| `trust/log.json`                                                | the account's trust log as this machine holds it: every entry, where it stands, a conflict or split to settle ([trust](trust.md#on-each-machine); 0600 in a 0700 folder, written by the daemon) |
 | `link.status.json`                                              | how the link to the relay fares, read by `link --status` (0600)                                                                                                            |
 | `daemon.db`                                                     | the session id map (and whether each harness keeps its session yet), titles, the models the person starred, the settings the person's clients keep, the projects the person opened, each harness's last options and slash commands (SQLite, 0600; format 8: an older file is migrated in place, below) |
 | `daemon.sock`                                                   | the Unix socket of the one `serve` (0600)                                                                                                                                 |
@@ -253,10 +253,11 @@ localixd harness add <id> [--force]  # an agent of the registry, checked against
 localixd harness remove <id>         # an added harness, with its download; a client's entry of harnesses.toml
 localixd link --status              # the link to the relay, up while signed in
 localixd identity                    # this machine's key fingerprint and device id
-localixd machines [--json]           # the account's other machines online
-localixd machines pair <device> <code>
+localixd machines [--json]           # the account's other machines online, in its trust log
+localixd devices                     # the account's trust log: its devices, requests, fingerprint
 localixd devices list | show | add | set | allow | ask | deny | revoke | log
-localixd login [--code]              # sign this machine in to a Localix Account
+localixd devices trust | requests | approve | remove | rename | enroll-key | join | trust-reset
+localixd login [--code] [--enroll-key <key>]   # sign in to a Localix Account, then join its devices
 localixd logout
 localixd account                     # which account this machine is signed in to
 localixd licenses                    # the licences of the third-party code in this executable
@@ -268,4 +269,5 @@ Every command and group has its help (`localixd harness --help`, `localixd help 
 usage error is said on stderr with exit 2; a command that fails says why with exit 1. The
 harness commands are in [harnesses.md](harnesses.md#adding-one-from-the-registry), the link and
 machines commands in [link.md](link.md#commands), the device commands in
-[devices.md](devices.md#commands), and the account's in [account.md](account.md#commands).
+[devices.md](devices.md#commands), the account's in [account.md](account.md#commands), and the
+trust log's in [trust.md](trust.md#commands).

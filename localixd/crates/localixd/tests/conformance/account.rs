@@ -1,4 +1,4 @@
-//! The Localix Account and its machines as `acp --embedded` answers them (docs/account.md,
+//! The Localix Account, its machines and its trust log as `acp --embedded` answers them (docs/account.md,
 //! docs/devices.md): only `localixd serve` keeps the sign-in and reaches the relay, so every call
 //! is answered `-32603` with that reason, after the contract has read its params (a way it does
 //! not know, or a device id that is not one, is `-32602`). What a `serve` answers is
@@ -33,20 +33,19 @@ pub(crate) fn account_embedded_keeps_none(daemon: &mut Daemon) -> Outcome {
     ensure(unknown["error"]["code"] == -32602, || format!("{unknown}"))
 }
 
-/// The machines' list and a pairing refused with the reason; a pairing with a device id that is
-/// not one refused by the contract.
-pub(crate) fn machines_embedded_reach_none(daemon: &mut Daemon) -> Outcome {
+/// The machines' list and the trust log's calls refused with the reason; a removal naming a
+/// device id that is not one refused by the contract.
+pub(crate) fn trust_embedded_reach_none(daemon: &mut Daemon) -> Outcome {
     let info = json!({ "name": "localixd-conformance", "version": "0" });
     let capabilities = json!({ "_meta": localixd_contracts::meta::advertisement() });
     let init = json!({ "protocolVersion": 2, "capabilities": capabilities, "info": info });
     daemon.request("initialize", &init)?;
-    let device = "0123456789abcdef0123456789abcdef";
     for (method, params) in [
         ("_ai.localix/machines/list", json!({})),
-        (
-            "_ai.localix/machines/pair",
-            json!({ "device": device, "code": "abcd-efgh-ijkl-mnop" }),
-        ),
+        ("_ai.localix/trust/state", json!({})),
+        ("_ai.localix/trust/requests", json!({})),
+        ("_ai.localix/trust/approve", json!({ "code": "482913" })),
+        ("_ai.localix/trust/join", json!({})),
     ] {
         let refused = daemon.request(method, &params)?;
         let reason = &refused["error"]["data"]["reason"];
@@ -56,7 +55,7 @@ pub(crate) fn machines_embedded_reach_none(daemon: &mut Daemon) -> Outcome {
             || format!("{method}: {refused}"),
         )?;
     }
-    let wrong = json!({ "device": "Not-A-Device", "code": "abcd" });
-    let unknown = daemon.request("_ai.localix/machines/pair", &wrong)?;
+    let wrong = json!({ "device": "Not-A-Device" });
+    let unknown = daemon.request("_ai.localix/trust/remove", &wrong)?;
     ensure(unknown["error"]["code"] == -32602, || format!("{unknown}"))
 }

@@ -52,6 +52,20 @@ pub(crate) fn public_of(secret: &[u8; KEY_BYTES]) -> [u8; KEY_BYTES] {
     MontgomeryPoint::mul_base_clamped(*secret).to_bytes()
 }
 
+/// The X25519 shared secret of a private key and a peer's public key, or `None` when it is all
+/// zeros (a low-order public key), which `WebCrypto` refuses and so do we.
+pub(crate) fn shared(
+    secret: &[u8; KEY_BYTES],
+    public: [u8; KEY_BYTES],
+) -> Option<Zeroizing<[u8; KEY_BYTES]>> {
+    let shared = Zeroizing::new(MontgomeryPoint(public).mul_clamped(*secret));
+    // MontgomeryPoint's equality is constant time (subtle's ct_eq).
+    if *shared == MontgomeryPoint([0; KEY_BYTES]) {
+        return None;
+    }
+    Some(Zeroizing::new(shared.to_bytes()))
+}
+
 /// An X25519 key pair as snow's `Dh`: the private half zeroized on drop.
 #[derive(Default)]
 struct X25519 {
@@ -99,14 +113,10 @@ impl Dh for X25519 {
             .get(..KEY_BYTES)
             .and_then(|bytes| <[u8; KEY_BYTES]>::try_from(bytes).ok())
             .ok_or(Error::Dh)?;
-        let shared = Zeroizing::new(MontgomeryPoint(point).mul_clamped(*self.secret));
-        // MontgomeryPoint's equality is constant time (subtle's ct_eq).
-        if *shared == MontgomeryPoint([0; KEY_BYTES]) {
-            return Err(Error::Dh);
-        }
+        let shared = shared(&self.secret, point).ok_or(Error::Dh)?;
         out.get_mut(..KEY_BYTES)
             .ok_or(Error::Dh)?
-            .copy_from_slice(shared.as_bytes());
+            .copy_from_slice(&shared[..]);
         Ok(())
     }
 }

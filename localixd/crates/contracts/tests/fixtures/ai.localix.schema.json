@@ -412,12 +412,52 @@
       "_ai.localix/machines/list": {
         "request": "#/$defs/MachinesListParams",
         "result": "#/$defs/MachinesListResult",
-        "description": "The person's other machines that hold a link to the relay now, signed in to the same Localix Account: each machine's `device` id, `name`, `hostname`, daemon `version`, since when it is up, and whether this daemon has `paired` it (its key pinned here). This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
+        "description": "The person's other machines that hold a link to the relay now, signed in to the same Localix Account and devices of its trust log (`_ai.localix/trust/state`): each machine's `device` id, `name`, `hostname`, daemon `version` and since when it is up. This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
       },
-      "_ai.localix/machines/pair": {
-        "request": "#/$defs/MachinesPairParams",
-        "result": "#/$defs/MachinesPairResult",
-        "description": "Pairs one of the account's machines by the code `localixd devices add` showed on it: an end-to-end `XXpsk3` handshake through the relay under the code, after which that machine knows this daemon as one of its devices (with the profile the code was made for) and this daemon pins that machine's key, answered with its `fingerprint`. A later connection to it (`localixd acp --machine`) is `IK` to the pinned key. -32600 while not signed in, with the relay off, for a machine not online, or a code the machine did not take; -32602 for a code that is not one; -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
+      "_ai.localix/trust/state": {
+        "request": "#/$defs/TrustStateParams",
+        "result": "#/$defs/TrustStateResult",
+        "description": "The account's trust log as this machine holds it (`docs/trust.md`): where this machine stands, the log's id, last place, head and fingerprint, its devices, its enrolment keys not used yet, this machine's own request to join while it waits, and a `problem` in words. The devices of the log are the account's machines that may reach each other through the relay; the relay keeps the log but cannot write it. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/requests": {
+        "request": "#/$defs/TrustRequestsParams",
+        "result": "#/$defs/TrustRequestsResult",
+        "description": "The requests to join waiting on this device, each with the new device's id, name and platform and whether its code is `ready` to be typed. Listing them is showing them to a person: each request not answered yet is answered now, and the new device then shows its code. -32600 while this machine is not a device of the log. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/approve": {
+        "request": "#/$defs/TrustApproveParams",
+        "result": "#/$defs/TrustApproveResult",
+        "description": "Adds the device whose code a person typed: this device signs its entry into the log and the relay serves it to every device; answered with the log after it. Without `rid` the code is matched among every request ready, and a code that matches none ends them all (`mismatch`). -32600 for a code that matches no request, a request not ready or gone, or a machine not in the log; -32602 for a code that is not six digits. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/deny": {
+        "request": "#/$defs/TrustDenyParams",
+        "result": "#/$defs/TrustDenyResult",
+        "description": "Refuses a request to join: the new device is told `denied`. -32600 when no such request waits. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/remove": {
+        "request": "#/$defs/TrustRemoveParams",
+        "result": "#/$defs/TrustRemoveResult",
+        "description": "Removes a device, or an enrolment key not used yet, from the log: every device that applies the entry closes that device's sessions and streams at once, and the relay refuses its link (4410). The last device cannot be removed. -32600 for a device not in the log, the last one, or a machine not in it. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/rename": {
+        "request": "#/$defs/TrustRenameParams",
+        "result": "#/$defs/TrustRenameResult",
+        "description": "Renames a device of the log. -32600 for a device not in it; -32602 for a name that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/join": {
+        "request": "#/$defs/TrustJoinParams",
+        "result": "#/$defs/TrustJoinResult",
+        "description": "Joins the account's log: with no log yet this machine writes its first entry; with one, it asks the devices of the log to approve it, and `_ai.localix/trust/request` carries the code to show; with `enrollKey`, it adds itself signed by that key, once. Answered with the log as it stands then. -32600 while not signed in, with the relay off, or already a device of the log; -32602 for a key that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/enrollKey": {
+        "request": "#/$defs/TrustEnrollKeyParams",
+        "result": "#/$defs/TrustEnrollKeyResult",
+        "description": "Adds an enrolment key to the log, for a machine that cannot be approved by a person (a server, CI) to join with once (`localixd login --enroll-key`, `LOCALIXD_ENROLL_KEY`). The key is answered once and kept nowhere. At most 16 unused keys. -32600 while this machine is not a device of the log; -32602 for a label or a time that is not one. Needs devices.manage (the owner profile)."
+      },
+      "_ai.localix/trust/reset": {
+        "request": "#/$defs/TrustResetParams",
+        "result": "#/$defs/TrustResetResult",
+        "description": "Forgets the log kept here after a conflict or a split and reads it anew from the relay. Only the person at this machine (the device `local`) may."
       }
     },
     "client": {
@@ -529,6 +569,14 @@
       "_ai.localix/auth/changed": {
         "notification": "#/$defs/AuthChangedNotification",
         "description": "The sign-in to the person's account changed: where it stands now, whole, as `_ai.localix/auth/status` answers it. Sent to every client that advertised the extension, at every change: an attempt begun, ended or finished, a sign-out, a sign-in the server stopped taking, a problem keeping it on disk."
+      },
+      "_ai.localix/trust/changed": {
+        "notification": "#/$defs/TrustChangedNotification",
+        "description": "The trust log as this machine holds it changed: a device added, removed or renamed, an enrolment key added or used, a conflict, a split, a reset. The log whole, as `_ai.localix/trust/state` answers it. Sent to every client that advertised the extension and manages devices."
+      },
+      "_ai.localix/trust/request": {
+        "notification": "#/$defs/TrustRequestNotification",
+        "description": "A step of an enrolment, on either side: on a device of the log, a new device asks to join (`side` `approve`); on the machine that asks, the code to show once a device has answered (`side` `join`, `code`); and how either ended (`ended`). Sent to every client that advertised the extension and manages devices."
       }
     }
   },
@@ -8074,13 +8122,9 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-        },
-        "paired": {
-          "description": "Whether this daemon has paired it: its key is pinned here, so it can be connected to.",
-          "type": "boolean"
         }
       },
-      "required": ["device", "name", "hostname", "version", "paired"]
+      "required": ["device", "name", "hostname", "version"]
     },
     "MachinesListParams": {
       "type": "object",
@@ -8118,16 +8162,150 @@
       "x-side": "agent",
       "x-method": "_ai.localix/machines/list"
     },
-    "MachinesPairParams": {
+    "TrustDevice": {
       "type": "object",
       "properties": {
         "device": {
           "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "Its name, 1 to 64 bytes.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, 1 to 16 bytes: `macos`, `linux`, `windows`, `ios`, `android`, `browser`, or another a newer device says. Shown as it comes.",
+          "type": "string"
+        },
+        "added": {
+          "description": "The place in the log of the entry that added it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "this": {
+          "description": "Whether it is this machine.",
+          "type": "boolean"
+        }
+      },
+      "required": ["device", "name", "platform", "added", "this"]
+    },
+    "TrustEnrollKey": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The key's id: the first 16 bytes of SHA-256 of its public key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "label": {
+          "description": "What the person named it for.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "description": "After when no device it signs is taken.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["device", "label", "expiresAt"]
+    },
+    "TrustJoining": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
         },
         "code": {
-          "description": "The code `localixd devices add` showed on the machine, `XXXX-XXXX-XXXX` (any case, the dashes optional).",
+          "description": "The six digits to type on the approving device, `482 913`, once a device of the log has answered.",
+          "type": "string"
+        }
+      },
+      "required": ["rid"]
+    },
+    "TrustState": {
+      "type": "object",
+      "properties": {
+        "standing": {
+          "description": "Where this machine stands: `unknown` (signed out, or no log read yet), `member` (a device of the log), `outside` (the account has a log and this machine is not in it), `joining` (it asked to join and waits for a person), `conflict` (the relay served a log that does not continue the one kept here: nothing is taken until `localixd devices trust-reset`), `split` (another device was shown another log). A standing a client does not know is shown as `unknown` with `problem`.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unknown"
+            },
+            {
+              "type": "string",
+              "const": "member"
+            },
+            {
+              "type": "string",
+              "const": "outside"
+            },
+            {
+              "type": "string",
+              "const": "joining"
+            },
+            {
+              "type": "string",
+              "const": "conflict"
+            },
+            {
+              "type": "string",
+              "const": "split"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "device": {
+          "description": "This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "logId": {
+          "description": "The log's id, 32 lower-case hex characters, once a log is held.",
+          "type": "string"
+        },
+        "seq": {
+          "description": "The last entry's place; 0 with no log.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "head": {
+          "description": "The last entry's hash, 64 lower-case hex characters, once a log is held.",
+          "type": "string"
+        },
+        "fingerprint": {
+          "description": "The log's fingerprint, `XXXX-XXXX-XXXX-XXXX`: two devices that show the same hold one log.",
+          "type": "string"
+        },
+        "devices": {
+          "description": "The devices of the log, in the order they were added.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustDevice"
+          }
+        },
+        "enrollKeys": {
+          "description": "Its enrolment keys not used yet.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustEnrollKey"
+          }
+        },
+        "joining": {
+          "$ref": "#/$defs/TrustJoining"
+        },
+        "problem": {
+          "description": "What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes.",
           "type": "string"
         },
         "_meta": {
@@ -8138,11 +8316,180 @@
           "additionalProperties": {}
         }
       },
-      "required": ["device", "code"],
-      "x-side": "agent",
-      "x-method": "_ai.localix/machines/pair"
+      "required": ["standing", "device", "seq", "devices", "enrollKeys"]
     },
-    "MachinesPairResult": {
+    "TrustRequest": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "device": {
+          "description": "The new device's id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "The name it gave.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, as it said.",
+          "type": "string"
+        },
+        "ready": {
+          "description": "Whether its code is ready to be typed: it revealed its key and shows the code.",
+          "type": "boolean"
+        }
+      },
+      "required": ["rid", "device", "name", "platform", "ready"]
+    },
+    "TrustStateParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/state"
+    },
+    "TrustStateResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/state"
+    },
+    "TrustRequestsParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/requests"
+    },
+    "TrustRequestsResult": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "description": "The requests, oldest first.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TrustRequest"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["requests"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/requests"
+    },
+    "TrustApproveParams": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The six digits the new device shows (spaces are ignored).",
+          "type": "string"
+        },
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["code"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/approve"
+    },
+    "TrustApproveResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/approve"
+    },
+    "TrustDenyParams": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["rid"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/deny"
+    },
+    "TrustDenyResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/deny"
+    },
+    "TrustRemoveParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The device, or the enrolment key not used yet, to remove: its id, 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/remove"
+    },
+    "TrustRemoveResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/remove"
+    },
+    "TrustRenameParams": {
       "type": "object",
       "properties": {
         "device": {
@@ -8150,8 +8497,8 @@
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
         },
-        "fingerprint": {
-          "description": "The machine's key fingerprint, `XXXX-XXXX-XXXX-XXXX`, as `localixd identity` prints it there.",
+        "name": {
+          "description": "Its new name, 1 to 64 bytes once trimmed, no control characters.",
           "type": "string"
         },
         "_meta": {
@@ -8162,9 +8509,208 @@
           "additionalProperties": {}
         }
       },
-      "required": ["device", "fingerprint"],
+      "required": ["device", "name"],
       "x-side": "agent",
-      "x-method": "_ai.localix/machines/pair"
+      "x-method": "_ai.localix/trust/rename"
+    },
+    "TrustRenameResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/rename"
+    },
+    "TrustJoinParams": {
+      "type": "object",
+      "properties": {
+        "enrollKey": {
+          "description": "An enrolment key, `lxe_…`, to join with unattended.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/join"
+    },
+    "TrustJoinResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/join"
+    },
+    "TrustEnrollKeyParams": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "What the key is for, 1 to 64 bytes once trimmed.",
+          "type": "string"
+        },
+        "ttlSeconds": {
+          "description": "How long it may be used, in seconds: one hour unless said, at most a day.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["label"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/enrollKey"
+    },
+    "TrustEnrollKeyResult": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The key's id in the log, 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "key": {
+          "description": "The key, `lxe_…`: a secret one machine joins with, once. Shown only here.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "description": "After when it is refused.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "key", "expiresAt"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/enrollKey"
+    },
+    "TrustResetParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/reset"
+    },
+    "TrustResetResult": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "agent",
+      "x-method": "_ai.localix/trust/reset"
+    },
+    "TrustChangedNotification": {
+      "$ref": "#/$defs/TrustState",
+      "x-side": "client",
+      "x-method": "_ai.localix/trust/changed"
+    },
+    "TrustRequestNotification": {
+      "type": "object",
+      "properties": {
+        "rid": {
+          "description": "An enrolment request: 16 random bytes the new device drew, as 22 base64url characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{22}$"
+        },
+        "side": {
+          "description": "Which side this device is on: `approve` (another device asks this one's person) or `join` (this machine asks). A side a client does not know is not shown.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "approve"
+            },
+            {
+              "type": "string",
+              "const": "join"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "name": {
+          "description": "The new device's name.",
+          "type": "string"
+        },
+        "platform": {
+          "description": "Its platform, as it said.",
+          "type": "string"
+        },
+        "code": {
+          "description": "The six digits the new device shows, `482 913`, once both sides have them (the joining side only).",
+          "type": "string"
+        },
+        "ended": {
+          "description": "How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "added"
+            },
+            {
+              "type": "string",
+              "const": "denied"
+            },
+            {
+              "type": "string",
+              "const": "mismatch"
+            },
+            {
+              "type": "string",
+              "const": "commitment"
+            },
+            {
+              "type": "string",
+              "const": "timeout"
+            },
+            {
+              "type": "string",
+              "const": "accepted"
+            },
+            {
+              "type": "string",
+              "const": "limited"
+            },
+            {
+              "type": "string",
+              "const": "user"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["rid", "side", "name", "platform"],
+      "x-side": "client",
+      "x-method": "_ai.localix/trust/request"
     }
   }
 }

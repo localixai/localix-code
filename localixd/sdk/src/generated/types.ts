@@ -10350,8 +10350,6 @@ export type AccountMachine = {
   version: string;
   /** Since when its link has been up, when the relay said. */
   since?: string;
-  /** Whether this daemon has paired it: its key is pinned here, so it can be connected to. */
-  paired: boolean;
   [key: string]: unknown;
 };
 
@@ -10371,22 +10369,215 @@ export type MachinesListResult = {
   [key: string]: unknown;
 };
 
-export type MachinesPairParams = {
+export type TrustDevice = {
   /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
   device: string;
-  /** The code `localixd devices add` showed on the machine, `XXXX-XXXX-XXXX` (any case, the dashes optional). */
-  code: string;
+  /** Its name, 1 to 64 bytes. */
+  name: string;
+  /** Its platform, 1 to 16 bytes: `macos`, `linux`, `windows`, `ios`, `android`, `browser`, or another a newer device says. Shown as it comes. */
+  platform: string;
+  /** The place in the log of the entry that added it. */
+  added: number;
+  /** Whether it is this machine. */
+  this: boolean;
+  [key: string]: unknown;
+};
+
+export type TrustEnrollKey = {
+  /** The key's id: the first 16 bytes of SHA-256 of its public key, as 32 lower-case hex characters. */
+  device: string;
+  /** What the person named it for. */
+  label: string;
+  /** After when no device it signs is taken. */
+  expiresAt: string;
+  [key: string]: unknown;
+};
+
+export type TrustJoining = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** The six digits to type on the approving device, `482 913`, once a device of the log has answered. */
+  code?: string;
+  [key: string]: unknown;
+};
+
+export type TrustState = {
+  /** Where this machine stands: `unknown` (signed out, or no log read yet), `member` (a device of the log), `outside` (the account has a log and this machine is not in it), `joining` (it asked to join and waits for a person), `conflict` (the relay served a log that does not continue the one kept here: nothing is taken until `localixd devices trust-reset`), `split` (another device was shown another log). A standing a client does not know is shown as `unknown` with `problem`. */
+  standing: "unknown" | "member" | "outside" | "joining" | "conflict" | "split" | string;
+  /** This machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The log's id, 32 lower-case hex characters, once a log is held. */
+  logId?: string;
+  /** The last entry's place; 0 with no log. */
+  seq: number;
+  /** The last entry's hash, 64 lower-case hex characters, once a log is held. */
+  head?: string;
+  /** The log's fingerprint, `XXXX-XXXX-XXXX-XXXX`: two devices that show the same hold one log. */
+  fingerprint?: string;
+  /** The devices of the log, in the order they were added. */
+  devices: TrustDevice[];
+  /** Its enrolment keys not used yet. */
+  enrollKeys: TrustEnrollKey[];
+  joining?: TrustJoining;
+  /** What went wrong, in words, when there is more to say (a conflict, a split, a log the relay did not give). Shown as it comes. */
+  problem?: string;
   _meta?: {
     [key: string]: unknown;
   };
   [key: string]: unknown;
 };
 
-export type MachinesPairResult = {
+export type TrustRequest = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** The new device's id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The name it gave. */
+  name: string;
+  /** Its platform, as it said. */
+  platform: string;
+  /** Whether its code is ready to be typed: it revealed its key and shows the code. */
+  ready: boolean;
+  [key: string]: unknown;
+};
+
+export type TrustStateParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustStateResult = TrustState;
+
+export type TrustRequestsParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRequestsResult = {
+  /** The requests, oldest first. */
+  requests: TrustRequest[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustApproveParams = {
+  /** The six digits the new device shows (spaces are ignored). */
+  code: string;
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustApproveResult = TrustState;
+
+export type TrustDenyParams = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustDenyResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRemoveParams = {
+  /** The device, or the enrolment key not used yet, to remove: its id, 32 lower-case hex characters. */
+  device: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRemoveResult = TrustState;
+
+export type TrustRenameParams = {
   /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
   device: string;
-  /** The machine's key fingerprint, `XXXX-XXXX-XXXX-XXXX`, as `localixd identity` prints it there. */
-  fingerprint: string;
+  /** Its new name, 1 to 64 bytes once trimmed, no control characters. */
+  name: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustRenameResult = TrustState;
+
+export type TrustJoinParams = {
+  /** An enrolment key, `lxe_…`, to join with unattended. */
+  enrollKey?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustJoinResult = TrustState;
+
+export type TrustEnrollKeyParams = {
+  /** What the key is for, 1 to 64 bytes once trimmed. */
+  label: string;
+  /** How long it may be used, in seconds: one hour unless said, at most a day. */
+  ttlSeconds?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustEnrollKeyResult = {
+  /** The key's id in the log, 32 lower-case hex characters. */
+  device: string;
+  /** The key, `lxe_…`: a secret one machine joins with, once. Shown only here. */
+  key: string;
+  /** After when it is refused. */
+  expiresAt: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustResetParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TrustResetResult = TrustState;
+
+export type TrustChangedNotification = TrustState;
+
+export type TrustRequestNotification = {
+  /** An enrolment request: 16 random bytes the new device drew, as 22 base64url characters. */
+  rid: string;
+  /** Which side this device is on: `approve` (another device asks this one's person) or `join` (this machine asks). A side a client does not know is not shown. */
+  side: "approve" | "join" | string;
+  /** The new device's name. */
+  name: string;
+  /** Its platform, as it said. */
+  platform: string;
+  /** The six digits the new device shows, `482 913`, once both sides have them (the joining side only). */
+  code?: string;
+  /** How it ended, once it has: `added`, `denied`, `mismatch` (the code typed was not the one shown), `commitment` (the new device's revealed key or proof did not hold), `timeout`, `accepted` (another device answered first), `limited` (too many at once), `user` (cancelled). An end a client does not know is shown as ended. */
+  ended?: "added" | "denied" | "mismatch" | "commitment" | "timeout" | "accepted" | "limited" | "user" | string;
   _meta?: {
     [key: string]: unknown;
   };

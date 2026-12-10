@@ -3,87 +3,15 @@
 //! profile's. Pure: a folder's real path is what the caller's `real` says, read once with the file
 //! (the shell's `canonicalize`), so no call checked against a grant reads the disk.
 
-use localixd_contracts::access::Capability::{
-    self, AccountManage, DevicesManage, FilesRead, SessionsApprove, SessionsCancel, SessionsPrompt,
-    SessionsRead, SessionsStart, TerminalsShell, UsageRead,
-};
+use localixd_contracts::access::Capability;
 use localixd_contracts::access::{
     ASK_TIMEOUT_SECONDS, Decision, Decisions, DeviceGrant, PathFlavor,
 };
 use localixd_contracts::ids::{DeviceId, HarnessId};
 use localixd_contracts::time::Date;
 
-use super::{AccessConfig, AccessProfile, Folder};
-
-/// The profiles every daemon knows, by name, and what each allows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BuiltIn {
-    /// Everything but a shell in a terminal: the person at this machine.
-    Owner,
-    /// Everything but managing devices and a shell in a terminal.
-    Full,
-    /// Day-to-day work in the device's folders and harnesses.
-    Chat,
-    /// A phone that gets notifications: read, answer, cancel.
-    Approver,
-    /// Looking only.
-    Viewer,
-}
-
-const CHAT: &[Capability] = &[
-    SessionsRead,
-    SessionsPrompt,
-    SessionsApprove,
-    SessionsCancel,
-    SessionsStart,
-    FilesRead,
-    UsageRead,
-];
-const APPROVER: &[Capability] = &[SessionsRead, SessionsApprove, SessionsCancel];
-const VIEWER: &[Capability] = &[SessionsRead, FilesRead, UsageRead];
-
-impl BuiltIn {
-    /// Every built-in profile.
-    pub const ALL: [Self; 5] = [
-        Self::Owner,
-        Self::Full,
-        Self::Chat,
-        Self::Approver,
-        Self::Viewer,
-    ];
-
-    /// The built-in profile of that name.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|each| each.name() == name)
-    }
-
-    /// Its name in `access.toml`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Owner => "owner",
-            Self::Full => "full",
-            Self::Chat => "chat",
-            Self::Approver => "approver",
-            Self::Viewer => "viewer",
-        }
-    }
-
-    /// Whether it allows `capability`. No profile allows `terminals.shell`: a person names it
-    /// in a device's or a profile's `allow` (S1); only an unlisted `local` has it unnamed. The
-    /// devices and the person's sign-in are the owner's alone to change.
-    #[must_use]
-    pub fn allows(self, capability: Capability) -> bool {
-        match self {
-            Self::Owner => capability != TerminalsShell,
-            Self::Full => !matches!(capability, AccountManage | DevicesManage | TerminalsShell),
-            Self::Chat => CHAT.contains(&capability),
-            Self::Approver => APPROVER.contains(&capability),
-            Self::Viewer => VIEWER.contains(&capability),
-        }
-    }
-}
+use super::profiles::BuiltIn;
+use super::{AccessConfig, AccessProfile, Device, DeviceName, Folder};
 
 /// One set of rules as the grant reads them: a profile's or a device's.
 struct Rules<'a> {
@@ -186,7 +114,18 @@ impl AccessConfig {
         today: &Date,
         reals: Reals<'_>,
     ) -> Option<DeviceGrant> {
-        let entry = self.devices.get(device)?;
+        self.grant_of(device, self.devices.get(device)?, today, reals)
+    }
+
+    /// What `entry` lets `device` do now: none once it expired before `today` or for a profile
+    /// nobody knows.
+    fn grant_of(
+        &self,
+        device: &DeviceId,
+        entry: &Device,
+        today: &Date,
+        reals: Reals<'_>,
+    ) -> Option<DeviceGrant> {
         if entry
             .expires
             .as_ref()
@@ -237,6 +176,38 @@ impl AccessConfig {
             harnesses: narrow_harnesses(profile.harnesses, own.harnesses),
             paths: reals.paths,
         })
+    }
+
+    /// The grant of a device of the account's trust log, named `name` there: what the file says
+    /// of it when it lists it (which may be nothing), else the profile `[defaults]
+    /// account_profile` names, `owner` when it names none (`docs/trust.md`, "On each machine").
+    #[must_use]
+    pub fn account_grant(
+        &self,
+        device: &DeviceId,
+        name: &str,
+        today: &Date,
+        reals: Reals<'_>,
+    ) -> Option<DeviceGrant> {
+        if self.devices.contains_key(device) {
+            return self.grant_for(device, today, reals);
+        }
+        let named = (self.defaults.as_ref()).and_then(|defaults| defaults.account_profile.clone());
+        let profile = match named {
+            Some(profile) => profile,
+            None => AccessProfile::try_from(BuiltIn::Owner.name().to_owned()).ok()?,
+        };
+        let entry = Device {
+            name: DeviceName::try_from(name.to_owned()).ok(),
+            profile,
+            allow: None,
+            ask: None,
+            deny: None,
+            folders: None,
+            harnesses: None,
+            expires: None,
+        };
+        self.grant_of(device, &entry, today, reals)
     }
 
     /// The grant of the person at this machine (`local`): everything while `access.toml` does

@@ -1,11 +1,15 @@
-//! `localixd login [--code]`, `logout`, `account` and `machines`: the person's Localix Account on
-//! this machine (`docs/account.md`) and its other machines ([`machines`]). Each goes through the
-//! running `serve` of the folder when there is one, so the daemon holds the one sign-in; with
-//! none, `login` and `logout` run the keeper in the command, `account` reads what `account.json`
-//! keeps, and `machines` says to start `serve`, which holds the relay's token. What each prints and its exit code are
-//! the command's contract: 0 done, 1 refused or failed (said on stderr).
+//! `localixd login [--code] [--enroll-key]`, `logout`, `account`, `machines` and the trust log's
+//! `devices` commands: the person's Localix Account on this machine (`docs/account.md`), its
+//! other machines ([`machines`]) and its devices' trust log ([`trust`], `docs/trust.md`). Each
+//! goes through the running `serve` of the folder when there is one, so the daemon holds the one
+//! sign-in; with none, `login` and `logout` run the keeper in the command, `account` reads what
+//! `account.json` keeps, and `machines` and the trust log's commands say to start `serve`, which
+//! holds the relay's token and the log. What each prints and its exit code are the command's
+//! contract: 0 done, 1 refused or failed (said on stderr).
 
+mod joining;
 mod machines;
+pub mod trust;
 mod way;
 
 use std::fmt::Write as _;
@@ -27,10 +31,13 @@ use way::Way;
 /// What the command line asked of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AccountCommand {
-    /// `login [--code]`.
+    /// `login [--code] [--enroll-key <key>]`.
     Login {
         /// Sign in with a code typed on any device, for a machine with no browser.
         code: bool,
+        /// Join the account's devices with this enrolment key once signed in; else
+        /// `LOCALIXD_ENROLL_KEY`.
+        enroll_key: Option<String>,
     },
     /// `logout`.
     Logout,
@@ -41,14 +48,12 @@ pub enum AccountCommand {
         /// As JSON.
         json: bool,
     },
-    /// `machines pair <device> <code>`.
-    Pair {
-        /// The machine's device id.
-        device: String,
-        /// The code its `devices add` showed.
-        code: String,
-    },
+    /// `devices` and its trust log's commands.
+    Trust(trust::TrustCommand),
 }
+
+/// The variable an enrolment key may come in, for a machine set up by a script.
+const ENROLL_KEY_VARIABLE: &str = "LOCALIXD_ENROLL_KEY";
 
 fn say(text: &str) {
     drop(writeln!(std::io::stdout(), "{text}"));
@@ -65,13 +70,18 @@ pub fn run(command: AccountCommand) -> ExitCode {
         let home = crate::boot::home(&env).map_err(|error| error.to_string())?;
         runtime.block_on(async {
             match command {
-                AccountCommand::Login { code } => login(&home, code).await,
+                AccountCommand::Login { code, enroll_key } => {
+                    let enroll_key = enroll_key.or_else(|| {
+                        env.get(ENROLL_KEY_VARIABLE)
+                            .filter(|key| !key.is_empty())
+                            .cloned()
+                    });
+                    login(&home, code, enroll_key).await
+                }
                 AccountCommand::Logout => logout(&home).await,
                 AccountCommand::Show => show(&home).await,
                 AccountCommand::Machines { json } => machines::list(&home, json).await,
-                AccountCommand::Pair { device, code } => {
-                    machines::pair(&home, &device, &code).await
-                }
+                AccountCommand::Trust(command) => trust::run(&home, command).await,
             }
         })
     });
@@ -96,10 +106,16 @@ async fn show(home: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Signs in: begins an attempt, says where the person goes, and waits for its end.
-async fn login(home: &Path, code: bool) -> Result<(), String> {
+/// Signs in: begins an attempt, says where the person goes, and waits for its end; then, through
+/// `serve`, follows this machine into the account's devices (`joining`).
+async fn login(home: &Path, code: bool, enroll_key: Option<String>) -> Result<(), String> {
     let mut way = Way::open(home).await?;
     let now: AuthSnapshot = parse(way.call(AccountAsk::Status).await?)?;
+    if now.state == Open::Known(AuthState::SignedIn) && enroll_key.is_some() && way.through_serve()
+    {
+        say(&format!("Signed in as {}.", who(&now)));
+        return joining::after_login(&mut way, enroll_key).await;
+    }
     if now.state == Open::Known(AuthState::SignedIn) {
         return Err(format!(
             "already signed in as {}; localixd logout first",
@@ -144,8 +160,9 @@ async fn login(home: &Path, code: bool) -> Result<(), String> {
     }
     if !way.through_serve() {
         say("No localixd serve runs: it takes the sign-in up when it starts.");
+        return Ok(());
     }
-    Ok(())
+    joining::after_login(&mut way, enroll_key).await
 }
 
 /// Waits for `attempt` to end: the snapshot signed in, or why it did not.

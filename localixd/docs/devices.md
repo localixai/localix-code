@@ -19,9 +19,9 @@ only by the device its credential names and what `access.toml` grants that devic
   `allowed_origins`), takes `Authorization: Bearer <token>` (a token of `devices add --token`, or
   the owner's `token`) or a browser's `?ticket=`, traded for its token by `POST /ticket`
   ([protocol.md](protocol.md#the-tcp-port));
-- a stream through the relay is the device of the other end's own key, a browser's, a phone's or
-  another machine's: `web-<8 hex of its key's SHA-256>`
-  ([link.md](link.md), [below](#another-machine-of-yours)).
+- a stream through the relay is the device of the other end's own key: a browser's or a phone's,
+  paired by a code, `web-<8 hex of its key's SHA-256>` ([link.md](link.md)); another machine of
+  the account's, its device id in the account's trust log ([below](#another-machine-of-yours)).
 
 `localixd acp` on stdio is `local` too.
 
@@ -54,6 +54,7 @@ localixd devices set <id> ...        # change its name, profile, folders, agents
 localixd devices allow|ask|deny <id> <capability>
 localixd devices revoke <id>         # its tokens or key and its grant; its connections close
 localixd devices log                 # access.log: connections, refusals, pairings, revokes
+localixd devices                     # the account's trust log: its devices, requests, fingerprint
 ```
 
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
@@ -62,20 +63,36 @@ browser locks the others out.
 ## Another machine of yours
 
 A machine signed in to your Localix Account links to the relay while `serve` runs
-([link.md](link.md#the-machines-side)); another machine of the same account reaches it through the
-relay once it is paired. On the machine to reach, make a code; on the other, pair by it:
+([link.md](link.md#the-machines-side)), and the account's machines know each other by its trust
+log, which they sign and the relay only stores ([trust.md](trust.md)). The first machine to sign
+in starts the log; every other joins it once:
 
 ```sh
-localixd devices add --profile owner       # on the machine to reach: the code, held ten minutes
-localixd identity                          # its device id and key fingerprint
-localixd machines                          # on the other machine: the account's machines online
-localixd machines pair <device> <code>     # pair once; the key is kept in machines.json
-localixd acp --machine <device>            # then ACP to it, end to end encrypted
+localixd login                             # on the new machine: it asks to join and shows a code
+localixd devices requests                  # on a machine of the log: the request and its state
+localixd devices approve 482913            # the code the new machine shows
+localixd machines                          # either machine: the account's machines online
+localixd acp --machine <device>            # ACP to one, end to end encrypted
 ```
 
-The paired machine is a device of the first one like any browser, `web-<8 hex>`, with the profile
-the code was made for (`chat` unless `--profile` says another), and `devices revoke` takes it
-away. The relay lists only the account's own machines and joins only devices of one account, and a
-connection is encrypted to the key pinned at pairing, so the relay cannot send it to another
-machine unseen. Compare the fingerprint `machines pair` prints with `localixd identity` on the
-machine to be sure.
+A machine with no screen joins with a key made on a machine of the log instead, used once:
+`localixd devices enroll-key --label vps` there, `localixd login --enroll-key lxe_…` (or
+`LOCALIXD_ENROLL_KEY`) on it. `localixd devices remove <id>` takes a machine out of the log on
+every machine at once: its connections close, and the relay cuts its own.
+
+What a machine of the log may do on this one is this machine's word, in `access.toml`: the
+profile `[defaults] account_profile` names, `owner` when it names none, unless the file lists the
+device by its id on its own:
+
+```toml access
+[defaults]
+account_profile = "chat"
+
+[devices.34750f98bd59fcfc946da45aaabe933b]
+name = "desk"
+profile = "viewer"
+```
+
+The relay lists only the machines of the account's log and joins only devices of one account, and
+a stream is encrypted to the Noise key the log holds, so the relay cannot send it to another
+machine unseen, nor slip a machine into the log: every entry is signed by a device already in it.

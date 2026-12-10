@@ -33,6 +33,7 @@ localixd-harness = { path = "../crates/harness" }
 localixd-registry = { path = "../crates/registry" }
 localixd-acp1 = { path = "../crates/acp1" }
 localixd-vt = { path = "../crates/vt" }
+localixd-trust = { path = "../crates/trust" }
 # The config targets share their properties with the crate's stable tests, which read JSON.
 serde_json = "=1.0.157"
 
@@ -179,6 +180,20 @@ bench = false
 [[bin]]
 name = "relay_machines"
 path = "fuzz_targets/relay_machines.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "trust_entry"
+path = "fuzz_targets/trust_entry.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "trust_relay"
+path = "fuzz_targets/trust_relay.rs"
 test = false
 doc = false
 bench = false

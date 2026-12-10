@@ -8,7 +8,7 @@ use std::path::Path;
 use futures::StreamExt as _;
 use localixd_contracts::ext::account::AuthSnapshot;
 use localixd_contracts::ext::notifications::{AuthChangedNote, Notify as _};
-use localixd_core::{AccountAnswer, AccountAsk};
+use localixd_core::{AccountAnswer, AccountAsk, TrustAsk};
 use localixd_transport::{LineSink, LineStream};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -82,6 +82,25 @@ impl Way {
         }
     }
 
+    /// The next notification of `serve` named one of `names`, its method and params; none once
+    /// the way is closed, or for a keeper of the command's own, which sends none.
+    pub(super) async fn notified(&mut self, names: &[&str]) -> Option<(String, Value)> {
+        let Self::Serve { stream, .. } = self else {
+            return None;
+        };
+        while let Some(Ok(line)) = stream.next().await {
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            let method = message.get("method").and_then(Value::as_str);
+            if let Some(method) = method.filter(|method| names.contains(method)) {
+                let params = message.get("params").cloned().unwrap_or_default();
+                return Some((method.to_owned(), params));
+            }
+        }
+        None
+    }
+
     /// The next change of the sign-in; none once the way is closed.
     pub(super) async fn changed(&mut self) -> Option<AuthSnapshot> {
         match self {
@@ -115,10 +134,43 @@ fn method(call: &AccountAsk) -> (&'static str, Value) {
         AccountAsk::Cancel(attempt) => ("_ai.localix/auth/cancel", json!({ "attemptId": attempt })),
         AccountAsk::SignOut => ("_ai.localix/auth/signOut", json!({})),
         AccountAsk::Machines => ("_ai.localix/machines/list", json!({})),
-        AccountAsk::Pair { device, code } => (
-            "_ai.localix/machines/pair",
-            json!({ "device": device, "code": code }),
+        AccountAsk::Trust(ask) => trust_method(ask),
+    }
+}
+
+/// The method and params of a trust log's call.
+fn trust_method(ask: &TrustAsk) -> (&'static str, Value) {
+    match ask {
+        TrustAsk::State => ("_ai.localix/trust/state", json!({})),
+        TrustAsk::Requests => ("_ai.localix/trust/requests", json!({})),
+        TrustAsk::Approve { code, rid } => (
+            "_ai.localix/trust/approve",
+            match rid {
+                Some(rid) => json!({ "code": code, "rid": rid }),
+                None => json!({ "code": code }),
+            },
         ),
+        TrustAsk::Deny(rid) => ("_ai.localix/trust/deny", json!({ "rid": rid })),
+        TrustAsk::Remove(device) => ("_ai.localix/trust/remove", json!({ "device": device })),
+        TrustAsk::Rename { device, name } => (
+            "_ai.localix/trust/rename",
+            json!({ "device": device, "name": name }),
+        ),
+        TrustAsk::Join { enroll_key } => (
+            "_ai.localix/trust/join",
+            match enroll_key {
+                Some(key) => json!({ "enrollKey": key }),
+                None => json!({}),
+            },
+        ),
+        TrustAsk::EnrollKey { label, ttl_seconds } => (
+            "_ai.localix/trust/enrollKey",
+            match ttl_seconds {
+                Some(ttl) => json!({ "label": label, "ttlSeconds": ttl }),
+                None => json!({ "label": label }),
+            },
+        ),
+        TrustAsk::Reset => ("_ai.localix/trust/reset", json!({})),
     }
 }
 
@@ -128,12 +180,14 @@ fn answered(answer: AccountAnswer) -> Result<Value, String> {
     match answer {
         AccountAnswer::Status(snapshot) => value(serde_json::to_value(*snapshot)),
         AccountAnswer::Begun(begun) => value(serde_json::to_value(*begun)),
-        AccountAnswer::Cancelled => Ok(json!({})),
+        AccountAnswer::Cancelled | AccountAnswer::Done => Ok(json!({})),
         AccountAnswer::SignedOut(done) => value(serde_json::to_value(done)),
         AccountAnswer::SignedIn => Err("already signed in; sign out first".to_owned()),
         AccountAnswer::UnknownAttempt => Err("no such sign-in attempt waits".to_owned()),
         AccountAnswer::Machines(list) => value(serde_json::to_value(*list)),
-        AccountAnswer::Paired(paired) => value(serde_json::to_value(*paired)),
+        AccountAnswer::Trust(state) => value(serde_json::to_value(*state)),
+        AccountAnswer::Requests(requests) => value(serde_json::to_value(*requests)),
+        AccountAnswer::EnrollKey(key) => value(serde_json::to_value(*key)),
         AccountAnswer::Refused(words)
         | AccountAnswer::Unusable(words)
         | AccountAnswer::Failed(words) => Err(words),

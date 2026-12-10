@@ -25,6 +25,7 @@ use crate::ext::terminal_input::{TerminalInput, TerminalMods};
 use crate::ext::terminal_read::{TerminalTextFrom, TerminalWaitFor};
 use crate::ext::terminal_view::{TerminalFind, TerminalSelect};
 use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalEnvVar, TerminalSource};
+use crate::ext::trust::{TrustDevice, TrustEnrollKey, TrustJoining, TrustRequest, TrustState};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
@@ -91,6 +92,11 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<AuthAttempt>("AuthAttempt");
     visit.shape::<AuthEnded>("AuthEnded");
     visit.shape::<AccountMachine>("AccountMachine");
+    visit.shape::<TrustDevice>("TrustDevice");
+    visit.shape::<TrustEnrollKey>("TrustEnrollKey");
+    visit.shape::<TrustJoining>("TrustJoining");
+    visit.shape::<TrustState>("TrustState");
+    visit.shape::<TrustRequest>("TrustRequest");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

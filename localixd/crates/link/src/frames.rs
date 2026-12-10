@@ -4,6 +4,7 @@
 //! account's machines. What is read comes from outside, so each reader takes any text and answers
 //! `None` (or a refusal) for one that is not what it should be; none panics (V5).
 
+use localixd_contracts::time::Timestamp;
 use localixd_contracts::wire::base64::{decode_url, encode_url};
 use serde_json::{Value, json};
 
@@ -111,7 +112,7 @@ pub struct Listed {
     pub version: String,
     /// Its Noise static key.
     pub noise: [u8; 32],
-    /// Since when it is linked, as the relay wrote it.
+    /// Since when it is linked: the relay's unix seconds as a timestamp, or its text.
     pub since: Option<String>,
 }
 
@@ -132,8 +133,14 @@ fn listed(value: &Value) -> Option<Listed> {
         hostname: cut(&text("hostname")?, NAME_MOST),
         version: cut(&text("version")?, VERSION_MOST),
         noise,
-        since: text("since"),
+        since: text("since").or_else(|| since(value.get("since")?.as_u64()?)),
     })
+}
+
+/// The relay's `since`, unix seconds, as the contract's timestamp text.
+fn since(seconds: u64) -> Option<String> {
+    let at = Timestamp::from_unix_millis(seconds.checked_mul(1000)?)?;
+    Some(at.as_str().to_owned())
 }
 
 /// The relay's list of the account's machines: a JSON array of machines. An entry that is not

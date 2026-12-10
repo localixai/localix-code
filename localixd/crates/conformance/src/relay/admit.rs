@@ -39,6 +39,11 @@ pub(super) fn bearer(authorization: Option<&str>, origin: &str) -> Option<(Strin
     Some((token.to_owned(), account.to_owned()))
 }
 
+/// When a token the fake issuer signed runs out (`exp`, unix seconds).
+pub(super) fn expires(token: &str) -> Option<u64> {
+    claims(token)?["exp"].as_u64()
+}
+
 /// A fresh challenge and its frame, `{"challenge":"<base64url of 32 bytes>"}`.
 pub(super) fn challenge() -> ([u8; 32], String) {
     let mut hash = Sha256::new();
@@ -80,7 +85,7 @@ pub(super) fn proved(
 }
 
 /// A device's id, as the relay derives it: the first 16 bytes of its key's SHA-256, in hex.
-fn device(key: &[u8; 32]) -> String {
+pub(super) fn device(key: &[u8; 32]) -> String {
     Sha256::digest(key)
         .iter()
         .take(16)

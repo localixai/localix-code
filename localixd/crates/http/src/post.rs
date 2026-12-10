@@ -23,7 +23,25 @@ impl Client {
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
-        self.post(url, "application/x-www-form-urlencoded", body, limit)
+        self.post(url, "application/x-www-form-urlencoded", None, body, limit)
+            .await
+    }
+
+    /// `body`, JSON, posted to `url` with `Authorization: Bearer <token>` (the relay's trust
+    /// log): its status, whatever it is, and its body, as [`Client::post_form`] answers. The
+    /// token is never in an error.
+    ///
+    /// # Errors
+    /// What [`Client::post_form`] fails with.
+    pub async fn post_json_bearer(
+        &self,
+        url: &str,
+        token: &str,
+        body: &[u8],
+        limit: u64,
+    ) -> Result<(u16, Vec<u8>), HttpError> {
+        let authorization = Some(format!("Bearer {token}"));
+        self.post(url, "application/json", authorization, body, limit)
             .await
     }
 
@@ -61,6 +79,7 @@ impl Client {
         &self,
         url: &str,
         content_type: &'static str,
+        authorization: Option<String>,
         body: &[u8],
         limit: u64,
     ) -> Result<(u16, Vec<u8>), HttpError> {
@@ -68,10 +87,14 @@ impl Client {
         let (url, body) = (url.to_owned(), body.to_vec());
         tokio::task::spawn_blocking(move || {
             let address = Address::parse(&url)?;
-            let response = agent
+            let mut request = agent
                 .post(address.uri().clone())
                 .header("content-type", content_type)
-                .header("accept", "application/json")
+                .header("accept", "application/json");
+            if let Some(authorization) = &authorization {
+                request = request.header("authorization", authorization);
+            }
+            let response = request
                 .send(&body[..])
                 .map_err(|source| HttpError::Transport {
                     url: url.clone(),

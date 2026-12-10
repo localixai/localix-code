@@ -1,7 +1,8 @@
 //! The link out to the relay, as `serve` keeps it while the person is signed in: one task, the
-//! keeper ([`keeper`]), owns the pure link machine (`localixd-link`), the invites a browser or
-//! another machine pairs under (`crate::invites`), and
-//! what access says of every browser key (`crate::devices::AccessView`). It arms one timer, for the
+//! keeper ([`keeper`]), owns the pure link machine (`localixd-link`), the invites a browser pairs
+//! under (`crate::invites`), and what access says of every browser key
+//! (`crate::devices::AccessView`); another machine of the account is let in by the account's trust
+//! log (`crate::trust`). It arms one timer, for the
 //! moment the machine names (E5, P2), and carries out the machine's effects with the WSS transport
 //! (`localixd-transport`): the link's own socket ([`control`]) and each stream's ([`stream`]),
 //! where the browser's handshake is answered (`localixd_e2e::respond`) and the sealed ACP becomes a
@@ -51,6 +52,9 @@ pub struct RelaySetup {
     pub identity: std::sync::Arc<localixd_e2e::KeyPair>,
     /// The daemon's device key.
     pub device: std::sync::Arc<localixd_e2e::device::DeviceKey>,
+    /// The account's trust log: the link's frames about it go there, and a machine of the
+    /// account opening a stream is checked against it.
+    pub trust: crate::trust::TrustHandle,
 }
 
 /// The link as `serve` keeps it: access read as it is now, the keeper started on it, and the
@@ -81,6 +85,7 @@ pub async fn serve(
         token: relay.token,
         identity: relay.identity,
         device: relay.device,
+        trust: Some(relay.trust),
     };
     // The keeper runs until it is told to stop; nothing waits for its task.
     let (link, desk, _running) = start(setup).await?;
@@ -127,6 +132,8 @@ pub(crate) enum KeeperMail {
         /// Where the stream waits for its grant.
         reply: oneshot::Sender<Result<DeviceGrant, String>>,
     },
+    /// A text frame to say to the relay on the link, if it is up (an enrolment's step).
+    Say(String),
     /// The daemon is ending.
     Stop,
 }
@@ -170,6 +177,12 @@ impl LinkHandle {
     /// handshake ends after it is decided by it.
     pub async fn view(&self, view: AccessView) {
         drop(self.0.send(KeeperMail::View(Box::new(view))).await);
+    }
+
+    /// Says `text` to the relay on the link while it is up; lost when it is not, which the one
+    /// who said it learns by its own deadline.
+    pub async fn say(&self, text: String) {
+        drop(self.0.send(KeeperMail::Say(text)).await);
     }
 
     /// Stops dialling and closes the link and its streams.

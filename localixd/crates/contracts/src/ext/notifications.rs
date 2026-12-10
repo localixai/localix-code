@@ -16,6 +16,7 @@ use crate::ext::terminal_events::{
 };
 use crate::ext::terminal_frame::TerminalFrame;
 use crate::ext::terminals::{TerminalExited, TerminalSecret};
+use crate::ext::trust::{TrustRequestNote, TrustState};
 use crate::ext::usage::UsageChanged;
 use crate::stream::SessionGap;
 
@@ -100,4 +101,8 @@ notifications! {
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
     /// The sign-in to the person's Localix Account changed: where it stands now, whole.
     AuthChangedNote = "_ai.localix/auth/changed": AuthSnapshot;
+    /// A step of an enrolment into the account's trust log, on either side.
+    TrustRequestNoteOf = "_ai.localix/trust/request": TrustRequestNote;
+    /// The account's trust log changed here: all of it now.
+    TrustChangedNote = "_ai.localix/trust/changed": TrustState;
 }

@@ -42,6 +42,7 @@ pub mod terminal_read;
 pub mod terminal_style;
 pub mod terminal_view;
 pub mod terminals;
+pub mod trust;
 pub mod usage;
 
 /// Params that carry nothing but ACP's `_meta`, and results that answer nothing else.

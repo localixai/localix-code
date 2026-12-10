@@ -36,6 +36,7 @@ ed25519-dalek.workspace = true
 # reads them on the daemon. Test-only: `[dependencies]` stay `contracts` alone (R5).
 localixd-config = { path = "../config" }
 localixd-link = { path = "../link" }
+localixd-trust = { path = "../trust" }
 
 [lints]
 workspace = true

@@ -1,5 +1,6 @@
 //! What only `serve` keeps besides the core: the daemon's keys, the person's sign-in, and while
-//! the relay is on, the link and the relay's client (`docs/link.md`, "The machine's side").
+//! the relay is on, the link, the account's trust log and the relay's client (`docs/link.md`,
+//! "The machine's side").
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -11,10 +12,12 @@ use super::RunError;
 use crate::adapters::{Adapters, Mailbox};
 use crate::log::Logger;
 use crate::relay::{Machines, MachinesSetup};
+use crate::watch::AccessFollow;
 
 /// What only `serve` keeps: the daemon's two keys, made on its first start; the person's
 /// sign-in (`crate::account`) with the relay's token; while the relay is on, the link, the
-/// invites it answers and the relay's client (`crate::relay`); the devices' files. Each is handed
+/// invites it answers, the account's trust log (`crate::trust`) and the relay's client
+/// (`crate::relay`); the devices' files. Each is handed
 /// to the adapters; the link's handle, to stop it, and the relay's client, for the listeners.
 pub(super) async fn keep(
     adapters: &mut Adapters,
@@ -38,27 +41,48 @@ pub(super) async fn keep(
         });
         return Ok((None, None));
     };
-    let machines = Machines::new(
-        home.to_path_buf(),
-        MachinesSetup {
-            relay: relay.clone(),
-            token: token.clone(),
-            account: account.changes(),
-            identity: Arc::clone(&identity),
-            device: Arc::clone(&device),
-        },
-        log,
-    );
-    adapters.serve_account(account, Some(machines.clone()));
+    let (trust, inbox) = crate::trust::handle();
+    let machines = Machines::new(MachinesSetup {
+        relay: relay.clone(),
+        token: token.clone(),
+        account: account.changes(),
+        identity: Arc::clone(&identity),
+        device: Arc::clone(&device),
+        trust: trust.clone(),
+    });
+    let changes = account.changes();
+    adapters.serve_account(account, Some((machines.clone(), trust.clone())));
     let setup = crate::link::RelaySetup {
-        relay,
-        token,
-        identity,
-        device,
+        relay: relay.clone(),
+        token: token.clone(),
+        identity: Arc::clone(&identity),
+        device: Arc::clone(&device),
+        trust,
     };
     let (link, keeper) = crate::link::serve(home, env, (log, mailbox.clone(), seed), setup)
         .await
         .map_err(RunError::Link)?;
     adapters.serve_devices(keeper);
+    let follow = AccessFollow {
+        home: home.to_path_buf(),
+        env: env.clone(),
+        log,
+        link: Some(link.clone()),
+        serve: true,
+    };
+    // The keeper runs as long as the daemon: its handle's senders end it.
+    drop(crate::trust::start(crate::trust::TrustSetup {
+        inbox,
+        home: home.to_path_buf(),
+        log,
+        mailbox: mailbox.clone(),
+        relay,
+        token,
+        account: changes,
+        device,
+        identity,
+        link: link.clone(),
+        follow,
+    }));
     Ok((Some(link), Some(machines)))
 }

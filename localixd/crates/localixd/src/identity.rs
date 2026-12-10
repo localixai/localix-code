@@ -1,7 +1,7 @@
 //! The daemon's two keys, each in a file of its own (0600, PKCS #8 in PEM, S4), made by the first
-//! `serve`. `identity.key` is its static X25519 key: browsers and machines pin its public half
-//! when they pair and open every stream with it (Noise `IK`), so whoever holds the file is this
-//! machine to them; its fingerprint is what a person compares. `device.key` is its Ed25519 key:
+//! `serve`. `identity.key` is its static X25519 key: browsers pin its public half when they pair,
+//! and the account's trust log records it for the other machines, and each opens every stream with
+//! it (Noise `IK`), so whoever holds the file is this machine to them; its fingerprint is what a person compares. `device.key` is its Ed25519 key:
 //! the daemon proves to the relay it holds it at every connection (`docs/link.md`, "Admission"),
 //! and the relay names the machine by the device id derived from it. Neither leaves the machine,
 //! and a lost one is a new machine (browsers pair again, the relay lists another device).

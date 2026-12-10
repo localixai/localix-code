@@ -1,12 +1,13 @@
 //! One connection of the fake relay, on a thread of its own: the request routed as the relay
-//! routes it (docs/link.md, "The parts"), `GET /v1/machines` answered, an upgrade admitted
-//! ([`super::admit`]) and then handed to its route: the machine's link with its hello, its spare,
-//! a stream it was asked for, or another daemon's connection to a machine.
+//! routes it (docs/link.md, "The parts"), `GET /v1/machines` and `/v1/log` answered
+//! ([`super::logs`]), an upgrade admitted ([`super::admit`]) and then handed to its route: the
+//! machine's link with its hello, its spare, a stream it was asked for, or another daemon's
+//! connection to a machine.
 
 use super::Dial;
 use super::admit::{bearer, challenge, proved, speaks};
 use super::http::{Head, answer, switch};
-use super::hub::{Admitted, Attached, ToHub};
+use super::hub::{Admitted, Attached, Refusal, ToHub};
 use super::upgraded::Upgraded;
 use localixd_contracts::relay::{PROTOCOL, close};
 use serde_json::Value;
@@ -45,6 +46,9 @@ pub(super) fn serve(mut socket: TcpStream, conn: u64, origin: &str, hub: &SyncSe
     if head.method == "GET" && head.path == "/v1/machines" {
         return machines(&mut socket, who, hub);
     }
+    if head.path == "/v1/log" || head.path.starts_with("/v1/log?") {
+        return super::logs::serve(&mut socket, &head, who, hub);
+    }
     let mut dial = Dial {
         path: head.path.clone(),
         status: 101,
@@ -78,6 +82,7 @@ pub(super) fn serve(mut socket: TcpStream, conn: u64, origin: &str, hub: &SyncSe
     let (commands, told) = sync_channel(1024);
     let who = Admitted {
         conn,
+        token,
         account,
         device,
         commands,
@@ -86,7 +91,7 @@ pub(super) fn serve(mut socket: TcpStream, conn: u64, origin: &str, hub: &SyncSe
         return;
     };
     let _defaults = ws.get_ref().set_read_timeout(Some(READ_STEP));
-    Upgraded::new(ws, hub, attached, stream).run(&told);
+    Upgraded::new(ws, (conn, hub), attached, stream).run(&told);
     let _stopped = hub.send(ToHub::Gone(conn));
 }
 
@@ -122,31 +127,40 @@ fn routed(
             return Some((None, false));
         }
         Route::Spare => {
-            let _gone = hub.send(ToHub::Spare(who));
+            let (reply, answered) = sync_channel(1);
+            let held = (hub.send(ToHub::Spare(who, reply)).ok())
+                .and_then(|()| answered.recv_timeout(WITHIN).ok());
+            if held != Some(true) {
+                return ended(ws, dial, 4403, "untrusted");
+            }
             (None, true)
         }
         Route::Stream(id) => {
             let (reply, answered) = sync_channel(1);
             let claimed = (hub.send(ToHub::Claim { id, who, reply }).ok())
-                .and_then(|()| answered.recv_timeout(WITHIN).ok())
-                .flatten();
-            let Some(attached) = claimed else {
-                return ended(ws, dial, close::OFFLINE, "offline");
-            };
-            (Some(attached), true)
+                .and_then(|()| answered.recv_timeout(WITHIN).ok());
+            match refused(claimed) {
+                Ok(attached) => (Some(attached), true),
+                Err((code, reason)) => return ended(ws, dial, code, reason),
+            }
         }
         Route::Connect(to) => {
             let (reply, answered) = sync_channel(1);
-            let online = (hub.send(ToHub::Connect { who, to, reply }).ok())
+            let joined = (hub.send(ToHub::Connect { who, to, reply }).ok())
                 .and_then(|()| answered.recv_timeout(WITHIN).ok());
-            if online != Some(true) {
-                return ended(ws, dial, close::OFFLINE, "offline");
+            if let Err((code, reason)) = refused(joined) {
+                return ended(ws, dial, code, reason);
             }
             (None, true)
         }
     };
     let _gone = hub.send(ToHub::Dialled(dial.clone()));
     Some(carried)
+}
+
+/// The hub's answer, a hub that did not answer read as the machine offline.
+fn refused<T>(answer: Option<Result<T, Refusal>>) -> Result<T, Refusal> {
+    answer.unwrap_or(Err((close::OFFLINE, "offline")))
 }
 
 /// Where an upgrade of `path` goes, if anywhere.

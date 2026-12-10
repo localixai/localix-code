@@ -11,6 +11,7 @@ in [protocol.md](protocol.md#_ailocalixauthstatus-authbegin-authcancel-authsigno
 ```sh
 localixd login          # in a browser on this machine
 localixd login --code   # with a code typed on any device: for a machine with no browser
+localixd login --enroll-key <key>   # then join the account's devices with an enrolment key
 localixd account        # which account this machine is signed in to
 localixd logout
 ```
@@ -23,7 +24,11 @@ running, `login` and `logout` do the work themselves and the next `serve` reads 
 person finishes or the attempt runs out (ten minutes, or less when the issuer says; it prints that
 moment as this machine's clock shows it, `Waiting until 14:05…`, or in UTC, said so, when the
 system names no zone), and prints
-`Signed in as …`. Ctrl-C cancels the attempt. It opens no browser itself: the address works on any
+`Signed in as …`. Then the machine joins the account's devices ([trust.md](trust.md)): the first
+to sign in starts the account's trust log; any other asks to join, prints the six digits to type
+on a device of the log, and waits until one approves it (`login` ends then, or when the request
+ends; Ctrl-C leaves the request until it runs out). With `--enroll-key` (or
+`LOCALIXD_ENROLL_KEY`) it joins at once. Ctrl-C while signing in cancels the attempt. It opens no browser itself: the address works on any
 browser of this machine. A machine already signed in is refused: `logout` first.
 
 `logout` forgets the sign-in here and asks the issuer to revoke it. When the issuer cannot be
@@ -107,8 +112,8 @@ ever written there (S7).
 ## Who may do what
 
 `_ai.localix/auth/status` is free to every device. Starting, cancelling and signing out need
-`account.manage`, and so do listing and pairing the account's other machines
-([protocol.md](protocol.md#_ailocalixmachineslist-and-machinespair)), which only the `owner`
+`account.manage`, and so does listing the account's other machines
+([protocol.md](protocol.md#_ailocalixmachineslist)), which only the `owner`
 profile allows: `full` does not, since signing the machine into another account changes whose
 machine it is
 ([protocol.md](protocol.md#devices-and-grants)).

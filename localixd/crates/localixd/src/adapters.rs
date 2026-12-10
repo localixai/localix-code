@@ -196,12 +196,12 @@ impl Adapters {
         self.devices.serve(keeper);
     }
 
-    /// Serves the account calls with `keeper`, and the machines' with the relay's client while
-    /// the relay is on, from now on (`localixd serve`).
+    /// Serves the account calls with `keeper`, and the machines' and the trust log's with the
+    /// relay's client and the trust keeper while the relay is on, from now on (`localixd serve`).
     pub fn serve_account(
         &mut self,
         keeper: crate::account::AccountKeeper,
-        machines: Option<crate::relay::Machines>,
+        machines: Option<(crate::relay::Machines, crate::trust::TrustHandle)>,
     ) {
         self.account.serve(keeper, machines, &mut self.tasks);
     }
@@ -345,6 +345,8 @@ impl Executor for Adapters {
             | Input::Devices(..)
             | Input::Account(..)
             | Input::AccountChanged(_)
+            | Input::TrustChanged(_)
+            | Input::TrustRequest(_)
             | Input::Watch(_)
             | Input::Grants(_)
             | Input::Due

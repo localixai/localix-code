@@ -3,7 +3,8 @@
 //! reach the caller as the contract says (its refusals as `-32600`, `-32602` and `-32603`), a
 //! daemon with no keeper says so, and every change the keeper reports is told as
 //! `_ai.localix/auth/changed` to each client that said `initialize`. The keeper is the test's.
-//! The account's machines through the relay (`_ai.localix/machines/*`) are in `account/machines.rs`.
+//! The account's machines through the relay (`_ai.localix/machines/*`) are in `account/machines.rs`,
+//! its trust log (`_ai.localix/trust/*`) in `account/trust.rs`.
 
 #![allow(
     clippy::unwrap_used,
@@ -25,6 +26,8 @@ use serde_json::{Value, json};
 
 #[path = "account/machines.rs"]
 mod machines;
+#[path = "account/trust.rs"]
+mod trust;
 
 const CHANGED: &str = "_ai.localix/auth/changed";
 
@@ -48,6 +51,8 @@ struct Rig {
     reqs: u64,
     answers: BTreeMap<ReqId, Result<Value, (i32, String, Value)>>,
     notes: BTreeMap<ConnId, Vec<Value>>,
+    /// What each client was told of the trust log: the method and its params.
+    trust_notes: BTreeMap<ConnId, Vec<(String, Value)>>,
 }
 
 fn attempt() -> AttemptId {
@@ -77,6 +82,7 @@ impl Rig {
             reqs: 0,
             answers: BTreeMap::new(),
             notes: BTreeMap::new(),
+            trust_notes: BTreeMap::new(),
         }
     }
 
@@ -93,6 +99,14 @@ impl Rig {
                 }
                 Effect::Client(conn, ToClient::Notify { method, params }) if method == CHANGED => {
                     self.notes.entry(conn).or_default().push(params);
+                }
+                Effect::Client(conn, ToClient::Notify { method, params })
+                    if method.starts_with("_ai.localix/trust/") =>
+                {
+                    self.trust_notes
+                        .entry(conn)
+                        .or_default()
+                        .push((method.to_owned(), params));
                 }
                 Effect::Account(ask, call) => {
                     let answer = self.keep(&call);
@@ -141,9 +155,8 @@ impl Rig {
                 message: Some("the server could not be reached".to_owned()),
                 meta: None,
             }),
-            (keeper, AccountAsk::Machines | AccountAsk::Pair { .. }) => {
-                machines::keep(keeper, call)
-            }
+            (Keeper::SignedIn, AccountAsk::Trust(ask)) => trust::keep(ask),
+            (keeper, AccountAsk::Machines | AccountAsk::Trust(_)) => machines::keep(keeper, call),
         }
     }
 

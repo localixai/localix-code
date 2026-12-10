@@ -14,6 +14,7 @@ crates/
   link         1  the link to the relay as a state machine: dials, backoff, silence, spares
   account      1  the Localix Account sign-in as a state machine: OIDC, PKCE, device grant, renewal
   e2e          1  Noise IK and XXpsk3, sealed frames, pairing codes, fingerprints, the device key
+  trust        1  the account's trust log: entries, their rule, sync and standing; the enrolment's code
   files        1  paths kept inside a root, search ranking, watch folding, session-file lines
   git          1  what to ask git and what its answers mean
   registry     1  the ACP registry: entries, what each becomes here, detection over a snapshot
@@ -25,7 +26,7 @@ crates/
   store        2  SQLite
   fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
-  http         2  the relay's machines, the registry, npm packages and the issuer over HTTPS
+  http         2  the relay's machines and log, the registry, npm packages and the issuer over HTTPS
   os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
   testkit      -  deterministic simulation and fakes (tests only)

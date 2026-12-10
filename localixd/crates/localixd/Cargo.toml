@@ -25,6 +25,7 @@ localixd-files = { path = "../files" }
 localixd-fs = { path = "../fs" }
 localixd-git = { path = "../git" }
 localixd-link = { path = "../link" }
+localixd-trust = { path = "../trust" }
 localixd-http = { path = "../http" }
 localixd-harness = { path = "../harness" }
 localixd-process = { path = "../process" }

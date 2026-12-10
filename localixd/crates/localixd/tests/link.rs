@@ -1,8 +1,9 @@
 //! The link's conformance (AGENTS.md V3): each case runs `localixd serve` signed in at a fake
 //! issuer (`localixd_conformance::issuer`) and linked to a fake relay
-//! (`localixd_conformance::relay`), with a browser that pairs and opens as the web does, or a
-//! second machine of the account, and asserts the outcome (close codes and reasons, the device
-//! `initialize` names, the status file, the dials, what `localixd machines` says). Where the
+//! (`localixd_conformance::relay`), with a browser that pairs and opens as the web does, or
+//! other machines that join the account's trust log, and asserts the outcome (close codes and
+//! reasons, the device `initialize` names, the status file, the dials, what `localixd machines`
+//! and `localixd devices` say, the log the relay holds, what a lying relay is caught at). Where the
 //! opened ACP is deterministic it is also compared with its recorded trace (`link/traces/`: the
 //! contract; `LOCALIXD_CONFORMANCE_RECORD=1` rewrites it, for an intended change of it only).
 
@@ -16,16 +17,22 @@
 mod alive;
 #[path = "link/browser.rs"]
 mod browser;
+#[path = "link/lies.rs"]
+mod lies;
 #[path = "link/lifecycle.rs"]
 mod lifecycle;
 #[path = "link/machines.rs"]
 mod machines;
+#[path = "link/members.rs"]
+mod members;
 #[path = "link/pairing.rs"]
 mod pairing;
 #[path = "link/rig.rs"]
 mod rig;
 #[path = "link/tamper.rs"]
 mod tamper;
+#[path = "link/trust.rs"]
+mod trust;
 
 use localixd_conformance::{Failure, Outcome};
 use rig::Rig;
@@ -84,6 +91,15 @@ cases!(
     lifecycle::link_relay_restart_redials,
     lifecycle::link_replaced_by_a_newer_link,
     lifecycle::link_sign_out_closes,
-    machines::link_machines_list_pair_and_reach,
     machines::link_machines_other_account_isolated,
+    trust::link_trust_genesis,
+    trust::link_trust_approve_by_cli_and_reach,
+    trust::link_trust_approve_by_acp,
+    trust::link_trust_wrong_code,
+    trust::link_trust_deny,
+    trust::link_trust_enroll_key_once,
+    trust::link_trust_remove_cuts_a_session,
+    trust::link_trust_unread_is_said,
+    lies::link_trust_rollback_is_refused,
+    lies::link_trust_split_is_found,
 );

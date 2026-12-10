@@ -1,7 +1,9 @@
 //! A client of this machine carried to another machine of the account (`localixd acp --machine`,
-//! the socket's `?machine=`; `docs/link.md`, "Connecting to a machine"): `IK` to the key pinned
-//! when it was paired, the client's `initialize` in message 1, as a browser opens; then each line
-//! sealed into one frame and each frame opened into one line, both ways, until either side ends.
+//! the socket's `?machine=`; `docs/link.md`, "Connecting to a machine"): `IK` to the Noise key the
+//! account's trust log holds for it, message 1 carrying where this machine's log stands and the
+//! client's `initialize`, message 2 where the other's does; two logs that are not one history
+//! stop it (a split). Then each line sealed into one frame and each frame opened into one line,
+//! both ways, until either side ends.
 //! What cannot be reached is answered to the client's `initialize` as an error, so its client
 //! says why rather than a closed connection.
 
@@ -11,9 +13,11 @@ use localixd_e2e::ik::IkInitiator;
 use localixd_e2e::wire::Header;
 use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, PublicKey, Start};
 use localixd_transport::{LineSink, LineStream, Lines, StreamEnd, StreamFrames, StreamSender};
+use localixd_trust::{Standing, payload};
 use serde_json::{Value, json};
 
 use super::connect::Unreached;
+use crate::trust::TrustHandle;
 
 /// Why the machine was not reached, as the client's `initialize` is answered.
 pub(crate) fn refusal(first: &str, words: &str) -> String {
@@ -29,18 +33,21 @@ pub(crate) fn refusal(first: &str, words: &str) -> String {
     .to_string()
 }
 
-/// Opens with `IK` to `pinned` as `identity`, `first` (the client's `initialize`) in message 1:
-/// the channel once the machine answered, or why it did not.
+/// Opens with `IK` to `key` as `identity`, where this machine's log stands and `first` (the
+/// client's `initialize`) in message 1: the channel once the machine answered with a log of the
+/// same history, or why it did not.
 pub(crate) async fn open(
     (sender, frames): (&mut StreamSender, &mut StreamFrames),
-    (identity, pinned): (&KeyPair, &PublicKey),
-    first: &str,
+    (identity, key): (&KeyPair, &PublicKey),
+    (first, trust): (&str, &TrustHandle),
     device: &MachineId,
 ) -> Result<FrameChannel, String> {
     let header = Header::Open;
     let prologue = header.prologue();
-    let opened = IkInitiator::new(Start::new(identity, &prologue), pinned)
-        .and_then(|start| start.write_first(first.as_bytes()));
+    let said = payload::opening(&trust.now().log.head(), first)
+        .map_err(|_unwritten| "the client's first message is not JSON".to_owned())?;
+    let opened = IkInitiator::new(Start::new(identity, &prologue), key)
+        .and_then(|start| start.write_first(&said));
     let (awaiting, message) = opened.map_err(|error| format!("e2e: {error}"))?;
     if sender.send(header.frame(&message)).await.is_err() {
         return Err(closed(frames, device));
@@ -48,22 +55,34 @@ pub(crate) async fn open(
     let Some(answer) = frames.next().await else {
         return Err(closed(frames, device));
     };
-    let (session, _empty) = awaiting
+    let (session, theirs) = awaiting
         .read_answer(&answer)
         .map_err(|error| format!("e2e: {error}"))?;
+    let theirs = payload::read_answer(&theirs).ok_or_else(|| {
+        format!("machine {device} did not say where its trust log stands: update localixd on it")
+    })?;
+    if trust.peer(theirs).await == Standing::Split {
+        return Err(format!(
+            "machine {device} was shown another trust log than this machine: the relay showed \
+             two logs (localixd devices)"
+        ));
+    }
     Ok(session.into_channel(FrameOptions::default()))
 }
 
 /// What a stream closed before the machine answered says.
 fn closed(frames: &StreamFrames, device: &MachineId) -> String {
     match frames.ended() {
-        Some(StreamEnd::Peer { code: 4400, .. }) => format!(
-            "machine {device} has another key than the one pinned here: pair it again \
-             (localixd machines pair {device} <code>)"
+        Some(StreamEnd::Peer { code: 4400, .. }) => {
+            format!("machine {device} has another key than the account's trust log holds for it")
+        }
+        Some(StreamEnd::Peer { code: 4403, reason }) if reason == "split" => format!(
+            "machine {device} was shown another trust log than this machine: the relay showed \
+             two logs (localixd devices)"
         ),
         Some(StreamEnd::Peer { code: 4403, .. }) => format!(
-            "machine {device} does not let this one in: pair it again \
-             (localixd machines pair {device} <code>)"
+            "machine {device} does not let this one in: its trust log does not hold this machine \
+             yet"
         ),
         end => Unreached::of_end(end).words(device),
     }

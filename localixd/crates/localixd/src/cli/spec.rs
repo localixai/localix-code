@@ -197,8 +197,8 @@ pub(crate) const ROOT: Spec = Spec {
                 valued(
                     "--machine <device>",
                     "--machine",
-                    "another machine of your account, paired here (localixd machines pair), \
-                     through localixd serve",
+                    "another machine of your account, a device of its trust log (localixd \
+                     machines lists those online), through localixd serve",
                 ),
             ],
             |given| Command::Acp {
@@ -250,8 +250,8 @@ pub(crate) const ROOT: Spec = Spec {
         ),
         leaf(
             "identity",
-            "this machine's key fingerprint and device id, as another machine shows them once \
-             paired",
+            "this machine's key fingerprint and device id, as `localixd devices` shows them on \
+             the account's other machines",
             &[],
             &[],
             |_| Command::Link(LinkCommand::Identity),

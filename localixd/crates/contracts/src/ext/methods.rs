@@ -31,7 +31,7 @@ use crate::ext::git::{
 };
 use crate::ext::harnesses::{HarnessesListResult, HarnessesRefreshResult};
 use crate::ext::machine::MachineInfoResult;
-use crate::ext::machines::{MachinesListResult, MachinesPairParams, MachinesPairResult};
+use crate::ext::machines::MachinesListResult;
 use crate::ext::manage::{
     HarnessesAddParams, HarnessesAddResult, HarnessesAvailableResult, HarnessesRemoveParams,
     HarnessesRemoveResult,
@@ -57,6 +57,10 @@ use crate::ext::terminal_view::{
 use crate::ext::terminals::{
     TerminalRef, TerminalsListResult, TerminalsOfProcessParams, TerminalsOfProcessResult,
     TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams, TerminalsScrollParams,
+};
+use crate::ext::trust::{
+    TrustApproveParams, TrustDenyParams, TrustEnrollKeyParams, TrustEnrollKeyResult,
+    TrustJoinParams, TrustRemoveParams, TrustRenameParams, TrustRequestsResult, TrustState,
 };
 use crate::ext::usage::UsageListResult;
 
@@ -350,10 +354,26 @@ methods! {
     AuthCancel = "_ai.localix/auth/cancel": AuthCancelParams => Bare;
     /// Signs this machine out: the server asked to revoke it, the daemon forgets it either way.
     AuthSignOut = "_ai.localix/auth/signOut": Bare => AuthSignOutResult;
-    /// The account's other machines that hold a link now, each with whether it is paired here.
+    /// The account's other machines that hold a link now and are devices of its trust log.
     MachinesList = "_ai.localix/machines/list": Bare => MachinesListResult;
-    /// Pairs one of them by the code `localixd devices add` showed on it, and pins its key.
-    MachinesPair = "_ai.localix/machines/pair": MachinesPairParams => MachinesPairResult;
+    /// The account's trust log as this machine holds it.
+    TrustStateGet = "_ai.localix/trust/state": Bare => TrustState;
+    /// The requests to join waiting on this device; listing them shows them to a person.
+    TrustRequests = "_ai.localix/trust/requests": Bare => TrustRequestsResult;
+    /// Adds the device whose code a person typed.
+    TrustApprove = "_ai.localix/trust/approve": TrustApproveParams => TrustState;
+    /// Refuses a request to join.
+    TrustDeny = "_ai.localix/trust/deny": TrustDenyParams => Bare;
+    /// Removes a device, or an enrolment key not used yet, from the log.
+    TrustRemove = "_ai.localix/trust/remove": TrustRemoveParams => TrustState;
+    /// Renames a device of the log.
+    TrustRename = "_ai.localix/trust/rename": TrustRenameParams => TrustState;
+    /// Starts the log, or asks to join it, or joins it with an enrolment key.
+    TrustJoin = "_ai.localix/trust/join": TrustJoinParams => TrustState;
+    /// Adds an enrolment key a new machine may join with once, unattended.
+    TrustEnrollKeyAdd = "_ai.localix/trust/enrollKey": TrustEnrollKeyParams => TrustEnrollKeyResult;
+    /// Forgets the log kept here after a conflict or a split, to read it anew.
+    TrustReset = "_ai.localix/trust/reset": Bare => TrustState;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

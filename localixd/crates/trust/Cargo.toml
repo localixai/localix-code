@@ -1,0 +1,28 @@
+[package]
+name = "localixd-trust"
+description = "An account's device trust log and the short-code enrolment, sans-IO"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+# The device key's Ed25519 signatures and X25519 agreement, and fingerprints (R2).
+localixd-e2e = { path = "../e2e" }
+# The entries' hashes and the short code's derivation (R2's pure vendors, as e2e takes them).
+hkdf.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# `alloc`: the enrolment key's text is wiped on drop as a `String` (`token.rs`).
+zeroize = { workspace = true, features = ["alloc"] }
+
+[dev-dependencies]
+proptest.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

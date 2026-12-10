@@ -1,8 +1,10 @@
-//! The link itself: the relay's text frames (a stream to open, a restart, a throttle), and every
-//! frame heard as a sign the link is alive, until it ends: by the relay's close code, or told
-//! once in fixed words. The relay's pings are answered by tungstenite as they are read.
+//! The link itself: the relay's text frames (a stream to open, a restart, a throttle, the
+//! account's trust log grown, an enrolment's step), and every frame heard as a sign the link is
+//! alive, until it ends: by the relay's close code, or told once in fixed words. The relay's pings
+//! are answered by tungstenite as they are read. The daemon says short texts back on it (a renewed
+//! token, an enrolment's step), one at a time between reads.
 
-use futures::StreamExt as _;
+use futures::{SinkExt as _, StreamExt as _};
 use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
@@ -60,6 +62,21 @@ impl ControlSocket {
             self.ended = Some(event.clone());
         }
         event
+    }
+
+    /// Sends one text frame to the relay. Not to be raced with [`ControlSocket::next`]: the one
+    /// task that reads the link sends between its reads.
+    ///
+    /// # Errors
+    /// The link ended, in the words [`ControlEvent::Ended`] would say it.
+    pub async fn send(&mut self, text: String) -> Result<(), String> {
+        if let Some(ControlEvent::Ended(said)) = &self.ended {
+            return Err(said.clone());
+        }
+        self.socket
+            .send(Message::Text(text.into()))
+            .await
+            .map_err(|error| ended_by(&error).to_owned())
     }
 
     /// Drops the connection at once: no close handshake, which would wait on an end that may be
