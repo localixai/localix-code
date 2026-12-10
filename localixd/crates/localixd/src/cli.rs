@@ -24,10 +24,12 @@ use parse::Outcome;
 pub enum Command {
     /// `serve [--listen] [--allow] [--origin] [--insecure]`.
     Serve(ServeFlags),
-    /// `acp [--embedded]`.
+    /// `acp [--embedded] [--machine <device>]`.
     Acp {
         /// Serve in this process even when `localixd serve` runs.
         embedded: bool,
+        /// Another machine of the account, reached through `localixd serve`.
+        machine: Option<String>,
     },
     /// `stop`.
     Stop,
@@ -43,10 +45,12 @@ pub enum Command {
     },
     /// The `harness` group.
     Harness(Harness),
-    /// `link`, `identity`, `unlink`.
+    /// `link --status`, `identity`.
     Link(LinkCommand),
     /// The `devices` group.
     Devices(DevicesCommand),
+    /// `login`, `logout`, `account`, `machines`.
+    Account(crate::account_command::AccountCommand),
     /// `licenses`.
     Licenses,
 }
@@ -167,7 +171,11 @@ fn dispatch(command: Command) -> ExitCode {
                 ExitCode::from(1)
             }
         },
-        Command::Acp { embedded } => {
+        Command::Acp {
+            machine: Some(device),
+            ..
+        } => crate::acp_machine::run(&device),
+        Command::Acp { embedded, .. } => {
             let mode = if embedded {
                 crate::serve::Mode::Embedded
             } else {
@@ -188,6 +196,7 @@ fn dispatch(command: Command) -> ExitCode {
         }
         Command::Link(link) => crate::link_command::run(link),
         Command::Devices(devices) => crate::devices_command::run(devices),
+        Command::Account(account) => crate::account_command::run(account),
         Command::Licenses => {
             write(false, crate::licenses::NOTICES);
             ExitCode::SUCCESS

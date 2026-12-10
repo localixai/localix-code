@@ -1,5 +1,6 @@
 //! The link's simple model (V1), held against every step of a run: what the status says is true,
-//! no stream leaks, at most one spare, every redial on the backoff's bounds, nothing after Stop.
+//! no stream leaks, at most one spare, every redial on the backoff's bounds or the relay's restart
+//! wait, no dial once a newer link replaced this one, nothing after Stop.
 //! Shared by the properties (`model.rs`) and the simulation (`sim.rs`).
 
 #![allow(dead_code, reason = "each test file uses part of the model")]
@@ -7,7 +8,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use localixd_link::{
-    Control, DialId, Effect, Input, Link, Report, Settings, StreamEvent, StreamKey, Target,
+    Control, DialId, Effect, Input, Link, RESTARTING, Report, Settings, StreamEvent, StreamKey,
+    Target,
 };
 
 /// Where the model has one stream.
@@ -17,6 +19,15 @@ pub(crate) enum Phase {
     /// A spare open and unused.
     Open,
     Adopted,
+}
+
+/// How the link's life stands.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Over {
+    #[default]
+    No,
+    Replaced,
+    Stopped,
 }
 
 /// What the model knows of one run.
@@ -31,7 +42,11 @@ pub(crate) struct Model {
     /// The latest dial of the link and whether it is open and said up.
     latest: Option<DialId>,
     said_up: bool,
-    stopped: bool,
+    /// Whether the link was stopped, or a newer link of this device took the relay (nothing is
+    /// dialled after either).
+    over: Over,
+    /// The wait the relay said before its restart, on the open link.
+    restart_ms: Option<u64>,
     pub(crate) streams: BTreeMap<StreamKey, (Target, Phase)>,
     seen: BTreeSet<StreamKey>,
     /// Every key ever dialled, in order, for a run to pick from.
@@ -64,7 +79,7 @@ impl Model {
         out: &[Effect],
         link: &Link,
     ) -> Result<(), String> {
-        if self.stopped {
+        if self.over == Over::Stopped {
             return if out.is_empty() {
                 Ok(())
             } else {
@@ -72,6 +87,7 @@ impl Model {
             };
         }
         let stop = matches!(input, Some(Input::Stop));
+        self.heard_restart(input);
         for effect in out {
             self.effect(input, effect, stop)?;
         }
@@ -79,7 +95,7 @@ impl Model {
             self.stream_input(*key, event, out)?;
         }
         if stop {
-            self.stopped = true;
+            self.over = Over::Stopped;
             self.said_up = false;
             if !self.streams.is_empty() {
                 return Err(format!("streams left open at Stop: {:?}", self.streams));
@@ -93,9 +109,12 @@ impl Model {
             ));
         }
         let was_dropped = was_up && !link.is_up() && !stop;
-        let said_down = out
-            .iter()
-            .any(|effect| matches!(effect, Effect::Report(Report::Down { .. })));
+        let said_down = out.iter().any(|effect| {
+            matches!(
+                effect,
+                Effect::Report(Report::Down { .. } | Report::Replaced)
+            )
+        });
         if was_dropped && !said_down {
             return Err(format!("an up link dropped with no Down: {out:?}"));
         }
@@ -107,10 +126,27 @@ impl Model {
         if spares > 1 {
             return Err(format!("{spares} spares"));
         }
-        if !self.stopped && link.next_due().is_none() {
+        if self.over == Over::No && link.next_due().is_none() {
             return Err("a started link with nothing due".to_owned());
         }
         Ok(())
+    }
+
+    /// A restart said on the open link names the wait of the Down its 1012 brings.
+    fn heard_restart(&mut self, input: Option<&Input>) {
+        let Some(Input::Control(dial, Control::Text(text))) = input else {
+            return;
+        };
+        if Some(*dial) != self.latest || !self.said_up {
+            return;
+        }
+        let wait = text
+            .strip_prefix(r#"{"restarting":{"inMs":"#)
+            .and_then(|rest| rest.strip_suffix("}}"))
+            .and_then(|ms| ms.parse::<u64>().ok());
+        if let Some(ms) = wait {
+            self.restart_ms = Some(ms.min(self.most_ms));
+        }
     }
 
     fn effect(&mut self, input: Option<&Input>, effect: &Effect, stop: bool) -> Result<(), String> {
@@ -119,8 +155,8 @@ impl Model {
         }
         match effect {
             Effect::DialControl { dial, .. } => {
-                if self.said_up {
-                    return Err("a dial while up".to_owned());
+                if self.said_up || self.over == Over::Replaced {
+                    return Err("a dial while up or replaced".to_owned());
                 }
                 if !self.dials.is_empty() && !std::mem::take(&mut self.armed) {
                     self.wait_ms = (self.wait_ms * 2).min(self.most_ms);
@@ -142,18 +178,28 @@ impl Model {
                 self.wait_ms = self.first_ms;
                 self.ups += 1;
             }
-            Effect::Report(Report::Down { retry_in, .. }) => {
+            Effect::Report(Report::Down { reason, retry_in }) => {
                 let retry = millis(*retry_in);
-                if retry * 2 < self.wait_ms || retry > self.wait_ms {
-                    return Err(format!("a redial in {retry} ms, the wait {}", self.wait_ms));
-                }
                 if self.armed {
                     return Err("two Downs for one dial".to_owned());
                 }
-                self.wait_ms = (self.wait_ms * 2).min(self.most_ms);
+                self.down_wait(reason == RESTARTING, retry)?;
                 self.armed = true;
                 self.said_up = false;
                 self.downs += 1;
+            }
+            Effect::Report(Report::Replaced) => {
+                if self.over == Over::Replaced {
+                    return Err("replaced twice".to_owned());
+                }
+                self.over = Over::Replaced;
+                self.said_up = false;
+                self.restart_ms = None;
+            }
+            Effect::Report(Report::Throttled { .. }) => {
+                if !self.said_up {
+                    return Err("throttled while not up".to_owned());
+                }
             }
             Effect::Report(Report::Refused { .. }) => {}
             Effect::DialStream { key, target, .. } => {
@@ -176,6 +222,28 @@ impl Model {
                 other => return Err(format!("adopted {key:?} from {other:?}")),
             },
         }
+        Ok(())
+    }
+
+    /// The wait of a Down against the backoff: a restart resets it and waits the relay's time,
+    /// or the first wait jittered; any other drop waits the current one jittered and doubles it.
+    fn down_wait(&mut self, restart: bool, retry: u64) -> Result<(), String> {
+        let told = self.restart_ms.take();
+        if restart {
+            if let Some(ms) = told {
+                self.wait_ms = self.first_ms;
+                return if retry == ms {
+                    Ok(())
+                } else {
+                    Err(format!("a restart in {retry} ms, the relay said {ms}"))
+                };
+            }
+            self.wait_ms = self.first_ms;
+        }
+        if retry * 2 < self.wait_ms || retry > self.wait_ms {
+            return Err(format!("a redial in {retry} ms, the wait {}", self.wait_ms));
+        }
+        self.wait_ms = (self.wait_ms * 2).min(self.most_ms);
         Ok(())
     }
 

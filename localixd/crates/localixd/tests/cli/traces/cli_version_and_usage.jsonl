@@ -26,6 +26,11 @@
 {"args":["devices","add","--profile"],"code":2,"stdout":"","stderr":"error: option '--profile <profile>' argument missing\n"}
 {"args":["devices","add","a","b"],"code":2,"stdout":"","stderr":"error: too many arguments for 'add'. Expected 1 argument but got 2: a, b.\n"}
 {"args":["devices","show"],"code":2,"stdout":"","stderr":"error: missing required argument 'id'\n"}
-{"args":["link"],"code":2,"stdout":"","stderr":"a code, please: localixd link XXXX-XXXX-XXXX (or --status)\n"}
-{"args":["link","a","b"],"code":2,"stdout":"","stderr":"error: too many arguments for 'link'. Expected 1 argument but got 2: a, b.\n"}
-{"args":["link","--service"],"code":2,"stdout":"","stderr":"error: option '--service <address>' argument missing\n"}
+{"args":["link"],"code":2,"stdout":"","stderr":"localixd link --status says how the link fares; localixd login links this machine\n"}
+{"args":["link","a"],"code":2,"stdout":"","stderr":"error: too many arguments for 'link'. Expected 0 arguments but got 1: a.\n"}
+{"args":["link","--service"],"code":2,"stdout":"","stderr":"error: unknown option '--service'\n"}
+{"args":["machines","a"],"code":2,"stdout":"","stderr":"error: too many arguments for 'machines'. Expected 0 arguments but got 1: a.\n"}
+{"args":["machines","pair"],"code":2,"stdout":"","stderr":"error: missing required argument 'device'\n"}
+{"args":["machines","pair","a"],"code":2,"stdout":"","stderr":"error: missing required argument 'code'\n"}
+{"args":["acp","--machine"],"code":2,"stdout":"","stderr":"error: option '--machine <device>' argument missing\n"}
+{"args":["acp","--machine","not-a-device"],"code":2,"stdout":"","stderr":"localixd: not-a-device is not a device id: 32 lower-case hex characters, as localixd machines lists them\n"}

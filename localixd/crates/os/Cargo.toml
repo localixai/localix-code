@@ -16,7 +16,7 @@ rustix = { workspace = true, features = ["fs", "termios"] }
 
 # Windows' own calls, in `src/windows/` alone (AGENTS.md R6, P5): access lists, file facts and
 # junctions, job objects, the thread list a suspended child is let run from, pseudo consoles,
-# named pipes and the console's size, each feature for those calls alone. tokio for what the
+# named pipes, the console's size and the time zone's bias, each feature for those calls alone. tokio for what the
 # adapters' Windows sides wait on: a pipe made with its access list (`net`), a process's end told
 # by the thread pool (`sync`), a pseudo console closed off the runtime's threads (`rt`), the
 # pauses of a busy pipe (`time`). The copy tokio already links (windows-sys 0.61.2): no second
@@ -37,6 +37,7 @@ windows-sys = { workspace = true, features = [
   "Win32_System_Registry",
   "Win32_System_SystemInformation",
   "Win32_System_Threading",
+  "Win32_System_Time",
   "Win32_System_WindowsProgramming",
   "Win32_UI_Shell",
 ] }

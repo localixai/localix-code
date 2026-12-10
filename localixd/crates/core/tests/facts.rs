@@ -124,6 +124,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
             | Effect::Log(_)
             | Effect::Exit
             | Effect::Devices(..)
+            | Effect::Account(..)
             | Effect::Mcp(..)
             | Effect::FollowLog(_) => continue,
         };

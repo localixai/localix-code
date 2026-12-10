@@ -1,15 +1,6 @@
-//! `daemon.toml`: where the daemon listens, its link set and taken out, and its edits keeping the
-//! person's text.
+//! `daemon.toml`: where the daemon listens, the relay it links to, and what it writes back.
 
-use localixd_config::daemon::{DaemonSettings, Host, Link, Terminals};
-
-const URL: &str = "wss://remote.example.com/daemon/link";
-
-fn link() -> Link {
-    Link {
-        url: URL.try_into().unwrap(),
-    }
-}
+use localixd_config::daemon::{DaemonSettings, Host, Terminals};
 
 fn parse(text: &str) -> DaemonSettings {
     DaemonSettings::parse(text).unwrap()
@@ -21,7 +12,8 @@ fn defaults_to_the_socket_alone() {
     assert!(settings.listen.socket);
     assert_eq!(settings.listen.tcp, None);
     assert_eq!(settings.listen.allowed_origins, []);
-    assert_eq!(settings.link, None);
+    let relay = settings.relay.relay().unwrap();
+    assert_eq!(relay.as_str(), "https://relay.localix.ai");
 }
 
 #[test]
@@ -59,96 +51,50 @@ fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
 }
 
 #[test]
-fn an_empty_file_gets_the_table_alone() {
-    let edited = DaemonSettings::edit_link("", Some(&link())).unwrap();
-    assert_eq!(edited.text, format!("[link]\nurl = \"{URL}\"\n"));
-    assert_eq!(parse(&edited.text).link, Some(link()));
-}
-
-#[test]
-fn the_rest_of_the_file_and_its_comments_are_kept_a_link_replaced_in_place() {
-    let before = [
-        "# where serve listens",
-        "[listen]",
-        "tcp = \"127.0.0.1:7787\" # for the browser",
-        "",
-        "[link] # the way out",
-        "url = \"ws://127.0.0.1:9/daemon/link\"",
-        "",
-    ]
-    .join("\n");
-    let edited = DaemonSettings::edit_link(&before, Some(&link())).unwrap();
-    assert!(!edited.rewritten);
-    assert!(edited.text.contains("# where serve listens"));
+fn a_relay_is_set_turned_off_and_written_back_as_said() {
+    let set = parse("[relay]\nurl = \"https://relay.example\"\n");
+    assert_eq!(set.relay.relay().unwrap().origin(), "https://relay.example");
+    let printed = set.print().unwrap();
     assert!(
-        edited
-            .text
-            .contains("tcp = \"127.0.0.1:7787\" # for the browser")
+        printed.contains("[relay]\nurl = \"https://relay.example\""),
+        "{printed}"
     );
-    assert!(edited.text.contains("[link] # the way out"));
-    let read = parse(&edited.text);
-    assert_eq!(read.link, Some(link()));
-    assert_eq!(read.listen.tcp.unwrap().port, 7787);
+    assert_eq!(parse(&printed), set);
+    let off = parse("[relay]\nenabled = false\n");
+    assert_eq!(off.relay.relay(), None);
+    assert_eq!(parse(&off.print().unwrap()), off);
+    assert!(!parse("").print().unwrap().contains("[relay]"));
 }
 
 #[test]
-fn taking_the_link_out_leaves_the_rest() {
-    let before = "[listen]\nsocket = true\n\n[link]\nurl = \"wss://a.example/l\"\n";
-    let edited = DaemonSettings::edit_link(before, None).unwrap();
-    assert!(!edited.text.contains("[link]"));
-    let read = parse(&edited.text);
-    assert!(read.listen.socket);
-    assert_eq!(read.link, None);
-    let alone = DaemonSettings::edit_link("[listen]\nsocket = true\n", None).unwrap();
-    assert_eq!(alone.text, "[listen]\nsocket = true\n");
-}
-
-/// An inline table is edited where it is, not the file written afresh.
-#[test]
-fn an_inline_table_the_line_edit_could_not_place_says_the_same() {
-    let edited =
-        DaemonSettings::edit_link("link = { url = \"wss://a.example/l\" }\n", Some(&link()))
-            .unwrap();
-    assert_eq!(parse(&edited.text).link, Some(link()));
-    assert!(!edited.rewritten, "{}", edited.text);
-}
-
-#[test]
-fn a_link_that_still_names_a_device_is_a_broken_file_links_name_none() {
-    let named = "[link]\nurl = \"wss://a.example/l\"\ndevice = \"remote\"\n";
-    assert!(DaemonSettings::edit_link(named, Some(&link())).is_err());
-}
-
-#[test]
-fn a_broken_file_throws() {
-    assert!(DaemonSettings::edit_link("[listen]\nnope = 1\n", Some(&link())).is_err());
-}
-
-#[test]
-fn a_link_is_wss_or_ws_to_this_machine() {
+fn a_relay_is_https_or_http_to_this_machine_and_an_origin_alone() {
     for good in [
-        URL,
-        "ws://127.0.0.1:9/l",
-        "ws://localhost/l",
-        "ws://[::1]/l",
-        "WSS://Remote.Example/l",
+        "https://relay.example",
+        "http://127.0.0.1:9",
+        "ws://localhost:9",
+        "wss://r.example",
     ] {
-        assert!(
-            localixd_config::daemon::LinkUrl::try_from(good).is_ok(),
-            "{good}"
-        );
+        let text = format!("[relay]\nurl = \"{good}\"\n");
+        assert!(DaemonSettings::parse(&text).is_ok(), "{good}");
     }
     for bad in [
-        "ws://remote.example/l",
-        "https://a.example/l",
-        "wss://",
-        "ws://10.0.0.1/l",
+        "http://relay.example",
+        "https://relay.example/v1/link",
+        "ftp://r.example",
+        "\"\"",
     ] {
-        assert!(
-            localixd_config::daemon::LinkUrl::try_from(bad).is_err(),
-            "{bad}"
-        );
+        let text = format!("[relay]\nurl = \"{bad}\"\n");
+        assert!(DaemonSettings::parse(&text).is_err(), "{bad}");
     }
+    assert!(DaemonSettings::parse("[relay]\nenabled = \"yes\"\n").is_err());
+    assert!(DaemonSettings::parse("[relay]\ntoken = \"t\"\n").is_err());
+}
+
+/// The `[link]` table of the old pairing is gone: a file that still has one is a broken file.
+#[test]
+fn a_link_table_is_refused_and_a_broken_file_throws() {
+    assert!(DaemonSettings::parse("[link]\nurl = \"wss://a.example/l\"\n").is_err());
+    assert!(DaemonSettings::parse("[listen]\nnope = 1\n").is_err());
 }
 
 #[test]
@@ -165,7 +111,7 @@ fn harnesses_idle_minutes_is_one_minute_to_a_week_and_unset_says_the_daemons_own
 }
 
 #[test]
-fn harnesses_are_written_only_when_set_and_kept_by_a_link_edit() {
+fn harnesses_are_written_only_when_set() {
     assert!(!parse("").print().unwrap().contains("[harnesses]"));
     let set = parse("[harnesses]\nidle_minutes = 30\n");
     let printed = set.print().unwrap();
@@ -174,10 +120,6 @@ fn harnesses_are_written_only_when_set_and_kept_by_a_link_edit() {
         "{printed}"
     );
     assert_eq!(parse(&printed), set);
-    let edited =
-        DaemonSettings::edit_link("[harnesses]\nidle_minutes = 30\n", Some(&link())).unwrap();
-    assert_eq!(edited.config.harnesses, set.harnesses);
-    assert_eq!(parse(&edited.text).link, Some(link()));
 }
 
 #[test]
@@ -213,6 +155,35 @@ fn terminals_limits_are_bounded_unset_say_the_daemons_own_and_are_written_back()
         "kept = 1",
     ] {
         let text = format!("[terminals]\n{bad}\n");
+        assert!(DaemonSettings::parse(&text).is_err(), "{bad}");
+    }
+}
+
+/// "the sign-in's issuer is the Localix Account unless `[account] issuer` names another, which is
+/// https, or http to this machine alone"
+#[test]
+fn account_issuer_defaults_to_localix_and_refuses_plain_http_elsewhere() {
+    let unset = parse("");
+    assert_eq!(
+        unset.account.issuer().as_str(),
+        "https://account.localix.ai"
+    );
+    assert!(!unset.print().unwrap().contains("[account]"));
+    let set = parse("[account]\nissuer = \"http://127.0.0.1:8080/\"\n");
+    assert_eq!(set.account.issuer().as_str(), "http://127.0.0.1:8080");
+    let printed = set.print().unwrap();
+    assert!(
+        printed.contains("[account]\nissuer = \"http://127.0.0.1:8080\""),
+        "{printed}"
+    );
+    assert_eq!(parse(&printed), set);
+    for bad in [
+        "issuer = \"http://account.example.com\"",
+        "issuer = \"https://account.example.com/?x=1\"",
+        "issuer = \"https://user@account.example.com\"",
+        "client_id = \"other\"",
+    ] {
+        let text = format!("[account]\n{bad}\n");
         assert!(DaemonSettings::parse(&text).is_err(), "{bad}");
     }
 }

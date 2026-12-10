@@ -8,6 +8,7 @@
 
 mod bound;
 mod gate;
+mod machine;
 mod owner;
 mod tickets;
 
@@ -52,6 +53,9 @@ pub struct ListenSetup {
     pub allowed: Vec<String>,
     /// The owner's token (`token`, made at the first `serve`) by its SHA-256 in hex.
     pub owner: String,
+    /// The relay's client, which carries the socket's `?machine=` to another machine; none
+    /// while the relay is off.
+    pub machines: Option<crate::relay::Machines>,
 }
 
 /// One request for the gate, and where its decision goes.
@@ -157,6 +161,7 @@ where
             return drop(request.respond(&response).await);
         }
         Decision::Upgrade(grant) => grant,
+        Decision::Machine(device) => return machine::carry(request, device, &setup).await,
     };
     let (revoke, revoked) = oneshot::channel();
     let id = connection_id();

@@ -1,300 +1,238 @@
-//! One socket of the fake relay, on a thread of its own: the request routed as the api routes it
-//! (docs/link.md, "The parts"), then, once upgraded, its WebSocket read and written by this
-//! thread alone, told what to do by the hub, pinged when quiet as the api pings.
+//! One connection of the fake relay, on a thread of its own: the request routed as the relay
+//! routes it (docs/link.md, "The parts"), `GET /v1/machines` answered, an upgrade admitted
+//! ([`super::admit`]) and then handed to its route: the machine's link with its hello, its spare,
+//! a stream it was asked for, or another daemon's connection to a machine.
 
-use super::http::{Head, answer, machine, switch};
-use super::hub::{Attached, Command, Socket, ToHub, lost};
-use super::{Closed, Dial, Received, Seen, Way};
+use super::Dial;
+use super::admit::{bearer, challenge, proved, speaks};
+use super::http::{Head, answer, switch};
+use super::hub::{Admitted, Attached, ToHub};
+use super::upgraded::Upgraded;
+use localixd_contracts::relay::{PROTOCOL, close};
+use serde_json::Value;
 use std::io::ErrorKind;
-use std::net::{Shutdown, TcpStream};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, sync_channel};
+use std::net::TcpStream;
+use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 use tungstenite::protocol::frame::CloseFrame;
 use tungstenite::protocol::{Role, WebSocket};
 use tungstenite::{Error, Message};
 
-/// The api pings a socket quiet for this long (docs/link.md, "Liveness").
-const PING_AFTER: Duration = Duration::from_secs(24);
 /// How long one read waits before the thread looks at its commands again.
 const READ_STEP: Duration = Duration::from_millis(10);
-/// How long a request's head may take to come.
-const HEAD_WITHIN: Duration = Duration::from_secs(10);
+/// How long a request's head, a proof or a hello may take to come.
+const WITHIN: Duration = Duration::from_secs(10);
+/// The most a hello may be.
+const HELLO_MOST: usize = 8 * 1024;
 
 /// Where an upgrade goes.
 enum Route {
     Link,
     Spare,
     Stream(String),
+    Connect(String),
 }
 
-/// Serves one accepted connection to its end.
-pub(super) fn serve(mut socket: TcpStream, conn: u64, token: &str, hub: &SyncSender<ToHub>) {
+/// Serves one accepted connection to its end, for the relay at `origin`.
+pub(super) fn serve(mut socket: TcpStream, conn: u64, origin: &str, hub: &SyncSender<ToHub>) {
     // A socket whose options cannot be set is served with the defaults.
-    let _defaults = socket.set_read_timeout(Some(HEAD_WITHIN));
+    let _defaults = socket.set_read_timeout(Some(WITHIN));
     let _nagle = socket.set_nodelay(true);
     let Some(head) = Head::read(&mut socket) else {
         return;
     };
-    if head.method == "POST" && head.path == "/daemon/pair" {
-        return pair(&mut socket, &head, hub);
+    let who = bearer(head.header("authorization"), origin);
+    if head.method == "GET" && head.path == "/v1/machines" {
+        return machines(&mut socket, who, hub);
     }
+    let mut dial = Dial {
+        path: head.path.clone(),
+        status: 101,
+        closed: None,
+        account: who.as_ref().map(|(_, account)| account.clone()),
+        device: None,
+        hello: None,
+    };
+    let refused = |socket: &mut TcpStream, mut dial: Dial, status: u16| {
+        dial.status = status;
+        let _gone = hub.send(ToHub::Dialled(dial));
+        answer(socket, status, "");
+    };
     let Some(route) = route(&head.path) else {
-        return answer(&mut socket, 404, "");
+        return refused(&mut socket, dial, 404);
     };
-    let dialled = |status: u16, machine| {
-        let path = head.path.clone();
-        let _gone = hub.send(ToHub::Dialled(Dial {
-            path,
-            status,
-            machine,
-        }));
-    };
-    if head.header("authorization") != Some(&format!("Bearer {token}")) {
-        dialled(401, None);
-        return answer(&mut socket, 401, "");
+    if !speaks(head.header("sec-websocket-protocol")) {
+        return refused(&mut socket, dial, 426);
     }
+    let Some((token, account)) = who else {
+        return refused(&mut socket, dial, 401);
+    };
+    if !switch(&mut socket, &head, PROTOCOL) {
+        return;
+    }
+    let mut ws = WebSocket::from_raw_socket(socket, Role::Server, None);
+    let Some(device) = admitted(&mut ws, origin, &token) else {
+        return shut(&mut ws, dial, close::PROOF, "proof", hub);
+    };
+    dial.device = Some(device.clone());
     let (commands, told) = sync_channel(1024);
-    let (socket_kind, attached) = match route {
+    let who = Admitted {
+        conn,
+        account,
+        device,
+        commands,
+    };
+    let Some((attached, stream)) = routed(&mut ws, route, who, &mut dial, hub) else {
+        return;
+    };
+    let _defaults = ws.get_ref().set_read_timeout(Some(READ_STEP));
+    Upgraded::new(ws, hub, attached, stream).run(&told);
+    let _stopped = hub.send(ToHub::Gone(conn));
+}
+
+/// The device a socket proves it holds the key of, answering the relay's challenge.
+fn admitted(ws: &mut WebSocket<TcpStream>, origin: &str, token: &str) -> Option<String> {
+    let (bytes, asked) = challenge();
+    ws.send(Message::Text(asked.into())).ok()?;
+    proved(&text_within(ws)?, origin, &bytes, token)
+}
+
+/// An admitted socket handed to its route: what it carries to and whether it is a stream, or
+/// `None` once it was ended there. The dial is said to the hub either way.
+fn routed(
+    ws: &mut WebSocket<TcpStream>,
+    route: Route,
+    who: Admitted,
+    dial: &mut Dial,
+    hub: &SyncSender<ToHub>,
+) -> Option<(Option<Attached>, bool)> {
+    let ended = |ws: &mut WebSocket<TcpStream>, dial: &Dial, code: u16, reason: &str| {
+        shut(ws, dial.clone(), code, reason, hub);
+        None
+    };
+    let carried = match route {
         Route::Link => {
-            let Some(facts) = machine(head.header("localix-machine")) else {
-                dialled(400, None);
-                return answer(&mut socket, 400, "");
+            let Some(hello) = text_within(ws).and_then(|text| hello(&text)) else {
+                return ended(ws, dial, 1008, "no hello");
             };
-            dialled(101, Some(facts));
-            (Some(Socket::Link), None)
+            dial.hello = Some(hello.clone());
+            // Said with the link, so a case that waited for the link reads its dial.
+            let dial = dial.clone();
+            let _gone = hub.send(ToHub::Linked { who, hello, dial });
+            return Some((None, false));
         }
         Route::Spare => {
-            dialled(101, None);
-            (Some(Socket::Spare), None)
+            let _gone = hub.send(ToHub::Spare(who));
+            (None, true)
         }
         Route::Stream(id) => {
             let (reply, answered) = sync_channel(1);
-            let claim = ToHub::Claim {
-                id,
-                conn,
-                commands: commands.clone(),
-                reply,
-            };
-            let attached = hub
-                .send(claim)
-                .ok()
-                .and_then(|()| answered.recv_timeout(HEAD_WITHIN).ok())
+            let claimed = (hub.send(ToHub::Claim { id, who, reply }).ok())
+                .and_then(|()| answered.recv_timeout(WITHIN).ok())
                 .flatten();
-            let Some(attached) = attached else {
-                dialled(403, None);
-                return answer(&mut socket, 403, "");
+            let Some(attached) = claimed else {
+                return ended(ws, dial, close::OFFLINE, "offline");
             };
-            dialled(101, None);
-            (None, Some(attached))
+            (Some(attached), true)
+        }
+        Route::Connect(to) => {
+            let (reply, answered) = sync_channel(1);
+            let online = (hub.send(ToHub::Connect { who, to, reply }).ok())
+                .and_then(|()| answered.recv_timeout(WITHIN).ok());
+            if online != Some(true) {
+                return ended(ws, dial, close::OFFLINE, "offline");
+            }
+            (None, true)
         }
     };
-    if !switch(&mut socket, &head) {
-        return;
-    }
-    if let Some(socket_kind) = socket_kind {
-        let up = ToHub::Up {
-            conn,
-            socket: socket_kind,
-            commands,
-        };
-        if hub.send(up).is_err() {
-            return;
-        }
-    }
-    let _defaults = socket.set_read_timeout(Some(READ_STEP));
-    let ws = WebSocket::from_raw_socket(socket, Role::Server, None);
-    Upgraded::new(ws, hub, attached).run(&told);
-    let _stopped = hub.send(ToHub::Gone(conn));
+    let _gone = hub.send(ToHub::Dialled(dial.clone()));
+    Some(carried)
 }
 
 /// Where an upgrade of `path` goes, if anywhere.
 fn route(path: &str) -> Option<Route> {
-    match path.strip_prefix("/daemon/link")? {
-        "" => Some(Route::Link),
-        "/spare" => Some(Route::Spare),
-        rest => rest
-            .strip_prefix('/')
-            .filter(|id| !id.is_empty())
-            .map(|id| Route::Stream(id.into())),
+    if path == "/v1/link" {
+        return Some(Route::Link);
     }
+    let named = |prefix: &str| {
+        path.strip_prefix(prefix)
+            .filter(|rest| !rest.is_empty() && !rest.contains('/'))
+            .map(str::to_owned)
+    };
+    if let Some(id) = named("/v1/stream/") {
+        return Some(if id == "spare" {
+            Route::Spare
+        } else {
+            Route::Stream(id)
+        });
+    }
+    named("/v1/connect/").map(Route::Connect)
 }
 
-/// `POST /daemon/pair`: the body kept, and the answer the hub gives.
-fn pair(socket: &mut TcpStream, head: &Head, hub: &SyncSender<ToHub>) {
-    let body = head
-        .body(socket)
-        .and_then(|body| serde_json::from_slice(&body).ok())
-        .unwrap_or_default();
+/// `GET /v1/machines`: the bearer's account's machines online, or 401.
+fn machines(socket: &mut TcpStream, who: Option<(String, String)>, hub: &SyncSender<ToHub>) {
+    let Some((_, account)) = who else {
+        return answer(socket, 401, "");
+    };
     let (reply, answered) = sync_channel(1);
-    let answered = hub
-        .send(ToHub::Pair { body, reply })
-        .ok()
-        .and_then(|()| answered.recv_timeout(HEAD_WITHIN).ok());
-    let (status, text) = answered.unwrap_or_else(|| (500, String::new()));
-    answer(socket, status, &text);
+    let body = (hub.send(ToHub::Machines { account, reply }).ok())
+        .and_then(|()| answered.recv_timeout(WITHIN).ok());
+    match body {
+        Some(body) => answer(socket, 200, &body),
+        None => answer(socket, 500, ""),
+    }
 }
 
-/// An upgraded socket and what it carries.
-struct Upgraded<'a> {
-    ws: WebSocket<TcpStream>,
-    hub: &'a SyncSender<ToHub>,
-    attached: Option<Attached>,
-    /// What the daemon sent on a spare before a browser took it.
-    early: Vec<Vec<u8>>,
-    /// Frames delivered toward the browser, the tamper's index.
-    delivered: usize,
-    silent: bool,
-    writable: bool,
-    closed_told: bool,
-    last: Instant,
+/// A hello frame's facts, `{"hello":{name,hostname,version,noise}}` within 8 KiB, each a text
+/// that is not empty.
+fn hello(text: &str) -> Option<Value> {
+    if text.len() > HELLO_MOST {
+        return None;
+    }
+    let value: Value = serde_json::from_str(text).ok()?;
+    let hello = value.get("hello")?;
+    let filled = |name: &str| hello[name].as_str().is_some_and(|text| !text.is_empty());
+    ["name", "hostname", "version", "noise"]
+        .into_iter()
+        .all(filled)
+        .then(|| hello.clone())
 }
 
-impl<'a> Upgraded<'a> {
-    fn new(
-        ws: WebSocket<TcpStream>,
-        hub: &'a SyncSender<ToHub>,
-        attached: Option<Attached>,
-    ) -> Self {
-        Self {
-            ws,
-            hub,
-            attached,
-            early: Vec::new(),
-            delivered: 0,
-            silent: false,
-            writable: true,
-            closed_told: false,
-            last: Instant::now(),
-        }
-    }
-
-    fn run(mut self, told: &Receiver<Command>) {
-        loop {
-            loop {
-                match told.try_recv() {
-                    Ok(Command::Stop) | Err(TryRecvError::Disconnected) => return,
-                    Ok(command) => self.obey(command),
-                    Err(TryRecvError::Empty) => break,
-                }
-            }
-            if self.silent {
-                // Nothing read, nothing answered: only a stop ends it, and the socket with it.
-                match told.recv_timeout(Duration::from_secs(1)) {
-                    Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => return,
-                    Ok(_) | Err(RecvTimeoutError::Timeout) => continue,
-                }
-            }
-            if !self.read_once() {
-                return;
-            }
-            if self.writable && self.last.elapsed() >= PING_AFTER {
-                self.write(Message::Ping(Vec::new().into()));
-            }
-            if self.writable {
-                // Pongs and close answers go out here; a socket gone is found by the next read.
-                let _later = self.ws.flush();
-            }
-        }
-    }
-
-    fn obey(&mut self, command: Command) {
-        match command {
-            Command::Binary(frame) => self.write(Message::Binary(frame.into())),
-            Command::Text(text) => self.write(Message::Text(text.into())),
-            Command::Close(code, reason) => {
-                let frame = CloseFrame {
-                    code: code.into(),
-                    reason: reason.into(),
-                };
-                let _gone = self.ws.close(Some(frame));
-            }
-            Command::Silent => self.silent = true,
-            Command::HalfClose => {
-                self.writable = false;
-                let _gone = self.ws.get_ref().shutdown(Shutdown::Write);
-            }
-            Command::Attach(attached) => {
-                self.attached = Some(attached);
-                for frame in std::mem::take(&mut self.early) {
-                    self.deliver(frame);
-                }
-            }
-            Command::Stop => {}
-        }
-    }
-
-    fn write(&mut self, message: Message) {
-        if self.writable {
-            self.last = Instant::now();
-            // A socket gone is found by the next read.
-            let _gone = self.ws.send(message);
-        }
-    }
-
-    /// One read; `false` once the socket is over.
-    fn read_once(&mut self) -> bool {
-        match self.ws.read() {
-            Ok(Message::Binary(frame)) => {
-                self.last = Instant::now();
-                self.deliver(frame.to_vec());
-            }
-            Ok(Message::Close(frame)) => {
-                self.last = Instant::now();
-                let closed = frame.map_or(
-                    Closed {
-                        code: 1005,
-                        reason: String::new(),
-                    },
-                    |frame| Closed {
-                        code: frame.code.into(),
-                        reason: frame.reason.to_string(),
-                    },
-                );
-                self.tell(Received::Closed(closed));
-            }
-            Ok(Message::Text(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_)) => {
-                self.last = Instant::now();
-            }
+/// The next text frame, within [`WITHIN`]; `None` for anything else first or nothing in time.
+fn text_within(ws: &mut WebSocket<TcpStream>) -> Option<String> {
+    let until = Instant::now() + WITHIN;
+    loop {
+        let left = until.checked_duration_since(Instant::now())?;
+        ws.get_ref()
+            .set_read_timeout(Some(left.max(READ_STEP)))
+            .ok()?;
+        match ws.read() {
+            Ok(Message::Text(text)) => return Some(text.to_string()),
+            Ok(Message::Ping(_) | Message::Pong(_) | Message::Frame(_)) => {}
             Err(Error::Io(error))
                 if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
-            Err(_) => {
-                self.tell(lost());
-                return false;
-            }
+            Ok(Message::Binary(_) | Message::Close(_)) | Err(_) => return None,
         }
-        true
     }
+}
 
-    /// A frame from the daemon toward the browser: seen, tampered with, carried.
-    fn deliver(&mut self, frame: Vec<u8>) {
-        let Some(attached) = &self.attached else {
-            self.early.push(frame);
-            return;
-        };
-        let _gone = self.hub.send(ToHub::Seen(Seen {
-            stream: attached.stream,
-            way: Way::ToBrowser,
-            frame: frame.clone(),
-        }));
-        let index = self.delivered;
-        self.delivered += 1;
-        let out = match &attached.tamper {
-            Some(tamper) => tamper(Way::ToBrowser, index, &frame),
-            None => vec![frame],
-        };
-        for frame in out {
-            let _left = attached.browser.send(Received::Frame(frame));
-        }
-    }
-
-    /// The browser hears how the stream closed, once.
-    fn tell(&mut self, closed: Received) {
-        if self.closed_told {
-            return;
-        }
-        self.closed_told = true;
-        if let Some(attached) = &self.attached {
-            let _left = attached.browser.send(closed);
-        }
-    }
+/// Ends an admitted socket with `code` before it carries anything, and says so.
+fn shut(
+    ws: &mut WebSocket<TcpStream>,
+    mut dial: Dial,
+    code: u16,
+    reason: &str,
+    hub: &SyncSender<ToHub>,
+) {
+    dial.closed = Some(code);
+    let _gone = hub.send(ToHub::Dialled(dial));
+    let frame = CloseFrame {
+        code: code.into(),
+        reason: reason.to_owned().into(),
+    };
+    // The close is the last word; a daemon already gone has nothing to hear.
+    let _gone = ws.close(Some(frame));
+    let _sent = ws.flush();
+    let _defaults = ws.get_ref().set_read_timeout(Some(Duration::from_secs(1)));
+    while ws.read().is_ok() {}
 }

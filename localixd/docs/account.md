@@ -1,0 +1,114 @@
+# The Localix Account
+
+The daemon is the one place on a machine that holds its sign-in to a Localix Account. A client
+does not sign in itself: it asks the daemon where the sign-in stands, starts or cancels one, and
+signs out, through four methods of the extension; every client of the machine hears each change.
+This page is the person's side and how the sign-in works. A client's side, with each message, is
+in [protocol.md](protocol.md#_ailocalixauthstatus-authbegin-authcancel-authsignout).
+
+## Commands
+
+```sh
+localixd login          # in a browser on this machine
+localixd login --code   # with a code typed on any device: for a machine with no browser
+localixd account        # which account this machine is signed in to
+localixd logout
+```
+
+Each goes through the `serve` that runs, so every client sees the change at once; with none
+running, `login` and `logout` do the work themselves and the next `serve` reads what they kept.
+`account` with no `serve` reads the kept account and asks nothing of the network.
+
+`login` prints the address to open (and, with `--code`, the code to type there), waits until the
+person finishes or the attempt runs out (ten minutes, or less when the issuer says; it prints that
+moment as this machine's clock shows it, `Waiting until 14:05…`, or in UTC, said so, when the
+system names no zone), and prints
+`Signed in as …`. Ctrl-C cancels the attempt. It opens no browser itself: the address works on any
+browser of this machine. A machine already signed in is refused: `logout` first.
+
+`logout` forgets the sign-in here and asks the issuer to revoke it. When the issuer cannot be
+reached it is forgotten all the same, and `logout` says the issuer was not told.
+
+## The two ways
+
+**In a browser** (OAuth 2.0 for native apps, RFC 8252): the daemon listens on a loopback port it
+picks, `http://127.0.0.1:<port>/callback`, and the address it gives carries that redirect with
+PKCE's `S256` challenge (RFC 7636), a `state` and a `nonce`. The browser's return is held to the
+`state`, and to `iss` when it carries one (RFC 9207), before its code is exchanged; a request that
+is not the attempt's is shown so in the browser and changes nothing, so a page of another site
+cannot end the attempt. The port answers only `GET /callback`, and closes when the attempt ends.
+
+**With a code** (the device grant, RFC 8628): the daemon asks the issuer for a code, and the person
+types it at the address on any device. The daemon then asks the issuer whether the person is done,
+and the issuer holds each ask until it has news, up to 30 seconds: the answer comes the moment the
+person approves, with no timer asking on a period (E5 in `AGENTS.md`). An issuer that answers at
+once is asked again only after the interval it named, and `slow_down` adds five seconds to it.
+
+One attempt waits at a time. A second `begin` of the same way joins the one that waits and gets
+the same address; one of the other way ends it (`replaced`) and starts its own.
+
+## The issuer
+
+```toml daemon
+[account]
+issuer = "https://account.localix.ai"
+```
+
+The issuer is `https://account.localix.ai` unless `daemon.toml` names another; a plain `http://`
+one is taken only on a loopback address (a test's issuer on this machine). The daemon is a public
+client with the fixed id `localixd`, asks for `openid email profile offline_access`, and reads the
+issuer's endpoints from its discovery document (`/.well-known/openid-configuration`), each of which
+must be on the issuer's own origin. The ID token's RS256 signature is checked against the issuer's
+published keys, then its `iss`, `aud` (with `azp`), `exp` (a minute of clock skew) and, for a
+browser's attempt, its `nonce`; what it says of the person is read only after that.
+
+## The account's profile
+
+An ID token may name nothing of the person but `sub`, as the Localix Account server's does, so the
+daemon reads the email and the name at the issuer's UserInfo endpoint (`userinfo_endpoint` in its
+discovery document; OpenID Connect Core 1.0 section 5.3): a `GET` with the access token, once
+before a sign-in is kept and again after each renewal. The answer's `sub` must be the ID token's:
+at a sign-in one of another account fails the attempt; after a renewal it changes nothing. A
+profile that cannot be read (the endpoint down, a 401, a body that does not read) never undoes a
+sign-in: the account is kept with what is known, the snapshot's `problem` says the profile could
+not be read, and the next renewal asks again. What the ID token said of the person (`email`,
+`email_verified`, `name`) is kept where the profile says nothing. The commands name the account
+by its email, else its name, else its `sub`.
+
+An account kept from another issuer than the one `daemon.toml` names is not used: the sign-in
+needs a login again (`issuerChanged`).
+
+## What is kept
+
+`account.json` in the daemon's folder (0600) holds the issuer, the account's id there (`sub`), its
+email, whether the issuer verified it, and its name when the issuer gave them, and the refresh
+token. The access token lives in the
+running daemon's memory only, and an attempt is never written down: a daemon restarted while one
+waits starts with none. A file the daemon cannot read is reported as a problem in the snapshot,
+naming where it broke and never what it holds.
+
+The daemon renews the access token a minute before it ends, taking the new refresh token when the
+issuer rotates it. When the issuer cannot be reached the renewal is tried again after 5 seconds,
+doubling up to 5 minutes; when it refuses, the account stays shown and the sign-in needs a login
+(`refreshRefused`). A write of `account.json` that fails (a full disk) is shown as the snapshot's
+`problem` until a later write succeeds.
+
+While the machine is signed in and the relay is on (`[relay]` in `daemon.toml`,
+[link.md](link.md#commands)), the daemon holds a second access token of the same sign-in, for the
+relay alone: a refresh that names the relay's origin as its `resource` (RFC 8707) is answered with
+a token whose audience is the relay, and the refresh token stays as it was. It too lives in memory
+only, is renewed a minute before it ends, one refresh at a time, and is tried again after 5
+seconds, doubling up to 5 minutes, when the issuer cannot be reached; a refusal ends the sign-in
+as above. A sign-out drops it, and the link to the relay closes with it.
+
+The log says `account.changed` with the new state and any problem; no token, code or verifier is
+ever written there (S7).
+
+## Who may do what
+
+`_ai.localix/auth/status` is free to every device. Starting, cancelling and signing out need
+`account.manage`, and so do listing and pairing the account's other machines
+([protocol.md](protocol.md#_ailocalixmachineslist-and-machinespair)), which only the `owner`
+profile allows: `full` does not, since signing the machine into another account changes whose
+machine it is
+([protocol.md](protocol.md#devices-and-grants)).

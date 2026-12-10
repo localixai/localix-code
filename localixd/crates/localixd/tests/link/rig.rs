@@ -1,22 +1,25 @@
-//! What every link case stands on: the fake relay, the daemon's folder, its `serve`, and the
-//! steps most cases share (link by a code, pair the browser that made it).
+//! What every link case stands on: the fake relay and the fake issuer, the daemon's folder, its
+//! `serve`, and the steps most cases share (sign in so the machine links, invite a browser with
+//! `devices add`, pair the browser over the relay).
 
 use crate::browser::{Browser, Session};
+use localixd_conformance::issuer::{self, Served};
 use localixd_conformance::serve::{self, Ran, Serve};
 use localixd_conformance::{Failure, Home, Outcome, Relay, Trace, ensure};
 use localixd_e2e::PairingCode;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The link credential the relay gives a pairing.
-pub(crate) const TOKEN: &str = "link-token-for-the-conformance-0123";
-
 /// How long a link may take to come up.
 pub(crate) const LINK_WITHIN: Duration = Duration::from_secs(20);
+
+/// How long the fake issuer holds a device code's pending ask.
+const HOLD: Duration = Duration::from_secs(5);
 
 pub(crate) struct Rig {
     binary: PathBuf,
     pub(crate) relay: Relay,
+    pub(crate) issuer: Served,
     // Dropped before the folder it runs in.
     serve: Option<Serve>,
     pub(crate) home: Home,
@@ -28,22 +31,29 @@ impl Rig {
     pub(crate) fn new(binary: &Path) -> Result<Self, Failure> {
         Ok(Self {
             binary: binary.into(),
-            relay: Relay::start(TOKEN)?,
+            relay: Relay::start()?,
+            issuer: issuer::serve(HOLD)?,
             serve: None,
             home: Home::new(),
             trace: Trace::default(),
         })
     }
 
-    /// Starts `serve` in the rig's folder.
+    /// Starts `serve` in the rig's folder, set to sign in at the issuer and link to the relay.
     pub(crate) fn serve(&mut self) -> Outcome {
         self.serve = Some(self.serve_in(&self.home)?);
         Ok(())
     }
 
-    /// Starts another `serve` in `home`, kept by the case.
+    /// Starts another `serve` in `home`, set as the rig's, kept by the case.
     pub(crate) fn serve_in(&self, home: &Home) -> Result<Serve, Failure> {
+        serve::write_relay(home, self.issuer.url(), &self.relay.url())?;
         Serve::start(&self.binary, home)
+    }
+
+    /// `localixd login --code` in `home`, approved at the issuer.
+    pub(crate) fn sign_in(&self, home: &Home) -> Outcome {
+        serve::sign_in(&self.binary, home, &self.issuer)
     }
 
     /// Runs `localixd <args>` in the rig's folder.
@@ -58,28 +68,34 @@ impl Rig {
             .map_or_else(|| Failure(why.into()), |serve| serve.failed(why))
     }
 
-    /// `[link]` and the credential written by hand, `serve` started, its link up.
+    /// `serve` started and signed in, its link up.
     pub(crate) fn linked(&mut self) -> Outcome {
-        serve::write_link(&self.home, &self.relay.link_url(), TOKEN)?;
         self.serve()?;
+        self.sign_in(&self.home)?;
         self.relay.wait_link(1, LINK_WITHIN)
     }
 
-    /// `localixd link <code> --service <relay>` with `serve` running: it must say the link is up.
-    pub(crate) fn link(&self, code: &PairingCode) -> Outcome {
-        let code = code.to_string();
-        let service = self.relay.service();
-        let ran = self.command(&["link", &code, "--service", &service])?;
-        ensure(ran.code == Some(0), || format!("link: {ran:?}"))
+    /// `localixd devices add --profile owner`: the code it shows for one browser, the person's
+    /// own, which may do all a device may.
+    pub(crate) fn invite(&self) -> Result<PairingCode, Failure> {
+        let ran = self.command(&["devices", "add", "--profile", "owner"])?;
+        let code = ran
+            .stdout
+            .lines()
+            .chain(ran.stderr.lines())
+            .find_map(|line| {
+                line.split_once("type: ")
+                    .map(|(_, code)| code.trim().to_owned())
+            });
+        let code = code.ok_or_else(|| Failure(format!("devices add: {ran:?}")))?;
+        PairingCode::parse(&code).map_err(|error| Failure(format!("{code}: {error}")))
     }
 
-    /// `serve` started, linked by a new code, and the browser that made the code paired over
-    /// the relay: its session, served as the device it became.
+    /// Linked, a browser invited, and that browser paired over the relay: its session, served
+    /// as the device it became.
     pub(crate) fn paired(&mut self) -> Result<(Browser, Session), Failure> {
-        let code = PairingCode::generate().map_err(|error| Failure(error.to_string()))?;
-        self.serve()?;
-        self.link(&code)?;
-        self.relay.wait_link(1, LINK_WITHIN)?;
+        self.linked()?;
+        let code = self.invite()?;
         let mut browser = Browser::new()?;
         let session = browser.pair(self.relay.stream()?, &code)?.served()?;
         Ok((browser, session))
@@ -103,4 +119,9 @@ pub(crate) fn is_web_device(device: Option<&str>) -> bool {
                     .bytes()
                     .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
         })
+}
+
+/// What a `Ran` must be: exit 0.
+pub(crate) fn ran_ok(ran: &Ran, what: &str) -> Outcome {
+    ensure(ran.code == Some(0), || format!("{what}: {ran:?}"))
 }

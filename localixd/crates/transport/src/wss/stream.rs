@@ -30,7 +30,7 @@ const POLICY_CLOSE: u16 = 1008;
 /// How a stream ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StreamEnd {
-    /// The service closed it: its close code (1005 for none) and reason; 1006 when the
+    /// The far end closed it: its close code (1005 for none) and reason; 1006 when the
     /// connection ended without a close frame.
     Peer {
         /// The close code.

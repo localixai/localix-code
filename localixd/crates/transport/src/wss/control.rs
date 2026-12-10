@@ -1,5 +1,6 @@
-//! The link itself: the service's text frames (requests to open a stream), and every frame
-//! heard as a sign the link is alive, until it ends, told once in fixed words. The service's pings are answered by tungstenite as they are read.
+//! The link itself: the relay's text frames (a stream to open, a restart, a throttle), and every
+//! frame heard as a sign the link is alive, until it ends: by the relay's close code, or told
+//! once in fixed words. The relay's pings are answered by tungstenite as they are read.
 
 use futures::StreamExt as _;
 use tokio_tungstenite::tungstenite::error::ProtocolError;
@@ -11,12 +12,14 @@ use super::Socket;
 /// What the link heard next.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlEvent {
-    /// A text frame from the service.
+    /// A text frame from the relay.
     Text(String),
     /// A ping, a pong or a binary frame: nothing to act on, but the link is alive.
     Heard,
-    /// The link ended: `closed (<code>)` for a close frame (1005 when it carried none), `closed
-    /// (1006)` for a connection that ended without one, `the socket failed` for an error.
+    /// The relay closed the link with this code (1005 when its close frame carried none).
+    Closed(u16),
+    /// The link ended with no close frame: `closed (1006)` for a connection that ended, `the
+    /// socket failed` for an error.
     Ended(String),
 }
 
@@ -24,7 +27,7 @@ pub enum ControlEvent {
 #[derive(Debug)]
 pub struct ControlSocket {
     socket: Socket,
-    ended: Option<String>,
+    ended: Option<ControlEvent>,
 }
 
 impl ControlSocket {
@@ -39,7 +42,7 @@ impl ControlSocket {
     /// a frame half read stays in tungstenite's buffer for the next call.
     pub async fn next(&mut self) -> ControlEvent {
         if let Some(ended) = &self.ended {
-            return ControlEvent::Ended(ended.clone());
+            return ended.clone();
         }
         let event = match self.socket.next().await {
             Some(Ok(Message::Text(text))) => ControlEvent::Text(text.as_str().to_owned()),
@@ -48,13 +51,13 @@ impl ControlSocket {
             )) => ControlEvent::Heard,
             Some(Ok(Message::Close(frame))) => {
                 let code = frame.map_or(CloseCode::Status, |frame| frame.code);
-                ControlEvent::Ended(format!("closed ({})", u16::from(code)))
+                ControlEvent::Closed(code.into())
             }
             Some(Err(error)) => ControlEvent::Ended(ended_by(&error).to_owned()),
             None => ControlEvent::Ended(ABNORMAL.to_owned()),
         };
-        if let ControlEvent::Ended(reason) = &event {
-            self.ended = Some(reason.clone());
+        if matches!(event, ControlEvent::Closed(_) | ControlEvent::Ended(_)) {
+            self.ended = Some(event.clone());
         }
         event
     }

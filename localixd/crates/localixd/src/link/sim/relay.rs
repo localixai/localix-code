@@ -1,7 +1,7 @@
 //! The simulation's relay: a [`Wire`] whose every dial plays a script the seed rolls when the
-//! keeper dials. The link's own socket is refused (400, 401, 503…), fails, hangs past the dial
-//! timeout, or opens and then pings, asks for streams (ids good and bad), sends noise, closes,
-//! or goes silent; a stream fails, hangs, opens, and a spare is taken or closed unused. Every
+//! keeper dials. The link's own socket is refused (426, 401, 503…), fails, hangs past the dial
+//! timeout, or opens and then pings, asks for streams (ids good and bad), sends noise, closes
+//! with a code or ends with none, or goes silent; a stream fails, hangs, opens, and a spare is taken or closed unused. Every
 //! delay is at least a millisecond and never lands on the keeper's own deadlines, so what the
 //! keeper does at a moment is decided by what came before it. What happens is logged, with
 //! its moment on the paused clock, in the order it happens.
@@ -112,7 +112,8 @@ enum Step {
     Ping,
     Open(String),
     Noise,
-    Close(String),
+    /// The end, and the reason the keeper gives it.
+    Close(Control, &'static str),
 }
 
 /// How a dial of the link answers (none: it hangs) and, once open, its steps.
@@ -144,7 +145,7 @@ impl Relay {
         let d = &mut self.dice;
         let answer = match d.next() % 100 {
             0..15 => {
-                let status = [400, 400, 401, 403, 502, 503][usize::try_from(d.next() % 6).unwrap()];
+                let status = [426, 426, 401, 403, 502, 503][usize::try_from(d.next() % 6).unwrap()];
                 Some((
                     delay(d, 1, 3000, 0),
                     Control::Failed(DialFailure::Status(status)),
@@ -170,11 +171,14 @@ impl Relay {
                 60..75 => Step::Open(format!("{{\"open\":\"client-{:04}\"}}", d.within(0, 9999))),
                 75..80 => Step::Open("{\"open\":\"no\"}".to_owned()),
                 80..88 => Step::Noise,
-                _ => Step::Close(
-                    ["closed 1000", "closed 1006", "closed 4401"]
-                        [usize::try_from(d.next() % 3).unwrap()]
-                    .to_owned(),
-                ),
+                _ => match d.next() % 3 {
+                    0 => Step::Close(Control::Closed(1000), "closed (1000)"),
+                    1 => Step::Close(Control::Ended("closed (1006)".to_owned()), "closed (1006)"),
+                    _ => Step::Close(
+                        Control::Closed(4429),
+                        "the account has more machines linked than the relay takes (4429)",
+                    ),
+                },
             };
             steps.push((gap, step));
         }
@@ -225,10 +229,10 @@ impl Wire for Relay {
                     Step::Ping => Control::Heard,
                     Step::Open(text) => Control::Text(text),
                     Step::Noise => Control::Text("not json".to_owned()),
-                    Step::Close(reason) => {
-                        log.seen(Seen::Ended(dial, reason.clone()));
+                    Step::Close(end, reason) => {
+                        log.seen(Seen::Ended(dial, reason.to_owned()));
                         drop(watch.armed.take());
-                        drop(tell(Control::Ended(reason)).await);
+                        drop(tell(end).await);
                         return;
                     }
                 };

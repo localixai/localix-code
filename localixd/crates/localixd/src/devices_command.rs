@@ -288,14 +288,14 @@ fn add(home: &Path, name: Option<String>, profile: Option<String>) -> Result<(),
     let held = runtime.block_on(crate::invite_serve::invite_serve(home, &invite))?;
     let Some(until) = held else {
         return Err(
-            "localixd is not running: start it (localixd serve), then add the browser".to_owned(),
+            "localixd is not running: start it (localixd serve), then add the device".to_owned(),
         );
     };
     say(&format!(
-        "in the service, add this browser and type: {code}"
+        "on the other device, add this machine and type: {code}"
     ));
     say(&format!(
-        "good until {until}; it pairs one browser, as {profile}"
+        "good until {until}; it pairs one device, as {profile}"
     ));
     Ok(())
 }

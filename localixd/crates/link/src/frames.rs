@@ -1,0 +1,157 @@
+//! The relay's text frames, `localix-relay/1` (`docs/link.md`), read and written here alone: the
+//! challenge a connection is admitted by and the device's proof, the machine's hello, what the
+//! relay says on the link (a stream to open, a restart, throttling), and its list of the
+//! account's machines. What is read comes from outside, so each reader takes any text and answers
+//! `None` (or a refusal) for one that is not what it should be; none panics (V5).
+
+use localixd_contracts::wire::base64::{decode_url, encode_url};
+use serde_json::{Value, json};
+
+/// The most a hello may be, in bytes: the relay refuses a larger one.
+pub const HELLO_MOST: usize = 8 * 1024;
+
+/// The most characters of a name or a host name a hello carries; longer ones are cut.
+const NAME_MOST: usize = 256;
+
+/// The most characters of a version a hello carries.
+const VERSION_MOST: usize = 64;
+
+/// The challenge in the relay's first frame, `{"challenge":"<base64url of 32 bytes>"}`.
+#[must_use]
+pub fn challenge(text: &str) -> Option<[u8; 32]> {
+    let value: Value = serde_json::from_str(text).ok()?;
+    let bytes = decode_url(value.get("challenge")?.as_str()?).ok()?;
+    bytes.try_into().ok()
+}
+
+/// The device's answer to a challenge: its Ed25519 public key and the signature.
+#[must_use]
+pub fn proof(key: &[u8; 32], signature: &[u8; 64]) -> String {
+    json!({ "proof": { "key": encode_url(key), "sig": encode_url(signature) } }).to_string()
+}
+
+/// What a machine says of itself on its link, which the relay lists to the account's devices.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hello {
+    /// Its name, as a person would say it.
+    pub name: String,
+    /// Its network host name.
+    pub hostname: String,
+    /// The daemon's version.
+    pub version: String,
+    /// Its Noise static key (X25519), which a client pins when it pairs.
+    pub noise: [u8; 32],
+}
+
+fn cut(text: &str, most: usize) -> String {
+    text.chars().take(most).collect()
+}
+
+/// The hello's frame, `{"hello":{"name","hostname","version","noise"}}`, each text cut so the
+/// frame is within [`HELLO_MOST`] whatever it was given.
+#[must_use]
+pub fn hello(hello: &Hello) -> String {
+    json!({ "hello": {
+        "name": cut(&hello.name, NAME_MOST),
+        "hostname": cut(&hello.hostname, NAME_MOST),
+        "version": cut(&hello.version, VERSION_MOST),
+        "noise": encode_url(&hello.noise),
+    }})
+    .to_string()
+}
+
+/// What the relay said on the link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Said {
+    /// `{"open":"<id>"}`: a client opened a stream to this machine.
+    Open(String),
+    /// `{"restarting":{"inMs":N}}`: the relay restarts; dial again after `in_ms`.
+    Restarting {
+        /// When to dial again, the relay's spread for this machine.
+        in_ms: u64,
+    },
+    /// `{"throttled":{"retryAfterMs":N}}`: this device's bytes are held back a while.
+    Throttled {
+        /// For about how long.
+        retry_after_ms: u64,
+    },
+    /// Anything else: heard, and nothing to do.
+    Other,
+}
+
+/// What the relay's text frame on the link says.
+#[must_use]
+pub fn said(text: &str) -> Said {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return Said::Other;
+    };
+    if let Some(id) = value.get("open").and_then(Value::as_str) {
+        return Said::Open(id.to_owned());
+    }
+    let number = |key: &str, field: &str| value.get(key)?.get(field)?.as_u64();
+    if let Some(in_ms) = number("restarting", "inMs") {
+        return Said::Restarting { in_ms };
+    }
+    if let Some(retry_after_ms) = number("throttled", "retryAfterMs") {
+        return Said::Throttled { retry_after_ms };
+    }
+    Said::Other
+}
+
+/// One machine of the account the relay lists, `GET /v1/machines`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// Its device id (32 lower-case hex characters, as the relay derives it from its key).
+    pub device: String,
+    /// Its name.
+    pub name: String,
+    /// Its host name.
+    pub hostname: String,
+    /// Its daemon's version.
+    pub version: String,
+    /// Its Noise static key.
+    pub noise: [u8; 32],
+    /// Since when it is linked, as the relay wrote it.
+    pub since: Option<String>,
+}
+
+fn listed(value: &Value) -> Option<Listed> {
+    let text = |key: &str| value.get(key)?.as_str().map(str::to_owned);
+    let device = text("device")?;
+    let hex = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
+    if device.len() != 32 || !device.bytes().all(hex) {
+        return None;
+    }
+    let noise = decode_url(value.get("noise")?.as_str()?)
+        .ok()?
+        .try_into()
+        .ok()?;
+    Some(Listed {
+        device,
+        name: cut(&text("name")?, NAME_MOST),
+        hostname: cut(&text("hostname")?, NAME_MOST),
+        version: cut(&text("version")?, VERSION_MOST),
+        noise,
+        since: text("since"),
+    })
+}
+
+/// The relay's list of the account's machines: a JSON array of machines. An entry that is not
+/// one is refused with the whole answer, so a list is never shown in part.
+///
+/// # Errors
+/// In words, for a body that is not such a list.
+pub fn machines(body: &[u8]) -> Result<Vec<Listed>, String> {
+    let value: Value =
+        serde_json::from_slice(body).map_err(|error| format!("not JSON: {error}"))?;
+    let entries = value.as_array().ok_or("not a list of machines")?;
+    entries
+        .iter()
+        .map(|entry| {
+            listed(entry).ok_or_else(|| format!("not a machine: {}", cut(&entry.to_string(), 120)))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

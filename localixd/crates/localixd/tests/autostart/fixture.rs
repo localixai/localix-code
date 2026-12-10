@@ -25,7 +25,6 @@ pub(crate) fn localixd_at(program: &Path, home: &Home, args: &[&str]) -> Command
         .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
         .env("SHELL", "/bin/sh")
         .env_remove("LOCALIXD_LOG_FILE")
-        .env_remove("LOCALIXD_SERVICE")
         .kill_on_drop(true);
     command
 }

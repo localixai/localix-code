@@ -1,8 +1,7 @@
-//! A relay that tampers, or holds a stolen credential, is found out (docs/link.md, "What the
-//! relay sees", "Close codes"), and what it carries stays sealed.
+//! A relay that tampers, or sends a stream to another machine of the account, is found out
+//! (docs/link.md, "What the relay sees", "Close codes"), and what it carries stays sealed.
 
 use crate::rig::{LINK_WITHIN, Rig};
-use localixd_conformance::serve::write_link;
 use localixd_conformance::{Failure, Home, Outcome, Way, ensure};
 use localixd_e2e::KeyPair;
 use serde_json::json;
@@ -81,28 +80,28 @@ pub(crate) fn link_replayed_first(rig: &mut Rig) -> Outcome {
     }
 }
 
-/// A second daemon links with the same `link.token` and its own identity. A browser that pinned
-/// the first daemon's key, sent to the second, is refused `4400 key_mismatch` and never served
-/// a frame; the first daemon still serves it.
-pub(crate) fn link_stolen_credential(rig: &mut Rig) -> Outcome {
+/// A second machine of the same account links with its own keys. A browser that pinned the
+/// first machine's key, sent to the second by the relay, is refused `4400 key_mismatch` and
+/// never served a frame; the first machine still serves it.
+pub(crate) fn link_other_machine_refuses_the_pin(rig: &mut Rig) -> Outcome {
     let (browser, _paired) = rig.paired()?;
-    let thief = Home::new();
-    write_link(&thief, &rig.relay.link_url(), rig.relay.token())?;
-    let _thief_serves = rig.serve_in(&thief)?;
+    let other = Home::new();
+    let _other_serves = rig.serve_in(&other)?;
+    rig.sign_in(&other)?;
     rig.relay.wait_link(2, LINK_WITHIN)?;
     let stolen = rig.relay.stream_via(2)?;
     let number = stolen.number();
     let closed = browser.open(stolen)?.closed()?;
     ensure(
         closed.code == 4400 && closed.reason == "key_mismatch",
-        || format!("the thief's daemon: {closed:?}"),
+        || format!("the other machine: {closed:?}"),
     )?;
     let served = rig
         .relay
         .seen()
         .into_iter()
         .any(|seen| seen.stream == number && seen.way == Way::ToBrowser);
-    ensure(!served, || "the thief's daemon sent a frame".into())?;
+    ensure(!served, || "the other machine sent a frame".into())?;
     let owner = browser.open(rig.relay.stream_via(1)?)?;
     owner.served().map(drop)
 }

@@ -1,0 +1,28 @@
+[package]
+name = "localixd-account"
+description = "The Localix Account sign-in as a sans-IO state machine: OIDC, PKCE, the device grant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+localixd-contracts = { path = "../contracts" }
+# The issuer's JSON answers and `account.json` (R2's pure vendors).
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# PKCE's challenge, the seed's expansion and the ID token's digest (R2's pure vendors).
+sha2.workspace = true
+# The ID token's RS256 signature (root Cargo.toml, R2).
+rsa.workspace = true
+
+[dev-dependencies]
+# The fake issuer the machine is driven against (V1), test code (R5).
+localixd-conformance = { path = "../conformance" }
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

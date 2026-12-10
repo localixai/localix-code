@@ -1,4 +1,6 @@
-{"args":["identity"],"code":1,"stdout":"no key yet: localixd link makes it\n","stderr":""}
-{"args":["link","--status"],"code":1,"stdout":"not connected: localixd link <code> connects this machine\n","stderr":""}
-{"args":["unlink"],"code":0,"stdout":"not connected\n","stderr":""}
-{"args":["link","not-a-code","--service","https://remote.example"],"code":1,"stdout":"","stderr":"not-a-code is not a code: it is 12 letters and digits, XXXX-XXXX-XXXX\n"}
+{"args":["identity"],"code":1,"stdout":"no keys yet: localixd serve makes them\n","stderr":""}
+{"args":["link","--status"],"code":1,"stdout":"relay: relay.localix.ai (https://relay.localix.ai)\nnot connected: localixd is not running; start localixd: localixd serve\n","stderr":""}
+{"args":["machines"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["machines","--json"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["machines","pair","0123456789abcdef0123456789abcdef","abcd"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
+{"args":["machines","pair","not-a-device","abcd"],"code":1,"stdout":"","stderr":"localixd: not-a-device is not a device id: 32 lower-case hex characters, as localixd machines lists them\n"}

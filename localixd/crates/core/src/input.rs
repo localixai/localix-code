@@ -45,6 +45,11 @@ pub enum Input {
     Retire,
     /// The devices' keeper's answer to an [`Effect::Devices`](crate::Effect::Devices).
     Devices(AskId, crate::io::DevicesAnswer),
+    /// The account keeper's answer to an [`Effect::Account`](crate::Effect::Account).
+    Account(AskId, crate::io::AccountAnswer),
+    /// Where the Localix Account sign-in stands now, whole: the keeper's report of a change,
+    /// and its first at start. Told to every client as `_ai.localix/auth/changed`.
+    AccountChanged(Box<localixd_contracts::ext::account::AuthSnapshot>),
     /// The daemon started: the folders of its `PATH`, followed while a client listens (a command
     /// installed there checks the machine again), and a check of the machine now, which makes the
     /// harnesses ready (the shell's warm-up) whether or not a client listens.

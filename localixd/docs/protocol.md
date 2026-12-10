@@ -21,7 +21,7 @@ what the contract names that the daemon does not serve yet. How to read
 `ai.localix.schema.json` is in [The schema of the extension](#the-schema-of-the-extension). A
 TypeScript client can take every type and decoder on this page ready-made from [the SDK](sdk.md).
 
-Related pages: [the link](link.md) for a service that relays browsers to the daemon,
+Related pages: [the link](link.md) for the relay that carries other devices to the daemon,
 [harnesses](harnesses.md) for the agents behind it, [quick start](quickstart.md) for the short
 paths.
 
@@ -121,9 +121,10 @@ an unknown one or a used ticket, 403 for an origin not allowed or a device that 
 
 ### A stream of the link
 
-A browser anywhere reaches the daemon through a service the person linked the machine to. The
-service relays binary frames it cannot read; each ACP message is one sealed frame. Everything on
-this page holds on such a stream; [link.md](link.md) has the framing and the handshakes.
+A browser, a phone or another machine of the same Localix Account reaches the daemon through the
+relay while the machine is signed in. The relay carries binary frames it cannot read; each ACP
+message is one sealed frame. Everything on this page holds on such a stream; [link.md](link.md)
+has the admission, the framing and the handshakes.
 
 ## Initialize and the version
 
@@ -132,7 +133,7 @@ capabilities:
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"my-client","version":"1.0.0"},"capabilities":{"_meta":{"ai.localix/protocol":5}}}}
-{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow"}},"browser":true}}}}
+{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":2,"info":{"name":"localixd","title":"Localix","version":"0.1.0"},"capabilities":{"_meta":{"ai.localix/protocol":5},"session":{"delete":{},"mcp":{"acp":{},"http":{},"stdio":{}},"options":{},"prompt":{"embeddedContext":{},"image":{}}}},"authMethods":[],"_meta":{"ai.localix/daemon":{"version":"0.1.0","protocol":5,"harnesses":[{"id":"claude-acp","name":"Claude Code","source":"installed","state":"ready"},{"id":"codex-acp","name":"Codex","source":"installed","state":"ready"},{"id":"my-agent","name":"My agent","source":"config","state":"ready"}],"access":{"device":"local","name":"This machine","decisions":{"sessions.read":"allow","sessions.prompt":"allow","sessions.approve":"allow","sessions.cancel":"allow","sessions.start":"allow","sessions.configure":"allow","sessions.delete":"allow","fs.browse":"allow","files.read":"allow","files.write":"allow","git.write":"allow","usage.read":"allow","agents.login":"allow","mcp.local":"allow","terminals.shell":"allow","daemon.update":"allow","devices.manage":"allow","account.manage":"allow"}},"browser":true}}}}
 ```
 
 The version follows ACP v2's rule: the highest the daemon speaks at or below the one asked. A
@@ -256,7 +257,8 @@ client hides what the grant denies.
       "mcp.local": "deny",
       "terminals.shell": "deny",
       "daemon.update": "deny",
-      "devices.manage": "deny"
+      "devices.manage": "deny",
+      "account.manage": "deny"
     },
     "folders": ["/home/ana/shop"]
   },
@@ -680,14 +682,15 @@ read from `access.toml` on every call (S1 in `AGENTS.md`). A grant decides each 
 | `terminals.shell`    | opening the person's own shell in a terminal                       | yes    |
 | `daemon.update`      | updating the daemon and the harnesses                              | no     |
 | `devices.manage`     | pairing, changing and revoking devices, answering their asks       | no     |
+| `account.manage`     | signing the machine in to a Localix Account, or out                | no     |
 
 The built-in profiles: `owner` allows everything but `terminals.shell`; `full` everything but
-`devices.manage` and `terminals.shell`; `chat` allows `sessions.read`, `sessions.prompt`,
-`sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and `usage.read`; `approver`
-allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer` allows
-`sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell does
-anything the person can, so a device gets it only where `access.toml` allows it by name. The one
-exception is `local` while the file does not list it: it may do everything, a shell too, since
+`devices.manage`, `account.manage` and `terminals.shell`; `chat` allows `sessions.read`,
+`sessions.prompt`, `sessions.approve`, `sessions.cancel`, `sessions.start`, `files.read` and
+`usage.read`; `approver` allows `sessions.read`, `sessions.approve` and `sessions.cancel`; `viewer`
+allows `sessions.read`, `files.read` and `usage.read`. No profile allows `terminals.shell`: a shell
+does anything the person can, so a device gets it only where `access.toml` allows it by name. The
+one exception is `local` while the file does not list it: it may do everything, a shell too, since
 only the person's own programs reach the daemon's socket (0600) and they already run as them. A
 person's own profile extends one and lists what it allows, asks and denies (deny over ask over
 allow):
@@ -1248,6 +1251,62 @@ last device of the `owner` profile. Needs `devices.manage`.
 {"jsonrpc":"2.0","id":44,"result":{}}
 ```
 
+### `_ai.localix/auth/status`, `auth/begin`, `auth/cancel`, `auth/signOut`
+
+The machine's sign-in to a Localix Account, which the daemon alone holds
+([account.md](account.md)). `status` answers where it stands, the same snapshot every
+`_ai.localix/auth/changed` carries: `state` is `signedOut`, `signingIn` (with `attempt`),
+`signedIn` (with `account`: the issuer, `subject`, and the `email`, `emailVerified` and `name`
+the issuer gave) or `needsLogin` (with `account` and `reason`, `refreshRefused` or
+`issuerChanged`); `ended` is the last attempt that ended without a sign-in and why (`cancelled`,
+`replaced`, `expired`, `denied`, `failed`), until another begins; `problem` is what the person
+should know is wrong (the account could not be kept on disk, or its profile read). Free.
+
+`begin` starts an attempt, `how` being `browser` (on this machine, through a loopback port) or
+`code` (a code typed at `url` on any device), and answers what the person opens. A second `begin`
+of the same `how` while one waits answers the same attempt; one of the other ends it as
+`replaced`. A machine already signed in is refused `-32600`. The attempt's end is told by
+`auth/changed`. `cancel` ends a waiting attempt (an unknown `attemptId` is `-32602`). `signOut`
+forgets the sign-in and asks the issuer to revoke it; `revoked` is false, with `message`, when the
+issuer could not be told. `begin`, `cancel` and `signOut` need `account.manage`.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":45,"method":"_ai.localix/auth/status","params":{}}
+{"jsonrpc":"2.0","id":45,"result":{"state":"signedOut"}}
+{"jsonrpc":"2.0","id":46,"method":"_ai.localix/auth/begin","params":{"how":"code"}}
+{"jsonrpc":"2.0","id":46,"result":{"attemptId":"5f0c1e9a2b7d4c3e8a6f1d2b9c0e7a4f","url":"https://account.localix.ai/device?user_code=WDJB-MJHT","userCode":"WDJB-MJHT","expiresAt":"2026-12-10T12:10:00Z"}}
+{"jsonrpc":"2.0","id":47,"method":"_ai.localix/auth/signOut","params":{}}
+{"jsonrpc":"2.0","id":47,"result":{"revoked":true}}
+```
+
+A daemon that is not the folder's `serve` (`acp --embedded`) keeps no sign-in: each of the four
+is `-32603` with the reason `this daemon keeps no sign-in: run localixd serve`.
+
+### `_ai.localix/machines/list` and `machines/pair`
+
+The account's other machines, reached through the relay with the account's own token
+([link.md](link.md#connecting-to-a-machine)), so both need `account.manage`. `list` answers the
+machines that hold a link now, this one left out, in the relay's order: each one's `device` id,
+`name`, `hostname`, `version`, `since` (when the relay said) and `paired`, whether this daemon
+holds the key that machine says now. `pair` pairs with one by the code `localixd devices add`
+showed on it and answers its `device` and the `fingerprint` of its key, the one `localixd
+identity` prints there; the key is kept in `machines.json`, and from then on `localixd acp
+--machine <device>` reaches it.
+
+```jsonl acp-v2
+{"jsonrpc":"2.0","id":48,"method":"_ai.localix/machines/list","params":{}}
+{"jsonrpc":"2.0","id":48,"result":{"machines":[{"device":"34750f98bd59fcfc946da45aaabe933b","name":"ana-laptop","hostname":"ana-laptop.local","version":"0.9.0","since":"2026-12-10T09:30:00.000Z","paired":false}]}}
+{"jsonrpc":"2.0","id":49,"method":"_ai.localix/machines/pair","params":{"device":"34750f98bd59fcfc946da45aaabe933b","code":"7K3M-9QPX-T2HV"}}
+{"jsonrpc":"2.0","id":49,"result":{"device":"34750f98bd59fcfc946da45aaabe933b","fingerprint":"4CYE-TXT4-4F3T-FY8J"}}
+```
+
+A device id that is not 32 lower-case hex characters, or a code that does not read as one, is
+`-32602`. What the person puts right is `-32600` with the reason: the machine is not signed in,
+the relay refused the account's token, the machine is not online for this account (the relay
+does not say whether it is another account's), or it did not take the code (a new one is shown by
+`devices add` on it). Anything else that fails, or a pairing not done 30 seconds after it
+connected, is `-32603`. An embedded daemon answers both `-32603` as it does the sign-in's.
+
 ### `_ai.localix/terminals/*`
 
 `open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`, `select`, `copy`,
@@ -1388,7 +1447,7 @@ The daemon itself, for whoever manages the machine: only a device with `devices.
 `machine/info` says them), the newest protocol number it speaks, its process id, its folder, its
 log's file (absent when it logs to its error output), the socket and the TCP address it listens
 on (absent on stdio, and without a port), its store (path, format, bytes with its write-ahead
-log), its link (`off`, `up` or `down`, the service's address and since when; absent when this
+log), its link (`off`, `up` or `down`, the relay's origin and since when; absent when this
 process keeps none; never a credential), its program's file and whether it lies under the
 daemon's own folder (`own`) or not (`elsewhere`), and `restartable`.
 
@@ -1743,6 +1802,27 @@ It comes in order with the session's other updates.
 }
 ```
 
+`_ai.localix/auth/changed`: the machine's sign-in moved: an attempt began, ended or was
+replaced, the person signed in or out, the issuer stopped taking the sign-in, or the account
+could not be kept. The whole snapshot, as `_ai.localix/auth/status` gives it, to every client.
+
+```json acp-v2
+{
+  "jsonrpc": "2.0",
+  "method": "_ai.localix/auth/changed",
+  "params": {
+    "state": "signedIn",
+    "account": {
+      "issuer": "https://account.localix.ai",
+      "subject": "8d1f0a3c",
+      "email": "ana@example.com",
+      "emailVerified": true,
+      "name": "Ana"
+    }
+  }
+}
+```
+
 `_ai.localix/access/changed`: this connection's device was granted something else
 (`access.toml` changed, read again by the daemon's watch of it): the whole new grant, as
 `initialize` gave it. What the client asks next is gated by it.
@@ -1772,7 +1852,8 @@ It comes in order with the session's other updates.
         "mcp.local": "deny",
         "terminals.shell": "deny",
         "daemon.update": "deny",
-        "devices.manage": "deny"
+        "devices.manage": "deny",
+        "account.manage": "deny"
       }
     }
   }

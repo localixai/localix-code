@@ -11,8 +11,9 @@ and how a release is made. The rules every change follows, by id, are in
 crates/
   contracts    0  ACP v2 (the official schema crate), the `_ai.localix/*` contract, ids, ports
   core         1  the sans-IO core: sessions, streams, the index and list, asks, access, due moments
-  link         1  the link to a service as a state machine: dials, backoff, silence, spares
-  e2e          1  Noise IK and XXpsk3, sealed frames, pairing codes, fingerprints
+  link         1  the link to the relay as a state machine: dials, backoff, silence, spares
+  account      1  the Localix Account sign-in as a state machine: OIDC, PKCE, device grant, renewal
+  e2e          1  Noise IK and XXpsk3, sealed frames, pairing codes, fingerprints, the device key
   files        1  paths kept inside a root, search ranking, watch folding, session-file lines
   git          1  what to ask git and what its answers mean
   registry     1  the ACP registry: entries, what each becomes here, detection over a snapshot
@@ -20,15 +21,15 @@ crates/
   config       1  harnesses.toml, access.toml, daemon.toml and the rest, parsed and merged
   acp1         1  ACP v1 spoken for the core's v2, per connection: a v1 client's, a v1 harness's
   acp          2  the ACP SDK's seam: a client's connection served, a harness's driven, raw
-  transport    2  the local socket (Unix socket, named pipe), the TCP port, stdio, the link out
+  transport    2  the local socket (Unix socket, named pipe), the TCP port, stdio, the relay's sockets
   store        2  SQLite
   fs           2  bounded reads, private atomic writes, FSEvents, inotify or Windows watches, one hub
   process      2  process trees, terminals and the process table; git and version probes
-  http         2  pairing, the registry and npm packages over HTTPS
+  http         2  the relay's machines, the registry, npm packages and the issuer over HTTPS
   os           2  the system under the adapters: private files, the person's places, their shell
   localixd     3  the command line, the shell that drives the core, the assembly
   testkit      -  deterministic simulation and fakes (tests only)
-  conformance  -  black-box runs of the daemon, and the live check `live` (tests and by hand)
+  conformance  -  black-box runs, a fake relay and issuer, the live check `live` (tests, by hand)
 benches/        criterion budgets for every crate (V7), and `compare` (V8)
 fuzz/           cargo-fuzz targets, a workspace of its own (V5, nightly); `scripts/fuzz [SECONDS]`
 sdk/            `@localix-ai/localixd-sdk`, the TypeScript client, generated from the two schemas (D3)

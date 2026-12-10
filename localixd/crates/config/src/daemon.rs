@@ -1,5 +1,5 @@
-//! `daemon.toml` in the daemon's home: where `localixd serve` listens, the link out, how long a
-//! harness process nothing uses keeps running, whether the adapters of the agents on PATH are
+//! `daemon.toml` in the daemon's home: where `localixd serve` listens, the relay it links to, how
+//! long a harness process nothing uses keeps running, whether the adapters of the agents on PATH are
 //! installed on their own, and whether each agent is asked what it offers before any session. One wire
 //! everywhere (ACP over WebSocket); what a client may do is never decided here but by its device in
 //! `access.toml`.
@@ -12,9 +12,6 @@
 //! # allow = ["192.168.1.0/24"] # who else may reach a network port (this machine always)
 //! # insecure = true            # a network port carries tokens in plain ws://; accepted
 //!
-//! [link]                        # a way out, to a service that cannot reach this machine
-//! url = "wss://service.example.com/daemon/link"
-//!
 //! [harnesses]
 //! idle_minutes = 10             # a harness process nothing uses is stopped after this long
 //! adapters = true               # install the ACP adapter of an agent on PATH (the default)
@@ -24,9 +21,16 @@
 //! open = 16                     # terminals open at once (the default)
 //! history_lines = 10000         # rows of history each keeps (the default)
 //! history_mib = 16              # and the most memory that history takes (the default)
+//!
+//! [account]
+//! issuer = "https://account.localix.ai"  # who signs the person in (the default)
+//!
+//! [relay]
+//! url = "https://relay.localix.ai"  # linked to while signed in (the default)
+//! enabled = true                     # the default
 //! ```
 //!
-//! The link's credential is `link.token` beside this file, never in it. A link names no device.
+//! The relay's credential is the account's: no token is in this file.
 //!
 //! `serve`'s flags go over `[listen]`, which goes over the defaults: `--listen` over `tcp`,
 //! `--allow` over `allow`, `--origin` added to `allowed_origins`, `--insecure` over `insecure`
@@ -35,22 +39,25 @@
 //! names who may connect and `insecure` accepts that a device's token crosses the network in the
 //! clear, until the password login that encrypts the connection comes.
 
+mod account;
 mod allow;
 mod decide;
+mod relay;
 mod tcp;
 mod terminals;
 
+pub use account::Account;
 pub use allow::{Allow, Allowed};
 pub use decide::{ListenFlags, ListenPlan, Port, Source, Sources, Unprotected};
+pub use relay::Relay;
 pub use tcp::{Host, Tcp};
 pub use terminals::{Terminals, Within};
 
 use localixd_harness::checked_text;
 use localixd_harness::text::{TextError, present};
-use localixd_harness::url;
 use serde::{Deserialize, Serialize};
 
-use crate::edit::{Doc, Edited, fields_of, fresh};
+use crate::edit::{fields_of, fresh};
 use crate::error::ConfigError;
 
 checked_text!(
@@ -71,14 +78,6 @@ checked_text!(
                 })
         })
     }
-);
-
-checked_text!(
-    /// A link's address: `wss://`, or `ws://` to this machine only.
-    LinkUrl,
-    "a wss:// address, or ws:// to this machine",
-    |text| url::parse(text)
-        .is_some_and(|url| { url.scheme == "wss" || (url.scheme == "ws" && url.host.loopback()) })
 );
 
 const fn yes() -> bool {
@@ -128,14 +127,6 @@ impl Default for Listen {
             insecure: false,
         }
     }
-}
-
-/// `[link]`: the way out.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Link {
-    /// Where the link dials.
-    pub url: LinkUrl,
 }
 
 /// How long a harness process nothing uses keeps running, in whole minutes: one minute to a week.
@@ -219,19 +210,18 @@ pub struct DaemonSettings {
     /// Where `serve` listens.
     #[serde(default)]
     pub listen: Listen,
-    /// The link out.
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub link: Option<Link>,
     /// How the harness processes are treated.
     #[serde(default, skip_serializing_if = "Harnesses::is_empty")]
     pub harnesses: Harnesses,
     /// The terminals the daemon keeps.
     #[serde(default, skip_serializing_if = "Terminals::is_empty")]
     pub terminals: Terminals,
+    /// The sign-in's issuer.
+    #[serde(default, skip_serializing_if = "Account::is_empty")]
+    pub account: Account,
+    /// The relay linked to while signed in.
+    #[serde(default, skip_serializing_if = "Relay::is_empty")]
+    pub relay: Relay,
 }
 
 impl DaemonSettings {
@@ -243,8 +233,8 @@ impl DaemonSettings {
         Ok(toml::from_str(text)?)
     }
 
-    /// The whole file written afresh: `[listen]` with its socket always said, then `[link]`,
-    /// then `[harnesses]` and `[terminals]` when each says anything.
+    /// The whole file written afresh: `[listen]` with its socket always said, then
+    /// `[harnesses]`, `[terminals]`, `[account]` and `[relay]` when each says anything.
     ///
     /// # Errors
     /// [`ConfigError::Write`], which valid settings never give.
@@ -254,9 +244,6 @@ impl DaemonSettings {
             &["socket", "tcp", "allowed_origins", "allow", "insecure"],
         )?;
         let mut tables = vec![(vec!["listen".to_owned()], listen)];
-        if let Some(link) = &self.link {
-            tables.push((vec!["link".to_owned()], fields_of(link, &["url"])?));
-        }
         if !self.harnesses.is_empty() {
             let harnesses = fields_of(&self.harnesses, &["idle_minutes", "adapters", "learn"])?;
             tables.push((vec!["harnesses".to_owned()], harnesses));
@@ -268,42 +255,14 @@ impl DaemonSettings {
                 fields_of(&self.terminals, &order)?,
             ));
         }
-        Ok(fresh(&tables))
-    }
-
-    /// The text of `daemon.toml` with its `[link]` set to `link`, or taken out (`None`), the
-    /// rest of the file and its comments kept; written afresh when the edit does not read back as
-    /// meant. The text always ends with a line break.
-    ///
-    /// # Errors
-    /// [`ConfigError::Toml`] when `text` is not a valid `daemon.toml`, writing nothing.
-    pub fn edit_link(text: &str, link: Option<&Link>) -> Result<Edited<Self>, ConfigError> {
-        let before = Self::parse(text)?;
-        let meant = Self {
-            link: link.cloned(),
-            ..before.clone()
-        };
-        let fields = |link: Option<&Link>| link.map(|link| fields_of(link, &["url"]));
-        let (was, now) = (
-            fields(before.link.as_ref()).transpose()?,
-            fields(link).transpose()?,
-        );
-        let in_place = Doc::parse(text).ok().and_then(|mut doc| {
-            let placed = doc.edit_table(&["link"], was.as_ref(), now.as_ref());
-            let edited = doc.text();
-            (placed && Self::parse(&edited).is_ok_and(|read| read == meant)).then_some(edited)
-        });
-        let (mut text, rewritten) = match in_place {
-            Some(text) => (text, false),
-            None => (meant.print()?, true),
-        };
-        if !text.ends_with('\n') {
-            text.push('\n');
+        if !self.account.is_empty() {
+            let account = fields_of(&self.account, &["issuer"])?;
+            tables.push((vec!["account".to_owned()], account));
         }
-        Ok(Edited {
-            text,
-            config: meant,
-            rewritten,
-        })
+        if !self.relay.is_empty() {
+            let relay = fields_of(&self.relay, &["url", "enabled"])?;
+            tables.push((vec!["relay".to_owned()], relay));
+        }
+        Ok(fresh(&tables))
     }
 }

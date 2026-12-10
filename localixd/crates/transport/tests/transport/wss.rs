@@ -1,102 +1,30 @@
-//! The link out against a WebSocket server on 127.0.0.1: the bearer and the report's headers arrive on the upgrade, a refused
-//! upgrade gives its status, a stream carries binary frames both ways and closes 1003 on text and
-//! 1008 past its bound, pings are heard on the link and answered, a connection that ends without
-//! a close frame is `closed (1006)`, a sender waits on a peer that does not read, `ws://` is
-//! dialled only to this machine, and `wss://` is TLS checked against Mozilla's roots.
+//! Sockets out against a relay on 127.0.0.1, once admitted (`admit.rs`): a stream carries binary
+//! frames both ways and closes 1003 on text and 1008 past its bound, pings are heard on the link
+//! and answered, the relay's close is its code and a connection that ends without a close frame
+//! is `closed (1006)`, a sender waits on a peer that does not read, `ws://` is dialled only to
+//! this machine, and `wss://` is TLS checked against the system's trust.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{SinkExt as _, StreamExt as _};
 use localixd_transport::{
-    ControlEvent, DialError, DialTo, MOST_BUFFERED, StreamEnd, dial_control, dial_stream,
+    ControlEvent, DialError, MOST_BUFFERED, StreamEnd, dial_control, dial_stream,
 };
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::mpsc;
-use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
-use tokio_tungstenite::tungstenite::http::{HeaderMap, StatusCode};
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 
-/// A connection the server accepted: the upgrade's headers and the socket.
-struct Accepted {
-    headers: HeaderMap,
-    socket: WebSocketStream<TcpStream>,
-}
-
-/// A server on 127.0.0.1 that upgrades every connection, or refuses each with `refuse`.
-async fn serve(refuse: Option<u16>) -> (String, mpsc::Receiver<Accepted>) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("ws://{}/link", listener.local_addr().unwrap());
-    let (told, accepted) = mpsc::channel(4);
-    tokio::spawn(async move {
-        loop {
-            let (tcp, _) = listener.accept().await.unwrap();
-            let told = told.clone();
-            tokio::spawn(async move {
-                let mut heard = HeaderMap::new();
-                #[expect(
-                    clippy::result_large_err,
-                    reason = "tungstenite's accept callback returns its own ErrorResponse"
-                )]
-                let callback = |request: &Request, answer: Response| {
-                    heard = request.headers().clone();
-                    let Some(status) = refuse else {
-                        return Ok(answer);
-                    };
-                    let mut no = ErrorResponse::new(None);
-                    *no.status_mut() = StatusCode::from_u16(status).unwrap();
-                    Err(no)
-                };
-                if let Ok(socket) = tokio_tungstenite::accept_hdr_async(tcp, callback).await {
-                    let _ = told
-                        .send(Accepted {
-                            headers: heard,
-                            socket,
-                        })
-                        .await;
-                }
-            });
-        }
-    });
-    (url, accepted)
-}
-
-fn to<'a>(url: &'a str, headers: &'a [(&'static str, String)], most: usize) -> DialTo<'a> {
-    DialTo {
-        url,
-        bearer: "the-link-token",
-        headers,
-        most,
-    }
-}
-
-async fn closed_with(socket: &mut WebSocketStream<TcpStream>) -> u16 {
-    loop {
-        match socket.next().await.unwrap().unwrap() {
-            Message::Close(Some(CloseFrame { code, .. })) => return code.into(),
-            Message::Close(None) => return 1005,
-            Message::Text(_)
-            | Message::Binary(_)
-            | Message::Ping(_)
-            | Message::Pong(_)
-            | Message::Frame(_) => {}
-        }
-    }
-}
+use crate::relay::{Relay, closed_with, serve, text, to};
 
 #[tokio::test]
-async fn the_bearer_and_headers_arrive_and_a_frame_crosses_both_ways() {
-    let (url, mut accepted) = serve(None).await;
-    let report = [("x-localix-machine", "a machine".to_owned())];
-    let stream = dial_stream(to(&url, &report, 1024)).await.unwrap();
-    let Accepted {
-        headers,
-        mut socket,
-    } = accepted.recv().await.unwrap();
-    assert_eq!(headers["authorization"], "Bearer the-link-token");
-    assert_eq!(headers["x-localix-machine"], "a machine");
+async fn a_frame_crosses_both_ways_after_the_admission() {
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let stream = dial_stream(to(&url, 1024)).await.unwrap();
+    let mut socket = accepted.recv().await.unwrap().socket;
+    assert_eq!(text(&mut socket).await, "proof 7");
+    assert_eq!(text(&mut socket).await, "hello");
     let (mut sender, mut frames) = stream.split();
     socket
         .send(Message::Ping(b"alive".to_vec().into()))
@@ -133,21 +61,8 @@ async fn the_bearer_and_headers_arrive_and_a_frame_crosses_both_ways() {
 }
 
 #[tokio::test]
-async fn a_refused_upgrade_gives_its_status() {
-    for status in [401, 400] {
-        let (url, _accepted) = serve(Some(status)).await;
-        let refused = dial_control(to(&url, &[], 1024)).await.unwrap_err();
-        assert_eq!(refused, DialError::Refused { status });
-        assert_eq!(
-            refused.to_string(),
-            format!("the service answered {status}")
-        );
-    }
-}
-
-#[tokio::test]
 async fn a_text_frame_on_a_stream_closes_it_1003_and_one_past_its_bound_1008() {
-    let (url, mut accepted) = serve(None).await;
+    let (url, mut accepted) = serve(Relay::FINE).await;
     for (sent, code, reason) in [
         (Message::text("{}"), 1003, "binary frames only"),
         (
@@ -156,7 +71,7 @@ async fn a_text_frame_on_a_stream_closes_it_1003_and_one_past_its_bound_1008() {
             "message too large",
         ),
     ] {
-        let (_sender, mut frames) = dial_stream(to(&url, &[], 16)).await.unwrap().split();
+        let (_sender, mut frames) = dial_stream(to(&url, 16)).await.unwrap().split();
         let mut socket = accepted.recv().await.unwrap().socket;
         socket.send(sent).await.unwrap();
         assert_eq!(frames.next().await, None);
@@ -170,9 +85,9 @@ async fn a_text_frame_on_a_stream_closes_it_1003_and_one_past_its_bound_1008() {
 }
 
 #[tokio::test]
-async fn the_link_hears_text_and_pings_and_ends_in_the_bun_daemons_words() {
-    let (url, mut accepted) = serve(None).await;
-    let mut link = dial_control(to(&url, &[], 1024)).await.unwrap();
+async fn the_link_hears_text_and_pings_and_ends_with_the_relays_code() {
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let mut link = dial_control(to(&url, 1024)).await.unwrap();
     let mut socket = accepted.recv().await.unwrap().socket;
     socket
         .send(Message::text(r#"{"open":"stream-0001"}"#))
@@ -191,18 +106,16 @@ async fn the_link_hears_text_and_pings_and_ends_in_the_bun_daemons_words() {
         }))
         .await
         .unwrap();
-    assert_eq!(
-        link.next().await,
-        ControlEvent::Ended("closed (4000)".to_owned())
-    );
-    assert_eq!(
-        link.next().await,
-        ControlEvent::Ended("closed (4000)".to_owned())
-    );
+    assert_eq!(link.next().await, ControlEvent::Closed(4000));
+    assert_eq!(link.next().await, ControlEvent::Closed(4000));
     link.terminate();
 
-    let mut link = dial_control(to(&url, &[], 1024)).await.unwrap();
-    drop(accepted.recv().await.unwrap().socket);
+    let mut link = dial_control(to(&url, 1024)).await.unwrap();
+    let mut socket = accepted.recv().await.unwrap().socket;
+    // The admission read first, so the end is a FIN and not a reset of unread bytes.
+    text(&mut socket).await;
+    text(&mut socket).await;
+    drop(socket);
     assert_eq!(
         link.next().await,
         ControlEvent::Ended("closed (1006)".to_owned())
@@ -211,8 +124,8 @@ async fn the_link_hears_text_and_pings_and_ends_in_the_bun_daemons_words() {
 
 #[tokio::test]
 async fn a_sender_waits_on_a_peer_that_does_not_read() {
-    let (url, mut accepted) = serve(None).await;
-    let (mut sender, _frames) = dial_stream(to(&url, &[], 1024)).await.unwrap().split();
+    let (url, mut accepted) = serve(Relay::FINE).await;
+    let (mut sender, _frames) = dial_stream(to(&url, 1024)).await.unwrap().split();
     let _unread = accepted.recv().await.unwrap().socket;
     let frame = vec![7; 1 << 20];
     let mut sent = 0usize;
@@ -230,7 +143,7 @@ async fn a_sender_waits_on_a_peer_that_does_not_read() {
 
 #[tokio::test]
 async fn plain_ws_is_dialled_only_to_this_machine() {
-    let refused = dial_control(to("ws://example.com/link", &[], 1024))
+    let refused = dial_control(to("ws://example.com/link", 1024))
         .await
         .unwrap_err();
     let DialError::Failed(said) = refused else {
@@ -264,7 +177,7 @@ async fn wss_is_tls_and_a_certificate_the_system_does_not_trust_is_refused() {
         let _ = told.send(acceptor.accept(tcp).await.is_ok()).await;
     });
     let url = format!("wss://localhost:{port}/link");
-    let refused = dial_control(to(&url, &[], 1024)).await.unwrap_err();
+    let refused = dial_control(to(&url, 1024)).await.unwrap_err();
     let DialError::Failed(said) = refused else {
         panic!("{refused:?}")
     };

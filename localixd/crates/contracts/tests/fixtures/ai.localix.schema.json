@@ -388,6 +388,36 @@
         "request": "#/$defs/BrowserCallParams",
         "result": "#/$defs/BrowserCallResult",
         "description": "One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003."
+      },
+      "_ai.localix/auth/status": {
+        "request": "#/$defs/AuthStatusParams",
+        "result": "#/$defs/AuthStatusResult",
+        "description": "Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person, why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read it."
+      },
+      "_ai.localix/auth/begin": {
+        "request": "#/$defs/AuthBeginParams",
+        "result": "#/$defs/AuthBeginResult",
+        "description": "Starts a sign-in and answers what the person opens: `url` (always on the issuer's origin) and, for `code`, the `userCode` they type there. With `browser` the daemon listens on a loopback port until the browser comes back to it; with `code` it waits on the server for the person's approval. Either way the waiting is the daemon's: a client opens `url` and listens for `_ai.localix/auth/changed`. A live attempt of the same way is answered again; one of the other way is ended (`replaced`) and a new one begins; a client going away ends none. Refused with -32600 while signed in (sign out first), and -32603 when the issuer cannot be reached or offers no such sign-in. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/auth/cancel": {
+        "request": "#/$defs/AuthCancelParams",
+        "result": "#/$defs/AuthCancelResult",
+        "description": "Ends an attempt unfinished: it ends `cancelled`, the loopback port closes, and `_ai.localix/auth/changed` says so. -32602 when no such attempt waits. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/auth/signOut": {
+        "request": "#/$defs/AuthSignOutParams",
+        "result": "#/$defs/AuthSignOutResult",
+        "description": "Signs this machine out of the person's account: the daemon forgets the sign-in and its file at once, then asks the server to revoke it (RFC 7009) and answers whether it did. Signed out here either way; a server that could not be reached is said in `message`. Kept apart from a sign-in the server stopped taking (`needsLogin`): this is the person's own. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/machines/list": {
+        "request": "#/$defs/MachinesListParams",
+        "result": "#/$defs/MachinesListResult",
+        "description": "The person's other machines that hold a link to the relay now, signed in to the same Localix Account: each machine's `device` id, `name`, `hostname`, daemon `version`, since when it is up, and whether this daemon has `paired` it (its key pinned here). This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
+      },
+      "_ai.localix/machines/pair": {
+        "request": "#/$defs/MachinesPairParams",
+        "result": "#/$defs/MachinesPairResult",
+        "description": "Pairs one of the account's machines by the code `localixd devices add` showed on it: an end-to-end `XXpsk3` handshake through the relay under the code, after which that machine knows this daemon as one of its devices (with the profile the code was made for) and this daemon pins that machine's key, answered with its `fingerprint`. A later connection to it (`localixd acp --machine`) is `IK` to the pinned key. -32600 while not signed in, with the relay off, for a machine not online, or a code the machine did not take; -32602 for a code that is not one; -32603 when the relay cannot be reached. Needs account.manage (the owner profile)."
       }
     },
     "client": {
@@ -495,6 +525,10 @@
       "_ai.localix/projects/changed": {
         "notification": "#/$defs/ProjectsChangedNotification",
         "description": "The projects changed (opened, pinned, unpinned or forgotten, by any client): every project now, in the list's order. Sent to every client that advertised the extension, the one that made the change included, each with only the projects whose root its device may read."
+      },
+      "_ai.localix/auth/changed": {
+        "notification": "#/$defs/AuthChangedNotification",
+        "description": "The sign-in to the person's account changed: where it stands now, whole, as `_ai.localix/auth/status` answers it. Sent to every client that advertised the extension, at every change: an attempt begun, ended or finished, a sign-out, a sign-in the server stopped taking, a problem keeping it on disk."
       }
     }
   },
@@ -830,6 +864,10 @@
               "const": "devices.manage"
             },
             {
+              "type": "string",
+              "const": "account.manage"
+            },
+            {
               "title": "other",
               "type": "string",
               "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
@@ -987,6 +1025,10 @@
             {
               "type": "string",
               "const": "devices.manage"
+            },
+            {
+              "type": "string",
+              "const": "account.manage"
             },
             {
               "title": "other",
@@ -1179,6 +1221,10 @@
                 "const": "devices.manage"
               },
               {
+                "type": "string",
+                "const": "account.manage"
+              },
+              {
                 "title": "other",
                 "type": "string",
                 "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
@@ -1205,7 +1251,8 @@
             "mcp.local",
             "terminals.shell",
             "daemon.update",
-            "devices.manage"
+            "devices.manage",
+            "account.manage"
           ]
         },
         "folders": {
@@ -7007,7 +7054,7 @@
           "type": "object",
           "properties": {
             "state": {
-              "description": "How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came.",
+              "description": "How the link stands: off (signed out, or the relay off), up, or down and dialling again (a link a newer one replaced is down). A state a client does not know is shown as it came.",
               "anyOf": [
                 {
                   "type": "string",
@@ -7030,7 +7077,7 @@
             },
             "url": {
               "type": "string",
-              "description": "The service's address; absent with no link set. Never a credential."
+              "description": "The relay's origin; absent with no link begun. Never a credential."
             },
             "since": {
               "type": "string",
@@ -7040,7 +7087,7 @@
             }
           },
           "required": ["state", "since"],
-          "description": "Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does)."
+          "description": "Its link to the relay, as it last said it; absent for a daemon that keeps none (only `serve` does)."
         },
         "program": {
           "type": "object",
@@ -7617,6 +7664,507 @@
           }
         }
       ]
+    },
+    "LocalixAccount": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "description": "The issuer, `https://account.localix.ai` unless `daemon.toml` names another.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The account's id at the issuer (`sub` of its ID token).",
+          "type": "string"
+        },
+        "email": {
+          "description": "Its email, when the issuer gave one (its ID token or its UserInfo endpoint).",
+          "type": "string"
+        },
+        "emailVerified": {
+          "description": "Whether the issuer verified the email, when it said.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Its name, when the issuer gave one.",
+          "type": "string"
+        }
+      },
+      "required": ["issuer", "subject"]
+    },
+    "AuthAttempt": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "how": {
+          "description": "A way a client does not know is shown as it came; the attempt's `url` still opens.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "browser"
+            },
+            {
+              "type": "string",
+              "const": "code"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "url": {
+          "description": "The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.",
+          "type": "string"
+        },
+        "userCode": {
+          "description": "The code the person types at `url`, for a sign-in by code.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": ["attemptId", "how", "url", "expiresAt"]
+    },
+    "AuthEnded": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "why": {
+          "description": "A reason a client does not know is shown as the attempt having ended, with `message` when there is one.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "cancelled"
+            },
+            {
+              "type": "string",
+              "const": "replaced"
+            },
+            {
+              "type": "string",
+              "const": "expired"
+            },
+            {
+              "type": "string",
+              "const": "denied"
+            },
+            {
+              "type": "string",
+              "const": "failed"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "message": {
+          "description": "What went wrong, in words, when there is more to say.",
+          "type": "string"
+        }
+      },
+      "required": ["attemptId", "why"]
+    },
+    "AuthStatusParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/status"
+    },
+    "AuthStatusResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "A state a client does not know is shown as it came, with `account` and `attempt` when present.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signedOut"
+            },
+            {
+              "type": "string",
+              "const": "signingIn"
+            },
+            {
+              "type": "string",
+              "const": "signedIn"
+            },
+            {
+              "type": "string",
+              "const": "needsLogin"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "account": {
+          "$ref": "#/$defs/LocalixAccount"
+        },
+        "attempt": {
+          "$ref": "#/$defs/AuthAttempt"
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as the need to sign in again.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "refreshRefused"
+            },
+            {
+              "type": "string",
+              "const": "issuerChanged"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "ended": {
+          "$ref": "#/$defs/AuthEnded"
+        },
+        "problem": {
+          "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["state"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/status"
+    },
+    "AuthBeginParams": {
+      "type": "object",
+      "properties": {
+        "how": {
+          "description": "`browser`: the daemon listens on a loopback port and the person signs in in a browser of this machine; `code`: the person types a code at an address on any device.",
+          "type": "string",
+          "enum": ["browser", "code"]
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["how"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/begin"
+    },
+    "AuthBeginResult": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "url": {
+          "description": "The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code.",
+          "type": "string"
+        },
+        "userCode": {
+          "description": "The code the person types at `url`, for a sign-in by code.",
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["attemptId", "url", "expiresAt"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/begin"
+    },
+    "AuthCancelParams": {
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["attemptId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/cancel"
+    },
+    "AuthCancelResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/cancel"
+    },
+    "AuthSignOutParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/signOut"
+    },
+    "AuthSignOutResult": {
+      "type": "object",
+      "properties": {
+        "revoked": {
+          "description": "Whether the server revoked the sign-in; false when it could not be reached, and the daemon forgot it all the same.",
+          "type": "boolean"
+        },
+        "message": {
+          "description": "Why the server did not revoke it, in words.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["revoked"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/auth/signOut"
+    },
+    "AuthChangedNotification": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "description": "A state a client does not know is shown as it came, with `account` and `attempt` when present.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "signedOut"
+            },
+            {
+              "type": "string",
+              "const": "signingIn"
+            },
+            {
+              "type": "string",
+              "const": "signedIn"
+            },
+            {
+              "type": "string",
+              "const": "needsLogin"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "account": {
+          "$ref": "#/$defs/LocalixAccount"
+        },
+        "attempt": {
+          "$ref": "#/$defs/AuthAttempt"
+        },
+        "reason": {
+          "description": "A reason a client does not know is shown as the need to sign in again.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "refreshRefused"
+            },
+            {
+              "type": "string",
+              "const": "issuerChanged"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "ended": {
+          "$ref": "#/$defs/AuthEnded"
+        },
+        "problem": {
+          "description": "What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes.",
+          "type": "string"
+        }
+      },
+      "required": ["state"],
+      "x-side": "client",
+      "x-method": "_ai.localix/auth/changed"
+    },
+    "AccountMachine": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "name": {
+          "description": "Its name, as a person would say it.",
+          "type": "string"
+        },
+        "hostname": {
+          "description": "Its network host name.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of its daemon.",
+          "type": "string"
+        },
+        "since": {
+          "description": "Since when its link has been up, when the relay said.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "paired": {
+          "description": "Whether this daemon has paired it: its key is pinned here, so it can be connected to.",
+          "type": "boolean"
+        }
+      },
+      "required": ["device", "name", "hostname", "version", "paired"]
+    },
+    "MachinesListParams": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/list"
+    },
+    "MachinesListResult": {
+      "type": "object",
+      "properties": {
+        "machines": {
+          "description": "The machines, in the relay's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AccountMachine"
+          }
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["machines"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/list"
+    },
+    "MachinesPairParams": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "code": {
+          "description": "The code `localixd devices add` showed on the machine, `XXXX-XXXX-XXXX` (any case, the dashes optional).",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "code"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/pair"
+    },
+    "MachinesPairResult": {
+      "type": "object",
+      "properties": {
+        "device": {
+          "description": "The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "fingerprint": {
+          "description": "The machine's key fingerprint, `XXXX-XXXX-XXXX-XXXX`, as `localixd identity` prints it there.",
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["device", "fingerprint"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/machines/pair"
     }
   }
 }

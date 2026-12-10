@@ -1,10 +1,10 @@
 //! The HTTPS adapter, layer 2 (AGENTS.md R3): the ACP registry, its icons and the builds
-//! `localixd harness add` downloads, and `POST /daemon/pair` (`post.rs`). `https://` only, or
-//! `http://` to this machine; every redirect hop held to that and never away from https
-//! ([`Address`]); every body capped as it arrives, so a larger one is cut off rather than held;
-//! every request one deadline. A build is downloaded only against a pinned digest ([`Pinned`]),
-//! hashed as it streams into its file, and a file whose digest is not the pinned one is removed
-//! before the call returns: a wrong download leaves nothing.
+//! `localixd harness add` downloads, the sign-in issuer's form posts and the relay's machines list
+//! (`post.rs`). `https://` only, or `http://` to this machine; every redirect hop held to that
+//! and never away from https ([`Address`]); every body capped as it arrives, so a larger one is
+//! cut off rather than held; every request one deadline. A build is downloaded only against a
+//! pinned digest ([`Pinned`]), hashed as it streams into its file, and a file whose digest is not
+//! the pinned one is removed before the call returns: a wrong download leaves nothing.
 //!
 //! ureq is blocking; each request runs on tokio's blocking pool (async-spawn-blocking).
 

@@ -214,6 +214,7 @@ impl Rig {
                 | Effect::Watch(_)
                 | Effect::Listing(_)
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Terminal(_)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_)

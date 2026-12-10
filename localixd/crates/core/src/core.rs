@@ -9,6 +9,7 @@ use localixd_contracts::frame::AskId;
 use localixd_contracts::time::Now;
 
 use crate::access::{self, Access, Gate, HoldId};
+use crate::account::Account;
 use crate::auth::Auth;
 use crate::daemon::Daemon;
 use crate::files::Files;
@@ -52,6 +53,7 @@ pub struct Core {
     prefs: Prefs,
     projects: Projects,
     daemon: Daemon,
+    account: Account,
     held: BTreeMap<HoldId, (Caller, Call)>,
     /// [`Input::Retire`] was heard: the daemon shuts down once no turn is in flight (D6).
     retiring: bool,
@@ -86,6 +88,7 @@ impl Core {
             prefs: Prefs::default(),
             projects: Projects::default(),
             daemon: Daemon::default(),
+            account: Account,
             held: BTreeMap::new(),
             retiring: false,
             exited: false,
@@ -203,6 +206,14 @@ impl Core {
                     Access::devices_back(&mut self.world, waiting, answer);
                 }
             }
+            Input::Account(ask, answer) => {
+                if let Some(asked) = self.world.asks.remove(&ask)
+                    && let Waiting::Account(waiting) = asked.waiting
+                {
+                    Account::back(&mut self.world, waiting, answer);
+                }
+            }
+            Input::AccountChanged(snapshot) => Account::changed(&mut self.world, &snapshot),
         }
     }
 

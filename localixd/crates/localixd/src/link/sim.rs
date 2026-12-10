@@ -19,7 +19,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use tokio::sync::mpsc;
+use localixd_account::secrets::Secret;
+use localixd_contracts::relay::RelayUrl;
+use localixd_e2e::KeyPair;
+use localixd_e2e::device::DeviceKey;
+use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
 use super::keeper::{Running, Setup, start_on};
@@ -61,9 +65,8 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
         .map_err(|error| error.to_string())?;
     runtime.block_on(async move {
         let home = tempfile::tempdir().unwrap();
-        let link = "[link]\nurl = \"wss://relay.test/daemon/link\"\n";
-        std::fs::write(home.path().join("daemon.toml"), link).unwrap();
-        std::fs::write(home.path().join("link.token"), "the-credential\n").unwrap();
+        // The account stays signed in for the whole run; its sender lives as long as the run.
+        let (_account, token) = watch::channel(Some(Secret::new("the-credential".to_owned())));
         let env = BTreeMap::new();
         let view = crate::devices::read_view(home.path(), &env).unwrap();
         let (mailbox, _shell) = mpsc::channel(1);
@@ -80,6 +83,10 @@ fn run(seed: u64) -> Result<Vec<(u64, Seen)>, String> {
             mailbox,
             view,
             seed,
+            relay: RelayUrl::try_from("https://relay.test".to_owned()).unwrap(),
+            token,
+            identity: Arc::new(KeyPair::from_secret(&[7; 32])),
+            device: Arc::new(DeviceKey::from_seed(&[9; 32])),
         };
         let (link, _desk, running) = start_on(setup, Box::new(relay)).await.unwrap();
         let steps = Arc::new(AtomicU64::new(0));

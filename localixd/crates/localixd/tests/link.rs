@@ -1,9 +1,10 @@
-//! The link's conformance (AGENTS.md V3): each case runs `localixd serve` against a fake
-//! service's relay (`localixd_conformance::relay`), with a browser that pairs and opens as
-//! the web does, and asserts the outcome (close codes and reasons, the device `initialize` names,
-//! the status file, the dials). Where the opened ACP is deterministic it is also compared with
-//! its recorded trace (`link/traces/`, recorded from the Bun daemon: the contract;
-//! `LOCALIXD_CONFORMANCE_RECORD=1` rewrites it, for an intended change of the contract only).
+//! The link's conformance (AGENTS.md V3): each case runs `localixd serve` signed in at a fake
+//! issuer (`localixd_conformance::issuer`) and linked to a fake relay
+//! (`localixd_conformance::relay`), with a browser that pairs and opens as the web does, or a
+//! second machine of the account, and asserts the outcome (close codes and reasons, the device
+//! `initialize` names, the status file, the dials, what `localixd machines` says). Where the
+//! opened ACP is deterministic it is also compared with its recorded trace (`link/traces/`: the
+//! contract; `LOCALIXD_CONFORMANCE_RECORD=1` rewrites it, for an intended change of it only).
 
 #![allow(
     clippy::unwrap_used,
@@ -15,6 +16,10 @@
 mod alive;
 #[path = "link/browser.rs"]
 mod browser;
+#[path = "link/lifecycle.rs"]
+mod lifecycle;
+#[path = "link/machines.rs"]
+mod machines;
 #[path = "link/pairing.rs"]
 mod pairing;
 #[path = "link/rig.rs"]
@@ -72,8 +77,13 @@ cases!(
     tamper::link_swapped_static_key,
     tamper::link_bit_flip,
     tamper::link_replayed_first,
-    tamper::link_stolen_credential,
+    tamper::link_other_machine_refuses_the_pin,
     tamper::link_canary_sealed,
     alive::link_silent_relay_redials,
     alive::link_half_closed_redials,
+    lifecycle::link_relay_restart_redials,
+    lifecycle::link_replaced_by_a_newer_link,
+    lifecycle::link_sign_out_closes,
+    machines::link_machines_list_pair_and_reach,
+    machines::link_machines_other_account_isolated,
 );

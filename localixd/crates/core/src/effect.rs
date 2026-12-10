@@ -51,6 +51,9 @@ pub enum Effect {
     /// A call to the keeper of `access.toml` and `devices.json` (`_ai.localix/devices/*`); its
     /// answer comes back as [`Input::Devices`](crate::Input::Devices).
     Devices(AskId, crate::io::DevicesAsk),
+    /// A call to the keeper of the Localix Account sign-in (`_ai.localix/auth/*`); its answer
+    /// comes back as [`Input::Account`](crate::Input::Account).
+    Account(AskId, crate::io::AccountAsk),
     /// A terminal's PTY opened, typed into, resized or closed (`terminals`); what it writes and
     /// its end come back as [`Input::Terminal`](crate::Input::Terminal).
     Terminal(TerminalCall),

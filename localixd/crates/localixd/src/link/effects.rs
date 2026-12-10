@@ -28,7 +28,8 @@ impl Keeper {
                         dial,
                         url,
                         token: Arc::clone(&current.token),
-                        person: Arc::clone(&self.person),
+                        admission: current.admission.clone(),
+                        noise: *current.identity.public().as_bytes(),
                         keeper: self.own.clone(),
                     };
                     current.controls.insert(dial, self.wire.control(dialing));
@@ -52,6 +53,7 @@ impl Keeper {
                         url,
                         spare: matches!(target, Target::Spare),
                         token: Arc::clone(&current.token),
+                        admission: current.admission.clone(),
                         identity: Arc::clone(&current.identity),
                         keeper: self.own.clone(),
                         mailbox: self.mailbox.clone(),
@@ -89,12 +91,16 @@ impl Keeper {
                 .with("state", "down")
                 .with("reason", reason)
                 .with("retryInMs", retry_in.as_millis()),
+            Report::Replaced => Log::new(Level::Warn, "link.state").with("state", "replaced"),
+            Report::Throttled { retry_after } => Log::new(Level::Info, "link.state")
+                .with("state", "throttled")
+                .with("retryAfterMs", retry_after.as_millis()),
             Report::Refused { id, reason } => Log::new(Level::Info, "link.state")
                 .with("state", "refused")
                 .with("id", id)
                 .with("reason", reason),
         };
-        if !matches!(report, Report::Refused { .. })
+        if !matches!(report, Report::Refused { .. } | Report::Throttled { .. })
             && let Some(at) = files::wall()
         {
             self.status.report(&report, at);

@@ -139,6 +139,13 @@ impl FakeWorld {
                 );
                 self.pending.push(Input::Devices(ask, none));
             }
+            // Nor a keeper of the sign-in.
+            Effect::Account(ask, _) => {
+                let none = localixd_core::AccountAnswer::Failed(
+                    "this daemon keeps no sign-in: run localixd serve".to_owned(),
+                );
+                self.pending.push(Input::Account(ask, none));
+            }
             Effect::Watch(WatchCall::Follow { harness, root }) => {
                 self.followed.insert(harness, root);
             }

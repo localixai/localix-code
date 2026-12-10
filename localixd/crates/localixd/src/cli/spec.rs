@@ -3,12 +3,14 @@
 //! does, and [`super::help`] prints its help as commander does; a command run is built here into
 //! [`Command`], so no command is ever matched by its name.
 
+mod account;
 mod devices;
 pub(super) mod serve;
 
 use super::given::Given;
 use super::{Command, Harness};
 use crate::link_command::LinkCommand;
+use account::{ACCOUNT, LOGIN, LOGOUT, MACHINES};
 use devices::DEVICES;
 use serve::SERVE;
 
@@ -187,12 +189,21 @@ pub(crate) const ROOT: Spec = Spec {
             "ACP on stdin and stdout (for an editor or a script): through localixd serve, started \
              in the background when none runs, else on its own",
             &[],
-            &[flag(
-                "--embedded",
-                "always on its own, never through localixd serve",
-            )],
+            &[
+                flag(
+                    "--embedded",
+                    "always on its own, never through localixd serve",
+                ),
+                valued(
+                    "--machine <device>",
+                    "--machine",
+                    "another machine of your account, paired here (localixd machines pair), \
+                     through localixd serve",
+                ),
+            ],
             |given| Command::Acp {
                 embedded: given.flag("--embedded"),
+                machine: given.value("--machine"),
             },
         ),
         leaf(
@@ -225,52 +236,30 @@ pub(crate) const ROOT: Spec = Spec {
         DEVICES,
         leaf(
             "link",
-            "connect this machine to a service with the one-time code it shows for adding a machine; \
-             a running localixd takes it up at once",
-            &[arg(
-                "code",
-                false,
-                "the code, XXXX-XXXX-XXXX (any case, the dashes optional)",
+            "the link to the relay, up while this machine is signed in (localixd login)",
+            &[],
+            &[flag(
+                "--status",
+                "whether this machine is linked, to which relay, and its last error",
             )],
-            &[
-                flag(
-                    "--status",
-                    "whether this machine is connected, to which service, and its last error",
-                ),
-                valued(
-                    "--service <address>",
-                    "--service",
-                    "the service to link to, https (else LOCALIXD_SERVICE; one is needed)",
-                ),
-                valued(
-                    "--name <name>",
-                    "--name",
-                    "how the service shows the machine (default: the name the machine goes by)",
-                ),
-            ],
             |given| {
-                Command::Link(LinkCommand::Link {
-                    code: given.arg(0),
-                    status: given.flag("--status"),
-                    service: given.value("--service"),
-                    name: given.value("--name"),
+                Command::Link(LinkCommand::Status {
+                    asked: given.flag("--status"),
                 })
             },
         ),
         leaf(
             "identity",
-            "this machine's key fingerprint, as a browser shows it once paired",
+            "this machine's key fingerprint and device id, as another machine shows them once \
+             paired",
             &[],
             &[],
             |_| Command::Link(LinkCommand::Identity),
         ),
-        leaf(
-            "unlink",
-            "disconnect this machine from its service; a running localixd lets go at once",
-            &[],
-            &[],
-            |_| Command::Link(LinkCommand::Unlink),
-        ),
+        MACHINES,
+        LOGIN,
+        LOGOUT,
+        ACCOUNT,
         leaf(
             "licenses",
             "the licences and notices of the third-party code this executable holds",
@@ -286,8 +275,7 @@ pub(crate) const ROOT: Spec = Spec {
 pub(crate) const FOOTER: &str = "
 Its folder is ~/.localixd (LOCALIXD_HOME moves it); harnesses.toml there adds your own agents,
 daemon.toml says where serve listens unless its flags say, access.toml what each device may do.
-LOCALIXD_REGISTRY_URL reads the registry from another address (https, or a file:// of yours);
-LOCALIXD_SERVICE is the service localixd link connects to, when --service names none.
+LOCALIXD_REGISTRY_URL reads the registry from another address (https, or a file:// of yours).
 
 localixd is free and made by a small lab without investors. If it saves you time, you can buy us a
 coffee: https://buymeacoffee.com/localix";

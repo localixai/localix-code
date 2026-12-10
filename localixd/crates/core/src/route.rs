@@ -12,8 +12,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::{
-    access, auth, cancel, daemon, files, git, host, index, models, prefs, projects, protocol,
-    sessions, terminals, usage,
+    access, account, auth, cancel, daemon, files, git, host, index, models, prefs, projects,
+    protocol, sessions, terminals, usage,
 };
 
 /// A family's reading of a frame: its own (parsed, or the error it is answered with), or not
@@ -121,6 +121,8 @@ families!(
         Projects(projects::Call),
         /// The daemon itself: `_ai.localix/daemon/*`.
         Daemon(daemon::Call),
+        /// The person's Localix Account: `_ai.localix/auth/*`.
+        Account(account::Call),
     }
 );
 

@@ -26,6 +26,7 @@ impl Capability {
             Self::TerminalsShell => "terminals.shell",
             Self::DaemonUpdate => "daemon.update",
             Self::DevicesManage => "devices.manage",
+            Self::AccountManage => "account.manage",
         }
     }
 }

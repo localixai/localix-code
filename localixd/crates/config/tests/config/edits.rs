@@ -3,7 +3,6 @@
 //! touch with the person's comments, and an edit that changes nothing changes no byte.
 
 use localixd_config::access::{AccessConfig, Device};
-use localixd_config::daemon::{DaemonSettings, Link};
 use localixd_contracts::ids::DeviceId;
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -132,29 +131,5 @@ proptest! {
                 prop_assert!(edited.text.contains(block.as_str()), "{each} lost:\n{block}\nin:\n{}", edited.text);
             }
         }
-    }
-
-    /// The link set or taken out: `[listen]` and its comments are kept byte for byte.
-    #[test]
-    fn setting_the_link_keeps_the_rest_of_daemon_toml(
-        tcp in prop::option::of(prop::sample::select(vec!["127.0.0.1:7787", "[::1]:9", "localhost:1"])),
-        had in prop::option::of(prop::sample::select(vec!["wss://a.example/l", "ws://127.0.0.1:9/l"])),
-        now in prop::option::of(prop::sample::select(vec!["wss://b.example/daemon/link", "ws://localhost/l"])),
-    ) {
-        let mut listen = "# where serve listens\n[listen]\nsocket = true # the socket\n".to_owned();
-        if let Some(tcp) = tcp {
-            listen = format!("{listen}tcp = \"{tcp}\" # the browser\n");
-        }
-        let text = match had {
-            Some(url) => format!("{listen}\n[link] # out\nurl = \"{url}\"\n"),
-            None => listen.clone(),
-        };
-        let link = now.map(|url| Link { url: url.try_into().unwrap() });
-        let edited = DaemonSettings::edit_link(&text, link.as_ref()).unwrap();
-        prop_assert!(!edited.rewritten);
-        prop_assert!(edited.text.starts_with(&listen), "{}", edited.text);
-        prop_assert_eq!(DaemonSettings::parse(&edited.text).unwrap().link, link);
-        let afresh = DaemonSettings::parse(&edited.config.print().unwrap()).unwrap();
-        prop_assert_eq!(afresh, edited.config);
     }
 }

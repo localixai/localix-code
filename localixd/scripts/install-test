@@ -114,7 +114,7 @@ check [ "$status" = 0 ] &&
   check [ "$(installed "$home" --version)" = 1.2.3 ] &&
   check [ "$(installed "$home" which)" = "localixd-1.2.3-$here.gz" ] &&
   check [ "$(readlink "$home/.local/bin/localixd")" = "$home/.localixd/bin/localixd-1.2.3" ] &&
-  check grep -qF "localixd link <code> --service <url>" "$home.err" &&
+  check grep -qF "localixd login" "$home.err" &&
   check grep -qF "localixd serve" "$home.err" && done_case
 
 # 2

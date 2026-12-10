@@ -1,6 +1,7 @@
-//! One stream socket of the link: dialled at `<link>/<id>` or `<link>/spare` with the link's
-//! credential; its frames held, bounded, until the link machine adopts it (a stream the service
-//! asked for, once open; the spare, once its first frame is heard); then the browser's handshake
+//! One stream socket of the link: dialled at the relay's `/v1/stream/<id>` or `/v1/stream/spare`
+//! with the account's token and admitted with the device's proof; its frames held, bounded, until
+//! the link machine adopts it (a stream the relay asked for, once open; the spare, once its first
+//! frame is heard); then the browser's handshake
 //! is answered (`localixd_e2e::respond`) and, once its key is a device let in here, the stream is
 //! served sealed ([`super::sealed`]). Nothing a frame holds is ever logged.
 
@@ -15,7 +16,7 @@ use localixd_e2e::wire::Close;
 use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, Psk};
 use localixd_link::{DialFailure, StreamEvent, StreamKey};
 use localixd_transport::{
-    CLIENT_MESSAGE_BYTES, DialError, DialTo, StreamFrames, StreamSender, dial_stream,
+    CLIENT_MESSAGE_BYTES, DialError, StreamFrames, StreamSender, dial_stream,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -24,6 +25,7 @@ use crate::access_log::{AccessEvent, Via};
 use crate::adapters::Mailbox;
 use crate::devices::KeyRefusal;
 use crate::log::Logger;
+use crate::relay::{Admission, dial_to};
 
 /// What the keeper says to a stream.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,8 +46,10 @@ pub(super) struct Dialing {
     pub url: String,
     /// Whether it is the spare: its first frame is told, as that is what makes it a client's.
     pub spare: bool,
-    /// The link's credential.
+    /// The account's token for the relay, as it was at the dial.
     pub token: Arc<str>,
+    /// The device's admission at the relay.
+    pub admission: Admission,
     /// The daemon's identity.
     pub identity: Arc<KeyPair>,
     /// Where what happens is told and asked.
@@ -97,12 +101,9 @@ pub(super) fn spawn(dialing: Dialing) -> mpsc::Sender<Order> {
 }
 
 async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
-    let to = DialTo {
-        url: &dialing.url,
-        bearer: &dialing.token,
-        headers: &[],
-        most: CLIENT_MESSAGE_BYTES,
-    };
+    let token = &dialing.token;
+    let admit = |challenge: &str| dialing.admission.answer(token, challenge, None);
+    let to = dial_to(&dialing.url, token, &admit, CLIENT_MESSAGE_BYTES);
     let dialled = tokio::select! {
         dialled = dial_stream(to) => dialled,
         // Given up (its dial took too long, or the link stopped): nothing was opened.
@@ -140,6 +141,8 @@ async fn run(dialing: Dialing, mut orders: mpsc::Receiver<Order>) {
 fn failure(error: DialError) -> DialFailure {
     match error {
         DialError::Refused { status } => DialFailure::Status(status),
+        DialError::Protocol => DialFailure::Status(426),
+        DialError::Closed { code } => DialFailure::Said(format!("closed ({code})")),
         DialError::Failed(said) => DialFailure::Said(said),
     }
 }

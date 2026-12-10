@@ -1,0 +1,175 @@
+//! The relay's protocol `localix-relay/1` as the daemon speaks it (`docs/link.md`): the relay's
+//! address and the paths under it, the WebSocket subprotocol every connection asks, and the close
+//! codes it ends one with. The relay carries a machine's streams for the devices of the same
+//! Localix Account; it reads none of their frames.
+
+use crate::ext::account::origin;
+use crate::wire::text;
+
+/// The Localix relay, which a daemon links to unless told otherwise.
+pub const DEFAULT_RELAY: &str = "https://relay.localix.ai";
+
+/// The WebSocket subprotocol of every connection to the relay (`Sec-WebSocket-Protocol`); a
+/// relay that does not speak it answers 426.
+pub const PROTOCOL: &str = "localix-relay.v1";
+
+/// The relay's close codes, each with the reason it sends.
+pub mod close {
+    /// The device's proof of its key was wrong, or did not come within 10 s.
+    pub const PROOF: u16 = 4403;
+    /// The machine asked for is not online, or is another account's: the relay does not say
+    /// which.
+    pub const OFFLINE: u16 = 4404;
+    /// A newer link of the same device replaced this one.
+    pub const REPLACED: u16 = 4409;
+    /// Past the account's machines or the device's streams.
+    pub const LIMITED: u16 = 4429;
+    /// The relay restarts.
+    pub const RESTARTING: u16 = 1012;
+    /// A text frame on a stream, which carries binary frames only.
+    pub const TEXT: u16 = 1003;
+    /// A frame larger than 32 MiB.
+    pub const TOO_LARGE: u16 = 1008;
+}
+
+/// Whether `authority` (`host[:port]`) names this machine.
+fn loopback(authority: &str) -> bool {
+    let host = if let Some(bracketed) = authority.strip_prefix('[') {
+        bracketed.split_once(']').map_or("", |(host, _)| host)
+    } else {
+        authority
+            .split_once(':')
+            .map_or(authority, |(host, _)| host)
+    };
+    matches!(host, "127.0.0.1" | "::1" | "localhost")
+}
+
+/// `text` as a relay's address: an origin alone (a last `/` allowed), `https://` or `wss://` to
+/// any host, `http://` or `ws://` to this machine alone, all lower case.
+fn relay(text: &str) -> Option<&str> {
+    let kept = text.strip_suffix('/').unwrap_or(text);
+    let (scheme, rest) = kept.split_once("://")?;
+    let web = match scheme {
+        "https" | "wss" => "https",
+        "http" | "ws" => "http",
+        _ => return None,
+    };
+    let origin = origin(&format!("{web}://{rest}"))?;
+    let authority = origin
+        .split_once("://")
+        .map_or("", |(_, authority)| authority);
+    let whole = authority == rest;
+    (whole && (web == "https" || loopback(authority))).then_some(kept)
+}
+
+text!(
+    /// The relay's address, `daemon.toml`'s `[relay] url`: an origin, `https://` (or `wss://`)
+    /// to any host, `http://` (or `ws://`) only to this machine (`127.0.0.1`, `[::1]`,
+    /// `localhost`), so a token never crosses a network in the clear.
+    RelayUrl,
+    "a relay's origin (https://, or http:// to this machine)",
+    relay
+);
+
+impl Default for RelayUrl {
+    fn default() -> Self {
+        Self(DEFAULT_RELAY.to_owned())
+    }
+}
+
+impl RelayUrl {
+    /// The relay's origin, `https://host[:port]` (or `http://` to this machine): what a
+    /// device's proof is bound to and its access token is asked for (`resource`).
+    #[must_use]
+    pub fn origin(&self) -> String {
+        let (scheme, authority) = self.0.split_once("://").unwrap_or(("https", &self.0));
+        let web = if matches!(scheme, "https" | "wss") {
+            "https"
+        } else {
+            "http"
+        };
+        format!("{web}://{authority}")
+    }
+
+    fn socket(&self, path: &str) -> String {
+        let origin = self.origin();
+        let socket = origin
+            .replacen("https://", "wss://", 1)
+            .replacen("http://", "ws://", 1);
+        format!("{socket}{path}")
+    }
+
+    /// The machine's link, `wss://<relay>/v1/link`.
+    #[must_use]
+    pub fn link(&self) -> String {
+        self.socket("/v1/link")
+    }
+
+    /// A stream the relay asked the machine for, or its spare (`spare`).
+    #[must_use]
+    pub fn stream(&self, id: &str) -> String {
+        self.socket(&format!("/v1/stream/{id}"))
+    }
+
+    /// A relay client's connection to the machine `device`.
+    #[must_use]
+    pub fn connect(&self, device: &str) -> String {
+        self.socket(&format!("/v1/connect/{device}"))
+    }
+
+    /// The account's machines online, `https://<relay>/v1/machines`.
+    #[must_use]
+    pub fn machines(&self) -> String {
+        format!("{}/v1/machines", self.origin())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relay(text: &str) -> Option<RelayUrl> {
+        RelayUrl::try_from(text.to_owned()).ok()
+    }
+
+    #[test]
+    fn a_relay_is_an_origin_in_the_clear_only_to_this_machine() {
+        for fine in [
+            "https://relay.localix.ai",
+            "https://relay.localix.ai/",
+            "wss://relay.example:8443",
+            "http://127.0.0.1:9",
+            "ws://localhost:9",
+            "http://[::1]:9",
+        ] {
+            assert!(relay(fine).is_some(), "{fine}");
+        }
+        for refused in [
+            "http://relay.example",
+            "ws://10.0.0.1",
+            "https://relay.example/v1",
+            "https://a@relay.example",
+            "https://relay.example?x",
+            "https://Relay.example",
+            "ftp://relay.example",
+            "https://",
+        ] {
+            assert!(relay(refused).is_none(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn its_paths_are_under_its_origin() {
+        let default = RelayUrl::default();
+        assert_eq!(default.origin(), "https://relay.localix.ai");
+        assert_eq!(default.link(), "wss://relay.localix.ai/v1/link");
+        assert_eq!(
+            default.stream("spare"),
+            "wss://relay.localix.ai/v1/stream/spare"
+        );
+        assert_eq!(default.machines(), "https://relay.localix.ai/v1/machines");
+        let local = relay("ws://127.0.0.1:9/").unwrap();
+        assert_eq!(local.origin(), "http://127.0.0.1:9");
+        assert_eq!(local.connect("ab"), "ws://127.0.0.1:9/v1/connect/ab");
+    }
+}

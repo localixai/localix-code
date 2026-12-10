@@ -1,25 +1,38 @@
-//! The daemon's identity: one static X25519 key in `identity.key` (0600, PKCS #8 in PEM, S4), made
-//! by the first `localixd link`. Browsers pin its public half when they pair and open every stream
-//! with it (Noise `IK`), so whoever holds the file is this machine to them: it never leaves the
-//! machine, and a lost one is a new machine (browsers pair again). Its fingerprint is what a person
-//! compares (`localixd identity`).
+//! The daemon's two keys, each in a file of its own (0600, PKCS #8 in PEM, S4), made by the first
+//! `serve`. `identity.key` is its static X25519 key: browsers and machines pin its public half
+//! when they pair and open every stream with it (Noise `IK`), so whoever holds the file is this
+//! machine to them; its fingerprint is what a person compares. `device.key` is its Ed25519 key:
+//! the daemon proves to the relay it holds it at every connection (`docs/link.md`, "Admission"),
+//! and the relay names the machine by the device id derived from it. Neither leaves the machine,
+//! and a lost one is a new machine (browsers pair again, the relay lists another device).
+//! `localixd identity` shows both.
 
 use std::path::{Path, PathBuf};
 
+use localixd_contracts::wire::base64::{decode, encode};
+use localixd_e2e::device::DeviceKey;
 use localixd_e2e::{Fingerprint, KeyPair};
 
-/// The file's name in the daemon's folder.
+/// The Noise key's file in the daemon's folder.
 pub const IDENTITY_FILE: &str = "identity.key";
+
+/// The device key's file in the daemon's folder.
+pub const DEVICE_FILE: &str = "device.key";
 
 const BEGIN: &str = "-----BEGIN PRIVATE KEY-----";
 const END: &str = "-----END PRIVATE KEY-----";
 
-/// Why the identity could not be read or made.
+/// Why a key could not be read or made.
 #[derive(Debug, thiserror::Error)]
 pub enum IdentityError {
     /// The file is there and is not a key of ours.
-    #[error("{} is not an X25519 key of localixd", .0.display())]
-    NotAKey(PathBuf),
+    #[error("{} is not {kind} key of localixd", .path.display())]
+    NotAKey {
+        /// The file.
+        path: PathBuf,
+        /// Which key it should hold, with its article.
+        kind: &'static str,
+    },
     /// It could not be read or written.
     #[error("{}: {source}", path.display())]
     Io {
@@ -34,20 +47,79 @@ pub enum IdentityError {
     Random(#[source] localixd_e2e::E2eError),
 }
 
-/// Where the identity lives in `home`.
+/// One kind of key file: its name, how it reads and writes, and how a new one is made.
+struct Kind<T> {
+    file: &'static str,
+    said: &'static str,
+    parse: fn(&[u8]) -> Option<T>,
+    der: fn(&T) -> Vec<u8>,
+    make: fn() -> Result<T, localixd_e2e::E2eError>,
+}
+
+const NOISE: Kind<KeyPair> = Kind {
+    file: IDENTITY_FILE,
+    said: "an X25519",
+    parse: |der| KeyPair::from_pkcs8(der).ok(),
+    der: |key| key.to_pkcs8().to_vec(),
+    make: KeyPair::generate,
+};
+
+const DEVICE: Kind<DeviceKey> = Kind {
+    file: DEVICE_FILE,
+    said: "an Ed25519",
+    parse: |der| DeviceKey::from_pkcs8(der).ok(),
+    der: |key| key.to_pkcs8().to_vec(),
+    make: DeviceKey::generate,
+};
+
+/// Where the Noise key lives in `home`.
 #[must_use]
 pub fn path(home: &Path) -> PathBuf {
     home.join(IDENTITY_FILE)
 }
 
-/// The identity in `home`, or `None` before the first link. Blocking: callers off the async
+/// The Noise key in `home`, or `None` before the first `serve`. Blocking: callers off the async
 /// threads run it on the blocking pool.
 ///
 /// # Errors
 /// [`IdentityError::NotAKey`] for a file that is not ours, [`IdentityError::Io`] when it cannot
 /// be read.
 pub fn read(home: &Path) -> Result<Option<KeyPair>, IdentityError> {
-    let file = path(home);
+    read_kind(home, &NOISE)
+}
+
+/// The Noise key in `home`, made now when there is none yet.
+///
+/// # Errors
+/// What [`read`] says, or [`IdentityError::Io`] when the new file cannot be written.
+pub fn ensure(home: &Path) -> Result<KeyPair, IdentityError> {
+    ensure_kind(home, &NOISE)
+}
+
+/// The device key in `home`, or `None` before the first `serve`.
+///
+/// # Errors
+/// As [`read`].
+pub fn read_device(home: &Path) -> Result<Option<DeviceKey>, IdentityError> {
+    read_kind(home, &DEVICE)
+}
+
+/// The device key in `home`, made now when there is none yet.
+///
+/// # Errors
+/// As [`ensure`].
+pub fn ensure_device(home: &Path) -> Result<DeviceKey, IdentityError> {
+    ensure_kind(home, &DEVICE)
+}
+
+/// `localixd identity`'s line for the Noise key: its fingerprint, four groups of four.
+#[must_use]
+pub fn fingerprint(identity: &KeyPair) -> String {
+    Fingerprint::of(&identity.public()).to_string()
+}
+
+fn read_kind<T>(home: &Path, kind: &Kind<T>) -> Result<Option<T>, IdentityError> {
+    let file = home.join(kind.file);
     let text = match std::fs::read_to_string(&file) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -59,23 +131,24 @@ pub fn read(home: &Path) -> Result<Option<KeyPair>, IdentityError> {
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
-    let der = base64_decode(&body).ok_or_else(|| IdentityError::NotAKey(file.clone()))?;
-    KeyPair::from_pkcs8(&der)
+    decode(&body)
+        .ok()
+        .and_then(|der| (kind.parse)(&der))
         .map(Some)
-        .map_err(|_malformed| IdentityError::NotAKey(file))
+        .ok_or(IdentityError::NotAKey {
+            path: file,
+            kind: kind.said,
+        })
 }
 
-/// The identity in `home`, made now when there is none yet (the first `localixd link`).
-///
-/// # Errors
-/// What [`read`] says, or [`IdentityError::Io`] when the new file cannot be written.
-pub fn ensure(home: &Path) -> Result<KeyPair, IdentityError> {
-    if let Some(known) = read(home)? {
+fn ensure_kind<T>(home: &Path, kind: &Kind<T>) -> Result<T, IdentityError> {
+    if let Some(known) = read_kind(home, kind)? {
         return Ok(known);
     }
-    let made = KeyPair::generate().map_err(IdentityError::Random)?;
-    let file = path(home);
-    localixd_fs::builds::replace_private(&file, pem(&made).as_bytes()).map_err(|error| {
+    let made = (kind.make)().map_err(IdentityError::Random)?;
+    let file = home.join(kind.file);
+    let text = pem(&(kind.der)(&made));
+    localixd_fs::builds::replace_private(&file, text.as_bytes()).map_err(|error| {
         IdentityError::Io {
             path: file,
             source: std::io::Error::other(error.to_string()),
@@ -84,15 +157,9 @@ pub fn ensure(home: &Path) -> Result<KeyPair, IdentityError> {
     Ok(made)
 }
 
-/// `localixd identity`'s line: the fingerprint, four groups of four (`localixd_e2e`).
-#[must_use]
-pub fn fingerprint(identity: &KeyPair) -> String {
-    Fingerprint::of(&identity.public()).to_string()
-}
-
-/// The key as the file holds it: PEM, the base64 in lines of 64 (one line for 48 bytes).
-fn pem(identity: &KeyPair) -> String {
-    let encoded = base64_encode(&identity.to_pkcs8()[..]);
+/// A key as its file holds it: PEM, the base64 in lines of 64.
+fn pem(der: &[u8]) -> String {
+    let encoded = encode(der);
     let mut text = String::with_capacity(encoded.len() + 64);
     text.push_str(BEGIN);
     text.push('\n');
@@ -105,74 +172,35 @@ fn pem(identity: &KeyPair) -> String {
     text
 }
 
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// Standard base64 with padding: a key file is a few dozen bytes, not worth a crate.
-fn base64_encode(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let at = |i: usize| chunk.get(i).copied().map_or(0, u32::from);
-        let triple = (at(0) << 16) | (at(1) << 8) | at(2);
-        for (place, shift) in [18_u32, 12, 6, 0].into_iter().enumerate() {
-            let sextet = usize::try_from((triple >> shift) & 0x3f).unwrap_or(0);
-            if place <= chunk.len() {
-                out.push(char::from(ALPHABET.get(sextet).copied().unwrap_or(b'A')));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
-/// Standard base64 back to bytes; `None` for anything that is not.
-fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    let trimmed = text.trim_end_matches('=');
-    let mut out = Vec::with_capacity(trimmed.len() * 3 / 4);
-    let mut bits: u32 = 0;
-    let mut held = 0_u32;
-    for byte in trimmed.bytes() {
-        let value = ALPHABET.iter().position(|&known| known == byte)?;
-        bits = (bits << 6) | u32::try_from(value).ok()?;
-        held += 6;
-        if held >= 8 {
-            held -= 8;
-            out.push(u8::try_from((bits >> held) & 0xff).ok()?);
-        }
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
+    use localixd_os::{Native, PrivateFiles as _};
+
     use super::*;
 
     #[test]
-    fn base64_reads_back_what_it_writes() {
-        for bytes in [&b""[..], b"f", b"fo", b"foo", b"foob", &[0xff; 48]] {
-            assert_eq!(base64_decode(&base64_encode(bytes)).unwrap(), bytes);
-        }
-        assert_eq!(base64_encode(b"foob"), "Zm9vYg==");
-        assert!(base64_decode("not base64!").is_none());
-    }
-
-    #[test]
-    fn an_identity_is_made_once_and_read_back_as_it_was() {
+    fn each_key_is_made_once_and_read_back_as_it_was() {
         let home = tempfile::tempdir().unwrap();
         assert!(read(home.path()).unwrap().is_none());
+        assert!(read_device(home.path()).unwrap().is_none());
         let made = ensure(home.path()).unwrap();
-        let again = ensure(home.path()).unwrap();
-        assert_eq!(made.public(), again.public());
-        let text = std::fs::read_to_string(path(home.path())).unwrap();
-        assert!(text.starts_with(BEGIN) && text.ends_with("-----END PRIVATE KEY-----\n"));
-        assert_eq!(text.lines().count(), 3, "48 bytes are one line of 64");
-        let key = path(home.path());
-        assert!(
-            <localixd_os::Native as localixd_os::PrivateFiles>::is_private(&key),
-            "the key is its owner's alone (S4): {}",
-            <localixd_os::Native as localixd_os::PrivateFiles>::describe(&key)
-        );
+        assert_eq!(made.public(), ensure(home.path()).unwrap().public());
+        let device = ensure_device(home.path()).unwrap();
+        assert_eq!(device.id(), ensure_device(home.path()).unwrap().id());
+        assert_eq!(device.id(), read_device(home.path()).unwrap().unwrap().id());
+        for (name, lines) in [(IDENTITY_FILE, 3), (DEVICE_FILE, 3)] {
+            let key = home.path().join(name);
+            let text = std::fs::read_to_string(&key).unwrap();
+            assert!(text.starts_with(BEGIN) && text.ends_with("-----END PRIVATE KEY-----\n"));
+            assert_eq!(text.lines().count(), lines, "{name} is one line of base64");
+            assert!(
+                Native::is_private(&key),
+                "{name}: {}",
+                Native::describe(&key)
+            );
+        }
         assert_eq!(fingerprint(&made).len(), 19);
+        assert_eq!(device.id().len(), 32);
     }
 
     #[test]
@@ -182,6 +210,13 @@ mod tests {
         let said = read(home.path()).unwrap_err().to_string();
         assert!(
             said.ends_with("identity.key is not an X25519 key of localixd"),
+            "{said}"
+        );
+        // A Noise key where the device key goes is not one either.
+        std::fs::copy(path(home.path()), home.path().join(DEVICE_FILE)).unwrap();
+        let said = read_device(home.path()).unwrap_err().to_string();
+        assert!(
+            said.ends_with("device.key is not an Ed25519 key of localixd"),
             "{said}"
         );
     }

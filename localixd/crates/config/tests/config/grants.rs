@@ -64,6 +64,24 @@ fn a_built_in_profile_allows_its_capabilities_and_refuses_the_rest() {
     );
 }
 
+/// "the person's sign-in is the owner's to change, as the devices are: `full` reads where it
+/// stands and may not begin, cancel or end it"
+#[test]
+fn full_may_not_manage_the_account_or_the_devices() {
+    let full = known("[devices.laptop]\nprofile = \"full\"\n", "laptop");
+    for capability in [Capability::AccountManage, Capability::DevicesManage] {
+        assert_eq!(
+            full.decisions.of(capability),
+            Decision::Deny,
+            "{capability:?}"
+        );
+    }
+    assert_eq!(
+        full.decisions.of(Capability::SessionsStart),
+        Decision::Allow
+    );
+}
+
 #[test]
 fn deny_wins_over_ask_and_ask_over_allow_wherever_each_is_said() {
     let text = "[profiles.mine]\nextends = \"full\"\nask = [\"sessions.delete\"]\n\n\

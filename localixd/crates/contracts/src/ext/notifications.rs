@@ -1,6 +1,7 @@
 //! What the daemon sends a client that watches: each a marker whose [`Notify`] names its params.
 
 use crate::access::AccessChanged;
+use crate::ext::account::AuthSnapshot;
 use crate::ext::daemon::DaemonLog;
 use crate::ext::files::FilesChanged;
 use crate::ext::harnesses::{HarnessesChanged, HarnessesPreparing};
@@ -97,4 +98,6 @@ notifications! {
     TerminalsTitleNote = "_ai.localix/terminals/title": TerminalTitle;
     /// A harness's usage reads differently now.
     UsageChangedNote = "_ai.localix/usage/changed": UsageChanged;
+    /// The sign-in to the person's Localix Account changed: where it stands now, whole.
+    AuthChangedNote = "_ai.localix/auth/changed": AuthSnapshot;
 }

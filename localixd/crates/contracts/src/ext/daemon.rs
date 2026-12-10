@@ -55,15 +55,15 @@ impl LogLevel {
     }
 }
 
-/// How the link to the service the person named stands.
+/// How the link to the relay stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkState {
-    /// No link: none set, or its credential missing.
+    /// No link: the machine is signed out, or the relay is off.
     Off,
     /// Up.
     Up,
-    /// Down, dialling again.
+    /// Down, dialling again; a link a newer one replaced reads so too.
     Down,
 }
 
@@ -96,14 +96,14 @@ pub struct DaemonStore {
     pub bytes: Count,
 }
 
-/// The link to the service the person named, as the daemon last said it (`link.status.json`).
+/// The link to the relay, as the daemon last said it (`link.status.json`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(remote = "Self")]
 #[serde(rename_all = "camelCase")]
 pub struct DaemonLink {
     /// How it stands; a state a client does not know is shown as it came.
     pub state: Open<LinkState>,
-    /// The service's address; absent with no link set. Never a credential.
+    /// The relay's origin; absent with no link begun. Never a credential.
     #[serde(
         default,
         deserialize_with = "present",

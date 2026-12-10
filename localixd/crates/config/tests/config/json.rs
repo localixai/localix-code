@@ -1,8 +1,8 @@
 //! The JSON files of the daemon's home: the installed harnesses (the file's text; its mode and
-//! atomic write are `localixd-fs`'s), and `devices.json` and `link.invite` in their format.
+//! atomic write are `localixd-fs`'s), and `devices.json` in its format.
 
 use localixd_config::ConfigError;
-use localixd_config::json::{DevicesFile, Installed, LinkInvite, TakenInvite};
+use localixd_config::json::{DevicesFile, Installed};
 use serde_json::json;
 
 use super::support::def;
@@ -85,26 +85,4 @@ fn devices_json_reads_version_two_and_writes_its_format() {
     ] {
         assert!(DevicesFile::parse(&broken.to_string()).is_err(), "{broken}");
     }
-}
-
-#[test]
-fn a_taken_invite_reads_or_is_unreadable() {
-    let invite = json!({
-        "nameplate": "0123456789abcdef0123456789abcdef",
-        "psk": HASH,
-        "profile": "chat",
-        "until": "2026-11-28T10:10:00.000Z",
-        "extra": "dropped, as zod's object drops it",
-    });
-    let TakenInvite::Invite(taken) = LinkInvite::take(&invite.to_string()) else {
-        panic!("not read");
-    };
-    let line = taken.print().unwrap();
-    assert!(!line.contains("extra") && line.ends_with("}\n") && !line.contains("\n "));
-    assert!(matches!(LinkInvite::take(&line), TakenInvite::Invite(again) if again == taken));
-    assert_eq!(LinkInvite::take("{ not json"), TakenInvite::Unreadable);
-    assert_eq!(
-        LinkInvite::take(&json!({ "nameplate": "00" }).to_string()),
-        TakenInvite::Unreadable
-    );
 }

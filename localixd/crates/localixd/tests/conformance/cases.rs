@@ -14,6 +14,7 @@ pub(crate) use crate::acp::{
 use localixd_conformance::{Daemon, Failure, Outcome, ensure};
 use serde_json::{Value, json};
 
+pub(crate) use crate::account::{account_embedded_keeps_none, machines_embedded_reach_none};
 pub(crate) use crate::browser::browser_call_without_one_refused;
 pub(crate) use crate::bytes::files_bytes_written_and_read;
 pub(crate) use crate::daemon::daemon_info_logs_and_restart_refused;

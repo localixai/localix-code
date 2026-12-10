@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "issuer": "https://account.localix.ai",
+  "subject": "person-1",
+  "email": "person@example.com",
+  "refreshToken": "refresh-2"
+}

@@ -8,6 +8,9 @@ use serde::de::DeserializeOwned;
 
 use crate::access::{AccessAskParams, AccessAskResult};
 use crate::ext::Bare;
+use crate::ext::account::{
+    AuthBeginParams, AuthBeginResult, AuthCancelParams, AuthSignOutResult, AuthStatusResult,
+};
 use crate::ext::browser::{BrowserCallParams, BrowserCallResult, BrowserServeParams};
 use crate::ext::daemon::{
     DaemonInfoResult, DaemonLogsFollowParams, DaemonLogsParams, DaemonLogsResult,
@@ -28,6 +31,7 @@ use crate::ext::git::{
 };
 use crate::ext::harnesses::{HarnessesListResult, HarnessesRefreshResult};
 use crate::ext::machine::MachineInfoResult;
+use crate::ext::machines::{MachinesListResult, MachinesPairParams, MachinesPairResult};
 use crate::ext::manage::{
     HarnessesAddParams, HarnessesAddResult, HarnessesAvailableResult, HarnessesRemoveParams,
     HarnessesRemoveResult,
@@ -338,6 +342,18 @@ methods! {
     BrowserServe = "_ai.localix/browser/serve": BrowserServeParams => Bare;
     /// One MCP request to the machine's browser (only the device `local`).
     BrowserCall = "_ai.localix/browser/call": BrowserCallParams => BrowserCallResult;
+    /// Where the sign-in to the person's Localix Account stands on this machine.
+    AuthStatus = "_ai.localix/auth/status": Bare => AuthStatusResult;
+    /// Starts a sign-in, or answers the one of that way already waiting.
+    AuthBegin = "_ai.localix/auth/begin": AuthBeginParams => AuthBeginResult;
+    /// Ends a sign-in attempt unfinished.
+    AuthCancel = "_ai.localix/auth/cancel": AuthCancelParams => Bare;
+    /// Signs this machine out: the server asked to revoke it, the daemon forgets it either way.
+    AuthSignOut = "_ai.localix/auth/signOut": Bare => AuthSignOutResult;
+    /// The account's other machines that hold a link now, each with whether it is paired here.
+    MachinesList = "_ai.localix/machines/list": Bare => MachinesListResult;
+    /// Pairs one of them by the code `localixd devices add` showed on it, and pins its key.
+    MachinesPair = "_ai.localix/machines/pair": MachinesPairParams => MachinesPairResult;
 }
 
 /// `_ai.localix/access/ask`, the one method the daemon calls on a client (one that manages

@@ -12,7 +12,7 @@
 mod support;
 
 use localixd_link::{Control, Effect, Input, Report, StreamEvent, Target};
-use support::{Run, failed, nothing, settings, under};
+use support::{Run, failed, nothing, settings, stream_url};
 
 /// The dials of streams in `out`, as (url, target).
 fn stream_dials(out: &[Effect]) -> Vec<(String, Target)> {
@@ -25,7 +25,7 @@ fn stream_dials(out: &[Effect]) -> Vec<(String, Target)> {
 }
 
 fn spare_dial() -> Vec<(String, Target)> {
-    vec![(under("spare"), Target::Spare)]
+    vec![(stream_url("spare"), Target::Spare)]
 }
 
 fn up() -> Run {
@@ -61,7 +61,7 @@ fn a_clients_first_frame_takes_it_and_another_is_dialled() {
 fn goes_with_the_link_closed_when_it_drops_and_dialled_again_when_up() {
     let mut run = up();
     run.stream(1, StreamEvent::Opened);
-    let out = run.control(1, Control::Ended("closed (1006)".to_owned()));
+    let out = run.control(1, Control::Ended("the socket ended".to_owned()));
     assert_eq!(
         out[0],
         Effect::CloseStream(run.key(1)),
@@ -78,7 +78,7 @@ fn one_dropped_unused_is_not_dialled_again_before_the_link_is_up_again() {
     run.stream(1, StreamEvent::Opened);
     nothing(run.stream(1, StreamEvent::Ended));
     nothing(run.until(59_999));
-    run.control(1, Control::Ended("closed (1000)".to_owned()));
+    run.control(1, Control::Closed(1000));
     run.next();
     assert_eq!(stream_dials(&run.control(2, Control::Opened)), spare_dial());
 }
@@ -94,12 +94,12 @@ fn a_refused_spare_is_said_and_asked_again_only_when_up_again() {
         out,
         [Effect::Report(Report::Refused {
             id: "spare".to_owned(),
-            reason: "the service answered 403".to_owned()
+            reason: "the relay answered 403".to_owned()
         })]
     );
     assert!(run.link.is_up());
     nothing(run.until(59_000));
-    run.control(1, Control::Ended("closed (1000)".to_owned()));
+    run.control(1, Control::Closed(1000));
     run.next();
     assert_eq!(stream_dials(&run.control(2, Control::Opened)), spare_dial());
 }
@@ -113,7 +113,7 @@ fn none_is_dialled_without_spare() {
         stream_dials(&run.control(1, Control::Opened)),
         Vec::<(String, Target)>::new()
     );
-    run.control(1, Control::Ended("closed (1000)".to_owned()));
+    run.control(1, Control::Closed(1000));
     run.next();
     assert_eq!(
         stream_dials(&run.control(2, Control::Opened)),
@@ -124,14 +124,14 @@ fn none_is_dialled_without_spare() {
 #[test]
 fn a_spare_landing_after_the_drop_is_closed_and_one_dial_serves_the_next_up() {
     let mut run = up();
-    run.control(1, Control::Ended("closed (1000)".to_owned()));
+    run.control(1, Control::Closed(1000));
     assert_eq!(
         run.stream(1, StreamEvent::Opened),
         [Effect::CloseStream(run.key(1))]
     );
     // Still dialling across a drop and an up: no second dial, the first is held.
     let mut run = up();
-    run.control(1, Control::Ended("closed (1000)".to_owned()));
+    run.control(1, Control::Closed(1000));
     run.next();
     assert_eq!(
         stream_dials(&run.control(2, Control::Opened)),

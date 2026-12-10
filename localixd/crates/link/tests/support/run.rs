@@ -6,18 +6,21 @@
 
 use std::time::Duration;
 
+use localixd_contracts::relay::RelayUrl;
 use localixd_contracts::time::Now;
 use localixd_link::{
-    Control, DialFailure, DialId, Effect, Input, Link, LinkUrl, Report, Settings, StreamEvent,
-    StreamKey,
+    Control, DialFailure, DialId, Effect, Input, Link, Report, Settings, StreamEvent, StreamKey,
 };
 
-/// The link's address in every script.
-pub(crate) const BASE: &str = "wss://remote.example/daemon/link";
+/// The relay of every script.
+pub(crate) const RELAY: &str = "https://relay.example";
+
+/// The link's address at that relay.
+pub(crate) const LINK: &str = "wss://relay.example/v1/link";
 
 /// The default settings, the seed fixed.
 pub(crate) fn settings() -> Settings {
-    Settings::new(LinkUrl::parse(BASE).unwrap(), 20_261_128)
+    Settings::new(RelayUrl::try_from(RELAY.to_owned()).unwrap(), 20_261_128)
 }
 
 /// A link, its moment, and the ids its effects named.
@@ -119,12 +122,12 @@ pub(crate) fn nothing(out: impl AsRef<[Effect]>) {
     assert_eq!(out.as_ref(), &[] as &[Effect]);
 }
 
-/// A dial the service answered with `status`.
+/// A dial the relay answered with `status`.
 pub(crate) fn failed(status: u16) -> Control {
     Control::Failed(DialFailure::Status(status))
 }
 
-/// `<base>/<segment>`.
-pub(crate) fn under(segment: &str) -> String {
-    format!("{BASE}/{segment}")
+/// The stream socket's address for `id` at the relay.
+pub(crate) fn stream_url(id: &str) -> String {
+    format!("wss://relay.example/v1/stream/{id}")
 }

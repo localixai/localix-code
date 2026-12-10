@@ -23,7 +23,7 @@ fn e2e(error: &E2eError) -> Failure {
 }
 
 /// The browser's `initialize`, id 0, as every stream begins: it advertises the extension, as
-/// the service's web does, to be told of sessions and the rest (`ai.localix/protocol`).
+/// a browser's client does, to be told of sessions and the rest (`ai.localix/protocol`).
 fn initialize() -> Value {
     json!({
         "jsonrpc": "2.0",

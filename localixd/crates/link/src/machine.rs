@@ -1,19 +1,27 @@
 //! The link itself as a machine: dialled at the start and again after every drop on the backoff,
 //! each dial given up after the dial timeout, an open link watched until it ends or is silent too
-//! long. Client streams and the spare are in
-//! `streams.rs`; they outlive a drop of the link.
+//! long. The relay's close codes are read here (`docs/link.md`, "Closes"): a restart (1012) is
+//! dialled again when the relay said, a newer link of this device (4409) is left to it. Client
+//! streams and the spare are in `streams.rs`; they outlive a drop of the link.
 
 use std::collections::BTreeMap;
 
+use std::time::Duration;
+
+use localixd_contracts::relay::close;
 use localixd_contracts::time::Now;
 
 use crate::backoff::{Backoff, millis};
+use crate::frames::{Said, said};
 use crate::io::{Control, DialFailure, DialId, Effect, Input, Report, Settings};
 use crate::streams::{Spare, Stream};
 
-/// A 400 is the service refusing the machine's report: a daemon older or newer than the
-/// service, which waiting alone does not mend, so it says to update.
-pub const REPORT_REFUSED: &str = "the service refused the machine report (400): update localixd";
+/// A 426 is the relay speaking another protocol than this daemon: waiting alone does not mend
+/// it, so it says to update, once.
+pub const PROTOCOL_REFUSED: &str = "the relay speaks another protocol (426): update localixd";
+
+/// Why the relay restarting took the link down.
+pub const RESTARTING: &str = "the relay restarts";
 
 /// Why a dial that did not answer in time was given up.
 pub const NO_ANSWER: &str = "no answer in time";
@@ -29,11 +37,13 @@ enum Line {
     Dialling { dial: DialId, give_up: Now },
     /// Open and watched; dropped at `silent_at` unless something is heard first.
     Up { dial: DialId, silent_at: Now },
+    /// A newer link of this device took the relay: not dialled again.
+    Replaced,
     /// Stopped for good.
     Stopped,
 }
 
-/// The link to a service: feed it inputs with their moments, do the effects it names, and
+/// The link to the relay: feed it inputs with their moments, do the effects it names, and
 /// call [`Link::on`] with [`Input::Due`] at [`Link::next_due`].
 #[derive(Debug)]
 pub struct Link {
@@ -41,19 +51,33 @@ pub struct Link {
     line: Line,
     dials: u64,
     backoff: Backoff,
-    /// A refused report was said since the last up (`downSayer`): said once, not every redial.
+    /// A refused protocol was said since the last up: said once, not every redial.
     refused_said: bool,
+    /// When the relay said it restarts, how long it asked to wait before dialling again.
+    restart_in: Option<Duration>,
     pub(crate) keys: u64,
     pub(crate) streams: BTreeMap<crate::io::StreamKey, Stream>,
     pub(crate) spare: Spare,
 }
 
-/// Why a dial of the link failed, for the log (`dialFailure`).
+/// Why a dial of the link failed, for the log.
 fn control_failure(failure: DialFailure) -> String {
     match failure {
-        DialFailure::Status(400) => REPORT_REFUSED.to_owned(),
-        DialFailure::Status(status) => format!("the service answered {status}"),
+        DialFailure::Status(401) => "the relay refused the account's token (401)".to_owned(),
+        DialFailure::Status(426) => PROTOCOL_REFUSED.to_owned(),
+        DialFailure::Status(status) => format!("the relay answered {status}"),
         DialFailure::Said(said) => said,
+    }
+}
+
+/// Why the relay's close took the link down, for the log.
+fn closed_reason(code: u16) -> String {
+    match code {
+        close::PROOF => "the relay refused this device's proof (4403)".to_owned(),
+        close::LIMITED => {
+            "the account has more machines linked than the relay takes (4429)".to_owned()
+        }
+        code => format!("closed ({code})"),
     }
 }
 
@@ -68,6 +92,7 @@ impl Link {
             dials: 0,
             backoff,
             refused_said: false,
+            restart_in: None,
             keys: 0,
             streams: BTreeMap::new(),
             spare: Spare::default(),
@@ -102,7 +127,7 @@ impl Link {
             Line::Waiting { at } => Some(at),
             Line::Dialling { give_up, .. } => Some(give_up),
             Line::Up { silent_at, .. } => Some(silent_at),
-            Line::Idle | Line::Stopped => None,
+            Line::Idle | Line::Replaced | Line::Stopped => None,
         };
         line.into_iter().chain(self.stream_deadlines()).min()
     }
@@ -120,6 +145,12 @@ impl Link {
         self.line == Line::Stopped
     }
 
+    /// Whether a newer link of this device took the relay: this one is not dialled again.
+    #[must_use]
+    pub fn is_replaced(&self) -> bool {
+        self.line == Line::Replaced
+    }
+
     fn dial(&mut self, now: Now, out: &mut Vec<Effect>) {
         self.dials += 1;
         let dial = DialId(self.dials);
@@ -129,7 +160,7 @@ impl Link {
         };
         out.push(Effect::DialControl {
             dial,
-            url: self.settings.base.as_str().to_owned(),
+            url: self.settings.relay.link(),
         });
     }
 
@@ -138,17 +169,17 @@ impl Link {
             Line::Dialling { dial: current, .. } if current == dial => match event {
                 Control::Opened => self.hold(now, dial, out),
                 Control::Failed(failure) => self.again(now, control_failure(failure), out),
+                Control::Closed(code) => self.closed(now, code, out),
                 Control::Ended(reason) => self.again(now, reason, out),
                 Control::Text(_) | Control::Heard => {}
             },
             Line::Up { dial: current, .. } if current == dial => match event {
                 Control::Text(text) => {
                     self.heard(now);
-                    if let Some(id) = crate::url::open_request(&text) {
-                        self.open_stream(now, &id, out);
-                    }
+                    self.told(now, &text, out);
                 }
                 Control::Heard => self.heard(now),
+                Control::Closed(code) => self.closed(now, code, out),
                 Control::Ended(reason) => self.again(now, reason, out),
                 Control::Failed(_) => {
                     out.push(Effect::DropControl(dial));
@@ -160,7 +191,43 @@ impl Link {
             | Line::Waiting { .. }
             | Line::Dialling { .. }
             | Line::Up { .. }
+            | Line::Replaced
             | Line::Stopped => {}
+        }
+    }
+
+    /// What the relay said on the open link.
+    fn told(&mut self, now: Now, text: &str, out: &mut Vec<Effect>) {
+        match said(text) {
+            Said::Open(id) => self.open_stream(now, &id, out),
+            // The relay's spread, never longer than the longest backoff wait.
+            Said::Restarting { in_ms } => {
+                let wait = Duration::from_millis(in_ms).min(self.settings.retry_max);
+                self.restart_in = Some(wait);
+            }
+            Said::Throttled { retry_after_ms } => out.push(Effect::Report(Report::Throttled {
+                retry_after: Duration::from_millis(retry_after_ms),
+            })),
+            Said::Other => {}
+        }
+    }
+
+    /// The relay closed the link with `code`.
+    fn closed(&mut self, now: Now, code: u16, out: &mut Vec<Effect>) {
+        match code {
+            close::REPLACED => {
+                self.drop_spare(out);
+                self.line = Line::Replaced;
+                out.push(Effect::Report(Report::Replaced));
+            }
+            close::RESTARTING => {
+                // Not a failure: the wait is the relay's spread, or the first one jittered.
+                self.backoff.reset();
+                let delay = self.restart_in.take();
+                let delay = delay.unwrap_or_else(|| self.backoff.next_delay());
+                self.down(now, RESTARTING.to_owned(), delay, out);
+            }
+            code => self.again(now, closed_reason(code), out),
         }
     }
 
@@ -186,14 +253,21 @@ impl Link {
         }
     }
 
-    /// The link is down: the unused spare closed, the redial armed, then the drop said.
+    /// The link is down: dialled again on the backoff.
     fn again(&mut self, now: Now, reason: String, out: &mut Vec<Effect>) {
-        self.drop_spare(out);
         let delay = self.backoff.next_delay();
+        self.down(now, reason, delay, out);
+    }
+
+    /// The link is down: the unused spare closed, the redial armed after `delay`, then the drop
+    /// said (a refused protocol once until the next up).
+    fn down(&mut self, now: Now, reason: String, delay: Duration, out: &mut Vec<Effect>) {
+        self.drop_spare(out);
+        self.restart_in = None;
         self.line = Line::Waiting {
             at: now.after(delay),
         };
-        let refused = reason == REPORT_REFUSED;
+        let refused = reason == PROTOCOL_REFUSED;
         if !refused || !self.refused_said {
             out.push(Effect::Report(Report::Down {
                 reason,
@@ -219,6 +293,7 @@ impl Link {
             | Line::Waiting { .. }
             | Line::Dialling { .. }
             | Line::Up { .. }
+            | Line::Replaced
             | Line::Stopped => {}
         }
         self.give_up_streams(now, out);
@@ -231,7 +306,7 @@ impl Link {
             Line::Dialling { dial, .. } | Line::Up { dial, .. } => {
                 out.push(Effect::DropControl(dial));
             }
-            Line::Idle | Line::Waiting { .. } | Line::Stopped => {}
+            Line::Idle | Line::Waiting { .. } | Line::Replaced | Line::Stopped => {}
         }
         self.line = Line::Stopped;
         self.close_streams(out);

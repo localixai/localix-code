@@ -13,6 +13,8 @@
 )]
 #[path = "conformance/access.rs"]
 mod access;
+#[path = "conformance/account.rs"]
+mod account;
 #[path = "conformance/acp.rs"]
 mod acp;
 #[path = "conformance/browser.rs"]
@@ -181,4 +183,6 @@ cases!(
     projects_opened_pinned_and_kept,
     daemon_info_logs_and_restart_refused,
     browser_call_without_one_refused,
+    account_embedded_keeps_none,
+    machines_embedded_reach_none,
 );

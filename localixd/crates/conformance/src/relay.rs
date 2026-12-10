@@ -1,22 +1,25 @@
-//! A fake relay for the link's conformance: one listener on the loopback that serves a daemon as
-//! a service speaking the link protocol does, `POST /daemon/pair`,
-//! `GET /daemon/link` (bearer and `localix-machine` report), `/daemon/link/spare` and
-//! `/daemon/link/<id>`, and gives a case the browser's end of each stream it carries. Like the
-//! api it reads no frame; unlike it, it keeps every byte both ways (`seen`), can change, drop,
-//! repeat or inject frames (`tamper`), and can go silent or half-close a link.
+//! A fake relay for the link's conformance: one listener on the loopback that serves daemons as
+//! the Localix relay does (docs/link.md): every upgrade admitted by the subprotocol, a bearer the
+//! fake issuer signed for this relay ([`crate::issuer`]) and the device's proof of its key; then
+//! the machine's link `/v1/link` with its hello, its spare and its streams `/v1/stream/<id>`,
+//! another daemon's `/v1/connect/<device>`, and `GET /v1/machines`. A case holds the client's end
+//! of a stream itself ([`Relay::stream`]). Like the relay it reads no frame of a stream; unlike
+//! it, it keeps every byte both ways (`seen`), can change, drop, repeat or inject frames
+//! (`tamper`), and can go silent, half-close, close or restart a link.
 //!
 //! Std threads and blocking sockets (test code, R5): an accept thread, a thread per socket, and
 //! one hub thread that owns the state (`hub`), so nothing locks.
 
+mod admit;
 mod conn;
-mod http;
+pub(crate) mod http;
 mod hub;
 mod stream;
-
+mod upgraded;
 pub use stream::StreamEnd;
 
 use crate::Failure;
-use hub::{Hub, Look, ToHub};
+use hub::{Hub, Look, ToHub, Until};
 use serde_json::Value;
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -49,15 +52,21 @@ pub struct Seen {
     pub frame: Vec<u8>,
 }
 
-/// One upgrade a daemon asked for, and how the relay answered it.
+/// One connection a daemon asked for, and how the relay answered it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dial {
-    /// `/daemon/link`, `/daemon/link/spare` or `/daemon/link/<id>`.
+    /// `/v1/link`, `/v1/stream/spare`, `/v1/stream/<id>` or `/v1/connect/<device>`.
     pub path: String,
-    /// 101 when upgraded; else the refusal (401, 400, 403).
+    /// 101 when upgraded; else the refusal (404, 426, 401).
     pub status: u16,
-    /// The machine's facts a link reported (`localix-machine`, decoded).
-    pub machine: Option<Value>,
+    /// The close it was ended with once upgraded, before carrying anything (4403, 4404, 1008).
+    pub closed: Option<u16>,
+    /// The account its bearer names.
+    pub account: Option<String>,
+    /// The device its proof names.
+    pub device: Option<String>,
+    /// A link's hello.
+    pub hello: Option<Value>,
 }
 
 /// How a stream closed: the code and reason of its close frame (1006 with none).
@@ -86,17 +95,16 @@ pub type Tamper = Arc<dyn Fn(Way, usize, &[u8]) -> Vec<Vec<u8>> + Send + Sync>;
 #[derive(Debug)]
 pub struct Relay {
     port: u16,
-    token: String,
     hub: SyncSender<ToHub>,
     stop: Arc<AtomicBool>,
 }
 
 impl Relay {
-    /// Starts a relay whose pairing answers `token`, the link's bearer credential.
+    /// Starts a relay on a free loopback port.
     ///
     /// # Errors
     /// A [`Failure`] when the loopback cannot be listened on.
-    pub fn start(token: &str) -> Result<Self, Failure> {
+    pub fn start() -> Result<Self, Failure> {
         let listener =
             TcpListener::bind("127.0.0.1:0").map_err(|error| Failure(format!("relay: {error}")))?;
         let port = listener
@@ -104,10 +112,10 @@ impl Relay {
             .map_err(|error| Failure(format!("relay: {error}")))?
             .port();
         let (hub, heard) = sync_channel(4096);
-        let state = Hub::new(format!("ws://127.0.0.1:{port}/daemon/link"), token.into());
-        thread("relay-hub", move || state.run(&heard))?;
+        thread("relay-hub", move || Hub::default().run(&heard))?;
         let stop = Arc::new(AtomicBool::new(false));
-        let (accepting, stopping, credential) = (hub.clone(), Arc::clone(&stop), token.to_owned());
+        let (accepting, stopping) = (hub.clone(), Arc::clone(&stop));
+        let origin = format!("http://127.0.0.1:{port}");
         thread("relay-accept", move || {
             let conns = AtomicU64::new(0);
             for socket in listener.incoming() {
@@ -116,46 +124,22 @@ impl Relay {
                 }
                 let Ok(socket) = socket else { continue };
                 let conn = conns.fetch_add(1, Ordering::Relaxed);
-                let (hub, token) = (accepting.clone(), credential.clone());
+                let (hub, origin) = (accepting.clone(), origin.clone());
                 let spawned = thread(&format!("relay-{conn}"), move || {
-                    conn::serve(socket, conn, &token, &hub);
+                    conn::serve(socket, conn, &origin, &hub);
                 });
                 if let Err(Failure(why)) = spawned {
                     eprintln!("relay: {why}");
                 }
             }
         })?;
-        Ok(Self {
-            port,
-            token: token.into(),
-            hub,
-            stop,
-        })
+        Ok(Self { port, hub, stop })
     }
 
-    /// The service's address, as `localixd link --service` takes it.
+    /// The relay's origin, as `[relay] url` names it and its tokens' `aud` is.
     #[must_use]
-    pub fn service(&self) -> String {
+    pub fn url(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
-    }
-
-    /// The link's address, as `[link] url` names it.
-    #[must_use]
-    pub fn link_url(&self) -> String {
-        format!("ws://127.0.0.1:{}/daemon/link", self.port)
-    }
-
-    /// The link's bearer credential.
-    #[must_use]
-    pub fn token(&self) -> &str {
-        &self.token
-    }
-
-    /// Answers every later pairing `status` with `body` instead of the link.
-    pub fn refuse_pairing(&self, status: u16, body: &Value) {
-        let _stopped = self
-            .hub
-            .send(ToHub::RefusePairing(status, body.to_string()));
     }
 
     /// Sets the tamper hook of every stream opened from now on (`None`: carry as they are).
@@ -163,17 +147,29 @@ impl Relay {
         let _stopped = self.hub.send(ToHub::Tamper(tamper));
     }
 
-    /// Waits until the daemon has linked `n` times (each an admitted `GET /daemon/link`).
+    /// Waits until `n` links have been admitted, ever.
     ///
     /// # Errors
-    /// A [`Failure`] saying how many links came when `within` passed first.
+    /// A [`Failure`] naming the dials so far when `within` passed first.
     pub fn wait_link(&self, n: usize, within: Duration) -> Result<(), Failure> {
+        self.wait(Until::Dialled(n), within)
+    }
+
+    /// Waits until exactly `n` links are open.
+    ///
+    /// # Errors
+    /// As [`Relay::wait_link`].
+    pub fn wait_open(&self, n: usize, within: Duration) -> Result<(), Failure> {
+        self.wait(Until::Open(n), within)
+    }
+
+    fn wait(&self, until: Until, within: Duration) -> Result<(), Failure> {
         let (reply, answered) = sync_channel(1);
-        self.ask(ToHub::WaitLinks(n, reply))?;
+        self.ask(ToHub::Wait(until, reply))?;
         answered.recv_timeout(within).map_err(|error| {
             let dials = self.look().unwrap_or_default().dials;
             Failure(format!(
-                "link {n} not dialled in {within:?} ({error}); dials: {dials:?}"
+                "{until:?} not met in {within:?} ({error}); dials: {dials:?}"
             ))
         })
     }
@@ -190,10 +186,10 @@ impl Relay {
         self.look().unwrap_or_default().dials
     }
 
-    /// Every pairing's body, in order.
+    /// The links open now.
     #[must_use]
-    pub fn pairings(&self) -> Vec<Value> {
-        self.look().unwrap_or_default().pairings
+    pub fn links_open(&self) -> usize {
+        self.look().map_or(0, |look| look.open)
     }
 
     /// Every frame of every stream both ways, as the relay saw them.
@@ -202,8 +198,8 @@ impl Relay {
         self.look().unwrap_or_default().seen
     }
 
-    /// A browser's stream: the held spare when there is one, else `{"open": "<id>"}` on the
-    /// newest link, and the daemon's dial of it.
+    /// A client's stream to the newest link's machine, held by the case: the machine's spare
+    /// when it holds one, else `{"open": "<id>"}` on its link, and its dial of it.
     ///
     /// # Errors
     /// A [`Failure`] when no link is up or the daemon does not dial in time.
@@ -211,8 +207,8 @@ impl Relay {
         self.stream_on(None)
     }
 
-    /// A browser's stream asked of the `link`-th link dialled (from 1), never on a spare: for a
-    /// case with two daemons linked by one credential.
+    /// A client's stream asked of the `link`-th link dialled (from 1), never on a spare: for a
+    /// case with two daemons linked.
     ///
     /// # Errors
     /// As [`Relay::stream`].
@@ -246,6 +242,11 @@ impl Relay {
         let _stopped = self.hub.send(ToHub::CloseLink(code));
     }
 
+    /// The relay restarts: `{"restarting":{"inMs":in_ms}}` on every open link, then 1012.
+    pub fn restart(&self, in_ms: u64) {
+        let _stopped = self.hub.send(ToHub::Restart(in_ms));
+    }
+
     fn look(&self) -> Result<Look, Failure> {
         let (reply, answered) = sync_channel(1);
         self.ask(ToHub::Look(reply))?;
@@ -270,7 +271,7 @@ impl Drop for Relay {
     }
 }
 
-/// Checks one ACP message a browser opened from a stream against the official v2 schema, as the
+/// Checks one ACP message a client opened from a stream against the official v2 schema, as the
 /// stdio cases' messages are (`answering`: the method it answers, when it is an answer).
 #[must_use]
 pub fn acp_v2_mismatches(message: &Value, answering: Option<&str>) -> Vec<String> {
@@ -278,7 +279,7 @@ pub fn acp_v2_mismatches(message: &Value, answering: Option<&str>) -> Vec<String
 }
 
 /// A named thread.
-fn thread(name: &str, body: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
+pub(crate) fn thread(name: &str, body: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
     std::thread::Builder::new()
         .name(name.into())
         .spawn(body)

@@ -19,8 +19,9 @@ only by the device its credential names and what `access.toml` grants that devic
   `allowed_origins`), takes `Authorization: Bearer <token>` (a token of `devices add --token`, or
   the owner's `token`) or a browser's `?ticket=`, traded for its token by `POST /ticket`
   ([protocol.md](protocol.md#the-tcp-port));
-- a stream of the link to a service is the device of the browser's own key,
-  `web-<8 hex of its key's SHA-256>` ([link.md](link.md)).
+- a stream through the relay is the device of the other end's own key, a browser's, a phone's or
+  another machine's: `web-<8 hex of its key's SHA-256>`
+  ([link.md](link.md), [below](#another-machine-of-yours)).
 
 `localixd acp` on stdio is `local` too.
 
@@ -45,7 +46,7 @@ into `access.toml`; a lasting grant is a line there, written by the person.
 ## Commands
 
 ```sh
-localixd devices add                 # a code for one more browser: ten minutes, profile chat
+localixd devices add                 # a code for one more device: ten minutes, profile chat
 localixd devices add <name> --token  # a program on the TCP port: its token, shown once
 localixd devices list                # id, name, profile, expiry, a browser's key fingerprint
 localixd devices show <id>           # one device and its grant
@@ -57,3 +58,24 @@ localixd devices log                 # access.log: connections, refusals, pairin
 
 The last device of the `owner` profile but `local` cannot be revoked from a browser, so no
 browser locks the others out.
+
+## Another machine of yours
+
+A machine signed in to your Localix Account links to the relay while `serve` runs
+([link.md](link.md#the-machines-side)); another machine of the same account reaches it through the
+relay once it is paired. On the machine to reach, make a code; on the other, pair by it:
+
+```sh
+localixd devices add --profile owner       # on the machine to reach: the code, held ten minutes
+localixd identity                          # its device id and key fingerprint
+localixd machines                          # on the other machine: the account's machines online
+localixd machines pair <device> <code>     # pair once; the key is kept in machines.json
+localixd acp --machine <device>            # then ACP to it, end to end encrypted
+```
+
+The paired machine is a device of the first one like any browser, `web-<8 hex>`, with the profile
+the code was made for (`chat` unless `--profile` says another), and `devices revoke` takes it
+away. The relay lists only the account's own machines and joins only devices of one account, and a
+connection is encrypted to the key pinned at pairing, so the relay cannot send it to another
+machine unseen. Compare the fingerprint `machines pair` prints with `localixd identity` on the
+machine to be sure.

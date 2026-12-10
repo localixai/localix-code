@@ -115,7 +115,9 @@ impl Itself {
         let state = match status.state {
             State::Off => LinkState::Off,
             State::Up => LinkState::Up,
-            State::Down => LinkState::Down,
+            // Replaced by a newer link of this device: down, as a client draws it; the reason
+            // is the status file's last error.
+            State::Down | State::Replaced => LinkState::Down,
         };
         Some(DaemonLink {
             state: state.into(),

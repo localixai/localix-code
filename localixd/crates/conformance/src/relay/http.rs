@@ -1,26 +1,24 @@
-//! The plain HTTP of the fake relay: a request's head read off the socket, the answers it gives
-//! before any upgrade, and the `localix-machine` report checked as the api checks it
-//! (docs/link.md, "The link socket").
+//! The plain HTTP of the fake relay (and of the fake issuer, `issuer/serve.rs`): a request's
+//! head read off the socket, and the answers it gives before and at an upgrade.
 
-use serde_json::Value;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 
-/// The most a request's head may take: the api's report alone is at most 8 KiB.
+/// The most a request's head may take: a bearer token and a WebSocket's headers fit well within.
 const MOST_HEAD_BYTES: usize = 64 * 1024;
 
 /// A request's first line and headers (names lower-cased), and what of its body came with them.
 #[derive(Debug)]
-pub(super) struct Head {
-    pub(super) method: String,
-    pub(super) path: String,
+pub(crate) struct Head {
+    pub(crate) method: String,
+    pub(crate) path: String,
     headers: Vec<(String, String)>,
     pub(super) rest: Vec<u8>,
 }
 
 impl Head {
     /// Reads a head off `socket`, up to its blank line.
-    pub(super) fn read(socket: &mut TcpStream) -> Option<Self> {
+    pub(crate) fn read(socket: &mut TcpStream) -> Option<Self> {
         let mut bytes = Vec::with_capacity(1024);
         let mut chunk = [0_u8; 1024];
         let end = loop {
@@ -55,7 +53,7 @@ impl Head {
     }
 
     /// A header's value, by its lower-case name.
-    pub(super) fn header(&self, name: &str) -> Option<&str> {
+    pub(crate) fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(known, _)| known == name)
@@ -63,7 +61,7 @@ impl Head {
     }
 
     /// The body, `content-length` bytes of it.
-    pub(super) fn body(&self, socket: &mut TcpStream) -> Option<Vec<u8>> {
+    pub(crate) fn body(&self, socket: &mut TcpStream) -> Option<Vec<u8>> {
         let length: usize = self.header("content-length")?.parse().ok()?;
         let mut body = self.rest.clone();
         while body.len() < length {
@@ -80,13 +78,14 @@ impl Head {
 }
 
 /// Answers a plain HTTP request and ends the connection.
-pub(super) fn answer(socket: &mut TcpStream, status: u16, body: &str) {
+pub(crate) fn answer(socket: &mut TcpStream, status: u16, body: &str) {
     let reason = match status {
         200 => "OK",
         400 => "Bad Request",
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
+        426 => "Upgrade Required",
         _ => "Refused",
     };
     let text = format!(
@@ -99,76 +98,18 @@ pub(super) fn answer(socket: &mut TcpStream, status: u16, body: &str) {
         .and_then(|()| socket.flush());
 }
 
-/// Answers an upgrade with 101 for the client's `sec-websocket-key`.
-pub(super) fn switch(socket: &mut TcpStream, head: &Head) -> bool {
+/// Answers an upgrade with 101 for the client's `sec-websocket-key`, speaking `protocol`.
+pub(super) fn switch(socket: &mut TcpStream, head: &Head, protocol: &str) -> bool {
     let Some(key) = head.header("sec-websocket-key") else {
         answer(socket, 400, "");
         return false;
     };
     let accept = tungstenite::handshake::derive_accept_key(key.as_bytes());
     let text = format!(
-        "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: {accept}\r\n\r\n"
+        "HTTP/1.1 101 Switching Protocols\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: {accept}\r\nsec-websocket-protocol: {protocol}\r\n\r\n"
     );
     socket
         .write_all(text.as_bytes())
         .and_then(|()| socket.flush())
         .is_ok()
-}
-
-/// The machine's facts from a `localix-machine` header: base64url JSON with `name`, `hostname`,
-/// `version` and `home`, each a string that is not empty; `None` (400) for anything else.
-pub(super) fn machine(header: Option<&str>) -> Option<Value> {
-    let header = header?;
-    if header.len() > 8192 {
-        return None;
-    }
-    let facts: Value = serde_json::from_slice(&base64url(header)?).ok()?;
-    let filled = |name: &str| {
-        facts[name]
-            .as_str()
-            .is_some_and(|text| !text.trim().is_empty())
-    };
-    ["name", "hostname", "version", "home"]
-        .into_iter()
-        .all(filled)
-        .then_some(facts)
-}
-
-/// Base64url with no padding, decoded; `None` for any other character.
-fn base64url(text: &str) -> Option<Vec<u8>> {
-    let mut bits: u32 = 0;
-    let mut held = 0_u32;
-    let mut out = Vec::with_capacity(text.len() * 3 / 4);
-    for character in text.bytes() {
-        let value = match character {
-            b'A'..=b'Z' => character - b'A',
-            b'a'..=b'z' => character - b'a' + 26,
-            b'0'..=b'9' => character - b'0' + 52,
-            b'-' => 62,
-            b'_' => 63,
-            _ => return None,
-        };
-        bits = (bits << 6) | u32::from(value);
-        held += 6;
-        if held >= 8 {
-            held -= 8;
-            out.push(u8::try_from((bits >> held) & 0xff).ok()?);
-        }
-    }
-    Some(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn base64url_reads_what_the_daemon_writes() {
-        assert_eq!(base64url("eyJhIjoxfQ").unwrap(), br#"{"a":1}"#);
-        assert!(base64url("ey+J").is_none());
-        let facts = "eyJuYW1lIjoiTSIsImhvc3RuYW1lIjoiaCIsInZlcnNpb24iOiIxIiwiaG9tZSI6Ii9ob21lIn0";
-        assert!(machine(Some(facts)).is_some());
-        assert!(machine(Some("eyJhIjoxfQ")).is_none());
-        assert!(machine(None).is_none());
-    }
 }

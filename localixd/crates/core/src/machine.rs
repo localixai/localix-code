@@ -15,8 +15,8 @@ use serde_json::Value;
 use crate::input::StoreAnswer;
 use crate::io::{GitAnswer, ReadAnswer};
 use crate::{
-    ConnId, HarnessConn, World, access, auth, daemon, files, git, harnesses, host, index, models,
-    prefs, projects, sessions, terminals, usage,
+    ConnId, HarnessConn, World, access, account, auth, daemon, files, git, harnesses, host, index,
+    models, prefs, projects, sessions, terminals, usage,
 };
 
 /// Who sent a client request: its connection and the adapter's number for it.
@@ -128,6 +128,8 @@ pub enum Waiting {
     Projects(projects::Waiting),
     /// The daemon's own (its facts, its log read).
     Daemon(daemon::Waiting),
+    /// The account's (the keeper's answer to a client's call).
+    Account(account::Waiting),
 }
 
 impl Waiting {
@@ -155,7 +157,8 @@ impl Waiting {
             | Self::Models(_)
             | Self::Prefs(_)
             | Self::Projects(_)
-            | Self::Daemon(_) => None,
+            | Self::Daemon(_)
+            | Self::Account(_) => None,
         }
     }
 
@@ -182,7 +185,8 @@ impl Waiting {
             | Self::Models(_)
             | Self::Prefs(_)
             | Self::Projects(_)
-            | Self::Daemon(_) => None,
+            | Self::Daemon(_)
+            | Self::Account(_) => None,
         }
     }
 }

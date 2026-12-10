@@ -254,6 +254,7 @@ impl Rig {
                 | Effect::Terminal(_)
                 | Effect::Log(_)
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Watch(_)
                 | Effect::Listing(_)
                 | Effect::Read(..)

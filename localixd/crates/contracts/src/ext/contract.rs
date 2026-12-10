@@ -4,10 +4,12 @@
 //! schema test does), so nothing is listed twice.
 
 use crate::access::{ACCESS_REFUSED, AccessRefusal, Decision, DeviceGrant};
+use crate::ext::account::{AuthAttempt, AuthEnded, LocalixAccount};
 use crate::ext::browser::{BrowserRefusal, NO_BROWSER};
 use crate::ext::daemon::LogEntry;
 use crate::ext::git::{GIT_REFUSED, GitRefusal};
 use crate::ext::harnesses::{HarnessDetail, HarnessSummary};
+use crate::ext::machines::AccountMachine;
 use crate::ext::manage::RegistryAgent;
 use crate::ext::methods::{AccessAsk, Call, Shape, each_method};
 use crate::ext::notifications::{Notify, each_notification};
@@ -85,6 +87,10 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<TerminalStatus>("TerminalStatus");
     visit.shape::<TerminalForeground>("TerminalForeground");
     visit.shape::<OpenKind<LogEntry>>("LogEntry");
+    visit.shape::<LocalixAccount>("LocalixAccount");
+    visit.shape::<AuthAttempt>("AuthAttempt");
+    visit.shape::<AuthEnded>("AuthEnded");
+    visit.shape::<AccountMachine>("AccountMachine");
     each_method(visit);
     visit.client_method::<AccessAsk>();
     each_notification(visit);

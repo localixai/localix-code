@@ -1,0 +1,127 @@
+//! A client of this machine carried to another machine of the account (`localixd acp --machine`,
+//! the socket's `?machine=`; `docs/link.md`, "Connecting to a machine"): `IK` to the key pinned
+//! when it was paired, the client's `initialize` in message 1, as a browser opens; then each line
+//! sealed into one frame and each frame opened into one line, both ways, until either side ends.
+//! What cannot be reached is answered to the client's `initialize` as an error, so its client
+//! says why rather than a closed connection.
+
+use futures::{SinkExt as _, StreamExt as _};
+use localixd_contracts::ext::machines::MachineId;
+use localixd_e2e::ik::IkInitiator;
+use localixd_e2e::wire::Header;
+use localixd_e2e::{FrameChannel, FrameOptions, KeyPair, PublicKey, Start};
+use localixd_transport::{LineSink, LineStream, Lines, StreamEnd, StreamFrames, StreamSender};
+use serde_json::{Value, json};
+
+use super::connect::Unreached;
+
+/// Why the machine was not reached, as the client's `initialize` is answered.
+pub(crate) fn refusal(first: &str, words: &str) -> String {
+    let id = serde_json::from_str::<Value>(first)
+        .ok()
+        .and_then(|asked| asked.get("id").cloned())
+        .unwrap_or(Value::Null);
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": -32603, "message": words },
+    })
+    .to_string()
+}
+
+/// Opens with `IK` to `pinned` as `identity`, `first` (the client's `initialize`) in message 1:
+/// the channel once the machine answered, or why it did not.
+pub(crate) async fn open(
+    (sender, frames): (&mut StreamSender, &mut StreamFrames),
+    (identity, pinned): (&KeyPair, &PublicKey),
+    first: &str,
+    device: &MachineId,
+) -> Result<FrameChannel, String> {
+    let header = Header::Open;
+    let prologue = header.prologue();
+    let opened = IkInitiator::new(Start::new(identity, &prologue), pinned)
+        .and_then(|start| start.write_first(first.as_bytes()));
+    let (awaiting, message) = opened.map_err(|error| format!("e2e: {error}"))?;
+    if sender.send(header.frame(&message)).await.is_err() {
+        return Err(closed(frames, device));
+    }
+    let Some(answer) = frames.next().await else {
+        return Err(closed(frames, device));
+    };
+    let (session, _empty) = awaiting
+        .read_answer(&answer)
+        .map_err(|error| format!("e2e: {error}"))?;
+    Ok(session.into_channel(FrameOptions::default()))
+}
+
+/// What a stream closed before the machine answered says.
+fn closed(frames: &StreamFrames, device: &MachineId) -> String {
+    match frames.ended() {
+        Some(StreamEnd::Peer { code: 4400, .. }) => format!(
+            "machine {device} has another key than the one pinned here: pair it again \
+             (localixd machines pair {device} <code>)"
+        ),
+        Some(StreamEnd::Peer { code: 4403, .. }) => format!(
+            "machine {device} does not let this one in: pair it again \
+             (localixd machines pair {device} <code>)"
+        ),
+        end => Unreached::of_end(end).words(device),
+    }
+}
+
+/// Carries `client` to the machine and back over `channel` until either side ends.
+pub(crate) async fn carry(
+    (mut to_client, mut from_client): Lines,
+    (mut sender, mut frames): (StreamSender, StreamFrames),
+    channel: FrameChannel,
+) {
+    let (mut sealer, mut opener) = channel.split();
+    loop {
+        tokio::select! {
+            line = from_client.next() => {
+                let Some(Ok(line)) = line else { break };
+                let Ok(frame) = sealer.seal(line.as_bytes()) else { break };
+                if sender.send(frame).await.is_err() {
+                    break;
+                }
+            }
+            frame = frames.next() => {
+                let Some(frame) = frame else { break };
+                let Ok(body) = opener.open(frame) else { break };
+                let Ok(line) = String::from_utf8(body.into_vec()) else { break };
+                if to_client.send(line).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    sender.close(1000, "").await;
+    drop(to_client.close().await);
+}
+
+/// Answers the client's first line with `words` and closes it.
+pub(crate) async fn refuse(to_client: &mut LineSink, first: &str, words: &str) {
+    drop(to_client.send(refusal(first, words)).await);
+    drop(to_client.close().await);
+}
+
+/// The client's first line, its `initialize`; none when it closed first.
+pub(crate) async fn first_line(from_client: &mut LineStream) -> Option<String> {
+    from_client.next().await.and_then(Result::ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_machine_not_reached_answers_the_clients_initialize_by_its_id() {
+        let first = r#"{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}"#;
+        let said: Value = serde_json::from_str(&refusal(first, "not online")).unwrap();
+        assert_eq!(said["id"], 7);
+        assert_eq!(said["error"]["code"], -32603);
+        assert_eq!(said["error"]["message"], "not online");
+        let said: Value = serde_json::from_str(&refusal("not json", "x")).unwrap();
+        assert_eq!(said["id"], Value::Null);
+    }
+}

@@ -155,8 +155,8 @@ esac
 
 say ""
 say "Next:"
-say "  localixd link <code> --service <url>"
-say "      connects this computer to a service you name; adding a machine there shows the code and the URL."
+say "  localixd login"
+say "      signs this computer in to your Localix Account, so your other devices reach it through the relay."
 say "  localixd serve"
 say "      runs the daemon. Keep it running, for example in tmux:"
 say "      tmux new -d -s localixd localixd serve"

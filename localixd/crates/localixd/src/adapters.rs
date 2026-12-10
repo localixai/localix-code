@@ -113,6 +113,9 @@ pub struct Adapters {
     /// The keeper of the devices' files (`Adapters::serve_devices`); none, as for
     /// `acp --embedded`, and every devices call says the daemon keeps none.
     devices: crate::devices::DevicesLink,
+    /// The keeper of the person's sign-in (`Adapters::serve_account`); none, as for
+    /// `acp --embedded`, and every account call says the daemon keeps none.
+    account: crate::account::AccountLink,
     /// The terminals' PTYs.
     terminals: TerminalsLink,
     /// Where the core's replies to the MCP bridge go (`Adapters::serve_mcp`); none before it
@@ -129,6 +132,7 @@ impl Adapters {
         Self {
             watch: WatchLink::start(mailbox.clone()),
             devices: crate::devices::DevicesLink::new(mailbox.clone(), log),
+            account: crate::account::AccountLink::new(mailbox.clone()),
             terminals: TerminalsLink::new(mailbox.clone(), log),
             mailbox,
             clients: BTreeMap::new(),
@@ -190,6 +194,16 @@ impl Adapters {
     /// Serves the devices calls with `keeper` from now on (`localixd serve`).
     pub fn serve_devices(&mut self, keeper: crate::devices::DevicesKeeper) {
         self.devices.serve(keeper);
+    }
+
+    /// Serves the account calls with `keeper`, and the machines' with the relay's client while
+    /// the relay is on, from now on (`localixd serve`).
+    pub fn serve_account(
+        &mut self,
+        keeper: crate::account::AccountKeeper,
+        machines: Option<crate::relay::Machines>,
+    ) {
+        self.account.serve(keeper, machines, &mut self.tasks);
     }
 
     /// Keeps each harness's process group with `groups` from now on (`crate::groups`).
@@ -264,6 +278,7 @@ impl Executor for Adapters {
                 }
             }
             Effect::Devices(ask, call) => self.devices.call(&mut self.tasks, ask, call),
+            Effect::Account(ask, call) => self.account.call(&mut self.tasks, ask, call),
             Effect::Terminal(call) => self.terminals.call(&mut self.tasks, call),
             Effect::Mcp(call, reply) => {
                 if let Some(mcp) = &self.mcp {
@@ -328,6 +343,8 @@ impl Executor for Adapters {
             | Input::Read(..)
             | Input::Git(..)
             | Input::Devices(..)
+            | Input::Account(..)
+            | Input::AccountChanged(_)
             | Input::Watch(_)
             | Input::Grants(_)
             | Input::Due

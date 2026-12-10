@@ -19,7 +19,7 @@ use crate::wire::{Open, Unknown};
 pub struct Decisions {
     /// By [`Capability::index`], as [`Decisions::of`] reads them: one the wire said in a value
     /// this build does not know is `Deny` here and kept as it came in `kept`.
-    known: [Decision; 17],
+    known: [Decision; 18],
     /// What `known` cannot hold, as it came: a known capability's decision this build does not
     /// know, and every capability a newer daemon named that this build does not. Empty for every
     /// grant the daemon builds, so a grant stays small.
@@ -31,7 +31,7 @@ impl Decisions {
     #[must_use]
     pub const fn all(decision: Decision) -> Self {
         Self {
-            known: [decision; 17],
+            known: [decision; 18],
             kept: BTreeMap::new(),
         }
     }
@@ -87,7 +87,7 @@ impl<'de> Deserialize<'de> for Decisions {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let named = BTreeMap::<Open<Capability>, Open<Decision>>::deserialize(deserializer)?;
         let mut decisions = Self::all(Decision::Deny);
-        let mut seen = [false; 17];
+        let mut seen = [false; 18];
         for (capability, decision) in named {
             if let Open::Known(known) = capability {
                 seen[known.index()] = true;

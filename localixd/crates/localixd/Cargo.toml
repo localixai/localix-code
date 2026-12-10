@@ -14,6 +14,8 @@ path = "src/main.rs"
 # The composition root (R4): it may know every crate; each wave adds the ones it wires.
 [dependencies]
 localixd-acp = { path = "../acp" }
+# The person's Localix Account: the sign-in machine the keeper drives (`account`).
+localixd-account = { path = "../account" }
 # ACP v1 spoken for the core's v2 to a v1 client or harness (`src/versions.rs`, D3).
 localixd-acp1 = { path = "../acp1" }
 localixd-config = { path = "../config" }

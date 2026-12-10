@@ -594,6 +594,30 @@ export interface AgentRequests {
    * One MCP request (`tools/list`, `tools/call`, …) to the machine's browser, relayed to the connection that serves it as `mcp/message` with a fresh `requestId`; answers the MCP result as it came. An MCP error, or an ACP error from the browser, is answered as a JSON-RPC error with the same code and message; no answer within 120 s is -32603. With no browser served it is refused with -32012. Only the device `local` may call it; any other is refused with -32003.
    */
   "_ai.localix/browser/call": { params: T.BrowserCallParams; result: T.BrowserCallResult };
+  /**
+   * Where the sign-in to the person's Localix Account stands on this machine: `state` (`signedOut`, `signingIn`, `signedIn`, `needsLogin`), the `account` signed in as or to sign in again, the `attempt` that waits for the person, why a login is needed (`reason`), the last attempt that ended without a sign-in (`ended`), and a `problem` the person should see (the account not kept on disk). The daemon is the one holder of the sign-in; no token or code it exchanges is ever in it. Any device may read it.
+   */
+  "_ai.localix/auth/status": { params?: T.AuthStatusParams; result: T.AuthStatusResult };
+  /**
+   * Starts a sign-in and answers what the person opens: `url` (always on the issuer's origin) and, for `code`, the `userCode` they type there. With `browser` the daemon listens on a loopback port until the browser comes back to it; with `code` it waits on the server for the person's approval. Either way the waiting is the daemon's: a client opens `url` and listens for `_ai.localix/auth/changed`. A live attempt of the same way is answered again; one of the other way is ended (`replaced`) and a new one begins; a client going away ends none. Refused with -32600 while signed in (sign out first), and -32603 when the issuer cannot be reached or offers no such sign-in. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/auth/begin": { params: T.AuthBeginParams; result: T.AuthBeginResult };
+  /**
+   * Ends an attempt unfinished: it ends `cancelled`, the loopback port closes, and `_ai.localix/auth/changed` says so. -32602 when no such attempt waits. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/auth/cancel": { params: T.AuthCancelParams; result: T.AuthCancelResult };
+  /**
+   * Signs this machine out of the person's account: the daemon forgets the sign-in and its file at once, then asks the server to revoke it (RFC 7009) and answers whether it did. Signed out here either way; a server that could not be reached is said in `message`. Kept apart from a sign-in the server stopped taking (`needsLogin`): this is the person's own. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/auth/signOut": { params?: T.AuthSignOutParams; result: T.AuthSignOutResult };
+  /**
+   * The person's other machines that hold a link to the relay now, signed in to the same Localix Account: each machine's `device` id, `name`, `hostname`, daemon `version`, since when it is up, and whether this daemon has `paired` it (its key pinned here). This machine is left out. Read from the relay at each call, with the account's token; -32600 while not signed in or with the relay off in `daemon.toml`, -32603 when the relay cannot be reached. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/machines/list": { params?: T.MachinesListParams; result: T.MachinesListResult };
+  /**
+   * Pairs one of the account's machines by the code `localixd devices add` showed on it: an end-to-end `XXpsk3` handshake through the relay under the code, after which that machine knows this daemon as one of its devices (with the profile the code was made for) and this daemon pins that machine's key, answered with its `fingerprint`. A later connection to it (`localixd acp --machine`) is `IK` to the pinned key. -32600 while not signed in, with the relay off, for a machine not online, or a code the machine did not take; -32602 for a code that is not one; -32603 when the relay cannot be reached. Needs account.manage (the owner profile).
+   */
+  "_ai.localix/machines/pair": { params: T.MachinesPairParams; result: T.MachinesPairResult };
 }
 
 /** The notifications the `agent` side takes: each by its method to its params. */
@@ -791,6 +815,10 @@ export interface ClientNotifications {
    * The projects changed (opened, pinned, unpinned or forgotten, by any client): every project now, in the list's order. Sent to every client that advertised the extension, the one that made the change included, each with only the projects whose root its device may read.
    */
   "_ai.localix/projects/changed": T.ProjectsChangedNotification;
+  /**
+   * The sign-in to the person's account changed: where it stands now, whole, as `_ai.localix/auth/status` answers it. Sent to every client that advertised the extension, at every change: an attempt begun, ended or finished, a sign-out, a sign-in the server stopped taking, a problem keeping it on disk.
+   */
+  "_ai.localix/auth/changed": T.AuthChangedNotification;
 }
 
 /** The requests the `proxy` side handles: each by its method to its params and result. */

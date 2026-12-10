@@ -1,8 +1,9 @@
 //! The keeper: the one task that owns the link machine, the invites and access's view of the
 //! browser keys (P2: nothing else touches them, nothing locks). Each step hands the machine what
 //! happened with the moment it happened and carries out what it says (`super::effects`); the one
-//! timer is for the moment `Link::next_due` names (E5). The files say which link to keep: a change
-//! replaces or closes it with no restart, and events of a link replaced are told to nobody.
+//! timer is for the moment `Link::next_due` names (E5). The account's relay token decides whether
+//! a link runs: a sign-in starts one, a refresh only changes the token the next dial carries, and
+//! a sign-out stops it, all with no restart; events of a link stopped are told to nobody.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -10,17 +11,19 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use localixd_account::secrets::Secret;
+use localixd_contracts::relay::RelayUrl;
 use localixd_contracts::time::Now;
 use localixd_core::{Level, Log};
 use localixd_e2e::KeyPair;
+use localixd_e2e::device::DeviceKey;
 use localixd_link::status::LinkStatus;
 use localixd_link::{Control, DialId, Input, Link, Settings, StreamEvent, StreamKey};
-use localixd_os::{Native, Places as _};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 use tokio::time::Instant;
 
-use super::files::{self, Read, Wanted};
+use super::files;
 use super::stream::Order;
 use super::wire::{Wire, Wss};
 use super::{KeeperMail, LinkHandle, QUEUE};
@@ -28,12 +31,13 @@ use crate::adapters::Mailbox;
 use crate::devices::AccessView;
 use crate::invites::{InviteAsk, InviteDesk, Invites};
 use crate::log::Logger;
+use crate::relay::Admission;
 
 /// What the keeper starts from, as `serve` read it.
 pub struct Setup {
     /// The daemon's folder.
     pub home: PathBuf,
-    /// The daemon's environment (`HOME` for `~` in `access.toml`, and the machine's report).
+    /// The daemon's environment (`HOME` for `~` in `access.toml`).
     pub env: BTreeMap<String, String>,
     /// The log.
     pub log: Logger,
@@ -43,6 +47,14 @@ pub struct Setup {
     pub view: AccessView,
     /// The run's seed, for the backoff's jitter (V2).
     pub seed: u64,
+    /// The relay `daemon.toml` names.
+    pub relay: RelayUrl,
+    /// The account's token for the relay as it changes; `None` while signed out.
+    pub token: watch::Receiver<Option<Secret>>,
+    /// The daemon's Noise key.
+    pub identity: Arc<KeyPair>,
+    /// The daemon's device key.
+    pub device: Arc<DeviceKey>,
 }
 
 /// The link as it runs now.
@@ -50,6 +62,7 @@ pub(super) struct Current {
     pub(super) generation: u64,
     pub(super) link: Link,
     pub(super) identity: Arc<KeyPair>,
+    pub(super) admission: Admission,
     pub(super) token: Arc<str>,
     pub(super) controls: BTreeMap<DialId, AbortHandle>,
     pub(super) streams: BTreeMap<StreamKey, mpsc::Sender<Order>>,
@@ -58,7 +71,6 @@ pub(super) struct Current {
 pub(super) struct Keeper {
     pub(super) home: PathBuf,
     pub(super) env: BTreeMap<String, String>,
-    pub(super) person: Arc<str>,
     pub(super) log: Logger,
     pub(super) mailbox: Mailbox,
     pub(super) own: mpsc::Sender<KeeperMail>,
@@ -67,8 +79,9 @@ pub(super) struct Keeper {
     pub(super) view: AccessView,
     pub(super) status: LinkStatus,
     pub(super) status_path: PathBuf,
-    pub(super) applied: bool,
-    pub(super) wanted: Option<Wanted>,
+    pub(super) relay: RelayUrl,
+    pub(super) identity: Arc<KeyPair>,
+    pub(super) admission: Admission,
     pub(super) current: Option<Current>,
     pub(super) generation: u64,
     pub(super) seed: u64,
@@ -77,13 +90,11 @@ pub(super) struct Keeper {
     pub(super) wire: Box<dyn Wire>,
 }
 
-/// Starts the keeper: an invite `localixd link` left is taken up first (a browser that pairs as
-/// soon as the machine is online finds it), then the link the files name is dialled. A link named
-/// with no credential, or a broken file, is an error at the start, said whole; after the start
-/// the same only closes the link, and is logged.
+/// Starts the keeper: the status file says the link is off, then a link is dialled if the person
+/// is signed in.
 ///
 /// # Errors
-/// What is wrong with `daemon.toml` or `link.token`.
+/// A clock past the year 9999.
 pub async fn start(setup: Setup) -> Result<(LinkHandle, InviteDesk, JoinHandle<()>), String> {
     let (link, desk, running) = start_on(setup, Box::new(Wss)).await?;
     Ok((link, desk, tokio::spawn(running)))
@@ -104,14 +115,13 @@ pub(super) async fn start_on(
     let at = files::wall().ok_or_else(|| "the clock is past the year 9999".to_owned())?;
     let (own, mail) = mpsc::channel(QUEUE);
     let (desk, asks) = mpsc::channel(QUEUE);
-    let person: Arc<str> = Native::home(&setup.env).unwrap_or_default().into();
     let status_path = setup.home.join(files::LINK_STATUS);
     let invites = Invites::new(setup.home.clone());
+    let mut token = setup.token;
     let mut keeper = Keeper {
         status: LinkStatus::new(std::process::id(), at),
         home: setup.home,
         env: setup.env,
-        person,
         log: setup.log,
         mailbox: setup.mailbox,
         own: own.clone(),
@@ -119,22 +129,22 @@ pub(super) async fn start_on(
         invites,
         view: setup.view,
         status_path,
-        applied: false,
-        wanted: None,
+        admission: Admission::new(&setup.relay, setup.device),
+        relay: setup.relay,
+        identity: setup.identity,
         current: None,
         generation: 0,
         seed: setup.seed,
         stopped: false,
         wire,
     };
-    keeper.take_invite().await;
-    let home = keeper.home.clone();
-    let read = blocking(move || files::read(&home)).await?;
-    if read == Read::NoToken {
-        return Err(files::missing_token(&keeper.home));
+    // The status file is written once at the start: off, or the link begun.
+    let first = token.borrow_and_update().clone();
+    match first {
+        Some(first) => keeper.follow(Some(first)).await,
+        None => keeper.write_status().await,
     }
-    keeper.apply(read).await;
-    let running = Box::pin(keeper.run(mail, asks));
+    let running = Box::pin(keeper.run(mail, asks, token));
     Ok((LinkHandle(own), desk, running))
 }
 
@@ -152,7 +162,9 @@ impl Keeper {
         mut self,
         mut mail: mpsc::Receiver<KeeperMail>,
         mut asks: mpsc::Receiver<InviteAsk>,
+        mut token: watch::Receiver<Option<Secret>>,
     ) {
+        let mut following = true;
         while !self.stopped {
             let due = self
                 .current
@@ -167,6 +179,12 @@ impl Keeper {
                     let held = self.invites.add(asked.invite, &asked.by, files::unix_millis());
                     drop(asked.reply.send(held));
                 }
+                changed = token.changed(), if following => {
+                    // The account's keeper gone (the daemon ending): no token any more.
+                    following = changed.is_ok();
+                    let now = if following { token.borrow_and_update().clone() } else { None };
+                    self.follow(now).await;
+                }
                 () = sleep_until(self.started, due) => self.step(Input::Due).await,
             }
         }
@@ -180,8 +198,6 @@ impl Keeper {
 
     async fn mail(&mut self, mail: KeeperMail) {
         match mail {
-            KeeperMail::Files => self.reconcile().await,
-            KeeperMail::InviteFile => self.take_invite().await,
             KeeperMail::View(view) => self.view = *view,
             KeeperMail::Control {
                 generation,
@@ -189,7 +205,10 @@ impl Keeper {
                 event,
             } => {
                 if let Some(current) = self.current_of(generation) {
-                    if matches!(event, Control::Failed(_) | Control::Ended(_)) {
+                    if matches!(
+                        event,
+                        Control::Failed(_) | Control::Closed(_) | Control::Ended(_)
+                    ) {
                         current.controls.remove(&dial);
                     }
                     self.step(Input::Control(dial, event)).await;
@@ -213,7 +232,7 @@ impl Keeper {
         }
     }
 
-    /// The link that runs, if `generation` is it: a replaced link's events are nobody's.
+    /// The link that runs, if `generation` is it: a stopped link's events are nobody's.
     fn current_of(&mut self, generation: u64) -> Option<&mut Current> {
         self.current
             .as_mut()
@@ -231,76 +250,45 @@ impl Keeper {
         self.carry(out).await;
     }
 
-    /// Reads the files again and makes the link what they say; a file half-edited by hand keeps
-    /// the link that runs, and says so.
-    async fn reconcile(&mut self) {
-        let home = self.home.clone();
-        let read = match blocking(move || files::read(&home)).await {
-            Ok(read) => read,
-            Err(error) => {
-                let said = Log::new(Level::Warn, "link.unreadable").with("error", error);
-                return self.log.write(&said);
+    /// Follows the account's token: a refresh is only the token the next dial carries (a link a
+    /// newer one replaced stays so); a sign-in starts a link; a sign-out stops it.
+    async fn follow(&mut self, token: Option<Secret>) {
+        match (token, self.current.as_mut()) {
+            (Some(token), Some(current)) => current.token = token.expose().into(),
+            (Some(token), None) => self.begin(token.expose().into()).await,
+            (None, Some(_)) => {
+                self.stop_current().await;
+                if let Some(at) = files::wall() {
+                    self.status.linked(None, at);
+                    self.write_status().await;
+                }
+                self.log
+                    .write(&Log::new(Level::Info, "link.changed").with("link", "off"));
             }
-        };
-        if read == Read::NoToken {
-            let said = Log::new(Level::Warn, "link.unreadable")
-                .with("error", files::missing_token(&self.home));
-            self.log.write(&said);
+            (None, None) => {}
         }
-        let was = self.wanted.clone();
-        self.apply(read).await;
-        if was == self.wanted {
-            return;
-        }
-        let link = self.wanted.as_ref().map_or_else(
-            || "off".to_owned(),
-            |wanted| files::host_of(&wanted.written).to_owned(),
-        );
-        self.log
-            .write(&Log::new(Level::Info, "link.changed").with("link", link));
     }
 
-    /// Makes the link the one `read` asks for: the same one is left running, another replaces it.
-    async fn apply(&mut self, read: Read) {
-        let wanted = match read {
-            Read::Wanted(wanted) => Some(wanted),
-            Read::Off | Read::NoToken => None,
-        };
-        if self.applied && self.wanted == wanted {
-            return;
-        }
-        self.applied = true;
-        self.stop_current().await;
-        self.wanted.clone_from(&wanted);
+    /// Starts a link with `token`.
+    async fn begin(&mut self, token: Arc<str>) {
+        let origin = self.relay.origin();
         if let Some(at) = files::wall() {
-            self.status
-                .linked(wanted.as_ref().map(|wanted| wanted.written.as_str()), at);
+            self.status.linked(Some(&origin), at);
             self.write_status().await;
         }
-        let Some(wanted) = wanted else {
-            return;
-        };
-        // A link is answered with the daemon's identity, made here if `localixd link` has not.
-        let home = self.home.clone();
-        let identity =
-            match blocking(move || crate::identity::ensure(&home).map_err(|e| e.to_string())).await
-            {
-                Ok(identity) => Arc::new(identity),
-                Err(error) => {
-                    let said = Log::new(Level::Warn, "link.identity").with("error", error);
-                    return self.log.write(&said);
-                }
-            };
+        self.log
+            .write(&Log::new(Level::Info, "link.changed").with("link", files::host_of(&origin)));
         self.generation = self.generation.wrapping_add(1);
-        let settings = Settings::new(wanted.url.clone(), self.seed ^ self.generation);
+        let settings = Settings::new(self.relay.clone(), self.seed ^ self.generation);
         let mut link = Link::new(settings);
         let mut out = Vec::with_capacity(2);
         link.start(self.now(), &mut out);
         self.current = Some(Current {
             generation: self.generation,
             link,
-            identity,
-            token: wanted.token.as_str().into(),
+            identity: Arc::clone(&self.identity),
+            admission: self.admission.clone(),
+            token,
             controls: BTreeMap::new(),
             streams: BTreeMap::new(),
         });

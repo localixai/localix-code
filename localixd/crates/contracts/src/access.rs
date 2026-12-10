@@ -74,13 +74,17 @@ pub enum Capability {
     /// Pair, revoke and change devices, answer their asks, read the access log.
     #[serde(rename = "devices.manage")]
     DevicesManage,
+    /// Sign this machine in to the person's Localix Account, end an attempt, sign it out
+    /// (`_ai.localix/auth/*`); reading where the sign-in stands needs nothing.
+    #[serde(rename = "account.manage")]
+    AccountManage,
 }
 
 impl Variant for Capability {}
 
 impl Capability {
     /// Every capability, in the contract's order.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::SessionsRead,
         Self::SessionsPrompt,
         Self::SessionsApprove,
@@ -98,6 +102,7 @@ impl Capability {
         Self::TerminalsShell,
         Self::DaemonUpdate,
         Self::DevicesManage,
+        Self::AccountManage,
     ];
 
     /// Whether it counts only inside the device's folders and harnesses (`SCOPED`).
@@ -120,7 +125,8 @@ impl Capability {
             | Self::AgentsLogin
             | Self::McpLocal
             | Self::DaemonUpdate
-            | Self::DevicesManage => false,
+            | Self::DevicesManage
+            | Self::AccountManage => false,
         }
     }
 

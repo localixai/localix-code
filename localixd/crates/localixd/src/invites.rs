@@ -1,6 +1,6 @@
-//! The one-time invites a running `serve` holds, by nameplate (hex), in memory only: from `localixd
-//! link` over the socket (or `link.invite`), `localixd devices add`, or a browser that manages
-//! devices (`_ai.localix/devices/invite`). Each is taken by the first pairing that names it,
+//! The one-time invites a running `serve` holds, by nameplate (hex), in memory only: from
+//! `localixd devices add` over the socket, or a browser that manages devices
+//! (`_ai.localix/devices/invite`). Each is taken by the first pairing that names it,
 //! whether that pairing succeeds or not, so a guess at its key gets one try. Expiry is read at use
 //! against the invite's own moment: no timer is armed (E5). Every moment is given, in milliseconds
 //! since the Unix epoch, so the struct reads no clock.
@@ -9,10 +9,8 @@
 //! [`InviteDesk`].
 
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::PathBuf;
 
-use localixd_config::json::{LinkInvite, TakenInvite};
 use localixd_contracts::ext::devices::{DevicesInviteParams, INVITE_MS, INVITE_PROFILE};
 use localixd_contracts::ids::DeviceId;
 use localixd_contracts::time::Timestamp;
@@ -50,30 +48,6 @@ pub struct HeldInvite {
     pub by: DeviceId,
 }
 
-/// What taking up `link.invite` found.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FileInvite {
-    /// An invite still good, now held.
-    Taken,
-    /// One run out, only removed.
-    Expired,
-    /// Text that does not read as an invite, removed too.
-    Unreadable,
-    /// An invite of a profile `access.toml` cannot grant, removed: the words why.
-    Refused(String),
-}
-
-impl fmt::Display for FileInvite {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Taken => formatter.write_str("taken"),
-            Self::Expired => formatter.write_str("expired"),
-            Self::Unreadable => formatter.write_str("unreadable"),
-            Self::Refused(why) => formatter.write_str(why),
-        }
-    }
-}
-
 /// The invites held now.
 #[derive(Debug)]
 pub struct Invites {
@@ -102,17 +76,7 @@ impl Invites {
         by: &DeviceId,
         now: u64,
     ) -> Result<Timestamp, String> {
-        self.add_until(invite, by, now, now.saturating_add(INVITE_MS))
-    }
-
-    /// Holds an invite until `until`, as [`Invites::add`].
-    fn add_until(
-        &mut self,
-        invite: DevicesInviteParams,
-        by: &DeviceId,
-        now: u64,
-        until: u64,
-    ) -> Result<Timestamp, String> {
+        let until = now.saturating_add(INVITE_MS);
         let profile = invite
             .profile
             .as_ref()
@@ -155,25 +119,6 @@ impl Invites {
     pub fn size(&mut self, now: u64) -> usize {
         self.sweep(now);
         self.held.len()
-    }
-
-    /// Takes up the text of `link.invite`, which the caller has removed: one still good is
-    /// held, given by `local`; one run out is only dropped.
-    pub fn take_file(&mut self, text: &str, now: u64) -> FileInvite {
-        let TakenInvite::Invite(read) = LinkInvite::take(text) else {
-            return FileInvite::Unreadable;
-        };
-        let LinkInvite { invite, until } = *read;
-        let Some(until) = until.unix_millis() else {
-            return FileInvite::Unreadable;
-        };
-        if until <= now {
-            return FileInvite::Expired;
-        }
-        match self.add_until(invite, &DeviceId::local(), now, until) {
-            Ok(_) => FileInvite::Taken,
-            Err(why) => FileInvite::Refused(why),
-        }
     }
 
     /// Drops what ran out, when another is added or counted.

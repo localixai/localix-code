@@ -8,6 +8,30 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- The daemon holds the machine's sign-in to a Localix Account (`docs/account.md`):
+  `localixd login` in a browser here (a loopback redirect with PKCE), `localixd login --code`
+  with a code typed on any device (the device grant, the issuer holding each ask until the person
+  approves, never asked on a period), `localixd account` and `localixd logout` (the sign-in
+  revoked at the issuer, and forgotten here when it cannot be reached). Clients take part through
+  `_ai.localix/auth/status`, `begin`, `cancel`, `signOut` and `_ai.localix/auth/changed`; the
+  last three methods need the new capability `account.manage`, which only the `owner` profile
+  allows. The account and its refresh token are kept in `account.json` (0600), renewed before the
+  access token ends; the issuer is `https://account.localix.ai` unless `daemon.toml` names
+  another (`[account] issuer`). The account's email and name are read at the issuer's UserInfo
+  endpoint after the sign-in and after each renewal, its `sub` held to the ID token's; a profile
+  that cannot be read keeps the sign-in and shows as the status's `problem`.
+- A machine signed in links to the Localix relay (`docs/link.md`, protocol `localix-relay/1`)
+  while `serve` runs, and closes the link at a sign-out; `[relay] url` and `enabled` in
+  `daemon.toml` name another relay or turn it off. Every connection to the relay carries an access
+  token of the sign-in whose audience is the relay (asked by a refresh that names it as its
+  `resource`, held in memory) and the machine's proof of its new Ed25519 key, `device.key`,
+  signed over the relay's challenge; the machine says its name, host name, version and Noise key
+  in its hello. `localixd identity` shows the device id beside the key's fingerprint.
+- The account's other machines: `localixd machines [--json]` lists those online,
+  `localixd machines pair <device> <code>` pairs with one by the code its `devices add` showed
+  (its key kept in `machines.json`, 0600), and `localixd acp --machine <device>` (the socket's
+  `/acp?machine=<device>`) speaks ACP to it, end to end encrypted to that key. Clients take part
+  through `_ai.localix/machines/list` and `machines/pair`, which need `account.manage`.
 - A terminal frame's style says the palette entry its ground was chosen by (`bgIndex`), as it
   does for the text's and the underline's, so a client draws colours 0 to 15 behind text in its
   own theme rather than the daemon's.
@@ -65,6 +89,10 @@ Every change a person who runs localixd would notice. The format is
   only its own changes, by paths from the folder, where before `status` listed the whole
   repository by paths from its top and a `diff` of one of them missed.
 - `git/branches` lists the newest branches first.
+- `localixd login` says until when it waits as this machine's clock shows it (`Waiting until
+  14:05…`), in UTC only when the system names no zone.
+- `localixd devices add` says to type its code on the other device, a browser, a phone or another
+  machine of yours.
 - `git/status` asks git in parts that wait on none of the others (the files, their counts, what
   git ignores, the operation under way, the remote) and runs them side by side, so it takes as
   long as its slowest part: about half the time of a plain status, and less than half of one with
@@ -77,6 +105,13 @@ Every change a person who runs localixd would notice. The format is
 - The registry's agents come in the order to offer them: Localix CLI, Claude Code and Codex first,
   then the best known (GitHub Copilot, Gemini CLI, Cursor, OpenCode, Qwen Code, Cline, Goose,
   Kimi Code, Kilo, Grok), then the rest as the registry lists them. Every client shows one order.
+
+### Removed
+
+- The link to a service the person named: `localixd link <code> --service <url>`,
+  `LOCALIXD_SERVICE`, `localixd unlink`, the pairing request `POST /daemon/pair`, the
+  `localix-machine` report and the files `link.token` and `link.invite`. A `[link]` table in
+  `daemon.toml` is refused; the relay links a signed-in machine instead (above).
 
 ### Fixed
 

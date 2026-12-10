@@ -135,10 +135,32 @@ zeroize = { version = "=1.9.2", default-features = false }
 # X25519 for snow's handshakes, the copy snow 0.10.3 links: our own `Dh` over it keeps the private key
 # zeroized on drop and refuses an all-zero result as WebCrypto does (snow's own does neither).
 curve25519-dalek = { version = "=5.1.0", default-features = false, features = ["zeroize"] }
+# The device key (`localixd-e2e`, AGENTS.md R2, P6, 2026-12-10): Ed25519 (RFC 8032), the key a
+# daemon proves it holds to the relay (`docs/link.md`, "Admission") and, later, signs its trust log
+# with. 3.0.0 is the latest release and stands on the very curve25519-dalek 5 and sha2 0.11 this
+# crate already links, so it adds no second curve and no second SHA-2; signing alone, no key format
+# (PKCS #8 for Ed25519 is a fixed 16-byte prefix, RFC 8410, written by `device.rs` as the X25519
+# key's is), no random source (the seed is drawn by the crate's own `random`), no precomputed
+# tables (`fast`: one signature a connection). Lost: ring (C and assembly in a pure crate);
+# ed25519-compact 2 (a second implementation of the curve beside curve25519-dalek's);
+# ed25519-dalek 2.2 (on curve25519-dalek 4 and sha2 0.10: a second copy of each). Source:
+# crates.io ed25519-dalek 3.0.0, its Cargo.toml `[dependencies.curve25519-dalek] version = "5.0.0"`.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
 # deflate-raw for frame bodies: pure Rust with `forbid(unsafe_code)`, slices in and out. Lost:
 # flate2 (an io::Read/Write wrapper over this same crate, which a sans-IO codec does not need);
 # zlib-rs (faster, but unsafe throughout).
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+# The ID token's signature (`localixd-account`, AGENTS.md R2, 2026-12-10): RS256, RSASSA-PKCS1-v1_5
+# over SHA-256 (RFC 7518 section 3.3), the one algorithm OpenID Connect requires every party to
+# take and the one the Localix Account server signs with. Verification only, against a public key
+# read from the issuer's JWKS as its modulus and exponent, so no key format (`encoding`) and no
+# random source (`getrandom`); RUSTSEC-2023-0071 (a timing leak) is about decrypting and signing
+# with a private key, which the daemon never holds. 0.10.0 is the latest release and on the
+# RustCrypto line `sha2` 0.11 already is (digest 0.11), so SHA-256 stays one copy. Lost:
+# jsonwebtoken 10 (ring or aws-lc-rs underneath: C and assembly in a pure crate, and its own
+# claim checks beside ours); ring's `signature` directly (the same C build, R2 takes no C in a
+# pure crate but `vt`'s); a verifier of our own (big-number arithmetic is not a few lines).
+rsa = { version = "=0.10.0", default-features = false, features = ["std", "pkcs1v15"] }
 # A password login (`localixd-login`, AGENTS.md R2, P6, 2026-12-05): OPAQUE, RFC 9807, the
 # asymmetric PAKE (the daemon keeps nothing equal to the password, and a recorded login gives
 # nothing to guess offline), ristretto255-SHA512 with 3DH and argon2id. opaque-ke 4.0.1 is the

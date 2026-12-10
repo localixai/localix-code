@@ -7754,7 +7754,7 @@ export type AccessAskParams = {
     [key: string]: unknown;
   };
   /** A capability a client does not know is shown as it came; a manager still answers. */
-  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
+  capability: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | "account.manage" | string;
   target: {
     folder?: string;
     harness?: string;
@@ -7790,7 +7790,7 @@ export type DaemonLogNotification = {
 
 export type AccessRefusal = {
   /** A capability a client does not know is shown as it came. */
-  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | string;
+  capability?: "sessions.read" | "sessions.prompt" | "sessions.approve" | "sessions.cancel" | "sessions.start" | "sessions.configure" | "sessions.delete" | "fs.browse" | "files.read" | "files.write" | "git.write" | "usage.read" | "agents.login" | "mcp.local" | "terminals.shell" | "daemon.update" | "devices.manage" | "account.manage" | string;
   /** A reason a client does not know is shown as it came. */
   reason: "not-granted" | "denied" | "timeout" | "nobody-to-ask" | "revoked" | string;
   [key: string]: unknown;
@@ -7849,6 +7849,7 @@ export type DeviceGrant = {
     "terminals.shell": Decision;
     "daemon.update": Decision;
     "devices.manage": Decision;
+    "account.manage": Decision;
     [key: string]: Decision;
   };
   folders?: string[];
@@ -9976,11 +9977,11 @@ export type DaemonInfoResult = {
     bytes: number;
     [key: string]: unknown;
   };
-  /** Its link to the service the person named, as it last said it; absent for a daemon that keeps none (only `serve` does). */
+  /** Its link to the relay, as it last said it; absent for a daemon that keeps none (only `serve` does). */
   link?: {
-    /** How the link stands: off (none set, or its credential missing), up, or down and dialling again. A state a client does not know is shown as it came. */
+    /** How the link stands: off (signed out, or the relay off), up, or down and dialling again (a link a newer one replaced is down). A state a client does not know is shown as it came. */
     state: "off" | "up" | "down" | string;
-    /** The service's address; absent with no link set. Never a credential. */
+    /** The relay's origin; absent with no link begun. Never a credential. */
     url?: string;
     /** When it came to `state`. */
     since: string;
@@ -10209,5 +10210,185 @@ export type LogEntry = {
   [key: string]: unknown;
 } | {
   kind: string;
+  [key: string]: unknown;
+};
+
+export type LocalixAccount = {
+  /** The issuer, `https://account.localix.ai` unless `daemon.toml` names another. */
+  issuer: string;
+  /** The account's id at the issuer (`sub` of its ID token). */
+  subject: string;
+  /** Its email, when the issuer gave one (its ID token or its UserInfo endpoint). */
+  email?: string;
+  /** Whether the issuer verified the email, when it said. */
+  emailVerified?: boolean;
+  /** Its name, when the issuer gave one. */
+  name?: string;
+  [key: string]: unknown;
+};
+
+export type AuthAttempt = {
+  attemptId: string;
+  /** A way a client does not know is shown as it came; the attempt's `url` still opens. */
+  how: "browser" | "code" | string;
+  /** The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code. */
+  url: string;
+  /** The code the person types at `url`, for a sign-in by code. */
+  userCode?: string;
+  expiresAt: string;
+  [key: string]: unknown;
+};
+
+export type AuthEnded = {
+  attemptId: string;
+  /** A reason a client does not know is shown as the attempt having ended, with `message` when there is one. */
+  why: "cancelled" | "replaced" | "expired" | "denied" | "failed" | string;
+  /** What went wrong, in words, when there is more to say. */
+  message?: string;
+  [key: string]: unknown;
+};
+
+export type AuthStatusParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthStatusResult = {
+  /** A state a client does not know is shown as it came, with `account` and `attempt` when present. */
+  state: "signedOut" | "signingIn" | "signedIn" | "needsLogin" | string;
+  account?: LocalixAccount;
+  attempt?: AuthAttempt;
+  /** A reason a client does not know is shown as the need to sign in again. */
+  reason?: "refreshRefused" | "issuerChanged" | string;
+  ended?: AuthEnded;
+  /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
+  problem?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthBeginParams = {
+  /** `browser`: the daemon listens on a loopback port and the person signs in in a browser of this machine; `code`: the person types a code at an address on any device. */
+  how: "browser" | "code";
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthBeginResult = {
+  attemptId: string;
+  /** The address the person opens, always on the issuer's origin: the issuer's sign-in page for a browser, its page for typing the code for a code. */
+  url: string;
+  /** The code the person types at `url`, for a sign-in by code. */
+  userCode?: string;
+  expiresAt: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthCancelParams = {
+  attemptId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthCancelResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthSignOutParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthSignOutResult = {
+  /** Whether the server revoked the sign-in; false when it could not be reached, and the daemon forgot it all the same. */
+  revoked: boolean;
+  /** Why the server did not revoke it, in words. */
+  message?: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type AuthChangedNotification = {
+  /** A state a client does not know is shown as it came, with `account` and `attempt` when present. */
+  state: "signedOut" | "signingIn" | "signedIn" | "needsLogin" | string;
+  account?: LocalixAccount;
+  attempt?: AuthAttempt;
+  /** A reason a client does not know is shown as the need to sign in again. */
+  reason?: "refreshRefused" | "issuerChanged" | string;
+  ended?: AuthEnded;
+  /** What the person should know is wrong: the account could not be kept on disk, or read. Shown as it comes. */
+  problem?: string;
+  [key: string]: unknown;
+};
+
+export type AccountMachine = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** Its name, as a person would say it. */
+  name: string;
+  /** Its network host name. */
+  hostname: string;
+  /** The version of its daemon. */
+  version: string;
+  /** Since when its link has been up, when the relay said. */
+  since?: string;
+  /** Whether this daemon has paired it: its key is pinned here, so it can be connected to. */
+  paired: boolean;
+  [key: string]: unknown;
+};
+
+export type MachinesListParams = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type MachinesListResult = {
+  /** The machines, in the relay's order. */
+  machines: AccountMachine[];
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type MachinesPairParams = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The code `localixd devices add` showed on the machine, `XXXX-XXXX-XXXX` (any case, the dashes optional). */
+  code: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type MachinesPairResult = {
+  /** The machine's device id: the first 16 bytes of SHA-256 of its Ed25519 device key, as 32 lower-case hex characters. */
+  device: string;
+  /** The machine's key fingerprint, `XXXX-XXXX-XXXX-XXXX`, as `localixd identity` prints it there. */
+  fingerprint: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
   [key: string]: unknown;
 };

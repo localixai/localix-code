@@ -1,12 +1,10 @@
-//! What a stream's handshake asks the keeper: which device a browser's key is, the invite of a
-//! nameplate (taken once), and making a paired browser a device, whose files are written off the
-//! task and whose grant is answered once they are read back; and the invite `localixd link` left in
-//! `link.invite`, taken up as it appears.
+//! What a stream's handshake asks the keeper: which device a browser's key (or another machine's)
+//! is, the invite of a nameplate (taken once), and making a paired browser or machine a device,
+//! whose files are written off the task and whose grant is answered once they are read back.
 
 use crate::access_log::{AccessEvent, Via};
 use localixd_contracts::access::DeviceGrant;
 use localixd_contracts::ids::DeviceId;
-use localixd_core::{Level, Log};
 use tokio::sync::oneshot;
 
 use super::keeper::{Keeper, blocking};
@@ -74,20 +72,5 @@ impl Keeper {
                 .ok_or_else(|| format!("{device} is paired but has no grant"))
         });
         drop(reply.send(granted));
-    }
-
-    /// Takes up an invite `localixd link` left in `link.invite`, and says what it found.
-    pub(super) async fn take_invite(&mut self) {
-        let home = self.home.clone();
-        let found = match blocking(move || files::take_invite(&home)).await {
-            Ok(Some(text)) => self.invites.take_file(&text, files::unix_millis()),
-            Ok(None) => return,
-            Err(error) => {
-                let said = Log::new(Level::Warn, "link.invite").with("error", error);
-                return self.log.write(&said);
-            }
-        };
-        self.log
-            .write(&Log::new(Level::Info, "link.invite").with("found", found));
     }
 }

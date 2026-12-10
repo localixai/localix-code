@@ -5,6 +5,7 @@
 //! program's. Each refusal has its own status and words, and is what `access.log` says of it.
 
 use localixd_contracts::access::DeviceGrant;
+use localixd_contracts::ext::machines::MachineId;
 use localixd_contracts::ids::{BROWSER_DEVICE, DeviceId};
 use localixd_transport::{Head, Response};
 use sha2::{Digest as _, Sha256};
@@ -38,6 +39,9 @@ pub(super) struct Gate<'a> {
 pub(super) enum Decision {
     /// Upgraded, as the device of this grant.
     Upgrade(DeviceGrant),
+    /// Upgraded and carried to another machine of the account (the socket's `?machine=`,
+    /// `localixd acp --machine`): only the socket's `local` asks so.
+    Machine(MachineId),
     /// Answered so.
     Answer(Response),
     /// Turned away: answered so, and said in `access.log`.
@@ -171,6 +175,9 @@ impl Gate<'_> {
         if !origin_allowed(origin, self.way, self.allowed) {
             return refused(403, "this origin may not connect", &[]);
         }
+        if head.path() == ACP_PATH && self.way == Way::Socket && head.param("machine").is_some() {
+            return self.to_machine(head);
+        }
         if head.path() == ACP_PATH {
             let verdict = match self.way {
                 Way::Socket => self.by_socket(head),
@@ -188,6 +195,27 @@ impl Gate<'_> {
             return self.ticket(head, origin, tickets, now, mint);
         }
         Decision::Answer(Response::text(404, "not found"))
+    }
+
+    /// `?machine=<device>` on the socket: the local device, carried to that machine.
+    fn to_machine(&self, head: &Head) -> Decision {
+        let named = head
+            .param("machine")
+            .map_or_else(String::new, str::to_owned);
+        let Ok(device) = MachineId::try_from(named) else {
+            return refused(400, "not a device id", &[]);
+        };
+        if head.param("device").is_some() {
+            return refused(403, "the socket is this machine or its browser", &[]);
+        }
+        if self.view.admitted(&DeviceId::local()).is_none() {
+            return refused(403, "this device may not connect", &[]);
+        }
+        if head.is_upgrade() {
+            Decision::Machine(device)
+        } else {
+            Decision::Answer(Response::text(426, "a WebSocket upgrade is needed"))
+        }
     }
 
     /// `POST /ticket`: the bearer's device, traded for a ticket.

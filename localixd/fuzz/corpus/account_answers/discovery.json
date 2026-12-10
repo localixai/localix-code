@@ -1,0 +1,1 @@
+{"issuer":"https://account.localix.ai","authorization_endpoint":"https://account.localix.ai/authorize","token_endpoint":"https://account.localix.ai/token","device_authorization_endpoint":"https://account.localix.ai/device","revocation_endpoint":"https://account.localix.ai/revoke","jwks_uri":"https://account.localix.ai/jwks"}

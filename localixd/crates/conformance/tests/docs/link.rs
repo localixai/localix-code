@@ -1,18 +1,16 @@
-//! The examples that are not ACP: what the link's HTTP calls and control frames carry, each read
-//! by the code that reads it on the daemon (`localixd-link`, the contract's `PairingHello`) or,
-//! where only the service reads it, by the rule the daemon holds the service's answer to; and the
+//! The examples that are not ACP: what the relay's frames and its list of machines carry, each
+//! read by the code that reads it on the daemon (`localixd-link`'s `frames`, the contract's
+//! `PairingHello`) or, where only the relay reads it, held to what the daemon writes; and the
 //! configuration files, read by `localixd-config` as the daemon reads them.
 
 use localixd_config::access::AccessConfig;
 use localixd_config::daemon::DaemonSettings;
 use localixd_config::harnesses::UserConfig;
 use localixd_contracts::link_e2e::PairingHello;
-use localixd_link::report::ReportFacts;
-use localixd_link::{LinkUrl, StreamId, open_request};
+use localixd_contracts::wire::base64::decode_url;
+use localixd_link::StreamId;
+use localixd_link::frames::{self, Hello, Said};
 use serde_json::{Map, Value};
-
-/// The four facts of a machine, in the order the daemon writes them.
-const FACTS: [&str; 4] = ["name", "hostname", "version", "home"];
 
 fn object(body: &str) -> Result<Map<String, Value>, String> {
     match serde_json::from_str(body) {
@@ -23,8 +21,9 @@ fn object(body: &str) -> Result<Map<String, Value>, String> {
 }
 
 fn text<'a>(fields: &'a Map<String, Value>, name: &str) -> Result<&'a str, String> {
-    fields[name]
-        .as_str()
+    fields
+        .get(name)
+        .and_then(Value::as_str)
         .ok_or_else(|| format!("{name} is not a string"))
 }
 
@@ -38,57 +37,66 @@ fn keys(fields: &Map<String, Value>, names: &[&str]) -> Result<(), String> {
     }
 }
 
-/// The machine's facts, as `ReportFacts` takes them and the header they make.
-fn facts(fields: &Map<String, Value>) -> Result<(), String> {
-    let [name, hostname, version, home] = FACTS.map(|fact| text(fields, fact));
-    let facts =
-        ReportFacts::new(name?, hostname?, version?, home?).map_err(|error| error.to_string())?;
-    facts.header().map(drop).map_err(|error| error.to_string())
+/// The one object under `name`, as the frame `{"<name>": {...}}` holds it.
+fn inner(body: &str, name: &str) -> Result<Map<String, Value>, String> {
+    let fields = object(body)?;
+    keys(&fields, &[name])?;
+    fields[name]
+        .as_object()
+        .cloned()
+        .ok_or_else(|| format!("{name} is not an object: {}", fields[name]))
 }
 
-fn pair_request(fields: &Map<String, Value>) -> Result<(), String> {
-    keys(
-        fields,
-        &["nameplate", "name", "hostname", "version", "home"],
-    )?;
-    let nameplate = text(fields, "nameplate")?;
-    let hex = nameplate.len() == 32
-        && nameplate
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
-    if !hex {
-        return Err(format!("{nameplate} is not 32 lower-case hex characters"));
+/// `fields[name]` as base64url of exactly `bytes` bytes.
+fn bytes(fields: &Map<String, Value>, name: &str, bytes: usize) -> Result<Vec<u8>, String> {
+    let decoded = decode_url(text(fields, name)?).map_err(|error| format!("{name}: {error}"))?;
+    if decoded.len() == bytes {
+        Ok(decoded)
+    } else {
+        Err(format!("{name} is {} bytes, not {bytes}", decoded.len()))
     }
-    facts(fields)
 }
 
-/// A 200 answer as `localixd link` takes it: a link address it dials and a printable token of 16
-/// to 4096 characters.
-fn pair_answer(fields: &Map<String, Value>) -> Result<(), String> {
-    LinkUrl::parse(text(fields, "url")?).map_err(|error| error.to_string())?;
-    let token = text(fields, "token")?;
-    let printable = token.bytes().all(|byte| (0x21..=0x7e).contains(&byte));
-    if printable && (16..=4096).contains(&token.len()) {
+/// A proof as the relay reads it: a key of 32 bytes and a signature of 64.
+fn proof(body: &str) -> Result<(), String> {
+    let fields = inner(body, "proof")?;
+    keys(&fields, &["key", "sig"])?;
+    bytes(&fields, "key", 32).and_then(|_| bytes(&fields, "sig", 64).map(drop))
+}
+
+/// A hello exactly as the daemon writes one of its facts.
+fn hello(body: &str) -> Result<(), String> {
+    let fields = inner(body, "hello")?;
+    keys(&fields, &["name", "hostname", "version", "noise"])?;
+    let noise: [u8; 32] = bytes(&fields, "noise", 32)?
+        .try_into()
+        .map_err(|_short| "noise".to_owned())?;
+    let written = frames::hello(&Hello {
+        name: text(&fields, "name")?.to_owned(),
+        hostname: text(&fields, "hostname")?.to_owned(),
+        version: text(&fields, "version")?.to_owned(),
+        noise,
+    });
+    let (written, given): (Value, Value) = (
+        serde_json::from_str(&written).map_err(|error| error.to_string())?,
+        serde_json::from_str(body).map_err(|error| error.to_string())?,
+    );
+    if written == given {
         Ok(())
     } else {
-        Err("no usable token".to_owned())
+        Err(format!("the daemon writes {written}"))
     }
 }
 
-fn pair_refusal(fields: &Map<String, Value>) -> Result<(), String> {
-    text(fields, "error")?;
-    match fields.get("retryAfterSeconds") {
-        None => Ok(()),
-        Some(wait) if wait.as_f64().is_some_and(|wait| wait > 0.0) => Ok(()),
-        Some(wait) => Err(format!("retryAfterSeconds {wait}")),
+/// What the relay says on the link, as the daemon reads it: `shape` names what it must be.
+fn said(shape: &str, body: &str) -> Result<(), String> {
+    match (shape, frames::said(body)) {
+        ("open", Said::Open(id)) => StreamId::parse(&id)
+            .map(drop)
+            .map_err(|error| format!("{id}: {error}")),
+        ("restarting", Said::Restarting { .. }) | ("throttled", Said::Throttled { .. }) => Ok(()),
+        (_, other) => Err(format!("read as {other:?}")),
     }
-}
-
-fn open(body: &str) -> Result<(), String> {
-    let id = open_request(body).ok_or("no `open` string")?;
-    StreamId::parse(&id)
-        .map(drop)
-        .map_err(|error| format!("{id}: {error}"))
 }
 
 fn ticket(fields: &Map<String, Value>) -> Result<(), String> {
@@ -104,18 +112,18 @@ fn ticket(fields: &Map<String, Value>) -> Result<(), String> {
 /// What is wrong with a `json link <shape>` block.
 pub(crate) fn check(shape: &str, body: &str) -> Vec<String> {
     let checked = match shape {
-        "open" => open(body),
+        "challenge" => frames::challenge(body)
+            .map(drop)
+            .ok_or_else(|| "not a challenge of 32 bytes".to_owned()),
+        "proof" => proof(body),
+        "hello" => hello(body),
+        "open" | "restarting" | "throttled" => said(shape, body),
+        "machines" => frames::machines(body.as_bytes()).map(drop),
         "pairing-hello" => serde_json::from_str::<PairingHello>(body)
             .map(drop)
             .map_err(|error| error.to_string()),
-        _ => object(body).and_then(|fields| match shape {
-            "pair-request" => pair_request(&fields),
-            "pair-answer" => pair_answer(&fields),
-            "pair-refusal" => pair_refusal(&fields),
-            "machine-report" => keys(&fields, &FACTS).and_then(|()| facts(&fields)),
-            "ticket" => ticket(&fields),
-            _ => Err(format!("no link shape {shape}")),
-        }),
+        "ticket" => object(body).and_then(|fields| ticket(&fields)),
+        _ => Err(format!("no link shape {shape}")),
     };
     checked.err().into_iter().collect()
 }

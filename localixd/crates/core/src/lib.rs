@@ -24,6 +24,7 @@ mod peers;
 mod world;
 
 pub mod access;
+pub mod account;
 pub mod auth;
 pub mod cancel;
 pub mod daemon;
@@ -49,8 +50,8 @@ pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
 pub use io::Typing;
 pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
+pub use io::{AccountAnswer, AccountAsk, ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
-pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};
 pub use io::{DaemonFacts, LogAsk, LogTail};
 pub use io::{
     FilesCall, FilesDone, FilesFailure, FilesOp, FolderRead, GitAnswer, GitCall, GitDone,

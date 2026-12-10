@@ -290,4 +290,16 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
         "_ai.localix/browser/call",
         done("relayed as `mcp/message` to the browser's connection, 120 s; `-32012` with none"),
     ),
+    ("_ai.localix/auth/status", done("the keeper's snapshot")),
+    ("_ai.localix/auth/begin", done("loopback PKCE, or device")),
+    ("_ai.localix/auth/cancel", done("ended `cancelled`")),
+    ("_ai.localix/auth/signOut", done("RFC 7009, then forgotten")),
+    (
+        "_ai.localix/machines/list",
+        done("the relay's list, self left out"),
+    ),
+    (
+        "_ai.localix/machines/pair",
+        done("XXpsk3 over the relay, then pinned"),
+    ),
 ];

@@ -152,6 +152,7 @@ impl Rig {
                 | Effect::Log(_)
                 | Effect::Exit
                 | Effect::Devices(..)
+                | Effect::Account(..)
                 | Effect::Mcp(..)
                 | Effect::FollowLog(_) => None,
             };

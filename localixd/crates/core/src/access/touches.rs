@@ -171,6 +171,7 @@ impl Touches for Call {
             Self::Prefs(call) => call.touches(),
             Self::Projects(call) => call.touches(),
             Self::Daemon(call) => call.touches(),
+            Self::Account(call) => call.touches(),
         }
     }
 }

@@ -11,6 +11,7 @@ publish.workspace = true
 aes.workspace = true
 aes-gcm.workspace = true
 curve25519-dalek.workspace = true
+ed25519-dalek.workspace = true
 hkdf.workspace = true
 miniz_oxide.workspace = true
 pbkdf2.workspace = true

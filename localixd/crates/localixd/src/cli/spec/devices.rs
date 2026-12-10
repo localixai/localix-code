@@ -65,8 +65,9 @@ pub(super) const DEVICES: Spec = Spec {
         ),
         leaf(
             "add",
-            "add a browser: a one-time code to type in the service it reaches you through (the \
-             running localixd holds it ten minutes); with --token, a program on the TCP port, its token shown once",
+            "add a device: a one-time code to type on it (a browser, a phone, or another machine of \
+             yours with localixd machines pair; the running localixd holds it ten minutes); with \
+             --token, a program on the TCP port, its token shown once",
             &[arg("name", false, "what to call it (needed with --token)")],
             &[
                 flag("--token", "a program with a token, not a browser"),

@@ -19,6 +19,7 @@ mod daemon;
 pub mod ending;
 pub mod golden;
 mod home;
+pub mod issuer;
 pub mod live;
 pub mod relay;
 mod schema;

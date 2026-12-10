@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone or a browser anywhere, through a service you choose, over a link encrypted end to end. One small binary for macOS and Linux.
+  localixd runs on your machine and puts all your coding agents behind one endpoint. Add Claude Code, Codex, OpenCode or any other ACP agent, and each one runs with the sign-in and plan you already have. Connect from an editor on the same machine, or from a phone, a browser or another of your machines anywhere, through the Localix relay, over a link encrypted end to end. One small binary for macOS and Linux.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/diagram.svg" width="880" alt="An editor on the machine connects to localixd over ACP; a phone and a browser connect through a service over an encrypted link; behind localixd run Claude Code, Codex, OpenCode and any other ACP agent">
+  <img src="assets/diagram.svg" width="880" alt="An editor on the machine connects to localixd over ACP; a phone and a browser connect through the relay over an encrypted link; behind localixd run Claude Code, Codex, OpenCode and any other ACP agent">
 </p>
 
 ## Quick start
@@ -88,12 +88,18 @@ starts as a client opens a new chat in it and stops after ten minutes nobody use
 (`[harnesses] idle_minutes` in `daemon.toml`). `localixd stop` ends the daemon; an
 update ends it once no turn is running, and the next client starts the new version, which
 carries the daemon's file forward to its format and keeps a copy of the old one beside it
-([running](docs/running.md#the-stores-format)). To reach the machine from a phone or a browser, link it to a service with
-the code the service shows when you add a machine, and keep `serve` running:
+([running](docs/running.md#the-stores-format)). To reach the machine from a phone, a browser or another machine of yours, sign it in to
+your Localix Account and keep `serve` running: it links to the relay while signed in. On
+another machine signed in to the same account, pair with it once by the code `localixd devices
+add` shows here, then speak ACP to it:
 
 ```sh
-localixd link XXXX-XXXX-XXXX --service https://remote.example.com
+localixd login
 tmux new -d -s localixd localixd serve
+# on the other machine
+localixd machines
+localixd machines pair <device> XXXX-XXXX-XXXX
+localixd acp --machine <device>
 ```
 
 ## Why localixd
@@ -103,8 +109,8 @@ tmux new -d -s localixd localixd serve
 - **Your machine, your sign-ins.** The agents run as you, with the logins and plans you already
   pay for. Sessions stay where each agent keeps them, and the daemon stores no conversation.
 - **Any device, encrypted end to end.** A phone or a browser reaches the machine through a relay
-  that carries bytes it cannot read. The daemon dials out to the service, so the machine needs no
-  open port for it.
+  that carries bytes it cannot read. The daemon dials out to the relay while the machine is signed
+  in, so the machine needs no open port for it.
 - **Access per device.** Each device has a grant of its own: the folders and agents it may see,
   what it may do and what it must ask for. A grant is read on every call, and a revoked device
   loses its connections at once.
@@ -129,9 +135,9 @@ tmux new -d -s localixd localixd serve
 | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | an editor or any ACP client here | `localixd acp` speaks ACP on stdin and stdout, through the one `serve`, started when none runs | [Running](docs/running.md#running-it)                                                 |
 | Chrome on this machine           | Localix Code for Chrome starts `localixd` itself: `install.sh` runs `localixd browsers`, which lets each Chromium browser here start it (native messaging, the device `local`) | [Protocol](docs/protocol.md#a-browser-on-this-machine) |
-| a phone or a browser, anywhere   | `localixd link` pairs the machine with a service once; `localixd serve` keeps the link open    | [Link](docs/link.md#commands), [Devices](docs/devices.md)                             |
+| a phone, a browser or another machine, anywhere | `localixd login` signs the machine in, `localixd serve` keeps its link to the relay open; a device pairs once by a code, `localixd acp --machine` reaches it from another machine | [Link](docs/link.md#commands), [Devices](docs/devices.md#another-machine-of-yours) |
 | a program on your network        | `localixd serve --listen 0.0.0.0:7787 --allow 192.168.1.0/24 --insecure`: a TCP port for the addresses you name (tokens in plain `ws://` until the encrypted password login comes) | [Running](docs/running.md#where-serve-listens) |
-| your own client or relay service | ACP v2 or v1 with the `_ai.localix/*` extension; a service relays sealed frames it cannot open | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
+| your own client or relay         | ACP v2 or v1 with the `_ai.localix/*` extension; a relay carries sealed frames it cannot open  | [Quick start](docs/quickstart.md), [Protocol](docs/protocol.md), [Link](docs/link.md) |
 | a client in TypeScript           | `@localix-ai/localixd-sdk`: the protocol typed and checked, over stdio, the socket or your own transport | [SDK](docs/sdk.md), [sdk/README.md](sdk/README.md) |
 
 Clients and agents may each speak ACP v2 or v1, on a connection of their own; the daemon
@@ -155,6 +161,12 @@ client at a change); a project a client holds open is kept warm, its files watch
 listing ready, so a search there answers at once. The machine's owner can ask the daemon about itself,
 restart it in place and read or follow its log (`_ai.localix/daemon/info`, `daemon/restart`,
 `daemon/logs`, `daemon/logs/follow`).
+
+The daemon also holds the machine's sign-in to a Localix Account, so no client keeps one of its
+own: `localixd login` signs in from a browser here, `localixd login --code` with a code typed on
+any device, `localixd account` says as whom, and `localixd logout` signs out. A client does the
+same through `_ai.localix/auth/status`, `begin`, `cancel` and `signOut`, and every client hears
+`auth/changed` ([account](docs/account.md)).
 
 ### A client in TypeScript
 
@@ -185,15 +197,16 @@ run.
 
 | Page                                  | What it holds                                                                                      |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay service, your own harness        |
+| [Quick start](docs/quickstart.md)     | a client in 25 lines with its stdio transcript, the minimum relay, your own harness                |
 | [Running localixd](docs/running.md)   | what `install.sh` checks, `serve`, `acp` and `stop`, the daemon's folder and files, the log, every command |
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
+| [Localix Account](docs/account.md)    | signing the machine in and out, the two ways, the issuer, what is kept and renewed                 |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
 | [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says, waiting for it to settle |
 | [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
-| [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |
+| [Link protocol](docs/link.md)         | the relay: admission, the link, the spare, other machines, pairing, Noise, frames, close codes     |
 | [Development](docs/development.md)    | the crates and their layers, the checks, conformance, the live check, a release                    |
 
 [`llms.txt`](llms.txt) is the same in one file for an agent. Every JSON and TOML example in

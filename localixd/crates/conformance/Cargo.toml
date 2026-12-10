@@ -22,6 +22,14 @@ serde_json.workspace = true
 flowschema.workspace = true
 thiserror.workspace = true
 tungstenite.workspace = true
+# The fake issuer's ID tokens, signed RS256 as the Localix Account server signs them
+# (`issuer/key.rs`), and PKCE's challenge checked: the copies `localixd-account` links.
+rsa.workspace = true
+sha2.workspace = true
+# The fake relay's admission (`relay/admit.rs`): a device's proof verified strictly, as the relay
+# verifies it, over a message the fake builds from docs/link.md on its own; the copy `e2e` links.
+# Lost: `localixd-e2e`'s `verify_proof`, which would hold the daemon's proof to the daemon's code.
+ed25519-dalek.workspace = true
 
 [dev-dependencies]
 # The documentation's link and configuration examples (`tests/docs.rs`), read by the code that

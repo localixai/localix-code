@@ -6,6 +6,8 @@
 //! follows its own program and retires when it is replaced (`crate::watch::BinaryFollow`), and
 //! runs it again in place when a client asks it to restart (`crate::restart`).
 
+mod keep;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
@@ -190,15 +192,11 @@ async fn serve(
     };
     let (send, mailbox) = mpsc::channel(MAILBOX);
     let mut adapters = Adapters::new(send.clone(), StoreLink::start(store, send.clone()), log);
-    // Only `serve` keeps the link, the invites and the devices' files.
-    let link = if claimed.is_some() {
-        let (link, keeper) = crate::link::serve(&home, env, log, send.clone(), started.seed)
-            .await
-            .map_err(RunError::Link)?;
-        adapters.serve_devices(keeper);
-        Some(link)
+    let (link, machines) = if claimed.is_some() {
+        let given = (started.seed, &settings);
+        keep::keep(&mut adapters, (&home, env, log), &send, given).await?
     } else {
-        None
+        (None, None)
     };
     let follow = AccessFollow {
         home: home.clone(),
@@ -220,6 +218,7 @@ async fn serve(
             mailbox: send.clone(),
             allowed: plan.origins.iter().map(ToString::to_string).collect(),
             owner,
+            machines,
         };
         Some(listen(claimed, &plan, &setup, &adapters).await?)
     } else {

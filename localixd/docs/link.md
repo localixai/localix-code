@@ -1,56 +1,271 @@
 # The link protocol
 
-A browser or a phone reaches a machine through a service the person names. localixd dials out to
-that service and keeps a WebSocket open to it; the service relays each browser's stream to the
-daemon as binary frames it cannot read. What follows is enough to write such a service, or the
-browser side of one. The daemon knows no service of its own: `localixd link <code> --service <url>`
-(or `LOCALIXD_SERVICE`) names it, and any service that speaks what follows will do.
+Another device of a person reaches their machine through the Localix relay. While the machine is
+signed in to a Localix Account ([account.md](account.md)), localixd dials out to the relay and
+keeps a WebSocket open to it; the relay carries each stream another device of the same account
+opens to the machine as binary frames it cannot read. The relay protocol is `localix-relay/1`;
+what follows is enough to write a relay, or the side of a device that opens a stream.
 
 ```text
-browser ---- wss (the service's own API) ---- service ---- wss, dialled by the daemon ---- localixd
-   |                                                                                          |
-   +------------- Noise handshake, then sealed ACP frames, end to end -----------------------+
+device ---- wss, admitted ---- relay ---- wss, dialled by the machine, admitted ---- localixd
+   |                                                                                    |
+   +------------- Noise handshake, then sealed ACP frames, end to end -----------------+
 ```
 
-The service sees who connects and how many bytes pass. It never holds a key that opens a frame.
+The relay sees which devices of which account connect and how many bytes pass. It never holds a
+key that opens a frame.
 
 ## Commands
 
 ```sh
-localixd link XXXX-XXXX-XXXX --service <url> [--name <shown as>]
-localixd link --status       # up or down since when, the service, the last error
-localixd unlink              # take the link away
-localixd identity            # this machine's key fingerprint, as a paired browser shows it
+localixd login                    # sign in: the machine links while it is signed in
+localixd link --status            # the relay, up or down since when, the last error
+localixd identity                 # this machine's key fingerprint and device id
+localixd machines [--json]        # the account's other machines online, paired here or not
+localixd machines pair <device> <code>
+localixd acp --machine <device>   # ACP to that machine, end to end encrypted
+localixd logout                   # sign out: the link closes
 ```
 
-Localix Remote is one service that speaks this protocol. `--service`, else `LOCALIXD_SERVICE`,
-names its address (`https://`, or `http://` to this machine). The code is the browser's: the
-service shows it when the person adds a machine. `link` derives the code's nameplate and
-pre-shared key, sends only the nameplate, and writes what [`POST /daemon/pair`](#post-daemon-pair)
-lists into the daemon's folder; its edit of `daemon.toml` keeps the rest of the file and its
-comments. A running `serve` takes the change up with no restart. Every browser is a device of its
-own, `web-<8 hex of its key's SHA-256>`, with its own grant ([devices.md](devices.md)).
+A running `serve` links as soon as the machine is signed in, and closes the link when it signs
+out. With the relay off (`[relay] enabled = false`) it never links:
+
+```toml daemon
+[relay]
+url = "https://relay.localix.ai"
+enabled = true
+```
+
+`url` is the relay's origin, `https://` (or `wss://`), or `http://` (`ws://`) to this machine
+only, for a test's relay; it is `https://relay.localix.ai` unless `daemon.toml` names another.
+The link's credential is the account's own, so nothing of the link is written to `daemon.toml`.
+
+Pairing is how a device comes to trust a machine. On the machine, `localixd devices add` shows a
+one-time code; on the other device, `localixd machines pair <device> <code>` pairs with the machine
+over the relay and keeps its key in `machines.json`; from then on `localixd acp --machine
+<device>` (or a client of the other device's socket at `/acp?machine=<device>`) speaks ACP to it,
+end to end encrypted. A browser pairs the same way. Every paired device of a machine is a device
+of its own there, `web-<8 hex of its key's SHA-256>`, with its own grant
+([devices.md](devices.md#another-machine-of-yours)).
+
+## Keys
+
+A machine holds two keys, made by the first `serve` and kept 0600 in its folder:
+
+- `device.key`, Ed25519: the device's proof of itself to the relay. Its id is the first 16 bytes
+  of the SHA-256 of its public key, as 32 lower-case hex characters.
+- `identity.key`, X25519: the Noise static key a paired device pins.
+
+`localixd identity` shows the X25519 key's fingerprint and the device id.
 
 ## The parts
 
-| Part                              | Who opens it                         | Carries                                                                                       |
-| --------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `POST <service>/daemon/pair`      | the daemon, once, at `localixd link` | the code's nameplate and the machine's facts; answered with the link's address and credential |
-| the link, `GET <link url>`        | the daemon                           | one WebSocket kept open; text frames `{"open": "<id>"}` from the service                      |
-| a stream, `GET <link url>/<id>`   | the daemon, when asked               | one browser's stream: binary frames, end to end encrypted                                     |
-| the spare, `GET <link url>/spare` | the daemon, ahead of need            | a stream dialled before a browser asks, taken by the next one                                 |
+| Part                         | Who opens it                     | Carries                                                       |
+| ---------------------------- | -------------------------------- | ------------------------------------------------------------- |
+| `GET /v1/link`               | the machine, while signed in     | one WebSocket kept open: the hello, then the relay's frames   |
+| `GET /v1/stream/<id>`        | the machine, when asked          | one device's stream: binary frames, end to end encrypted      |
+| `GET /v1/stream/spare`       | the machine, ahead of need       | a stream dialled before a device asks, taken by the next one  |
+| `GET /v1/connect/<device>`   | another device of the account    | its stream to that machine: binary frames, end to end         |
+| `GET /v1/machines`           | another device of the account    | plain HTTPS: the account's machines online                    |
 
-Every dial carries the link's credential as `Authorization: Bearer <token>`. The link's own dial
-also carries the machine report (`localix-machine`). TLS, for the link and every HTTPS request,
-trusts the system's store only (Security.framework on macOS, the system's bundle on Linux), so a
-service behind a private CA the machine trusts works. The link's address is `wss://`, or `ws://`
-to a loopback host only (`127.x.x.x`, `localhost`, `[::1]`), for development.
+Each path is under the relay's origin, `wss://` for a WebSocket. TLS, for the relay and every
+HTTPS request, trusts the system's store only (Security.framework on macOS, the system's bundle
+on Linux), so a relay behind a private CA the machine trusts works.
 
-## Pairing codes
+## Admission
 
-A browser of the service makes a pairing code when the person adds a machine, shows it to them,
-and tells the service only the code's nameplate. The person types the code into
-`localixd link`. Both ends derive the same two values from it:
+Every WebSocket to the relay is admitted the same way.
+
+1. The upgrade asks the subprotocol `localix-relay.v1` (`Sec-WebSocket-Protocol`); a relay that
+   does not speak it answers 426.
+2. It carries `Authorization: Bearer <token>`: an access token of the account's issuer whose
+   `aud` is the relay's origin and whose `client_id` is `localixd`, not expired. Any other is 401.
+   The daemon gets this token by a refresh of its sign-in that names the relay as its `resource`
+   (RFC 8707), renews it a minute before it ends, and drops it at a sign-out.
+3. The relay's first frame is a challenge, 32 random bytes:
+
+```json link challenge
+{ "challenge": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI" }
+```
+
+The device answers with its Ed25519 key and a signature, each base64url without padding:
+
+```json link proof
+{
+  "proof": {
+    "key": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+    "sig": "e0ubdEEARTmE0LyU6D-AnQHDnFxoDUvdp4V0K9X2JXJG5visiNmN5WlIXO3cFFlwzvIRU3jSulAesLWrUEjSBg"
+  }
+}
+```
+
+The signature is over `localix-relay/1 proof`, a zero byte, the origin's length as two bytes
+big-endian, the origin (`https://relay.localix.ai`, as `[relay] url` names it, with no last `/`),
+the challenge, and the SHA-256 of the bearer token. It ties the proof to that relay and that
+token: a token taken elsewhere is no use without the key, and a proof is no use on another relay.
+The relay verifies it by RFC 8032's strict rule; a wrong one, or none within 10 seconds, closes
+`4403 proof`. The connection's account is the token's `sub`, its device the key's id. The two
+frames above are the interop vector `proof`
+([below](#the-interop-vectors-are-the-contract)): the key of the seed of 32 `0x01` bytes proving
+itself to `https://relay.example` under the challenge of 32 `0x02` bytes and the token `t.e.st`.
+
+```json interop /proof/device
+"34750f98bd59fcfc946da45aaabe933b"
+```
+
+## The machine's side
+
+A running `serve` dials `/v1/link` while the machine is signed in and the relay is on, and closes
+it at a sign-out, with every stream it carries (`1000`); a sign-in starts it again, with no
+restart. Once admitted, the machine says what it is, in at most 8 KiB:
+
+```json link hello
+{
+  "hello": {
+    "name": "ana-laptop",
+    "hostname": "ana-laptop.local",
+    "version": "0.9.0",
+    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q"
+  }
+}
+```
+
+`name` is what the person calls the machine, `hostname` its network name, `version` the daemon's
+and `noise` its X25519 public key, base64url; the name and host name are cut to 256 characters
+and the version to 64. The relay lists them to the account's other devices. A device
+has one link: a newer link of the same device replaces the older, which closes `4409 replaced`.
+A machine whose link was replaced does not dial again: `link --status` says `replaced`, and the
+machine links again at its next `serve` or sign-in.
+
+On the link the relay sends text frames, at most 64 KiB each; the machine sends nothing after its
+hello. A device opened a stream to this machine:
+
+```json link open
+{ "open": "s7Hq2LmX9pRt4vWz" }
+```
+
+The id is 8 to 128 characters of `A-Z a-z 0-9 _ -`, since it becomes a path segment, and never
+`spare`. The relay restarts, and asks the machine to dial again after a wait it spreads across
+machines, then closes `1012`:
+
+```json link restarting
+{ "restarting": { "inMs": 4000 } }
+```
+
+The device's bytes are held back a while (said once; the machine logs it and does nothing else):
+
+```json link throttled
+{ "throttled": { "retryAfterMs": 2000 } }
+```
+
+Anything else on the link is ignored. A link closed `4403 proof` or `4429 limited` is down with
+that reason in `link --status`, and dialled again on the backoff below.
+
+### Liveness
+
+The machine sends nothing on its own. The relay pings every 15 seconds; the machine answers every
+ping with a pong and counts any frame, ping or pong as heard. After 60 seconds with nothing heard
+it calls the link down, so a machine that slept or a connection that died without a FIN is found
+within a minute; a FIN with no close frame is found at once.
+
+After a drop the machine dials again with a backoff that doubles from 1 s to 30 s, each wait taken
+at random from its second half, so machines cut off together come back spread out; after a
+restart it waits what the relay said. A dial not answered in 10 seconds is given up and counted as
+a drop. `localixd link --status` says whether the link is up, since when, and the last error
+(`link.status.json`, which never holds a token).
+
+## Streams and the spare
+
+When a device opens `/v1/connect/<device>` ([below](#connecting-to-a-machine)), the relay gives
+it a stream of the machine one of two ways:
+
+1. The spare. While the link is up the machine keeps one stream dialled ahead,
+   `/v1/stream/spare`, admitted as every connection is. The relay holds one per machine and joins
+   the next device to it. The machine takes the spare as a stream when its first frame arrives,
+   then dials a new one.
+2. On request. The relay sends `{"open": "<id>"}` on the link; the machine dials
+   `/v1/stream/<id>`, admitted as the same device as its link (else `4404`), and the relay joins
+   the two sockets.
+
+A spare that ends unused, fails or is refused is not dialled again before the link's next up, so a
+relay that does not do spares costs one dial per link. Streams outlive a drop of the link. Each
+stream is one device's for its life; the relay passes binary frames both ways unchanged and in
+order, and closes a stream that sends text with `1003`, as the daemon does.
+
+## Connecting to a machine
+
+Another device of the account (a browser, or another machine's localixd) finds the machines with
+`GET /v1/machines`, the bearer token alone, no proof: the account's machines online.
+
+```json link machines
+[
+  {
+    "device": "34750f98bd59fcfc946da45aaabe933b",
+    "name": "ana-laptop",
+    "hostname": "ana-laptop.local",
+    "version": "0.9.0",
+    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q",
+    "since": "2026-12-10T09:30:00.000Z"
+  }
+]
+```
+
+`localixd machines` (`_ai.localix/machines/list`, [protocol.md](protocol.md)) shows that list
+without the machine itself, each marked paired when `machines.json` holds the key the machine says
+now in its `noise`.
+
+It reaches one by `/v1/connect/<device>`, admitted as every connection is. The relay closes it
+`4404 offline` when that machine holds no link or is another account's, the same for both, so it
+says nothing of another account's machines. Otherwise the socket is a stream of the machine, and
+carries binary frames only, starting with the handshake's first byte ([below](#the-first-frame)):
+
+- `localixd machines pair <device> <code>` (`_ai.localix/machines/pair`) pairs with the code that
+  `localixd devices add` showed on that machine: `XXpsk3` under the code's key, this machine's
+  name in message 3, then a sealed `initialize`. Only when the other machine answers it is its
+  key, from message 2, written to `machines.json` (0600). The pairing has 30 seconds once
+  connected.
+- `localixd acp --machine <device>`, or any client of the local socket at `/acp?machine=<device>`
+  ([running.md](running.md)), is carried to that machine: `IK` to the pinned key with the
+  client's `initialize` in message 1, then each line sealed into one frame and each frame opened
+  into one line. A machine not paired, not online, or out of reach is told to the client as the
+  answer to its `initialize`, so it says why.
+
+## Closes
+
+The relay's close codes, besides the daemon's own on a stream ([below](#close-codes)):
+
+| Code   | Reason               | Meaning                                                        |
+| ------ | -------------------- | -------------------------------------------------------------- |
+| `4403` | `proof`              | the device's proof was wrong, or did not come within 10 s      |
+| `4404` | `offline`            | the machine is not online, or is another account's             |
+| `4409` | `replaced`           | a newer link of the same device                                |
+| `4429` | `limited`            | past the device's streams or the account's machines            |
+| `1012` | `restarting`         | the relay restarts                                             |
+| `1003` | `binary frames only` | a text frame on a stream                                       |
+| `1008` | `message too large`  | a frame over 32 MiB                                            |
+
+And its limits:
+
+| Limit                     | Value                                                         |
+| ------------------------- | ------------------------------------------------------------- |
+| a frame on a stream       | 32 MiB (`1008 message too large` past it)                     |
+| a frame on the link       | 64 KiB                                                        |
+| the hello                 | 8 KiB                                                         |
+| streams of one device     | 32 (`4429 limited` past it)                                   |
+| machines of one account   | 16 (`4429 limited` past it)                                   |
+| one device's bytes        | 8 MiB a second, 32 MiB at once (`throttled` past it)          |
+| held toward a slow peer   | 4 MiB, then the daemon waits to send more                     |
+
+## End to end
+
+Inside a stream the device and the machine run a Noise handshake, then exchange sealed frames.
+The one plaintext the relay can read is the header of the first frame.
+
+### Pairing codes
+
+`localixd devices add` on the machine makes a code and holds an invite for it in the running
+`serve` for ten minutes; the person types the code on the other device. Both ends derive the same
+two values from it:
 
 - The code is 60 random bits written as 12 characters of Crockford's base 32
   (`0123456789ABCDEFGHJKMNPQRSTVWXYZ`, five bits a character, most significant first), shown
@@ -61,9 +276,9 @@ and tells the service only the code's nameplate. The person types the code into
 - HKDF-SHA256 with an empty salt and K as its input gives the nameplate (16 bytes, info
   `nameplate`) and the pre-shared key (32 bytes, info `psk`). Neither tells anything of the other.
 
-The service learns the nameplate, which routes the pairing. Only the browser and the daemon know
-the pre-shared key. A code lives ten minutes and pairs once. One of the interop vectors, the code
-with its nameplate and key as lower-case hex:
+The relay may learn the nameplate, which names the invite. Only the two ends know the pre-shared
+key. A code pairs once. One of the interop vectors, the code with its nameplate and key as
+lower-case hex:
 
 ```json interop /codes/keys/0
 {
@@ -73,136 +288,18 @@ with its nameplate and key as lower-case hex:
 }
 ```
 
-A browser already paired that manages devices can invite another browser the same way: it makes
-a code, sends the daemon its nameplate and key over its own stream
-(`_ai.localix/devices/invite`, [protocol.md](protocol.md#ai-localix-devices-invite)), and the new
-browser pairs with the code within ten minutes.
-
-## `POST /daemon/pair`
-
-`localixd link <code> --service <service>` derives the nameplate and sends it once, with the
-machine's facts, as JSON:
-
-```json link pair-request
-{
-  "nameplate": "0121137c3eb14b8d52a51d92c8b59e12",
-  "name": "ana-laptop",
-  "hostname": "ana-laptop.local",
-  "version": "0.1.0",
-  "home": "/home/ana"
-}
-```
-
-`name` is what the person calls the machine (`--name`, else its own name), `hostname` its network
-name, `version` the daemon's, `home` the home folder of the account it runs as. The service finds
-the account that showed the code with that nameplate and answers 200 with where to dial and the
-credential to dial with:
-
-```json link pair-answer
-{ "url": "wss://service.example.com/daemon/link", "token": "lt_4f9a2c7e1b8d3f6a0c5e9b2d7f1a4c8e" }
-```
-
-The daemon takes the answer only when `url` is a link address it dials (above) and `token` is 16
-to 4096 printable ASCII characters. It writes `link.token`, `identity.key` (its X25519 key, made on
-the first link only), `[link] url` in `daemon.toml`, and an invite for the browser that made the
-code under the code's nameplate and key, with the profile `owner`. A running `serve` takes all of
-it up with no restart. The service's refusals, as the daemon reads them:
-
-| Status | Body                                        | What the person reads                                      |
-| ------ | ------------------------------------------- | ---------------------------------------------------------- |
-| 404    | `{"error": "code_unknown"}`                 | the service does not know this code                        |
-| 410    | `{"error": "code_expired"}`                 | the code expired or was used                               |
-| 429    | `{"error": "...", "retryAfterSeconds": 30}` | too many tries, try again in that many seconds             |
-| other  | `{"error": "<word>"}` or anything           | the service refused the code, with the status and the word |
-
-```json link pair-refusal
-{ "error": "rate_limited", "retryAfterSeconds": 30 }
-```
-
-The call has 15 seconds. The service address is `https://`, or `http://` to this machine only,
-with no query or fragment.
-
-## The link socket
-
-`serve` dials `GET <url>` as a WebSocket upgrade with `Authorization: Bearer <token>` and the
-header `localix-machine`: the machine's facts as compact JSON (`name`, `hostname`, `version`,
-`home`, in that order), base64url without padding, at most 8192 characters. The service reads it
-to show the machine as it is now.
-
-```json link machine-report
-{ "name": "ana-laptop", "hostname": "ana-laptop.local", "version": "0.1.0", "home": "/home/ana" }
-```
-
-is sent as
-
-```text
-localix-machine: eyJuYW1lIjoiYW5hLWxhcHRvcCIsImhvc3RuYW1lIjoiYW5hLWxhcHRvcC5sb2NhbCIsInZlcnNpb24iOiIwLjEuMCIsImhvbWUiOiIvaG9tZS9hbmEifQ
-```
-
-The name, host name and version are trimmed and 1 to 255, 255 and 64 characters (UTF-16 units);
-the home is kept as it is, 1 to 4096. The service answers 101, or a refusal: 401 for a credential
-it does not know, 400 for a report it will not take. The daemon says a 400 to the person once as
-"update localixd"; any refusal or drop is dialled again.
-
-Once up, the link carries text frames from the service, each `{"open": "<id>"}` (at most 64 KiB;
-the daemon reads nothing else and sends nothing on the link itself):
-
-```json link open
-{ "open": "s7Hq2LmX9pRt4vWz" }
-```
-
-The id is 8 to 128 characters of `A-Z a-z 0-9 _ -`, since it becomes a path segment, and never
-`spare`. Anything else on the link is ignored.
-
-### Liveness
-
-The daemon sends nothing on its own. The service pings; the daemon answers every ping with a pong
-and counts any frame, ping or pong as heard. After 60 s with nothing heard it calls the link down,
-so a machine that slept or a connection that died without a FIN is found within a minute; a FIN
-with no close frame is found at once. A service pings a socket quiet for some 25 s (the test relay
-pings after 24 s of quiet), well inside the 60.
-
-After a drop the daemon dials again with a backoff that doubles from 1 s to 30 s, each wait taken
-at random from its second half, so daemons cut off together come back spread out. A dial not
-answered in 10 s is given up and counted as a drop. `localixd link --status` says whether the link
-is up, since when, and the last error (`link.status.json`, which never holds the credential).
-
-## Streams and the spare
-
-When a browser wants the machine, the service has two ways to give it a stream:
-
-1. The spare. While the link is up the daemon keeps one stream dialled ahead, `GET <url>/spare`,
-   with the same bearer token. The service holds one per machine and binds the next browser to it
-   (the test relay closes an older spare `1000` when a newer one comes). The daemon takes the spare
-   as a browser's stream when its first frame arrives, then dials a new spare.
-2. On request. The service sends `{"open": "<id>"}` on the link; the daemon dials
-   `GET <url>/<id>` with the bearer token, and the service joins that socket with the browser's.
-   A dial the service refuses (403 for an id it does not hold) is logged and not tried again.
-
-A spare that ends unused, fails or is refused is not dialled again before the link's next up, so a
-service that does not do spares costs one dial per link. Streams outlive a drop of the link. Each
-stream is one browser's for its life; the service passes binary frames both ways unchanged and in
-order, and closes a stream that sends text with `1003`, as the daemon does.
-
-| Limit                     | Value                                     |
-| ------------------------- | ----------------------------------------- |
-| a frame on a stream       | 32 MiB (`1008 message too large` past it) |
-| a frame on the link       | 64 KiB                                    |
-| held toward a slow peer   | 4 MiB, then the daemon waits to send more |
-| the machine report header | 8192 characters                           |
-
-## End to end
-
-Inside a stream the browser and the daemon run a Noise handshake, then exchange sealed frames.
-The one plaintext the relay can read is the header of the first frame.
+A device already paired that manages devices can invite another the same way: it makes a code,
+sends the machine its nameplate and key over its own stream (`_ai.localix/devices/invite`,
+[protocol.md](protocol.md#ai-localix-devices-invite)), and the new device pairs with the code
+within ten minutes.
 
 ### The first frame
 
-The browser's first frame starts with one byte in the clear that names the handshake:
+The opening device's first frame starts with one byte in the clear that names the handshake:
 
 | First bytes                | Handshake                          | When                                  |
 | -------------------------- | ---------------------------------- | ------------------------------------- |
-| `0x01`                     | `Noise_IK_25519_AESGCM_SHA256`     | the browser pinned this daemon's key  |
+| `0x01`                     | `Noise_IK_25519_AESGCM_SHA256`     | the device pinned this machine's key  |
 | `0x02` + 16-byte nameplate | `Noise_XXpsk3_25519_AESGCM_SHA256` | pairing under a code's pre-shared key |
 
 The first handshake message follows the header in the same frame. The Noise prologue of both is
@@ -223,37 +320,38 @@ A daemon that does not know the first byte closes the stream `4426 update`.
 
 ### Pairing: XXpsk3
 
-The browser is the initiator, with its own static X25519 key and the code's pre-shared key.
+The opening device is the initiator, with its own static X25519 key and the code's pre-shared key.
 
-1. Browser: `0x02 || nameplate || message 1` (empty payload).
-2. Daemon: it takes the invite held under the nameplate (the first pairing that names a nameplate
+1. Device: `0x02 || nameplate || message 1` (empty payload).
+2. Machine: it takes the invite held under the nameplate (the first pairing that names a nameplate
    takes its invite, whether it succeeds or not) and answers message 2 (empty payload), which
    carries its static key. No invite: `4403 no_invite`.
-3. Browser: message 3, whose payload is its name as UTF-8 JSON:
+3. Device: message 3, whose payload is its name as UTF-8 JSON:
 
 ```json link pairing-hello
 { "name": "Ana's phone" }
 ```
 
-A wrong code fails message 3: `4400 e2e_failed`. Once message 3 opens, the browser is a device
-of its own, `web-` and the first 8 hex characters of the SHA-256 of its public key (more when two
-keys share them), with the invite's profile. The browser then pins the daemon's static key from
-message 2 and sends `initialize` as its first sealed frame.
+A wrong code fails message 3: `4400 e2e_failed`. Once message 3 opens, the device is a device of
+the machine's own, `web-` and the first 8 hex characters of the SHA-256 of its public key (more
+when two keys share them), with the invite's profile. The device then pins the machine's static
+key from message 2 and sends `initialize` as its first sealed frame. `localixd machines pair` does
+exactly this and keeps the key once `initialize` is answered.
 
 ### Opening: IK
 
-A paired browser opens every later stream with `IK` to the key it pinned.
+A paired device opens every later stream with `IK` to the key it pinned.
 
-1. Browser: `0x01 || message 1`, whose payload is its `initialize` request as UTF-8 JSON.
-2. Daemon: message 1 opens only under its own key; one that does not (another key was pinned, or
-   the relay changed it) closes `4400 key_mismatch`. A browser key that is no device here closes
+1. Device: `0x01 || message 1`, whose payload is its `initialize` request as UTF-8 JSON.
+2. Machine: message 1 opens only under its own key; one that does not (another key was pinned, or
+   the relay changed it) closes `4400 key_mismatch`. A device key that is no device here closes
    `4403 unknown_key`, a revoked one `4403 revoked`. Otherwise it answers message 2 (empty
    payload) and then the `initialize` answer as its first sealed frame.
 
 ### Sealed frames
 
-After the handshake both ends split Noise's keys: the browser (the initiator) sends under the
-first and reads under the second; the daemon the other way. Each ACP message is one binary frame:
+After the handshake both ends split Noise's keys: the initiator sends under the first and reads
+under the second; the machine the other way. Each ACP message is one binary frame:
 
 ```text
 frame     = AES-256-GCM(key, nonce, plaintext, associated data = empty) || 16-byte tag
@@ -271,35 +369,35 @@ nonce     = 4 zero bytes || the direction's message counter, 64-bit big-endian, 
   stream carries. A deflated body that would inflate past that is refused.
 
 A frame changed, dropped, repeated, reordered, cut or reflected fails to open, and the first
-failure ends its direction; the daemon closes the stream `4400 e2e_failed`. There is no
-resynchronisation: the browser opens a new stream.
+failure ends its direction; the machine closes the stream `4400 e2e_failed`. There is no
+resynchronisation: the device opens a new stream.
 
 ### Close codes
 
-The daemon closes a stream it will not serve with a code and a reason in the clear, so the
-browser can tell its states apart (a hint only: the relay could forge a close).
+The machine closes a stream it will not serve with a code and a reason in the clear, so the
+device can tell its states apart (a hint only: the relay could forge a close).
 
 | Code   | Reason               | Meaning                                                                        |
 | ------ | -------------------- | ------------------------------------------------------------------------------ |
 | `4400` | `e2e_failed`         | a frame did not open or was out of place, or a pairing's code was wrong        |
-| `4400` | `key_mismatch`       | an open's message 1 did not open: the browser pinned another key               |
-| `4403` | `unknown_key`        | the browser's key is no device here                                            |
+| `4400` | `key_mismatch`       | an open's message 1 did not open: the device pinned another key                |
+| `4403` | `unknown_key`        | the device's key is no device here                                             |
 | `4403` | `no_invite`          | no invite holds the pairing's nameplate                                        |
 | `4403` | `revoked`            | the device was revoked, now or before                                          |
 | `4426` | `update`             | the first byte names no handshake this daemon knows                            |
-| `1000` |                      | the daemon closed the stream (the link was taken away, the daemon is stopping) |
+| `1000` |                      | the machine closed the stream (it signed out, or the daemon is stopping)       |
 | `1003` | `binary frames only` | a text frame on a stream                                                       |
 | `1008` | `message too large`  | a frame over 32 MiB                                                            |
 
-When `identity.key` is lost, `localixd link <code>` links the machine again with a new key, and
-browsers that pinned the old one get `key_mismatch` until a code pairs them again.
+When `identity.key` is lost, the next `serve` makes a new one, and devices that pinned the old
+one get `key_mismatch` until a code pairs them again.
 
-## Keys and fingerprints
+## Fingerprints
 
-Keys are X25519, 32 raw bytes; the daemon keeps its private key in `identity.key` as PKCS #8
-(0600). A fingerprint, what a person compares between `localixd identity` and a paired browser,
-is the first 80 bits of the SHA-256 of the public key, as 16 Crockford characters in four groups.
-One of the vectors, from the all-zero private key:
+Noise keys are X25519, 32 raw bytes; the daemon keeps its private key in `identity.key` as PKCS #8
+(0600). A fingerprint, what a person compares between `localixd identity` on the machine and the
+paired device, is the first 80 bits of the SHA-256 of the public key, as 16 Crockford characters in
+four groups. One of the vectors, from the all-zero private key:
 
 ```json interop /identities/0
 {
@@ -311,9 +409,9 @@ One of the vectors, from the all-zero private key:
 
 ## The interop vectors are the contract
 
-`crates/e2e/tests/fixtures/interop.json` holds the channel byte for byte, and a browser's
-implementation is right when it passes the same vectors. `cargo test -p localixd-e2e --test
-interop` holds the daemon to them. What the file holds:
+`crates/e2e/tests/fixtures/interop.json` holds the channel and the admission byte for byte, and
+another implementation is right when it passes the same vectors. `cargo test -p localixd-e2e
+--test interop` holds the daemon to them. What the file holds:
 
 | Key          | What                                                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -325,6 +423,7 @@ interop` holds the daemon to them. What the file holds:
 | `codes`      | typed codes and how they read (`parsed`), and codes with their nameplate and key (`keys`)                                                                                                  |
 | `identities` | private keys, their public keys and fingerprints                                                                                                                                           |
 | `low_order`  | pinning the all-zero public key must fail as a bad key (`key`)                                                                                                                             |
+| `proof`      | the admission: a device key's seed, its PKCS #8 form, public key and id, the origin, challenge and token, the signed message, the signature, and the two frames                            |
 
 The rekey vectors seal with a rekey every three messages:
 
@@ -338,32 +437,37 @@ compare the frame. A `compressible` body is the line
 repeated and cut at `n` bytes; any other is the low byte of each step of xorshift32 (`x ^= x << 13;
 x ^= x >> 17; x ^= x << 5`, 32-bit) started from `seed | 1`. Deflated frames may differ between two
 compressors and still open on both; `crates/e2e/tests/fixtures/rust-frames.json` holds the frames
-the daemon seals after the recorded `IK` handshake, which a browser must open.
+the daemon seals after the recorded `IK` handshake, which another implementation must open.
 
 ## What the relay sees
 
-The service sees, and may log:
+The relay sees, and may log:
 
-- the link credential, the machine report and the times the daemon dials;
+- the account, the id of each device that connects, the times it does, and its address;
+- each machine's hello: its name, host name, version and Noise public key;
 - each stream's id, when it opens and closes, and the close code and reason;
 - the first frame's header byte, and for a pairing its nameplate;
 - the size and timing of every frame.
 
-It cannot read a message, learn a browser's static key (it travels encrypted in the handshake),
-or change, drop, repeat, reorder or inject a frame without the stream failing. A stolen link
-credential lets someone dial as the machine, but no browser opens a stream to it: an `IK` message
-1 opens only under the daemon's private key. The relay can always refuse to carry a stream.
+It cannot read a message, learn a device's static key (it travels encrypted in the handshake), or
+change, drop, repeat, reorder or inject a frame without the stream failing. It joins only devices
+of one account, but which device a machine serves is the machine's own decision: a pairing by a
+code, then `IK` to the key the device pinned. A relay that sent a stream to another machine of the
+account would be found out: an `IK` message 1 opens only under the pinned machine's private key.
+The relay can always refuse to carry a stream.
 
-## The minimum a service serves
+## The minimum a relay serves
 
 As the test relay in `crates/conformance/src/relay/` serves it:
 
-1. `POST /daemon/pair`: look the nameplate up, answer `{"url", "token"}` (or a refusal).
-2. `GET /daemon/link`: check the bearer token and the `localix-machine` header, upgrade, ping
-   when quiet, send `{"open": "<id>"}` when a browser wants a stream.
-3. `GET /daemon/link/spare`: check the token, upgrade, hold the socket until a browser takes it.
-4. `GET /daemon/link/<id>`: check the token and that the id is pending, upgrade, join it to the
-   browser's socket and pass binary frames both ways.
+1. Every upgrade: the subprotocol (426), the bearer (401), the challenge and proof (4403).
+2. `/v1/link`: read the hello, hold the link per device (an older one closes 4409), ping every
+   15 s, send `{"open": "<id>"}` when a device wants a stream and no spare is held.
+3. `/v1/stream/spare`: hold it until a device takes it.
+4. `/v1/stream/<id>`: check the id is pending for this device (else 4404), join it to the
+   device's socket and pass binary frames both ways.
+5. `/v1/connect/<device>`: check the machine is online and the same account's (else 4404), then
+   give it a stream as above.
+6. `GET /v1/machines`: the bearer's account's machines online.
 
-How the browser reaches the service (its sign-in, its own WebSocket) is the service's own; the
-daemon sees only the frames. [quickstart.md](quickstart.md#write-a-relay-service) walks through it.
+[quickstart.md](quickstart.md#write-a-relay) walks through it.

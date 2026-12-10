@@ -3,10 +3,10 @@
 //! of a doubling wait (1 s to 30 s, back to 1 s after an up); a dial with no answer given up at
 //! exactly 10 s; an open link dropped at exactly 60 s after the last thing heard, and never
 //! while something is heard sooner; the status file written once at the start and then exactly
-//! once per real up or down (a refused report said once until the next up), with that state and
+//! once per real up or down (another protocol said once until the next up), with that state and
 //! reason; at most one spare out, and none dialled while the link is not up.
 
-use localixd_link::{NO_ANSWER, REPORT_REFUSED};
+use localixd_link::{NO_ANSWER, PROTOCOL_REFUSED};
 
 use super::relay::Seen;
 
@@ -54,8 +54,8 @@ struct Model {
 }
 
 impl Model {
-    /// The link went down at `at` for `reason`: the redial armed, the drop said unless it is a
-    /// refused report said already.
+    /// The link went down at `at` for `reason`: the redial armed, the drop said unless it is
+    /// another protocol said already.
     fn down(&mut self, at: u64, reason: &str) {
         let wait = (1000_u64 << self.downs.min(5)).min(30_000);
         self.downs += 1;
@@ -64,7 +64,7 @@ impl Model {
             low: wait.div_ceil(2),
             high: wait,
         };
-        let refused = reason == REPORT_REFUSED;
+        let refused = reason == PROTOCOL_REFUSED;
         if !(refused && self.refused) {
             self.error = Some(reason.to_owned());
             self.status
@@ -161,8 +161,9 @@ impl Model {
 fn failure(said: &str) -> String {
     match said {
         "said" => "connection refused".to_owned(),
-        "400" => REPORT_REFUSED.to_owned(),
-        status => format!("the service answered {status}"),
+        "426" => PROTOCOL_REFUSED.to_owned(),
+        "401" => "the relay refused the account's token (401)".to_owned(),
+        status => format!("the relay answered {status}"),
     }
 }
 

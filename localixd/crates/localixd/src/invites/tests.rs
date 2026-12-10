@@ -1,15 +1,12 @@
 //! The invites: an invite is taken once whether its pairing succeeds or not, runs
-//! out at use against its own moment, names only a profile `access.toml` can grant, and a
-//! `link.invite` run out is only removed.
+//! out at use against its own moment, and names only a profile `access.toml` can grant.
 
-use localixd_config::json::LinkInvite;
 use localixd_contracts::ext::devices::{DevicesInviteParams, INVITE_MS};
 use localixd_contracts::ids::DeviceId;
-use localixd_contracts::time::Timestamp;
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::{FileInvite, Invites};
+use super::Invites;
 
 const NOW: u64 = 1_764_288_000_000;
 
@@ -62,27 +59,4 @@ fn a_profile_access_does_not_know_is_refused() {
         held.add(invite(Some("nope")), &DeviceId::local(), NOW)
             .is_ok()
     );
-}
-
-fn file(until: u64) -> String {
-    let until = Timestamp::from_unix_millis(until).unwrap();
-    LinkInvite {
-        invite: invite(None),
-        until,
-    }
-    .print()
-    .unwrap()
-}
-
-#[test]
-fn a_file_invite_still_good_is_held_and_one_run_out_only_removed() {
-    let home = TempDir::new().unwrap();
-    let mut held = invites(&home);
-    assert_eq!(held.take_file(&file(NOW), NOW), FileInvite::Expired);
-    assert_eq!(held.size(NOW), 0);
-    assert_eq!(held.take_file("not json", NOW), FileInvite::Unreadable);
-    assert_eq!(held.take_file(&file(NOW + 60_000), NOW), FileInvite::Taken);
-    let taken = held.take(&"0".repeat(32), NOW + 1).unwrap();
-    assert_eq!(taken.until, NOW + 60_000);
-    assert_eq!(FileInvite::Taken.to_string(), "taken");
 }

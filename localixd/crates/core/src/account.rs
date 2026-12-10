@@ -1,0 +1,180 @@
+//! The person's Localix Account on this machine (`docs/account.md`): `_ai.localix/auth/status`,
+//! `begin`, `cancel` and `signOut`, `_ai.localix/auth/changed`, and the account's other machines
+//! through the relay (`_ai.localix/machines/list` and `pair`, `docs/link.md`). The sign-in is the shell's
+//! keeper's (`localixd-account`, one per daemon, so every client sees one sign-in): each call is
+//! handed to it ([`Effect::Account`]) and its answer comes back ([`Input::Account`]); every change
+//! it reports ([`Input::AccountChanged`]) is told to every client that said `initialize` and
+//! speaks the extension. The gate has already asked `account.manage` of a begin, a cancel and a
+//! sign-out (their rows); any device may read where the sign-in stands. A client that leaves
+//! ends no attempt: the person may finish it in the browser all the same.
+//!
+//! [`Effect::Account`]: crate::Effect::Account
+//! [`Input::Account`]: crate::Input::Account
+//! [`Input::AccountChanged`]: crate::Input::AccountChanged
+
+use localixd_contracts::acp::Error;
+use localixd_contracts::ext::Bare;
+use localixd_contracts::ext::account::{AuthBeginParams, AuthCancelParams, AuthSnapshot};
+use localixd_contracts::ext::machines::MachinesPairParams;
+use localixd_contracts::ext::notifications::{AuthChangedNote, Notify};
+use serde_json::{Value, json};
+
+use crate::access::touches::{Touched, Touches};
+use crate::io::{AccountAnswer, AccountAsk};
+use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
+use crate::route::{Family, Parsed, params};
+use crate::world::Dest;
+use crate::{ConnId, Effect, HarnessConn, World};
+
+/// A client's request of the account.
+#[derive(Debug, PartialEq)]
+pub enum Call {
+    /// `_ai.localix/auth/status`.
+    Status(Bare),
+    /// `_ai.localix/auth/begin`.
+    Begin(AuthBeginParams),
+    /// `_ai.localix/auth/cancel`.
+    Cancel(AuthCancelParams),
+    /// `_ai.localix/auth/signOut`.
+    SignOut(Bare),
+    /// `_ai.localix/machines/list`.
+    Machines(Bare),
+    /// `_ai.localix/machines/pair`.
+    Pair(MachinesPairParams),
+}
+
+impl Family for Call {
+    fn parse(method: &str, given: Value) -> Parsed<Self> {
+        Parsed::Mine(match method {
+            "_ai.localix/auth/status" => params(given).map(Self::Status),
+            "_ai.localix/auth/begin" => params(given).map(Self::Begin),
+            "_ai.localix/auth/cancel" => params(given).map(Self::Cancel),
+            "_ai.localix/auth/signOut" => params(given).map(Self::SignOut),
+            "_ai.localix/machines/list" => params(given).map(Self::Machines),
+            "_ai.localix/machines/pair" => params(given).map(Self::Pair),
+            _ => return Parsed::Other(given),
+        })
+    }
+
+    fn method(&self) -> &'static str {
+        match self {
+            Self::Status(_) => "_ai.localix/auth/status",
+            Self::Begin(_) => "_ai.localix/auth/begin",
+            Self::Cancel(_) => "_ai.localix/auth/cancel",
+            Self::SignOut(_) => "_ai.localix/auth/signOut",
+            Self::Machines(_) => "_ai.localix/machines/list",
+            Self::Pair(_) => "_ai.localix/machines/pair",
+        }
+    }
+}
+
+/// The account names nothing the gate reads: `account.manage` is the device's.
+impl Touches for Call {
+    fn touches(&self) -> Touched<'_> {
+        match self {
+            Self::Status(_)
+            | Self::Begin(_)
+            | Self::Cancel(_)
+            | Self::SignOut(_)
+            | Self::Machines(_)
+            | Self::Pair(_) => Touched::NOTHING,
+        }
+    }
+}
+
+/// A call waiting for the keeper's answer: whom to answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Waiting(Caller);
+
+/// The account family: it keeps nothing; the keeper holds the sign-in.
+#[derive(Debug, Default)]
+pub struct Account;
+
+impl Account {
+    /// The keeper's answer to a call.
+    pub(crate) fn back(world: &mut World, waiting: Waiting, answer: AccountAnswer) {
+        let Waiting(from) = waiting;
+        let error = |code: i32, why: &str, words: String| {
+            Err(Error::new(code, format!("{why}: {words}")).data(json!({ "reason": words })))
+        };
+        match answer {
+            AccountAnswer::Status(snapshot) => world.answer_with(from.conn, from.req, &*snapshot),
+            AccountAnswer::Begun(begun) => world.answer_with(from.conn, from.req, &*begun),
+            AccountAnswer::Cancelled => world.answer_with(from.conn, from.req, &Bare::default()),
+            AccountAnswer::SignedOut(done) => world.answer_with(from.conn, from.req, &done),
+            AccountAnswer::SignedIn => {
+                let words = "already signed in; sign out first".to_owned();
+                world.answer(from.conn, from.req, error(-32600, "Invalid request", words));
+            }
+            AccountAnswer::UnknownAttempt => {
+                let words = "no such sign-in attempt waits".to_owned();
+                world.answer(from.conn, from.req, error(-32602, "Invalid params", words));
+            }
+            AccountAnswer::Machines(list) => world.answer_with(from.conn, from.req, &*list),
+            AccountAnswer::Paired(paired) => world.answer_with(from.conn, from.req, &*paired),
+            AccountAnswer::Refused(words) => {
+                world.answer(from.conn, from.req, error(-32600, "Invalid request", words));
+            }
+            AccountAnswer::Unusable(words) => {
+                world.answer(from.conn, from.req, error(-32602, "Invalid params", words));
+            }
+            AccountAnswer::Failed(words) => {
+                world.answer(from.conn, from.req, error(-32603, "Internal error", words));
+            }
+        }
+    }
+
+    /// The keeper's report of where the sign-in stands, told to every client.
+    pub(crate) fn changed(world: &mut World, snapshot: &AuthSnapshot) {
+        let Ok(params) = world.serialized(snapshot) else {
+            return;
+        };
+        let hearers: Vec<ConnId> = (world.peers().iter())
+            .filter(|(_, peer)| peer.initialized())
+            .map(|(conn, _)| conn)
+            .collect();
+        for conn in hearers {
+            world.notify(conn, AuthChangedNote::NAME, params.clone());
+        }
+    }
+}
+
+impl Machine for Account {
+    type Call = Call;
+    type Note = machine::Unfilled;
+    type Waiting = Waiting;
+    type Due = machine::Unfilled;
+    type HarnessCall = machine::Unfilled;
+    type HarnessNote = machine::Unfilled;
+
+    fn call(&mut self, world: &mut World, from: Caller, call: Call) {
+        let ask = match call {
+            Call::Status(_) => AccountAsk::Status,
+            Call::Begin(begin) => AccountAsk::Begin(begin.how),
+            Call::Cancel(cancel) => AccountAsk::Cancel(cancel.attempt_id),
+            Call::SignOut(_) => AccountAsk::SignOut,
+            Call::Machines(_) => AccountAsk::Machines,
+            Call::Pair(pair) => AccountAsk::Pair {
+                device: pair.device,
+                code: pair.code,
+            },
+        };
+        let asked = world.ask(machine::Waiting::Account(Waiting(from)), Dest::Machine);
+        world.out.push(Effect::Account(asked, ask));
+    }
+
+    fn note(&mut self, _world: &mut World, _conn: ConnId, _note: machine::Unfilled) {}
+
+    fn harness_call(&mut self, _world: &mut World, _from: HarnessCaller, _: machine::Unfilled) {}
+
+    fn harness_note(&mut self, _world: &mut World, _conn: HarnessConn, _: machine::Unfilled) {}
+
+    /// Only [`Input::Account`](crate::Input::Account) answers a call of the account's.
+    fn answered(&mut self, _world: &mut World, _waiting: Waiting, _reply: Reply) {}
+
+    fn due(&mut self, _world: &mut World, _due: machine::Unfilled) {}
+
+    fn event(&mut self, _world: &mut World, _event: &machine::Event) {}
+
+    fn closed(&mut self, _world: &mut World, _conn: ConnId) {}
+}

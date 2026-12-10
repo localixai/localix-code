@@ -1,7 +1,7 @@
 # Quick start
 
-Three short paths: a client that talks to localixd, a service that relays browsers to it, and an
-agent of your own behind it. Each links to the page with the whole story.
+Three short paths: a client that talks to localixd, a relay that carries other devices to it, and
+an agent of your own behind it. Each links to the page with the whole story.
 
 ## Connect a client
 
@@ -68,62 +68,55 @@ child process opens a WebSocket on `~/.localixd/daemon.sock` at `/acp` instead, 
 message. In TypeScript, [the SDK](sdk.md) does all of this with types and checks every message.
 Next: [protocol.md](protocol.md), from "Sessions" on.
 
-## Write a relay service
+## Write a relay
 
-A service lets a browser anywhere reach a machine. The daemon dials out to it; the service only
-passes bytes. The minimum, as the test relay in `crates/conformance/src/relay/` serves it:
+A relay lets a browser, a phone or another machine of the same Localix Account reach a machine
+anywhere. The daemon dials out to it while it is signed in; the relay only passes bytes. The
+minimum, as the test relay in `crates/conformance/src/relay/` serves it:
 
 ```text
-POST /daemon/pair            body {nameplate, name, hostname, version, home}
-  find the account that showed the code with this nameplate
-  -> 200 {"url": "wss://<you>/daemon/link", "token": "<new link credential>"}
-  -> 404 {"error": "code_unknown"} | 410 {"error": "code_expired"} | 429 {..., "retryAfterSeconds": n}
+every upgrade                Sec-WebSocket-Protocol: localix-relay.v1 (else 426)
+                             Authorization: Bearer <the account's token, aud = your origin> (else 401)
+  send text {"challenge": "<32 random bytes>"}; read {"proof": {key, sig}} within 10 s
+  verify the Ed25519 signature (else close 4403 proof); the device is the key's id
 
-GET /daemon/link             Authorization: Bearer <token>, localix-machine: <base64url facts>
-  check both (401, 400), upgrade to WebSocket, keep it per machine
-  ping it when quiet for about 25 s (the daemon drops a link silent for 60 s)
-  when a browser wants this machine and no spare is held: send text {"open": "<id>"}
+GET /v1/link                 read the hello; keep one link per device (close an older one 4409)
+  ping it every 15 s (the daemon drops a link silent for 60 s)
+  when a device wants this machine and no spare is held: send text {"open": "<id>"}
 
-GET /daemon/link/spare       Authorization: Bearer <token>
-  upgrade and hold it; the next browser for this machine is joined to it
+GET /v1/stream/spare         hold it; the next device for this machine is joined to it
+GET /v1/stream/<id>          check the id is pending for this device (else 4404), join it
 
-GET /daemon/link/<id>        Authorization: Bearer <token>
-  check the id is pending for this machine (else 403), upgrade, join it to that browser
+GET /v1/connect/<device>     check the machine is online and the same account's (else 4404),
+                             then give it a stream as above
+
+GET /v1/machines             bearer only: the account's machines online, as JSON
 
 joined sockets               pass binary frames both ways, unchanged, in order; close on text (1003)
 ```
 
-The frames the service handles in the clear are these. The daemon's pairing request, and the
-answer it wants:
+The frames the relay handles in the clear are these. A machine's hello on its link, and the frame
+that asks it for a stream:
 
-```json link pair-request
+```json link hello
 {
-  "nameplate": "0121137c3eb14b8d52a51d92c8b59e12",
-  "name": "ana-laptop",
-  "hostname": "ana-laptop.local",
-  "version": "0.1.0",
-  "home": "/home/ana"
+  "hello": {
+    "name": "ana-laptop",
+    "hostname": "ana-laptop.local",
+    "version": "0.9.0",
+    "noise": "L-V9o0fNYkMVKNqsX7spBzD_9oSvxM_C7ZCZX1jLO3Q"
+  }
 }
-```
-
-```json link pair-answer
-{ "url": "wss://relay.example.com/daemon/link", "token": "lt_9c2e7a4f1b6d8e3a5c0f7b2d4e9a1c6f" }
-```
-
-What the `localix-machine` header decodes to, and the frame that asks for a stream:
-
-```json link machine-report
-{ "name": "ana-laptop", "hostname": "ana-laptop.local", "version": "0.1.0", "home": "/home/ana" }
 ```
 
 ```json link open
 { "open": "b3Kx9QwPz1Lm" }
 ```
 
-Everything else on a joined stream is sealed. The browser side makes the pairing code, opens the
-stream with the `0x02` (pairing) or `0x01` (open) handshake, and holds the keys; the interop
-vectors in `crates/e2e/tests/fixtures/interop.json` are what it must pass. Next:
-[link.md](link.md).
+Everything else on a joined stream is sealed. The device that connects makes or takes the pairing
+code, opens the stream with the `0x02` (pairing) or `0x01` (open) handshake, and holds the keys;
+the interop vectors in `crates/e2e/tests/fixtures/interop.json` are what it must pass, the
+admission's proof among them. Next: [link.md](link.md).
 
 ## Add your own harness
 

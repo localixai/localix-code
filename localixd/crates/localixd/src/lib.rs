@@ -5,6 +5,9 @@
 
 pub mod access;
 pub mod access_log;
+pub mod account;
+pub mod account_command;
+pub mod acp_machine;
 pub mod adapters;
 pub mod added;
 pub mod asks;
@@ -39,11 +42,11 @@ pub mod machine;
 pub mod manage;
 pub mod mcp;
 pub mod node;
-pub mod pair;
 pub mod probes;
 pub mod progress;
 pub mod reads;
 pub mod registry;
+pub mod relay;
 pub mod restart;
 pub mod rules;
 pub mod serve;

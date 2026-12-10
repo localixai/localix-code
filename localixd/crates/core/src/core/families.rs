@@ -34,6 +34,7 @@ impl Core {
             Call::Prefs(call) => self.prefs.call(&mut self.world, from, call),
             Call::Projects(call) => self.projects.call(&mut self.world, from, call),
             Call::Daemon(call) => self.daemon.call(&mut self.world, from, call),
+            Call::Account(call) => self.account.call(&mut self.world, from, call),
         }
     }
 
@@ -61,6 +62,7 @@ impl Core {
                 self.projects.answered(&mut self.world, waiting, reply);
             }
             Waiting::Daemon(waiting) => self.daemon.answered(&mut self.world, waiting, reply),
+            Waiting::Account(waiting) => self.account.answered(&mut self.world, waiting, reply),
         }
     }
 

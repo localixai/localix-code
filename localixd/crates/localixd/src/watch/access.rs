@@ -1,7 +1,6 @@
 //! The daemon's own folder followed: a change to `access.toml` or `devices.json` is read again,
 //! told to the link's keeper first (so a stream whose handshake ends after it is decided by it) and
-//! then, as every device's grant, to the core; a change to `daemon.toml` or `link.token` makes the
-//! keeper read them again, and `link.invite` makes it take the invite up. A file is replaced by a
+//! then, as every device's grant, to the core. A file is replaced by a
 //! rename from `<name>.<random>.tmp`, so either name may be told: names are matched by their start.
 //! No names at all means anything may have changed.
 
@@ -14,7 +13,6 @@ use localixd_core::{Level, Log};
 use crate::access::ACCESS_FILE;
 use crate::devices::DEVICES_FILE;
 use crate::link::LinkHandle;
-use crate::link::files::{DAEMON_TOML, LINK_INVITE, LINK_TOKEN};
 use crate::log::Logger;
 
 /// The daemon's folder followed: where it is, the environment it is read with (`HOME` for `~`),
@@ -47,14 +45,6 @@ impl AccessFollow {
     /// Tells the keeper what changed among the link's files, and gives every device's grant when
     /// access's files changed and read; `None` when they did not change or do not read.
     pub(super) async fn changed(&self, names: Option<&[String]>) -> Option<Vec<DeviceGrant>> {
-        if let Some(link) = &self.link {
-            if names_any(names, &[DAEMON_TOML, LINK_TOKEN]) {
-                link.files().await;
-            }
-            if names_any(names, &[LINK_INVITE]) {
-                link.invite_file().await;
-            }
-        }
         if !names_any(names, &[ACCESS_FILE, DEVICES_FILE]) {
             return None;
         }
@@ -99,6 +89,6 @@ mod tests {
             Some(&names(&["daemon.db"])),
             &[ACCESS_FILE, DEVICES_FILE]
         ));
-        assert!(names_any(None, &[LINK_INVITE]));
+        assert!(names_any(None, &[DEVICES_FILE]));
     }
 }

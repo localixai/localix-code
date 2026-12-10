@@ -5,6 +5,7 @@
 //! the family that fills it touches only its own file here; until then each is a type with no
 //! value, which the shell matches with an empty `match` and so can never be handed.
 
+mod account;
 mod ask;
 mod daemon_facts;
 mod devices;
@@ -17,6 +18,7 @@ mod mcp;
 mod terminal;
 mod watch;
 
+pub use account::{AccountAnswer, AccountAsk};
 pub use ask::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use daemon_facts::{DaemonFacts, LogAsk, LogTail};
 pub use devices::{DevicesAnswer, DevicesAsk};

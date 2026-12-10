@@ -1,37 +1,31 @@
-//! Pairing and opening over the link (docs/link.md, "Pairing codes", "`POST /daemon/pair`",
-//! "Pairing: `XXpsk3`", "Opening: `IK`"): a code links the machine and pairs the browser that
-//! made it, the key it pinned opens every later stream, a code pairs once, and a revoked device is
+//! Pairing and opening over the relay (docs/link.md, "Pairing: `XXpsk3`", "Opening: `IK`"):
+//! the machine links once signed in, a browser invited by `localixd devices add` pairs under the
+//! code, the key it pinned opens every later stream, a code pairs once, and a revoked device is
 //! closed.
 
 use crate::browser::Browser;
-use crate::rig::{Rig, is_web_device};
+use crate::rig::{Rig, is_web_device, ran_ok};
 use localixd_conformance::{Outcome, ensure};
-use localixd_e2e::{PairingCode, Psk};
+use localixd_e2e::Psk;
 
-/// `localixd link <code> --service <relay>` with `serve` running: the relay is asked once with
-/// the code's nameplate and the machine's facts, the link dials with its report, and the browser
+/// Signed in, the machine links with its proof and hello; a browser invited by `devices add`
 /// pairs as `web-<8 hex>` with the profile `owner`; a second stream opens with `IK` as the same
 /// device.
 pub(crate) fn link_pair_then_open(rig: &mut Rig) -> Outcome {
     let (browser, paired) = rig.paired()?;
-    let pairings = rig.relay.pairings();
-    ensure(pairings.len() == 1, || format!("pairings: {pairings:?}"))?;
-    let body = &pairings[0];
-    let filled = |name: &str| body[name].as_str().is_some_and(|text| !text.is_empty());
+    let dials = rig.relay.dials();
+    let link = dials.iter().find(|dial| dial.path == "/v1/link");
+    let hello = link.and_then(|dial| dial.hello.as_ref());
+    let filled = |name: &str| {
+        hello.is_some_and(|hello| hello[name].as_str().is_some_and(|text| !text.is_empty()))
+    };
     ensure(
-        body["nameplate"]
-            .as_str()
-            .is_some_and(|hex| hex.len() == 32)
-            && ["name", "hostname", "version", "home"]
+        link.is_some_and(|dial| dial.device.as_ref().is_some_and(|id| id.len() == 32))
+            && ["name", "hostname", "version", "noise"]
                 .into_iter()
                 .all(filled),
-        || format!("pairing body: {body}"),
+        || format!("the link's admission and hello: {dials:?}"),
     )?;
-    let dials = rig.relay.dials();
-    let first = dials.iter().find(|dial| dial.path == "/daemon/link");
-    ensure(first.is_some_and(|dial| dial.machine.is_some()), || {
-        format!("the link's report: {dials:?}")
-    })?;
     let device = paired.device();
     ensure(is_web_device(device.as_deref()), || {
         format!("paired as: {}", paired.initialized)
@@ -74,11 +68,8 @@ pub(crate) fn link_reopen_with_ik(rig: &mut Rig) -> Outcome {
 /// A pairing under the code's nameplate with another pre-shared key fails `4400 e2e_failed`,
 /// and spends the invite: the right key then finds `4403 no_invite`.
 pub(crate) fn link_wrong_psk(rig: &mut Rig) -> Outcome {
-    let code = PairingCode::generate()
-        .map_err(|error| localixd_conformance::Failure(error.to_string()))?;
-    rig.serve()?;
-    rig.link(&code)?;
-    rig.relay.wait_link(1, crate::rig::LINK_WITHIN)?;
+    rig.linked()?;
+    let code = rig.invite()?;
     let keys = code.keys();
     let mut browser = Browser::new()?;
     let wrong = Psk::from_bytes([7; 32]);
@@ -100,8 +91,10 @@ pub(crate) fn link_wrong_psk(rig: &mut Rig) -> Outcome {
 pub(crate) fn link_revoked_device(rig: &mut Rig) -> Outcome {
     let (browser, mut paired) = rig.paired()?;
     let device = paired.device().unwrap_or_default();
-    let ran = rig.command(&["devices", "revoke", &device])?;
-    ensure(ran.code == Some(0), || format!("devices revoke: {ran:?}"))?;
+    ran_ok(
+        &rig.command(&["devices", "revoke", &device])?,
+        "devices revoke",
+    )?;
     let closed = paired.closed()?;
     ensure(closed.code == 4403 && closed.reason == "revoked", || {
         format!("the open stream: {closed:?}")
@@ -113,7 +106,7 @@ pub(crate) fn link_revoked_device(rig: &mut Rig) -> Outcome {
     })
 }
 
-/// `access.log` through the relay: the browser paired under the code's invite, its stream let
+/// `access.log` through the relay: the browser paired under its invite, its stream let
 /// in, a second one let in by its key, and the open one closed by a revoke, each a line of the
 /// browser's device with the Bun daemon's fields.
 pub(crate) fn link_access_log(rig: &mut Rig) -> Outcome {
@@ -121,8 +114,10 @@ pub(crate) fn link_access_log(rig: &mut Rig) -> Outcome {
     let device = paired.device().unwrap_or_default();
     let opened = browser.open(rig.relay.stream()?)?.served()?;
     drop(opened);
-    let ran = rig.command(&["devices", "revoke", &device])?;
-    ensure(ran.code == Some(0), || format!("devices revoke: {ran:?}"))?;
+    ran_ok(
+        &rig.command(&["devices", "revoke", &device])?,
+        "devices revoke",
+    )?;
     paired.closed()?;
     let text = std::fs::read_to_string(rig.home.path().join("access.log")).unwrap_or_default();
     let mine: Vec<serde_json::Value> = text

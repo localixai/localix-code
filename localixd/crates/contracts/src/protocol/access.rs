@@ -9,8 +9,9 @@
 
 use super::{MethodAccess, Target};
 use crate::access::Capability::{
-    AgentsLogin, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite, SessionsCancel,
-    SessionsConfigure, SessionsDelete, SessionsPrompt, SessionsRead, SessionsStart, UsageRead,
+    AccountManage, AgentsLogin, DaemonUpdate, DevicesManage, FilesRead, FilesWrite, GitWrite,
+    SessionsCancel, SessionsConfigure, SessionsDelete, SessionsPrompt, SessionsRead, SessionsStart,
+    UsageRead,
 };
 use crate::ids::{BROWSER_DEVICE, LOCAL_DEVICE};
 
@@ -226,6 +227,34 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     (
         "_ai.localix/daemon/logs/follow",
         needs(DevicesManage, Target::Nothing),
+    ),
+    // Where the machine's sign-in to the person's account stands is every device's to read (a
+    // client shows it); starting one, ending one and signing out are the owner's (S1).
+    (
+        "_ai.localix/auth/status",
+        MethodAccess::Free("where the sign-in stands; no token or code is in it"),
+    ),
+    (
+        "_ai.localix/auth/begin",
+        needs(AccountManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/auth/cancel",
+        needs(AccountManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/auth/signOut",
+        needs(AccountManage, Target::Nothing),
+    ),
+    // The account's machines are reached with the account's own token, so who lists and pairs
+    // them is who manages the account (S1).
+    (
+        "_ai.localix/machines/list",
+        needs(AccountManage, Target::Nothing),
+    ),
+    (
+        "_ai.localix/machines/pair",
+        needs(AccountManage, Target::Nothing),
     ),
     // Who serves the person's own Chrome, and who drives it, is a device's identity, not a
     // grant: a profile given to a phone must never reach the browser on the desk.

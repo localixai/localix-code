@@ -1,7 +1,8 @@
-//! The link against its model (V1): any order of the link's events, stream events, open texts,
-//! `Due` at any moment and Stop keeps the status true, leaks no stream, holds at most one spare,
-//! redials within the backoff's bounds and says nothing after Stop (`support/check.rs`). Seeded,
-//! so a failure repeats.
+//! The link against its model (V1): any order of the link's events, the relay's texts and close
+//! codes, stream events, `Due` at any moment and Stop keeps the status true, leaks no stream,
+//! holds at most one spare, redials within the backoff's bounds (or the relay's restart wait),
+//! stops dialling once replaced and says nothing after Stop (`support/check.rs`). Seeded, so a
+//! failure repeats.
 
 #![allow(
     clippy::unwrap_used,
@@ -15,8 +16,9 @@ mod check;
 use std::time::Duration;
 
 use check::Model;
+use localixd_contracts::relay::RelayUrl;
 use localixd_contracts::time::Now;
-use localixd_link::{Control, DialFailure, Input, Link, LinkUrl, Settings, StreamEvent};
+use localixd_link::{Control, DialFailure, Input, Link, Settings, StreamEvent};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngSeed};
 
@@ -43,6 +45,9 @@ enum ControlOp {
     Junk,
     Heard,
     Ended,
+    Closed(u16),
+    Restarting(u32),
+    Throttled,
 }
 
 #[derive(Debug, Clone)]
@@ -56,13 +61,17 @@ enum StreamOp {
 fn op() -> impl Strategy<Value = Op> {
     let control = prop_oneof![
         3 => Just(ControlOp::Opened),
-        1 => prop_oneof![Just(400_u16), Just(401), Just(503)].prop_map(ControlOp::Failed),
+        1 => prop_oneof![Just(401_u16), Just(426), Just(503)].prop_map(ControlOp::Failed),
         1 => Just(ControlOp::Said),
         3 => (0_u8..6).prop_map(ControlOp::Open),
         1 => Just(ControlOp::BadOpen),
         1 => Just(ControlOp::Junk),
         2 => Just(ControlOp::Heard),
         2 => Just(ControlOp::Ended),
+        2 => prop_oneof![Just(1000_u16), Just(1012), Just(4403), Just(4409), Just(4429)]
+            .prop_map(ControlOp::Closed),
+        1 => (0_u32..200_000).prop_map(ControlOp::Restarting),
+        1 => Just(ControlOp::Throttled),
     ];
     let stream = prop_oneof![
         3 => Just(StreamOp::Opened),
@@ -90,7 +99,8 @@ fn settings() -> impl Strategy<Value = Settings> {
         any::<u64>(),
     )
         .prop_map(|(spare, first, more, dial, silence, seed)| {
-            let mut settings = Settings::new(LinkUrl::parse("wss://r.example/link").unwrap(), seed);
+            let relay = RelayUrl::try_from("https://r.example".to_owned()).unwrap();
+            let mut settings = Settings::new(relay, seed);
             settings.spare = spare;
             settings.retry_first = Duration::from_millis(first);
             settings.retry_max = Duration::from_millis(first + more);
@@ -109,7 +119,10 @@ fn control(op: &ControlOp) -> Control {
         ControlOp::BadOpen => Control::Text(r#"{"open":"../../etc/passwd"}"#.to_owned()),
         ControlOp::Junk => Control::Text("{\"hello\":1}".to_owned()),
         ControlOp::Heard => Control::Heard,
-        ControlOp::Ended => Control::Ended("closed (1006)".to_owned()),
+        ControlOp::Ended => Control::Ended("closed with no close frame".to_owned()),
+        ControlOp::Closed(code) => Control::Closed(*code),
+        ControlOp::Restarting(ms) => Control::Text(format!(r#"{{"restarting":{{"inMs":{ms}}}}}"#)),
+        ControlOp::Throttled => Control::Text(r#"{"throttled":{"retryAfterMs":5000}}"#.to_owned()),
     }
 }
 

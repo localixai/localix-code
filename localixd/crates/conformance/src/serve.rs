@@ -1,12 +1,15 @@
 //! The daemon as a person runs it for the link: `localixd serve` in a [`Home`], asked to end when
-//! dropped (`ending.rs`), and its one-shot commands (`link <code> --service <relay>`, `devices
-//! revoke <id>`, `identity`, `link --status`) run to their end with what they printed.
+//! dropped (`ending.rs`), signed in by `localixd login --code` as a person approves it at the
+//! fake issuer ([`sign_in`]), and its one-shot commands (`devices add`, `devices revoke <id>`,
+//! `identity`, `link --status`, `machines`) run to their end with what they printed.
 
+use crate::issuer::Served;
 use crate::{Failure, Home};
 use serde_json::Value;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant};
 
 /// How long `serve` may take to answer on its socket, and a one-shot command to end.
@@ -126,19 +129,137 @@ pub fn run(binary: &Path, home: &Home, args: &[&str]) -> Result<Ran, Failure> {
     })
 }
 
-/// Writes `[link] url` in `daemon.toml` (the socket kept on) and `link.token` (0600), as
-/// `localixd link` leaves them, for a case that does not pair.
+/// Writes `daemon.toml` for a daemon that signs in at `issuer` and links to `relay` while
+/// signed in, its socket kept on.
 ///
 /// # Errors
-/// A [`Failure`] naming the file that could not be written.
-pub fn write_link(home: &Home, url: &str, token: &str) -> Result<(), Failure> {
-    let toml = format!("[listen]\nsocket = true\n\n[link]\nurl = \"{url}\"\n");
+/// A [`Failure`] when the file could not be written.
+pub fn write_relay(home: &Home, issuer: &str, relay: &str) -> Result<(), Failure> {
+    let toml = format!(
+        "[listen]\nsocket = true\n\n[account]\nissuer = \"{issuer}\"\n\n[relay]\nurl = \"{relay}\"\n"
+    );
     home.settings(&toml)
-        .map_err(|error| Failure(format!("daemon.toml: {error}")))?;
-    let file = home.path().join("link.token");
-    std::fs::write(&file, format!("{token}\n"))
-        .and_then(|()| crate::home::owner_only(&file, 0o600))
-        .map_err(|error| Failure(format!("{}: {error}", file.display())))
+        .map_err(|error| Failure(format!("daemon.toml: {error}")))
+}
+
+/// `localixd login --code` in `home`, whose `serve` runs, approved at `issuer` as the person
+/// approves it on another device: done once it says it signed in.
+///
+/// # Errors
+/// A [`Failure`] quoting what it printed when it did not sign in within 30 s.
+pub fn sign_in(binary: &Path, home: &Home, issuer: &Served) -> Result<(), Failure> {
+    let mut child = command(binary, home)
+        .args(["login", "--code"])
+        .env("LOCALIXD_LOG", "warn")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| Failure(format!("login did not start: {error}")))?;
+    let stdout = child.stdout.take();
+    let (said, lines) = sync_channel(64);
+    std::thread::Builder::new()
+        .name("login-lines".into())
+        .spawn(move || {
+            for line in stdout
+                .map(BufReader::new)
+                .into_iter()
+                .flat_map(BufRead::lines)
+            {
+                let Ok(line) = line else { break };
+                if said.send(line).is_err() {
+                    break;
+                }
+            }
+        })
+        .map_err(|error| Failure(format!("login: {error}")))?;
+    let mut heard = Vec::new();
+    let code = line(&lines, &mut heard, |line| {
+        line.strip_prefix("and enter the code ").map(str::to_owned)
+    });
+    if let Some(code) = &code {
+        issuer.approve(code);
+    }
+    let signed = code.and_then(|_| {
+        line(&lines, &mut heard, |line| {
+            line.starts_with("Signed in as ").then_some(())
+        })
+    });
+    let ended = child
+        .wait()
+        .map_err(|error| Failure(format!("login: {error}")))?;
+    if signed.is_some() && ended.success() {
+        Ok(())
+    } else {
+        Err(Failure(format!("login --code ended {ended}: {heard:?}")))
+    }
+}
+
+/// `localixd <args>` in `home` given `line` on its stdin: the first line it answers, within 30
+/// s; it is ended then (for `acp`, which serves until its stdin ends).
+///
+/// # Errors
+/// A [`Failure`] when it does not start or answers nothing in time.
+pub fn first_answer(
+    binary: &Path,
+    home: &Home,
+    args: &[&str],
+    line: &str,
+) -> Result<String, Failure> {
+    let mut child = command(binary, home)
+        .args(args)
+        .env("LOCALIXD_LOG", "warn")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| Failure(format!("{args:?} did not start: {error}")))?;
+    let mut stdin = child.stdin.take();
+    let written = stdin.as_mut().map(|stdin| {
+        use std::io::Write as _;
+        stdin
+            .write_all(format!("{line}\n").as_bytes())
+            .and_then(|()| stdin.flush())
+    });
+    let stdout = child.stdout.take();
+    let (said, answered) = sync_channel(1);
+    std::thread::Builder::new()
+        .name("first-answer".into())
+        .spawn(move || {
+            let first = stdout.and_then(|out| BufReader::new(out).lines().next()?.ok());
+            let _nobody_waits = said.send(first);
+        })
+        .map_err(|error| Failure(format!("{args:?}: {error}")))?;
+    let first = answered.recv_timeout(WITHIN).ok().flatten();
+    drop(stdin);
+    if let Err(error) = crate::ending::kill_now(child.id()) {
+        eprintln!("conformance: ending {args:?}: {error}");
+    }
+    let _ended = child.wait();
+    match (written, first) {
+        (Some(Ok(())), Some(first)) => Ok(first),
+        (written, first) => Err(Failure(format!(
+            "{args:?}: written {written:?}, answered {first:?}"
+        ))),
+    }
+}
+
+/// The first line `pick` takes something from, within [`WITHIN`]; each line kept in `heard`.
+fn line<T>(
+    lines: &Receiver<String>,
+    heard: &mut Vec<String>,
+    pick: impl Fn(&str) -> Option<T>,
+) -> Option<T> {
+    let until = Instant::now() + WITHIN;
+    loop {
+        let left = until.checked_duration_since(Instant::now())?;
+        let line = lines.recv_timeout(left).ok()?;
+        let picked = pick(&line);
+        heard.push(line);
+        if picked.is_some() {
+            return picked;
+        }
+    }
 }
 
 /// `link.status.json` as `serve` last wrote it, if it reads as JSON.
@@ -171,7 +292,6 @@ fn command(binary: &Path, home: &Home) -> Command {
     command
         .env("LOCALIXD_HOME", home.path())
         .env("LOCALIXD_REGISTRY_URL", "file:///nonexistent/registry.json")
-        .env_remove("LOCALIXD_SERVICE")
         .env("PATH", path);
     command
 }

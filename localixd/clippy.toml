@@ -8,6 +8,10 @@ allow-print-in-tests = true
 allow-dbg-in-tests = true
 
 too-many-lines-threshold = 80
+
+# Names docs write as prose: OpenID Connect and its UserInfo endpoint (the sign-in,
+# `localixd-account`), beside clippy's own.
+doc-valid-idents = ["OpenID", "UserInfo", ".."]
 cognitive-complexity-threshold = 15
 
 disallowed-methods = [

@@ -1,4 +1,4 @@
-//! A browser's end of one relayed stream, as the api's browser side holds it: binary frames out
+//! A client's end of one relayed stream, held by a case: binary frames out
 //! (seen and tampered with on the way), the daemon's frames in, and how the stream closed.
 
 use super::hub::{Command, StreamParts, ToHub};

@@ -1,6 +1,6 @@
-//! The wire of a link stream: what a browser and the daemon say through the service's relay,
-//! which carries only binary frames and reads none. The first frame, the browser's, starts with a
-//! byte in the clear that names the handshake after it; a daemon that does not know the byte closes
+//! The wire of a link stream: what another device and the daemon say through the relay, which
+//! carries only binary frames and reads none. The first frame, the device's, starts with a byte
+//! in the clear that names the handshake after it; a daemon that does not know the byte closes
 //! 4426.
 
 use serde::{Deserialize, Serialize};
