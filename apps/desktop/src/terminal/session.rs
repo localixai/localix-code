@@ -1,28 +1,44 @@
-//! A terminal session: a program in a PTY whose screen is kept as a terminal would show it. A
-//! reader thread feeds the screen; calls type into it and wait for its output to settle or for a
-//! text to show.
+//! A terminal session: a terminal of localixd's (`_ai.localix/terminals/*`), whose program the
+//! daemon runs and whose screen it keeps, wherever the daemon is. The session is what the app
+//! holds of it: the frames it is sent, drawn by a view through `surface::Surface` (`surface.rs`);
+//! what the daemon tells besides them (`heard.rs`): the title, the folder, the process in front,
+//! the shell's steps (`shell.rs`), notes, status (`status.rs`), bell and copies; and what is the
+//! viewer's alone: what the person has seen (`told.rs`), the offer beside the prompt, the tab that
+//! shows it. An agent types into it (`input.rs`), reads it (`read.rs`) and waits on it
+//! (`wait.rs`), each wait woken by what the daemon tells, never by asking it again.
 
-use std::io;
 use std::path::Path;
-use std::process::Child;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use super::pty::{self, Pty};
-
+mod heard;
 mod input;
-mod output;
 mod read;
-pub(super) use read::ended_words;
-mod record;
+mod shell;
 mod status;
 mod surface;
 mod told;
 mod wait;
-use self::input::Input;
-use super::screen::Screen;
+
+pub(super) use read::ended_words;
+pub use shell::Ended;
+
+use super::daemon::client::{ANSWER_MOST, Client, Listener};
+use super::daemon::screen::Screen;
+use super::daemon::{Refused, params, wire};
 use super::{COLUMNS, ROWS};
-use crate::surface::CellPixels;
+
+/// What a terminal opens with: `command`, run as the person's shell runs a line (empty: their
+/// shell itself), in `dir`; its screen showing `before` first, dimmed (the last screen of the
+/// terminal it takes the place of, restored); and `env`, the whole environment its shell runs
+/// with (an agent's own, for a terminal it opens), else the daemon's.
+#[derive(Clone, Copy)]
+pub struct Opening<'a> {
+    pub command: &'a str,
+    pub dir: &'a Path,
+    pub before: &'a str,
+    pub env: Option<&'a [(String, String)]>,
+}
 
 /// What shows a session in the window (its tab): held while the session is open and let go of
 /// as it closes, which closes the tab.
@@ -31,76 +47,35 @@ pub type View = Box<dyn Send + Sync>;
 /// The longest a call waits when it names no limit.
 pub const DEFAULT_WAIT: Duration = Duration::from_secs(10);
 
+/// Hears a change with no words of its own.
+type Heard = Arc<dyn Fn() + Send + Sync>;
+
+/// What the session keeps of its terminal, under one lock.
 struct State {
     screen: Screen,
-    /// Counts the chunks taken in, so a wait knows something changed.
+    /// Counts the frames taken in, so a wait knows something changed, and when the last came.
     version: u64,
-    changed_at: Instant,
+    /// The program ended (or the terminal is lost), and how, when known.
     ended: bool,
-    /// How the program ended, once it has and it is known.
     status: Option<i32>,
-    view: Option<View>,
-    /// How many commands the shell had ended when the last input was typed: the wait after it
-    /// counts from there, so a command that ends before the wait begins is not missed.
-    typed_at: Option<u64>,
-    /// The screen's text just before the last input was typed, and that input: a wait with no
-    /// input of its own counts from there (`count_before_typed`).
-    typed: Option<(String, String)>,
     closed: bool,
-    /// Called once, when the program ends: who keeps the session hears it.
-    on_end: Option<Box<dyn FnOnce() + Send>>,
-    /// Called with the program's title each time it changes.
-    on_title: Option<Arc<Titled>>,
-    /// The count of title changes (`Screen::retitled`) `on_title` last heard, and when: a title
-    /// that changes again at once is told once the next is due.
-    titled: u32,
-    titled_at: Instant,
-    /// The program in front when last read (the terminal's foreground group, its name, and
-    /// when), and who hears it each time it changes (its name; none when it is not known).
-    front: Front,
-    on_front: Option<Arc<Fronted>>,
-    /// What is told of the program's notes and the shell's commands (`told.rs`).
+    view: Option<View>,
+    shell: shell::Shell,
+    heard: heard::Heard,
     told: told::Told,
-    /// Called when what the program says of its state changes, and the count of changes
-    /// (`Records::changes`) it was last called for.
-    on_status: Option<Arc<dyn Fn() + Send + Sync>>,
+    records: super::status::Records,
+    /// Told as the records change, and how many changes it was told of.
+    on_status: Option<Heard>,
     statused: u64,
-    /// The program's output and the resizes, recorded as they come when `LOCALIX_CODE_RECORD` says
-    /// where (development only, `record.rs`).
-    record: Option<record::Record>,
-    /// What the session keeps for its view (`surface.rs`).
     viewed: surface::Viewed,
-    /// Told as the screen changes (at most a frame apart while output keeps coming): a view
-    /// draws its next frame then.
-    on_changed: Option<Arc<dyn Fn() + Send + Sync>>,
+    on_end: Option<Box<dyn FnOnce() + Send>>,
+    /// Told as the screen changes: a view draws its next frame then.
+    on_changed: Option<Heard>,
 }
-
-/// Hears the program in front of a terminal, by the name it was started as.
-type Fronted = dyn Fn(Option<&str>) + Send + Sync;
-
-/// The program in front of a terminal, as last read.
-#[derive(Debug, Default, Clone)]
-struct Front {
-    group: Option<libc::pid_t>,
-    name: Option<String>,
-    read: Option<Instant>,
-}
-
-impl Front {
-    fn read(group: Option<libc::pid_t>, name: Option<String>) -> Self {
-        Self {
-            group,
-            name,
-            read: Some(Instant::now()),
-        }
-    }
-}
-
-/// Hears the title a program sets, cleaned to words (see `screen`).
-type Titled = dyn Fn(&str) + Send + Sync;
 
 struct Shared {
     state: Mutex<State>,
+    /// Woken by everything the daemon tells: what waits looks again.
     wake: Condvar,
 }
 
@@ -108,21 +83,58 @@ impl Shared {
     fn lock(&self) -> MutexGuard<'_, State> {
         crate::lock(&self.state)
     }
+
+    /// Whoever waits is woken, and the view told to draw.
+    fn changed(&self) {
+        self.wake.notify_all();
+        let heard = self.lock().on_changed.clone();
+        if let Some(heard) = heard {
+            heard();
+        }
+    }
+
+    /// The program ended with `status`, or the terminal is gone: told once, to whoever hears
+    /// its end, and the view.
+    fn end(&self, status: Option<i32>) {
+        let heard = {
+            let mut state = self.lock();
+            if state.ended {
+                None
+            } else {
+                state.ended = true;
+                state.status = status;
+                state.screen.end(status);
+                state.on_end.take()
+            }
+        };
+        if let Some(heard) = heard {
+            heard();
+        }
+        self.changed();
+    }
 }
 
 /// One terminal session.
 pub struct Session {
     command: String,
+    client: Client,
+    /// The daemon's id of the terminal.
+    id: String,
     shared: Arc<Shared>,
-    /// What is typed: written to the PTY by a thread of its own.
-    input: Arc<Input>,
-    /// The PTY for what is not a write (its size, its foreground group): a write that waits on a
-    /// program that is not reading never holds it.
-    control: std::fs::File,
-    child: Mutex<Child>,
-    /// What a view drew from last (`surface.rs`): made as one first draws, behind a lock of its
-    /// own, always taken after the session's.
-    render: Mutex<Option<super::Render>>,
+    /// The client holds its listener weakly: this is what keeps it while the session is open.
+    _listener: Arc<dyn Listener>,
+}
+
+/// Where the text a wait looks for counts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Since {
+    /// The terminal's start: a text it shows already ends the wait at once (the wait of an
+    /// opening, whose program may have printed before the wait reached the daemon).
+    Opened,
+    /// The wait's start: only a text shown once more ends it.
+    Now,
+    /// The last typing into the terminal, the input's own echo with it.
+    Typed,
 }
 
 /// How a wait ended.
@@ -130,11 +142,11 @@ pub struct Session {
 pub enum Until {
     Matched,
     Settled,
-    /// The time ran out; with no text named, the output was still changing after `QUIET`.
+    /// The time ran out; with no text named, the output was still changing.
     Deadline,
     Exited,
     /// The shell said the command typed into it ended: with what code, after how long.
-    Finished(super::marks::Ended),
+    Finished(Ended),
     /// The time ran out with the shell's command still at work.
     Running,
     /// The program reads a line it does not show (a password): it goes on only once that is
@@ -143,110 +155,74 @@ pub enum Until {
 }
 
 impl Session {
-    /// Start `command` in `dir`; `view` shows it in a window.
-    pub fn start(
-        command: &str,
-        dir: &Path,
-        vars: Option<&[(String, String)]>,
-        view: Option<View>,
-    ) -> io::Result<Self> {
-        Self::start_after(command, dir, vars, view, "")
+    /// The id of the terminal of the daemon behind `client` that process `pid` runs in: the one
+    /// whose program the process is or descends from (the daemon walks its parents); none when
+    /// no terminal it may reach is, or the daemon could not say.
+    #[must_use]
+    pub fn of_process(client: &Client, pid: u32) -> Option<String> {
+        let answer = client.call(wire::OF_PROCESS, &params::of_process(pid));
+        let answer = answer.inspect_err(|why| log::info!("which terminal {pid} runs in: {why}"));
+        let found: wire::TerminalsOfProcessResult = serde_json::from_value(answer.ok()?).ok()?;
+        found.terminal_id
     }
 
-    /// `start`, its screen showing `before` first, dimmed (the last screen of the terminal it
-    /// takes the place of, restored): the program's output follows under it.
+    /// A terminal of the daemon behind `client`, opened as `opening` says.
     ///
     /// # Errors
-    /// As `start`.
-    pub fn start_after(
-        command: &str,
-        dir: &Path,
-        vars: Option<&[(String, String)]>,
-        view: Option<View>,
-        before: &str,
-    ) -> io::Result<Self> {
-        // Before the program: a screen the core cannot make starts nothing.
-        let screen = Screen::new(ROWS, COLUMNS).map_err(io::Error::other)?;
-        let Pty { mut child, master } = pty::spawn(command, dir, vars)?;
-        let ends = master
-            .try_clone()
-            .and_then(|reader| Ok((reader, master.try_clone()?)));
-        let (reader, control) = match ends {
-            Ok(ends) => ends,
-            Err(why) => {
-                // Started, with no end left to keep it by: not left running with no tab, and its
-                // terminal let go first, as `pty::spawn` does.
-                drop(master);
-                pty::kill(&mut child);
-                return Err(why);
-            }
+    /// What the daemon answered (no grant, no room for another terminal, no such folder), or
+    /// why it could not be reached.
+    pub fn open(client: &Client, opening: &Opening<'_>) -> Result<Self, Refused> {
+        let command = opening.command;
+        let opened = params::Opened {
+            cwd: opening.dir,
+            size: (COLUMNS, ROWS),
+            command: Some(command.trim()).filter(|command| !command.is_empty()),
+            restore: Some(opening.before).filter(|before| !before.trim().is_empty()),
+            env: opening.env,
         };
-        let now = Instant::now();
+        let answer = client.refusable(wire::OPEN, &params::open(&opened), ANSWER_MOST)?;
+        let opened: wire::TerminalsOpenResult = serde_json::from_value(answer)
+            .map_err(|why| Refused::from(format!("open's answer: {why}")))?;
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
-                screen,
+                screen: Screen::default(),
                 version: 0,
-                changed_at: now,
                 ended: false,
                 status: None,
-                view,
-                typed_at: None,
-                typed: None,
                 closed: false,
-                on_end: None,
-                on_title: None,
-                titled: 0,
-                titled_at: now,
-                front: Front::default(),
-                on_front: None,
+                view: None,
+                shell: shell::Shell::default(),
+                heard: heard::Heard::default(),
                 told: told::Told::default(),
+                records: super::status::Records::default(),
                 on_status: None,
                 statused: 0,
-                record: record::Record::from_env(ROWS, COLUMNS),
-                viewed: surface::Viewed::default(),
+                viewed: surface::Viewed::sized((COLUMNS, ROWS)),
+                on_end: None,
                 on_changed: None,
             }),
             wake: Condvar::new(),
         });
-        // From here a failure drops the session, which ends the program.
+        let listener: Arc<dyn Listener> = Arc::clone(&shared) as _;
         let session = Self {
             command: command.to_string(),
-            shared: Arc::clone(&shared),
-            input: Arc::new(Input::default()),
-            control,
-            child: Mutex::new(child),
-            render: Mutex::new(None),
+            client: client.clone(),
+            id: opened.terminal_id,
+            shared,
+            _listener: Arc::clone(&listener),
         };
-        // Before the reader starts: the program's first output comes after it.
-        if !before.trim().is_empty() {
-            shared.lock().screen.feed(&restored(before));
-        }
-        let pid = crate::lock(&session.child).id();
-        let input = Arc::clone(&session.input);
-        std::thread::Builder::new()
-            .name("desk-terminal-input".into())
-            .spawn(move || input.drain(master))?;
-        let input = Arc::clone(&session.input);
-        std::thread::Builder::new()
-            .name("desk-terminal".into())
-            .spawn(move || output::read(&reader, &input, &shared, pid))?;
+        // The frames that came before the answer was read had no one to hear them: attached
+        // with its listener in place, the terminal is sent its whole screen and what its
+        // program said. From here a failure drops the session, which closes the terminal.
+        client.listen(&session.id, Arc::downgrade(&listener));
+        client.refusable(wire::ATTACH, &params::attach(&session.id), ANSWER_MOST)?;
         Ok(session)
     }
 
-    /// The window's pane changed to `columns` by `rows` of cells `cell` in pixels (zero
-    /// without a view): the program is told, as at a terminal, its size in pixels too.
-    pub fn resized(&self, columns: u16, rows: u16, cell: CellPixels) {
-        if columns == 0 || rows == 0 {
-            return;
-        }
-        let across = |cells: u16, each: u32| {
-            u16::try_from(u32::from(cells).saturating_mul(each)).unwrap_or(u16::MAX)
-        };
-        let pixels = (across(columns, cell.width), across(rows, cell.height));
-        let _ = pty::resize(&self.control, columns, rows, pixels);
-        let mut state = self.shared.lock();
-        record::keep(&mut state.record, |record| record.resize(rows, columns));
-        state.screen.resize(rows, columns, cell);
+    /// The daemon's id of the terminal.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
     }
 
     pub fn command(&self) -> &str {
@@ -273,35 +249,6 @@ impl Session {
         }
     }
 
-    /// The program in front in the terminal now (the one the person typed in its shell, else
-    /// its own), by the name it was started as.
-    #[cfg(test)]
-    pub fn foreground(&self) -> Option<String> {
-        use std::os::fd::AsRawFd;
-        super::foreground::of(self.control.as_raw_fd())
-    }
-
-    /// The process of the program the terminal was opened with: what runs in the terminal is it,
-    /// or descends from it.
-    pub fn pid(&self) -> u32 {
-        crate::lock(&self.child).id()
-    }
-
-    /// `heard` with the program in front each time another comes in front (a program the
-    /// person typed in its shell, or the shell again): now, with the one in front.
-    pub fn on_front(&self, heard: impl Fn(Option<&str>) + Send + Sync + 'static) {
-        use std::os::fd::AsRawFd;
-        let heard: Arc<Fronted> = Arc::new(heard);
-        let group = super::foreground::group(self.control.as_raw_fd());
-        let name = group.and_then(super::foreground::name);
-        {
-            let mut state = self.shared.lock();
-            state.on_front = Some(Arc::clone(&heard));
-            state.front = Front::read(group, name.clone());
-        }
-        heard(name.as_deref());
-    }
-
     /// `view` shows the session from now on: held while it is open and let go of as it closes,
     /// at once when it closed already.
     pub fn keep_view(&self, view: View) {
@@ -316,29 +263,13 @@ impl Session {
         drop(before);
     }
 
-    /// `heard` each time the screen changes, a frame apart at most while output keeps coming,
-    /// and once as the program ends.
+    /// `heard` each time the screen changes, and once as the program ends.
     pub fn on_changed(&self, heard: impl Fn() + Send + Sync + 'static) {
         self.shared.lock().on_changed = Some(Arc::new(heard));
     }
 
-    /// `heard` with the program's title each time it changes: now, if it set one already.
-    pub fn on_title(&self, heard: impl Fn(&str) + Send + Sync + 'static) {
-        let heard: Arc<Titled> = Arc::new(heard);
-        let now = {
-            let mut state = self.shared.lock();
-            state.on_title = Some(Arc::clone(&heard));
-            state.titled = state.screen.retitled();
-            state.titled_at = Instant::now();
-            state.screen.title().map(str::to_string)
-        };
-        if let Some(title) = now {
-            heard(&title);
-        }
-    }
-
-    /// End the program and its tab, once: a second close would signal a process group whose
-    /// leader was reaped, an id the system may have given to another by then.
+    /// End the program and its tab, once: the daemon ends the program and every process it
+    /// started, and lets the terminal go. Whoever hears its end is told now.
     pub fn close(&self) {
         let view = {
             let mut state = self.shared.lock();
@@ -348,12 +279,9 @@ impl Session {
             state.view.take()
         };
         drop(view);
-        self.input.close();
-        // The reader drains the terminal meanwhile, which a killed program's exit waits for,
-        // and lets go of it once the program is reaped (`ended`).
-        pty::kill(&mut crate::lock(&self.child));
-        self.shared.lock().ended = true;
-        self.shared.wake.notify_all();
+        self.client.forget(&self.id);
+        self.client.tell(wire::CLOSE, &params::close(&self.id));
+        self.shared.end(None);
     }
 }
 
@@ -363,18 +291,13 @@ impl Drop for Session {
     }
 }
 
+/// A short pause with no event to wait on: between a paste and its Enter.
 #[expect(
     clippy::disallowed_methods,
-    reason = "a short pause with no event to wait on: between a paste and its Enter, and while a full terminal drains"
+    reason = "a short pause with no event to wait on: between a paste and its Enter"
 )]
 fn nap(ms: u64) {
     std::thread::sleep(Duration::from_millis(ms));
-}
-
-/// `before` as a terminal shows a screen restored: its lines dimmed, a line break after.
-fn restored(before: &str) -> Vec<u8> {
-    let lines: Vec<&str> = before.lines().collect();
-    format!("\x1b[2m{}\x1b[0m\r\n", lines.join("\r\n")).into_bytes()
 }
 
 #[cfg(test)]

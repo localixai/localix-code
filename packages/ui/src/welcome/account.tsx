@@ -23,12 +23,6 @@ const WAY_NAMES: { readonly [W in SignInWay]: string } = {
   google: 'Google',
 }
 
-const POINTS = [
-  'Your chats and agents in every place you use',
-  'Start on the computer, go on from your phone',
-  'Everything works without one too',
-] as const
-
 /** What tells a small place apart, as the places' own pictures do: the app's three dots, the
  *  editor's bar of views, the browser's tab. */
 type Look = 'app' | 'editor' | 'browser'
@@ -189,11 +183,6 @@ export function Account({ signIn }: { readonly signIn: SignIn }) {
         Sign in to Localix
       </h1>
       <p className="lx-welcome-lead">One account for your agents and chats, wherever you work.</p>
-      <ul className="lx-welcome-points">
-        {POINTS.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
       <ul className="lx-welcome-ways" aria-label="Ways to sign in">
         {ways.map((way) => (
           <li key={way}>

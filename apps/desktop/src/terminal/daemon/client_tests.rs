@@ -59,6 +59,9 @@ impl Listener for Told {
             .unwrap()
             .send(format!("exited {}", exited.terminal_id));
     }
+    fn told(&self, told: &super::super::told::Told) {
+        let _ = self.0.lock().unwrap().send(format!("told {told:?}"));
+    }
     fn lost(&self, why: &str) {
         let _ = self.0.lock().unwrap().send(format!("lost {why}"));
     }

@@ -17,42 +17,28 @@ LOCALIX_CODE_DISPLAY_TESTS=1 cargo test --test browser -- panel carried   # only
 - `cargo test` builds a test build (the `test-server` feature, turned on only by the crate's own
   dev-dependency): its server never opens a window and keeps its lock and socket in `LOCALIX_CODE_TEST_DIR`,
   so tests never reach your own server. Do not run a test build's binary by hand without that variable.
-- `LOCALIX_CODE_RECORD=DIR` (set where the app is opened) records each terminal's raw output and
-  resizes into `DIR` as asciicast v2, one file per terminal, readable by you alone. It is for
-  development: a recording holds whatever the programs wrote, secrets too. The recordings in
-  `apps/desktop/tests/fixtures/terminal/` were made so, in a scratch home with nothing of anyone's, and read by
-  hand before they were kept; `apps/desktop/tests/core_screens.rs` feeds each to the terminal core and holds
-  its last screen to the one kept beside it, `*.screen` (`LOCALIX_CODE_WRITE_SCREENS=1` writes them
-  anew, to be read before they are committed).
-- `LOCALIX_CODE_DAEMON_TERMINALS=1` (set where the app is opened) shows a terminal of localixd's
-  in a new terminal tab instead of the app's own, while the move to the daemon's terminals is
-  made. The daemon must grant `local` a shell (`localixd devices allow local terminals.shell`;
-  no built-in profile does), else the tab falls back to the app's own terminal. Its types come
-  from the daemon's schema: after a change there, `apps/desktop/scripts/gen-terminals.sh` writes
-  them again with flowapi 0.4.0's command line (`FLOWAPI=`: the Rust one; the npm package's
-  `flowapi` prints TypeScript only), and `cargo test` fails until it has. A new type or method
-  the client uses is first named in `generated/terminals.openapi.json`.
-  `apps/desktop/tests/view_daemon.rs` replays frames recorded from a real `serve`
-  (`tests/fixtures/terminal/daemon/`), some with a viewer's selection or find drawn in them;
-  `LOCALIX_CODE_RECORD_DAEMON=<localixd>` (built from this tree's `localixd/`) records them anew
-  in a folder of the test's own, asking each case's selection and find once its output is in,
-  to be read before they are kept.
-- `apps/desktop/bench/` measures the terminal core against the cores other terminals are built on: how fast
-  each takes in a program's output, what it holds, and whether each ends on the same screen
-  (`apps/desktop/bench/run.sh`; `apps/desktop/bench/README.md` says what and how, `apps/desktop/bench/results/latest.md` the last
-  figures). It is a crate of its own, outside the app's build; `apps/desktop/bench/quick/` counts a change to
-  the core in instructions, in seconds. The canvas is measured by `apps/desktop/tests/view_bench.rs`.
-  Its `latency` measures a key to the frame that shows it, through the app's own terminal and
-  through localixd's (`LOCALIXD_BIN=<localixd> cargo run --release --bin latency`).
-- The terminal core is libghostty-vt, linked statically through `ghostty-vt-sys`, which needs
-  Rust 1.96 (`rust-version`). On macOS its build script fetches the release's prebuilt library
-  and holds it to the sha256 the crate pins; on Linux it builds the library from the release's
-  source with Zig 0.17 (`apps/desktop/scripts/install-zig.sh` installs the pinned one, checked by its
-  sha256, as CI does). To build offline, point `GHOSTTY_RELEASE_DIR` at a folder that holds the
-  release's files (each checked against its pinned sha256 as if fetched; Linux still builds them
-  with Zig), or `GHOSTTY_VT_LIB_DIR`
-  at a folder with a `libghostty-vt.a` built from the same release, which needs no Zig at all
-  (`GHOSTTY_VT_LIB_SHA256` checks it).
+- Every terminal of the app is localixd's (`_ai.localix/terminals/*`, `localixd/crates/vt` its
+  screen): the app links no terminal engine and builds with no Zig; `local` may open a shell unless `access.toml` lists it without
+  `terminals.shell`. The client's types come from
+  the daemon's schema: after a change there, `apps/desktop/scripts/gen-terminals.sh` writes them
+  again with flowapi 0.4.0's command line (`FLOWAPI=`: the Rust one; the npm package's `flowapi`
+  prints TypeScript only), and `cargo test` fails until it has. A new type or method the client
+  uses is first named in `generated/terminals.openapi.json`.
+- `apps/desktop/tests/view_daemon.rs` and `view_pixels.rs` replay frames recorded from a real
+  `serve` (`tests/fixtures/terminal/daemon/`), some with a viewer's selection or find drawn in
+  them, and hold the canvas to the pictures kept; `LOCALIX_CODE_RECORD_DAEMON=<localixd>` (built
+  from this tree's `localixd/`) records them anew in a folder of the test's own, to be read
+  before they are kept. The sessions behind them (`tests/fixtures/terminal/*.cast`) were
+  recorded in a scratch home with nothing of anyone's and read by hand before they were kept.
+- `apps/desktop/bench/` measures localixd's terminal core against the cores other terminals are
+  built on: how fast each takes in a program's output, what it holds, and whether each ends on
+  the same screen (`apps/desktop/bench/run.sh`; `apps/desktop/bench/README.md` says what and how,
+  `apps/desktop/bench/results/latest.md` the last figures). It is a crate of its own, outside the
+  app's build; `apps/desktop/bench/quick/` counts a change to the core in instructions, in
+  seconds. Its `latency` measures a key to the frame that shows it, and `burst` the frames a view
+  takes while `seq` prints, through the app's client of localixd (`LOCALIXD_BIN=<localixd> cargo
+  run --release --bin latency`). The canvas is measured by `apps/desktop/tests/view_bench.rs`.
+- The app needs Rust 1.96 (`rust-version`).
 - Read [ARCHITECTURE.md](ARCHITECTURE.md) first; its rules are checked by the lints and
   `apps/desktop/tests/architecture.rs` in the normal `cargo test` run.
 - Display tests also check split proportions, sidebar row identity and IME input in the real

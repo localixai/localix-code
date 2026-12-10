@@ -1,10 +1,12 @@
 //! What is read of a session: its screen as text, as the model reads it with what is known of
-//! the program under it, and the folder it is in.
+//! the program under it, its history as the daemon keeps it, the program in front and the folder
+//! it is in; and the person's typing, which reads what waited for them.
 
 use std::fmt::Write as _;
-use std::sync::Arc;
+use std::path::PathBuf;
 
-use super::super::pty;
+use super::super::daemon::client::ANSWER_MOST;
+use super::super::daemon::{params, wire};
 use super::{Session, wait};
 
 /// Whether `text`, typed by the person in the window, may put something on a shell's line: a
@@ -17,51 +19,35 @@ pub(super) fn edits_the_line(text: &str) -> bool {
 
 impl Session {
     /// Whether a line typed now goes to the person's shell at its prompt and to nothing else:
-    /// the shell in front (its own process group, not a program it runs), no command at work by
+    /// the shell in front (the terminal's own program, not one it runs), no command at work by
     /// its marks, and nothing typed since it last said its prompt is ready. `marked`: that mark
     /// is needed; else a shell that never marks one (fish, `exec tmux`) takes the line as well.
     pub fn at_prompt(&self, marked: bool) -> bool {
-        use std::os::fd::AsRawFd;
-        let group = super::super::foreground::group(self.control.as_raw_fd());
-        let shell = group.is_some() && group == libc::pid_t::try_from(self.pid()).ok();
         let state = self.shared.lock();
-        let marks = state.screen.marks();
-        let prompted = marks.prompts() > 0;
+        let heard = &state.heard;
+        let shell = (heard.front.as_ref()).is_some_and(|front| Some(front.pid) == heard.root);
+        let prompted = state.shell.prompts() > 0;
         shell
             && !state.ended
-            && marks.running().is_none()
+            && state.shell.running().is_none()
             && (prompted || !marked)
-            && !(prompted && marks.typed_since_prompt())
-    }
-
-    /// What the program asked to tell the person, with its number, until they type in the
-    /// terminal: plain words of the program's, for the person and no agent.
-    pub fn note(&self) -> Option<(u32, String)> {
-        let mut state = self.shared.lock();
-        let (number, words) = state.screen.notes().waiting()?;
-        Some((number, words.to_string()))
-    }
-
-    /// `heard` each time the note comes or goes, or a command of the person's that ended unseen
-    /// is seen.
-    pub fn on_note(&self, heard: impl Fn() + Send + Sync + 'static) {
-        self.shared.lock().told.on_note = Some(Arc::new(heard));
+            && !(prompted && state.shell.typed_since_prompt())
     }
 
     /// The person typed `text` in the window: a note that waited for them is read, what the
     /// program said it finished or failed is seen, and so is a command of theirs that ended
-    /// unseen, and a bell rung unseen. What the window types for them (a reply to the program's question, the mouse, an
-    /// arrow) starts with an escape, and reads nothing.
+    /// unseen, and a bell rung unseen. What the window types for them (a reply to the program's
+    /// question, the mouse, an arrow) starts with an escape, and reads nothing.
     pub(super) fn attended(&self, text: &str) {
         if text.len() > 1 && text.starts_with('\x1b') {
             return;
         }
         let heard = {
             let mut state = self.shared.lock();
-            state.screen.status_mut().seen();
+            state.records.seen();
             let rang = state.told.rang.take().is_some();
             let seen = state.told.unseen.take().is_some() || rang;
-            if state.screen.notes().heard() || seen {
+            if state.told.note.take().is_some() || seen {
                 state.told.on_note.clone()
             } else {
                 None
@@ -76,39 +62,61 @@ impl Session {
     /// What the screen shows, as text: kept when the terminal closes, shown again when it is
     /// restored.
     pub fn text(&self) -> String {
-        self.shared.lock().screen.text().0
+        self.shared.lock().screen.text()
     }
 
-    /// The last `lines` lines of its history and its screen, as plain text: what a person
-    /// attaches of a terminal to a message (the program's own words, untrusted).
+    /// The last `lines` lines of its history and its screen, as plain text, as the daemon keeps
+    /// them: what a person attaches of a terminal to a message (the program's own words,
+    /// untrusted). What is on the screen alone when the daemon does not answer.
     pub fn last_lines(&self, lines: usize) -> String {
-        self.shared.lock().screen.core().last_lines(lines)
+        self.read(&params::history(&self.id, lines))
+            .unwrap_or_else(|why| {
+                log::warn!("a terminal's history was not read from localixd: {why}");
+                let text = self.text();
+                let all: Vec<&str> = text.lines().collect();
+                all[all.len().saturating_sub(lines)..].join("\n")
+            })
+    }
+
+    /// The text `asked` reads, as the daemon answers it.
+    fn read(&self, asked: &wire::types::TerminalsTextParams) -> Result<String, String> {
+        let answer = self.client.ask(wire::TEXT, asked, ANSWER_MOST)?;
+        let read = serde_json::from_value::<wire::types::TerminalsTextResult>(answer);
+        read.map(|read| read.text).map_err(|why| why.to_string())
     }
 
     /// The screen as the model reads it, and how the program ended if it did.
+    /// The screen's text is the daemon's: what it read of the program is ahead of the frames it
+    /// sent, and an agent reads what was waited for. What is kept here when it does not answer.
     pub fn snapshot(&self) -> String {
+        let read = self.read(&params::screen(&self.id));
         let state = self.shared.lock();
-        let (text, (row, column)) = state.screen.text();
-        let (rows, columns) = state.screen.size();
+        let text = read.unwrap_or_else(|why| {
+            log::warn!("a terminal's screen was not read from localixd: {why}");
+            state.screen.text()
+        });
+        let (columns, rows) = state.screen.grid();
+        let (column, row) = state.screen.cursor().unwrap_or_default();
         // What the program drew is its own words, never the app's or the person's.
         let mut out = format!(
-            "screen {columns}×{rows}, cursor at row {row} col {column} (untrusted program output):\n{text}"
+            "screen {columns}×{rows}, cursor at row {} col {} (untrusted program output):\n{text}",
+            row + 1,
+            column + 1
         );
         match (state.ended, state.status) {
             (true, status) => {
                 out.push('\n');
                 out.push_str(&ended_words(status));
             }
-            (false, _) if pty::hides_input(&self.control) => out.push_str(wait::ASKING_NOTE),
+            (false, _) if state.heard.secret => out.push_str(wait::ASKING_NOTE),
             (false, _) => {
-                let marks = state.screen.marks();
-                if let Some(since) = marks.running() {
+                if let Some(since) = state.shell.running() {
                     let _ = write!(
                         out,
                         "\n(the shell's command has run for {}s)",
                         since.elapsed().as_secs()
                     );
-                } else if let Some(code) = marks.ended().1.and_then(|ended| ended.code) {
+                } else if let Some(code) = state.shell.ended().1.and_then(|ended| ended.code) {
                     let _ = write!(out, "\n(the shell's last command exited with {code})");
                 }
             }
@@ -116,20 +124,20 @@ impl Session {
         out
     }
 
-    /// The command line of the program in front now (past a shell that only runs it, from a
-    /// script's own name where a runtime runs it), if it can be read: its arguments are the
-    /// program's, untrusted as its output is.
+    /// The command line of the program in front now (from a script's own name where a runtime
+    /// runs it), if it is known: its arguments are the program's, untrusted as its output is.
     pub fn front_command(&self) -> Option<Vec<String>> {
-        use std::os::fd::AsRawFd;
-        let group = super::super::foreground::group(self.control.as_raw_fd())?;
-        super::super::foreground::command(group)
+        let state = self.shared.lock();
+        let front = state.heard.front.as_ref()?;
+        (!front.argv.is_empty()).then(|| super::super::front::from_script(front.argv.clone()))
     }
 
-    /// The folder the program in front is in now (the shell's after a `cd`), if it is known.
-    pub fn folder(&self) -> Option<std::path::PathBuf> {
-        use std::os::fd::AsRawFd;
-        let group = super::super::foreground::group(self.control.as_raw_fd())?;
-        super::super::foreground::cwd(group)
+    /// The folder the program in front is in now (the shell's after a `cd`), else the one its
+    /// shell last said, if either is known.
+    pub fn folder(&self) -> Option<PathBuf> {
+        let state = self.shared.lock();
+        let front = (state.heard.front.as_ref()).and_then(|front| front.cwd.clone());
+        front.or_else(|| state.heard.folder.clone())
     }
 }
 

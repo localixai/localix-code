@@ -1,4 +1,4 @@
-//! A terminal recording read back (asciicast v2, as `LOCALIX_CODE_RECORD` writes it): the size it
+//! A terminal recording read back (asciicast v2): the size it
 //! started at, then the program's output and the resizes in order, each with its time.
 
 use std::path::Path;

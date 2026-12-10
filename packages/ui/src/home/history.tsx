@@ -19,6 +19,7 @@ import { AgentsPanel } from './agents-panel.tsx'
 import { DaemonPanel } from './daemon-panel.tsx'
 import { Page } from './daemon-rows.tsx'
 import { PanelHeadContext, type PanelHead } from './panel-head.tsx'
+import type { AskedScreen } from '../host.tsx'
 import { useHost } from '../host.tsx'
 import { denies } from '../lib/session-facts.ts'
 import { PlanUsageBlock } from './plan-usage.tsx'
@@ -252,6 +253,8 @@ export function HistoryProvider(props: {
   readonly state: ViewState
   /** What the screen shows: each new one, a new chat as well, takes the place of a panel. */
   readonly route: Route
+  /** A screen the host asked to show, drawn with the route: shown after the route shuts a panel. */
+  readonly asked?: AskedScreen | null
   readonly children: ReactNode
 }) {
   const host = useHost()
@@ -264,6 +267,11 @@ export function HistoryProvider(props: {
   const setShown = useCallback((next: Shown | null) => set({ shown: next, from: null }), [])
   const close = useCallback(() => setShown(null), [setShown])
   useEffect(close, [props.route, close])
+  // After the route's close, in the same pass: the ask that came with it stands.
+  const asked = props.asked ?? null
+  useEffect(() => {
+    if (asked !== null) setShown(SHOWN_FOR[asked.screen])
+  }, [asked?.n, asked?.screen, setShown])
   const toggle = useCallback(
     () => set((now) => ({ shown: now.shown === 'chats' ? null : 'chats', from: null })),
     [],

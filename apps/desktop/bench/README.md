@@ -1,7 +1,7 @@
 # Benchmark
 
-How fast localix-code's terminal core takes in a program's output and what it holds, measured the same
-way for it and for the cores other terminals are built on. This is what the core is held to:
+How fast the terminal core localix-code's terminals run on (localixd's) takes in a program's output
+and what it holds, measured the same way for it and for the cores other terminals are built on. This is what the core is held to:
 [`budgets.json`](budgets.json) states the rules, `cargo run --release --bin check` fails when a
 run breaks one, and every run's results are committed under [`results/`](results/).
 
@@ -14,8 +14,8 @@ a view's frame is made.
 
 | Engine | What it is |
 | --- | --- |
-| `localix-code` | This tree's core: libghostty-vt behind `localix_code::terminal::Core`, fed with `Core::feed` |
-| `localix-code, framed` | The same, and a view's frame (`Render::frame`) taken after every read, as the app takes one each time it wakes |
+| `localix-code` | This tree's core, localixd's: libghostty-vt behind `localixd_vt::Ghostty`, fed with `Engine::feed` |
+| `localix-code, framed` | The same, and a viewer's frame (`View::frame`) taken after every read, as the daemon takes one each time it wakes |
 | `alacritty_terminal` | alacritty's core with its own `vte` parser, the core several Rust terminals embed |
 | `wezterm-term` | wezterm's core, from its repository at a pinned commit (it is not released on crates.io) |
 | `rio-vt` | rio's core without its renderer, window and clipboard (`rio-backend` is this crate and those) |
@@ -27,7 +27,7 @@ a view's frame is made.
 | --- | --- | --- |
 | `throughput` | Every workload into every engine: MB/s (the median of 5 rounds after one thrown away, and the best), the instructions retired per byte, and the last screen held to localix-code's | `throughput.json`, `throughput.md` |
 | `memory` | Every workload into every engine once, in a process of its own: the most memory the process held resident, less what the same binary holds feeding nothing | `memory.json`, `memory.md` |
-| `latency` | A character typed into `cat`, 500 times 50 ms apart, to the first frame that shows its echo, through the app's own terminal and through a terminal of localixd's over its socket (`LOCALIXD_BIN=<localixd>`; without it that path is unmeasured): the median, 99th percentile and most | `latency.json`, `latency.md` |
+| `latency` | A character typed into `cat`, 500 times 50 ms apart, to the first frame that shows its echo, through a terminal of localixd's over its socket and the app's client of it (`LOCALIXD_BIN=<localixd>`; without it the run is unmeasured): the median, 99th percentile and most | `latency.json`, `latency.md` |
 
 The workloads, made by `src/workloads*` from fixed seeds, 16 MiB each, every one ending where a
 line or a frame ends:

@@ -26,19 +26,10 @@ sha2 = "0.11.1"
 # localixd's socket is a WebSocket: its upgrade is checked by the SHA-1 of the key sent
 # (RFC 6455, 1.3). The same family and digest line as sha2.
 sha1 = "0.11"
-# The terminal core, a session's screen (src/terminal/core.rs): libghostty-vt 1.0.1 through its
-# raw bindings, linked statically. Its build fetches the release's library and holds it to the
-# sha256 the crate pins (Cargo.lock holds the crate's), or builds it with Zig where no prebuilt
-# library exists (Linux); `GHOSTTY_VT_LIB_DIR` or `GHOSTTY_RELEASE_DIR` build offline
-# (CONTRIBUTING.md). An exact version: its C ABI is the release's.
-ghostty-vt-sys = "=0.9.0"
 # What the desk keeps across restarts: the change feed, the boards, the Event Center's journal. Built
 # in, so the binary needs no SQLite of the system.
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 percent-encoding = "2"
-# Already in the tree through serde_json: the marks of a held frame are looked for in every read
-# of a program's output, by a search that takes many bytes at a time (src/terminal/core/frames.rs).
-memchr = "2.8.3"
 
 # Messages to the WKWebView behind the window, and the block its screenshot answers through.
 [target.'cfg(target_os = "macos")'.dependencies]

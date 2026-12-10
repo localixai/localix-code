@@ -1,10 +1,9 @@
 //! How long a key takes to show: from a character handed to a terminal's surface to the first
 //! frame that shows its echo (the cursor moved on), as a view takes its frames (`Surface::frame`,
-//! woken by the terminal). Two paths, the same program: the app's own session (`cat` in its own
-//! pty and core), and a terminal of localixd's over its socket (a `serve` in a folder of the
-//! bench's own, whose granted shell is `cat`), through the app's client and `DaemonSurface`.
-//! The daemon's path needs its binary: `LOCALIXD_BIN=<localixd>`; without one it is said
-//! unmeasured, and `check` holds that against the rule.
+//! woken by the terminal): a terminal of localixd's over its socket (a `serve` in a folder of the
+//! bench's own, whose granted shell is `cat`), through the app's client and `Session`, as every
+//! terminal of the app is. It needs the daemon's binary: `LOCALIXD_BIN=<localixd>`; without one
+//! it is said unmeasured, and `check` holds that against the rule.
 //!
 //! Writes `latency.json` and `latency.md` (`results/`, or `target/smoke/` with `--quick`), held to
 //! `budgets.json`'s `keystroke-frame`.
@@ -16,8 +15,8 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant};
 
 use localix_code::surface::{Frame, Surface};
-use localix_code::terminal::Session;
-use localix_code::terminal::daemon::{Client, DaemonSurface};
+use localix_code::terminal::daemon::Client;
+use localix_code::terminal::{Opening, Session};
 use localix_code_bench::Run;
 use localix_code_bench::report::publish;
 use serde_json::{Value, json};
@@ -96,21 +95,6 @@ fn woken() -> (Arc<dyn Fn() + Send + Sync>, Receiver<()>) {
     )
 }
 
-/// The app's own path: `cat` in a session of its own.
-fn own(keys: usize, folder: &Path) -> Result<Vec<Duration>, String> {
-    let session = Session::start("/bin/cat", folder, None, None).map_err(|why| why.to_string())?;
-    let (wake, wakes) = woken();
-    session.on_changed(move || wake());
-    let mut watched = Watched {
-        surface: session,
-        wakes,
-        frame: Frame::default(),
-    };
-    let times = watched.measure(keys);
-    watched.surface.close();
-    times
-}
-
 /// `localixd verb` for the daemon whose folder is `home`, with nothing of the person's.
 fn localixd(localixd: &Path, home: &Path, verb: &str) -> Command {
     let mut command = Command::new(localixd);
@@ -147,7 +131,8 @@ fn daemon(keys: usize, bin: &Path, folder: &Path) -> Result<Vec<Duration>, Strin
     serve(bin, home)?;
     let measured = (|| {
         let client = Client::new(home.join("daemon.sock"), Arc::new(|| Err("not started".into())));
-        let surface = DaemonSurface::open(&client, folder, (120, 40))?;
+        let opening = Opening { command: "", dir: folder, before: "", env: None };
+        let surface = Session::open(&client, &opening).map_err(|why| why.to_string())?;
         let (wake, wakes) = woken();
         surface.on_changed(move || wake());
         Watched { surface, wakes, frame: Frame::default() }.measure(keys)
@@ -205,7 +190,6 @@ fn main() {
     };
     let folder = std::env::temp_dir().join(format!("localix-code-latency-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&folder);
-    let own = path("session", own(keys, &folder));
     let daemon = match std::env::var_os("LOCALIXD_BIN").map(PathBuf::from) {
         Some(localixd) => path("daemon", daemon(keys, &localixd, &folder)),
         None => path("daemon", Err("LOCALIXD_BIN not given".into())),
@@ -213,12 +197,11 @@ fn main() {
     let _ = std::fs::remove_dir_all(&folder);
     let mut markdown =
         String::from("| Path | Median ms | p99 ms | Max ms | |\n| --- | --: | --: | --: | --- |\n");
-    markdown.push_str(&row(&own));
     markdown.push_str(&row(&daemon));
     publish(
         run,
         "latency",
-        &json!({ "paths": [own, daemon] }),
+        &json!({ "paths": [daemon] }),
         &markdown,
     );
 }

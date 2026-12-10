@@ -15,7 +15,7 @@ impl Source for Refusals {
         (desk.room.refused().into_iter())
             .map(|(group, refused)| {
                 let detail = format!(
-                    "Not opened: {}, the most this machine holds",
+                    "Not opened: {}, the most localixd holds at once",
                     are_open(refused.open)
                 );
                 Event::new(

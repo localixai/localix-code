@@ -94,7 +94,9 @@ pub(crate) const ALLOWED: &[(&str, &[&str])] = &[
     ),
     // The agent's way into the window: it knows no window, desk or transport of the app's.
     ("agent", &[]),
-    ("harness", &["client"]),
+    // Test support: a test's own server, and the stand-in localixd that serves its terminals,
+    // which is the terminal's, beside the client that speaks to the real one.
+    ("harness", &["client", "terminal"]),
 ];
 
 /// Real dependencies the module map does not draw, each with its reason. One that is gone fails

@@ -37,6 +37,12 @@ mod presence;
 mod resume;
 #[path = "support/room.rs"]
 mod room;
+#[path = "support/serve.rs"]
+#[expect(
+    dead_code,
+    reason = "the run starts a real localixd; the rest is the daemon tests'"
+)]
+mod serve;
 #[cfg(target_os = "macos")]
 #[path = "support/status.rs"]
 mod status;
@@ -113,6 +119,24 @@ fn main() {
     if !paneling {
         return;
     }
+    // Every terminal of the run is one of a localixd of its own (`LOCALIXD_BIN`), its shell
+    // zsh, in a folder short enough for its socket; the desk and the scenes find it by
+    // `LOCALIXD_HOME`.
+    let Some(localixd) = std::env::var_os("LOCALIXD_BIN") else {
+        eprintln!("LOCALIXD_BIN: the localixd the run's terminals are of");
+        std::process::exit(2);
+    };
+    let root = std::path::PathBuf::from(format!("/tmp/lcd-{}", std::process::id()));
+    // Room for the scene that opens more terminals than localixd's default holds at once.
+    std::fs::create_dir_all(root.join("lxd")).unwrap();
+    std::fs::write(root.join("lxd/daemon.toml"), "[terminals]\nopen = 64\n").unwrap();
+    let daemon = serve::Daemon::start(
+        std::path::Path::new(&localixd),
+        &root,
+        "exec /bin/zsh \"$@\"",
+    );
+    // SAFETY: as above: the daemon was started as a process, no thread of this one.
+    unsafe { std::env::set_var("LOCALIXD_HOME", root.join("lxd")) };
     // A word more after `panel` picks the scenes whose names hold it (`panel carried`): the
     // first panel's, which the others stand on, runs with them.
     let only: Vec<String> = (filters.iter())
@@ -267,6 +291,8 @@ fn main() {
                 // Last: the window in use is the new one after it.
                 panel::windows(&browser);
             });
+        // The run's localixd stops with it: the process ends as `host` returns.
+        drop(daemon);
         if paneled { 0 } else { 1 }
     });
 }

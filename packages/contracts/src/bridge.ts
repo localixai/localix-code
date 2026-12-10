@@ -3,12 +3,14 @@
  * of the host (an intent). Both cross `postMessage`, so each side parses what it receives
  * (`decode-bridge.ts`, LS-TS-3) before acting on it.
  */
+import type { PrefIntent } from './prefs.ts'
+import type { TerminalIntent } from './terminals.ts'
+import type { SignInRunIntent } from './terminal.ts'
+import { TERMINAL_INTENT_NAMES } from './terminals.ts'
 import type { AskId, HarnessId, ItemId, PromptKey, SessionId } from './brand.ts'
 import type { ViewOp } from './ops.ts'
 import type { CommandWords } from './own-agent.ts'
-import type { SettingField } from './prefs.ts'
 import type { Action, Route } from './state.ts'
-import type { TerminalKey } from './terminal.ts'
 import type {
   ActiveEditor,
   ContextRef,
@@ -167,6 +169,7 @@ export const INTENTS = [
   'agent.signin.keys',
   'agent.signin.cancel',
   'agent.signout',
+  ...TERMINAL_INTENT_NAMES,
   'mentions',
   'links',
   'attach',
@@ -335,19 +338,9 @@ export type Intent =
    * whose screen the view keeps (`AgentsView.terminal`).
    */
   | { readonly type: 'agent.signin'; readonly id: HarnessId; readonly method: string }
-  /** What the person typed into the agent's sign-in program, in order. */
-  | {
-      readonly type: 'agent.signin.keys'
-      readonly id: HarnessId
-      readonly keys: readonly TerminalKey[]
-    }
-  /**
-   * Stop a harness's sign-in that has not ended (a browser page closed, a key not given): its
-   * `auth/login` is cancelled at the daemon and its questions answered as cancelled. The person
-   * stopping it is no failure, so nothing is said.
-   */
-  | { readonly type: 'agent.signin.cancel'; readonly id: HarnessId }
+  | SignInRunIntent
   | { readonly type: 'agent.signout'; readonly id: HarnessId }
+  | TerminalIntent
   /** The `@` rows for `text` at `scope` (null: the top); answered by `mentions`, same number. */
   | {
       readonly type: 'mentions'
@@ -405,10 +398,7 @@ export type Intent =
   | { readonly type: 'project.pin'; readonly path: string; readonly pinned: boolean }
   /** Take a project off the list (its folder stays as it is). */
   | { readonly type: 'project.forget'; readonly path: string }
-  /** A setting changed in a page: kept by localixd for every client (`prefs.ts`). */
-  | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
-  /** A page flag set or cleared: kept by localixd for every client, as `page.<name>` (`prefs.ts`). */
-  | { readonly type: 'flag'; readonly name: string; readonly on: boolean }
+  | PrefIntent
   /** localixd restarts itself (`_ai.localix/daemon/restart`); every client links again. */
   | { readonly type: 'daemon.restart' }
   /** The localixd screen starts or stops following the daemon's own log. */

@@ -82,7 +82,8 @@ function ChatMenu(props: {
 
 export function TopBar({ store, folder, server, drawer, rename, remove }: TopBarProps) {
   const { view, route } = useSyncExternalStore(store.subscribe, store.snapshot)
-  const place = `${folderName(folder)} · ${server}`
+  // With no server there is no folder either: the server's word alone, not a bare "/".
+  const place = folder === '' ? server : `${folderName(folder)} · ${server}`
   if (!('session' in route)) {
     return (
       <>

@@ -182,16 +182,3 @@ fn quit_is_answered_before_the_app_ends() {
     Home::wait_gone(pid);
     assert!(!Home::alive(pid), "the server still runs");
 }
-
-#[test]
-fn a_terminal_is_a_plain_terminal_with_nothing_of_the_app_in_it() {
-    let home = home("plain");
-    let project = home.dir().join("shop");
-    std::fs::create_dir_all(project.join(".git")).unwrap();
-    let command = r#"printf 'is=%s:%s:%s.' "${LOCALIX_CODE_PANE-none}" "${LOCALIX_CODE_PANE_PROJECT-none}" "$(command -v localix-code || echo none)"; sleep 20"#;
-    let open = json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "."});
-    let (ok, text) = home.window(&project, &open.to_string());
-    assert!(ok, "{text}");
-    let said: String = text.split_whitespace().collect();
-    assert!(said.contains("is=none:none:none."), "{text}");
-}

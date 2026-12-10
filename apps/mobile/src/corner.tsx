@@ -2,7 +2,8 @@
  * The phone's own parts over the chat, drawn in the chat's corner: the top bar (`TopBar`), the
  * drawer that holds where the person is, and the sheets opened from them: the servers and a
  * server's form, the projects and the folder walk, a file of the project, the settings, and the
- * chat menu's rename and delete, and the servers' own sheets (`server-sheets.tsx`).
+ * chat menu's rename and delete, the servers' own sheets (`server-sheets.tsx`), and a terminal of
+ * the server shown in place of the chat (`terminal.tsx`).
  */
 import type { Request } from '@localix-code/runtime'
 import type { Intent } from '@localix-code/contracts'
@@ -17,6 +18,7 @@ import type { ChatQuestion } from './chat-sheets.tsx'
 import { ChatSheets } from './chat-sheets.tsx'
 import { chatFolders } from './folders.ts'
 import { TopBar } from './top-bar.tsx'
+import { PhoneTerminal } from './terminal.tsx'
 import type { Daemons } from './connections.ts'
 import { useConnectionName } from './connection-name.ts'
 import { StoppedCover } from './local-stopped.tsx'
@@ -99,6 +101,7 @@ export function PhoneCorner(props: CornerProps) {
       />
       <ServerSheets store={store} daemons={daemons} sheets={sheets} />
       <ChatSheets store={store} question={question} close={() => setQuestion(null)} />
+      <PhoneTerminal store={store} />
       <SettingsSheet
         store={store}
         daemons={daemons}

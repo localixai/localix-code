@@ -2690,6 +2690,13 @@
   font-size: var(--lx-text-base);
 }
 
+/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs. */
+@media (pointer: coarse) {
+  .lx-button-block {
+    height: 48px;
+  }
+}
+
 .lx-button-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3967,7 +3974,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
 .lx-welcome-top {
   display: flex;
   justify-content: flex-end;
-  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  /* In the foot's column, so Skip and Next share one right edge on every width. */
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: var(--lx-space-2) var(--lx-space-5) 0;
 }
 
 .lx-welcome-body {
@@ -4095,33 +4106,6 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   }
 }
 
-.lx-welcome-points {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-2);
-  margin: var(--lx-space-2) 0 0;
-  padding: 0;
-  max-width: 26rem;
-  list-style: none;
-  text-align: left;
-  font-size: var(--lx-text-base);
-}
-
-.lx-welcome-points li {
-  display: grid;
-  grid-template-columns: var(--lx-space-4) 1fr;
-  gap: var(--lx-space-2);
-  line-height: var(--lx-leading);
-}
-
-/* A short line before each point, in the faint ink: a mark, not a bullet's blob. */
-.lx-welcome-points li::before {
-  content: '';
-  height: 1px;
-  margin-top: 0.75em;
-  background: var(--lx-fg-faint);
-}
-
 .lx-welcome-cards {
   --lx-fade: var(--lx-space-5);
   /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
@@ -4171,29 +4155,10 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   background: var(--lx-veil-1);
 }
 
-.lx-welcome-card-text {
-  min-width: 0;
-}
-
-.lx-welcome-card-text p {
+.lx-welcome-card-place {
   margin: 0;
-}
-
-.lx-welcome-card-name {
   font-size: var(--lx-text-base);
   font-weight: 600;
-}
-
-.lx-welcome-card-where {
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-}
-
-.lx-welcome-card-text .lx-welcome-card-line {
-  margin-top: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-  line-height: 1.45;
 }
 
 .lx-welcome-offer {
@@ -4266,10 +4231,11 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
   background: var(--lx-fg);
 }
 
-/* A finger needs more than a pointer: every control of the welcome is 44px tall. */
+/* A finger needs more than a pointer: every control of the welcome is 44px tall, and so is a
+   card's "You’re here", so it stands on the line its neighbours' links stand on. */
 @media (pointer: coarse) {
   .lx-welcome .lx-button,
-  .lx-welcome-get {
+  .lx-welcome-offer {
     min-height: 44px;
   }
 }
@@ -4280,6 +4246,7 @@ button.lx-fold-line:focus-visible > .lx-fold-chevron,
     --lx-welcome-pad: var(--lx-space-4);
   }
 
+  .lx-welcome-top,
   .lx-welcome-foot {
     padding-inline: var(--lx-space-4);
   }
@@ -8538,12 +8505,20 @@ img.lx-file-icon {
   background: var(--lx-veil-1);
 }
 
+/* A terminal shown in place of the chat: edge to edge, on the page's own ground. */
+.lx-signin-term-fill {
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
 .lx-signin-screen {
   margin: 0;
   overflow: hidden;
   color: var(--lx-fg);
   font-family: var(--lx-mono);
-  font-size: min(var(--lx-text-sm), calc(100cqi / var(--lx-term-cols) / 0.6));
+  font-size: min(var(--lx-term-font, var(--lx-text-sm)), calc(100cqi / var(--lx-term-cols) / 0.6));
   line-height: 1.3;
   white-space: pre;
 }
@@ -8584,6 +8559,148 @@ img.lx-file-icon {
   line-height: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/*
+ * A terminal of the daemon shown in place of the chat (`terminals/terminal-view.tsx`): its head with
+ * Back, the screen filling what is left, the hidden field over the screen, and the key bar over the
+ * phone's keyboard. The screen itself is `.lx-signin-term` (agents.css), drawn edge to edge.
+ */
+.lx-tty-view {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+}
+
+.lx-tty-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 48px;
+  padding: 0 var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-tty-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg);
+}
+
+/* A long path loses its head, not the folder it ends in: the line is laid right to left, and the
+   path in it is marked left to right (`terminal-view.tsx`) so its slashes stay where they are. */
+.lx-tty-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+/* What the screen fills: the cells are counted from its size, so it has no padding of its own. */
+.lx-tty-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: var(--lx-space-2) var(--lx-space-2) 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Over the screen, unseen: a tap on the screen focuses it, and the keyboard comes up. */
+.lx-tty-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  resize: none;
+  font-size: 16px;
+}
+
+.lx-tty-latest {
+  position: absolute;
+  right: var(--lx-space-2);
+  bottom: var(--lx-space-2);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+}
+
+.lx-tty-said {
+  flex: none;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-tty-said-bad {
+  color: var(--lx-error);
+}
+
+.lx-tty-said-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+}
+
+/* The keys the phone's keyboard lacks: one row over it, sideways when it is wider than the screen. */
+/* The key bar scrolls sideways as every such row does (`.lx-across`): the edge with more keys past
+   it fades, so a key is never cut by the screen's edge without a sign there are more. */
+.lx-tty-keys {
+  /* A key is near the ground's colour: the fade is wide enough to read as "more past here". */
+  --lx-fade: 32px;
+  flex: none;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-1) var(--lx-space-2) calc(var(--lx-space-1) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-key {
+  flex: 1 0 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.lx-tty-key:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-tty-key[aria-pressed='true'] {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
 }
 
 /* The localixd panel (`home/daemon-panel.tsx`): localixd's state at the top, then groups of the
@@ -9543,4 +9660,19 @@ body {
 html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-drawer, .lx-sw, .lx-drop-note, .lx-jump) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+}
+
+/* The line over the composer hides what scrolls under it with the chat's ground (usage.css),
+   which on glass is clear: there it stands on the window's ground, or, with the glass showing,
+   on nothing, and what scrolls fades out under it instead. Any ground of its own over the
+   window's glass would show as a band. */
+html[data-glass] .lx-quota-warning {
+  background: linear-gradient(to top, var(--ground) 70%, transparent);
+}
+html[data-glass]:not([data-reduced]) .lx-quota-warning {
+  background: none;
+}
+html[data-glass]:not([data-reduced]) .lx-app:has(.lx-dock .lx-alert) :is(.lx-scroller, .lx-home, .lx-draft-body) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent calc(100% - 28px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent calc(100% - 28px));
 }

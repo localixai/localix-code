@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{code, input};
+use super::{code, input, named};
 use crate::surface::{Key, KeyAction, KeyCode, Mods, OptionMeta};
 
 fn sent(key: &Key, meta: OptionMeta) -> Option<Value> {
@@ -88,4 +88,42 @@ fn each_place_has_its_w3c_name() {
     assert_eq!(code(KeyCode::F(12)).as_deref(), Some("F12"));
     assert_eq!(code(KeyCode::Numpad(0)).as_deref(), Some("Numpad0"));
     assert_eq!(code(KeyCode::MetaLeft), None);
+}
+
+/// What a call naming `name` sends.
+fn called(name: &str) -> Option<Value> {
+    named(name).map(|event| serde_json::to_value(event).unwrap())
+}
+
+#[test]
+fn a_key_a_call_names_is_its_place_and_one_character_is_typed() {
+    assert_eq!(
+        called("Enter"),
+        Some(json!({"type": "key", "code": "Enter"}))
+    );
+    assert_eq!(
+        called("arrow-up"),
+        Some(json!({"type": "key", "code": "ArrowUp"}))
+    );
+    assert_eq!(called("F12"), Some(json!({"type": "key", "code": "F12"})));
+    assert_eq!(
+        called("Shift-Tab"),
+        Some(json!({"type": "key", "code": "Tab", "mods": {"shift": true}}))
+    );
+    assert_eq!(called("q"), Some(json!({"type": "text", "text": "q"})));
+    assert_eq!(called("F13"), None);
+    assert_eq!(called("Hyper"), None);
+}
+
+#[test]
+fn control_with_a_letter_is_that_letter_held_with_control() {
+    let ctrl_c = Some(json!({"type": "key", "code": "KeyC", "text": "c", "mods": {"ctrl": true}}));
+    for name in ["Ctrl-C", "ctrl+c", "ctrlc", "Ctrl C"] {
+        assert_eq!(called(name), ctrl_c, "{name}");
+    }
+    assert_eq!(
+        called("Ctrl-["),
+        Some(json!({"type": "text", "text": "\u{1b}"}))
+    );
+    assert_eq!(called("Ctrl-1"), None);
 }

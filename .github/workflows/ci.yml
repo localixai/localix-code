@@ -39,9 +39,6 @@ jobs:
           persist-credentials: false
       - run: apps/desktop/scripts/check-versions.sh
       - run: sh -n install.sh
-      # The terminal core is built from source on Linux, with the Zig its bindings take.
-      - name: Zig for the terminal core
-        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       # ssh-keygen for the tests of localixd's install (they sign a test release); the lab's
       # runner image lacks it and allows apt-get through sudo for a workflow's own packages.
       - name: ssh-keygen on the lab's runners
@@ -57,9 +54,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The terminal core is built from source on Linux, with the Zig its bindings take.
-      - name: Zig for the terminal core
-        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       - name: cargo check on the rust-version of Cargo.toml
         run: |
           msrv=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' apps/desktop/Cargo.toml)

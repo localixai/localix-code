@@ -83,6 +83,26 @@ slot), drawn in place: the wait for the browser, a field for a code, its output 
 and Cancel. The app names no agent's command itself. Keys a server holds (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY`, `CODEX_API_KEY`) reach the adapters through its `harnesses.toml`.
 
+## Terminals
+
+The drawer's Terminals page lists the server's terminals, whichever device opened them: the
+phone's, the app's on a Mac, the editor's. Each row is named by what runs in it (a program's
+title, else the program; a shell waiting, its folder) and says under it only what its name does
+not: where it runs, how it ended, or that its program needs the person. New terminal opens the
+person's shell in the project. A terminal lives in localixd, not in the phone: going back to the
+chat stops showing it, and it goes on; it ends only when its program does, and Close lets an
+ended one go on every device. The device the person is at sizes it: showing it here fits it to
+the phone, turned or with the keyboard up.
+
+What is typed goes through a hidden field the system keyboard writes into, read by what changed
+(`packages/ui/src/terminals/typed.ts`), so swipe typing, corrections and a long press's Paste all
+reach the program as text, and Backspace and Enter as keys. A row of keys over the keyboard has
+what it lacks: Esc, Tab, Ctrl and Alt (held for the next key), the arrows, and the symbols a shell
+asks for; it scrolls sideways where the screen is narrow. A drag moves through the history, and a
+full-screen program gets arrows; Latest comes back to the end. Two fingers pinched set the font's
+size, kept on this phone. While a program reads a password, a line says that what is typed is not
+shown, and the keyboard offers no suggestions.
+
 ## Touch
 
 A swipe to the right across the chat pulls the drawer out under the finger, never from the

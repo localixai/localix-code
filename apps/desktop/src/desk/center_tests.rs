@@ -11,6 +11,7 @@ use super::super::tests::{caller, desk, desk_on};
 use super::super::{Call, Desk};
 use super::*;
 use crate::surface::Surface;
+use crate::terminal::Since;
 use crate::testing::Scratch;
 
 /// What the center shows now, once the feed has told it all that changed.
@@ -123,7 +124,7 @@ fn a_program_that_ended_is_news_until_its_tab_is_closed_from_the_center() {
     let open = json!({"action": "open", "kind": "terminal", "command": "sleep 1; exit 3", "yield_ms": 200});
     desk.window(&me, &open).unwrap();
     let session = desk.session(1).unwrap();
-    let _ = session.wait(None, 0, Duration::from_secs(5));
+    let _ = session.wait(None, Since::Now, Duration::from_secs(5));
     assert!(session.ended());
 
     let events = shown(&desk);
@@ -149,11 +150,13 @@ fn what_a_program_asks_to_tell_the_person_waits_until_they_type_in_its_terminal(
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let command =
-        r"printf '\033]9;4;1;50\007\033]777;notify;Agent;Needs your answer\007said'; sleep 20";
-    let open =
-        json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "said"});
+    let open = json!({"action": "open", "kind": "terminal", "command": "printf said; sleep 20",
+        "wait_for": "said"});
     desk.window(&me, &open).unwrap();
+    // The program rings a notice (OSC 777), as localixd tells it.
+    let session = desk.session(1).unwrap();
+    let notice = json!({ "title": "Agent", "body": "Needs your answer" });
+    crate::testing::tell(&session, "notice", notice);
 
     let events = shown(&desk);
     assert_eq!(events.len(), 1, "{events:?}");
@@ -167,7 +170,6 @@ fn what_a_program_asks_to_tell_the_person_waits_until_they_type_in_its_terminal(
     assert_eq!(said.words, "Agent: Needs your answer");
 
     // What the window answers the program for them is not the person; a key of theirs is.
-    let session = desk.session(1).unwrap();
     Surface::text(&*session, "\x1b[2;2R");
     assert_eq!(shown(&desk).len(), 1);
     Surface::text(&*session, "y");

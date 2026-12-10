@@ -93,9 +93,6 @@ jobs:
           persist-credentials: false
       - run: apps/desktop/scripts/check-versions.sh ${TAG:+"$TAG"}
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
-      # The terminal core is built from source on Linux, with the Zig its bindings take.
-      - name: Zig for the terminal core
-        run: apps/desktop/scripts/install-zig.sh >> "$GITHUB_PATH"
       - run: cargo build --release --locked
       - name: No newer glibc than 2.35
         run: |

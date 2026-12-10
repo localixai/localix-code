@@ -124,7 +124,7 @@ fn an_end_is_said_under_what_the_program_left() {
     screen.take(&frame(true, json!([]), json!([])));
     let mut drawn = Frame::default();
     screen.fill(&mut drawn, false);
-    screen.end(Some(&super::Integer::from(3_u32)));
+    screen.end(Some(3));
     assert!(screen.fill(&mut drawn, false));
     assert_eq!(drawn.ended.as_deref(), Some("(the program exited with 3)"));
 }

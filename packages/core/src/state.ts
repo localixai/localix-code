@@ -23,6 +23,9 @@ import type { McpServer, RpcId } from '@localix-ai/localixd-sdk'
 import type { PatchFile } from '@localix-code/patch'
 
 /** The first prompt a new session is to send (`session.new` with a prompt). */
+/** What a call on one of the person's terminals was: its answer is read by it. */
+export type TermAction = 'list' | 'open' | 'attach' | 'other'
+
 export interface Launch {
   readonly key: PromptKey
   readonly parts: readonly PromptPart[]
@@ -59,6 +62,8 @@ export type Tag =
       readonly id: HarnessId
       readonly action: 'open' | 'input' | 'close'
     }
+  /** A call on one of the person's terminals (`person-terminals.ts`). */
+  | { readonly kind: 'term'; readonly action: TermAction }
   | { readonly kind: 'watch' }
   | {
       readonly kind: 'new'

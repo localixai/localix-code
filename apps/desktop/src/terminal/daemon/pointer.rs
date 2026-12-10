@@ -17,7 +17,7 @@ const WHEEL_MOST: i64 = 1000;
 
 /// What a viewer does to its own selection, by cells of the rows it is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Select {
+pub(in crate::terminal) enum Select {
     Start(u16, u16),
     Extend(u16, u16),
     Word(u16, u16),
@@ -28,14 +28,14 @@ pub(super) enum Select {
 
 /// What a pointer event tells the daemon.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum Told {
+pub(in crate::terminal) enum Told {
     Input(TerminalInput),
     Select(Select),
 }
 
 /// What is kept of the pointer between its events.
 #[derive(Debug, Default)]
-pub(super) struct Pointer {
+pub(in crate::terminal) struct Pointer {
     /// The button the program was told is down.
     held: Option<Button>,
     /// The last press: when, where, and which of a run of clicks it was (1 to 3).
@@ -51,7 +51,7 @@ pub(super) struct Pointer {
 impl Pointer {
     /// `mouse` over a grid of `(columns, lines)` drawn in `geometry`, `taken` while the program
     /// reads the mouse: where it went, and what the daemon is told.
-    pub(super) fn mouse(
+    pub(in crate::terminal) fn mouse(
         &mut self,
         mouse: &Mouse,
         geometry: &Geometry,
@@ -78,7 +78,7 @@ impl Pointer {
     }
 
     /// Everything selected, as the menu's Select All asks.
-    pub(super) fn select_all(&mut self) -> Told {
+    pub(in crate::terminal) fn select_all(&mut self) -> Told {
         self.selected = true;
         Told::Select(Select::All)
     }
@@ -146,7 +146,7 @@ impl Pointer {
 /// The wheel turned by `lines` (more than 0 toward history) over the pointer's cell: the event
 /// the daemon takes, which reports it to a program that reads the mouse, sends arrows to a
 /// full-screen one that asked, and else moves this viewer's rows.
-pub(super) fn wheel(
+pub(in crate::terminal) fn wheel(
     lines: i32,
     mouse: &Mouse,
     geometry: &Geometry,

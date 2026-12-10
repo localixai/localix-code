@@ -74,7 +74,7 @@ test('every product has its own first step and a card in the second', () => {
   for (const product of PRODUCTS) {
     const face = productFace(product)
     expect(face.here.title.length).toBeGreaterThan(0)
-    expect(face.here.points.length).toBe(3)
+    expect(face.here.lead.length).toBeGreaterThan(0)
   }
   expect(new Set(PRODUCTS.map((product) => productFace(product).here.title)).size).toBe(4)
 })

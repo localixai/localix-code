@@ -74,12 +74,6 @@ impl Desk {
     }
 }
 
-/// The coding agent's program process `pid` is, or descends from (the nearest), and the
-/// folder that program works in.
-pub fn agent_of(pid: libc::pid_t) -> Option<(String, Option<PathBuf>)> {
-    crate::terminal::lineage::program_among(pid, crate::browser::agent_runs)
-}
-
 #[cfg(test)]
 #[path = "leads_tests.rs"]
 mod tests;

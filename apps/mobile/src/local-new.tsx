@@ -4,6 +4,7 @@
  * serves the first screen and the sheet that adds a server; the agents of a server that runs are
  * added with it too (`only` the ones it lacks, Install).
  */
+import { Button } from '@localix-code/ui'
 import { useEffect, useState } from 'react'
 
 import { AGENT_MARK } from './agent-marks.tsx'
@@ -64,8 +65,7 @@ export function LocalNew({ local, only, act, done, base }: LocalNewProps) {
     <div className="local-new flex flex-col gap-5">
       {base ? (
         <p className="phone-note">
-          Ubuntu, Node.js and localixd run inside this app: no root, nothing else to install. About{' '}
-          {megabytes(total)} to download.
+          Everything runs inside this app. About {megabytes(total)} to download.
         </p>
       ) : (
         <p className="phone-note">About {megabytes(total)} to download.</p>
@@ -87,14 +87,9 @@ export function LocalNew({ local, only, act, done, base }: LocalNewProps) {
           {said}
         </p>
       )}
-      <button
-        type="button"
-        className="phone-primary"
-        disabled={busy || (!base && chosen.size === 0)}
-        onClick={go}
-      >
+      <Button look="ink" block disabled={busy || (!base && chosen.size === 0)} onClick={go}>
         {act}
-      </button>
+      </Button>
     </div>
   )
 }

@@ -58,6 +58,14 @@ pub(super) fn desk() -> Arc<Desk> {
     desk_on(Arc::new(crate::store::Store::memory().unwrap()))
 }
 
+/// A stand-in for localixd holding at most `most` terminals, `desk`'s terminals opened on it:
+/// kept as long as they are.
+pub(super) fn room(desk: &Desk, most: usize) -> crate::testing::Terminals {
+    let daemon = crate::testing::terminals(most);
+    desk.open_terminals_on(daemon.client.clone());
+    daemon
+}
+
 /// A desk with no window, keeping what it keeps in `store`: two in turn on one store are a desk
 /// and the same desk after a restart.
 pub(super) fn desk_on(store: Arc<crate::store::Store>) -> Arc<Desk> {

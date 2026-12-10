@@ -33,7 +33,7 @@ use crate::lock;
 pub type Starter = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
 
 /// How long a request waits for its answer.
-pub(super) const ANSWER_MOST: Duration = Duration::from_secs(10);
+pub(in crate::terminal) const ANSWER_MOST: Duration = Duration::from_secs(10);
 /// How long a git read waits: localixd gives git ten seconds, and a little to answer.
 pub(super) const GIT_READ_MOST: Duration = Duration::from_secs(15);
 /// How long a git change waits: a commit's hooks or a pull may take two minutes in localixd.
@@ -45,6 +45,8 @@ const WAITING: usize = 256;
 pub(crate) trait Listener: Send + Sync {
     fn frame(&self, frame: &TerminalsFrameNotification);
     fn exited(&self, exited: &TerminalsExitedNotification);
+    /// What else its program or its shell told (`told.rs`).
+    fn told(&self, told: &super::told::Told);
     /// The daemon no longer has it (it restarted), or cannot be reached.
     fn lost(&self, why: &str);
 }
@@ -120,13 +122,17 @@ impl Client {
     }
 
     /// Request `method` and wait for its answer.
-    pub(super) fn call(&self, method: &str, params: &impl Serialize) -> Result<Value, String> {
+    pub(in crate::terminal) fn call(
+        &self,
+        method: &str,
+        params: &impl Serialize,
+    ) -> Result<Value, String> {
         self.ask(method, params, ANSWER_MOST)
     }
 
     /// Request `method` and wait for its answer `within` at most: what a view must show at once
     /// (a copy's text, a find's count, a link) is asked so, never held longer than that.
-    pub(super) fn ask(
+    pub(in crate::terminal) fn ask(
         &self,
         method: &str,
         params: &impl Serialize,
@@ -138,7 +144,7 @@ impl Client {
 
     /// Request `method` and wait for its answer `within` at most, an error as the daemon
     /// answered it: what a caller tells apart by its code or its reason.
-    pub(super) fn refusable(
+    pub(in crate::terminal) fn refusable(
         &self,
         method: &str,
         params: &impl Serialize,
@@ -158,7 +164,7 @@ impl Client {
     }
 
     /// Request `method` without waiting: an error the daemon answers is logged.
-    pub(super) fn tell(&self, method: &str, params: &impl Serialize) {
+    pub(in crate::terminal) fn tell(&self, method: &str, params: &impl Serialize) {
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed);
         let sent = (wire::request(id, method, params).ok_or_else(|| "no JSON".to_owned()))
             .and_then(|line| self.send(line));
@@ -168,11 +174,11 @@ impl Client {
     }
 
     /// `listener` hears terminal `id`'s notifications for as long as it lives.
-    pub(super) fn listen(&self, id: &str, listener: Weak<dyn Listener>) {
+    pub(in crate::terminal) fn listen(&self, id: &str, listener: Weak<dyn Listener>) {
         lock(&self.inner.heard).insert(id.to_owned(), listener);
     }
 
-    pub(super) fn forget(&self, id: &str) {
+    pub(in crate::terminal) fn forget(&self, id: &str) {
         lock(&self.inner.heard).remove(id);
     }
 
@@ -258,6 +264,11 @@ impl Inner {
             Incoming::Exited(exited) => {
                 if let Some(listener) = to(&exited.terminal_id) {
                     listener.exited(&exited);
+                }
+            }
+            Incoming::Told { terminal, told } => {
+                if let Some(listener) = to(&terminal) {
+                    listener.told(&told);
                 }
             }
             Incoming::Prefs(changed) => {

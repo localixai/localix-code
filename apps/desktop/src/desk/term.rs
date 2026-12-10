@@ -1,8 +1,10 @@
-//! A terminal's tab: starting a program in a session, typing into it, reading its screen.
+//! A terminal's tab: starting a program in a session (a terminal of localixd's), typing into it,
+//! reading its screen.
 
 mod daemon;
 pub(super) use daemon::shared as daemon_client;
 mod listen;
+mod person;
 mod room;
 
 pub(super) use room::{Room, are_open};
@@ -13,10 +15,10 @@ use std::sync::atomic::Ordering;
 use serde_json::Value;
 
 use crate::feed::{Entity, Op};
-use crate::terminal::{DEFAULT_WAIT, Session, Until, View};
+use crate::terminal::daemon::{Client, Refused};
+use crate::terminal::{DEFAULT_WAIT, Opening, Session, Since, Until, View};
 
 use super::args::{strings, text, waits};
-use super::ledger::Facts;
 use super::{Call, Desk, Output};
 
 /// The most text one `input` types, and the most keys one call presses.
@@ -47,7 +49,7 @@ impl Desk {
         )?;
         let wanted = text(args, "wait_for");
         let most = waits(args, DEFAULT_WAIT);
-        let until = session.wait(wanted, 0, most);
+        let until = session.wait(wanted, Since::Opened, most);
         let output = Output {
             report: until.said(wanted, most),
             state: Some(session.snapshot()),
@@ -63,6 +65,8 @@ impl Desk {
 
     /// A session in a tab of the window (where there is one), its id and handle. The tab is of
     /// project `group`; `aside`, it opens beside the tab in sight and does not take the window.
+    /// `vars`, the environment of the agent that asked for it, is the whole of its shell's (the
+    /// agent's terminal runs as the agent does); without them, the daemon's own.
     pub(super) fn start_session(
         &self,
         command: &str,
@@ -72,24 +76,34 @@ impl Desk {
         before: &str,
     ) -> Result<(u32, Arc<Session>), String> {
         let _starting = crate::lock(&self.starting);
-        let open = crate::lock(&self.sessions).len();
-        if open >= self.room.most() {
-            // Room is made only of a terminal whose program ended: a program that runs is never
-            // ended for another, whatever became of its tab.
-            let Some(ended) = self.ended_session(group) else {
-                let refused = self.room.refuse(group, command, open);
-                self.feed.record(&Entity::Room, Op::Upserted);
-                return Err(refused);
-            };
-            // Its tab goes as any closed one: no longer anyone's, closed in the ledger.
-            self.let_go(&format!("t{ended}"));
-            self.drop_session(ended);
-        }
+        let client = self.terminals()?;
+        let opening = Opening {
+            command,
+            dir,
+            before,
+            env: vars,
+        };
+        let session = match Session::open(&client, &opening) {
+            Err(refused) if refused.no_room() => {
+                // Room is made only of a terminal whose program ended: a program that runs is
+                // never ended for another, whatever became of its tab.
+                let Some(ended) = self.ended_session(group) else {
+                    return Err(self.no_room(group, command, &refused));
+                };
+                // Its tab goes as any closed one: no longer anyone's, closed in the ledger.
+                self.let_go(&format!("t{ended}"));
+                self.drop_session(ended);
+                Session::open(&client, &opening)
+            }
+            opened => opened,
+        };
+        let session = match session {
+            Ok(session) => Arc::new(session),
+            Err(refused) if refused.no_room() => return Err(self.no_room(group, command, &refused)),
+            Err(refused) => return Err(format!("could not start it: {refused}")),
+        };
         let id = self.next_terminal.fetch_add(1, Ordering::SeqCst);
-        let session = Session::start_after(command, dir, vars, None, before)
-            .map_err(|e| format!("could not start it: {e}"))?;
-        let session = Arc::new(session);
-        if let Some(view) = self.view(id, command, (group, aside), (&session, dir)) {
+        if let Some(view) = self.view(id, command, (group, aside), &session) {
             session.keep_view(view);
         }
         self.hear_session(id, &session, dir);
@@ -101,6 +115,33 @@ impl Desk {
         Ok((id, session))
     }
 
+    /// The connection terminals open over: this desk's own, where a test gave it one, else the
+    /// app's one connection to localixd (in a unit test, the tests' shared stand-in for it).
+    pub(super) fn terminals(&self) -> Result<Client, String> {
+        #[cfg(test)]
+        let shared = || Some(crate::testing::shared_terminals());
+        #[cfg(not(test))]
+        let shared = || daemon::shared().cloned();
+        (self.terminals.get().cloned().or_else(shared))
+            .ok_or_else(|| "no terminal can open: localixd's folder is not known".to_owned())
+    }
+
+    /// Terminals open over `client` from now on: a test's stand-in for localixd.
+    #[cfg(test)]
+    pub(super) fn open_terminals_on(&self, client: Client) {
+        let _ = self.terminals.set(client);
+    }
+
+    /// Localix's daemon `refused` a terminal of project `group` running `command` for want of
+    /// room: kept for the Event Center, and the words that say so.
+    fn no_room(&self, group: &str, command: &str, refused: &Refused) -> String {
+        log::info!("localixd has no room for another terminal: {refused}");
+        let open = crate::lock(&self.sessions).len();
+        let words = self.room.refuse(group, command, open);
+        self.feed.record(&Entity::Room, Op::Upserted);
+        words
+    }
+
     /// The tab that shows session `id`, where a window shows: the window draws the session in
     /// it, woken as its screen changes; the session holds it, and closes it as it closes.
     fn view(
@@ -108,7 +149,7 @@ impl Desk {
         id: u32,
         command: &str,
         (group, aside): (&str, bool),
-        (session, dir): (&Arc<Session>, &std::path::Path),
+        session: &Arc<Session>,
     ) -> Option<View> {
         let browser = self.browser.as_ref()?;
         let shown = if command.trim().is_empty() {
@@ -122,24 +163,11 @@ impl Desk {
         if aside {
             browser.aside(&format!("t{id}"));
         }
-        // While the switch is on, a shell's tab draws a terminal of localixd's (term/daemon.rs);
-        // an agent's stays the app's, as the daemon runs no command it is not given by a harness.
-        let shell = command.trim().is_empty();
-        let daemon = shell.then(|| daemon::surface(dir)).flatten();
-        let surface: Arc<dyn crate::surface::Surface> = match &daemon {
-            Some(daemon) => Arc::clone(daemon) as _,
-            None => Arc::clone(session) as _,
-        };
-        let panel = browser.term(id, &title, surface);
+        let panel = browser.term(id, &title, Arc::clone(session) as _);
         let wake = panel.waker();
-        match daemon {
-            Some(daemon) => daemon.on_changed(move || {
-                let _ = wake();
-            }),
-            None => session.on_changed(move || {
-                let _ = wake();
-            }),
-        }
+        session.on_changed(move || {
+            let _ = wake();
+        });
         Some(Box::new(panel))
     }
 
@@ -204,13 +232,7 @@ impl Desk {
         }
         let wanted = text(args, "wait_for");
         let keys = strings(args, "keys");
-        // What the input itself holds the terminal echoes: the wait is for the program's output.
-        // With nothing to type, it is for the answer to what was typed last.
         let typing = !input.is_empty() || !keys.is_empty();
-        let before = wanted.map_or(0, |wanted| match typing {
-            true => session.count(wanted) + input.matches(wanted).count(),
-            false => session.count_before_typed(wanted),
-        });
         if keys.len() > MAX_KEYS {
             return Err(format!("`keys` is at most {MAX_KEYS}: press them in parts"));
         }
@@ -220,7 +242,9 @@ impl Desk {
         // A read alone (nothing typed, nothing to wait for, no time asked) is the screen now.
         let read = !typing && wanted.is_none() && args.get("yield_ms").is_none();
         let most = waits(args, DEFAULT_WAIT);
-        let until = (!read).then(|| session.wait(wanted, before, most));
+        // The text is counted from the last input, its own echo with it: the wait is for the
+        // program's answer, which may have come before the wait began.
+        let until = (!read).then(|| session.wait(wanted, Since::Typed, most));
         Ok(Output {
             report: until.map_or_else(
                 || "The screen now.".into(),
@@ -238,116 +262,6 @@ impl Desk {
         }
         self.drop_session(id);
         Ok(format!("Closed t{id}."))
-    }
-
-    /// A terminal the person asked for with "+" in the project grouped as `group`, in the
-    /// project's folder: their shell, or `command` (a coding agent's program) when it is one.
-    pub(super) fn person_terminal(
-        &self,
-        call: &Call,
-        group: &str,
-        command: &str,
-    ) -> Result<(), String> {
-        self.person_terminal_after(call, group, command, "")
-    }
-
-    /// `person_terminal`, titled `title` rather than by its command line (a long one).
-    pub(super) fn person_terminal_titled(
-        &self,
-        call: &Call,
-        group: &str,
-        command: &str,
-        title: &str,
-    ) -> Result<(), String> {
-        (self.terminal_of_person(call, group, command, title, "")).map(drop)
-    }
-
-    /// `person_terminal`, its screen showing `before` first, dimmed: a terminal restored.
-    pub(super) fn person_terminal_after(
-        &self,
-        call: &Call,
-        group: &str,
-        command: &str,
-        before: &str,
-    ) -> Result<(), String> {
-        (self.terminal_of_person(call, group, command, command, before)).map(drop)
-    }
-
-    /// The person's terminal, as each way of asking for one starts it: its tab's key.
-    pub(super) fn terminal_of_person(
-        &self,
-        call: &Call,
-        group: &str,
-        command: &str,
-        title: &str,
-        before: &str,
-    ) -> Result<String, String> {
-        self.terminal_placed(call, group, (command, title, before), None)
-    }
-
-    /// `terminal_of_person`, put on a side of a pane (`split`: its row and the side) in that
-    /// pane's tab rather than a tab of its own: opened aside, and shown once it is there.
-    pub(super) fn terminal_placed(
-        &self,
-        call: &Call,
-        group: &str,
-        (command, title, before): (&str, &str, &str),
-        split: Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
-    ) -> Result<String, String> {
-        self.terminal_in(call, group, (command, title, before), (split, false))
-    }
-
-    pub(super) fn terminal_in(
-        &self,
-        call: &Call,
-        group: &str,
-        parts: (&str, &str, &str),
-        place: (
-            Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
-            bool,
-        ),
-    ) -> Result<String, String> {
-        self.terminal_with(call, group, parts, (place.0, place.1, false))
-    }
-
-    /// `terminal_in`; `quiet`, it joins the session of the pane `call` comes from out of focus,
-    /// though the person asked for it (`Facts::quiet`).
-    pub(super) fn terminal_with(
-        &self,
-        call: &Call,
-        group: &str,
-        (command, title, before): (&str, &str, &str),
-        (split, work, quiet): (
-            Option<(crate::ledger::Row, crate::layout::geometry::Side)>,
-            bool,
-            bool,
-        ),
-    ) -> Result<String, String> {
-        let aside = split.is_some() || (work && call.from.is_some());
-        // An agent's own command, as "+" starts it, names the new session itself: its terminal
-        // knows which one it runs from the start.
-        let pinned = crate::browser::agent_pinned(command);
-        let command = pinned.as_deref().unwrap_or(command);
-        let (id, _) = self.start_session(command, call.cwd, call.vars, (group, aside), before)?;
-        let facts = Facts {
-            title,
-            cwd: Some(call.cwd),
-            command: Some(command).filter(|command| !command.is_empty()),
-            split,
-            work,
-            quiet,
-            ..Facts::default()
-        };
-        let key = format!("t{id}");
-        self.own(&key, call, crate::ledger::Kind::Terminal, facts);
-        // Its agent, if one is in front already, is kept now that its pane has a row.
-        self.agent_fronted(id);
-        // Put beside a pane, it is in sight once its tab holds it: the person asked for it, so
-        // it takes the keys as their own click on it would.
-        if let (Some(_), Some(browser)) = (split, &self.browser) {
-            browser.click(&format!("show {key}"));
-        }
-        Ok(key)
     }
 }
 

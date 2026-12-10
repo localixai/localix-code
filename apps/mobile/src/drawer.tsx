@@ -11,7 +11,7 @@
  */
 import type { Request } from '@localix-code/runtime'
 import type { PageStore } from '@localix-code/ui'
-import { SessionList } from '@localix-code/ui'
+import { fitTerminal, SessionList, TerminalList, terminalFont } from '@localix-code/ui'
 import type { LucideIcon } from 'lucide-react'
 import { Coffee, FolderOpen, Search, Server, Settings, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -78,6 +78,39 @@ function Chats(props: {
       }}
       start={null}
       query={query}
+    />
+  )
+}
+
+/**
+ * The size a terminal opens at before its view measures itself: the phone's width, and about the
+ * half of its height the keyboard leaves.
+ */
+const firstSize = () => fitTerminal(window.innerWidth, window.innerHeight * 0.5, terminalFont())
+
+/**
+ * The person's terminals on this server, those opened on the computer among them: one opens in
+ * place of the chat, sized to this phone. The list is asked again each time the page is drawn.
+ */
+function Terminals(props: {
+  readonly store: PageStore
+  readonly folder: string
+  readonly close: () => void
+}) {
+  const { store, folder, close } = props
+  const { view } = useSyncExternalStore(store.subscribe, store.snapshot)
+  useEffect(() => store.host.post({ type: 'term.list' }), [store])
+  return (
+    <TerminalList
+      list={view.terminals.list}
+      open={(id) => {
+        close()
+        store.host.post({ type: 'term.show', id, ...firstSize() })
+      }}
+      start={() => {
+        close()
+        store.host.post({ type: 'term.new', cwd: folder, ...firstSize() })
+      }}
     />
   )
 }
@@ -202,6 +235,11 @@ export function PhoneDrawer(props: DrawerProps) {
                 id: 'chats',
                 label: 'Chats',
                 body: <Chats store={store} query="" close={() => setOpen(false)} />,
+              },
+              {
+                id: 'terminals',
+                label: 'Terminals',
+                body: <Terminals store={store} folder={folder} close={() => setOpen(false)} />,
               },
               {
                 id: 'files',

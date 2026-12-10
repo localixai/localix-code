@@ -50,13 +50,13 @@ export function WhereChoice({ phone, computer }: WhereChoiceProps) {
       <Way
         icon={Smartphone}
         title="On this phone"
-        about="Everything installs inside this app. No computer needed."
+        about="Everything installs inside this app."
         choose={phone}
       />
       <Way
         icon={Laptop}
         title="On your computer"
-        about="Use the agents on your Mac or PC from here."
+        about="Use the agents on your Mac or PC."
         choose={computer}
       />
     </div>

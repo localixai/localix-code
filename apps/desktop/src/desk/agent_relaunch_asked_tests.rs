@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use super::tests::{claude, left_with};
 use super::*;
-use crate::desk::restore::agent_resume::tests::{ID, kept, number, shell_vars, soon, stand_in};
+use crate::desk::restore::agent_resume::tests::{ID, kept, number, soon, stand_in};
 use crate::desk::tests::{caller, desk_on};
 use crate::ledger::AgentSession;
 use crate::surface::Surface;
@@ -25,8 +25,7 @@ fn reopened(
         Scratch::new(),
     );
     let bin = scratch.path().join("bin");
-    stand_in(&bin, exit);
-    let mut vars = shell_vars(&scratch.path().join("home"), &bin)?;
+    let mut vars = stand_in(&bin, exit);
     vars.extend(
         extra
             .iter()
@@ -111,7 +110,7 @@ fn a_retry_types_nothing_into_a_program_in_front_and_a_double_click_types_once()
 
 #[test]
 fn a_retry_in_a_shell_that_never_marks_its_prompt_types_once_the_shell_is_in_front() {
-    let unmarked = [("LOCALIX_CODE_SHELL_MARKS", "0")];
+    let unmarked = [(crate::terminal::daemon::stand_in::UNMARKED, "1")];
     let Some((desk, key, _store, _scratch)) = reopened(&claude(Some(ID), 2), Some(1), &unmarked)
     else {
         return;

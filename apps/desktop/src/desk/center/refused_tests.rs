@@ -11,7 +11,7 @@ use crate::testing::Scratch;
 #[test]
 fn a_terminal_not_opened_for_want_of_room_is_one_quiet_line_until_one_opens() {
     let (desk, scratch) = (desk(), Scratch::new());
-    desk.room.hold(1);
+    let _daemon = crate::desk::tests::room(&desk, 1);
     let mine = caller(&desk, scratch.path(), None);
     let open = |command: &str| {
         let open =
@@ -33,7 +33,7 @@ fn a_terminal_not_opened_for_want_of_room_is_one_quiet_line_until_one_opens() {
         (event.title.as_str(), event.detail.as_str()),
         (
             "sleep 22",
-            "Not opened: 1 terminal is open, the most this machine holds"
+            "Not opened: 1 terminal is open, the most localixd holds at once"
         )
     );
     assert_eq!(event.group, crate::projects::key(mine.project.id));

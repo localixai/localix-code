@@ -155,6 +155,14 @@ impl Store {
             let tx = connection
                 .transaction_with_behavior(TransactionBehavior::Immediate)
                 .map_err(text)?;
+            // The schema read first: a connection that opened the file while another process
+            // was making it can answer user_version from its earlier view of the file, and run a
+            // step already done (measured: 8 of 320 runs of the race of eight openers in
+            // store_tests.rs, under load; none with this read).
+            tx.query_row("SELECT count(*) FROM sqlite_schema", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map_err(text)?;
             let done: usize = tx
                 .pragma_query_value(None, "user_version", |row| row.get(0))
                 .map_err(text)?;

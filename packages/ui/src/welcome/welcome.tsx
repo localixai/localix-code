@@ -35,11 +35,6 @@ function Here({ here }: { readonly here: Product }) {
         {step.title}
       </h1>
       <p className="lx-welcome-lead">{step.lead}</p>
-      <ul className="lx-welcome-points">
-        {step.points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
     </>
   )
 }

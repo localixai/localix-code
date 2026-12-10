@@ -183,6 +183,36 @@ describe('the client over the window’s pipe', () => {
     expect(sights().at(-1)).toEqual({ type: 'sight', sight: null })
   })
 
+  /** What the page shows of `posted`: the panel asked last, shut by every route told after it. */
+  const panelOf = (posted: readonly HostMessage[]) => {
+    let shown: string | null = null
+    for (const message of posted) {
+      if ('screen' in message) shown = message.screen
+      else if ('route' in message) shown = null
+    }
+    return shown
+  }
+
+  test('a screen the bar asks as the page links outlasts the route the page is told', async () => {
+    const { client, posted } = tab()
+    client.frame('begun', { folder: '/w/shop' }, 1)
+    client.frame('show', { screen: 'daemon' })
+    await settle()
+    expect(posted.some((message) => 'route' in message)).toBe(true)
+    expect(panelOf(posted)).toBe('daemon')
+  })
+
+  test('a screen the bar asks of an open chat is shown once, with no route after it', async () => {
+    const { client, posted } = tab()
+    client.frame('begun', { folder: '/w/shop' }, 1)
+    await settle()
+    const before = posted.length
+    client.frame('show', { screen: 'daemon' })
+    await settle()
+    expect(posted.slice(before).filter((message) => 'screen' in message)).toHaveLength(1)
+    expect(panelOf(posted)).toBe('daemon')
+  })
+
   test('the window’s bar shows a screen of the chat’s own, and nothing for one it has not', () => {
     const { client, posted } = tab()
     expect(client.frame('show', { screen: 'daemon' })).toBe(true)

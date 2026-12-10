@@ -122,6 +122,15 @@ JXA
 
 start() {
   quit_app
+  # Each theme starts as a first run. localixd keeps the pages' flags (the welcome seen), so it
+  # is stopped and forgets them; the app under test starts it again.
+  local daemon
+  daemon=$(cat "$work/localixd/daemon.pid" 2>/dev/null || true)
+  if [ -n "$daemon" ] && kill "$daemon" 2>/dev/null; then
+    for _ in $(seq 50); do kill -0 "$daemon" 2>/dev/null || break; sleep 0.1; done
+  fi
+  [ ! -f "$work/localixd/daemon.db" ] ||
+    sqlite3 "$work/localixd/daemon.db" "delete from prefs where key like 'page.%'"
   rm -rf "$work/run" "$work/data" "$work/config" "$demo/.localix"
   mkdir -p "$work/run" "$work/data" "$work/config/localix-code"
   chmod 700 "$work/run"
@@ -694,8 +703,16 @@ scenes() {
     has "Undo in the chat puts the agent's file back" "$(same src/cart.ts)" "as-committed"
     has "the file not undone keeps the agent's change" "$(same src/cart.test.ts)" "changed"
     # The Git chips over the composer: the branch opens the window's menu of branches over it,
-    # the change left opens the side's Git.
-    said=$(offered)
+    # the change left opens the side's Git. The chip and the status bar each hear of the file put
+    # back on their own, so they are read until they agree, for as long as the file was waited for.
+    local chip bar
+    for _ in $(seq 20); do
+      said=$(offered)
+      chip=$(changes_chip "$said" | grep -oE '^[0-9]+' || true)
+      bar=$(grep -oE '[0-9]+ changed files?: show them in Git Diff' <<<"$said" | head -1 | grep -oE '^[0-9]+' || true)
+      [ -n "$chip" ] && [ "$chip" = "$bar" ] && break
+      sleep 0.5
+    done
     has "the chips over the composer name the branch" "$said" "Branch master"
     one_count "the chip and the status bar agree after Undo" "$said"
     # A button that opens a menu is a pop-up button (a combobox) to the system.
@@ -725,6 +742,7 @@ scenes() {
     screencapture -x -R "$x,$y,372,$height" "$out/narrowest-$theme.png" 2>/dev/null || true
     tell_app -e "set size of window 1 to {$width, $height}" >/dev/null
     git -C "$demo" checkout -q master
+    git -C "$demo" branch -q -D "$long"
     sleep 1
     # A card of the board run in a chat: In a Chat in its Run menu opens a new chat beside the
     # board, whose first message gives the card to the chat's agent as its worker.
@@ -767,9 +785,14 @@ scenes() {
     card=$(agent-desktop find --app "Localix Code" --name "c4: " 2>/dev/null |
       grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
     [ -z "$card" ] || agent-desktop click "$card" >/dev/null 2>&1 || true
-    sleep 1.5
-    has "the chat offers the card open on the board" \
-      "$(agent-desktop find --app "Localix Code" --name "Leave out Dark theme for the shop" 2>/dev/null || true)" \
+    # The chip comes when the board's change reaches the chat: read until it does, ten seconds.
+    local offered=
+    for _ in $(seq 20); do
+      offered=$(agent-desktop find --app "Localix Code" --name "Leave out Dark theme for the shop" 2>/dev/null || true)
+      grep -q '"Leave out Dark theme for the shop' <<<"$offered" && break
+      sleep 0.5
+    done
+    has "the chat offers the card open on the board" "$offered" \
       '"Leave out Dark theme for the shop'
     shot board-card-offered
     # Create (+) offers the board among what it opens.

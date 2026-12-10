@@ -21,6 +21,7 @@ mod board_session;
 mod board_sight;
 mod board_told;
 mod call;
+mod caller;
 mod center;
 mod chat_context;
 mod chat_sources;
@@ -89,7 +90,7 @@ pub use args::{described, description, guide, schema};
 #[cfg(test)]
 use call::plain;
 pub use call::{Answered, Call, Failure, Output};
-pub use center::agent_of;
+pub use caller::agent_of;
 pub use events::{Events, Quiet, said_block};
 use registry::Registry;
 pub use registry::Said;
@@ -104,8 +105,11 @@ pub struct Desk {
     session_groups: Mutex<HashMap<u32, String>>,
     /// Held while a session starts, so two starts never both take the last place.
     starting: Mutex<()>,
-    /// How many sessions the desk holds, and the ones it had no room for (term/room.rs).
+    /// The terminals localixd had no room for (term/room.rs).
     room: term::Room,
+    /// The connection terminals open over, where a test gave one; else the app's own to
+    /// localixd (term/daemon.rs).
+    terminals: OnceLock<crate::terminal::daemon::Client>,
     next_terminal: AtomicU32,
     registry: Mutex<Registry>,
     served: Served,
@@ -177,8 +181,6 @@ impl Desk {
         events: Arc<dyn Events>,
         store: Arc<crate::store::Store>,
     ) -> Arc<Self> {
-        // A command the app starts in a terminal is looked for where its agents are found.
-        crate::terminal::look_for_commands_on(crate::browser::commands_path);
         // Every project's Git is localixd's, asked over the app's connection; a test serves
         // its own.
         if !cfg!(test) {
@@ -200,6 +202,7 @@ impl Desk {
                 session_groups: Mutex::default(),
                 starting: Mutex::default(),
                 room: term::Room::default(),
+                terminals: OnceLock::new(),
                 next_terminal: AtomicU32::new(1),
                 registry: Mutex::default(),
                 served: Served::default(),
@@ -263,11 +266,6 @@ impl Desk {
         }
         chat_context::follow(&desk);
         desk
-    }
-
-    /// The shells of the terminals to come keep what they read at their start in `folder`.
-    pub fn keep_shell_files_in(&self, folder: PathBuf) {
-        crate::terminal::keep_shell_files_in(folder);
     }
 
     /// What the person sent from the window to `owner`'s tabs since it was last asked, taken;

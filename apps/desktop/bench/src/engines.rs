@@ -1,6 +1,6 @@
-//! The cores compared, each behind `Engine`: localix-code's own (libghostty-vt behind
-//! `localix_code::terminal::Core`), alone and with the frame a view takes after every read, as the app
-//! does when it wakes; then the references; and a baseline that takes nothing, for the memory a
+//! The cores compared, each behind `Engine`: the one localix-code's terminals run on (libghostty-vt
+//! behind `localixd_vt::Ghostty`, localixd's), alone and with the frame a viewer takes after every
+//! read, as the daemon does when it wakes; then the references; and a baseline that takes nothing, for the memory a
 //! process needs before any terminal. Every build lists every engine, so the tables are the same;
 //! one can be made only in a build that links it (its feature), and each is run in the binary
 //! that does (`Home`).

@@ -21,6 +21,7 @@ use super::{Call, Desk};
 use crate::feed::{Entity, Write};
 use crate::layout::{self, Tree};
 use crate::ledger::{self, Kind, Row};
+use crate::terminal::Session;
 
 /// The session a document joins: the tab of its pane `anchor`. `person`, the person opened the
 /// document, and it is the pane in use.
@@ -72,16 +73,14 @@ pub(super) fn takes(
 }
 
 impl Desk {
-    /// The terminal process `pid` runs in: the one whose program it is, or descends from.
+    /// The terminal process `pid` runs in: the one whose program it is, or descends from, as
+    /// localixd says (`terminals/ofProcess`), by the tab of this desk that shows it.
     pub fn pane_of(&self, pid: libc::pid_t) -> Option<String> {
-        let programs: Vec<(libc::pid_t, u32)> = (crate::lock(&self.sessions).iter())
-            .filter_map(|(id, session)| Some((libc::pid_t::try_from(session.pid()).ok()?, *id)))
-            .collect();
-        let pids: Vec<libc::pid_t> = programs.iter().map(|(pid, _)| *pid).collect();
-        let found = crate::terminal::lineage::ancestor(pid, &pids)?;
-        (programs.iter())
-            .find(|(pid, _)| *pid == found)
-            .map(|(_, id)| format!("t{id}"))
+        let client = self.terminals().ok()?;
+        let found = Session::of_process(&client, u32::try_from(pid).ok()?)?;
+        (crate::lock(&self.sessions).iter())
+            .find(|(_, session)| session.id() == found)
+            .map(|(id, _)| format!("t{id}"))
     }
 
     /// The session a document `call` opens was asked from, by one of its panes. An agent's: the

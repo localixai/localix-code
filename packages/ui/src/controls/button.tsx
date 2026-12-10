@@ -32,18 +32,20 @@ export interface ButtonProps extends Native {
   readonly hint?: string | undefined
   /** The full width of its column, 44px tall: a screen's one action at its foot. */
   readonly block?: boolean | undefined
+  /** Sends the form it is in; every other button is `type="button"`, so none sends one by chance. */
+  readonly submit?: boolean | undefined
   readonly children: ReactNode
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { look = 'quiet', icon, hint, block, children, className, ...rest },
+  { look = 'quiet', icon, hint, block, submit, children, className, ...rest },
   ref,
 ) {
   const classes = [LOOK_CLASS[look], block ? 'lx-button-block' : null, className]
     .filter(Boolean)
     .join(' ')
   return (
-    <button ref={ref} type="button" className={classes} {...rest}>
+    <button ref={ref} type={submit ? 'submit' : 'button'} className={classes} {...rest}>
       {icon ? <Icon name={icon} /> : null}
       <span className="lx-button-label">{children}</span>
       {hint ? <Key hint={hint} /> : null}

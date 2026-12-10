@@ -20,13 +20,50 @@ export function charsOf(text: string): string[] {
 
 const NO_MODS: TerminalMods = { shift: false, ctrl: false, alt: false, meta: false }
 
+/**
+ * The keys a keyboard names that type no text of their own; their name is their place on the
+ * keyboard too (`KeyboardEvent.key` and `code` agree).
+ */
+export const NAMED_KEYS: ReadonlySet<string> = new Set([
+  'Enter',
+  'Tab',
+  'Escape',
+  'Backspace',
+  'Delete',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Insert',
+])
+
+/**
+ * The key's place. A phone's on-screen keyboard says what a key is (`key`) and leaves its place
+ * (`code`) empty; the daemon reads a key by its place, so it is told from the name, or from the
+ * letter or digit a key types.
+ */
+export function placeOf(key: string, code: string): string | null {
+  if (code !== '') return code
+  if (NAMED_KEYS.has(key)) return key
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`
+  if (/^[0-9]$/.test(key)) return `Digit${key}`
+  if (key === ' ') return 'Space'
+  return null
+}
+
 /** The key an event is, or null for one the terminal is not sent. */
 export function keyOf(event: KeyboardEvent): TerminalKey | null {
   if (ALONE.has(event.key) || event.nativeEvent.isComposing) return null
   if (event.metaKey && KEPT.has(event.code)) return null
+  const code = placeOf(event.key, event.code)
+  if (code === null) return null
   return {
     type: 'key',
-    code: event.code,
+    code,
     text: charsOf(event.key).length === 1 ? event.key : null,
     mods: { shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey },
   }

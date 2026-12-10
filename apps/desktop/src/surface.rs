@@ -28,8 +28,9 @@ impl Rgb {
     }
 }
 
-/// A cell's text or underline colour as the program set it: the terminal's own, an entry of the
-/// palette (so a bold one can be drawn bright), or a colour of its own.
+/// A cell's text, ground or underline colour as the program set it: the terminal's own, an
+/// entry of the palette (drawn in the window's theme, and a bold one bright), or a colour of its
+/// own.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Color {
     #[default]
@@ -76,7 +77,7 @@ impl Flags {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Style {
     pub fg: Color,
-    pub bg: Option<Rgb>,
+    pub bg: Color,
     pub flags: Flags,
     pub underline: Underline,
     pub underline_color: Color,
@@ -279,8 +280,7 @@ pub trait Surface: Send + Sync {
     /// The selection's text, its wrapped lines joined.
     fn copy(&self) -> Option<String>;
     fn select_all(&self);
-    /// History and screen cleared, the shell asked to draw its prompt again: only on the main
-    /// screen, since a full-screen program draws all of its own.
+    /// The history cleared, the rows above the screen; the screen stays as the program drew it.
     fn clear(&self);
     /// A step of a find: where it is and how many it found.
     fn find(&self, step: &FindStep) -> Count;

@@ -162,9 +162,14 @@ fn colours(style: &Style, colors: &Colors) -> (Rgb, Option<Rgb>) {
         Color::Palette(at) => colors.palette[usize::from(at)],
         Color::Rgb(rgb) => rgb,
     };
+    let bg = match style.bg {
+        Color::Default => None,
+        Color::Palette(at) => Some(colors.palette[usize::from(at)]),
+        Color::Rgb(rgb) => Some(rgb),
+    };
     match style.flags.has(Flags::INVERSE) {
-        true => (style.bg.unwrap_or(colors.background), Some(fg)),
-        false => (fg, style.bg),
+        true => (bg.unwrap_or(colors.background), Some(fg)),
+        false => (fg, bg),
     }
 }
 

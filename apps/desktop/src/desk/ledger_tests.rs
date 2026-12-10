@@ -2,11 +2,13 @@
 //! as they were left.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::json;
 
 use super::super::tests::{caller, desk_on};
 use crate::ledger;
+use crate::terminal::Since;
 use crate::testing::Scratch;
 
 #[test]
@@ -41,7 +43,8 @@ fn a_project_opens_again_as_it_was_left_its_terminals_screen_shown() {
         .next()
         .cloned()
         .unwrap();
-    assert!(session.text().contains("kept-line"), "{}", session.text());
+    let shown = session.wait(Some("kept-line"), Since::Opened, Duration::from_secs(5));
+    assert_eq!(shown, crate::terminal::Until::Matched, "{}", session.text());
     let left = store.read(|db| ledger::left_open(db, project)).unwrap();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].row, old);

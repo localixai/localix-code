@@ -61,6 +61,9 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     web = webView
+    // The web view's own ground until the page paints: the page's, so nothing grey flashes
+    // between the splash and the first screen.
+    webView.setBackgroundColor(GROUND)
     webView.addJavascriptInterface(Bars(), "LocalixWindow")
   }
 

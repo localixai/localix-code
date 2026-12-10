@@ -8,64 +8,26 @@ use std::time::{Duration, Instant};
 use crate::desk::Desk;
 use crate::desk::tests::{caller, desk_on};
 use crate::ledger;
+use crate::terminal::daemon::stand_in::AGENT_EXIT;
 use crate::testing::Scratch;
 
 pub(in crate::desk) const ID: &str = "0b8f6a52-6c1e-4b5e-9a57-3d5f0c2e9a11";
 
-/// A stand-in for Claude Code in `bin`: it says what it was started with, then waits for a line
-/// under its own name, as the agent waits for the person (`exit` set: it ends with that code at
-/// once, as one whose session is not found). Each way it ends is one script a run, linked into
-/// `bin`: macOS assesses every new executable file on its first run, one at a time across the
-/// machine, and a script written for each test waited its turn for seconds.
-pub(in crate::desk) fn stand_in(bin: &Path, exit: Option<u8>) {
+/// The stand-in for Claude Code, as the tests' localixd plays it (`claude` in its terminals):
+/// it says what it was started with, then waits for a line under its own name, as the agent waits
+/// for the person (`exit` set: it ends with that code at once, as one whose session is not
+/// found). Its file in `bin` is what a resume looks for on the `PATH`; the variables returned
+/// put `bin` first on it, and are the terminal's whole environment.
+pub(in crate::desk) fn stand_in(bin: &Path, exit: Option<u8>) -> Vec<(String, String)> {
     use std::os::unix::fs::PermissionsExt;
-    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    // It speaks again after it is the agent by name, as an agent draws: the terminal reads who
-    // is in front as output comes, and the name again only a while after.
-    let said = r#"echo "stand-in claude $*""#;
-    let (name, script) = match exit {
-        Some(code) => (
-            format!("claude-exit-{code}"),
-            format!("#!/bin/bash\n{said}\nexit {code}\n"),
-        ),
-        None => (
-            "claude-waits".to_string(),
-            format!(
-                "#!/bin/bash\nexec -a claude /bin/bash -c '{said}; sleep 1; echo ready; read -r line' stand-in \"$@\"\n"
-            ),
-        ),
-    };
-    let shared =
-        std::env::temp_dir().join(format!("localix-code-stand-ins-{}", std::process::id()));
-    let program = shared.join(name);
-    {
-        let _one = crate::lock(&WRITING);
-        if std::fs::read_to_string(&program).ok().as_deref() != Some(script.as_str()) {
-            std::fs::create_dir_all(&shared).unwrap();
-            std::fs::write(&program, &script).unwrap();
-            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
-    }
     std::fs::create_dir_all(bin).unwrap();
-    std::os::unix::fs::symlink(&program, bin.join("claude")).unwrap();
-}
-
-/// The person's zsh in `home`, its prompt `ready> `, with `bin` first on its `PATH`; none
-/// where there is no zsh.
-pub(in crate::desk) fn shell_vars(home: &Path, bin: &Path) -> Option<Vec<(String, String)>> {
-    let shell = ["/bin/zsh", "/usr/bin/zsh"]
-        .into_iter()
-        .find(|shell| Path::new(shell).exists())?;
-    crate::terminal::keep_shell_files_in(
-        std::env::temp_dir().join(format!("localix-code-test-shell-{}", std::process::id())),
-    );
-    std::fs::create_dir_all(home).unwrap();
-    std::fs::write(home.join(".zshrc"), "PS1='ready> '\n").unwrap();
-    Some(vec![
-        ("SHELL".into(), shell.into()),
-        ("HOME".into(), home.display().to_string()),
-        ("PATH".into(), format!("{}:/usr/bin:/bin", bin.display())),
-    ])
+    std::fs::write(bin.join("claude"), "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut vars = vec![("PATH".into(), format!("{}:/usr/bin:/bin", bin.display()))];
+    if let Some(code) = exit {
+        vars.push((AGENT_EXIT.into(), code.to_string()));
+    }
+    vars
 }
 
 /// Terminal `key`'s number: `t3` is 3.
@@ -105,11 +67,10 @@ struct Opened {
 }
 
 /// A person's terminal of a desk on `store`, with the stand-in on its `PATH`.
-fn opened(store: Arc<crate::store::Store>, exit: Option<u8>) -> Option<(Opened, String)> {
+fn opened(store: Arc<crate::store::Store>, exit: Option<u8>) -> (Opened, String) {
     let scratch = Scratch::new();
     let bin: PathBuf = scratch.path().join("bin");
-    stand_in(&bin, exit);
-    let vars = shell_vars(&scratch.path().join("home"), &bin)?;
+    let vars = stand_in(&bin, exit);
     let desk = desk_on(store);
     let mine = caller(&desk, scratch.path(), None);
     let call = crate::desk::Call {
@@ -120,14 +81,14 @@ fn opened(store: Arc<crate::store::Store>, exit: Option<u8>) -> Option<(Opened, 
     let group = crate::projects::key(mine.project.id);
     let key = desk.terminal_of_person(&call, &group, "", "", "").unwrap();
     drop(mine);
-    Some((
+    (
         Opened {
             desk,
             scratch,
             vars,
         },
         key,
-    ))
+    )
 }
 
 fn typed(desk: &Desk, key: &str, line: &str) {
@@ -143,9 +104,7 @@ fn typed(desk: &Desk, key: &str, line: &str) {
 
 #[test]
 fn an_agent_typed_in_a_shell_is_kept_with_what_its_line_carries_and_let_go_of_as_it_ends() {
-    let Some((opened, key)) = opened(Arc::new(crate::store::Store::memory().unwrap()), None) else {
-        return;
-    };
+    let (opened, key) = opened(Arc::new(crate::store::Store::memory().unwrap()), None);
     let desk = &opened.desk;
     typed(
         desk,
@@ -171,9 +130,7 @@ fn typed_line(desk: &Desk, key: &str, line: &str) {
 #[test]
 fn the_session_its_hooks_name_is_kept_and_the_agent_stays_kept_as_the_app_quits() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
-    let Some((opened, key)) = opened(Arc::clone(&store), None) else {
-        return;
-    };
+    let (opened, key) = opened(Arc::clone(&store), None);
     let desk = &opened.desk;
     typed(desk, &key, "claude --dangerously-skip-permissions\n");
     let agent = soon(|| kept(desk, &key), Option::is_some).expect("the agent is kept");
@@ -222,9 +179,7 @@ fn json_call(
 
 #[test]
 fn a_run_that_prints_and_ends_is_not_kept() {
-    let Some((opened, key)) = opened(Arc::new(crate::store::Store::memory().unwrap()), None) else {
-        return;
-    };
+    let (opened, key) = opened(Arc::new(crate::store::Store::memory().unwrap()), None);
     let desk = &opened.desk;
     typed(desk, &key, "claude -p hello\n");
     let id: u32 = number(&key);
@@ -240,9 +195,7 @@ fn a_run_that_prints_and_ends_is_not_kept() {
 #[test]
 fn an_agent_seen_and_its_session_are_in_the_store_at_once_whatever_waits_to_be_written() {
     let store = Arc::new(crate::store::Store::memory().unwrap());
-    let Some((opened, key)) = opened(Arc::clone(&store), None) else {
-        return;
-    };
+    let (opened, key) = opened(Arc::clone(&store), None);
     let desk = &opened.desk;
     // The desk's writer is held up, as a crash would leave what waits for it unwritten.
     let (free, held) = std::sync::mpsc::sync_channel::<()>(1);

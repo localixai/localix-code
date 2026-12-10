@@ -60,16 +60,9 @@
   }
 }
 
-/* The main button's look, at a field's height, beside the field. */
+/* A button at a field's height, beside the field. */
 .phone-small {
-  width: auto;
   height: 44px;
-  border-radius: 22px;
-  font-size: 15px;
-}
-
-.phone-primary:disabled {
-  opacity: 0.4;
 }
 
 /* An install's progress in one line, on the page itself with no card under it: the step that runs

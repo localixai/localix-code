@@ -20,6 +20,7 @@ import type {
   WorkspaceView,
 } from './state.ts'
 import type { SignInTerminal, TerminalFrame } from './terminal.ts'
+import type { ShownTerminal, TerminalEntry } from './terminals.ts'
 import type { Item } from './transcript.ts'
 import type { LogView, MachineView } from './machine.ts'
 
@@ -42,6 +43,8 @@ export const OP_NAMES = [
   'agents',
   'signin.terminal',
   'terminal.frame',
+  'terminals.list',
+  'terminal.shown',
   'host',
 ] as const
 export type OpName = (typeof OP_NAMES)[number]
@@ -96,3 +99,7 @@ export type ViewOp =
   | { readonly op: 'signin.terminal'; readonly terminal: SignInTerminal | null }
   /** A frame of a terminal's screen, folded into the one it is for (`applyFrame`). */
   | { readonly op: 'terminal.frame'; readonly frame: TerminalFrame }
+  /** The daemon's terminals as last listed. */
+  | { readonly op: 'terminals.list'; readonly list: readonly TerminalEntry[] }
+  /** The terminal shown in place of the chat, or none. */
+  | { readonly op: 'terminal.shown'; readonly shown: ShownTerminal | null }

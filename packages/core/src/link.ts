@@ -71,6 +71,11 @@ export const NOTE_METHODS = [
   '_ai.localix/session/gap',
   '_ai.localix/terminals/frame',
   '_ai.localix/terminals/exited',
+  '_ai.localix/terminals/title',
+  '_ai.localix/terminals/secret',
+  '_ai.localix/terminals/foreground',
+  '_ai.localix/terminals/folder',
+  '_ai.localix/terminals/status',
 ] as const satisfies readonly (keyof ClientNotifications)[]
 export type NoteMethod = (typeof NOTE_METHODS)[number]
 

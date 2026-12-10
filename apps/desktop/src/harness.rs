@@ -1,7 +1,9 @@
 //! Test support, compiled only into test builds (the `test-server` feature, which nothing but
 //! this crate's own dev-dependency turns on): a server directory of a test's own, and the binary
 //! run against it. The lock and the socket live in `LOCALIX_CODE_TEST_DIR`, and a server of a test
-//! build never opens a window, so no test touches the person's server or shows a thing.
+//! build never opens a window, so no test touches the person's server or shows a thing. Its
+//! terminals are a stand-in localixd's, served in the same directory (`LOCALIXD_HOME`), never the
+//! person's daemon.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -19,12 +21,19 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::client::{Client, Notes};
+use crate::terminal::daemon::stand_in::terminals::Terminals;
+
+/// The folder of a home's stand-in localixd (its `LOCALIXD_HOME`).
+const DAEMON: &str = "localixd";
+/// How many terminals a home's stand-in holds at once: localixd's own default.
+const TERMINALS_MOST: usize = 16;
 
 /// A directory for one test's server, which is stopped (by the pid in its lock) and removed when
-/// the test ends.
+/// the test ends, and the stand-in localixd its terminals open on.
 pub struct Home {
     exe: &'static str,
     dir: PathBuf,
+    _terminals: Terminals,
 }
 
 impl Home {
@@ -32,8 +41,13 @@ impl Home {
     pub fn new(exe: &'static str, name: &str) -> Self {
         // Short: a unix socket's path is limited to about a hundred bytes.
         let dir = PathBuf::from(format!("/tmp/ldk-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        Self { exe, dir }
+        std::fs::create_dir_all(dir.join(DAEMON)).unwrap();
+        let terminals = Terminals::serve(dir.join(DAEMON).join("daemon.sock"), TERMINALS_MOST);
+        Self {
+            exe,
+            _terminals: terminals.unwrap(),
+            dir,
+        }
     }
 
     /// The binary under test.
@@ -63,6 +77,7 @@ impl Home {
             .current_dir(cwd)
             .env("LOCALIX_CODE_TEST_DIR", &self.dir)
             .env("LOCALIX_CODE_HOME", &self.dir)
+            .env("LOCALIXD_HOME", self.dir.join(DAEMON))
             .env("XDG_CONFIG_HOME", &self.dir);
         command
     }
@@ -112,6 +127,7 @@ impl Home {
             .arg(self.exe)
             .env("LOCALIX_CODE_TEST_DIR", &self.dir)
             .env("LOCALIX_CODE_HOME", &self.dir)
+            .env("LOCALIXD_HOME", self.dir.join(DAEMON))
             .env("XDG_CONFIG_HOME", &self.dir);
         for (name, value) in envs {
             command.env(name, value);

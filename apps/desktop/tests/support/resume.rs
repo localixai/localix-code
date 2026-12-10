@@ -50,14 +50,12 @@ pub(crate) fn scenario(browser: &Browser) {
     localix_code::browser::daemon_settings(Some(&std::collections::BTreeMap::new()));
     let store = Arc::new(localix_code::store::Store::memory().unwrap());
     let desk = |store: &Arc<localix_code::store::Store>| {
-        let desk = localix_code::desk::Desk::new(
+        localix_code::desk::Desk::new(
             Some(browser.clone()),
             home.join("shots"),
             Arc::new(localix_code::desk::Quiet),
             Arc::clone(store),
-        );
-        desk.keep_shell_files_in(home.join("shell"));
-        desk
+        )
     };
     let first = desk(&store);
     let project = first.project(&home).unwrap();

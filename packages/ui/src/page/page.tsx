@@ -22,7 +22,16 @@ function Page({
   readonly slots: Slots
 }) {
   const snap = useSyncExternalStore(store.subscribe, store.snapshot)
-  return <App state={snap.view} route={snap.route} host={store.host} place={place} slots={slots} />
+  return (
+    <App
+      state={snap.view}
+      route={snap.route}
+      asked={snap.asked}
+      host={store.host}
+      place={place}
+      slots={slots}
+    />
+  )
 }
 
 /** Where the host drew this page; the side bar when it did not say. */

@@ -6,7 +6,7 @@
  * to the editor; the dev page connects it to a fake host.
  */
 import type { HostMessage, Intent, Route, ViewState } from '@localix-code/contracts'
-import type { Draft, UiHost } from '../host.tsx'
+import type { AskedScreen, Draft, UiHost } from '../host.tsx'
 import { EMPTY_DRAFT } from '../host.tsx'
 import { applyAll, EMPTY_STATE } from '@localix-code/view'
 
@@ -22,6 +22,7 @@ export interface Saved {
 interface Snapshot {
   readonly view: ViewState
   readonly route: Route
+  readonly asked: AskedScreen | null
 }
 
 export interface PageStore {
@@ -45,7 +46,7 @@ type Receivers = {
 }
 
 export function createPageStore({ post, saved, save }: StoreOptions): PageStore {
-  let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' } }
+  let snap: Snapshot = { view: EMPTY_STATE, route: saved?.route ?? { kind: 'home' }, asked: null }
   let drafts: Record<string, Draft> = { ...saved?.drafts }
   const listeners = new Set<() => void>()
   const signals = createSignals()
@@ -83,7 +84,10 @@ export function createPageStore({ post, saved, save }: StoreOptions): PageStore 
     icons: (message) => signal(message),
     launch: (message) => signal(message),
     picked: (message) => signal(message),
-    show: (message) => signal(message),
+    show: (message) => {
+      snap = { ...snap, asked: { screen: message.screen, n: (snap.asked?.n ?? 0) + 1 } }
+      notify()
+    },
     setup: (message) => signal(message),
     links: (message) => {
       links.receive(message)

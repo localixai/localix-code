@@ -19,7 +19,11 @@
 .lx-welcome-top {
   display: flex;
   justify-content: flex-end;
-  padding: var(--lx-space-2) var(--lx-space-3) 0;
+  /* In the foot's column, so Skip and Next share one right edge on every width. */
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: var(--lx-space-2) var(--lx-space-5) 0;
 }
 
 .lx-welcome-body {
@@ -147,33 +151,6 @@
   }
 }
 
-.lx-welcome-points {
-  display: flex;
-  flex-direction: column;
-  gap: var(--lx-space-2);
-  margin: var(--lx-space-2) 0 0;
-  padding: 0;
-  max-width: 26rem;
-  list-style: none;
-  text-align: left;
-  font-size: var(--lx-text-base);
-}
-
-.lx-welcome-points li {
-  display: grid;
-  grid-template-columns: var(--lx-space-4) 1fr;
-  gap: var(--lx-space-2);
-  line-height: var(--lx-leading);
-}
-
-/* A short line before each point, in the faint ink: a mark, not a bullet's blob. */
-.lx-welcome-points li::before {
-  content: '';
-  height: 1px;
-  margin-top: 0.75em;
-  background: var(--lx-fg-faint);
-}
-
 .lx-welcome-cards {
   --lx-fade: var(--lx-space-5);
   /* The row runs to the step's edges, so a card scrolls in from beyond the padding. */
@@ -223,29 +200,10 @@
   background: var(--lx-veil-1);
 }
 
-.lx-welcome-card-text {
-  min-width: 0;
-}
-
-.lx-welcome-card-text p {
+.lx-welcome-card-place {
   margin: 0;
-}
-
-.lx-welcome-card-name {
   font-size: var(--lx-text-base);
   font-weight: 600;
-}
-
-.lx-welcome-card-where {
-  color: var(--lx-fg-faint);
-  font-size: var(--lx-text-xs);
-}
-
-.lx-welcome-card-text .lx-welcome-card-line {
-  margin-top: var(--lx-space-1);
-  color: var(--lx-fg-soft);
-  font-size: var(--lx-text-sm);
-  line-height: 1.45;
 }
 
 .lx-welcome-offer {
@@ -318,10 +276,11 @@
   background: var(--lx-fg);
 }
 
-/* A finger needs more than a pointer: every control of the welcome is 44px tall. */
+/* A finger needs more than a pointer: every control of the welcome is 44px tall, and so is a
+   card's "You’re here", so it stands on the line its neighbours' links stand on. */
 @media (pointer: coarse) {
   .lx-welcome .lx-button,
-  .lx-welcome-get {
+  .lx-welcome-offer {
     min-height: 44px;
   }
 }
@@ -332,6 +291,7 @@
     --lx-welcome-pad: var(--lx-space-4);
   }
 
+  .lx-welcome-top,
   .lx-welcome-foot {
     padding-inline: var(--lx-space-4);
   }

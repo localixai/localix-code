@@ -115,11 +115,17 @@ export function TerminalScreen({
   screen,
   label,
   type,
+  font,
+  fill = false,
 }: {
   readonly screen: Screen
   readonly label: string
   /** What the person typed; none while the program does not take keys. */
   readonly type: ((keys: readonly TerminalKey[]) => void) | null
+  /** The font's size in px, which the screen was sized by; absent, the ui's small text. */
+  readonly font?: number | undefined
+  /** Drawn edge to edge over the place it fills, with no frame of its own: a terminal shown. */
+  readonly fill?: boolean
 }) {
   const lines: ReactNode[] = screen.lines.map((row, y) => (
     // The rows are the screen's, in place: a row's index is what it is.
@@ -140,9 +146,12 @@ export function TerminalScreen({
     event.preventDefault()
     type([{ type: 'paste', text }])
   }
-  const style = { '--lx-term-cols': screen.cols } as CSSProperties
+  const style = {
+    '--lx-term-cols': screen.cols,
+    ...(font === undefined ? {} : { '--lx-term-font': `${font}px` }),
+  } as CSSProperties
   return (
-    <div className="lx-signin-term" style={style}>
+    <div className={fill ? 'lx-signin-term lx-signin-term-fill' : 'lx-signin-term'} style={style}>
       <pre
         className="lx-signin-screen"
         role="log"

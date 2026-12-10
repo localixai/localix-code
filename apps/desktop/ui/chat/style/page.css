@@ -54,3 +54,18 @@ html[data-glass]:not([data-reduced]) :is(.lx-popover, .lx-drawer, .lx-sw, .lx-dr
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+
+/* The line over the composer hides what scrolls under it with the chat's ground (usage.css),
+   which on glass is clear: there it stands on the window's ground, or, with the glass showing,
+   on nothing, and what scrolls fades out under it instead. Any ground of its own over the
+   window's glass would show as a band. */
+html[data-glass] .lx-quota-warning {
+  background: linear-gradient(to top, var(--ground) 70%, transparent);
+}
+html[data-glass]:not([data-reduced]) .lx-quota-warning {
+  background: none;
+}
+html[data-glass]:not([data-reduced]) .lx-app:has(.lx-dock .lx-alert) :is(.lx-scroller, .lx-home, .lx-draft-body) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent calc(100% - 28px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent calc(100% - 28px));
+}

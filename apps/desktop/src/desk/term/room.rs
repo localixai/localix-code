@@ -1,15 +1,14 @@
-//! The room for terminals: how many the desk holds at once (`terminal::room`, read from this
-//! machine's open-file limit and memory as the desk starts), and the last terminal of each
-//! project that could not open for want of it, which the Event Center lists quietly until a
-//! terminal opens there again or the person dismisses it.
+//! The room for terminals: the last terminal of each project that could not open because localixd
+//! holds as many as it may at once (its `daemon.toml`'s `[terminals]`), which the Event Center
+//! lists quietly until a terminal opens there again or the person dismisses it.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// How many terminals the desk holds, and what it refused.
+/// What the desk could not open for want of room.
+#[derive(Default)]
 pub(in crate::desk) struct Room {
-    most: AtomicUsize,
     refused: Mutex<HashMap<String, Refused>>,
 }
 
@@ -27,27 +26,7 @@ pub(in crate::desk) struct Refused {
 /// The number of the last refusal.
 static REFUSED: AtomicU64 = AtomicU64::new(0);
 
-impl Default for Room {
-    fn default() -> Self {
-        Room {
-            most: AtomicUsize::new(crate::terminal::room()),
-            refused: Mutex::default(),
-        }
-    }
-}
-
 impl Room {
-    /// The most terminals at once.
-    pub(in crate::desk) fn most(&self) -> usize {
-        self.most.load(Ordering::SeqCst)
-    }
-
-    /// A test's own bound, to reach it without opening a hundred programs.
-    #[cfg(test)]
-    pub(in crate::desk) fn hold(&self, most: usize) {
-        self.most.store(most, Ordering::SeqCst);
-    }
-
     /// A terminal of project `group` running `command` did not open with `open` terminals open:
     /// the words that say so, for whoever asked.
     pub(in crate::desk) fn refuse(&self, group: &str, command: &str, open: usize) -> String {
@@ -63,9 +42,8 @@ impl Room {
         };
         crate::lock(&self.refused).insert(group.to_string(), refused);
         format!(
-            "{}, the most this machine holds (by its memory and open-file limit), counting every \
-             project's and those whose tab was closed with their program still running: close \
-             one of yours with `close`, or ask the person to end one",
+            "{}, the most localixd holds at once, counting every project's and every client's: \
+             close one of yours with `close`, or ask the person to end one",
             are_open(open)
         )
     }

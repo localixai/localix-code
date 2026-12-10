@@ -78,6 +78,8 @@ export function frameOf(frame: TerminalsFrameNotification): TerminalFrame {
     cursor: cursorOf(frame.cursor),
     alternate: frame.alternate,
     colors: colorsOf(frame.colors),
+    scroll: { total: frame.scroll.total, offset: frame.scroll.offset, len: frame.scroll.len },
+    mouse: frame.mouseTaken === true,
   }
 }
 

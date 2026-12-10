@@ -62,7 +62,7 @@ pub(crate) fn opened_in(
     if aside {
         browser.aside(&key);
     }
-    let session = Arc::new(Session::start(command, &std::env::temp_dir(), None, None).unwrap());
+    let session = Arc::new(super::terminal_view::session(command));
     let surface: Arc<dyn Surface> = Arc::clone(&session) as _;
     let panel = browser.term(id, command, surface);
     let wake = panel.waker();

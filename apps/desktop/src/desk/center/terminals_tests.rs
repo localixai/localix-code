@@ -1,29 +1,30 @@
-//! Tests of `terminals`: what a terminal's program says of its state (OSC 7501) as the Event
-//! Center shows it: what waits for the person and what failed want them, what is done is listed
-//! quietly, and what is at work or at rest is no event.
+//! Tests of `terminals`: what a terminal's program says of its state (its status records, as
+//! localixd reads them and tells them) as the Event Center shows it: what waits for the person
+//! and what failed want them, what is done is listed quietly, and what is at work or at rest is
+//! no event.
 
-use base64::Engine;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::Kind;
 use super::super::tests::shown;
-use crate::desk::Call;
 use crate::desk::tests::{caller, desk};
+use crate::desk::{Call, Desk};
 use crate::surface::Surface;
 use crate::testing::Scratch;
 
-fn b64(text: &str) -> String {
-    base64::engine::general_purpose::STANDARD.encode(text)
+/// Terminal t1 of `desk`, opened for `me`, its program's status records `records` as localixd
+/// tells them.
+fn reporting(desk: &Desk, me: &Call, records: &Value) {
+    let open = json!({"action": "open", "kind": "terminal", "command": "printf ready; sleep 20",
+        "wait_for": "ready"});
+    desk.window(me, &open).unwrap();
+    report(desk, records);
 }
 
-/// A terminal whose program writes the reports `bodies`, then `ready`, and waits.
-fn reporting(bodies: &[String]) -> serde_json::Value {
-    let reports = (bodies.iter())
-        .map(|body| format!("\\033]7501;{body}\\007"))
-        .collect::<Vec<_>>()
-        .join("");
-    let command = format!("printf '{reports}ready'; sleep 20");
-    json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "ready"})
+/// localixd tells terminal t1's records `records`, every one its program reports now.
+fn report(desk: &Desk, records: &Value) {
+    let session = desk.session(1).unwrap();
+    crate::testing::tell(&session, "status", json!({ "status": records }));
 }
 
 #[test]
@@ -31,12 +32,12 @@ fn a_program_that_waits_for_the_person_is_one_line_on_its_terminal_named_by_its_
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let asks = format!(
-        "state=blocked:app=claude-code:kind=permission:msg={}",
-        b64("approve Bash: touch /tmp/x")
-    );
-    let working = "state=working:id=a1:title=".to_string() + &b64("a background agent");
-    desk.window(&me, &reporting(&[asks, working])).unwrap();
+    let records = json!([
+        { "state": "blocked", "app": "claude-code", "needs": "permission",
+            "message": "approve Bash: touch /tmp/x" },
+        { "id": "a1", "state": "working", "app": "claude-code", "title": "a background agent" },
+    ]);
+    reporting(&desk, &me, &records);
     let events = shown(&desk);
     assert_eq!(events.len(), 1, "what is at work is no event: {events:?}");
     let asks = &events[0];
@@ -58,13 +59,13 @@ fn what_a_program_waits_for_is_said_when_it_gives_no_words() {
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let bodies = [
-        "state=blocked:app=codex:kind=question".to_string(),
-        "state=blocked:id=a:kind=permission".into(),
-        "state=blocked:id=b:kind=auth".into(),
-        "state=blocked:id=c".into(),
-    ];
-    desk.window(&me, &reporting(&bodies)).unwrap();
+    let records = json!([
+        { "state": "blocked", "app": "codex", "needs": "question" },
+        { "id": "a", "state": "blocked", "app": "codex", "needs": "permission" },
+        { "id": "b", "state": "blocked", "app": "codex", "needs": "auth" },
+        { "id": "c", "state": "blocked", "app": "codex" },
+    ]);
+    reporting(&desk, &me, &records);
     let mut said: Vec<String> = (shown(&desk).into_iter())
         .map(|event| event.detail)
         .collect();
@@ -86,12 +87,12 @@ fn a_failure_wants_the_person_and_what_is_done_is_listed_quietly_until_they_type
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let bodies = [
-        "state=done:app=claude-code".to_string(),
-        format!("state=error:id=a1:title={}", b64("the cart's tests")),
-        "state=done:id=a2".into(),
-    ];
-    desk.window(&me, &reporting(&bodies)).unwrap();
+    let records = json!([
+        { "state": "done", "app": "claude-code" },
+        { "id": "a1", "state": "error", "app": "claude-code", "title": "the cart's tests" },
+        { "id": "a2", "state": "done", "app": "claude-code" },
+    ]);
+    reporting(&desk, &me, &records);
     let events = shown(&desk);
     let lines: Vec<_> = (events.iter())
         .map(|event| (event.kind, event.detail.as_str()))
@@ -115,14 +116,14 @@ fn a_program_that_waits_again_after_the_person_typed_is_a_new_line() {
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let command = r"printf '\033]7501;state=blocked\007one'; read x; printf '\033]7501;state=working\007\033]7501;state=blocked\007two'; sleep 20";
-    let open = json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "one"});
-    desk.window(&me, &open).unwrap();
+    reporting(&desk, &me, &json!([{ "state": "blocked" }]));
     let first = shown(&desk);
     assert_eq!(first.len(), 1);
     // The person answers in the terminal; the program asks again.
     let session = desk.session(1).unwrap();
     Surface::text(&*session, "y\r");
+    report(&desk, &json!([{ "state": "working" }]));
+    report(&desk, &json!([{ "state": "blocked" }]));
     // The Event Center hears the program on a thread of its own, after its words show: it is
     // waited for itself.
     let again = crate::desk::restore::agent_resume::tests::soon(
@@ -139,10 +140,16 @@ fn a_program_flipping_its_state_is_one_line_and_floods_neither_the_feed_nor_the_
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), Some("me"));
     let me = mine.call();
-    let command = r"i=0; while [ $i -lt 150 ]; do printf '\033]7501;state=blocked:app=codex\007\033]7501;state=working:app=codex\007'; sleep 0.01; i=$((i+1)); done; printf '\033]7501;state=blocked:app=codex\007ready'; sleep 20";
-    let open =
-        json!({"action": "open", "kind": "terminal", "command": command, "wait_for": "ready"});
-    desk.window(&me, &open).unwrap();
+    let (blocked, working) = (
+        json!([{ "state": "blocked", "app": "codex" }]),
+        json!([{ "state": "working", "app": "codex" }]),
+    );
+    reporting(&desk, &me, &working);
+    for _ in 0..150 {
+        report(&desk, &blocked);
+        report(&desk, &working);
+    }
+    report(&desk, &blocked);
     let events = shown(&desk);
     assert_eq!(events.len(), 1, "{events:?}");
     let count = |sql: &str| -> u64 {
@@ -166,8 +173,11 @@ fn what_is_done_is_not_said_twice_where_the_agent_waits_with_words_of_its_own() 
     let (desk, scratch) = (desk(), Scratch::new());
     let mine = caller(&desk, scratch.path(), None);
     let me = mine.call();
-    let done = ["state=done:app=claude-code".to_string()];
-    desk.window(&me, &reporting(&done)).unwrap();
+    reporting(
+        &desk,
+        &me,
+        &json!([{ "state": "done", "app": "claude-code" }]),
+    );
     assert_eq!(shown(&desk).len(), 1);
     let call = Call {
         from: Some("t1"),

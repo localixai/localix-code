@@ -283,6 +283,84 @@
       },
       "GitUnstageResult": {
         "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/GitUnstageResult"
+      },
+      "TerminalStatus": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalStatus"
+      },
+      "TerminalForeground": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalForeground"
+      },
+      "TerminalEnd": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalEnd"
+      },
+      "TerminalEntry": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalEntry"
+      },
+      "TerminalsListParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsListParams"
+      },
+      "TerminalsListResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsListResult"
+      },
+      "TerminalTextFrom": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalTextFrom"
+      },
+      "TerminalWaitFor": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalWaitFor"
+      },
+      "TerminalsTextParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsTextParams"
+      },
+      "TerminalsTextResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsTextResult"
+      },
+      "TerminalsSnapshotParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsSnapshotParams"
+      },
+      "TerminalsSnapshotResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsSnapshotResult"
+      },
+      "TerminalsWaitParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsWaitParams"
+      },
+      "TerminalsWaitResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsWaitResult"
+      },
+      "TerminalsBellNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsBellNotification"
+      },
+      "TerminalsClipboardNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsClipboardNotification"
+      },
+      "TerminalsFolderNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsFolderNotification"
+      },
+      "TerminalsNoticeNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsNoticeNotification"
+      },
+      "TerminalsStatusNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsStatusNotification"
+      },
+      "TerminalsStepNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsStepNotification"
+      },
+      "TerminalsTitleNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsTitleNotification"
+      },
+      "TerminalsForegroundNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsForegroundNotification"
+      },
+      "TerminalsClearParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsClearParams"
+      },
+      "TerminalsOfProcessParams": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsOfProcessParams"
+      },
+      "TerminalsOfProcessResult": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsOfProcessResult"
+      },
+      "TerminalsSecretNotification": {
+        "$ref": "../../../localixd/crates/contracts/tests/fixtures/ai.localix.schema.json#/$defs/TerminalsSecretNotification"
       }
     }
   }

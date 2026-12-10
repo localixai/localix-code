@@ -3,7 +3,7 @@
  * a page of its own, or in a sheet over the chat to edit one. Its answer and buttons stand at the
  * foot, where they do not move a field under a finger.
  */
-import { CopyCommand, Dialog } from '@localix-code/ui'
+import { Button, CopyCommand, Dialog } from '@localix-code/ui'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 
@@ -38,7 +38,8 @@ export interface SetupProps {
 interface FieldProps {
   readonly name: keyof Typed
   readonly label: string
-  readonly hint: string
+  /** A line under the field, only where the label alone does not say what to type. */
+  readonly hint?: string
   /** A command the hint names, shown as typed: one line that scrolls sideways, with Copy. */
   readonly command?: string
   readonly value: string
@@ -63,7 +64,7 @@ function Field({ name, label, hint, command, value, secret, numeric, change }: F
         spellCheck={false}
         onChange={(event) => change(name, event.target.value)}
       />
-      <span className="phone-hint">{hint}</span>
+      {hint === undefined ? null : <span className="phone-hint">{hint}</span>}
       {command === undefined ? null : <CopyCommand command={command} label="Copy the command" />}
     </label>
   )
@@ -100,7 +101,6 @@ function NameField(props: {
         spellCheck={false}
         onChange={(event) => change(event.target.value)}
       />
-      <span className="phone-hint">How this server is shown</span>
     </label>
   )
 }
@@ -141,18 +141,11 @@ export function SetupForm(props: SetupProps & { readonly stepped?: boolean }) {
     >
       {inSheet || stepped ? null : <Heading />}
       <NameField value={shownAs} port={form.port} change={setShownAs} />
-      <Field
-        name="port"
-        label="Port"
-        hint="[listen] tcp in daemon.toml, 127.0.0.1:<port>"
-        value={form.port}
-        numeric
-        change={change}
-      />
+      <Field name="port" label="Port" value={form.port} numeric change={change} />
       <Field
         name="token"
         label="Token"
-        hint="Printed once by this command, on the server:"
+        hint="Run this on the server; it prints the token once:"
         command="localixd devices add phone --token"
         value={form.token}
         secret
@@ -161,7 +154,7 @@ export function SetupForm(props: SetupProps & { readonly stepped?: boolean }) {
       <Field
         name="folder"
         label="Folder"
-        hint="The project to open first, as the server sees it"
+        hint="The project to open first"
         value={form.folder}
         change={change}
       />
@@ -171,13 +164,13 @@ export function SetupForm(props: SetupProps & { readonly stepped?: boolean }) {
             {said}
           </p>
         )}
-        <button type="submit" className="lx-button lx-button-theme phone-connect">
+        <Button look="ink" submit block>
           {inSheet ? 'Save' : 'Connect'}
-        </button>
+        </Button>
         {cancel === undefined || inSheet ? null : (
-          <button type="button" className="lx-button phone-connect" onClick={cancel}>
+          <Button look="quiet" block onClick={cancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </Foot>
       {remove === undefined ? null : <ForgetServer remove={remove} />}

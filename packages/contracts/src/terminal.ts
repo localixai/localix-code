@@ -87,6 +87,10 @@ export interface TerminalFrame {
   readonly alternate: boolean
   /** Null: unchanged since the previous frame. */
   readonly colors: TerminalColors | null
+  /** Where the rows shown are in the history: kept in all, the first shown, how many. */
+  readonly scroll: { readonly total: number; readonly offset: number; readonly len: number }
+  /** The program reads the pointer: a drag goes to it rather than selecting. */
+  readonly mouse: boolean
 }
 
 export interface TerminalMods {
@@ -161,3 +165,18 @@ export function rowText(row: TerminalRow): string {
   for (const span of row) text = `${text.padEnd(span.x)}${span.text}`
   return text.trimEnd()
 }
+
+/** What a page asks of an agent's sign-in program on the daemon's terminal. */
+export type SignInRunIntent =
+  /** What the person typed into the agent's sign-in program, in order. */
+  | {
+      readonly type: 'agent.signin.keys'
+      readonly id: HarnessId
+      readonly keys: readonly TerminalKey[]
+    }
+  /**
+   * Stop a harness's sign-in that has not ended (a browser page closed, a key not given): its
+   * `auth/login` is cancelled at the daemon and its questions answered as cancelled. The person
+   * stopping it is no failure, so nothing is said.
+   */
+  | { readonly type: 'agent.signin.cancel'; readonly id: HarnessId }

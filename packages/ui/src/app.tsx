@@ -13,7 +13,7 @@ import { useRef } from 'react'
 import { AbilitiesProvider } from './abilities.tsx'
 import { AgentsProvider } from './agents-context.tsx'
 import { FlagsProvider } from './flags.tsx'
-import type { Place, UiHost } from './host.tsx'
+import type { AskedScreen, Place, UiHost } from './host.tsx'
 import { HostProvider, PlaceProvider, useHost } from './host.tsx'
 import { faceOf } from './home/connection-face.ts'
 import { ConnectionScreen } from './home/connection-screen.tsx'
@@ -73,13 +73,15 @@ function Screen({ state, route }: { readonly state: ViewState; readonly route: R
 export interface AppProps {
   readonly state: ViewState
   readonly route: Route
+  /** A screen the host asked to show over the route. */
+  readonly asked?: AskedScreen | null
   readonly host: UiHost
   readonly place: Place
   /** The host's own widgets, where it has any. */
   readonly slots?: Slots
 }
 
-export function App({ state, route, host, place, slots = {} }: AppProps) {
+export function App({ state, route, asked = null, host, place, slots = {} }: AppProps) {
   const draftModel = placeOptions(state.draft.options).model
   return (
     <MotionConfig reducedMotion="user">
@@ -97,7 +99,7 @@ export function App({ state, route, host, place, slots = {} }: AppProps) {
                   <IconThemeProvider>
                     <div className="lx-app">
                       <Corner />
-                      <HistoryProvider state={state} route={route}>
+                      <HistoryProvider state={state} route={route} asked={asked}>
                         <Screen state={state} route={route} />
                       </HistoryProvider>
                     </div>

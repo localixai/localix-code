@@ -190,7 +190,6 @@ pub fn run(bound: &Bound, browser: Option<Browser>) -> i32 {
         }
     };
     let desk = Desk::new(browser, crate::paths::shots(), events, Arc::new(store));
-    desk.keep_shell_files_in(crate::paths::data().join("shell"));
     // The settings localixd keeps, read as the app opens: an agent goes on by them.
     desk.hear_settings();
     // The person's projects localixd keeps for every client: the window's switcher lists them.

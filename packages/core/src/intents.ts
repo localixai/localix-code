@@ -4,6 +4,16 @@
  * picking context; opening or revealing a file; a code block's actions; the editor's own pickers; copying; popping a
  * session out; the daemon's actions but retry) reach the core only to be logged.
  */
+import {
+  closeTerminal,
+  hideTerminal,
+  listTerminals,
+  newTerminal,
+  resizeTerminal,
+  scrollTerminal,
+  showTerminal,
+  typeIntoTerminal,
+} from './person-terminals.ts'
 import { signInKeys } from './sign-in-terminal.ts'
 import type { CoreIntent, ViewId } from '@localix-code/contracts'
 
@@ -95,6 +105,14 @@ const INTENTS: Intents = {
   'agent.signin': (tx, _view, intent) => onSignIn(tx, intent.id, intent.method),
   'agent.signin.keys': (tx, _view, intent) => signInKeys(tx, intent.id, intent.keys),
   'agent.signin.cancel': (tx, _view, intent) => onSignInCancel(tx, intent.id),
+  'term.list': (tx) => listTerminals(tx),
+  'term.new': (tx, _view, intent) => newTerminal(tx, intent.cwd, intent.cols, intent.rows),
+  'term.show': (tx, _view, intent) => showTerminal(tx, intent.id, intent.cols, intent.rows),
+  'term.hide': (tx) => hideTerminal(tx),
+  'term.keys': (tx, _view, intent) => typeIntoTerminal(tx, intent.keys),
+  'term.size': (tx, _view, intent) => resizeTerminal(tx, intent.cols, intent.rows),
+  'term.scroll': (tx, _view, intent) => scrollTerminal(tx, intent.by),
+  'term.close': (tx, _view, intent) => closeTerminal(tx, intent.id),
   'agent.signout': (tx, _view, intent) => onSignOut(tx, intent.id),
   mentions: hosts,
   links: hosts,

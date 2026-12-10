@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::*;
-use crate::desk::restore::agent_resume::tests::{ID, kept, number, shell_vars, soon, stand_in};
+use crate::desk::restore::agent_resume::tests::{ID, kept, number, soon, stand_in};
 use crate::desk::tests::{caller, desk_on};
 use crate::ledger::{self, AgentSession};
 use crate::testing::Scratch;
@@ -32,7 +32,7 @@ pub(super) fn claude(session: Option<&str>, tries: u32) -> AgentSession {
 fn what_is_done_with_an_agent_kept_follows_the_setting_the_session_and_its_tries() {
     let scratch = Scratch::new();
     let bin = scratch.path().join("bin");
-    stand_in(&bin, None);
+    let _ = stand_in(&bin, None);
     let path = bin.as_os_str();
     let plan = decide(&claude(Some(ID), 0), true, false, path).unwrap();
     assert_eq!(plan.stage, Stage::Waiting);
@@ -83,10 +83,7 @@ fn an_agent_left_running_goes_on_in_its_terminal_as_the_app_opens_again() {
         Scratch::new(),
     );
     let bin = scratch.path().join("bin");
-    stand_in(&bin, None);
-    let Some(vars) = shell_vars(&scratch.path().join("home"), &bin) else {
-        return;
-    };
+    let vars = stand_in(&bin, None);
     left_with(&store, scratch.path(), &claude(Some(ID), 0));
     let again = desk_on(Arc::clone(&store));
     let mine = caller(&again, scratch.path(), None);
@@ -125,10 +122,7 @@ fn a_session_that_does_not_resume_is_tried_twice_then_waits_for_the_persons_retr
         Scratch::new(),
     );
     let bin = scratch.path().join("bin");
-    stand_in(&bin, Some(1));
-    let Some(vars) = shell_vars(&scratch.path().join("home"), &bin) else {
-        return;
-    };
+    let vars = stand_in(&bin, Some(1));
     left_with(&store, scratch.path(), &claude(Some(ID), 0));
     let again = desk_on(Arc::clone(&store));
     let mine = caller(&again, scratch.path(), None);
@@ -190,10 +184,7 @@ fn one_session_left_in_two_terminals_goes_on_in_one() {
         Scratch::new(),
     );
     let bin = scratch.path().join("bin");
-    stand_in(&bin, None);
-    let Some(vars) = shell_vars(&scratch.path().join("home"), &bin) else {
-        return;
-    };
+    let vars = stand_in(&bin, None);
     let first = desk_on(Arc::clone(&store));
     let mine = caller(&first, scratch.path(), None);
     for _ in 0..2 {

@@ -4,14 +4,33 @@
 //! made Meta on its side only), an input method's text stays the view's until it is committed,
 //! the terminal's ground is left clear over the window's glass, and a program that asks its size
 //! is told the grid the view shows and the cell's pixels. The helpers that open a terminal in a
-//! tab and read its view are the other terminal scenes' too.
+//! tab and read its view are the other terminal scenes' too: each is a terminal of the localixd
+//! the run started (`LOCALIXD_HOME`, set by `main`).
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use localix_code::browser::{Browser, TermAnswer, TermProbe, TermSeen};
 use localix_code::surface::Surface;
-use localix_code::terminal::Session;
+use localix_code::terminal::daemon::{self, Client};
+use localix_code::terminal::{Opening, Session};
+
+/// A terminal of the run's localixd running `command`, in the temporary folder.
+pub(crate) fn session(command: &str) -> Session {
+    static CLIENT: OnceLock<Client> = OnceLock::new();
+    let client = CLIENT.get_or_init(|| {
+        let socket = daemon::socket().expect("the run's localixd folder (LOCALIXD_HOME)");
+        Client::new(socket, Arc::new(|| Err("the run's localixd only".into())))
+    });
+    let dir = std::env::temp_dir();
+    let opening = Opening {
+        command,
+        dir: &dir,
+        before: "",
+        env: None,
+    };
+    Session::open(client, &opening).expect("the program starts")
+}
 
 #[cfg(target_os = "macos")]
 /// The panel's id: apart from the desk's terminals, which count from 1.
@@ -37,8 +56,7 @@ const ARROW: usize = (1 << 23) | (1 << 21);
 
 /// `command` started in a tab of its own, `id`, drawn by the window as the desk draws one.
 pub(crate) fn opened(browser: &Browser, id: u32, command: &str) -> Arc<Session> {
-    let session = Session::start(command, &std::env::temp_dir(), None, None);
-    let session = Arc::new(session.expect("the program starts"));
+    let session = Arc::new(session(command));
     let surface: Arc<dyn Surface> = Arc::clone(&session) as _;
     let panel = browser.term(id, command, surface);
     let wake = panel.waker();

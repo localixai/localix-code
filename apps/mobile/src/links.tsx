@@ -6,6 +6,7 @@
  * own question, marked `data-lx-asked`), the link opens at once. Open is the phone's own app for
  * it (the browser, mail), never the chat's WebView. A path the chat linked is left to the chat.
  */
+import { Button } from '@localix-code/ui'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -66,16 +67,12 @@ function LinkSheet({ url, actions: act, close }: SheetProps) {
   return (
     <div className="flex flex-col gap-3 px-4 pt-1 pb-6">
       <p className="phone-link-url">{url}</p>
-      <button type="button" className="phone-primary" onClick={run('opening', act.open)}>
+      <Button look="ink" block onClick={run('opening', act.open)}>
         Open
-      </button>
-      <button
-        type="button"
-        className="phone-primary phone-secondary"
-        onClick={run('copying', act.copy)}
-      >
+      </Button>
+      <Button look="quiet" block onClick={run('copying', act.copy)}>
         Copy link
-      </button>
+      </Button>
     </div>
   )
 }

@@ -31,8 +31,25 @@ pub struct TerminalsOpenParamsType {
     pub cwd: Option<String>,
     pub cols: Integer,
     pub rows: Integer,
+    /// The text of an earlier screen (a terminal open again in the place of one that was lost), shown faint on the new screen before the program's first output, its control characters left out; at most 1 MiB: -32602 otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore: Option<String>,
+    /// A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<Vec<TerminalsOpenParamsTypeEnvItem>>,
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<TerminalsOpenParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsOpenParamsTypeEnvItem {
+    /// Not empty, without = or NUL.
+    pub name: String,
+    /// Without NUL.
+    pub value: String,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -135,6 +152,12 @@ pub struct TerminalsResizeParamsType {
     pub terminal_id: String,
     pub cols: Integer,
     pub rows: Integer,
+    /// A cell's width in pixels; with cellHeight, the program is told the terminal's size in pixels too. Absent, unknown (0).
+    #[serde(rename = "cellWidth", default, skip_serializing_if = "Option::is_none")]
+    pub cell_width: Option<Integer>,
+    /// A cell's height in pixels, with cellWidth.
+    #[serde(rename = "cellHeight", default, skip_serializing_if = "Option::is_none")]
+    pub cell_height: Option<Integer>,
     #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
     pub meta: Option<TerminalsResizeParamsTypeMeta>,
     /// Every other property.
@@ -191,69 +214,7 @@ pub struct TerminalsCloseParamsTypeMeta {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
-pub type TerminalsFrameNotification = TerminalsFrameNotificationType;
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct TerminalsFrameNotificationType {
-    #[serde(rename = "terminalId")]
-    pub terminal_id: String,
-    pub cols: Integer,
-    pub rows: Integer,
-    /// `true` when lines holds every row of the screen; otherwise only the rows that changed since this connection's previous frame.
-    pub full: bool,
-    pub lines: Vec<TerminalLine2>,
-    /// The looks the spans name, by place.
-    pub styles: Vec<TerminalStyle2>,
-    /// Absent when the cursor is hidden or out of view.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<TerminalCursor2>,
-    /// `true` while a full-screen program's own screen is shown.
-    pub alternate: bool,
-    pub scroll: TerminalScroll2,
-    /// On a full frame, and when they change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub colors: Option<TerminalColors2>,
-    /// `true` while the program takes the mouse: a client sends it pointer events (input's mouse) rather than selecting.
-    #[serde(rename = "mouseTaken", default, skip_serializing_if = "Option::is_none")]
-    pub mouse_taken: Option<bool>,
-    /// This connection's find's matches among the rows shown; absent: none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub matches: Option<Vec<TerminalMark>>,
-    /// Where this connection's find is, on every frame while it has one: counted again as output comes.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub found: Option<TerminalsFrameNotificationTypeFound>,
-    /// The match this connection's find is at, when it is shown.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub current: Option<TerminalMark>,
-    /// How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ended: Option<TerminalsFrameNotificationTypeEnded>,
-    /// Every other property.
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct TerminalsFrameNotificationTypeFound {
-    /// The current match, from 1; 0 for none.
-    pub at: Integer,
-    /// How many matches there are.
-    pub total: Integer,
-    /// Every other property.
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct TerminalsFrameNotificationTypeEnded {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<Integer>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub signal: Option<Integer>,
-    /// Every other property.
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, serde_json::Value>,
-}
+pub type TerminalsFrameNotification = TerminalsFrameNotification2;
 
 pub type TerminalsExitedNotification = TerminalsExitedNotificationType;
 
@@ -1862,6 +1823,385 @@ pub struct GitUnstageResultTypeMeta {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
+pub type TerminalStatus = TerminalStatus2;
+
+pub type TerminalForeground = TerminalForeground2;
+
+pub type TerminalEnd = TerminalEnd2;
+
+pub type TerminalEntry = TerminalEntry2;
+
+pub type TerminalsListParams = TerminalsListParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsListParamsType {
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsListParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsListParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsListResult = TerminalsListResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsListResultType {
+    pub terminals: Vec<TerminalEntry2>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsListResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsListResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalTextFrom = TerminalTextFromType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum TerminalTextFromType {
+    #[serde(rename = "screen")]
+    Screen,
+    #[serde(rename = "history")]
+    History,
+}
+
+pub type TerminalWaitFor = Merged5;
+
+pub type TerminalsTextParams = TerminalsTextParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsTextParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// What to read; absent, the screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<TerminalTextFromType>,
+    /// How many of the last rows history reads; absent, 1000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Integer>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsTextParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsTextParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsTextResult = TerminalsTextResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsTextResultType {
+    /// The text, a line per row, blanks at the ends of rows and blank rows at the end left out.
+    pub text: String,
+    /// `true` when what came before the last 1 MiB was cut; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<bool>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsTextResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsTextResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsSnapshotParams = TerminalsSnapshotParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSnapshotParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsSnapshotParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSnapshotParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsSnapshotResult = TerminalsSnapshotResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSnapshotResultType {
+    /// The screen as a full frame, as attach sends it first.
+    pub frame: TerminalsFrameNotification2,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsSnapshotResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSnapshotResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsWaitParams = TerminalsWaitParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsWaitParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub r#for: Merged5,
+    /// How long to wait at most, in milliseconds.
+    #[serde(rename = "timeoutMs")]
+    pub timeout_ms: Integer,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsWaitParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsWaitParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsWaitResult = TerminalsWaitResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsWaitResultType {
+    /// Whether it came: false when the time ran out, or the program ended or the terminal was closed first. For settled: with a text, whether it showed; without, false only when the time ran out (running, deadline).
+    pub met: bool,
+    /// The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<Integer>,
+    /// How a settled wait ended: matched (the text showed), exited (the program ended, exit its code), finished (the shell's command ended and ran nothing since, exit its status and tookMs), settled (the output stood still), asking (the program reads a line it does not show), running (the time ran out with a command at work), deadline (the time ran out). Absent for the other kinds. A value a client does not know is read as deadline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
+    /// How long the command took, in milliseconds, when a settled wait ended finished.
+    #[serde(rename = "tookMs", default, skip_serializing_if = "Option::is_none")]
+    pub took_ms: Option<Integer>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsWaitResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsWaitResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsBellNotification = TerminalsBellNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsBellNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsClipboardNotification = TerminalsClipboardNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsClipboardNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// The text, plain, at most a mebibyte.
+    pub text: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsFolderNotification = TerminalsFolderNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFolderNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// An absolute path; absent when the shell cleared it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsNoticeNotification = TerminalsNoticeNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsNoticeNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// Absent when the program gave none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub body: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsStatusNotification = TerminalsStatusNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsStatusNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub status: Vec<TerminalStatus2>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsStepNotification = TerminalsStepNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsStepNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// `prompt`: the shell shows its prompt and waits for a command; `commandStarted`: a command typed at it started; `commandEnded`: that command ended. A step a client does not know is ignored.
+    pub step: String,
+    /// The command's exit code, on commandEnded when the shell said it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit: Option<Integer>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsTitleNotification = TerminalsTitleNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsTitleNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// Empty when the program cleared it.
+    pub title: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsForegroundNotification = TerminalsForegroundNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsForegroundNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub foreground: TerminalForeground2,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsClearParams = TerminalsClearParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsClearParamsType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsClearParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsClearParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsOfProcessParams = TerminalsOfProcessParamsType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsOfProcessParamsType {
+    /// A process of the daemon's machine.
+    pub pid: Integer,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsOfProcessParamsTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsOfProcessParamsTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsOfProcessResult = TerminalsOfProcessResultType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsOfProcessResultType {
+    /// The terminal whose program is the process or one of its ancestors; absent when none the device may reach is.
+    #[serde(rename = "terminalId", default, skip_serializing_if = "Option::is_none")]
+    pub terminal_id: Option<String>,
+    #[serde(rename = "_meta", default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<TerminalsOfProcessResultTypeMeta>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsOfProcessResultTypeMeta {
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+pub type TerminalsSecretNotification = TerminalsSecretNotificationType;
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsSecretNotificationType {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    /// Whether the program in front reads a line it does not show now.
+    pub reading: bool,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(untagged)]
 pub enum Merged {
@@ -1907,6 +2247,9 @@ pub enum MergedObject2Kind {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct MergedObject3 {
     pub kind: MergedObject3Kind,
+    /// A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -2099,6 +2442,9 @@ pub struct TerminalStyle2 {
     /// The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin.
     #[serde(rename = "fgIndex", default, skip_serializing_if = "Option::is_none")]
     pub fg_index: Option<Integer>,
+    /// The palette entry bg is, when the program named one: a client may draw it in its own theme.
+    #[serde(rename = "bgIndex", default, skip_serializing_if = "Option::is_none")]
+    pub bg_index: Option<Integer>,
     /// The palette entry underlineColor is, when the program named one.
     #[serde(rename = "underlineColorIndex", default, skip_serializing_if = "Option::is_none")]
     pub underline_color_index: Option<Integer>,
@@ -2232,12 +2578,52 @@ pub struct TerminalColors2 {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
-/// Columns from to to (both in) of the row y shown: a match of a find, a stretch of a link.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-pub struct TerminalMark {
-    pub y: Integer,
-    pub from: Integer,
-    pub to: Integer,
+pub struct TerminalsFrameNotification2 {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub cols: Integer,
+    pub rows: Integer,
+    /// `true` when lines holds every row of the screen; otherwise only the rows that changed since this connection's previous frame.
+    pub full: bool,
+    pub lines: Vec<TerminalLine2>,
+    /// The looks the spans name, by place.
+    pub styles: Vec<TerminalStyle2>,
+    /// Absent when the cursor is hidden or out of view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<TerminalCursor2>,
+    /// `true` while a full-screen program's own screen is shown.
+    pub alternate: bool,
+    pub scroll: TerminalScroll2,
+    /// On a full frame, and when they change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colors: Option<TerminalColors2>,
+    /// `true` while the program takes the mouse: a client sends it pointer events (input's mouse) rather than selecting.
+    #[serde(rename = "mouseTaken", default, skip_serializing_if = "Option::is_none")]
+    pub mouse_taken: Option<bool>,
+    /// This connection's find's matches among the rows shown; absent: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub matches: Option<Vec<TerminalMark>>,
+    /// Where this connection's find is, on every frame while it has one: counted again as output comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<TerminalsFrameNotification2Found>,
+    /// The match this connection's find is at, when it is shown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<TerminalMark>,
+    /// How the program ended, on a full frame once it has (a viewer attached before hears _ai.localix/terminals/exited).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended: Option<TerminalEnd2>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalsFrameNotification2Found {
+    /// The current match, from 1; 0 for none.
+    pub at: Integer,
+    /// How many matches there are.
+    pub total: Integer,
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -2443,6 +2829,17 @@ pub enum Merged4Object4Type {
     Close,
 }
 
+/// Columns from to to (both in) of the row y shown: a match of a find, a stretch of a link.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalMark {
+    pub y: Integer,
+    pub from: Integer,
+    pub to: Integer,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
 /// A project the person opened: its root (the nearest folder at or above the folder opened that holds `.git`, else that folder), by its real path.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Project2 {
@@ -2458,6 +2855,249 @@ pub struct Project2 {
     /// Every other property.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// One record of what a terminal's program says it is doing (OSC 7501): the program itself (no id) or a part of its work. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, never acted on.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalStatus2 {
+    /// The part of its work the record is about (`a`; `a/b` is a part of `a`); absent for the program itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// What it is doing: `idle` at rest, `working`, `done` (finished, for the person to look at), `blocked` (it waits for the person), `error` (it failed and stopped). A state a client does not know is shown as it came.
+    pub state: String,
+    /// What a blocked program needs of the person: a yes, an answer to type, a sign-in. One a client does not know is shown as waiting for the person.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
+    /// How far along it is, in percent; absent when it gave no number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Integer>,
+    /// The program's stable name for machines (`cargo`), its own or its nearest parent record's: a key to group by, not a label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+    /// A short label for people.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// One line for people of what it does or waits for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// The process in front of a terminal: the leader of the group its terminal gives the keyboard to, as the system says it.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalForeground2 {
+    /// Its process id, its group's.
+    pub pid: Integer,
+    /// Its arguments, the program first, at most 64 of at most 1024 bytes each; empty when the system would not say them.
+    pub argv: Vec<String>,
+    /// The folder it works in; absent when the system would not say it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cwd: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// How a terminal's program ended: its exit code when it exited, the signal that ended it when one did.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEnd2 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<Integer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal: Option<Integer>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// One open terminal: what it runs, its folder by its real path, its size, how its program ended once it has, and what its program said of itself: its title, the folder its shell is in, its status. An ended terminal stays until it is closed, so its last screen can still be seen.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEntry2 {
+    #[serde(rename = "terminalId")]
+    pub terminal_id: String,
+    pub source: TerminalEntry2Source,
+    pub cwd: String,
+    pub cols: Integer,
+    pub rows: Integer,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exited: Option<TerminalEnd2>,
+    /// The title its program set (OSC 0, 2); absent while it set none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The folder its shell says it is in now (OSC 7); absent while it said none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// What its program says it is doing, every record; absent when none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<Vec<TerminalStatus2>>,
+    /// The process in front of it; absent until the daemon has read one, and once its program ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foreground: Option<TerminalForeground2>,
+    /// `true` while the program in front reads a line it does not show (a password); absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum TerminalEntry2Source {
+    Object(TerminalEntry2SourceObject),
+    Object2(TerminalEntry2SourceObject2),
+    Object3(TerminalEntry2SourceObject3),
+    Object4(TerminalEntry2SourceObject4),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEntry2SourceObject {
+    pub kind: TerminalEntry2SourceObjectKind,
+    #[serde(rename = "harnessId")]
+    pub harness_id: String,
+    #[serde(rename = "methodId")]
+    pub method_id: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum TerminalEntry2SourceObjectKind {
+    #[serde(rename = "signIn")]
+    SignIn,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEntry2SourceObject2 {
+    pub kind: TerminalEntry2SourceObject2Kind,
+    #[serde(rename = "harnessId")]
+    pub harness_id: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum TerminalEntry2SourceObject2Kind {
+    #[serde(rename = "harness")]
+    Harness,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEntry2SourceObject3 {
+    pub kind: TerminalEntry2SourceObject3Kind,
+    /// A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum TerminalEntry2SourceObject3Kind {
+    #[serde(rename = "shell")]
+    Shell,
+}
+
+/// Not checked by this type: not.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct TerminalEntry2SourceObject4 {
+    pub kind: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(untagged)]
+pub enum Merged5 {
+    Object(Merged5Object),
+    Object2(Merged5Object2),
+    Object3(Merged5Object3),
+    Object4(Merged5Object4),
+    Object5(Merged5Object5),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged5Object {
+    pub kind: Merged5ObjectKind,
+    /// What to wait for; case counts.
+    pub text: String,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged5ObjectKind {
+    #[serde(rename = "text")]
+    Text,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged5Object2 {
+    pub kind: Merged5Object2Kind,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged5Object2Kind {
+    #[serde(rename = "prompt")]
+    Prompt,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged5Object3 {
+    pub kind: Merged5Object3Kind,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged5Object3Kind {
+    #[serde(rename = "commandEnded")]
+    CommandEnded,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged5Object4 {
+    pub kind: Merged5Object4Kind,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged5Object4Kind {
+    #[serde(rename = "exited")]
+    Exited,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Merged5Object5 {
+    pub kind: Merged5Object5Kind,
+    /// A text to wait for (case counts); absent, the output settling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// true: the text must show more times than it did when a client last typed into the terminal, that input's own echo counted; absent or false, more times than when the wait began.
+    #[serde(rename = "afterInput", default, skip_serializing_if = "Option::is_none")]
+    pub after_input: Option<bool>,
+    /// Every other property.
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub enum Merged5Object5Kind {
+    #[serde(rename = "settled")]
+    Settled,
 }
 
 /// A JSON integer: any number with no fraction, `1.0` and `1e20` among them. Exact from

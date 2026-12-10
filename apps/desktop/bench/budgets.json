@@ -36,7 +36,7 @@
     },
     {
       "id": "keystroke-frame",
-      "about": "A character typed shows within a frame of a 60 Hz display at the median and two at the 99th percentile, from the character handed to the terminal to the view's first frame with its echo, on both paths: the app's own session and a terminal of localixd's over its socket (bin/latency; the daemon's path needs LOCALIXD_BIN). Held on both while the app moves to the daemon's terminals.",
+      "about": "A character typed shows within a frame of a 60 Hz display at the median and two at the 99th percentile, from the character handed to the terminal to the view's first frame with its echo, through a terminal of localixd's over its socket, as every terminal of the app is (bin/latency; it needs LOCALIXD_BIN).",
       "maxMedianMs": 16.7,
       "maxP99Ms": 33.3
     }

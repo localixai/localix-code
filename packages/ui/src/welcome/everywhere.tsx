@@ -1,6 +1,6 @@
 /**
  * The welcome's second step: the four places Localix Code is in, for information. A card a
- * place: its picture on top, its name, where it runs and one line; this one comes first and says
+ * place: its picture on top, then where it runs in a word or two; this one comes first and says
  * "You’re here", so a row that scrolls shows it at once, and every other one, in its order, is a
  * link to where to get it, opened in the browser. The cards stand in one row
  * of one width each: centred where the four fit, and where they do not (a side panel, a phone)
@@ -38,11 +38,9 @@ function Card({ product, here }: { readonly product: Product; readonly here: boo
   return (
     <li className="lx-welcome-card" data-product={product} data-here={here}>
       <ProductPicture product={product} size="thumb" />
-      <div className="lx-welcome-card-text">
-        <p className="lx-welcome-card-name">{face.name}</p>
-        <p className="lx-welcome-card-where">{face.where}</p>
-        <p className="lx-welcome-card-line">{face.line}</p>
-      </div>
+      <p className="lx-welcome-card-place" aria-label={face.name}>
+        {face.place}
+      </p>
       <Offer product={product} here={here} />
     </li>
   )

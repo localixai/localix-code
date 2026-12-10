@@ -3,8 +3,9 @@
  * intent: a key names its place on the keyboard and every modifier, and nothing else passes.
  */
 import type { Decoder } from './decode.ts'
-import { boolean, fields, literal, orNull, string, tagged } from './decode.ts'
+import { array, boolean, fields, literal, number, orNull, string, tagged } from './decode.ts'
 import type { TerminalKey } from './terminal.ts'
+import type { TerminalIntent } from './terminals.ts'
 
 const mods = fields({ shift: boolean, ctrl: boolean, alt: boolean, meta: boolean })
 
@@ -13,3 +14,23 @@ export const terminalKey: Decoder<TerminalKey> = tagged<'type', TerminalKey>('ty
   paste: fields({ type: literal('paste'), text: string }),
   key: fields({ type: literal('key'), code: string, text: orNull(string), mods }),
 })
+
+/** A terminal's size each way, as the daemon takes it: 1 to 1000 cells. */
+const cells: Decoder<number> = (input) =>
+  Number.isInteger(input) && (input as number) >= 1 && (input as number) <= 1000
+    ? (input as number)
+    : null
+
+/** The person's terminal intents, by their type: spread into the page's intent decoders. */
+export const TERMINAL_INTENTS: {
+  readonly [T in TerminalIntent['type']]: Decoder<Extract<TerminalIntent, { type: T }>>
+} = {
+  'term.list': fields({ type: literal('term.list') }),
+  'term.new': fields({ type: literal('term.new'), cwd: string, cols: cells, rows: cells }),
+  'term.show': fields({ type: literal('term.show'), id: string, cols: cells, rows: cells }),
+  'term.hide': fields({ type: literal('term.hide') }),
+  'term.keys': fields({ type: literal('term.keys'), keys: array(terminalKey) }),
+  'term.size': fields({ type: literal('term.size'), cols: cells, rows: cells }),
+  'term.scroll': fields({ type: literal('term.scroll'), by: orNull(number) }),
+  'term.close': fields({ type: literal('term.close'), id: string }),
+}

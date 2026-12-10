@@ -1,0 +1,141 @@
+/*
+ * A terminal of the daemon shown in place of the chat (`terminals/terminal-view.tsx`): its head with
+ * Back, the screen filling what is left, the hidden field over the screen, and the key bar over the
+ * phone's keyboard. The screen itself is `.lx-signin-term` (agents.css), drawn edge to edge.
+ */
+.lx-tty-view {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--lx-bg);
+  color: var(--lx-fg);
+}
+
+.lx-tty-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lx-space-2);
+  min-height: 48px;
+  padding: 0 var(--lx-space-2);
+  border-bottom: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lx-tty-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lx-fg);
+}
+
+/* A long path loses its head, not the folder it ends in: the line is laid right to left, and the
+   path in it is marked left to right (`terminal-view.tsx`) so its slashes stay where they are. */
+.lx-tty-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--lx-fg-faint);
+  font-size: var(--lx-text-xs);
+}
+
+/* What the screen fills: the cells are counted from its size, so it has no padding of its own. */
+.lx-tty-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: var(--lx-space-2) var(--lx-space-2) 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Over the screen, unseen: a tap on the screen focuses it, and the keyboard comes up. */
+.lx-tty-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  opacity: 0;
+  resize: none;
+  font-size: 16px;
+}
+
+.lx-tty-latest {
+  position: absolute;
+  right: var(--lx-space-2);
+  bottom: var(--lx-space-2);
+  background: var(--lx-popover-bg);
+  box-shadow: var(--lx-shadow-pop);
+}
+
+.lx-tty-said {
+  flex: none;
+  margin: 0;
+  padding: var(--lx-space-2) var(--lx-space-3);
+  color: var(--lx-fg-soft);
+  font-size: var(--lx-text-sm);
+}
+
+.lx-tty-said-bad {
+  color: var(--lx-error);
+}
+
+.lx-tty-said-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lx-space-3);
+}
+
+/* The keys the phone's keyboard lacks: one row over it, sideways when it is wider than the screen. */
+/* The key bar scrolls sideways as every such row does (`.lx-across`): the edge with more keys past
+   it fades, so a key is never cut by the screen's edge without a sign there are more. */
+.lx-tty-keys {
+  /* A key is near the ground's colour: the fade is wide enough to read as "more past here". */
+  --lx-fade: 32px;
+  flex: none;
+  gap: var(--lx-space-1);
+  padding: var(--lx-space-1) var(--lx-space-2) calc(var(--lx-space-1) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--lx-line-soft);
+}
+
+.lx-tty-key {
+  flex: 1 0 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-2);
+  background: var(--lx-veil-1);
+  color: var(--lx-fg);
+  font-family: var(--lx-mono);
+  font-size: var(--lx-text-sm);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.lx-tty-key:active {
+  background: var(--lx-veil-2);
+}
+
+.lx-tty-key[aria-pressed='true'] {
+  background: var(--lx-fg);
+  color: var(--lx-bg);
+}

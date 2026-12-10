@@ -7,7 +7,7 @@
 //! (`files.ts`); what only an editor has (its diff editors, its status bar) the app leaves out,
 //! so the chat offers no control that asks for it.
 import { iconTheme } from './icons'
-import type { ActiveEditor, ContextRef, CoreIntent, HostMessage, Intent, ViewId, WorkspaceView } from '@localix-code/contracts'
+import type { ActiveEditor, ContextRef, CoreIntent, HostMessage, Intent, Screen, ViewId, WorkspaceView } from '@localix-code/contracts'
 import { decodeHostMessage, promptKey, SCREENS, sessionId, viewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent, Persisted } from '@localix-code/core'
 import { init, step } from '@localix-code/core'
@@ -98,6 +98,8 @@ export function createClient(deps: ClientDeps) {
     feed, log, client,
   })
   let opened = false
+  // A screen the window's bar asked before the page's view opened: shown again after its route.
+  let asked: Screen | null = null
   let project = ''
   const window = createWindow(deps.send)
   // What the chat sits beside, told to the composer when it changes: it offers it as context, as
@@ -149,6 +151,12 @@ export function createClient(deps: ClientDeps) {
     link,
     post: (_view, message) => {
       deps.post(message)
+      // The route a page is told as its view opens shuts any panel over it: one the window's bar
+      // asked before that is shown again after it.
+      if ('route' in message && asked !== null) {
+        deps.post({ type: 'show', screen: asked })
+        asked = null
+      }
       queueMicrotask(startDue)
     },
     ...projectFiles(link.request, () => project),
@@ -220,6 +228,7 @@ export function createClient(deps: ClientDeps) {
         const screen = (data as { readonly screen?: unknown } | null)?.screen
         const known = SCREENS.find((one) => one === screen)
         if (known) deps.post({ type: 'show', screen: known })
+        if (known && !opened) asked = known
         return true
       }
       if (name === 'newest') {

@@ -24,12 +24,21 @@ import {
   onSignInChanged,
 } from './agents.ts'
 import { onSessionUpdate } from './fold.ts'
+import { onTerminalFailed, onTerminalOpened } from './sign-in-terminal.ts'
 import {
-  onTerminalExited,
-  onTerminalFailed,
-  onTerminalFrame,
-  onTerminalOpened,
-} from './sign-in-terminal.ts'
+  onAnyTerminalExited,
+  onAnyTerminalFrame,
+  onTermFailed,
+  onTerminalSecret,
+  onTerminalTitle,
+  onTermOpened,
+} from './person-terminals.ts'
+import {
+  onTerminalFolder,
+  onTerminalForeground,
+  onTerminalsListed,
+  onTerminalStatus,
+} from './terminal-entries.ts'
 import { onAccess, onChanged, onHarnesses, onList, onPending, onSince } from './list.ts'
 import { onTurnUsage, onUsage } from './usage.ts'
 import { onGap, onHistory, onHistoryFailed, onResumed, onResumeFailed } from './open.ts'
@@ -140,6 +149,13 @@ const ANSWERS: Answers = {
     },
     fail: (tx, tag, error) => onTerminalFailed(tx, tag.id, tag.action, error),
   },
+  term: {
+    ok: (tx, tag, result) => {
+      if (tag.action === 'list') onTerminalsListed(tx, result)
+      if (tag.action === 'open') onTermOpened(tx, result)
+    },
+    fail: (tx, tag, error) => onTermFailed(tx, tag.action, error),
+  },
   watch: {
     ok: quiet,
     fail: (tx, _tag, error) => log(tx, 'warn', `usage is not watched: ${error.message}`),
@@ -241,8 +257,13 @@ const NOTIFICATIONS: Notes = {
   'auth/status_update': onSignInChanged,
   '_ai.localix/access/changed': onAccess,
   '_ai.localix/session/gap': onGap,
-  '_ai.localix/terminals/frame': onTerminalFrame,
-  '_ai.localix/terminals/exited': onTerminalExited,
+  '_ai.localix/terminals/frame': onAnyTerminalFrame,
+  '_ai.localix/terminals/exited': onAnyTerminalExited,
+  '_ai.localix/terminals/title': onTerminalTitle,
+  '_ai.localix/terminals/secret': onTerminalSecret,
+  '_ai.localix/terminals/foreground': onTerminalForeground,
+  '_ai.localix/terminals/folder': onTerminalFolder,
+  '_ai.localix/terminals/status': onTerminalStatus,
 }
 
 export function onNotified(tx: Tx, note: DaemonNote): void {

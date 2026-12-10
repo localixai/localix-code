@@ -510,8 +510,8 @@ work-session arrangement described above. The open and close rules for an indivi
 still apply to requests by pane ID.
 
 A call that comes from a terminal of the window is known by it: the server reads the process at
-the other end of the connection (`wire/peer.rs`), and the desk finds the terminal whose program
-that process descends from (`terminal/lineage.rs`). The agent sets nothing up and the call
+the other end of the connection (`wire/peer.rs`), and localixd says which of its terminals that
+process runs in (`terminals/ofProcess`). The agent sets nothing up and the call
 carries nothing new; a call from another terminal app has no terminal here.
 
 A file, the board or a tab of a kind that says so (`About::document`: the chat) is a

@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- localixd in the status bar opens localixd's panel in a session with no chat yet too: the chat
+  it opens shows the panel, where before it came up on its own start.
+- In a window with glass, the line over the chat's composer (a tip, a limit near) hides what
+  scrolls under it, where before the chat's text showed through its words.
+- Every terminal of the app is localixd's: the daemon runs its program and keeps its screen, so
+  terminals are the same whether localixd runs on this Mac or another machine, and the app and
+  the phone see the same ones. The app's own terminal is gone with the switch that chose between
+  them (`LOCALIX_CODE_DAEMON_TERMINALS`): no PTY, no terminal engine linked in, no Zig to build
+  it on Linux, and no `LOCALIX_CODE_RECORD`. What an agent waits for in a terminal is weighed by
+  the daemon, the terminal a call comes from is the daemon's answer, and how many terminals may be
+  open is its `daemon.toml`'s `[terminals]`. A terminal an agent opens runs in that agent's
+  environment, sent to localixd with the open; one the person opens, in localixd's. The person
+  at this Mac may open one unless `access.toml` lists `local` without `terminals.shell`.
+- The phone has terminals: the drawer's Terminals page lists the server's terminals from every
+  device, and one opens over the chat, sized to the phone, with the system keyboard (swipe typing
+  and Paste included), a row of keys it lacks, scrolling back by a drag, pinch for the font, and
+  a line while a program reads a password. A terminal goes on when the phone stops showing it;
+  Close lets an ended one go. The list follows what each terminal's program says: its title, the
+  program in front, the folder its shell is in, and whether it needs the person.
+- The welcome is quieter everywhere: its first step is a title and one line, with no list under
+  it; the sign-in step has no list of points either; each card of the places step names its place
+  alone, its mark and its link on one line. Skip stands on the foot's own edge. On the phone the
+  first screen's two places, the setup and the form use the shared button (48px on a touch
+  screen) and keep the same 16px edges; the form keeps only the hints that help, and a cold start
+  is black from the splash to the first screen, with no grey frame between.
 - The welcome, the session list's "every folder" and the drop hint's "seen" are kept by
   localixd for every client, each under its own `page.` setting: the welcome seen in the app
   stays seen after a reinstall, and the list's choice follows the person from VS Code to the

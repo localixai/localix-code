@@ -5,6 +5,7 @@
  * crumbs from `/` above them (a tap goes up), and at the foot the one action, opening the folder
  * shown. Opening a project starts the page again in it (`openProject`).
  */
+import { Button } from '@localix-code/ui'
 import type { Request } from '@localix-code/runtime'
 import { Check, ChevronLeft, ChevronRight, Folder, FolderOpen, FolderPlus } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -169,10 +170,12 @@ function Walk(props: {
           : null}
       </div>
       <div className="phone-sheet-foot">
-        <button type="button" className="phone-primary" onClick={() => props.openFolder(at)}>
-          <FolderOpen className="size-5" />
-          <span className="truncate">Open {folderName(at)}</span>
-        </button>
+        <Button look="ink" block onClick={() => props.openFolder(at)}>
+          <span className="flex min-w-0 items-center justify-center gap-2">
+            <FolderOpen className="size-5 shrink-0" />
+            <span className="truncate">Open {folderName(at)}</span>
+          </span>
+        </Button>
       </div>
     </div>
   )

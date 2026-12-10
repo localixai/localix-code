@@ -33,7 +33,7 @@ import {
   tagged,
 } from './decode.ts'
 import type { ViewOp } from './ops.ts'
-import { terminalKey } from './decode-terminal.ts'
+import { TERMINAL_INTENTS, terminalKey } from './decode-terminal.ts'
 import type { FieldValue } from './session.ts'
 import { OP_NAMES } from './ops.ts'
 import { asCommand } from './own-agent.ts'
@@ -190,6 +190,7 @@ export const decodeIntent: Decoder<Intent> = tagged<'type', Intent>('type', {
     keys: array(terminalKey),
   }),
   'agent.signin.cancel': fields({ type: literal('agent.signin.cancel'), id: harness }),
+  ...TERMINAL_INTENTS,
   'agent.signout': fields({ type: literal('agent.signout'), id: harness }),
   mentions: fields({
     type: literal('mentions'),

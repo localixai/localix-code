@@ -14,7 +14,7 @@ import type {
   ViewOp,
   ViewState,
 } from '@localix-code/contracts'
-import { STREAMING_KINDS } from '@localix-code/contracts'
+import { shownId, STREAMING_KINDS } from '@localix-code/contracts'
 
 import { EMPTY_STATE } from './empty.ts'
 import { applyFrame } from './terminal.ts'
@@ -124,12 +124,28 @@ const HANDLERS: Handlers = {
     agents: { ...state.agents, terminal: op.terminal },
   }),
   'terminal.frame': (state, op) => {
-    const shown = state.agents.terminal
-    const on = shown && 'terminal' in shown.state ? shown.state.terminal : null
-    if (!shown || on !== op.frame.terminal) return state
-    const screen = applyFrame(shown.screen, op.frame)
-    return { ...state, agents: { ...state.agents, terminal: { ...shown, screen } } }
+    const shown = state.terminals.shown
+    if (shown && shownId(shown) === op.frame.terminal) {
+      const { total, offset, len } = op.frame.scroll
+      const screen = applyFrame(shown.screen, op.frame)
+      const back = Math.max(0, total - offset - len)
+      const terminal = { ...shown, screen, back, history: total, mouse: op.frame.mouse }
+      return { ...state, terminals: { ...state.terminals, shown: terminal } }
+    }
+    const signIn = state.agents.terminal
+    const on = signIn && 'terminal' in signIn.state ? signIn.state.terminal : null
+    if (!signIn || on !== op.frame.terminal) return state
+    const screen = applyFrame(signIn.screen, op.frame)
+    return { ...state, agents: { ...state.agents, terminal: { ...signIn, screen } } }
   },
+  'terminals.list': (state, op) => ({
+    ...state,
+    terminals: { ...state.terminals, list: op.list },
+  }),
+  'terminal.shown': (state, op) => ({
+    ...state,
+    terminals: { ...state.terminals, shown: op.shown },
+  }),
   workspace: (state, op) => ({ ...state, workspace: op.workspace }),
   host: (state, op) => ({ ...state, host: op.host }),
   settings: (state, op) => ({ ...state, settings: op.settings }),

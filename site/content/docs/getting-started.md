@@ -24,7 +24,7 @@ sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0
 
 ### From source
 
-Rust 1.96+; on Linux also `libwebkit2gtk-4.1-dev`, `libgtk-3-dev` and Zig 0.17, which builds the terminal core (`scripts/install-zig.sh` in the repository installs the pinned one).
+Rust 1.96+; on Linux also `libwebkit2gtk-4.1-dev` and `libgtk-3-dev`.
 
 On macOS, `cargo build --release && apps/desktop/scripts/bundle-macos.sh` makes `target/release/bundle/macos/Localix Code.app`, signed ad hoc for this Mac.
 

@@ -1,4 +1,5 @@
-# The terminal core's benchmark: localix-code's core against other terminals' cores, fed the same bytes.
+# The terminal core's benchmark: the core localix-code's terminals run on (localixd's) against other
+# terminals' cores, fed the same bytes.
 # A crate of its own, outside the app's build: the cores it is compared with never reach the app.
 [package]
 name = "localix-code-bench"
@@ -9,7 +10,14 @@ publish = false
 [workspace]
 
 [dependencies]
+# The app, for the keystroke and burst paths through its client of localixd.
 localix-code = { path = "..", optional = true }
+# The core compared: localixd's, which every terminal of the app runs on. Named `daemon-*` so Cargo
+# reads them before the app: the app's manifest makes Cargo remember localix-code's root workspace,
+# and a crate of localixd's read after it would look for its inherited fields there, not in
+# localixd's own workspace (which then fails: `workspace.package.edition` was not defined).
+daemon-vt = { package = "localixd-vt", path = "../../../localixd/crates/vt", optional = true }
+daemon-contracts = { package = "localixd-contracts", path = "../../../localixd/crates/contracts", optional = true }
 serde_json = "1.0.154"
 # getrusage of each child the memory benchmark starts (wait4), and the kernel's counters.
 libc = "0.2"
@@ -24,13 +32,14 @@ rio-vt = { version = "=0.5.32", default-features = false, optional = true }
 # commit.
 wezterm-term = { git = "https://github.com/wezterm/wezterm", rev = "89e01990a5ad0b30e67d84d68b2fc4ad4eb71276", optional = true }
 
-# Which cores a build links. localix-code's and most references share this crate's binaries; rio-vt
+# Which cores a build links. Ours and most references share this crate's binaries; rio-vt
 # is built apart (apart/), as its copy of the simdutf library has the same symbols as the one
 # inside libghostty-vt, and one binary would run one copy for both. The quick loop (quick/) links
 # localix-code alone.
 [features]
-default = ["ours", "references"]
-ours = ["dep:localix-code"]
+default = ["ours", "app", "references"]
+ours = ["dep:daemon-vt", "dep:daemon-contracts"]
+app = ["dep:localix-code"]
 references = ["dep:alacritty_terminal", "dep:vt100", "dep:wezterm-term"]
 rio = ["dep:rio-vt"]
 
@@ -38,7 +47,12 @@ rio = ["dep:rio-vt"]
 # surfaces alone, no reference core.
 [[bin]]
 name = "latency"
-required-features = ["ours"]
+required-features = ["app"]
+
+# A burst of output (`seq`) through the same two paths: the frames a view takes, a second.
+[[bin]]
+name = "burst"
+required-features = ["app"]
 
 # Built for speed, every core alike: one codegen unit, fat LTO, a panic unwinding, line tables for
 # a profiler. The app itself ships built for size (its own Cargo.toml); libghostty-vt is a

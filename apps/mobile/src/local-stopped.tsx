@@ -5,6 +5,7 @@
  * server runs again (from here, its sheet or by itself) a chat that gave up on it is asked to
  * connect again, as its Retry would.
  */
+import { Button } from '@localix-code/ui'
 import type { Phase as ConnectionPhase } from '@localix-code/contracts'
 import { Play } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -76,15 +77,12 @@ export function StoppedCover({
     <div className="phone-stopped" role="status">
       <p className="phone-stopped-title">{cover.title}</p>
       {cover.why ? <p className="phone-stopped-why">{cover.why}</p> : null}
-      <button
-        type="button"
-        className="phone-primary phone-stopped-start"
-        disabled={starting}
-        onClick={start}
-      >
-        <Play className="size-4" aria-hidden />
-        Start
-      </button>
+      <Button look="ink" block className="phone-stopped-start" disabled={starting} onClick={start}>
+        <span className="flex items-center gap-2">
+          <Play className="size-4" aria-hidden />
+          Start
+        </span>
+      </Button>
     </div>
   )
 }

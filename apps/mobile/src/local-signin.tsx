@@ -4,6 +4,7 @@
  * the ui's one sign-in (the model picker, the agents panel), whose programs this phone runs
  * (`sign-in-run.ts`).
  */
+import { Button } from '@localix-code/ui'
 import { useEffect, useState } from 'react'
 
 import { feel } from './haptics.ts'
@@ -60,14 +61,14 @@ export function KeysSheet(props: {
                   spellCheck={false}
                   onChange={(event) => setTyped({ ...typed, [key.name]: event.target.value })}
                 />
-                <button
-                  type="button"
-                  className="phone-primary phone-small phone-secondary"
+                <Button
+                  look="quiet"
+                  className="phone-small"
                   disabled={value.trim() === '' && !set}
                   onClick={() => save(key.name, value)}
                 >
                   {value.trim() === '' && set ? 'Clear' : 'Save'}
-                </button>
+                </Button>
               </span>
             </label>
           )

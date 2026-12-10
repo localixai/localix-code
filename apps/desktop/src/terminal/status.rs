@@ -1,27 +1,18 @@
 //! What a program says of its own state (OSC 7501, the program status protocol): at work, waiting
-//! for the person, done, stopped on an error. A coding agent reports it only to a terminal that
-//! answered its query, so the screen answers it (`REPLY`) in its place among the core's answers:
-//! before an attributes query that follows it, which a program takes as the end of the answers. The
-//! words are a program's and untrusted: base64 of plain text, kept as plain words for the person,
-//! never acted on. The records are the terminal's, not the screen's: the alternate screen leaves
-//! them, a reset (RIS) takes them all. What is at work goes when the program does; what is done or
-//! failed stays until the person has seen it. What wants the person is a line of its record
-//! (`lines.rs`), kept in place until they type in the terminal, however the program flips.
+//! for the person, done, stopped on an error. The daemon reads the reports and keeps the records,
+//! dropping what was at work as the program ends or its shell prompts again, and what is done or
+//! failed once a client types in the terminal; it tells every record each time any changes. What
+//! is kept here is the viewer's alone: the records as last told, and the line each has for the
+//! person (`lines.rs`), kept in place until they type in the terminal, however the program flips.
+//! The words are a program's and untrusted: plain words for the person, never acted on.
 
 #[path = "status/lines.rs"]
 mod lines;
-mod parse;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-pub(super) use parse::{BODY_MOST, Report, Said, read};
-
-/// The terminal's answer to `OSC 7501 ; ?`: the states and kinds of asking it reads.
-pub(super) const REPLY: &[u8] =
-    b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\";
-
-/// The most records a terminal keeps; past it, the one told of longest ago goes.
-pub(super) const MOST: usize = 256;
+/// The most records a terminal keeps, as the daemon keeps at most this many.
+const MOST: usize = 256;
 
 /// What a program is doing, by its report. Ordered by how much it wants the person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -68,11 +59,10 @@ pub struct Status {
     pub round: u64,
 }
 
-/// A record and when it was last told, as the terminal keeps it, with its line.
+/// A record as the terminal keeps it, with its line.
 #[derive(Debug)]
 struct Kept {
     status: Status,
-    told: u64,
     /// The record as its line shows it: its last report that wants the person (waiting,
     /// failed, done) in this round; none: no line.
     shown: Option<Status>,
@@ -86,8 +76,6 @@ pub(super) struct Records {
     kept: Vec<Kept>,
     /// Counts the changes: a reader knows by it when to pass the records on.
     changes: u64,
-    /// Counts the reports, so the one told of longest ago is known.
-    told: u64,
     /// Counts the lines' rounds and the changes of the lines.
     rounds: u64,
     lined: u64,
@@ -98,35 +86,31 @@ pub(super) struct Records {
 }
 
 impl Records {
-    /// Takes in a report; whether the records changed. Each report replaces its record whole;
-    /// a clear takes the record and its children, the root's clear all of them.
-    pub(super) fn apply(&mut self, report: Report) -> bool {
-        self.told += 1;
-        let Some(state) = report.state else {
-            let id = report.id;
-            let under = format!("{id}/");
-            let before = self.kept.len();
-            (self.kept).retain(|kept| {
-                !id.is_empty() && kept.status.id != id && !kept.status.id.starts_with(&under)
-            });
-            return self.changed_if(self.kept.len() != before);
-        };
-        let status = Status {
-            id: report.id,
-            state,
-            asks: report.asks,
-            app: report.app,
-            title: report.title,
-            msg: report.msg,
-            progress: report.progress,
-            changed: 0,
-            round: 0,
-        };
-        let told = self.told;
+    /// Takes in every record the program reports now: a record not among them is gone, each one
+    /// among them replaces its own whole. Whether the records changed.
+    pub(super) fn take(&mut self, set: Vec<Status>) -> bool {
+        let ids: HashSet<String> = set.iter().map(|status| status.id.clone()).collect();
+        let before = self.kept.len();
+        let mut unlined = 0;
+        self.kept.retain(|kept| {
+            let keeps = ids.contains(&kept.status.id);
+            unlined += u64::from(!keeps && kept.shown.is_some());
+            keeps
+        });
+        self.lined += unlined;
+        let mut changed = self.kept.len() != before;
+        for status in set.into_iter().take(MOST) {
+            changed |= self.put(status);
+        }
+        self.changed_if(changed)
+    }
+
+    /// `status` in its record's place, or a new record: whether it differs from what was kept.
+    fn put(&mut self, status: Status) -> bool {
+        let changed = self.changes + 1;
         let at = match (self.kept.iter()).position(|kept| kept.status.id == status.id) {
             Some(at) => {
                 let kept = &mut self.kept[at];
-                kept.told = told;
                 let again = Status {
                     changed: kept.status.changed,
                     ..status.clone()
@@ -134,56 +118,28 @@ impl Records {
                 if again == kept.status {
                     return false;
                 }
-                kept.status = Status {
-                    changed: self.changes + 1,
-                    ..status
-                };
+                kept.status = Status { changed, ..status };
                 at
             }
             None => {
-                if self.kept.len() >= MOST
-                    && let Some(oldest) = (self.kept.iter().enumerate())
-                        .min_by_key(|(_, kept)| kept.told)
-                        .map(|(at, _)| at)
-                {
-                    let gone = self.kept.remove(oldest);
-                    self.lined += u64::from(gone.shown.is_some());
-                }
-                let status = Status {
-                    changed: self.changes + 1,
-                    ..status
-                };
-                let (shown, attended) = (None, false);
                 (self.kept).push(Kept {
-                    status,
-                    told,
-                    shown,
-                    attended,
+                    status: Status { changed, ..status },
+                    shown: None,
+                    attended: false,
                 });
                 self.kept.len() - 1
             }
         };
         self.relined(at);
-        self.changed_if(true)
+        true
     }
 
-    /// The program is gone (it ended, or the shell came back in front): what was at work, waited
-    /// or rested goes; what is done or failed stays for the person. Whether any went.
-    pub(super) fn drop_transient(&mut self) -> bool {
-        self.keep_only(|state| matches!(state, Doing::Done | Doing::Error))
-    }
-
-    /// The person has seen the terminal: what is done or failed goes, and a line whose program
-    /// went on with it. Whether any went.
+    /// The person has seen the terminal: what is done or failed goes (the daemon lets it go
+    /// too, as they type), and a line whose program went on with it. Whether any went.
     pub(super) fn seen(&mut self) -> bool {
         let went = self.keep_only(|state| !matches!(state, Doing::Done | Doing::Error));
         self.attended();
         went
-    }
-
-    /// A reset of the terminal (RIS): every record goes. Whether there were some.
-    pub(super) fn reset(&mut self) -> bool {
-        self.keep_only(|_| false)
     }
 
     /// How many times the records changed.

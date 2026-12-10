@@ -3,6 +3,9 @@
  * `icons/icon.tsx`; pure helpers name a glyph by this union without pulling in React.
  */
 const ICON_NAMES = [
+  'arrow-down',
+  'arrow-left',
+  'arrow-right',
   'arrow-up',
   'back',
   'check',

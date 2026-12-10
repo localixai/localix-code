@@ -11,7 +11,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { Local } from './local.ts'
 import { InstallSteps } from './local-steps.tsx'
 import type { LocalServer } from './local-wire.ts'
-import { ProductPicture } from '@localix-code/ui'
+import { Button, ProductPicture } from '@localix-code/ui'
 
 export function InstallStep(props: {
   readonly local: Local
@@ -49,13 +49,9 @@ export function InstallStep(props: {
             <p className="phone-problem" role="alert">
               {server.why ?? 'The setup stopped.'}
             </p>
-            <button
-              type="button"
-              className="phone-primary"
-              onClick={() => void local.start(id).catch(() => undefined)}
-            >
+            <Button look="ink" block onClick={() => void local.start(id).catch(() => undefined)}>
               Retry
-            </button>
+            </Button>
           </>
         ) : null}
         <button type="button" className="setup-other" onClick={() => ready(server)}>

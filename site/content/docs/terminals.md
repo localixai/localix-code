@@ -1,10 +1,10 @@
 # Terminals and sessions
 
-A terminal is a real shell on a PTY, and a coding agent running in one is a session. Agents stay the command-line programs their makers ship, with their own commands, sign-in and updates.
+A terminal is a real shell on a PTY, run by localixd, and a coding agent running in one is a session. Agents stay the command-line programs their makers ship, with their own commands, sign-in and updates.
 
 ## How a terminal is shown
 
-A terminal's screen is kept by a terminal core in the app, with its history, as a terminal draws it: the lines a program draws a box with, wide characters, the lines wrapped again after a resize. Agents read it and wait on it. The window draws it natively from that core, over its glass, in your theme, code font and size; a row is drawn again only when it shows something else, a terminal out of sight draws nothing, and its grid follows its pane.
+A terminal's screen is kept by localixd, with its history, as a terminal draws it: the lines a program draws a box with, wide characters, the lines wrapped again after a resize. So it works the same whether localixd runs on this Mac or on another machine, and your phone shows the same terminals. Agents read it and wait on it. The window draws it natively from the frames localixd sends, over its glass, in your theme, code font and size; a row is drawn again only when it shows something else, a terminal out of sight draws nothing, and its grid follows its pane.
 
 Drag to select, double-click a word, triple-click a line; the wheel and the trackpad scroll the history. A right click offers Copy, Paste, Select All and Clear. A program that takes the mouse (an editor, tmux with `mouse on`) gets it. An input method (Japanese, Chinese, Korean, a dead key's accent) composes at the cursor, and the program gets only what you commit. While a program reads a password, macOS's secure input keeps other apps from reading your keys.
 

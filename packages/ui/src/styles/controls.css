@@ -37,6 +37,13 @@
   font-size: var(--lx-text-base);
 }
 
+/* On a touch screen the foot's action is a little taller, past the 44px floor a thumb needs. */
+@media (pointer: coarse) {
+  .lx-button-block {
+    height: 48px;
+  }
+}
+
 .lx-button-label {
   overflow: hidden;
   text-overflow: ellipsis;

@@ -1,0 +1,11 @@
+{
+  "program": "/usr/bin/seq 1 100000",
+  "paths": [
+    {
+      "frames": 9,
+      "seconds": 0.099679375,
+      "fps": 90.28949067949112,
+      "name": "daemon"
+    }
+  ]
+}

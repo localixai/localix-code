@@ -107,13 +107,6 @@ html {
   color: var(--lx-error);
 }
 
-.phone-connect {
-  align-self: stretch;
-  justify-content: center;
-  height: 48px;
-  font-size: var(--lx-text-lg);
-}
-
 /* A field a finger types into is a finger tall, and its words the size of the page's (16px:
    under that, a phone's browser zooms the page on focus). */
 .phone-field .lx-input {
@@ -905,32 +898,6 @@ html {
   background: linear-gradient(to top, var(--lx-bg) 45%, transparent);
 }
 
-.phone-primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 52px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 26px;
-  background: var(--lx-ink);
-  color: var(--lx-on-ink);
-  font-size: var(--lx-text-lg);
-  font-weight: 500;
-  transition: transform var(--lx-duration-item) var(--lx-ease-soft);
-}
-
-.phone-secondary {
-  background: color-mix(in srgb, var(--lx-fg) 10%, transparent);
-  color: var(--lx-fg);
-}
-
-.phone-primary:active {
-  transform: scale(0.98);
-}
-
 /* A new chat on a phone with no server yet: the first screen's question and its two places, at
    the width the first screen gives them. */
 .phone-no-server {
@@ -940,7 +907,9 @@ html {
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  padding: 0 16px;
+  /* The draft's body already keeps the gutter: the rest of the first screen's 16px, so the cards
+     stand on the same edges as there and as every field and button of the setup. */
+  padding: 0 calc(16px - var(--lx-gutter));
   text-align: center;
 }
 
@@ -1377,7 +1346,7 @@ body,
   flex: 1;
 }
 
-.setup-step > .local-new > .phone-primary {
+.setup-step > .local-new > .lx-button-block {
   margin-top: auto;
 }
 
@@ -1402,15 +1371,16 @@ body,
 
 .where-way {
   display: grid;
-  grid-template-columns: 44px 1fr;
-  column-gap: 14px;
-  row-gap: 2px;
+  grid-template-columns: 24px 1fr;
+  column-gap: var(--lx-space-4);
+  row-gap: var(--lx-space-1);
+  align-content: center;
   align-items: center;
   width: 100%;
-  min-height: 88px;
-  padding: 16px;
+  min-height: 80px;
+  padding: var(--lx-space-4);
   border: 0;
-  border-radius: 18px;
+  border-radius: 16px;
   background: color-mix(in srgb, var(--lx-fg) 7%, var(--lx-bg));
   color: var(--lx-fg);
   text-align: left;
@@ -1420,14 +1390,12 @@ body,
   background: color-mix(in srgb, var(--lx-fg) 11%, var(--lx-bg));
 }
 
+/* The glyph alone, in the soft ink: the card is the one box. */
 .where-way-icon {
   display: grid;
   grid-row: span 2;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--lx-fg) 9%, var(--lx-bg));
+  color: var(--lx-fg-soft);
 }
 
 .where-way-title {
@@ -1525,9 +1493,9 @@ body,
 }
 
 /* A button, and a link standing alone, answer a finger's 44px around what is drawn, without
-   growing the control or the line it sits on. */
-.lx-button,
-.lx-link-button {
+   growing the control or the line it sits on. Of no weight (`:where`), so a button the ui places
+   itself (one floating over a terminal's screen) keeps its place. */
+:where(.lx-button, .lx-link-button) {
   position: relative;
 }
 

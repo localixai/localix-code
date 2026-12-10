@@ -82,7 +82,7 @@ Public paths stay stable through re-exports; implementation modules stay private
 | Deck and tabs | `deck_build.rs` constructs views; `deck_layout.rs` places them; `deck_panes.rs` lays a split tab's tree out and holds its dividers' views; `deck_drop.rs` works out what a carried tab's landing beside each pane and side lays out, and drags dividers; `deck_preview.rs` lays the window out as a carried tab's landing would while the tab stands there: the tab's own view where it would land and the panes beside it making room, the views themselves, each terminal keeping its grid until the drop, and nothing told to the layout. `glide.rs` (the geometry; `glide_macos.rs` plays it, `glide_other.rs` elsewhere moves nothing) draws each view a layout moved from where it stood to where it stands, by Core Animation springs added to the view's own layer and played by the system: the view is laid out once, with no timer and no frame callback of the app's. `motion.rs` holds the timings, the token sheet's. What a carried tab's pointer means is `carry.rs` (one state for the gesture, from the side's words) and `carry_zones.rs` (where it lands, from the panes as they lay, with a margin so the target never flips), carried out by the loop in `host_carry.rs`; `deck_side.rs` brings a place of the side to the person, the side opened first (its search, its Git view); `deck_keys.rs` is the keyboard on the panes (a way to a pane, a divider's step, even, whether the pane in use is zoomed, which pane takes the keys); `deck_render.rs` sends state as data; `deck_bars.rs` tells the browser's toolbar and the status bar, whose own items (what runs for the app out of sight: localixd, and each process to come) are one list worded in `status_items.rs`. `tabs_transfer.rs` moves existing views and `tabs_layout.rs` sizes them. |
 | Terminal view | `browser/term_view.rs` draws a terminal from its `surface::Frame`; what every platform shares is beside it: `theme.rs` (a terminal's colours, light and dark: the text colour of the window's tokens in `frame.css`, and its own palette), `layout.rs` (a row as fills, runs of text pinned to columns and lines), `overlay.rs` (the cursor and its blinking, the line under a program that ended, the scrollbar), `boxes.rs` (box drawing and blocks as lines), `draw.rs` (a row, the cursor and the scrollbar as strokes of a platform's `Pen`), `painter.rs` (each row's picture kept by what it shows, `rows.rs`; a whole frame's picture, for an agent's `screenshot` and `apps/desktop/tests/view_pixels.rs`; the platform's canvas is its `Backend`), `acts.rs` (what the person's keys, pointer, wheel, menu and the settings mean, the same on every platform), `spoken.rs` (each row's text kept by its id, and what VoiceOver is told of new output). On macOS: `macos/canvas.rs`, `fonts.rs` and `text.rs` (Core Text into a transparent, premultiplied bitmap; `apps/desktop/tests/view_bench.rs` its speed), `macos/shot.rs`, and the view in the window: `macos/view.rs` (an NSView of its own, placed in its window by `place.rs` and taken out of it with all that calls it as its tab lets it go, a layer per row in view by the row's id, and the cursor's, an input method's, the ended line's and the scrollbar's over them; what it keeps, `state.rs`), `paint.rs` (sized from its pane by the window's layout alone, drawn on the session's change, nothing out of sight, and out of sight once seen its grid kept; the look from the settings, the system's accent, Increase Contrast and Reduce Transparency), `layers.rs` (the cursor's blinking a Core Animation animation, no timer of the app's), `hold.rs` (the grid kept while a divider of its split or its window's edge is held, the rows clipped to the pane and raised to keep the cursor's row in view, the grid told once as it is let go: held while the window's layout says a divider is (`Face::hold` from `deck_layout.rs`) or AppKit says the window is in a live resize, both asked anew each time, so no lost message can leave a grid held), `events.rs` (keys, focus, secure input), `pointer.rs` (selection, mouse reports, the wheel, its menu; a display link only while a selection is dragged past an edge), `links.rs` (the link under the pointer while ⌘ is held, and ⌘-click), `bar.rs` (the scrollbar's fade, pointing and drag), `ime.rs` (NSTextInputClient), `keymap.rs`, `access.rs` (NSAccessibility: a text area of the screen's lines for VoiceOver, new output read out), `ns.rs` (the AppKit messages it sends) and `probe.rs`, `probe_more.rs` (what display checks do to it, `Browser::term_probe`; a window's terminal views counted, `TermProbe::Views`). On Linux: `linux/canvas.rs`, `fonts.rs` and `text.rs` (Pango into a Cairo image surface, fonts through fontconfig), and the view: `linux/view.rs` (a GTK drawing area of its own in the window's box, shown as its tab is, destroyed with its handlers and its timeout as the tab lets it go; to AT-SPI a terminal by role and name, not yet its text; what it keeps, `state.rs`), `paint.rs` (the pictures laid over the solid ground in the draw signal), `events.rs` (keys through GTK's input method, focus), `keymap.rs` (GDK's hardware codes and modifiers), `pointer.rs` (selection, mouse reports, the wheel, its menu; a frame clock callback only while a selection is dragged past an edge), `hover.rs` (links under Super, the scrollbar), `blink.rs` (one timeout of half a period, only while the cursor blinks) and `probe.rs` (checks and the agent's picture). A panel's view is a page or this view (`browser/panel/face.rs`); on other systems `term_view/blank.rs` stands in. |
 | Platform and scripts | `browser/platform.rs` is the platform facade; `platform_views.rs` handles native view behavior; `webview_scripts.rs` waits for scripts across navigation. |
-| Terminal and storage | `terminal/session.rs` owns lifecycle; `terminal/room.rs` says how many terminals the machine has room for (its memory and open-file limit, docs/windows.md), which `desk/term/room.rs` holds the desk to, refusing one more rather than ending one that runs; `session/input.rs` (a call's text and keys made into bytes, and the screen as it was before them, which a later wait counts from), `output.rs`, `read.rs` and `wait.rs` own input, output, what is read of the screen, and waits (the reader's one deadline: while a program holds its frame back, its wait for output ends when the hold's second does, so the hold is let go of and the view told with nothing more written; there is none while no frame is held); `session/told.rs` tells whoever listens of the program's notes and of each command the shell ended (and whether the person's own keys typed it), and keeps one of theirs that ended unseen, and a bell its program rang unseen, until they type. `terminal/screen.rs` is a session's screen: the program's output through its filter (`screen/safe.rs`) into the terminal core, what a command left on put right when the shell says it ended, and while a program holds a frame back (synchronized output) the frame before, the one the view shows. `terminal/core.rs` is the terminal core: libghostty-vt, linked statically through its raw bindings (`ghostty-vt-sys`), behind one handle that is fed output, resized (the lines wrapped again) and read for the modes a program set, its history held to about 10,000 rows; `core/frames.rs` is a frame a program holds back (synchronized output): its bytes kept unwritten from its begin until it lets go, a begin or a release a read cut in two kept whole for the next, so the terminal holds the frame before for the view and agents alike, with nothing read or copied for them, and the frame written whole as it ends, or let go of after a second, on a resize or past 8 MiB (a query inside it is answered then); `core/text.rs` reads the rows in view as text and as text to look in by the core's own formatter, and the last lines of history and screen a chat attaches (`Session::last_lines`), `core/effects.rs` what the core does on its own (its replies to a program's queries, its name for XTVERSION, its terminfo name, the `TERM` of `terminal.rs` its programs are given, and its size: the grid and the cell in pixels the view's last resize gave, zero before one), and `core/marks.rs` what a shell said of its commands (OSC 133: the last step, whether the cursor is at a prompt, and whether a cell is prompt, input or output); `core/render.rs` makes a view's frame from the core's render state (the first half of an update under the terminal's lock, the rest after; a change of the cursor, the colours or the modes alone is a frame too, as the library's dirt covers rows only, and the cursor's row always carries its cells); `core/cell.rs` reads each changed cell of it, a plain one from its raw value alone by the places `core/cell_bits.rs` reads once from the library's type manifest, `core/style.rs` reads a cell's look as the view's, `core/keys.rs` and `core/mouse.rs` encode keys (the keyboard protocol, Option as Alt per side, Shift+Enter a line feed until a program asks for the protocol), the pointer, focus reports and pastes as the program asked, `core/select.rs` selects by the core's gestures and copies, `core/find.rs` finds case folded for every script over the core's text, `core/links.rs` reads the link at a cell (one a program gave, OSC 8, or an http or https address in its logical line), `core/clip.rs` records a program's copy (OSC 52, plain text of at most a mebibyte; a read is never answered) and its bell for the window to decide on, `core/scroll.rs` scrolls the view, and `core/handles.rs` holds their encoders; these are the only files that name the crate (`apps/desktop/tests/core_screens.rs` holds the core's last screen of each recorded session to the one kept). `session/surface.rs` is a session as its view draws and acts on it (`surface::Surface`); a frame a program holds back is drawn once it is in the core, whole. `session/record.rs` records a terminal's raw output and resizes as asciicast v2 when `LOCALIX_CODE_RECORD` names a folder (development only). `terminal/marks.rs` counts the prompts a shell says it shows and the commands it says it started and ended, `terminal/hooks.rs` has the person's zsh or bash say so, `terminal/notes.rs` keeps what a program asks to tell the person, for the Event Center, and `terminal/status.rs` what a program says of its state (OSC 7501: its grammar in `status/parse.rs`, its records, and in `status/lines.rs` the line each has for the person, kept in place until they type in the terminal), whose query `session/status.rs` answers through the terminal. `store.rs` manages connections; `store/schema.rs` contains unchanged, append-only SQL steps. |
+| Terminal and storage | `terminal/session.rs` is a terminal of localixd's as the app holds it: its frames, what the daemon tells of it (`session/heard.rs`, `session/shell.rs`, `session/status.rs`), what the person has seen (`session/told.rs`), and an agent's input, reads and waits (`session/input.rs`, `read.rs`, `wait.rs`); `session/surface.rs` is a session as its view draws and acts on it (`surface::Surface`). `terminal/daemon/` is the client of localixd (`client.rs`, `ws.rs`, the generated `wire.rs` and `params.rs`, `screen.rs`, `told.rs`, `keys.rs`, `mac.rs`, `pointer.rs`, `links.rs`), and the port of the person's settings, projects, files, Git and Chrome there. `terminal/front.rs` names the program in front, `terminal/status.rs` what a program says of its state (OSC 7501) and `status/lines.rs` the line each record has for the person. `desk/term/room.rs` keeps the last terminal of each project the daemon had no room for. `store.rs` manages connections; `store/schema.rs` contains unchanged, append-only SQL steps. |
 
 ### Rules the tests check
 
@@ -94,8 +94,8 @@ file: the foundations (`paths`, `store`, `wire`, `view`…) use nothing of the c
 (`projects`, `ledger`, `layout`, `board`, `feed`) nothing above them, the window (`browser`) no
 domain, and `agent` nothing of the crate), with each real dependency the map does
 not draw named there as an exception with its reason; the top-level modules form no cycle; no
-working file holds an inline test module (tests sit in `x_tests.rs`); only `terminal/core.rs` and the
-files under it name the terminal core's crate; and nothing pulls in an async
+working file holds an inline test module (tests sit in `x_tests.rs`); no file names a terminal
+engine's crate (a terminal's screen is localixd's); and nothing pulls in an async
 runtime (no such dependency in `apps/desktop/Cargo.toml`, no `async` or `await` in `apps/desktop/src/`). Paths are read from
 code only, never from comments or strings: `crate::x`, grouped `crate::{x, y::z}` and `super::`
 that climbs to the root. Store tests fingerprint existing migrations. These checks run with the
@@ -134,7 +134,7 @@ normal tests in CI.
   no anchor was supplied. `desk/work_surface.rs` puts terminals and files in the central
   stack and the agent in the right-hand pane. The layout keeps the session identity apart from
   the panes. A call from a terminal is known by the terminal its program descends
-  from (`terminal/lineage.rs`, the connection's process from `wire/peer.rs`), and the links
+  from (localixd's `terminals/ofProcess`, the connection's process from `wire/peer.rs`), and the links
   between a pane and its terminal kept while both are open (`docs/windows.md`, Agents).
   It outlives the app, so a project opens again with the same tabs, places and splits.
 - **`browser/`** is the window: a `tao` event loop on the main thread, a `wry` WebView for each
@@ -237,46 +237,54 @@ normal tests in CI.
   terminal of theirs, as "+" starts one; run in a chat, a new chat of the session's companion kind
   opens beside the board and sends the card's first message once its page has linked
   (`desk/board_chat.rs`, `Told::Start`), its agent working the card as the worker it names.
-- **`terminal/`** is a session: a program on a PTY, its screen kept by the terminal core. What
-  is typed is queued and written by a thread of its own, so a program that reads nothing never
-  holds the window. Output is untrusted. The core gets all of it and answers a program's
-  queries itself (its replies queued and written by the session after the screen's lock); what
-  the app reads beside it (titles, notes, status, marks) `screen/safe.rs` only observes, and a
-  program's copy (OSC 52) reaches nothing. A terminal's tab is a panel the window draws from the
-  session (`browser/term_view`, through `surface::Surface`), which its session holds
-  (`terminal::View`), wakes as its screen changes (`Session::on_changed`) and lets go of as it
-  closes. The keys the person types reach the session through its `Surface` (`Surface::key`,
-  and `Surface::text` for what an input method commits), made into the bytes the program asked
-  for there, and the window still says, once, as the shell says a
-  command the person typed ended, whether they saw it end (`panel::unattended`: in sight in the
-  key window of the app in use, or it ran less than Settings → Terminal says): when not, the
-  window tells the desk (`Heard::Unattended`), which keeps it in the session for the Event
-  Center. A terminal starts with the caller's environment and the terminal's own capabilities
-  (`terminal/environment.rs`: `TERM`, colours, a locale), and nothing of the app's: no variable
-  names it, and the app's program is not on its `PATH`. A call names its terminal by its
-  lineage (`Desk::pane_of`).
-- **`terminal/daemon/`** is a terminal localixd runs and keeps the screen of
-  (`_ai.localix/terminals/*`), shown in a tab as a session is, through `surface::Surface`
-  (`DaemonSurface`). The app speaks only the protocol and imports none of localixd's crates: one
-  connection to the shared `serve`'s socket for every terminal shown (`client.rs`, a WebSocket
-  of its own in `ws.rs`; a writer thread takes from a bounded queue, a reader thread hands each
-  terminal its frames), started when none answers (`desk/term/daemon.rs`: the app's localixd as
-  `acp`, looked for on the login shell's `PATH`), and made again when the daemon restarts, each
-  terminal still shown attached anew or told it is lost. Its types are generated from the
-  daemon's schema by flowapi (`apps/desktop/generated/terminals.rs`, from the components
-  `generated/terminals.openapi.json` names; `apps/desktop/scripts/gen-terminals.sh`), and a test
-  holds the file to the schema's digest (`generated/terminals.digest`). `screen.rs` keeps the
-  frames and makes the view's, `keys.rs` names the person's keys as the contract does,
-  `pointer.rs` the pointer (in cells: the program's while the frame says it reads the mouse,
-  else this viewer's own selection by the app's gestures), and `links.rs` finds where a link the
-  daemon names is written in its row. The selection, a copy, a find and a link are each viewer's
-  own in the daemon; the window's thread waits only for what it must show at once (a copy's
-  text, a find's count, a link), half a second at most. A tab shows one only while
-  `LOCALIX_CODE_DAEMON_TERMINALS` is set where the app is opened; what the contract does not
-  carry yet does nothing there, marked `GAP` in `surface.rs`. The same connection carries the
-  person's settings localixd keeps (`prefs.rs`: the map read, a key set, `prefs/changed` handed
-  to one hearer, the map read again on a connection made anew), with or without the switch.
-  `apps/desktop/tests/view_daemon.rs` holds its pixels to the app's own terminal's.
+- **`terminal/`** is a session: a terminal of localixd's (`_ai.localix/terminals/*`,
+  `localixd/docs/terminals.md`), whose program the daemon runs and whose screen it keeps,
+  wherever the daemon runs. The app holds no PTY, no terminal engine and no screen of its own
+  (`apps/desktop/tests/architecture.rs` holds that no file names an engine's crate): a
+  `Session` (`session.rs`) is what this client is told of one terminal, the frames it is sent
+  and what else the daemon tells of it (`session/heard.rs`: the title, the folder, the process
+  in front, the shell's steps, notes, status, a bell, a copy), and what is the viewer's alone
+  (what the person has seen, `session/told.rs`; the offer beside the prompt; the tab that shows
+  it). A terminal's tab is a panel the window draws from the session (`browser/term_view`,
+  through `surface::Surface`, `session/surface.rs`), which its session holds (`terminal::View`),
+  wakes as a frame comes (`Session::on_changed`) and lets go of as it closes. The keys the
+  person types reach the daemon through that `Surface` (`Surface::key`, and `Surface::text` for
+  what an input method commits), named as the contract names them, and the daemon encodes them
+  as the program asked. An agent types into a session (`session/input.rs`), reads it
+  (`session/read.rs`) and waits on it (`session/wait.rs`): what it waits for after it typed is
+  weighed by the daemon (`terminals/wait`, `settled`), woken by what the daemon tells, never by
+  asking it again. The window still says, once, as the shell says a command the person typed
+  ended, whether they saw it end (`panel::unattended`: in sight in the key window of the app in
+  use, or it ran less than Settings → Terminal says): when not, the window tells the desk
+  (`Heard::Unattended`), which keeps it in the session for the Event Center. A terminal starts
+  with the daemon's environment and nothing of the app's: no variable names it, and the app's
+  program is not on its `PATH`. A call names its terminal by the terminal its process runs in,
+  which the daemon answers (`terminals/ofProcess`, `Desk::pane_of`). `front.rs` names the
+  program in front by its arguments, and `status.rs` keeps what a program says of its state
+  (OSC 7501, read by the daemon; the line each record has for the person in `status/lines.rs`).
+- **`terminal/daemon/`** is the app's client of localixd. The app speaks only the protocol and
+  imports none of localixd's crates: one connection to the shared `serve`'s socket for every
+  terminal shown (`client.rs`, a WebSocket of its own in `ws.rs`; a writer thread takes from a
+  bounded queue, a reader thread hands each terminal its frames), started when none answers
+  (`desk/term/daemon.rs`: the app's localixd as `acp`, looked for on the login shell's
+  `PATH`), and made again when the daemon restarts, each terminal still shown attached anew or
+  told it is lost. Its types are generated from the daemon's schema by flowapi
+  (`apps/desktop/generated/terminals.rs`, from the components `generated/terminals.openapi.json`
+  names; `apps/desktop/scripts/gen-terminals.sh`), and a test holds the file to the schema's
+  digest (`generated/terminals.digest`); `params.rs` builds each request from them. `screen.rs`
+  keeps the frames and makes the view's, `told.rs` reads what the daemon tells besides them,
+  `keys.rs` names the person's keys as the contract does (`mac.rs` the Mac's own line-editing
+  keys as the readline keys every shell reads), `pointer.rs` the pointer (in cells: the
+  program's while the frame says it reads the mouse, else this viewer's own selection by the
+  app's gestures), and `links.rs` finds where a link the daemon names is written in its row.
+  The selection, a copy, a find and a link are each viewer's own in the daemon; the window's
+  thread waits only for what it must show at once (a copy's text, a find's count, a link), half
+  a second at most. How many terminals may be open is the daemon's (`daemon.toml`'s
+  `[terminals]`): one more is refused rather than one that runs ended, and `desk/term/room.rs`
+  keeps the last refused of each project for the Event Center. The same connection carries the
+  person's settings localixd keeps (`prefs.rs`), their projects, files, Git and Chrome.
+  `apps/desktop/tests/view_daemon.rs` and `view_pixels.rs` hold the canvas's pixels for frames
+  recorded from a real `serve` to the pictures kept.
 - **`files.rs`, `files/`** are a project's files as the window shows them. Every byte of them
   is localixd's: the port `ops::Files` lists a folder, reads a file with its SHA-256, writes
   one only over the version it names, follows a root (`files/changed`), and makes, names,
@@ -379,8 +387,8 @@ normal tests in CI.
   each button's role), so the window holds no table of kinds. Where an event leads is said by the
   thing it is about, never by how that is reached (`leads.rs`: a tab, a board, an agent's
   session), and found in the window or opened in it in one place: a session that runs outside
-  the window is continued by its agent's program (known from the caller's processes,
-  `terminal/lineage.rs`; the words that continue it are a column of the agents' table,
+  the window is continued by its agent's program (known from the terminal the caller's process
+  runs in, which localixd answers; the words that continue it are a column of the agents' table,
   `browser/agents.rs`) in a terminal of its project, in its own folder.
 - **`surface.rs`, `surface/input.rs`** are what a native terminal view and a terminal say to each other, as plain data: the frame it draws (rows by a stable id, cells, styles, colours, the cursor, the selection, a find's matches, which rows changed), the grid it fits with its cell in pixels, and what the person does in it (keys, text, the pointer, the wheel, focus, a paste, a find step), the link at a cell, and what the program asked of the window (its copy, its bell), which the window takes on each paint and decides on (`panel::copy_where`, the bell by the rule a finished command's notice keeps). The terminal implements `Surface`; the window draws and acts through it, so neither names the other.
 - **`served.rs`** serves a project's files on the loopback so a path opens as a site, in Chrome.
@@ -563,7 +571,8 @@ normal tests in CI.
 - **`paths.rs`** is where the server lives: its lock and socket at one fixed place per user
   (`localix-code-<uid>` in the user's temporary directory), its files in the home (`LOCALIX_CODE_HOME`, which
   moves nothing else). A test build (feature `test-server`, turned on only by the crate's own dev-dependency)
-  takes the place from `LOCALIX_CODE_TEST_DIR` and never opens a window; `harness.rs` is its test support.
+  takes the place from `LOCALIX_CODE_TEST_DIR` and never opens a window; `harness.rs` is its test support, and
+  serves a test's terminals from the stand-in localixd (`terminal/daemon/stand_in`), never the person's.
 
 ## Rules
 

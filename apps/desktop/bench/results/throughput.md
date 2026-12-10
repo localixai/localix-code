@@ -15,40 +15,40 @@ Each workload fed 4 KiB at a time into a fresh 120 by 40 terminal with 10,000 ro
 
 | workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 | localix-code vs alacritty_terminal | localix-code vs the fastest other |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ascii | 347 | 127 | 148 | 30 | 210 | 40 | 2.35x | 1.66x (rio-vt) |
-| dense | 369 | 60 | 330 | 176 | 313 | 366 | 1.12x | 1.01x (vt100) |
-| scroll-region | 619 | 97 | 175 | 50 | 541 | 148 | 3.55x | 1.14x (rio-vt) |
-| cursor | 252 | 102 | 197 | 36 | 284 | 145 | 1.28x | 0.89x (rio-vt) |
-| unicode | 245 | 83 | 141 | 62 | 122 | 114 | 1.74x | 1.74x (alacritty_terminal) |
-| tui | 680 | 178 | 280 | 50 | 745 | 178 | 2.43x | 0.91x (rio-vt) |
-| long-line | 660 | 122 | 241 | 54 | 643 | 158 | 2.73x | 1.03x (rio-vt) |
-| recorded | 287 | 115 | 140 | 29 | 396 | 53 | 2.06x | 0.73x (rio-vt) |
+| ascii | 399 | 145 | 170 | 48 | 538 | 46 | 2.35x | 0.74x (rio-vt) |
+| dense | 447 | 72 | 399 | 214 | 358 | 417 | 1.12x | 1.07x (vt100) |
+| scroll-region | 917 | 164 | 248 | 61 | 686 | 180 | 3.69x | 1.34x (rio-vt) |
+| cursor | 290 | 115 | 216 | 43 | 315 | 169 | 1.34x | 0.92x (rio-vt) |
+| unicode | 223 | 84 | 140 | 58 | 114 | 99 | 1.60x | 1.60x (alacritty_terminal) |
+| tui | 656 | 171 | 265 | 43 | 677 | 95 | 2.47x | 0.97x (rio-vt) |
+| long-line | 526 | 76 | 170 | 33 | 521 | 112 | 3.10x | 1.01x (rio-vt) |
+| recorded | 194 | 50 | 66 | 14 | 139 | 34 | 2.92x | 1.40x (rio-vt) |
 
 ### MB/s, the best round
 
 | workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
 |---|---:|---:|---:|---:|---:|---:|
-| ascii | 368 | 132 | 151 | 38 | 228 | 41 |
-| dense | 374 | 63 | 347 | 178 | 316 | 369 |
-| scroll-region | 765 | 103 | 191 | 51 | 556 | 151 |
-| cursor | 255 | 103 | 203 | 37 | 286 | 148 |
-| unicode | 253 | 84 | 150 | 64 | 125 | 118 |
-| tui | 708 | 179 | 282 | 51 | 757 | 184 |
-| long-line | 668 | 126 | 246 | 55 | 646 | 161 |
-| recorded | 292 | 119 | 147 | 30 | 423 | 54 |
+| ascii | 402 | 147 | 173 | 48 | 579 | 46 |
+| dense | 450 | 74 | 412 | 215 | 359 | 439 |
+| scroll-region | 923 | 171 | 252 | 63 | 688 | 180 |
+| cursor | 291 | 117 | 219 | 43 | 317 | 170 |
+| unicode | 228 | 85 | 151 | 63 | 118 | 104 |
+| tui | 668 | 173 | 268 | 51 | 727 | 167 |
+| long-line | 612 | 107 | 224 | 45 | 589 | 131 |
+| recorded | 227 | 59 | 92 | 16 | 173 | 35 |
 
 ### Instructions retired per byte (the same on every run)
 
 | workload | localix-code | localix-code, framed | alacritty_terminal | wezterm-term | rio-vt | vt100 |
 |---|---:|---:|---:|---:|---:|---:|
-| ascii | 72.1 | 214.8 | 109.6 | 586.9 | 61.3 | 587.7 |
-| dense | 48.5 | 455.0 | 61.4 | 130.7 | 71.0 | 62.8 |
+| ascii | 72.1 | 214.8 | 109.6 | 586.7 | 61.3 | 587.8 |
+| dense | 48.5 | 455.1 | 61.4 | 130.7 | 71.0 | 62.8 |
 | scroll-region | 28.8 | 186.5 | 109.9 | 537.4 | 31.7 | 192.0 |
-| cursor | 63.3 | 217.7 | 96.0 | 611.9 | 67.5 | 156.7 |
-| unicode | 61.6 | 242.8 | 118.7 | 368.3 | 197.6 | 183.4 |
-| tui | 33.6 | 163.9 | 93.0 | 544.1 | 36.0 | 165.5 |
-| long-line | 30.4 | 213.6 | 103.3 | 523.7 | 29.9 | 187.4 |
-| recorded | 82.5 | 234.4 | 111.6 | 888.9 | 64.3 | 466.0 |
+| cursor | 63.3 | 217.7 | 96.1 | 611.8 | 67.5 | 156.7 |
+| unicode | 80.1 | 262.6 | 118.9 | 368.2 | 197.5 | 183.4 |
+| tui | 33.5 | 163.8 | 93.0 | 544.0 | 36.0 | 165.6 |
+| long-line | 30.3 | 213.7 | 103.3 | 523.7 | 29.9 | 187.5 |
+| recorded | 87.4 | 239.6 | 111.8 | 891.3 | 64.4 | 466.4 |
 
 ### The last screen, against localix-code's
 

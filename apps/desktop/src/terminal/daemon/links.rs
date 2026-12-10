@@ -6,7 +6,7 @@
 use crate::surface::{Row, Span, Wide};
 
 /// Where `uri` is written in `row` over `column`; the cell alone when it is not.
-pub(super) fn stretch(row: &Row, uri: &str, column: u16) -> Span {
+pub(in crate::terminal) fn stretch(row: &Row, uri: &str, column: u16) -> Span {
     let alone = Span {
         y: row.y,
         from: column,

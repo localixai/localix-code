@@ -24,7 +24,7 @@ enum Owed {
 
 /// What is kept of the screen between frames.
 #[derive(Debug, Default)]
-pub(super) struct Screen {
+pub(in crate::terminal) struct Screen {
     columns: u16,
     rows: Vec<Row>,
     /// The rows a frame brought since the view last drew.
@@ -46,7 +46,7 @@ pub(super) struct Screen {
 
 impl Screen {
     /// Takes in one frame of the daemon's.
-    pub(super) fn take(&mut self, frame: &TerminalsFrameNotification) {
+    pub(in crate::terminal) fn take(&mut self, frame: &TerminalsFrameNotification) {
         let lines = wire::small(&frame.rows).unwrap_or(0);
         self.columns = wire::small(&frame.cols).unwrap_or(0);
         if frame.full || self.rows.len() != usize::from(lines) {
@@ -91,7 +91,7 @@ impl Screen {
             }
         }
         if let Some(ended) = &frame.ended {
-            self.end(ended.code.as_ref());
+            self.end(wire::status_of(ended.code.as_ref(), ended.signal.as_ref()));
         }
         self.owe(Owed::Changed);
     }
@@ -100,12 +100,9 @@ impl Screen {
         self.owed = self.owed.max(at_least);
     }
 
-    /// The program ended with `code`, or by a signal (none).
-    pub(super) fn end(&mut self, code: Option<&Integer>) {
-        let code = code
-            .and_then(Integer::as_i64)
-            .and_then(|c| i32::try_from(c).ok());
-        let words = crate::terminal::session::ended_words(code);
+    /// The program ended, with `status` (its exit code, 128 and the signal) when it is known.
+    pub(in crate::terminal) fn end(&mut self, status: Option<i32>) {
+        let words = crate::terminal::session::ended_words(status);
         if self.ended.as_ref() != Some(&words) {
             self.owe(Owed::Changed);
         }
@@ -113,14 +110,19 @@ impl Screen {
     }
 
     /// The window's theme: the text, ground and cursor, and the sixteen colours programs name.
-    pub(super) fn theme(&mut self, palette: &Palette) {
+    pub(in crate::terminal) fn theme(&mut self, palette: &Palette) {
         self.theme = Some(*palette);
+        self.owe(Owed::Redraw);
+    }
+
+    /// The view let go of what it drew: the next frame is every row.
+    pub(in crate::terminal) fn redraw(&mut self) {
         self.owe(Owed::Redraw);
     }
 
     /// Fills `into` with what changed since the last call, every row when `full`; `false` when
     /// nothing did.
-    pub(super) fn fill(&mut self, into: &mut Frame, full: bool) -> bool {
+    pub(in crate::terminal) fn fill(&mut self, into: &mut Frame, full: bool) -> bool {
         let all = full || self.owed == Owed::Redraw;
         if !all && self.owed == Owed::Nothing {
             return false;
@@ -158,7 +160,7 @@ impl Screen {
     }
 
     /// The screen as text, a line a row, each character in its column.
-    pub(super) fn text(&self) -> String {
+    pub(in crate::terminal) fn text(&self) -> String {
         let line = |row: &Row| {
             let cells = row.cells.iter().filter(|cell| cell.wide != Wide::Tail);
             let text: String = cells
@@ -172,27 +174,28 @@ impl Screen {
         self.rows.iter().map(line).collect::<Vec<_>>().join("\n")
     }
 
-    pub(super) fn alternate(&self) -> bool {
-        self.alternate
+    /// Where the cursor is, column and row from 0, while it shows on the screen.
+    pub(in crate::terminal) fn cursor(&self) -> Option<(u16, u16)> {
+        self.cursor.at
     }
 
     /// Its columns and rows.
-    pub(super) fn grid(&self) -> (u16, u16) {
+    pub(in crate::terminal) fn grid(&self) -> (u16, u16) {
         let lines = u16::try_from(self.rows.len()).unwrap_or(u16::MAX);
         (self.columns, lines)
     }
 
     /// Whether the program reads the mouse.
-    pub(super) fn mouse_taken(&self) -> bool {
+    pub(in crate::terminal) fn mouse_taken(&self) -> bool {
         self.mouse_taken
     }
 
-    pub(super) fn ended(&self) -> bool {
+    pub(in crate::terminal) fn ended(&self) -> bool {
         self.ended.is_some()
     }
 
     /// The row shown at `y`.
-    pub(super) fn row(&self, y: u16) -> Option<&Row> {
+    pub(in crate::terminal) fn row(&self, y: u16) -> Option<&Row> {
         self.rows.get(usize::from(y))
     }
 }
@@ -279,7 +282,7 @@ fn style_of(look: &TerminalStyle) -> Style {
     };
     Style {
         fg: color(look.fg_index.as_ref(), look.fg.as_deref()),
-        bg: look.bg.as_deref().and_then(rgb),
+        bg: color(look.bg_index.as_ref(), look.bg.as_deref()),
         flags: Flags(flags),
         underline,
         underline_color: color(

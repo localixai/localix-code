@@ -94,3 +94,10 @@ export function fitsSetting(field: SettingField, value: unknown): boolean {
 export function withRecentModel(list: readonly string[], value: string): readonly string[] {
   return [value, ...list.filter((entry) => entry !== value)].slice(0, MAX_RECENT_MODELS)
 }
+
+/** What a page changes of what localixd keeps for every client. */
+export type PrefIntent =
+  /** A setting changed in a page (`SETTING_FIELDS`). */
+  | { readonly type: 'setting'; readonly field: SettingField; readonly value: unknown }
+  /** A page flag set or cleared, kept as `page.<name>`. */
+  | { readonly type: 'flag'; readonly name: string; readonly on: boolean }

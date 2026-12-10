@@ -1,19 +1,13 @@
-//! A terminal's tab drawn from one of localixd's terminals rather than the app's own session,
-//! while `terminal::daemon::SWITCH` is set where the app is opened (a temporary switch while the
-//! move to the daemon's terminals is made): the person's shell run by the daemon in the same
-//! folder, shown over the one connection the app keeps to the daemon's `serve`. The session the
-//! desk started still answers the window tool until the contract carries what it reads. Any
-//! failure (no localixd, a grant without `terminals.shell`) leaves the tab on the app's session.
-//!
-//! The same connection carries the agents' calls to the person's Chrome (`desk/chrome.rs`),
-//! with or without the switch.
+//! The app's one connection to localixd: every terminal of the app is one of the daemon's,
+//! opened and shown over it, and the same connection carries the agents' calls to the person's
+//! Chrome (`desk/chrome.rs`), their settings, projects, files and Git. Made at the first use,
+//! with the daemon's `serve` started by the localixd the app uses when it does not answer.
 
-use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use crate::terminal::daemon::{self, Client, DaemonSurface};
+use crate::terminal::daemon::{self, Client};
 
 /// How long localixd's `acp` may take to have its `serve` listening: it waits 20 s itself.
 const START_MOST: Duration = Duration::from_secs(25);
@@ -21,32 +15,25 @@ const START_MOST: Duration = Duration::from_secs(25);
 /// every call to Chrome, made at the first; none where localixd's folder is not known. The app
 /// is one person's, as the daemon it speaks to is.
 static CLIENT: OnceLock<Option<Client>> = OnceLock::new();
-/// The grid a terminal opens at, before its view says its own.
-const OPENED: (u16, u16) = (80, 24);
 
-/// The daemon's terminal for a tab opening in `dir`, where the switch is on and the daemon gives
-/// one; none otherwise.
-pub(super) fn surface(dir: &Path) -> Option<Arc<DaemonSurface>> {
-    if !daemon::switched_on() {
+/// The app's one connection to localixd, made at its first use. A unit test has none (it gives
+/// its desk a stand-in's); a test build has one only to the stand-in its home serves
+/// (`LOCALIXD_HOME`), never the person's.
+pub(in crate::desk) fn shared() -> Option<&'static Client> {
+    let stand_in = std::env::var_os("LOCALIXD_HOME").is_some();
+    if cfg!(test) || (cfg!(feature = "test-server") && !stand_in) {
         return None;
     }
-    let client = shared()?;
-    match DaemonSurface::open(client, dir, OPENED) {
-        Ok(surface) => Some(Arc::new(surface)),
-        Err(why) => {
-            log::warn!("no terminal of localixd's, the app's own instead: {why}");
-            None
-        }
-    }
-}
-
-/// The app's one connection to localixd, made at its first use.
-pub(in crate::desk) fn shared() -> Option<&'static Client> {
     CLIENT.get_or_init(client).as_ref()
 }
 
-/// The client of the daemon's socket, its `serve` started by the localixd the app uses.
+/// The client of the daemon's socket, its `serve` started by the localixd the app uses; a test
+/// build's never starts one.
 fn client() -> Option<Client> {
+    if cfg!(feature = "test-server") {
+        let none = || Err("a test build starts no localixd".to_owned());
+        return Some(Client::new(daemon::socket()?, Arc::new(none)));
+    }
     Some(Client::new(daemon::socket()?, Arc::new(start)))
 }
 

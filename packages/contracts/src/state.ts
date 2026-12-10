@@ -4,6 +4,7 @@
  * Which session a webview shows is its route (`Route`), its own.
  */
 import type { SignInTerminal } from './terminal.ts'
+import type { TerminalsView } from './terminals.ts'
 import type { HarnessId, SessionId } from './brand.ts'
 import type { ContextKind } from './context.ts'
 import type { Ask, CommandView, OptionView, SessionRow, SessionView } from './session.ts'
@@ -365,6 +366,8 @@ export interface ViewState {
    */
   readonly projects: readonly ProjectRow[]
   readonly agents: AgentsView
+  /** The person's terminals on the daemon, and the one shown in place of the chat. */
+  readonly terminals: TerminalsView
   /** What localixd says of itself (`_ai.localix/daemon/info`); null until it answered. */
   readonly machine: MachineView | null
   /** Its own log, while the localixd screen follows it. */

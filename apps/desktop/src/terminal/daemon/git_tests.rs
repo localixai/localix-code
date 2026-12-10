@@ -14,12 +14,14 @@ fn never() -> Starter {
     Arc::new(|| Err("no localixd to start".into()))
 }
 
-/// A serve that keeps what it was asked and answers by method: a commit is refused for want of
+/// A serve that keeps what it was asked (the handshake aside) and answers by method: a commit is refused for want of
 /// an identity, a push fails with what git said, the rest as the contract's examples.
 fn answering(asked: &Arc<Mutex<Vec<Value>>>) -> Script {
     let asked = Arc::clone(asked);
     Arc::new(move |message: &Value| {
-        asked.lock().unwrap().push(message.clone());
+        if message["method"] != "initialize" {
+            asked.lock().unwrap().push(message.clone());
+        }
         let refused = |kind: &str, output: Option<&str>| {
             json!({ "jsonrpc": "2.0", "id": message["id"], "error": { "code": -32011,
                 "message": "refused", "data": { "kind": kind, "message": "refused",

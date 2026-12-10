@@ -6,6 +6,7 @@
  * with the update that waits for it (`local-versions.tsx`). Reopened, it shows
  * where the install is, since the install is the app's and goes on with the sheet closed.
  */
+import { Button } from '@localix-code/ui'
 import { Bot, KeyRound, Pencil, Play, Square, Trash2, Wrench } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 
@@ -93,9 +94,9 @@ function Failure({ server, retry }: { readonly server: LocalServer; readonly ret
       <p className="phone-problem" role="alert">
         {server.why ?? 'The server stopped.'}
       </p>
-      <button type="button" className="phone-primary" onClick={retry}>
+      <Button look="ink" block onClick={retry}>
         Retry
-      </button>
+      </Button>
     </div>
   )
 }

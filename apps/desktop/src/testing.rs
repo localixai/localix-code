@@ -42,3 +42,62 @@ impl Drop for Scratch {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+/// A stand-in for localixd serving terminals (`terminal/daemon/stand_in`), with a client of it.
+pub(crate) struct Terminals {
+    pub(crate) stand_in: crate::terminal::daemon::stand_in::terminals::Terminals,
+    pub(crate) client: crate::terminal::daemon::Client,
+    _dir: Scratch,
+}
+
+/// A stand-in holding at most `most` terminals, its client one that never starts a daemon.
+pub(crate) fn terminals(most: usize) -> Terminals {
+    use crate::terminal::daemon::{Client, stand_in};
+    let dir = Scratch::new();
+    let socket = dir.path().join("s");
+    let stand_in = stand_in::terminals::Terminals::serve(socket.clone(), most).unwrap();
+    let client = Client::new(
+        socket,
+        std::sync::Arc::new(|| Err("a stand-in only".into())),
+    );
+    Terminals {
+        stand_in,
+        client,
+        _dir: dir,
+    }
+}
+
+/// The stand-in every desk of the tests opens its terminals on, unless it was given its own:
+/// room for as many as all the tests open at once.
+fn shared() -> &'static Terminals {
+    static SHARED: std::sync::OnceLock<Terminals> = std::sync::OnceLock::new();
+    SHARED.get_or_init(|| terminals(usize::MAX))
+}
+
+/// The client of the shared stand-in (`shared`).
+pub(crate) fn shared_terminals() -> crate::terminal::daemon::Client {
+    shared().client.clone()
+}
+
+impl Terminals {
+    /// The stand-in tells `session`'s terminal `method` (`_ai.localix/terminals/<method>`) with
+    /// `params`, as localixd tells what it read of the program; back once the session heard it,
+    /// since a read it asks after is answered after it, on the same connection.
+    pub(crate) fn tell(
+        &self,
+        session: &crate::terminal::Session,
+        method: &str,
+        mut params: serde_json::Value,
+    ) {
+        use crate::terminal::daemon::stand_in::notify;
+        params["terminalId"] = serde_json::json!(session.id());
+        let told = notify(&format!("_ai.localix/terminals/{method}"), params);
+        self.stand_in.stand_in().push(&told);
+        let _ = session.last_lines(1);
+    }
+}
+
+/// `Terminals::tell` on the shared stand-in, which a desk's sessions are opened on.
+pub(crate) fn tell(session: &crate::terminal::Session, method: &str, params: serde_json::Value) {
+    shared().tell(session, method, params);
+}

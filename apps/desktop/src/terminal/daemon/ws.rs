@@ -150,8 +150,8 @@ pub(super) fn frame(opcode: u8, payload: &[u8], mask: [u8; 4]) -> Vec<u8> {
     out
 }
 
-/// A reader of `from`, a server's end in the client's tests.
-#[cfg(test)]
+/// A reader of `from`, a server's end: the stand-in's (`stand_in.rs`).
+#[cfg(any(test, feature = "test-server"))]
 pub(super) fn reader(from: BufReader<UnixStream>) -> Reader {
     Reader::over(from)
 }

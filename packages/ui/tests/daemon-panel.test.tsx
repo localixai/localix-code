@@ -15,7 +15,7 @@ import { EMPTY_STATE } from '@localix-code/view'
 
 import { HistoryProvider } from '../src/home/history.tsx'
 import { HostProvider } from '../src/host.tsx'
-import type { Signal, UiHost } from '../src/host.tsx'
+import type { AskedScreen, Signal, UiHost } from '../src/host.tsx'
 
 const page = new Window()
 
@@ -194,4 +194,31 @@ test("a page of localixd's panel stands under localixd in the same path", async 
   const current = dialog('localixd')?.querySelector('.lx-header [aria-current="page"]')
   expect(current?.textContent).toBe('Starred Models')
   await done()
+})
+
+test('a screen the host asks in the frame its route is told stays open over that route', async () => {
+  // The host's `show` and its route reach the page together (a chat the window's bar opens or
+  // brings forward): drawn in one pass, the route shuts what was open and the screen comes after.
+  const fake = fakeHost()
+  const element = page.document.createElement('div')
+  page.document.body.appendChild(element)
+  const root = createRoot(element as unknown as Element)
+  const tree = (asked: AskedScreen | null) => (
+    <HostProvider value={fake.host}>
+      <HistoryProvider state={EMPTY_STATE} route={{ kind: 'home' }} asked={asked}>
+        <p>chat</p>
+      </HistoryProvider>
+    </HostProvider>
+  )
+  await act(async () => root.render(tree(null)))
+  await act(async () => root.render(tree({ screen: 'daemon', n: 1 })))
+  expect(dialog('localixd')).not.toBeNull()
+  // A route told after it, with nothing asked (the host showing a chat), shuts it.
+  await act(async () => root.render(tree({ screen: 'daemon', n: 1 })))
+  expect(dialog('localixd')).toBeNull()
+  // Asked again, it opens again.
+  await act(async () => root.render(tree({ screen: 'daemon', n: 2 })))
+  expect(dialog('localixd')).not.toBeNull()
+  await act(async () => root.unmount())
+  element.remove()
 })

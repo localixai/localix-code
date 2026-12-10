@@ -225,23 +225,28 @@ fn no_async_runtime_threads_and_channels_instead() {
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 
-/// The terminal core's crate (libghostty-vt's bindings) is named in `terminal/core.rs` and the
-/// files under it alone: the rest of the tree holds a `Core`, never a type of the library's, so a
-/// release that changes its C API changes those files and no other.
+/// A terminal's screen is localixd's: no file of the app names a terminal engine's crate, so the
+/// app never keeps a screen of its own beside the daemon's, and works the same with a daemon on
+/// another machine.
 #[test]
-fn only_the_terminal_core_names_its_crate() {
+fn the_app_names_no_terminal_engine() {
+    let engines = [
+        "ghostty_vt_sys",
+        "localixd_vt",
+        "alacritty_terminal",
+        "vt100",
+        "vte",
+    ];
     let mut broken = vec![];
-    let mut reached = false;
     for file in &crate_map().unwrap().files {
-        let core = file.name == "terminal/core.rs" || file.name.starts_with("terminal/core/");
-        let names =
-            (file.tokens.iter().filter_map(lex::Token::word)).any(|w| w == "ghostty_vt_sys");
-        reached |= core && names;
-        if names && !core {
-            broken.push(format!("{}: the crate is the terminal core's", file.name));
+        let named = (file.tokens.iter().filter_map(lex::Token::word)).find(|w| engines.contains(w));
+        if let Some(engine) = named {
+            broken.push(format!(
+                "{}: `{engine}`: a terminal's screen is localixd's",
+                file.name
+            ));
         }
     }
-    assert!(reached, "the terminal core no longer names its crate");
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 

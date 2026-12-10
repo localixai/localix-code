@@ -4,6 +4,10 @@
 //! light, each within 0.5% of its pixels and a colour difference of 3 (CIE76) of the one kept;
 //! and the terminal's own ground left clear, so the window's glass shows through.
 //! `LOCALIX_CODE_BLESS=1` writes the pictures anew, to be looked at before they are kept.
+//!
+//! Every frame drawn is one localixd sent for that output, played from its recording
+//! (`tests/fixtures/terminal/daemon/*.jsonl`); `LOCALIX_CODE_RECORD_DAEMON=<localixd>` records
+//! this test's own outputs anew from a real `serve` (`support/played.rs`).
 
 #![cfg(target_os = "macos")]
 // Clippy 1.100 reads a test crate's helpers as test code, where clippy.toml lets a test unwrap,
@@ -19,8 +23,12 @@
 mod cast;
 #[path = "support/colour.rs"]
 mod colour;
+#[path = "support/played.rs"]
+mod played;
 #[path = "support/png.rs"]
 mod png;
+#[path = "support/serve.rs"]
+mod serve;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -28,8 +36,7 @@ use std::path::{Path, PathBuf};
 use cast::{Cast, Event};
 use colour::delta;
 use localix_code::browser::{Picture, TermLook, term_picture};
-use localix_code::surface::{CellPixels, Frame};
-use localix_code::terminal::{Core, Render};
+use localix_code::surface::Frame;
 
 fn fixture(dir: &str, name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -38,53 +45,89 @@ fn fixture(dir: &str, name: &str) -> PathBuf {
         .join(name)
 }
 
-/// A core of `cast` played up to its event `last`, in `look`'s colours.
-fn core_of(cast: &Cast, last: usize, look: &TermLook) -> Core {
-    let mut core = Core::new(cast.rows, cast.columns).unwrap();
-    core.set_colors(&look.palette());
-    for (_, event) in cast.events.iter().take(last + 1) {
-        match event {
-            Event::Output(text) => core.feed(text.as_bytes()),
-            Event::Resize(rows, columns) => {
-                core.resize(*rows, *columns, CellPixels::default()).unwrap()
-            }
-        }
+/// What this test's own recordings hold: each one's name, what its program writes, and its
+/// size in columns and rows. The texts drawn in colour (`coloured`) print on the middle of three
+/// rows.
+fn outputs() -> Vec<(&'static str, String, (u16, u16))> {
+    let mut outputs = vec![
+        ("styles", styled(), (72, 14)),
+        (
+            "ground",
+            "hello \x1b[44m  \x1b[0m world\r\n".to_owned(),
+            (20, 4),
+        ),
+    ];
+    for (name, text) in EMOJI {
+        outputs.push((name, format!("\r\n{text}"), (20, 3)));
     }
-    core
+    for name in FULL_SCREEN {
+        outputs.push(on_the_other_screen(name));
+    }
+    outputs
 }
 
-fn frame_of(core: &Core) -> Frame {
-    let mut frame = Frame::default();
-    assert!(Render::new().unwrap().frame(core, &mut frame, true));
-    frame
+/// The full-screen programs drawn as the person sees them while they run.
+const FULL_SCREEN: [&str; 2] = ["vim", "top"];
+
+/// What program `name` wrote (`tests/fixtures/terminal/<name>.cast`) up to where it let the
+/// other screen go, recorded as `<name>-screen`: localixd sends a frame of the screen as it
+/// is when its output pauses, and the whole recording written at once leaves the screen as
+/// the program left it.
+fn on_the_other_screen(name: &'static str) -> (&'static str, String, (u16, u16)) {
+    let cast = Cast::read(&fixture("terminal", &format!("{name}.cast")));
+    let output: String = (cast.events.iter())
+        .map(|(_, event)| match event {
+            Event::Output(text) => text.as_str(),
+            Event::Resize(..) => panic!("{name}: a recording that resizes"),
+        })
+        .collect();
+    let shown = output
+        .rsplit_once("\x1b[?1049l")
+        .map_or(output.as_str(), |(before, _)| before);
+    let recorded = match name {
+        "vim" => "vim-screen",
+        _ => "top-screen",
+    };
+    (recorded, shown.to_owned(), (cast.columns, cast.rows))
+}
+
+/// Three people apart, the same three joined into one family, and a flag of two letters.
+const EMOJI: [(&str, &str); 3] = [
+    ("emoji-apart", "👨👩👧"),
+    ("emoji-family", "👨\u{200d}👩\u{200d}👧"),
+    ("emoji-flag", "🇯🇵"),
+];
+
+/// This test's recordings, made anew from a real `serve` once in a run where
+/// `LOCALIX_CODE_RECORD_DAEMON` names a `localixd`.
+fn recorded() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if let Some(localixd) = std::env::var_os("LOCALIX_CODE_RECORD_DAEMON") {
+            for (name, output, size) in outputs() {
+                played::keep(name, &output, size, &[], Path::new(&localixd));
+            }
+        }
+    });
 }
 
 /// The frame a recording leaves, in `look`'s colours; for a full-screen program, the last frame
-/// it drew before it let the screen go.
+/// it drew on the other screen (its `<name>-screen` recording).
 fn played(name: &str, look: &TermLook) -> Frame {
-    let cast = Cast::read(&fixture("terminal", &format!("{name}.cast")));
-    let mut last = cast.events.len() - 1;
-    let mut core = core_of(&cast, last, look);
-    if ["vim", "top"].contains(&name) {
-        let mut probe = Core::new(cast.rows, cast.columns).unwrap();
-        for (at, (_, event)) in cast.events.iter().enumerate() {
-            if let Event::Output(text) = event {
-                probe.feed(text.as_bytes());
-            }
-            if probe.alternate() {
-                last = at;
-            }
-        }
-        core = core_of(&cast, last, look);
+    if FULL_SCREEN.contains(&name) {
+        recorded();
+        let recorded = format!("{name}-screen");
+        let (frames, _) = played::kept(&recorded);
+        let last = frames.iter().rposition(|frame| frame["alternate"] == true);
+        let upto = last.unwrap_or_else(|| panic!("{name}: no frame of the other screen")) + 1;
+        return played::played(&recorded, look, Some(upto));
     }
-    frame_of(&core)
+    played::played(name, look, None)
 }
 
-/// Every colour, attribute and line a program can set, ligatures, a selection and the matches
-/// of a find.
-fn styles(look: &TermLook) -> Frame {
-    let mut core = Core::new(14, 72).unwrap();
-    core.set_colors(&look.palette());
+/// Every colour, attribute and line a program can set, ligatures, wide characters, boxes and a
+/// line to find in.
+fn styled() -> String {
     let mut out = String::new();
     for base in [30, 90] {
         for n in 0..8 {
@@ -115,8 +158,12 @@ fn styles(look: &TermLook) -> Frame {
     out.push_str("wide: 日本語 한국어 emoji 👍 ❤️\r\n");
     out.push_str("box: ┌──┬──┐\r\n     │  │  │\r\n     └──┴──┘\r\n");
     out.push_str("find the needle and the needle");
-    core.feed(out.as_bytes());
-    let mut frame = frame_of(&core);
+    out
+}
+
+/// `styled` as localixd drew it, a selection and the matches of a find marked on it.
+fn styles(look: &TermLook) -> Frame {
+    let mut frame = played::played("styles", look, None);
     frame.rows[12].selected = Some((0, 3));
     frame.matches = vec![
         localix_code::surface::Span {
@@ -170,6 +217,7 @@ fn holds(name: &str, picture: &Picture) {
 
 #[test]
 fn recordings_draw_as_the_pictures_kept() {
+    recorded();
     for (name, dark) in [
         ("boxes", true),
         ("boxes", false),
@@ -186,6 +234,7 @@ fn recordings_draw_as_the_pictures_kept() {
 
 #[test]
 fn colours_attributes_lines_selection_and_matches_draw_as_kept() {
+    recorded();
     for dark in [true, false] {
         // The light one as in a window not in use: the cursor an outline, the selection grey.
         let look = TermLook {
@@ -199,13 +248,9 @@ fn colours_attributes_lines_selection_and_matches_draw_as_kept() {
 
 #[test]
 fn the_terminals_ground_is_left_clear() {
+    recorded();
     let look = TermLook::new(true, 2.0);
-    let mut core = Core::new(4, 20).unwrap();
-    core.set_colors(&look.palette());
-    core.feed(b"hello \x1b[44m  \x1b[0m world\r\n");
-    let mut frame = Frame::default();
-    Render::new().unwrap().frame(&core, &mut frame, true);
-    let picture = term_picture(&frame, &look).unwrap();
+    let picture = term_picture(&played::played("ground", &look, None), &look).unwrap();
     let alpha = |x: usize, y: usize| picture.rgba[(y * picture.width + x) * 4 + 3];
     // The gutter, a blank cell after the text, and the empty rows are clear.
     assert_eq!(alpha(4, 4), 0, "the gutter");
@@ -235,14 +280,13 @@ fn the_terminals_ground_is_left_clear() {
     );
 }
 
-/// Where `text`, printed on the middle of three rows, draws in colour: the leftmost and the
-/// rightmost of those pixels, the highest and the lowest, and the picture's height.
-fn coloured(text: &str) -> ([usize; 4], usize) {
+/// Where recording `name` (one of `EMOJI`, printed on the middle of three rows) draws in
+/// colour: the leftmost and the rightmost of those pixels, the highest and the lowest, and the
+/// picture's height.
+fn coloured(name: &str) -> ([usize; 4], usize) {
+    recorded();
     let look = TermLook::new(true, 2.0);
-    let mut core = Core::new(3, 20).unwrap();
-    core.set_colors(&look.palette());
-    core.feed(format!("\r\n{text}").as_bytes());
-    let picture = term_picture(&frame_of(&core), &look).unwrap();
+    let picture = term_picture(&played::played(name, &look, None), &look).unwrap();
     let mut box_ = [usize::MAX, 0, usize::MAX, 0];
     for (at, p) in picture.rgba.as_chunks::<4>().0.iter().enumerate() {
         let (most, least) = (p[0].max(p[1]).max(p[2]), p[0].min(p[1]).min(p[2]));
@@ -263,8 +307,8 @@ fn coloured(text: &str) -> ([usize; 4], usize) {
 fn an_emoji_sequence_is_one_glyph_across_its_cells_no_taller_than_its_row() {
     // Three people apart, and the same three joined into one family: the family is one
     // picture, in the two cells Unicode gives it, where the three apart begin.
-    let (apart, height) = coloured("👨👩👧");
-    let (family, _) = coloured("👨\u{200d}👩\u{200d}👧");
+    let (apart, height) = coloured("emoji-apart");
+    let (family, _) = coloured("emoji-family");
     let width = |b: [usize; 4]| b[1] - b[0];
     assert!(
         width(family) * 2 < width(apart),
@@ -280,6 +324,6 @@ fn an_emoji_sequence_is_one_glyph_across_its_cells_no_taller_than_its_row() {
         assert!(drawn[3] - drawn[2] <= row, "{drawn:?} in rows of {row}");
     }
     // A flag of two letters is one glyph too, as wide as its two cells at most.
-    let (flag, _) = coloured("🇯🇵");
+    let (flag, _) = coloured("emoji-flag");
     assert!(width(flag) <= width(apart) / 2, "{flag:?}");
 }
