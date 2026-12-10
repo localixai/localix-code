@@ -159,6 +159,8 @@ pub(crate) fn read(
         ReadCall::Ask(_) => {
             ReadAnswer::Asked(Err(AskFailure::NotStarted("no such program".to_owned())))
         }
+        // No process has a parent the machine would say: each is its own chain.
+        ReadCall::Lineage(pid) => ReadAnswer::Lineage(vec![pid]),
     };
     Some(Input::Read(ask, answer))
 }

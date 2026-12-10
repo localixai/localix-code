@@ -5,7 +5,8 @@
 //! changed (`frames.rs`, `screen.rs`). It asks the shell to drive the PTY
 //! ([`Effect::Terminal`](crate::Effect::Terminal)), hearing back its output and end
 //! ([`Input::Terminal`](crate::Input::Terminal)). What a person types is encoded as the program
-//! asked (`typed.rs`). What a source runs is data (`source.rs`, D1).
+//! asked (`typed.rs`). What a source runs is data (`source.rs`, D1). A caller waits for what it
+//! needs (`waits.rs`, `settle.rs`), and finds the terminal a process runs in (`process.rs`).
 //!
 //! What its program says beyond the screen (a title, its folder, the bell, a copy, a note, its
 //! status, its shell's steps) is told its viewers as notifications of their own (`said.rs`).
@@ -17,12 +18,16 @@
 
 mod call;
 mod calls;
+mod environment;
 mod frames;
 mod looks;
+mod process;
 mod reads;
 mod records;
 mod said;
 mod screen;
+mod settle;
+mod settling;
 mod source;
 mod terminal;
 #[cfg(test)]
@@ -47,12 +52,12 @@ use serde_json::{Value, json};
 
 pub use call::Call;
 pub use frames::FRAME_MS;
-pub use source::{TERM, need_of};
+pub use process::LINEAGE;
+pub use source::{Marks, Shell, TERM, need_of};
 
 use self::source::Run;
 use self::terminal::{Life, Terminal};
 use crate::access::refusal;
-use crate::harnesses::Launch;
 use crate::input::Ended;
 use crate::io::{Bytes, ReadAnswer, TerminalCall, TerminalEvent};
 use crate::machine::{self, Caller, HarnessCaller, Machine, Reply};
@@ -80,6 +85,11 @@ pub enum Waiting {
         /// What it opens.
         opening: Box<Opening>,
     },
+    /// The chain of a process `ofProcess` names (`process.rs`).
+    Lineage {
+        /// Who asked.
+        from: Caller,
+    },
 }
 
 /// What the terminals family has due.
@@ -98,6 +108,8 @@ pub struct Opening {
     cwd: String,
     params: TerminalsOpenParams,
     run: Run,
+    /// What a client restores, as the screen is fed it before its program writes.
+    restored: Option<Vec<u8>>,
 }
 
 /// How many terminals may be open at once and how much history each keeps (S6): the
@@ -131,8 +143,8 @@ pub struct Terminals {
     limits: TerminalLimits,
     /// Opens waiting for their folder's real path.
     opening: usize,
-    /// The shell `shell` sources run, as the composition root found it; none, no shell.
-    shell: Option<Launch>,
+    /// What `shell` sources run, as the composition root found it; none, no shell.
+    shell: Option<Shell>,
     /// The person's home, where a terminal opened with no folder starts: data from the
     /// composition root, which knows how this system names it (R6); none, such an open is refused.
     home: Option<String>,
@@ -149,7 +161,7 @@ pub struct Terminals {
 impl Terminals {
     /// Terminals that run `shell` for a shell source.
     #[must_use]
-    pub fn new(shell: Option<Launch>) -> Self {
+    pub fn new(shell: Option<Shell>) -> Self {
         Self {
             shell,
             ..Self::default()
@@ -162,7 +174,7 @@ impl Terminals {
     }
 
     /// Runs `shell` for a shell source from now on; none, such a terminal is refused.
-    pub fn run_shell(&mut self, shell: Option<Launch>) {
+    pub fn run_shell(&mut self, shell: Option<Shell>) {
         self.shell = shell;
     }
 
@@ -188,6 +200,7 @@ impl Terminals {
         match event {
             TerminalEvent::Output(bytes) => {
                 Engine::feed(&mut terminal.screen, bytes.as_slice(), world.now());
+                terminal.pace.output(world.now());
                 for viewer in terminal.viewers.values_mut() {
                     viewer.output_came();
                 }
@@ -200,6 +213,7 @@ impl Terminals {
                 }
                 terminal.hear(world);
                 terminal.met_by_screen(world);
+                terminal.settle(world);
                 // The first output after a client typed is its echo: drawn at once.
                 if std::mem::take(&mut terminal.typed) {
                     return self.at_once(world, at);
@@ -219,7 +233,11 @@ impl Terminals {
                 self.end(world, at, ended);
             }
             TerminalEvent::Exited(ended) => self.end(world, at, ended),
-            TerminalEvent::Foreground(front) => terminal.fronted(world, front),
+            TerminalEvent::Foreground(front) => {
+                terminal.typing_now(world, front.typing);
+                terminal.fronted(world, front);
+            }
+            TerminalEvent::Started(pid) => terminal.pid = Some(pid),
         }
     }
 
@@ -281,6 +299,7 @@ impl Machine for Terminals {
         match call {
             Call::Open(params) => self.open(world, from, *params),
             Call::List(_) => self.list(world, from),
+            Call::OfProcess(p) => Self::of_process(world, from, &p),
             // Leaving is always allowed, and leaving one already gone is done (D6).
             Call::Detach(p) => {
                 for terminal in self.open.iter_mut().filter(|t| t.id == p.terminal_id) {
@@ -300,7 +319,8 @@ impl Machine for Terminals {
             | Call::Text(_)
             | Call::Snapshot(_)
             | Call::Wait(_)
-            | Call::Close(_)) => {
+            | Call::Close(_)
+            | Call::Clear(_)) => {
                 let Some(id) = call.terminal().cloned() else {
                     return;
                 };
@@ -319,7 +339,10 @@ impl Machine for Terminals {
     fn harness_note(&mut self, _world: &mut World, _conn: HarnessConn, _: machine::Unfilled) {}
 
     fn answered(&mut self, world: &mut World, waiting: Waiting, reply: Reply) {
-        let Waiting::Folder { from, opening } = waiting;
+        let (from, opening) = match waiting {
+            Waiting::Folder { from, opening } => (from, opening),
+            Waiting::Lineage { from } => return self.of_lineage(world, from, reply),
+        };
         self.opening = self.opening.saturating_sub(1);
         let folder = match reply {
             Reply::Read(ReadAnswer::Folder(answer)) => {

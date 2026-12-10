@@ -7,17 +7,16 @@ use localixd_contracts::store::ProjectRecord;
 
 use super::Core;
 use crate::daemon::Restart;
-use crate::harnesses;
 use crate::models::Models;
 use crate::prefs::Prefs;
 use crate::projects::Projects;
 use crate::terminals::TerminalLimits;
 
 impl Core {
-    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`); none
-    /// (the default), such a terminal is refused.
+    /// The same, running `shell` for a terminal of the shell source (`terminals.shell`), with
+    /// the locale it names for every terminal; none (the default), such a terminal is refused.
     #[must_use]
-    pub fn with_shell(mut self, shell: Option<harnesses::Launch>) -> Self {
+    pub fn with_shell(mut self, shell: Option<crate::terminals::Shell>) -> Self {
         self.terminals.run_shell(shell);
         self
     }

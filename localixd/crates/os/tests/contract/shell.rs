@@ -44,7 +44,7 @@ fn a_shell_with_marks_keeps_its_file_in_the_folder_it_is_given() {
     Native::name_default(&mut env);
     let program = Native::program(&env);
     // A shell that is made to say its marks keeps its file there, and says what to start with.
-    if let Some(marked) = Native::marks(&program, &folder, &env) {
+    if let Some(marked) = Native::marks(&program, &folder) {
         assert!(
             marked.file.starts_with(&folder),
             "{}",
@@ -53,5 +53,5 @@ fn a_shell_with_marks_keeps_its_file_in_the_folder_it_is_given() {
         assert_ne!(marked.contents, "");
         assert!(marked.argv.is_some() || !marked.env.is_empty());
     }
-    assert!(Native::marks("/no/such/shell-of-nobody", &folder, &env).is_none());
+    assert!(Native::marks("/no/such/shell-of-nobody", &folder).is_none());
 }

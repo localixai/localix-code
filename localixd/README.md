@@ -190,7 +190,7 @@ run.
 | [Harnesses](docs/harnesses.md)        | adding agents, every key of `harnesses.toml`, usage `limits`, what the daemon asks of an agent     |
 | [Devices and access](docs/devices.md) | which device a connection is, `access.toml`, pairing and revoking devices                          |
 | [Client protocol](docs/protocol.md)   | connecting, sessions, grants, every `_ai.localix/*` method and `ai.localix/*` key, the schema's form |
-| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says |
+| [Terminals](docs/terminals.md)       | programs in a terminal of the daemon's: what each source runs and needs, attaching, frames of the screen, typing, what a program says, waiting for it to settle |
 | [TypeScript SDK](docs/sdk.md)         | connecting from TypeScript, the transports, what the SDK checks; every option in `sdk/README.md`   |
 | [ACP versions](docs/versions.md)      | how v1 and v2 map onto each other, method by method, and what a v1 party loses                     |
 | [Link protocol](docs/link.md)         | a service that relays browsers: pairing, sockets, the spare, Noise, frames, close codes            |

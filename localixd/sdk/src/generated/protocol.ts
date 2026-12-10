@@ -463,11 +463,11 @@ export interface AgentRequests {
    */
   "_ai.localix/devices/revoke": { params: T.DevicesRevokeParams; result: T.DevicesRevokeResult };
   /**
-   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
+   * Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { "kind": "signIn", "harnessId", "methodId" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once.
    */
   "_ai.localix/terminals/open": { params: T.TerminalsOpenParams; result: T.TerminalsOpenResult };
   /**
-   * Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one.
+   * Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one. secret says the program in front reads a line it does not show.
    */
   "_ai.localix/terminals/list": { params?: T.TerminalsListParams; result: T.TerminalsListResult };
   /**
@@ -483,7 +483,7 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/input": { params: T.TerminalsInputParams; result: T.TerminalsInputResult };
   /**
-   * Gives the terminal a new size in cells; its program is told (SIGWINCH).
+   * Gives the terminal a new size in cells, and with cellWidth and cellHeight the size of a cell in pixels; its program is told both (SIGWINCH), the pixels as the cells times the cell, 0 when not given.
    */
   "_ai.localix/terminals/resize": { params: T.TerminalsResizeParams; result: T.TerminalsResizeResult };
   /**
@@ -519,9 +519,17 @@ export interface AgentRequests {
    */
   "_ai.localix/terminals/snapshot": { params: T.TerminalsSnapshotParams; result: T.TerminalsSnapshotResult };
   /**
-   * Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602.
+   * Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602. A settled wait (an agent's after it typed) is answered with until: matched (the text shows more times than when the terminal was last typed into, its echo counted, with afterInput; else at all), exited, finished (the shell's command ended and nothing ran for 40 ms: exit and tookMs), settled (the output stood still 400 ms; with no text and no command at work, 1.5 s from the call), asking (the program reads a line it does not show), running (the time ran out with a command at work) or deadline.
    */
   "_ai.localix/terminals/wait": { params: T.TerminalsWaitParams; result: T.TerminalsWaitResult };
+  /**
+   * Clears the terminal's history (the rows above its screen); its screen stays, and every connection viewing it is sent a full frame. Needs what input needs.
+   */
+  "_ai.localix/terminals/clear": { params: T.TerminalsClearParams; result: T.TerminalsClearResult };
+  /**
+   * The terminal whose program is the process pid or one of its ancestors (64 at most), among those the device may reach; terminalId is absent when none is.
+   */
+  "_ai.localix/terminals/ofProcess": { params: T.TerminalsOfProcessParams; result: T.TerminalsOfProcessResult };
   /**
    * Ends the terminal's program and everything it started (SIGHUP to its process group, SIGKILL after 3 s) and forgets the terminal; each attached connection is told _ai.localix/terminals/exited.
    */
@@ -747,6 +755,10 @@ export interface ClientNotifications {
    * A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on.
    */
   "_ai.localix/terminals/notice": T.TerminalsNoticeNotification;
+  /**
+   * Whether the program in front of a terminal reads a line it does not show (its terminal's echo off, its lines gathered: a password), told when it changes, to each connection attached that may reach it. Read from the terminal a moment after its output, as the process in front is.
+   */
+  "_ai.localix/terminals/secret": T.TerminalsSecretNotification;
   /**
    * What a terminal's program says it is doing changed (OSC 7501, the program status protocol): every record now, the program's own first, empty when none is left. A report replaces its record; working and blocked records go at the shell's next prompt and when the program ends; done and error records stay until a client types into the terminal or its view gains the keyboard. At most 64 records. To each connection attached that may reach it.
    */

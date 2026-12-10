@@ -103,6 +103,9 @@ pub struct Style {
     pub fg: Color,
     /// The ground's colour; none: the terminal's.
     pub bg: Option<Rgb>,
+    /// The palette entry the ground was chosen by, when the program named one (SGR 40-47,
+    /// 100-107, 48;5), so a client can draw it in its own theme.
+    pub bg_index: Option<u8>,
     /// Its attributes.
     pub flags: Flags,
     /// How it is underlined.

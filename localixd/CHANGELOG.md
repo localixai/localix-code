@@ -8,6 +8,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- A terminal frame's style says the palette entry its ground was chosen by (`bgIndex`), as it
+  does for the text's and the underline's, so a client draws colours 0 to 15 behind text in its
+  own theme rather than the daemon's.
 - `_ai.localix/files/read` takes `bytes`: the answer then carries the file's bytes as `data`
   (base64) whatever they are, up to 4 MiB, so a client attaches an image through the daemon and
   never reads the disk itself.
@@ -44,6 +47,17 @@ Every change a person who runs localixd would notice. The format is
   `all`; `discard` can move untracked files to the trash (`trash`); `commit` can `amend` and stage
   every tracked file first (`all`). A refusal that is git's own failure carries the end of what
   git said (`output`).
+- Terminals for agents and for a client that restarts: a `shell` source with a `command` runs
+  that line as the system's plain shell does, and a `shell` terminal can be given its whole
+  environment, `env` (at most 1024 variables, 1 MiB in all), the terminal's own variables on top.
+  Every terminal's program now gets them: `COLORTERM`, `CLICOLOR`, `TERM_PROGRAM` and its version
+  besides `TERM`, without `NO_COLOR`, `FORCE_COLOR` and `CLICOLOR_FORCE`, and on macOS a UTF-8
+  `LANG` when none is set. `open` takes `restore`, text drawn faint before the program writes;
+  `resize` takes a cell's size in pixels (`cellWidth`, `cellHeight`), which the program is told.
+  `_ai.localix/terminals/clear` empties a terminal's history; `_ai.localix/terminals/secret` says
+  when its program reads a line it does not show, and `list` says it too; `ofProcess` finds the
+  terminal a process runs in. `wait` takes `settled`: it ends when the program is done with what
+  it was given, and says why (`until`, with `tookMs` for a command that finished).
 
 ### Changed
 

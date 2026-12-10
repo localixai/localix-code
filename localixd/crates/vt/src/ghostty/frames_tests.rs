@@ -1,7 +1,8 @@
 //! Tests of `frames`: while a program holds its frame back, the terminal shows the frame before,
 //! to agents and to a view alike, and the new frame shows whole as the program lets go, however
 //! its bytes were cut into reads; a resize, a second, or too many bytes let go of it; a begin
-//! the core does not recognise holds nothing; a query inside a frame is answered as it ends.
+//! the core does not recognise holds nothing; a query inside a frame is answered as it ends; the
+//! history cleared under a frame held leaves it held.
 
 use super::super::{Core, Render};
 use localixd_contracts::time::Now;
@@ -173,4 +174,35 @@ fn a_query_inside_a_held_frame_is_answered_as_the_frame_ends() {
     assert_eq!(core.replies(), b"", "not while the frame is held");
     core.feed(RELEASE.as_bytes(), Now::default());
     assert_eq!(core.replies(), b"\x1b[1;4R");
+}
+
+#[test]
+fn clearing_the_history_keeps_the_screen_and_a_frame_held() {
+    let mut core = core(3, 20);
+    let lines: Vec<String> = (1..=10).map(|n| format!("line {n}")).collect();
+    let lines = format!("{}\r\n", lines.join("\r\n"));
+    core.feed(lines.as_bytes(), Now::default());
+    assert!(core.last_lines(100).starts_with("line 1\n"));
+    core.clear_history();
+    assert_eq!(core.last_lines(100), "line 9\nline 10");
+    assert_eq!(core.text(), "line 9\nline 10");
+    // A frame the program holds back stays held, and shows whole as it lets go.
+    core.feed(format!("{BEGIN}held").as_bytes(), Now::default());
+    core.clear_history();
+    assert_eq!(core.text(), "line 9\nline 10");
+    core.feed(RELEASE.as_bytes(), Now::default());
+    assert_eq!(core.text(), "line 9\nline 10\nheld");
+    // What the program is part way through writing is not broken by it: a character, a colour.
+    core.feed(b" \xc3", Now::default());
+    core.clear_history();
+    core.feed(b"\xa9 \x1b[3", Now::default());
+    core.clear_history();
+    core.feed(b"1mred", Now::default());
+    assert_eq!(core.text(), "line 9\nline 10\nheld \u{e9} red");
+    // History kept after it, as before.
+    core.feed(b"\r\na\r\nb\r\nc", Now::default());
+    assert_eq!(
+        core.last_lines(100),
+        "line 9\nline 10\nheld \u{e9} red\na\nb\nc"
+    );
 }

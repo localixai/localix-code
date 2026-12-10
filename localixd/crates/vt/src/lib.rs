@@ -36,3 +36,9 @@ pub type Ghostty = ghostty::Core;
 /// The terminal type a terminal's programs are told they run in (`TERM`), which the core also
 /// answers as when a program asks its name (XTGETTCAP `TN`).
 pub const TERM: &str = "xterm-256color";
+
+/// The terminal's name a terminal's programs are told (`TERM_PROGRAM`), and its version
+/// (`TERM_PROGRAM_VERSION`): what the core answers a program that asks (XTVERSION), together.
+pub const PROGRAM: &str = "localix-code";
+/// The terminal's version, as [`PROGRAM`]'s.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

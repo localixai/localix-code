@@ -7,3 +7,4 @@
 cc 60143c2caf87efd5dfe2b7bed5657ddd7db4b097cc0337d20554d9d22374cf0d # shrinks to ops = [Open(1)]
 cc 6f1ca142d22c3eb082a3605e1d750df7872ad6923c958afaccaa890df50e4216 # shrinks to ops = [Open(1), Attach(2, 0), Output(0, [97])]
 cc ad4cb17778e1efe4cf5a8de42b4dfcd1a8cde3ef6fde885e8c5f92e0a9725b80 # shrinks to ops = [Open(2), Detach(2, 0), Output(0, [97]), Attach(1, 0)]
+cc fac8b0c0bb331096114890407817b918ad8ff69182c5a0589774e06ce7117864 # shrinks to ops = [Open(1), Open(1), Output(1, [194]), Clear(1, 13)]

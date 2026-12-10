@@ -15,13 +15,22 @@ use crate::harnesses::Launch;
 use crate::io::ReadCall;
 use crate::machine::{Caller, Machine as _};
 use crate::route::{Family as _, Parsed};
+use crate::terminals::{Marks, Shell};
 
 /// A rig whose shell's environment names a home of its own.
 fn rig() -> Rig {
     let mut rig = Rig::new();
-    rig.terminals.run_shell(Some(Launch {
-        argv: vec!["shell".to_owned()],
-        env: BTreeMap::from([("HOME".to_owned(), "/from/the/environment".to_owned())]),
+    rig.terminals.run_shell(Some(Shell {
+        login: Launch {
+            argv: vec!["shell".to_owned()],
+            env: BTreeMap::from([("HOME".to_owned(), "/from/the/environment".to_owned())]),
+        },
+        marks: Marks::default(),
+        command: Launch {
+            argv: vec!["sh".to_owned(), "-c".to_owned()],
+            env: BTreeMap::new(),
+        },
+        locale: None,
     }));
     rig
 }

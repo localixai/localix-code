@@ -124,7 +124,7 @@ async fn open_by(helper: std::path::PathBuf, script: &str) -> Running {
         argv,
         cwd: folder,
         env,
-        size: Size { cols: 80, rows: 24 },
+        size: Size::cells(80, 24),
     };
     let terminal = pty::open(&opening).await.unwrap();
     let (sink, output) = mpsc::channel(16);
@@ -175,12 +175,7 @@ async fn a_new_size_is_seen_by_the_program() {
         )
         .await;
         terminal.until("24 80").await;
-        terminal
-            .send(Control::Resize(Size {
-                cols: 120,
-                rows: 40,
-            }))
-            .await;
+        terminal.send(Control::Resize(Size::cells(120, 40))).await;
         terminal.send(Control::Input(ENTER.to_vec())).await;
         terminal.until("40 120").await;
         terminal.until("done").await;

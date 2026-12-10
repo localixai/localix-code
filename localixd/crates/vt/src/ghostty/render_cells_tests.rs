@@ -9,7 +9,7 @@ use localixd_contracts::time::Now;
 use super::super::cell;
 use super::super::cell_bits::{self, asked};
 use super::super::done;
-use super::super::style::{color, rgb, underline, width};
+use super::super::style::{color, palette_entry, rgb, underline, width};
 use super::Render;
 use crate::frame::{Cell, Flags, Style};
 use crate::ghostty::Core;
@@ -52,6 +52,7 @@ fn every_field(cells: vt::RenderStateRowCells, text: &mut String) -> Cell {
         style: Style {
             fg: color(style.fg_color),
             bg: bg.map(rgb),
+            bg_index: bg.and(palette_entry(style.bg_color)),
             flags: Flags(style.flags.to_le_bytes()[0]),
             underline: underline(style.flags),
             underline_color: color(style.underline_color),

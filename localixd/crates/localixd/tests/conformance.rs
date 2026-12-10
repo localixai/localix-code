@@ -49,6 +49,8 @@ mod rules;
 mod sign_in;
 #[path = "conformance/tail.rs"]
 mod tail;
+#[path = "conformance/terminal_agents.rs"]
+mod terminal_agents;
 #[path = "conformance/terminal_view.rs"]
 mod terminal_view;
 #[path = "conformance/terminals.rs"]
@@ -77,6 +79,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         rules::prepare(case, home)?;
         sign_in::prepare(case, home)?;
         terminals::prepare(case, home)?;
+        terminal_agents::prepare(case, home)?;
         v1::prepare(case, home)
     })?;
     body(&mut daemon)?;
@@ -97,6 +100,7 @@ fn run(case: &str, body: fn(&mut Daemon) -> Outcome) -> Outcome {
         .or_else(|| rules::shape(case))
         .or_else(|| sign_in::shape(case))
         .or_else(|| terminals::shape(case))
+        .or_else(|| terminal_agents::shape(case))
         .or_else(|| acp::shape(case))
         .unwrap_or_else(|| cases::shape(case));
     let lines = daemon
@@ -171,6 +175,7 @@ cases!(
     terminals_opened_attached_closed,
     terminals_input_encoded_and_frames_whole,
     terminals_viewed_selected_found,
+    terminals_restored_settled_cleared,
     models_starred_told_and_kept,
     prefs_set_told_and_kept,
     projects_opened_pinned_and_kept,

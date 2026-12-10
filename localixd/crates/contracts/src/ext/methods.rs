@@ -51,8 +51,8 @@ use crate::ext::terminal_view::{
     TerminalsLinkAtResult, TerminalsScrollToParams, TerminalsSelectParams,
 };
 use crate::ext::terminals::{
-    TerminalRef, TerminalsListResult, TerminalsOpenParams, TerminalsOpenResult,
-    TerminalsResizeParams, TerminalsScrollParams,
+    TerminalRef, TerminalsListResult, TerminalsOfProcessParams, TerminalsOfProcessResult,
+    TerminalsOpenParams, TerminalsOpenResult, TerminalsResizeParams, TerminalsScrollParams,
 };
 use crate::ext::usage::UsageListResult;
 
@@ -302,6 +302,10 @@ methods! {
     TerminalsSnapshot = "_ai.localix/terminals/snapshot": TerminalRef => TerminalsSnapshotResult;
     /// A wait for a text, a prompt, a command's end or the program's end, with a timeout.
     TerminalsWait = "_ai.localix/terminals/wait": TerminalsWaitParams => TerminalsWaitResult;
+    /// Clears a terminal's history; its screen stays and its viewers are sent it whole.
+    TerminalsClear = "_ai.localix/terminals/clear": TerminalRef => Bare;
+    /// The terminal whose program's process tree holds a process of this machine.
+    TerminalsOfProcess = "_ai.localix/terminals/ofProcess": TerminalsOfProcessParams => TerminalsOfProcessResult;
     /// Ends a terminal's program and everything it started, and forgets the terminal.
     TerminalsClose = "_ai.localix/terminals/close": TerminalRef => Bare;
     /// The models the person starred, in the order they were starred.

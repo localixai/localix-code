@@ -114,6 +114,7 @@ fn run(core: &mut Core, input: Input, answers: &mut Vec<(ReqId, Result<Value, i3
                 | ReadCall::HarnessChange(_)
                 | ReadCall::RegistryAgents
                 | ReadCall::Ask(_)
+                | ReadCall::Lineage(_)
                 | ReadCall::Project(_),
             )
             | Effect::Git(..)

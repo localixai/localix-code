@@ -92,6 +92,15 @@ pub struct TerminalStyle {
         skip_serializing_if = "Option::is_none"
     )]
     pub fg_index: Option<PaletteIndex>,
+    /// The palette entry `bg` is, when the program named one (SGR 40-47, 100-107, 48;5): a
+    /// client may draw it in its own theme.
+    #[serde(
+        rename = "bgIndex",
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bg_index: Option<PaletteIndex>,
     /// The palette entry `underlineColor` is, when the program named one (SGR 58;5).
     #[serde(
         rename = "underlineColorIndex",

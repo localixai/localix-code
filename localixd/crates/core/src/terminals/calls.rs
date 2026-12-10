@@ -1,7 +1,8 @@
 //! The terminals family's calls carried out: `open` (bounded, its source read, then its folder's
-//! real path, then its screen made and its PTY asked for), `list`, and a call on an open terminal
-//! once it is reached (S1): attach with the whole screen, input, resize, close; what a viewer does
-//! with its own view is `viewing.rs`.
+//! real path, then its screen made, what a client restores shown on it, and its PTY asked for),
+//! `list`, and a call on an open terminal once it is reached (S1): attach with the whole screen,
+//! input, resize, clear its history, close; what a viewer does with its own view is
+//! `viewing.rs`.
 
 use std::collections::BTreeMap;
 
@@ -13,8 +14,10 @@ use localixd_contracts::ids::TerminalId;
 use localixd_vt::{CellPixels, Engine, Frame, Ghostty};
 use serde_json::json;
 
+use super::environment::restored;
 use super::records::Records;
 use super::screen::Ids;
+use super::settle::Pace;
 use super::source::run_of;
 use super::terminal::{Command, Life, Terminal};
 use super::waits::Waits;
@@ -40,12 +43,22 @@ impl Terminals {
         else {
             return;
         };
-        let Opening { params, run, .. } = opening;
-        let size = size(params.cols.get(), params.rows.get());
+        let Opening {
+            params,
+            run,
+            restored: opening_restored,
+            ..
+        } = opening;
+        let size = size(params.cols.get(), params.rows.get(), CellPixels::default());
         let limits = self.limits;
         let made = Ghostty::new(size.rows, size.cols)
             .and_then(|mut screen| {
                 Engine::keep_history(&mut screen, limits.history_lines, limits.history_bytes)?;
+                // What it held before, shown faint until its program writes; text alone, so
+                // nothing in it asks the screen anything.
+                if let Some(restored) = &opening_restored {
+                    Engine::feed(&mut screen, restored, world.now());
+                }
                 Ok(screen)
             })
             .and_then(|screen| Ok((Engine::view(&screen)?, screen)));
@@ -93,6 +106,9 @@ impl Terminals {
             focused: None,
             foreground: None,
             waits: Waits::default(),
+            pace: Pace::default(),
+            pid: None,
+            cell: CellPixels::default(),
         };
         let result = TerminalsOpenResult {
             terminal_id: id,
@@ -116,10 +132,17 @@ impl Terminals {
             }
             Call::Input(p) => return self.input(world, from, at, &p),
             Call::Resize(p) => {
-                let size = size(p.cols.get(), p.rows.get());
+                // A cell's size, when a client says it, is kept for the next that does not.
+                if let (Some(width), Some(height)) = (p.cell_width, p.cell_height) {
+                    terminal.cell = CellPixels {
+                        width: u32::try_from(width.get()).unwrap_or(u32::MAX),
+                        height: u32::try_from(height.get()).unwrap_or(u32::MAX),
+                    };
+                }
+                let size = size(p.cols.get(), p.rows.get(), terminal.cell);
                 if terminal
                     .screen
-                    .resize(size.rows, size.cols, CellPixels::default())
+                    .resize(size.rows, size.cols, terminal.cell)
                     .is_err()
                 {
                     return world.answer(
@@ -144,6 +167,16 @@ impl Terminals {
             call @ (Call::Text(_) | Call::Snapshot(_) | Call::Wait(_)) => {
                 return self.on_read(world, from, at, call);
             }
+            Call::Clear(_) => {
+                // Its history goes and the screen stays: every viewer is sent its view whole.
+                Engine::clear_history(&mut terminal.screen);
+                for viewer in terminal.viewers.values_mut() {
+                    viewer.full = true;
+                }
+                terminal.rendered = None;
+                world.answer(from.conn, from.req, Ok(empty()));
+                return terminal.send_frames(world);
+            }
             Call::Close(_) => {
                 if terminal.life == Life::Running {
                     world.terminal(TerminalCall::Close(terminal.id.clone()));
@@ -153,7 +186,7 @@ impl Terminals {
                 }
                 Ok(empty())
             }
-            Call::Open(_) | Call::List(_) | Call::Detach(_) => Ok(empty()),
+            Call::Open(_) | Call::List(_) | Call::Detach(_) | Call::OfProcess(_) => Ok(empty()),
         };
         world.answer(from.conn, from.req, answer);
     }
@@ -188,6 +221,7 @@ impl Terminals {
                     }
                 }
                 if !typed.bytes.is_empty() {
+                    terminal.typed_now(&typed.bytes);
                     let bytes = Bytes::new(typed.bytes);
                     world.terminal(TerminalCall::Input(terminal.id.clone(), bytes));
                     terminal.typed = true;
@@ -211,9 +245,17 @@ impl Terminals {
             }));
             return world.answer(from.conn, from.req, Err(error));
         }
-        let run = match run_of(&params.source, world.pool(), self.shell.as_ref()) {
+        let (env, shell) = (params.env.as_deref(), self.shell.as_ref());
+        let run = match run_of(&params.source, env, world.pool(), shell) {
             Ok(run) => run,
             Err(error) => return world.answer(from.conn, from.req, Err(error)),
+        };
+        let restored = match params.restore.as_deref().map(restored).transpose() {
+            Ok(restored) => restored,
+            Err(reason) => {
+                let error = Error::invalid_params().data(json!({ "reason": reason }));
+                return world.answer(from.conn, from.req, Err(error));
+            }
         };
         let Some(cwd) = (params.cwd.clone()).or_else(|| self.home.clone()) else {
             let error = Error::invalid_params().data(json!({
@@ -226,6 +268,7 @@ impl Terminals {
             cwd: cwd.clone(),
             params,
             run,
+            restored,
         });
         let waiting = machine::Waiting::Terminals(Waiting::Folder { from, opening });
         world.read(ReadCall::Folder(cwd), waiting);
@@ -246,10 +289,13 @@ impl Terminals {
     }
 }
 
-/// A size in cells as the PTY and the screen take it; a cell count is at most 1000 on the wire.
-fn size(cols: u64, rows: u64) -> TerminalSize {
+/// A size in cells as the PTY and the screen take it, with a cell's in pixels (0, not said); a
+/// count is at most 1000 on the wire.
+fn size(cols: u64, rows: u64, cell: CellPixels) -> TerminalSize {
     TerminalSize {
         cols: u16::try_from(cols).unwrap_or(u16::MAX),
         rows: u16::try_from(rows).unwrap_or(u16::MAX),
+        cell_width: u16::try_from(cell.width).unwrap_or(u16::MAX),
+        cell_height: u16::try_from(cell.height).unwrap_or(u16::MAX),
     }
 }

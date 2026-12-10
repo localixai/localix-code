@@ -131,15 +131,18 @@ impl Terminal {
             }
             Step::Input => return,
             // Said once per command: a shell that says it twice ran one command.
-            Step::Output if self.command == Command::Running => return,
+            Step::Output if self.command != Command::Idle => return,
             Step::Output => {
-                self.command = Command::Running;
+                self.command = Command::Running(world.now());
                 (TerminalStepKind::CommandStarted, None)
             }
-            // An end with no start is a prompt's own (Enter on an empty line ran nothing).
-            Step::Ended(_) if self.command == Command::Idle => return,
             Step::Ended(code) => {
+                // An end with no start is a prompt's own (Enter on an empty line ran nothing).
+                let Some(since) = self.command.since() else {
+                    return;
+                };
                 self.command = Command::Idle;
+                self.pace.command_ended(since, world.now(), code);
                 (TerminalStepKind::CommandEnded, code.map(SafeInt::from))
             }
         };
@@ -192,7 +195,7 @@ impl Terminal {
     }
 
     /// Sends `method` to every viewer that may reach the terminal now.
-    fn tell(&self, world: &mut World, method: &'static str, value: &impl Serialize) {
+    pub(super) fn tell(&self, world: &mut World, method: &'static str, value: &impl Serialize) {
         let Ok(params) = world.serialized(value) else {
             return;
         };

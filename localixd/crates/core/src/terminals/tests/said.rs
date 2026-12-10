@@ -243,6 +243,7 @@ fn the_process_in_front_reaches_every_viewer_bounded_and_lasts_until_the_end() {
             pid: 42,
             argv,
             cwd: Some("/w".to_owned()),
+            typing: None,
         };
         TerminalEvent::Foreground(front)
     };

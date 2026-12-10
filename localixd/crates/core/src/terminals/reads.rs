@@ -58,7 +58,9 @@ impl Terminals {
             | Call::Copy(_)
             | Call::Find(_)
             | Call::LinkAt(_)
-            | Call::Close(_) => {}
+            | Call::Close(_)
+            | Call::Clear(_)
+            | Call::OfProcess(_) => {}
         }
     }
 }

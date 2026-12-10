@@ -22,7 +22,7 @@ use crate::ext::terminal_frame::{
 use crate::ext::terminal_input::{TerminalInput, TerminalMods};
 use crate::ext::terminal_read::{TerminalTextFrom, TerminalWaitFor};
 use crate::ext::terminal_view::{TerminalFind, TerminalSelect};
-use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalSource};
+use crate::ext::terminals::{TerminalEnd, TerminalEntry, TerminalEnvVar, TerminalSource};
 use crate::ext::usage::HarnessUsage;
 use crate::meta::{
     ApprovalsMeta, AtMeta, DaemonMeta, HarnessMeta, HarnessPick, ListMeta, MetaKey, PlaceMeta,
@@ -62,6 +62,7 @@ pub fn visit(visit: &mut impl Visit) {
     visit.shape::<Project>("Project");
     visit.shape::<SessionEntry>("SessionEntry");
     visit.shape::<TerminalSource>("TerminalSource");
+    visit.shape::<TerminalEnvVar>("TerminalEnvVar");
     visit.shape::<OpenKind<TerminalSource>>("TerminalEntrySource");
     visit.shape::<TerminalEnd>("TerminalEnd");
     visit.shape::<TerminalEntry>("TerminalEntry");

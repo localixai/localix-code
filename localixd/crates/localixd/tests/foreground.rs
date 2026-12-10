@@ -135,7 +135,7 @@ async fn the_shell_then_its_command_then_the_shell_are_in_front() {
             argv: argv.clone(),
             cwd: cwd.clone(),
             env,
-            size: Size { cols: 80, rows: 24 },
+            size: Size::cells(80, 24),
         };
         let terminal = pty::open(&opening).await.unwrap();
         let leader = terminal.id().unwrap();

@@ -14,6 +14,7 @@ use super::screen::mark;
 use super::{Call, Terminals, empty, invalid};
 use crate::World;
 use crate::machine::Caller;
+use localixd_contracts::wire::Whole;
 
 impl Terminals {
     /// A call on a connection's own view of the open terminal at `at`.
@@ -31,9 +32,7 @@ impl Terminals {
         let engine = &terminal.screen;
         match call {
             Call::Scroll(p) => viewer.scroll_by(engine, i64::from(p.by)),
-            Call::ScrollTo(p) => {
-                viewer.scroll_to(engine, p.row.map(localixd_contracts::wire::Whole::get));
-            }
+            Call::ScrollTo(p) => viewer.scroll_to(engine, p.row.map(Whole::get)),
             Call::Select(p) => {
                 if !viewer.select(engine, &p.select) {
                     let error = invalid(&id, "a cell outside the rows it is shown");
@@ -93,7 +92,9 @@ impl Terminals {
             | Call::Text(_)
             | Call::Snapshot(_)
             | Call::Wait(_)
-            | Call::Close(_) => {}
+            | Call::Close(_)
+            | Call::Clear(_)
+            | Call::OfProcess(_) => {}
         }
         world.answer(from.conn, from.req, Ok(empty()));
         self.at_once(world, at);

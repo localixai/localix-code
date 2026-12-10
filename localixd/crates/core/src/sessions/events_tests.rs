@@ -119,6 +119,7 @@ fn settle(
                     | ReadCall::HarnessChange(_)
                     | ReadCall::RegistryAgents
                     | ReadCall::Ask(_)
+                    | ReadCall::Lineage(_)
                     | ReadCall::Project(_),
                 )
                 | Effect::Git(..)

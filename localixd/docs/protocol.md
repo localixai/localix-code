@@ -1251,21 +1251,24 @@ last device of the `owner` profile. Needs `devices.manage`.
 ### `_ai.localix/terminals/*`
 
 `open`, `list`, `attach`, `detach`, `input`, `resize`, `scroll`, `scrollTo`, `select`, `copy`,
-`find`, `linkAt`, `text`, `snapshot`, `wait` and `close`: programs the daemon
+`find`, `linkAt`, `text`, `snapshot`, `wait`, `clear`, `ofProcess` and `close`: programs the daemon
 runs in a pseudo-terminal of their own, which any device that may reach one attaches to. The daemon
 keeps each one's screen: what it shows comes as `_ai.localix/terminals/frame` (the whole screen,
 then the rows that change) and its end as `_ai.localix/terminals/exited`, to the connections
 attached, and so is what its program says beyond its screen: `terminals/title`, `folder`, `bell`,
 `notice`, `status` and `step` (a shell's prompt and each command's start and end), the process
-in front of it (`foreground`, read from the system), and
+in front of it (`foreground`, read from the system), a line it reads unseen (`secret`, read from
+the system too), and
 `clipboard` to the one view that has the keyboard; `input` takes key events, text, pastes, the mouse, the wheel and focus, which the
 daemon encodes as the program asked, and a frame follows it at once. Each connection attached
 has its own view: its place in the history (`scroll`, `scrollTo`), its selection (`select`,
 `copy`) and its find (`find`), and asks what a cell it is shown links to (`linkAt`). A client reads one without attaching: its
 text (`text`), its whole screen as a frame (`snapshot`), and a wait for a text, a prompt, a
-command's end or the program's end (`wait`). `open` needs its source's capability (`sessions.start`, `agents.login` or
+command's end, the program's end, or for it to settle (`wait`). `clear` empties a terminal's
+history; `ofProcess` finds the terminal a process runs in, among those the device may reach.
+`open` needs its source's capability (`sessions.start`, `agents.login` or
 `terminals.shell`); a call on an open terminal is decided against that same need, for every
-device but the one that opened it; `list` and `detach` are free. All of it is in
+device but the one that opened it; `list`, `detach` and `ofProcess` are free. All of it is in
 [terminals.md](terminals.md).
 
 ### `_ai.localix/models/favorites` and `models/favorite`

@@ -86,7 +86,7 @@ proptest! {
                 AskTarget { folder: None, harness: Some(harness) },
             ),
             _ => (
-                TerminalSource::Shell,
+                TerminalSource::Shell { command: None },
                 Capability::TerminalsShell,
                 AskTarget { folder: Some(folder.clone()), harness: None },
             ),

@@ -95,6 +95,7 @@ impl<'a> Styles<'a> {
             bg: style.bg.and_then(hex),
             underline_color: self.color(style.underline_color),
             fg_index: index(style.fg),
+            bg_index: style.bg_index.map(Color::Palette).and_then(index),
             underline_color_index: index(style.underline_color),
             bold: flag(Flags::BOLD),
             italic: flag(Flags::ITALIC),

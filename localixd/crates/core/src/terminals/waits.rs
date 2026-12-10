@@ -1,19 +1,23 @@
 //! `_ai.localix/terminals/wait`: a caller waits for something in an open terminal, a text on its
 //! screen, its shell's next prompt or the end of its next command (by the shell's marks,
-//! `said.rs`), or its program's end. Each wait is answered once: `met` when it comes (looked
-//! for when it is asked, then after each read of the program's output or as its shell steps),
-//! unmet when its own deadline comes (one due moment per wait, disarmed when it is answered
-//! sooner, E5) or when the program ends first. A caller that goes away is answered nothing and
-//! its waits go. Bounded (S6): at most [`WAITS`] on a terminal at once.
+//! `said.rs`), its program's end, or its program done with what it was typed (`settled`,
+//! `settle.rs`). Each wait is answered once: `met` when it comes (looked for when it is asked,
+//! then after each read of the program's output or as its shell steps), unmet when its own
+//! deadline comes (one due moment per wait, disarmed when it is answered sooner, E5; a settled
+//! wait's moment is the soonest the time alone could end it, moved as the terminal changes) or
+//! when the program ends first. A caller that goes away is answered nothing and its waits go.
+//! Bounded (S6): at most [`WAITS`] on a terminal at once.
 
 use std::time::Duration;
 
 use localixd_contracts::ext::terminal_events::TerminalStepKind;
 use localixd_contracts::ext::terminal_read::{
-    TerminalWaitFor, TerminalsWaitParams, TerminalsWaitResult,
+    TerminalWaitFor, TerminalWaitUntil, TerminalsWaitParams, TerminalsWaitResult,
 };
-use localixd_contracts::wire::SafeInt;
+use localixd_contracts::wire::{Count, Open, SafeInt};
 
+use super::settle::{self, Settle};
+use super::settling::exited_answer;
 use super::terminal::{Life, Terminal};
 use super::{Due, Terminals, invalid};
 use crate::machine::{self, Caller};
@@ -24,24 +28,43 @@ pub(super) const WAITS: usize = 64;
 
 /// What a wait waits for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Until {
+pub(super) enum Until {
     Text(String),
     Prompt,
     CommandEnded,
     Exited,
+    Settled(Box<Settle>),
+}
+
+/// A wait's answer: whether it came, the exit it says, and how a settled one ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Answer {
+    pub(super) met: bool,
+    pub(super) exit: Option<SafeInt>,
+    pub(super) until: Option<settle::Until>,
+}
+
+impl Answer {
+    pub(super) const fn plain(met: bool, exit: Option<SafeInt>) -> Self {
+        Self {
+            met,
+            exit,
+            until: None,
+        }
+    }
 }
 
 /// One wait not yet answered: its deadline's key, who asked and what for.
 #[derive(Debug)]
-struct Wait {
-    key: u64,
-    from: Caller,
-    until: Until,
+pub(super) struct Wait {
+    pub(super) key: u64,
+    pub(super) from: Caller,
+    pub(super) until: Until,
 }
 
 /// A terminal's waits not yet answered, oldest first.
 #[derive(Debug, Default)]
-pub(super) struct Waits(Vec<Wait>);
+pub(super) struct Waits(pub(super) Vec<Wait>);
 
 impl Terminals {
     /// `wait` on the open terminal at `at`: answered at once when what it waits for is there or
@@ -56,20 +79,47 @@ impl Terminals {
         let Some(terminal) = self.open.get_mut(at) else {
             return;
         };
+        let deadline = world
+            .now()
+            .after(Duration::from_millis(params.timeout_ms.get()));
         let until = match params.until {
             TerminalWaitFor::Text { text } => Until::Text(text.as_str().to_owned()),
             TerminalWaitFor::Prompt => Until::Prompt,
             TerminalWaitFor::CommandEnded => Until::CommandEnded,
             TerminalWaitFor::Exited => Until::Exited,
+            TerminalWaitFor::Settled { text, after_input } => {
+                let needle = text.map(|text| text.as_str().to_owned());
+                let wait = terminal.settle_from(world.now(), needle, after_input, deadline);
+                Until::Settled(Box::new(wait))
+            }
         };
+        // A settled wait is weighed again at its own moment, the soonest the time could end it.
+        let mut due = deadline;
         let now = match (&terminal.life, &until) {
-            (Life::Ended(ended), Until::Exited) => Some((true, ended.code.map(SafeInt::from))),
-            (Life::Ended(_) | Life::Closing, _) => Some((false, None)),
-            (Life::Running, Until::Text(text)) => terminal.shows(text).then_some((true, None)),
+            (Life::Ended(ended), Until::Exited) => {
+                Some(Answer::plain(true, ended.code.map(SafeInt::from)))
+            }
+            (Life::Ended(_) | Life::Closing, Until::Settled(wait)) => {
+                Some(exited_answer(wait, &terminal.life))
+            }
+            (Life::Ended(_) | Life::Closing, _) => Some(Answer::plain(false, None)),
+            (Life::Running, Until::Text(text)) => {
+                terminal.shows(text).then_some(Answer::plain(true, None))
+            }
+            (Life::Running, Until::Settled(wait)) => match terminal.weigh(world, wait) {
+                Ok(now) => {
+                    terminal.settle_taken();
+                    Some(now)
+                }
+                Err(moment) => {
+                    due = moment;
+                    None
+                }
+            },
             (Life::Running, Until::Prompt | Until::CommandEnded | Until::Exited) => None,
         };
-        if let Some((met, exit)) = now {
-            return answer(world, from, met, exit);
+        if let Some(now) = now {
+            return answer(world, from, now);
         }
         if terminal.waits.0.len() >= WAITS {
             let reason = format!("at most {WAITS} waits on a terminal at once");
@@ -78,19 +128,28 @@ impl Terminals {
         }
         self.waited = self.waited.saturating_add(1);
         let key = self.waited;
-        let deadline = world
-            .now()
-            .after(Duration::from_millis(params.timeout_ms.get()));
-        world.arm(deadline, machine::Due::Terminals(Due::Wait(key)));
+        if matches!(until, Until::Settled(_)) {
+            terminal.settle_taken();
+        }
+        world.arm(due, machine::Due::Terminals(Due::Wait(key)));
         terminal.waits.0.push(Wait { key, from, until });
     }
 
-    /// The wait `key`'s time ran out: it is answered unmet.
+    /// The wait `key`'s moment came: a settled one is weighed, any other is answered unmet.
     pub(super) fn wait_due(&mut self, world: &mut World, key: u64) {
         for terminal in &mut self.open {
             if let Some(at) = terminal.waits.0.iter().position(|wait| wait.key == key) {
+                if matches!(
+                    terminal.waits.0.get(at),
+                    Some(Wait {
+                        until: Until::Settled(_),
+                        ..
+                    })
+                ) {
+                    return terminal.settle(world);
+                }
                 let wait = terminal.waits.0.remove(at);
-                return answer(world, wait.from, false, None);
+                return answer(world, wait.from, Answer::plain(false, None));
             }
         }
     }
@@ -102,13 +161,15 @@ impl Terminal {
         let texts: Vec<String> = (self.waits.0.iter())
             .filter_map(|wait| match &wait.until {
                 Until::Text(text) => Some(text.clone()),
-                Until::Prompt | Until::CommandEnded | Until::Exited => None,
+                Until::Prompt | Until::CommandEnded | Until::Exited | Until::Settled(_) => None,
             })
             .collect();
         let shown: Vec<String> = texts.into_iter().filter(|text| self.shows(text)).collect();
         if !shown.is_empty() {
             let met = |until: &Until| matches!(until, Until::Text(text) if shown.contains(text));
-            self.answer_where(world, |until| met(until).then_some((true, None)));
+            self.answer_where(world, |until| {
+                met(until).then_some(Answer::plain(true, None))
+            });
         }
     }
 
@@ -124,18 +185,25 @@ impl Terminal {
             TerminalStepKind::CommandEnded => Until::CommandEnded,
             TerminalStepKind::CommandStarted => return,
         };
-        self.answer_where(world, |until| (*until == step).then_some((true, exit)));
+        self.answer_where(world, |until| {
+            (*until == step).then_some(Answer::plain(true, exit))
+        });
     }
 
-    /// Its program ended: a wait for that is met with its exit code, every other is not.
+    /// Its program ended: a wait for that is met with its exit code, and a settled one that named
+    /// no text; every other is not.
     pub(super) fn waits_end(&mut self, world: &mut World) {
         let Life::Ended(ended) = &self.life else {
             return;
         };
         let exit = ended.code.map(SafeInt::from);
+        let life = self.life.clone();
         self.answer_where(world, |until| match until {
-            Until::Exited => Some((true, exit)),
-            Until::Text(_) | Until::Prompt | Until::CommandEnded => Some((false, None)),
+            Until::Exited => Some(Answer::plain(true, exit)),
+            Until::Settled(wait) => Some(exited_answer(wait, &life)),
+            Until::Text(_) | Until::Prompt | Until::CommandEnded => {
+                Some(Answer::plain(false, None))
+            }
         });
     }
 
@@ -150,30 +218,46 @@ impl Terminal {
         });
     }
 
-    /// Answers, oldest first, each wait `outcome` gives an answer for (met, and the exit it
-    /// says), and disarms its deadline; the others stay.
-    fn answer_where(
-        &mut self,
-        world: &mut World,
-        outcome: impl Fn(&Until) -> Option<(bool, Option<SafeInt>)>,
-    ) {
+    /// Answers, oldest first, each wait `outcome` gives an answer for, and disarms its
+    /// deadline; the others stay.
+    fn answer_where(&mut self, world: &mut World, outcome: impl Fn(&Until) -> Option<Answer>) {
         let mut kept = Vec::with_capacity(self.waits.0.len());
         for wait in std::mem::take(&mut self.waits.0) {
-            let Some((met, exit)) = outcome(&wait.until) else {
+            let Some(now) = outcome(&wait.until) else {
                 kept.push(wait);
                 continue;
             };
             world.disarm(&machine::Due::Terminals(Due::Wait(wait.key)));
-            answer(world, wait.from, met, exit);
+            answer(world, wait.from, now);
         }
         self.waits.0 = kept;
     }
 }
 
-fn answer(world: &mut World, from: Caller, met: bool, exit: Option<SafeInt>) {
+pub(super) fn answer(world: &mut World, from: Caller, answer: Answer) {
+    let (until, took_ms) = match answer.until {
+        None => (None, None),
+        Some(until) => {
+            let (wire, took) = match until {
+                settle::Until::Matched => (TerminalWaitUntil::Matched, None),
+                settle::Until::Exited => (TerminalWaitUntil::Exited, None),
+                settle::Until::Finished(end) => (TerminalWaitUntil::Finished, Some(end.took_ms)),
+                settle::Until::Settled => (TerminalWaitUntil::Settled, None),
+                settle::Until::Asking => (TerminalWaitUntil::Asking, None),
+                settle::Until::Running => (TerminalWaitUntil::Running, None),
+                settle::Until::Deadline => (TerminalWaitUntil::Deadline, None),
+            };
+            (
+                Some(Open::Known(wire)),
+                took.and_then(|ms| Count::new(ms).ok()),
+            )
+        }
+    };
     let result = TerminalsWaitResult {
-        met,
-        exit,
+        met: answer.met,
+        exit: answer.exit,
+        until,
+        took_ms,
         meta: None,
     };
     world.answer_with(from.conn, from.req, &result);

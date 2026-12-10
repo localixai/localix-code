@@ -8,7 +8,7 @@ use ghostty_vt_sys as vt;
 
 use super::cell_bits::Fields;
 use super::done;
-use super::style::{color, rgb, underline, width};
+use super::style::{color, palette_entry, rgb, underline, width};
 use crate::frame::{Cell, Flags, Style};
 
 /// Column `x` of the row `cells` is over, `fields` what its raw value says, its text added to
@@ -74,6 +74,7 @@ pub(super) fn read(
         style: Style {
             fg: color(style.fg_color),
             bg: bg.map(rgb),
+            bg_index: bg.and(palette_entry(style.bg_color)),
             flags: Flags(style.flags.to_le_bytes()[0]),
             underline: underline(style.flags),
             underline_color: color(style.underline_color),

@@ -23,6 +23,14 @@ pub(super) fn color(color: vt::StyleColor) -> Color {
     }
 }
 
+/// The palette entry `color` names; none for a colour given by value or none at all.
+pub(super) fn palette_entry(chosen: vt::StyleColor) -> Option<u8> {
+    match color(chosen) {
+        Color::Palette(at) => Some(at),
+        Color::Default | Color::Rgb(_) => None,
+    }
+}
+
 pub(super) fn underline(flags: vt::StyleFlags) -> Underline {
     match (flags >> vt::STYLE_UNDERLINE_SHIFT) & 0b111 {
         1 => Underline::Single,

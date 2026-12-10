@@ -60,6 +60,7 @@ fn kind(reply: &Reply) -> &'static str {
         Reply::Read(ReadAnswer::HarnessChanged(_)) => "harness-changed",
         Reply::Read(ReadAnswer::RegistryAgents(_)) => "registry-agents",
         Reply::Read(ReadAnswer::Asked(_)) => "asked",
+        Reply::Read(ReadAnswer::Lineage(_)) => "lineage",
         Reply::Read(ReadAnswer::Project(_)) => "project",
         Reply::Git(_) => "git",
     }

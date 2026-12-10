@@ -2,7 +2,7 @@
 //! other than its opener must meet to reach it (S1), its screen (`vt`'s engine, fed every byte its
 //! program writes; its one drawer), the connections that view it, each with its own view of it
 //! (`view.rs`), where its program stands, and what its program said of itself (its title, its
-//! shell's folder, its status records, `said.rs`). A connection going away only stops viewing (as a
+//! shell's folder, its status records, `said.rs`), and what its waits read of it (`settle.rs`). A connection going away only stops viewing (as a
 //! client leaving a session never cancels its turn, D6).
 
 use std::collections::BTreeMap;
@@ -14,11 +14,12 @@ use localixd_contracts::ext::terminals::{
 };
 use localixd_contracts::ids::{DeviceId, TerminalId};
 use localixd_contracts::time::Now;
-use localixd_contracts::wire::SafeInt;
-use localixd_vt::{Engine, Frame, Ghostty};
+use localixd_contracts::wire::{SafeInt, True};
+use localixd_vt::{CellPixels, Engine, Frame, Ghostty};
 
 use super::records::Records;
 use super::screen::Ids;
+use super::settle::Pace;
 use super::view::{Look, Viewer};
 use super::waits::Waits;
 use crate::access::{Need, decision_for};
@@ -45,8 +46,18 @@ pub(super) enum Life {
 pub(super) enum Command {
     /// At its prompt, or it set no marks.
     Idle,
-    /// Running a command.
-    Running,
+    /// Running a command, since then.
+    Running(Now),
+}
+
+impl Command {
+    /// Since when a command runs, while one does.
+    pub(super) const fn since(self) -> Option<Now> {
+        match self {
+            Self::Idle => None,
+            Self::Running(since) => Some(since),
+        }
+    }
 }
 
 /// One open terminal.
@@ -92,6 +103,12 @@ pub(super) struct Terminal {
     pub(super) foreground: Option<TerminalForeground>,
     /// The waits on it not yet answered (`waits.rs`).
     pub(super) waits: Waits,
+    /// What its settled waits read of it (`settle.rs`).
+    pub(super) pace: Pace,
+    /// Its program's process id, once the system said it started.
+    pub(super) pid: Option<u32>,
+    /// A cell's size in a view's pixels, as a client last said it (0, never said).
+    pub(super) cell: CellPixels,
 }
 
 impl std::fmt::Debug for Terminal {
@@ -161,6 +178,7 @@ impl Terminal {
             folder: self.folder.clone(),
             status: (!self.records.is_empty()).then(|| self.records.wire()),
             foreground: self.foreground.clone(),
+            secret: self.secret().then_some(True),
         }
     }
 
@@ -169,6 +187,8 @@ impl Terminal {
     pub(super) fn ended(&mut self, world: &mut World, ended: Ended) {
         self.life = Life::Ended(ended);
         self.foreground = None;
+        self.pid = None;
+        self.typing_now(world, None);
         Engine::let_go_if_due(&mut self.screen, Now::from_millis(u64::MAX));
         self.send_frames(world);
         self.over(world);

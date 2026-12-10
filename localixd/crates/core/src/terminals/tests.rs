@@ -5,14 +5,18 @@
 //! is the last thing its viewers hear of it; one whose device may not reach a terminal hears
 //! nothing and is refused (S1); a connection leaving only stops viewing (D6); at most
 //! [`TERMINALS`] are open, or the limits `daemon.toml` gives; `list` says what the model holds;
-//! every call is answered once.
+//! every call is answered once; a cleared terminal's viewers keep its screen; a settled wait
+//! ends once, as its rule says; a line read unseen is told once per change (`settle_steps.rs`).
 
+mod agents;
 mod home;
 mod input;
 mod lossless;
 mod reads;
 mod rig;
 mod said;
+mod settle_steps;
+mod settled;
 mod steps;
 mod view_calls;
 mod viewers;

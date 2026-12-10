@@ -14,7 +14,7 @@ use crate::ext::terminal_events::{
     TerminalStatuses, TerminalStep, TerminalTitle,
 };
 use crate::ext::terminal_frame::TerminalFrame;
-use crate::ext::terminals::TerminalExited;
+use crate::ext::terminals::{TerminalExited, TerminalSecret};
 use crate::ext::usage::UsageChanged;
 use crate::stream::SessionGap;
 
@@ -87,6 +87,8 @@ notifications! {
     TerminalsFrameNote = "_ai.localix/terminals/frame": TerminalFrame;
     /// A terminal's program asked the person be told something.
     TerminalsNoticeNote = "_ai.localix/terminals/notice": TerminalNotice;
+    /// Whether the program in front of a terminal reads a line it does not show.
+    TerminalsSecretNote = "_ai.localix/terminals/secret": TerminalSecret;
     /// What a terminal's program says it is doing: every record now.
     TerminalsStatusNote = "_ai.localix/terminals/status": TerminalStatuses;
     /// A terminal's shell reported a step of a command.

@@ -72,7 +72,7 @@ pub(crate) async fn core(
     adapters: &mut Adapters,
 ) -> Core {
     let (chosen, limits) = kept;
-    let shell = crate::shell_marks::launch(env, home, log);
+    let shell = crate::shell_marks::shell(env, home, log);
     Core::new(started)
         .with_favorites(chosen.favorites)
         .with_prefs(chosen.prefs)

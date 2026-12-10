@@ -8977,11 +8977,13 @@ export type TerminalEntry = {
   status?: TerminalStatus[];
   /** The process in front of it; absent until the daemon has read one, and once its program ended. */
   foreground?: TerminalForeground;
+  /** `true` while the program in front reads a line it does not show (a password); absent otherwise. */
+  secret?: true;
   [key: string]: unknown;
 };
 
 /**
- * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows).
+ * What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell, their login shell or a command line it runs (needs terminals.shell, which no built-in grant allows).
  */
 export type TerminalSource = {
   kind: "harness";
@@ -8994,6 +8996,19 @@ export type TerminalSource = {
   [key: string]: unknown;
 } | {
   kind: "shell";
+  /** A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise. */
+  command?: string;
+  [key: string]: unknown;
+};
+
+/**
+ * One variable of a terminal's environment.
+ */
+export type TerminalEnvVar = {
+  /** Not empty, without = or NUL. */
+  name: string;
+  /** Without NUL. */
+  value: string;
   [key: string]: unknown;
 };
 
@@ -9011,6 +9026,8 @@ export type TerminalEntrySource = {
   [key: string]: unknown;
 } | {
   kind: "shell";
+  /** A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise. */
+  command?: string;
   [key: string]: unknown;
 } | {
   kind: string;
@@ -9098,6 +9115,8 @@ export type TerminalStyle = {
   underlineColor?: TerminalColor;
   /** The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin. */
   fgIndex?: number;
+  /** The palette entry bg is, when the program named one: a client may draw it in its own theme. */
+  bgIndex?: number;
   /** The palette entry underlineColor is, when the program named one. */
   underlineColorIndex?: number;
   /** Bold. */
@@ -9367,6 +9386,10 @@ export type TerminalsOpenParams = {
   cwd?: string;
   cols: number;
   rows: number;
+  /** The text of an earlier screen (a terminal open again in the place of one that was lost), shown faint on the new screen before the program's first output, its control characters left out; at most 1 MiB: -32602 otherwise. */
+  restore?: string;
+  /** A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise. */
+  env?: TerminalEnvVar[];
   _meta?: {
     [key: string]: unknown;
   };
@@ -9385,6 +9408,10 @@ export type TerminalsResizeParams = {
   terminalId: string;
   cols: number;
   rows: number;
+  /** A cell's width in pixels; with cellHeight, the program is told the terminal's size in pixels too. Absent, unknown (0). */
+  cellWidth?: number;
+  /** A cell's height in pixels, with cellWidth. */
+  cellHeight?: number;
   _meta?: {
     [key: string]: unknown;
   };
@@ -9581,7 +9608,7 @@ export type TerminalsLinkAtResult = {
 export type TerminalTextFrom = "screen" | "history";
 
 /**
- * What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.
+ * What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, the end of the program, or what an agent waits for after it typed (settled).
  */
 export type TerminalWaitFor = {
   kind: "text";
@@ -9596,6 +9623,13 @@ export type TerminalWaitFor = {
   [key: string]: unknown;
 } | {
   kind: "exited";
+  [key: string]: unknown;
+} | {
+  kind: "settled";
+  /** A text to wait for (case counts); absent, the output settling. */
+  text?: string;
+  /** true: the text must show more times than it did when a client last typed into the terminal, that input's own echo counted; absent or false, more times than when the wait began. */
+  afterInput?: boolean;
   [key: string]: unknown;
 };
 
@@ -9651,10 +9685,47 @@ export type TerminalsWaitParams = {
 };
 
 export type TerminalsWaitResult = {
-  /** Whether it came: false when the time ran out, or the program ended or the terminal was closed first. */
+  /** Whether it came: false when the time ran out, or the program ended or the terminal was closed first. For settled: with a text, whether it showed; without, false only when the time ran out (running, deadline). */
   met: boolean;
   /** The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one). */
   exit?: number;
+  /** How a settled wait ended: matched (the text showed), exited (the program ended, exit its code), finished (the shell's command ended and ran nothing since, exit its status and tookMs), settled (the output stood still), asking (the program reads a line it does not show), running (the time ran out with a command at work), deadline (the time ran out). Absent for the other kinds. A value a client does not know is read as deadline. */
+  until?: "matched" | "exited" | "finished" | "settled" | "asking" | "running" | "deadline" | string;
+  /** How long the command took, in milliseconds, when a settled wait ended finished. */
+  tookMs?: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsClearParams = {
+  terminalId: string;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsClearResult = {
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOfProcessParams = {
+  /** A process of the daemon's machine. */
+  pid: number;
+  _meta?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
+export type TerminalsOfProcessResult = {
+  /** The terminal whose program is the process or one of its ancestors; absent when none the device may reach is. */
+  terminalId?: string;
   _meta?: {
     [key: string]: unknown;
   };
@@ -10064,6 +10135,13 @@ export type TerminalsNoticeNotification = {
   /** Absent when the program gave none. */
   title?: string;
   body: string;
+  [key: string]: unknown;
+};
+
+export type TerminalsSecretNotification = {
+  terminalId: string;
+  /** Whether the program in front reads a line it does not show now. */
+  reading: boolean;
   [key: string]: unknown;
 };
 

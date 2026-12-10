@@ -7,8 +7,10 @@
 //! The process in front (`front.rs`) changes as a shell gives the terminal to a command, just
 //! after it echoed the line that started it, and back at its end, when it prints its prompt; a
 //! command may print nothing, and a new one needs a moment to become itself (`exec`). So a read
-//! of output arms one moment [`SETTLE`] later, unless one is armed, and then the group in front
-//! and its leader's arguments and folder are read, and the sink told when they are another. The
+//! of output arms one moment [`SETTLE`] later, unless one is armed, and then the group in front,
+//! its leader's arguments and folder, and how the terminal takes typing (its echo and line modes:
+//! a program asking for a password turns its echo off) are read, and the sink told when any is
+//! another. The
 //! moment is armed by output alone and never by itself: a terminal that prints nothing is not
 //! looked at, and one that prints without end is read at most once a [`SETTLE`].
 
@@ -157,7 +159,8 @@ impl Terminal {
         let Some(group) = front_group(self.master.get_ref()) else {
             return true;
         };
-        let now = front::read(system, group);
+        let mut now = front::read(system, group);
+        now.typing = master::typing(self.master.get_ref());
         if state.front.as_ref() == Some(&now) {
             return true;
         }

@@ -1,6 +1,7 @@
 //! Bounded reads the core asks for and their answers: a session's folder, a session file's print,
-//! the files family's calls, the machine's and the daemon's facts, the daemon's log and a
-//! harness's program asked for its usage; `localixd-fs` reads and `localixd-files` decides.
+//! the files family's calls, the machine's and the daemon's facts, the daemon's log, a harness's
+//! program asked for its usage and a process's lineage; `localixd-fs` reads and `localixd-files`
+//! decides.
 
 use localixd_contracts::ext::manage::RegistryAgent;
 
@@ -50,6 +51,9 @@ pub enum ReadCall {
     /// A harness's own program asked for its usage over stdio (its `limits`' `ask`, S8), within
     /// a deadline the shell keeps (S6).
     Ask(Box<Ask>),
+    /// The process of this id and the processes above it, nearest first, at most
+    /// [`LINEAGE`](crate::terminals::LINEAGE) above it (`_ai.localix/terminals/ofProcess`).
+    Lineage(u32),
 }
 
 /// A read's answer.
@@ -81,6 +85,9 @@ pub enum ReadAnswer {
     RegistryAgents(Result<Vec<RegistryAgent>, String>),
     /// What a [`ReadCall::Ask`]'s program answered last: its `result`; or why there was none.
     Asked(Result<serde_json::Value, AskFailure>),
+    /// What a [`ReadCall::Lineage`] found: the process and those above it, nearest first (the
+    /// process alone when the system says none above it, or cannot be read).
+    Lineage(Vec<u32>),
 }
 
 /// Which file a path is and how it ends: two prints differ when the file was replaced (another

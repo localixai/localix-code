@@ -173,6 +173,11 @@ pub const EXTENSION_ACCESS: &[(&str, MethodAccess)] = &[
     ("_ai.localix/terminals/text", OPEN_TERMINAL),
     ("_ai.localix/terminals/snapshot", OPEN_TERMINAL),
     ("_ai.localix/terminals/wait", OPEN_TERMINAL),
+    ("_ai.localix/terminals/clear", OPEN_TERMINAL),
+    (
+        "_ai.localix/terminals/ofProcess",
+        MethodAccess::Free("only a terminal the device may reach, by each one's own need"),
+    ),
     ("_ai.localix/terminals/close", OPEN_TERMINAL),
     (
         "_ai.localix/models/favorites",

@@ -88,6 +88,9 @@ fn style(look: &TerminalStyle) -> Style {
             look.fg_index.map(Whole::get),
         ),
         bg: look.bg.as_ref().map(|c| rgb(c.as_str())),
+        bg_index: look
+            .bg_index
+            .map(|at| u8::try_from(Whole::get(at)).unwrap()),
         flags: Flags(flags),
         underline,
         underline_color: color(

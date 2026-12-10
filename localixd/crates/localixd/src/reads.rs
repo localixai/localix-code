@@ -89,6 +89,10 @@ pub async fn read(
             ReadAnswer::RegistryAgents(crate::manage::agents(catalog).await)
         }
         ReadCall::Ask(ask) => ReadAnswer::Asked(crate::asks::ask(*ask).await),
+        ReadCall::Lineage(pid) => {
+            let most = localixd_core::terminals::LINEAGE.saturating_add(1);
+            ReadAnswer::Lineage(localixd_process::table::lineage(pid, most).await)
+        }
     };
     drop(mailbox.send(Mail::Input(Input::Read(ask, answer))).await);
 }

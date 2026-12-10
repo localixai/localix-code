@@ -1,8 +1,9 @@
-//! [`Shell`] on Unix: the person's shell is `SHELL` when it is an absolute path, else `/bin/sh`;
-//! a new account's is zsh on macOS and sh elsewhere. zsh and bash are made to say their marks
-//! (OSC 133 and OSC 7) by a file of the daemon's own each reads first: zsh's `.zshenv` through
-//! `ZDOTDIR`, which then hands the person's own `ZDOTDIR` back; bash's `bashrc` through
-//! `--rcfile`, which reads a login bash's files. Another shell starts as it is.
+//! [`Shell`] on Unix: the person's shell is `SHELL` when it is an absolute path, else `/bin/sh`; a
+//! new account's is zsh on macOS and sh elsewhere; a command line runs as `/bin/sh -c`, and a
+//! terminal's program with no locale is given `en_US.UTF-8` on macOS alone. zsh and bash are made
+//! to say their marks (OSC 133 and OSC 7) by a file of the daemon's own each reads first: zsh's
+//! `.zshenv` through `ZDOTDIR`, which then hands the person's own `ZDOTDIR` back; bash's `bashrc`
+//! through `--rcfile`, which reads a login bash's files. Another shell starts as it is.
 
 use std::collections::BTreeMap;
 use std::io::IsTerminal as _;
@@ -53,22 +54,28 @@ impl Shell for Unix {
         vec![program.to_owned(), "-l".to_owned()]
     }
 
-    fn marks(program: &str, folder: &Path, env: &BTreeMap<String, String>) -> Option<Marked> {
+    fn command(_env: &BTreeMap<String, String>) -> Vec<String> {
+        vec![PLAIN_SHELL.to_owned(), "-c".to_owned()]
+    }
+
+    fn locale() -> Option<&'static str> {
+        // An app started from the Finder or the Dock has no `LANG`, and a program then reads and
+        // writes text as ASCII: a terminal there sets this one. Elsewhere a desktop session sets one.
+        cfg!(target_os = "macos").then_some("en_US.UTF-8")
+    }
+
+    fn marks(program: &str, folder: &Path) -> Option<Marked> {
         let name = Path::new(program).file_name()?.to_str()?;
         match name {
             "zsh" => {
                 let zdotdir = folder.join("zsh");
-                let mut vars = Vec::with_capacity(2);
-                // Its own ZDOTDIR is handed along, for the file to put back.
-                if let Some(own) = env.get("ZDOTDIR") {
-                    vars.push((OWN_ZDOTDIR.to_owned(), own.clone()));
-                }
-                vars.push(("ZDOTDIR".to_owned(), zdotdir.to_string_lossy().into_owned()));
                 Some(Marked {
                     file: zdotdir.join(".zshenv"),
                     contents: ZSHENV,
                     argv: None,
-                    env: vars,
+                    env: vec![("ZDOTDIR".to_owned(), zdotdir.to_string_lossy().into_owned())],
+                    // Its own ZDOTDIR is handed along, for the file to put back.
+                    kept: vec![("ZDOTDIR".to_owned(), OWN_ZDOTDIR.to_owned())],
                 })
             }
             "bash" => {
@@ -81,6 +88,7 @@ impl Shell for Unix {
                     contents: BASHRC,
                     argv: Some(vec![program.to_owned(), "--rcfile".to_owned(), rcfile]),
                     env: Vec::new(),
+                    kept: Vec::new(),
                 })
             }
             _ => None,

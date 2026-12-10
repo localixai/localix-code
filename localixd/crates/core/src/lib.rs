@@ -47,6 +47,7 @@ pub use daemon::Restart;
 pub use effect::{Effect, Level, Log, SessionKey, Spawn, StoreCall};
 pub use harnesses::{Checked, HarnessEntry, Launch};
 pub use input::{ClientEvent, Ended, HarnessEvent, Input, StoreAnswer};
+pub use io::Typing;
 pub use io::{ASK_LINES, Ask, AskCall, AskFailure, Conversation, Heard};
 pub use io::{Bytes, Foreground, TerminalCall, TerminalEvent, TerminalOpen, TerminalSize};
 pub use io::{ChangeFailure, DevicesAnswer, DevicesAsk, HarnessChange};

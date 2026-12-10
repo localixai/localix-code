@@ -212,7 +212,15 @@ pub const EXTENSION_METHODS_V2: &[(&str, Support)] = &[
     ),
     (
         "_ai.localix/terminals/wait",
-        done("a text, prompt, command end or exit, or timeout"),
+        done("a text, prompt, command end, exit, or an agent's settled wait; or timeout"),
+    ),
+    (
+        "_ai.localix/terminals/clear",
+        done("the history cleared, the screen kept; viewers sent it whole"),
+    ),
+    (
+        "_ai.localix/terminals/ofProcess",
+        done("the process and its ancestors, 64 at most, read by the system's port"),
     ),
     (
         "_ai.localix/terminals/close",

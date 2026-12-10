@@ -227,12 +227,12 @@
       "_ai.localix/terminals/open": {
         "request": "#/$defs/TerminalsOpenParams",
         "result": "#/$defs/TerminalsOpenResult",
-        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and TERM=xterm-256color, in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
+        "description": "Opens a terminal: a program in a pseudo-terminal of its own on the daemon's machine, run from literal argv (never a shell, but the shell source) with the base environment, the harness definition's variables and the terminal's own (TERM=xterm-256color, COLORTERM=truecolor, CLICOLOR=1, TERM_PROGRAM, TERM_PROGRAM_VERSION; NO_COLOR, FORCE_COLOR and CLICOLOR_FORCE taken out; a LANG where the system gives none and the environment names no locale), in cwd (absolute, a folder that exists, not the daemon's own: -32602 otherwise); a sign-in method's program may name none and runs in its harness's home. What it needs is its source's: a harness without a terminal command, a sign-in method that is not a terminal one, or a harness that has not said its methods yet, is -32602 with the reason. A terminal sign-in method is run this way, source { \"kind\": \"signIn\", \"harnessId\", \"methodId\" }; a zero exit status is a sign-in made. A shell source with a command runs that command line as the system's plain shell runs one (sh -c), the terminal ending with it; env (shell only) is the program's whole environment in place of the base set; restore is the text of an earlier screen, shown faint before the program's first output. The daemon keeps the terminal's screen and its history; the opener is attached and sent a full _ai.localix/terminals/frame after the answer. At most 16 terminals are open at once."
       },
       "_ai.localix/terminals/list": {
         "request": "#/$defs/TerminalsListParams",
         "result": "#/$defs/TerminalsListResult",
-        "description": "Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one."
+        "description": "Every open terminal this device may reach (as it would open it, or the device that opened it), oldest first, so another device can attach to one. secret says the program in front reads a line it does not show."
       },
       "_ai.localix/terminals/attach": {
         "request": "#/$defs/TerminalsAttachParams",
@@ -252,7 +252,7 @@
       "_ai.localix/terminals/resize": {
         "request": "#/$defs/TerminalsResizeParams",
         "result": "#/$defs/TerminalsResizeResult",
-        "description": "Gives the terminal a new size in cells; its program is told (SIGWINCH)."
+        "description": "Gives the terminal a new size in cells, and with cellWidth and cellHeight the size of a cell in pixels; its program is told both (SIGWINCH), the pixels as the cells times the cell, 0 when not given."
       },
       "_ai.localix/terminals/scroll": {
         "request": "#/$defs/TerminalsScrollParams",
@@ -297,7 +297,17 @@
       "_ai.localix/terminals/wait": {
         "request": "#/$defs/TerminalsWaitParams",
         "result": "#/$defs/TerminalsWaitResult",
-        "description": "Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602."
+        "description": "Waits at most timeoutMs for something in the terminal: a text on its screen (case counts, a row that wraps joined to the next; looked for after each read of the program's output, and met at once when it shows already), the shell's next prompt, the end of its next command (exit its status), both by the shell's marks, or the end of its program (exit its code; met at once when it has ended). met is false when the time runs out, or when the program ends or the terminal is closed before it comes. A terminal holds at most 64 waits at once: one past it is -32602. A settled wait (an agent's after it typed) is answered with until: matched (the text shows more times than when the terminal was last typed into, its echo counted, with afterInput; else at all), exited, finished (the shell's command ended and nothing ran for 40 ms: exit and tookMs), settled (the output stood still 400 ms; with no text and no command at work, 1.5 s from the call), asking (the program reads a line it does not show), running (the time ran out with a command at work) or deadline."
+      },
+      "_ai.localix/terminals/clear": {
+        "request": "#/$defs/TerminalsClearParams",
+        "result": "#/$defs/TerminalsClearResult",
+        "description": "Clears the terminal's history (the rows above its screen); its screen stays, and every connection viewing it is sent a full frame. Needs what input needs."
+      },
+      "_ai.localix/terminals/ofProcess": {
+        "request": "#/$defs/TerminalsOfProcessParams",
+        "result": "#/$defs/TerminalsOfProcessResult",
+        "description": "The terminal whose program is the process pid or one of its ancestors (64 at most), among those the device may reach; terminalId is absent when none is."
       },
       "_ai.localix/terminals/close": {
         "request": "#/$defs/TerminalsCloseParams",
@@ -449,6 +459,10 @@
       "_ai.localix/terminals/notice": {
         "notification": "#/$defs/TerminalsNoticeNotification",
         "description": "A terminal's program asked the person be told something (OSC 9, OSC 777 notify): an agent that finished, a build that failed. To each connection attached that may reach it. The words are the program's: plain text on one line, at most 1024 characters each, to show as text, saying which terminal they came from, never acted on."
+      },
+      "_ai.localix/terminals/secret": {
+        "notification": "#/$defs/TerminalsSecretNotification",
+        "description": "Whether the program in front of a terminal reads a line it does not show (its terminal's echo off, its lines gathered: a password), told when it changes, to each connection attached that may reach it. Read from the terminal a moment after its output, as the process in front is."
       },
       "_ai.localix/terminals/status": {
         "notification": "#/$defs/TerminalsStatusNotification",
@@ -4523,6 +4537,11 @@
         "foreground": {
           "$ref": "#/$defs/TerminalForeground",
           "description": "The process in front of it; absent until the daemon has read one, and once its program ended."
+        },
+        "secret": {
+          "type": "boolean",
+          "const": true,
+          "description": "`true` while the program in front reads a line it does not show (a password); absent otherwise."
         }
       },
       "required": ["terminalId", "source", "cwd", "cols", "rows"],
@@ -4564,12 +4583,31 @@
           "properties": {
             "kind": {
               "const": "shell"
+            },
+            "command": {
+              "type": "string",
+              "description": "A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise."
             }
           },
           "required": ["kind"]
         }
       ],
-      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell (needs terminals.shell, which no built-in grant allows)."
+      "description": "What a terminal runs: a harness's own interactive command (its definition's terminal; the harness must say terminal: true in harnesses/list; needs sessions.start in the folder), the program of one of its terminal sign-in methods, which is how a client runs one (needs agents.login), or the person's shell, their login shell or a command line it runs (needs terminals.shell, which no built-in grant allows)."
+    },
+    "TerminalEnvVar": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Not empty, without = or NUL."
+        },
+        "value": {
+          "type": "string",
+          "description": "Without NUL."
+        }
+      },
+      "required": ["name", "value"],
+      "description": "One variable of a terminal's environment."
     },
     "TerminalEntrySource": {
       "description": "What a listed terminal runs: `TerminalSource`, open. An entry of a kind a client does not know is shown generically; it can still be attached to, typed into, resized and closed.",
@@ -4608,6 +4646,10 @@
           "properties": {
             "kind": {
               "const": "shell"
+            },
+            "command": {
+              "type": "string",
+              "description": "A command line, run as the system's plain shell runs one (sh -c) with the shell's environment, in cwd; the terminal ends with it. Absent, the login shell. Not empty, at most 65536 bytes: -32602 otherwise."
             }
           },
           "required": ["kind"]
@@ -4837,6 +4879,12 @@
           "minimum": 0,
           "maximum": 255,
           "description": "The palette entry fg is, when the program named one: a client may draw a bold one of the first eight as its bright twin."
+        },
+        "bgIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "description": "The palette entry bg is, when the program named one: a client may draw it in its own theme."
         },
         "underlineColorIndex": {
           "type": "integer",
@@ -5521,6 +5569,17 @@
           "minimum": 1,
           "maximum": 1000
         },
+        "restore": {
+          "type": "string",
+          "description": "The text of an earlier screen (a terminal open again in the place of one that was lost), shown faint on the new screen before the program's first output, its control characters left out; at most 1 MiB: -32602 otherwise."
+        },
+        "env": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TerminalEnvVar"
+          },
+          "description": "A shell's whole environment in place of the daemon's base set (the calling agent's, for a terminal an agent opens), the terminal's own variables over it; a variable named twice is its last. At most 1024 variables of 1 MiB in all, only with the shell source: -32602 otherwise."
+        },
         "_meta": {
           "type": "object",
           "propertyNames": {
@@ -5566,6 +5625,18 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 1000
+        },
+        "cellWidth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "A cell's width in pixels; with cellHeight, the program is told the terminal's size in pixels too. Absent, unknown (0)."
+        },
+        "cellHeight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "A cell's height in pixels, with cellWidth."
         },
         "_meta": {
           "type": "object",
@@ -6035,7 +6106,7 @@
       "description": "Which of a terminal's text text reads: the rows on its screen, or the last rows of its history and screen together."
     },
     "TerminalWaitFor": {
-      "description": "What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, or the end of the program.",
+      "description": "What a wait waits for, by kind: a text on the screen, the shell's next prompt, the end of its next command, the end of the program, or what an agent waits for after it typed (settled).",
       "anyOf": [
         {
           "type": "object",
@@ -6075,6 +6146,25 @@
           "properties": {
             "kind": {
               "const": "exited"
+            }
+          },
+          "required": ["kind"]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "settled"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "description": "A text to wait for (case counts); absent, the output settling."
+            },
+            "afterInput": {
+              "type": "boolean",
+              "description": "true: the text must show more times than it did when a client last typed into the terminal, that input's own echo counted; absent or false, more times than when the wait began."
             }
           },
           "required": ["kind"]
@@ -6202,13 +6292,57 @@
       "properties": {
         "met": {
           "type": "boolean",
-          "description": "Whether it came: false when the time ran out, or the program ended or the terminal was closed first."
+          "description": "Whether it came: false when the time ran out, or the program ended or the terminal was closed first. For settled: with a text, whether it showed; without, false only when the time ran out (running, deadline)."
         },
         "exit": {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "The command's exit status (commandEnded, when the shell said one) or the program's exit code (exited, when it ended by one)."
+        },
+        "until": {
+          "description": "How a settled wait ended: matched (the text showed), exited (the program ended, exit its code), finished (the shell's command ended and ran nothing since, exit its status and tookMs), settled (the output stood still), asking (the program reads a line it does not show), running (the time ran out with a command at work), deadline (the time ran out). Absent for the other kinds. A value a client does not know is read as deadline.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "matched"
+            },
+            {
+              "type": "string",
+              "const": "exited"
+            },
+            {
+              "type": "string",
+              "const": "finished"
+            },
+            {
+              "type": "string",
+              "const": "settled"
+            },
+            {
+              "type": "string",
+              "const": "asking"
+            },
+            {
+              "type": "string",
+              "const": "running"
+            },
+            {
+              "type": "string",
+              "const": "deadline"
+            },
+            {
+              "title": "other",
+              "type": "string",
+              "description": "A value a newer daemon may send: new values are not a breaking change. A client handles it as the field says. Values beginning with `_` are reserved for extensions."
+            }
+          ]
+        },
+        "tookMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How long the command took, in milliseconds, when a settled wait ended finished."
         },
         "_meta": {
           "type": "object",
@@ -6221,6 +6355,77 @@
       "required": ["met"],
       "x-side": "agent",
       "x-method": "_ai.localix/terminals/wait"
+    },
+    "TerminalsClearParams": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["terminalId"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/clear"
+    },
+    "TerminalsClearResult": {
+      "type": "object",
+      "properties": {
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/clear"
+    },
+    "TerminalsOfProcessParams": {
+      "type": "object",
+      "properties": {
+        "pid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "A process of the daemon's machine."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": ["pid"],
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/ofProcess"
+    },
+    "TerminalsOfProcessResult": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string",
+          "description": "The terminal whose program is the process or one of its ancestors; absent when none the device may reach is."
+        },
+        "_meta": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "x-side": "agent",
+      "x-method": "_ai.localix/terminals/ofProcess"
     },
     "UsageListParams": {
       "type": "object",
@@ -7186,6 +7391,21 @@
       "required": ["terminalId", "body"],
       "x-side": "client",
       "x-method": "_ai.localix/terminals/notice"
+    },
+    "TerminalsSecretNotification": {
+      "type": "object",
+      "properties": {
+        "terminalId": {
+          "type": "string"
+        },
+        "reading": {
+          "type": "boolean",
+          "description": "Whether the program in front reads a line it does not show now."
+        }
+      },
+      "required": ["terminalId", "reading"],
+      "x-side": "client",
+      "x-method": "_ai.localix/terminals/secret"
     },
     "TerminalsStatusNotification": {
       "type": "object",
