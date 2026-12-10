@@ -113,7 +113,6 @@ impl Desk {
                 person: true,
                 window: None,
                 from: None,
-                runs: None,
             },
             false,
         )

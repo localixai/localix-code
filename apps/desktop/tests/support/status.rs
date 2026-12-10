@@ -67,7 +67,6 @@ pub(crate) fn scenario(browser: &Browser) {
         person: false,
         window: None,
         from: None,
-        runs: None,
     };
     let act = |args: Value| desk.window(&call, &args).unwrap();
     let asks = base64::engine::general_purpose::STANDARD.encode("approve Bash: npm test");

@@ -12,7 +12,6 @@ const themes: Choices = [['system', 'System'], ['light', 'Light'], ['dark', 'Dar
 const levels: Choices = [['off', 'Off'], ['low', 'Low'], ['standard', 'Standard'], ['high', 'High']]
 const updates: Choices = [['auto', 'Download Automatically'], ['manual', 'Only When I Check']]
 const options: Choices = [['left', 'Left Option'], ['right', 'Right Option'], ['both', 'Both'], ['off', 'Off']]
-const resumes: Choices = [['on', 'When the App Opens'], ['off', 'Never']]
 const access: Choices = [['on', 'On'], ['off', 'Off']]
 const ligatures: Choices = [['on', 'On'], ['off', 'Off']]
 const notices: Choices = [['10s', 'After 10 Seconds'], ['30s', 'After 30 Seconds'], ['1m', 'After 1 Minute'], ['5m', 'After 5 Minutes'], ['off', 'Never']]
@@ -99,8 +98,6 @@ export function Preferences({ frame, update, daemon, reduced, change, post }: {
       <Choice {...state} id="option_meta" title="Option key as Meta" choices={options}
         note="Option and a key send Escape and the key, as shells and editors expect; an Option that is not Meta types its characters." />
       <Choice {...state} id="ligatures" title="Ligatures" choices={ligatures} note="Letters the code font joins, such as -> and !=, drawn joined." />
-      <Choice {...state} id="resume_agents" title="Resume agents" choices={resumes}
-        note="A coding agent left running in a terminal goes on in its session there when the app opens again." />
       <Choice {...state} id="command_notice" title="Finished commands" choices={notices}
         note="A command typed in a terminal you were not looking at says so when it ends, if it ran this long." />
     </div>

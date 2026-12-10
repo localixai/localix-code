@@ -97,7 +97,7 @@ change_events, change_cursors                          -- the feed, as now
   projects (a dot where an agent works or something waits for the person), Open Folder… (⌘O),
   Close Project. Switch with ⌃⌘P; the row of project pills under the bar goes.
 - **Scope**: the side and the tab row list the shown project's tabs; ⌘1…⌘9, Search Sessions, the
-  history menu and New Terminal/Agent ("+", in the project's
+  history menu and New Terminal ("+", in the project's
   folder) are the project's. The Event Center shows every project's events, each named by its
   project.
 - **An agent in another project** never moves the window: its project's dot lights in the
@@ -130,7 +130,7 @@ do not.
   time the person goes to it (the switcher).
 - A page reopens at its address.
 - A terminal opens a new shell in its last folder, with its last screen shown above the new
-  prompt, dimmed. The program that ran is not run again (an agent's tab says how to resume it).
+  prompt, dimmed. The program that ran is not run again, a coding agent no more than any other.
 - The board is as kept.
 
 ## Layers

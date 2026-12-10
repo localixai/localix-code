@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The app no longer starts, marks or resumes coding agents in terminals: one typed into a
+  terminal is a program like any other, and what it says of itself through its own hooks (at
+  work, waiting, asking leave) still shows on its tab and in the Event Center. The agents of "+",
+  the window with no tab and the search, their marks, Resume agents in Settings and the Event
+  Center's Retry and Continue are gone. A card of the board runs in a chat, straight from ▶ or
+  Run in a Chat in its menu. Agents are the chat's.
 - localixd in the status bar opens localixd's panel in a session with no chat yet too: the chat
   it opens shows the panel, where before it came up on its own start.
 - In a window with glass, the line over the chat's composer (a tip, a limit near) hides what

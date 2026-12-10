@@ -8,7 +8,7 @@ use super::clicks::act;
 use crate::browser::choice::Entry;
 use crate::browser::deck::Deck;
 use crate::browser::strip::{Click, Key};
-use crate::browser::{Asked, Heard, agents, icons, platform, session};
+use crate::browser::{Asked, Heard, icons, platform, session};
 
 impl On<'_> {
     /// The project's crumb, its menu at `(x, y)` of the strip: Open Folder… first (the one
@@ -101,8 +101,6 @@ impl On<'_> {
             .collect();
         let entries: Vec<Entry> = (tabs.iter())
             .map(|(key, tab)| {
-                let agent = self.shared.fronts.agent(&tab.id);
-                let mark = agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
                 let work =
                     space.and_then(|space| session::tab_of(space, &tab.id).map(|tab| tab.work));
                 Entry::Item {
@@ -115,7 +113,7 @@ impl On<'_> {
                     },
                     marked: current == Some(&tab.id),
                     off: false,
-                    icon: Some(mark.map_or_else(|| icons::of_kind(key.kind()), |agent| agent.mark)),
+                    icon: Some(icons::of_kind(key.kind())),
                     key: None,
                     detail: None,
                     here: false,

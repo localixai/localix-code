@@ -16,7 +16,6 @@ mod event;
 mod journal;
 mod leads;
 mod refused;
-mod resumes;
 mod sources;
 mod terminals;
 pub(super) mod updates;
@@ -75,9 +74,6 @@ pub(super) struct Ask {
     owner: String,
     words: String,
     at: u64,
-    /// A session's that runs outside the window: its agent's program and the folder it works
-    /// in, by which it is continued in a terminal (leads.rs).
-    from: Option<(String, std::path::PathBuf)>,
 }
 
 /// The number of the last ask.
@@ -152,17 +148,6 @@ impl Desk {
     /// The agent of `owner` asks the person `words` for `subject` (none: it takes that back);
     /// what it is told back.
     pub(super) fn ask(&self, owner: &str, subject: Subject, words: Option<&str>) -> String {
-        self.ask_from(owner, subject, words, None)
-    }
-
-    /// `ask`, of a session whose agent's program and folder are `from`.
-    pub(super) fn ask_from(
-        &self,
-        owner: &str,
-        subject: Subject,
-        words: Option<&str>,
-        from: Option<(String, std::path::PathBuf)>,
-    ) -> String {
         let place = subject.place();
         let mut asks = crate::lock(&self.asks);
         let said = match words {
@@ -173,7 +158,6 @@ impl Desk {
                     owner: owner.to_string(),
                     words: words.chars().take(ASK_MOST).collect(),
                     at: board::now(),
-                    from,
                 };
                 asks.insert(subject, ask);
                 format!(
@@ -190,8 +174,7 @@ impl Desk {
     }
 
     /// A session waits for the person with `words` (none: it goes on). The wait is its
-    /// terminal's when its program runs in one that is open, else the session's own, with what
-    /// continues it in the window.
+    /// terminal's when its program runs in one that is open, else the session's own.
     pub(super) fn waits(&self, call: &super::Call, words: Option<&str>) -> String {
         let terminal = (call.from)
             .filter(|key| key.starts_with('t'))
@@ -199,10 +182,8 @@ impl Desk {
         match terminal {
             Some(key) => self.ask(call.owner, Subject::Terminal(key.to_string()), words),
             None => {
-                let from =
-                    (call.runs).map(|(program, folder)| (program.to_string(), folder.into()));
                 let subject = Subject::Session(call.owner.to_string());
-                self.ask_from(call.owner, subject, words, from)
+                self.ask(call.owner, subject, words)
             }
         }
     }
@@ -376,7 +357,6 @@ impl Desk {
                     self.hear(&tab, &words, true);
                 }
             }
-            Do::Resume { key } => self.resume_again(&key),
             Do::Update => self.update_asked(),
             Do::Check => crate::update::app().check(),
             Do::Dismiss => self.mark(&[id], journal::Mark::Dismissed),

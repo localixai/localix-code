@@ -251,8 +251,8 @@ define colours of its own beyond its `--ground`.
 - **Control heights** follow macOS 26: small 20, regular 24, large 28 pt. The strip's buttons
   are 28.
 - **Rows**:
-  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the
-    agent or what needs attention; it does not repeat the pane kind. Other side rows are
+  - work session rows are 36 pt with an unfilled glyph. A secondary line reports the work
+    going on or what needs attention; it does not repeat the pane kind. Other side rows are
     44 pt for two lines or 32 to 36 pt for one;
   - menu and suggestion rows 24 pt, with 5 pt padding above and below the list;
   - a row of the side's tree of files is one line, 24 pt: a 16 pt chevron where it is a
@@ -552,7 +552,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **The window's search** (⌘P, the field in the bar's centre; `apps/desktop/ui/shells/search/`) takes
   what is typed in that field, and its list drops under it drawn as a
   menu is: the window's own glass under it (`glass`, as the open list's), 28 pt rows with the
-  picture of each type (the side's own: a session's agent mark or file picture, a command's
+  picture of each type (the side's own: a session's glyph or file picture, a command's
   glyph, a folder), a section heading per type, the keys on the right as a menu shows them, the
   pick in the selection's grey. It is the one list that moves, as the owner asked (2026-11-30): the pick
   glides from row to row, the scopes' fill slides and their counts roll, rows rise into place, the
@@ -578,20 +578,9 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
   ("Zoomed, 2 panes hidden") are its name for VoiceOver and its tooltip, and the row's and the
   crumb's tooltips add them. The shut side's rail shows the tile alone.
 - **An event's row leads to what it is about.** Its click, and its system notice's, bring that
-  in front: a tab that is open is shown; what has no tab is opened as one (an agent's session
-  that runs in another app is continued in a terminal here, **Continue Here**), and its line
-  is then done with. A row that leads nowhere has no click.
-- **An agent resumed** in a terminal opened again says so in one line under its last screen,
-  dimmed as that screen is: "── Resumed Claude Code session", with "· permissions skipped"
-  when the person had skipped them. It is the terminal's text, drawn by no control. One that
-  did not go on is a quiet line of the Event Center ("Agents Not Resumed", not urgent) with
-  Retry or Continue, Show, and Dismiss; and its terminal offers the same beside its prompt:
-  "Retry Claude Code" or "Continue Claude Code", the terminal's own text in the dim ink of
-  the line above, its last letter a column short of the right edge (on the row under the
-  prompt where what is typed leaves no room), never on a full-screen program's screen. Pointed
-  at, it is lit and underlined as a link is and the pointer is a hand, with no key held; a
-  click is the Event Center's click, and either takes both away. Typing at the prompt hides
-  it. It is no control: no ring, no fill, no tab stop.
+  in front: a tab that is open is shown; what has no tab is opened as one, and its line is then
+  done with. A row that leads nowhere has no click (an agent's session that runs in another app
+  is one: the app continues no agent's session).
 - **A terminal the app has no room for** is not opened, and nothing is ended for it: one quiet
   line of the Event Center in its project ("Terminals Not Opened", not urgent), titled by the
   terminal's command, "Not opened: 128 terminals are open, the most this machine holds" beside
@@ -687,8 +676,7 @@ in a list (an arrow, Next Change) moves its pick and is not lit: the pick alread
 - **The first exception is the window with no tab to show**: none left, or the project shown has
   none open, whatever the other projects hold out of sight. The whole pages' part is empty, so it
   offers what opens a tab, as a menu does: New Work Session, New Terminal, Board, Open Folder…, each with
-  its key as Settings sets it, quiet until pointed at. Under them, the coding agents installed:
-  each its mark alone, an icon button whose name is its tooltip, which starts it in a terminal.
+  its key as Settings sets it, quiet until pointed at.
 - **The second is a new chat with nothing in it.** Its conversation offers what to start with:
   the lab's mark (the product's file, as it is, 64 pt), and 20 pt under it a column of 248 pt
   of 28 pt rows, each a 16 pt glyph in `--ink-2`, its words and, at the trailing side in

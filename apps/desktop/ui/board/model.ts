@@ -28,12 +28,6 @@ export interface Card {
   history: Step[]
 }
 
-/** A coding agent installed that a card can be run by. */
-interface Agent {
-  id: string
-  name: string
-}
-
 /** The work session the board is shown inside, and the name the side shows it by. */
 export interface Session {
   id: number
@@ -47,7 +41,6 @@ export interface Frame {
   limit: number
   now: number
   cards: Card[]
-  agents: Agent[]
   session?: Session | null
 }
 
@@ -104,7 +97,7 @@ export interface BoardModel {
 }
 
 export function createBoard(): BoardModel {
-  let state: BoardState = { key: '', project: '', limit: 1, now: 0, cards: [], agents: [], session: null, notice: null }
+  let state: BoardState = { key: '', project: '', limit: 1, now: 0, cards: [], session: null, notice: null }
   let signature: string | undefined
   let queued: Frame | null = null
   const held = new Set<string>()
@@ -114,7 +107,7 @@ export function createBoard(): BoardModel {
     listeners.forEach((listener) => listener())
   }
   function paint(next: Frame) {
-    const key = JSON.stringify([next.key, next.project, next.limit, next.cards, next.agents, next.session])
+    const key = JSON.stringify([next.key, next.project, next.limit, next.cards, next.session])
     if (key === signature && next.now === state.now) return
     signature = key
     patch({ ...next, session: next.session ?? null, paintedAt: Date.now() })
@@ -152,13 +145,13 @@ export function age(now: number, then: number): string {
 /** The glyphs a board button may show (`ui.tsx`). */
 export type IconName = 'close' | 'check' | 'back' | 'fold' | 'open' | 'plus' | 'trash' | 'chevron' | 'play' | 'filter'
 
-/** A card's one quick action: its label, its glyph, and what it asks the app (none: a menu of agents). */
+/** A card's one quick action: its label, its glyph, and what it asks the app (none: the menu of where it runs). */
 export type Quick = [label: string, icon: IconName, asks: Action | null]
 
 export function quick(card: Card): Quick | null {
   if (card.column === 'done') return ['Reopen', 'back', { op: 'move', card: card.id, to: 'todo' }]
   if (card.column === 'backlog') return ['Move to Todo', 'open', { op: 'move', card: card.id, to: 'todo' }]
   if (card.blocked) return ['Unblock', 'check', { op: 'unblock', card: card.id }]
-  if (card.column === 'todo') return ['Run with an agent…', 'play', null]
+  if (card.column === 'todo') return ['Run in a Chat', 'play', null]
   return null
 }

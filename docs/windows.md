@@ -316,10 +316,9 @@ puts its control under its label at the row's width, and a label never wraps a w
 ### A new pane
 
 Split Right (⌘D) and Split Down (⇧⌘D) ask the desk for a terminal on that side of the pane in
-use, in its tab (`Heard::SplitNew { beside, side, asked }`; "+" → Split Right with… and Split
-Down with… ask for an agent's program in it). The desk opens it in the folder of the terminal
-beside: where its shell is now (`foreground::cwd` of the program in front), else the folder it
-opened in; beside a page or a file, the project's. The terminal opens out of sight and is placed
+use, in its tab (`Heard::SplitNew { beside, side, asked }`). The desk opens it in the folder
+of the terminal beside: where its shell is now (`foreground::cwd` of the program in front),
+else the folder it opened in; beside a page or a file, the project's. The terminal opens out of sight and is placed
 in the tab in the same change as its ledger row (`desk/layout_split.rs` `split_in`), the pane in
 focus; then the window shows it and gives it the keys, as the person's click would. The window
 asks only for a split that fits: the pane in use is at least two panes' least and the line
@@ -351,55 +350,11 @@ limit of 10,240: 384).
   urgent, with Dismiss), kept for the last refusal there until a terminal opens in it again
   (`center/refused.rs`, told through the feed as `Room`).
 
-### An agent goes on
+### A terminal opened again
 
 A terminal opened again after a quit or a crash is the person's shell in its folder, its last
-screen above, dimmed; its program is not run again, but the coding agent it ran goes on in its
-session there:
-
-- **Kept as it is seen.** Each time another program comes in front of a terminal, its command
-  line is read through its agent's list (`browser/agents_resume.rs`, the options each agent's
-  `--help` names: `agents_policies.rs`) and kept for the pane at once (`agent_sessions`, by
-  `desk/agent_resume.rs`), written then and not left to the writer thread, so a crash keeps it
-  as a quit does. The session's id comes from
-  that line (`--resume`, `--session-id`, `codex resume <id>`, `opencode -s`), or from "+", which starts Claude Code and Copilot with
-  `--session-id` of the app's own. A run that prints and ends, a command of the agent's own
-  (`mcp`, `exec`, after options too: `codex -m o3 exec`) and a board's worker are not kept; an
-  agent that ends of itself, or a terminal the person closes, is let go of. The app quitting
-  ends its agents and keeps them. Another agent or session in the terminal counts its tries
-  afresh.
-- **What is carried.** Only the options its list allows, each value held to its form (a name,
-  a choice, a folder by its absolute path, read by its form alone: the disk is never asked,
-  and nothing that does not print, a control or a mark that turns text around, is carried or
-  typed), never a prompt, a value that looks like a key, an inline setting, or a sandbox bypass. The permission skip the person chose
-  is carried, and said. The command is built again from the agents' table and those words,
-  read through the list again: a row of the store never becomes a command.
-- **Typed when the shell is ready.** The terminal's line above the shell says "Resumed Claude
-  Code session" (and "· permissions skipped", "· sandbox bypass not carried"); once the shell
-  says its prompt is ready (OSC 133 A), the command is typed into it and runs, as the person
-  would type it (`desk/agent_relaunch.rs`). It is typed only into the shell itself (the
-  terminal's foreground group is the shell's), with no command at work, and at a prompt
-  nothing was typed at since the shell said it; else nothing is typed and the line waits with
-  Continue. A shell that says nothing is typed nothing unasked. The person's Retry or Continue
-  is taken once, however many clicks, and types once the shell is in front with nothing at
-  work, without waiting for a mark (fish, `exec tmux`).
-- **When it does not.** A command that ends with an error within ten seconds is typed once
-  more, then its terminal has a quiet line in the Event Center, "Did not resume", with Retry;
-  the next launch types nothing for it. One that ends well at once ended: it is let go of, not
-  a failed try. An agent the person starts in front of that terminal takes the line's place. An agent with no session known, or not installed,
-  has "Was open here" with Continue, which types its folder's last session's command.
-- **In the terminal too.** While a line waits with Retry or Continue, its terminal offers the
-  same beside its prompt ("Retry Claude Code", "Continue Claude Code"), drawn over the rows as
-  the line under an ended program is (`Frame.offer`, `term_view/overlay.rs`), and its click is
-  the line's (`Surface::take_offer`, then `Desk::resume_again`). Every change of the resume's
-  stage sets it (`resumes_changed`), so either click takes both away; typing at the prompt
-  hides it until the stage changes again.
-- **Never twice, never off.** A session live in one terminal is not resumed in another, and
-  nothing is resumed while the person turned Resume agents off (Settings, Terminal); what is
-  skipped so is let go of from the store. localixd keeps that choice (`desktop.resume-agents`,
-  `settings_daemon.rs`), read as the app opens and waited for 10 s at most: while it is not
-  known (localixd not reached), nothing is resumed and the agent stays kept for the next
-  opening, so one who chose Never is never resumed on a guess.
+screen above, dimmed. Its program is not run again, a coding agent no more than any other: the
+app keeps no agent it saw in a terminal and types nothing into the shell unasked.
 
 ### The keyboard on panes
 
@@ -589,9 +544,6 @@ opened from any of its terminals joins it.
   session, the board filters to that session by itself: a quiet filter button in its bar (This
   Session Only, pressed while on) is on each time the board comes into a session, and off shows
   every card. A call's own `tab` is the board, never a card's: a card's tab is `about`.
-- A worker the person ran from the board is known by its terminal (`desk/workers.rs`), and its
-  documents join that session. Its terminal joins the session the board is shown in, out of
-  focus, as an agent's terminal does, never a loose tab.
 - A tab kept from before sessions opens as a session, as it is: nothing reshapes it.
 
 A session is always a tab of the caller's own project in the window it works in. A pane of

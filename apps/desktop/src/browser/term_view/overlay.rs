@@ -1,12 +1,11 @@
 //! What lies over a terminal's rows, laid out to draw: the cursor (a block with its character
 //! in the ground's colour, a bar, an underline, or an outline where the pane is not in use), and
 //! whether it blinks now; the note, which is the line that says a program ended, under what it
-//! left, or else what the view offers beside the shell's prompt (an agent's session to go on
-//! with: dim words, lit when pointed at, taken by a click); and the scrollbar's slider.
+//! left; and the scrollbar's slider.
 
 use super::layout::{RowPaint, Run};
 use super::theme::{Paint, Theme};
-use crate::surface::{Flags, Frame, Link, Shape, Span, Wide};
+use crate::surface::{Flags, Frame, Shape, Wide};
 
 /// A blinking cursor's period, in seconds, shown for its first half and hidden for the second
 /// (a step, never a fade).
@@ -86,22 +85,12 @@ pub(crate) fn cursor(frame: &Frame, theme: Theme) -> Option<CursorPaint> {
     })
 }
 
-/// The address of the link an offer is to the view's pointer: a click on it is taken by the
-/// terminal (`Surface::take_offer`), never opened.
-pub(crate) const OFFER: &str = "localix-code:offer";
-
 /// The note over the rows, in the ink of dim text, and the row it is on: the line that says the
 /// program ended ("(the program exited with 0)"), on the cursor's row where the cursor is at a
-/// line's start, else the one under it; else the words offered beside the prompt (`offered`),
-/// lit while pointed at. None while the program runs and nothing is offered, or where it would
-/// be past the last row.
+/// line's start, else the one under it. None while the program runs, or where it would be past
+/// the last row.
 pub(crate) fn note(frame: &Frame, theme: Theme) -> Option<(u16, RowPaint)> {
-    let Some(words) = frame.ended.as_deref() else {
-        let span = offered(frame)?;
-        let lit = frame.link.contains(&span);
-        let paint = Paint::share(theme.fg(), if lit { 0.85 } else { 0.5 });
-        return Some((span.y, line(frame.offer.as_deref()?, span.from, paint)));
-    };
+    let words = frame.ended.as_deref()?;
     let (column, row) = frame
         .cursor
         .at
@@ -114,15 +103,15 @@ pub(crate) fn note(frame: &Frame, theme: Theme) -> Option<(u16, RowPaint)> {
     if y >= frame.lines {
         return None;
     }
-    Some((y, line(words, 0, Paint::share(theme.fg(), 0.5))))
+    Some((y, line(words, Paint::share(theme.fg(), 0.5))))
 }
 
-/// `words` as a row draws them from column `from`, in `paint`.
-fn line(words: &str, from: u16, paint: Paint) -> RowPaint {
-    let columns = (from..).zip(words.char_indices());
+/// `words` as a row draws them from its first column, in `paint`.
+fn line(words: &str, paint: Paint) -> RowPaint {
+    let columns = (0..).zip(words.char_indices());
     let columns = columns.map(|(column, (at, _))| (u32::try_from(at).unwrap_or(u32::MAX), column));
     let columns: Vec<(u32, u16)> = columns.collect();
-    let end = from.saturating_add(u16::try_from(columns.len()).unwrap_or(u16::MAX));
+    let end = u16::try_from(columns.len()).unwrap_or(u16::MAX);
     let run = Run {
         bold: false,
         italic: false,
@@ -137,38 +126,6 @@ fn line(words: &str, from: u16, paint: Paint) -> RowPaint {
         runs: vec![run],
         decos: vec![],
     }
-}
-
-/// Where the frame's offer lies: on the cursor's row, its last letter a column short of the
-/// right edge, when two columns are left between it and what is typed there; else the same
-/// on the row under it. None once the program ended, while a program draws on the other
-/// screen, with the cursor out of view, and where the words do not fit.
-pub(crate) fn offered(frame: &Frame) -> Option<Span> {
-    let words = frame.offer.as_deref()?;
-    if frame.ended.is_some() || frame.alternate {
-        return None;
-    }
-    let (column, row) = frame.cursor.at?;
-    let width = u16::try_from(words.chars().count())
-        .ok()
-        .filter(|width| *width > 0)?;
-    let from = frame.columns.checked_sub(width.saturating_add(1))?;
-    let y = match from >= column.saturating_add(2) {
-        true => row,
-        false => row.saturating_add(1),
-    };
-    let to = from.saturating_add(width - 1);
-    (y < frame.lines).then_some(Span { y, from, to })
-}
-
-/// The offer as a link under the cell at `column` of row `y`, when it lies there: the view's
-/// pointer is a hand over it, and its click is the terminal's.
-pub(crate) fn offer_at(frame: &Frame, column: u16, y: u16) -> Option<Link> {
-    let span = offered(frame).filter(|span| span.y == y)?;
-    (span.from..=span.to).contains(&column).then(|| Link {
-        uri: OFFER.into(),
-        spans: vec![span],
-    })
 }
 
 /// The scrollbar's slider in a view `height` points tall, as its top and its length, when there

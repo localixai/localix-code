@@ -50,7 +50,7 @@ fn a_terminal_whose_program_ended_makes_room_for_the_next_one() {
     };
     let group = crate::projects::key(mine.project.id);
     for _ in 0..3 {
-        desk.person_terminal(&call, &group, "sh -c 'exit 0'")
+        desk.terminal_of_person(&call, &group, "sh -c 'exit 0'", "sh -c 'exit 0'", "")
             .unwrap();
     }
     // Each program ends; waiting for text that never shows returns when it does.
@@ -63,7 +63,7 @@ fn a_terminal_whose_program_ended_makes_room_for_the_next_one() {
         );
         assert_eq!(until, crate::terminal::Until::Exited);
     }
-    desk.person_terminal(&call, &group, "sh -c 'exit 0'")
+    desk.terminal_of_person(&call, &group, "sh -c 'exit 0'", "sh -c 'exit 0'", "")
         .unwrap();
     assert_eq!(crate::lock(&desk.sessions).len(), 3);
     assert!(desk.room.refused().is_empty());
@@ -84,7 +84,7 @@ fn another_projects_terminals_are_never_ended_for_this_ones() {
         ..them.call()
     };
     let group = crate::projects::key(them.project.id);
-    desk.person_terminal(&call, &group, "sh -c 'exit 0'")
+    desk.terminal_of_person(&call, &group, "sh -c 'exit 0'", "sh -c 'exit 0'", "")
         .unwrap();
     let session = crate::lock(&desk.sessions)
         .values()

@@ -24,7 +24,6 @@ pub use marks::Working;
 
 use serde_json::json;
 
-use super::agents;
 use super::file_icons;
 
 /// The bar's height, in points: the window's buttons, the open projects, where the shown tab is,
@@ -142,8 +141,6 @@ pub(super) struct Item {
     pub detail: String,
     /// The project it was opened for, as the app names it.
     pub group: String,
-    /// The coding agent a terminal runs in front (offer.rs), when it is known.
-    pub agent: Option<&'static str>,
     /// What waits for the person in it, and what its program says it is at work on.
     pub marks: Marks,
     /// A session's document: the tab that stands for its session in the lists (session.rs).
@@ -202,16 +199,6 @@ pub(super) fn script(
                 tab["work"] = json!(named.map_or_else(|| format!("Work Session {id}"), str::to_string));
                 tab["session"] = json!(id);
             }
-            // A terminal that runs a coding agent shows the agent's mark and name: the one in
-            // front (typed in its shell too), else the one it was opened with.
-            let running = item.agent.and_then(|id| agents::AGENTS.iter().find(|a| a.id == id));
-            let agent = (kind == "term")
-                .then(|| running.or_else(|| title.rsplit(" · ").next().and_then(agents::of_command)))
-                .flatten();
-            if let Some(agent) = agent {
-                tab["agent"] = json!(agent.id);
-                tab["name"] = json!(agent.name);
-            }
             marks::mark(&mut tab, &item.marks);
             let compares = crate::kind::named(kind).is_some_and(|made| made.compares());
             if let Some(file) = shown_file(kind, compares, &item.detail, title) {
@@ -247,16 +234,8 @@ pub(super) fn docs(row: Option<(Key, &[Key])>) -> String {
     format!("DR({})", json!(row))
 }
 
-/// The agents installed (`installed`: agents.rs `known`), for the marks shown where no tab is
-/// left. Read as data: what is not a list is none.
-pub(super) fn starts(installed: &str) -> String {
-    let agents = (serde_json::from_str::<serde_json::Value>(installed).ok())
-        .filter(serde_json::Value::is_array)
-        .unwrap_or_else(|| json!([]));
-    format!("AG({agents})")
-}
-
-/// The Event Center as the strip shows it: `events` (a JSON list, newest first), and the list itself while it is `open`.
+/// The Event Center as the strip shows it: `events` (a JSON list, newest first), and the list
+/// itself while it is `open`.
 pub(super) fn center(events: &str, open: bool) -> String {
     let events = if events.is_empty() { "[]" } else { events };
     format!("V({events}, {open})")
@@ -272,9 +251,8 @@ const SCRIPT_SHA384: &str = include_str!("strip.sha384");
 /// The strip's page: the trusted UI's resize helper, the window's dialog (dialog.rs), the side's
 /// tree of files (tree.rs) and a terminal's find row (its markup, words and keys shared with the
 /// terminal's own page) inlined, so it opens without external resources, its bars as tall as the
-/// window lays them out (`BAR`, `ROW`: its style, not its script), and the agents' `marks` (JSON) in it as data its script reads, never as script.
-pub(super) fn page(marks: &str) -> String {
-    // Inside a script element only `</script` ends it: no `<` of the data reaches the parser.
+/// window lays them out (`BAR`, `ROW`: its style, not its script).
+pub(super) fn page() -> String {
     PAGE.replacen("/*STRIP_REACT*/", include_str!("strip.bundle.js"), 1)
         .replacen("/*RESIZE_HANDLES*/", include_str!("resize.js"), 1)
         .replacen("/*ACROSS_JS*/", include_str!("../page/across.js"), 1)
@@ -290,11 +268,6 @@ pub(super) fn page(marks: &str) -> String {
         .replacen("{{hash}}", SCRIPT_SHA384, 1)
         .replacen("{{bar}}", &BAR.to_string(), 1)
         .replacen("{{row}}", &ROW.to_string(), 1)
-        .replacen(
-            "id=\"marks\">{}<",
-            &format!("id=\"marks\">{}<", marks.replace('<', "\\u003c")),
-            1,
-        )
         .replacen("id=\"kinds\">[]<", &made::kinds(), 1)
         .replacen("id=\"commands\">[]<", &made::commands(), 1)
 }

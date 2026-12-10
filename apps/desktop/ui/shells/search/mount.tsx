@@ -17,7 +17,7 @@ export function mountSearch(node: HTMLElement, host: Host & { commands: Told['co
   document.head.append(style)
   let state: State = {
     open: false,
-    told: { tabs: [], shown: null, project: '', places: [], commands: host.commands, keys: {}, agents: [] },
+    told: { tabs: [], shown: null, project: '', places: [], commands: host.commands, keys: {} },
   }
   const listeners = new Set<() => void>()
   const set = (next: Partial<State>) => {
@@ -41,7 +41,7 @@ export function mountSearch(node: HTMLElement, host: Host & { commands: Told['co
   }
   createRoot(node).render(<Mounted />)
   return {
-    /** What the strip was told, in part: the tabs and projects, the keys, the agents. */
+    /** What the strip was told, in part: the tabs and projects, the keys. */
     tell(told: Partial<Told>) {
       const next = { ...state.told, ...told }
       if (JSON.stringify(next) !== JSON.stringify(state.told)) set({ told: next })

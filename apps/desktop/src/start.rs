@@ -34,11 +34,7 @@ static KINDS: [Listed; 3] = [
     },
     Listed {
         about: &crate::acp::ABOUT,
-        open: |_| {
-            Ok(crate::acp::Agents::open(
-                crate::browser::fresh_commands_path,
-            ))
-        },
+        open: |_| Ok(crate::acp::Agents::open(crate::browser::login_path)),
     },
     Listed {
         about: &crate::compare::ABOUT,

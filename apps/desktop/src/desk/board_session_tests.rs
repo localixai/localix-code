@@ -181,7 +181,7 @@ fn a_card_the_person_runs_takes_the_session_the_board_is_shown_in() {
     );
     desk.person_on_board(
         mine.project.id,
-        r#"{"op": "run", "card": "c1", "agent": "codex", "who": "x"}"#,
+        r#"{"op": "run", "card": "c1", "agent": "chat"}"#,
     );
     let card = crate::lock(&desk.boards)[&mine.project.id].board.cards[0].clone();
     assert_eq!(card.session, Some(second.id));

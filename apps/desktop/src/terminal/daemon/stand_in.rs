@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use super::{wire, ws};
 
 mod program;
-pub use program::{AGENT_EXIT, UNMARKED};
+pub use program::UNMARKED;
 pub mod terminals;
 mod words;
 

@@ -230,12 +230,11 @@ impl Desk {
             .flatten()
     }
 
-    /// Open a shell or an agent in the active work tab, or start a separate session.
+    /// Open the person's shell in the active work tab, or start a separate session.
     pub(in crate::desk) fn work_terminal(
         &self,
         call: &Call,
         group: &str,
-        command: &str,
         separate: bool,
     ) -> Result<(), String> {
         let source = if separate {
@@ -252,7 +251,7 @@ impl Desk {
             from: source.as_deref(),
             ..*call
         };
-        self.terminal_in(&call, group, (command, command, ""), (None, true))
+        self.terminal_in(&call, group, ("", "", ""), (None, true))
             .map(drop)
     }
 }

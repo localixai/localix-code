@@ -85,8 +85,7 @@ impl Desk {
         command: &'static str,
     ) -> Result<String, String> {
         let group = crate::projects::key(call.project.id);
-        let asked = crate::browser::Asked::Agent(command);
-        self.person_beside(call, &group, (beside, side), &asked)
+        self.terminal_beside(call, &group, (beside, side), command)
     }
 
     /// The person let go of a divider of pane `key`'s tab (`resized`), on the writer thread.

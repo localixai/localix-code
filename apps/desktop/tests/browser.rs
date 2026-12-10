@@ -32,9 +32,6 @@ mod pasteboard;
 #[cfg(target_os = "macos")]
 #[path = "support/presence.rs"]
 mod presence;
-#[cfg(target_os = "macos")]
-#[path = "support/resume.rs"]
-mod resume;
 #[path = "support/room.rs"]
 mod room;
 #[path = "support/serve.rs"]
@@ -267,11 +264,6 @@ fn main() {
         }
         // More terminals than the app once held open in one window, and none is ended for another.
         if paneling && !run("more terminals than sixteen", &|| room::scenario(&browser)) {
-            return 1;
-        }
-        // A coding agent left running goes on in its terminal after the app opens again.
-        #[cfg(target_os = "macos")]
-        if paneling && !run("agent resumed", &|| resume::scenario(&browser)) {
             return 1;
         }
         // Putting the window away is macOS's: elsewhere the button minimizes as the system does.

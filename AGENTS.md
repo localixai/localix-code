@@ -79,9 +79,8 @@ The window is a calm macOS tool, not a web app. Every control earns its place by
 - **Words in a control are for push buttons** (Accept, Send Back, Comment) and menus, in title
   case. A menu that the button opens says so with `aria-haspopup`.
 - **An empty place is one quiet line** of what would be there, no glyph, frame, picture or
-  motion; only the window with no tab offers its first commands with their keys, and under them
-  the marks of the agents installed, and a new chat offers what to start with under the lab's
-  mark ([docs/ui.md](docs/ui.md), Words).
+  motion; only the window with no tab offers its first commands with their keys, and a new chat
+  offers what to start with under the lab's mark ([docs/ui.md](docs/ui.md), Words).
 - **One look per kind of control**: a new button reuses an existing class (`.fold`, `.quick`,
   `.btn.plain.ico`, `.btn.go`) rather than a variant of its own.
 
@@ -167,9 +166,9 @@ screen is not finished, and the person should not be the first to see it.
 The app is opened by the Finder, the Dock or a login item, with almost no environment.
 Each of these has already cost a round.
 
-- **The `PATH` is the system's alone.** Whatever the app starts for the person (an agent in a
-  tab, a card's worker, a helper) is looked for where their login shell looks
-  (`browser::commands_path`), never on the process's own `PATH`.
+- **The `PATH` is the system's alone.** What the app starts for the person (localixd, which
+  starts the chats' agents) is looked for where their login shell looks
+  (`browser::login_path`), never on the process's own `PATH`.
 - **Starting the app touches nothing of the person's unasked**: no read under Documents,
   Desktop or Downloads, and no other program run that might read there. macOS asks the person
   each time, and again after every rebuild, since a new signature is a new app to it. Read the

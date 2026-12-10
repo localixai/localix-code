@@ -18,22 +18,6 @@ pub(super) fn edits_the_line(text: &str) -> bool {
 }
 
 impl Session {
-    /// Whether a line typed now goes to the person's shell at its prompt and to nothing else:
-    /// the shell in front (the terminal's own program, not one it runs), no command at work by
-    /// its marks, and nothing typed since it last said its prompt is ready. `marked`: that mark
-    /// is needed; else a shell that never marks one (fish, `exec tmux`) takes the line as well.
-    pub fn at_prompt(&self, marked: bool) -> bool {
-        let state = self.shared.lock();
-        let heard = &state.heard;
-        let shell = (heard.front.as_ref()).is_some_and(|front| Some(front.pid) == heard.root);
-        let prompted = state.shell.prompts() > 0;
-        shell
-            && !state.ended
-            && state.shell.running().is_none()
-            && (prompted || !marked)
-            && !(prompted && state.shell.typed_since_prompt())
-    }
-
     /// The person typed `text` in the window: a note that waited for them is read, what the
     /// program said it finished or failed is seen, and so is a command of theirs that ended
     /// unseen, and a bell rung unseen. What the window types for them (a reply to the program's
@@ -122,14 +106,6 @@ impl Session {
             }
         }
         out
-    }
-
-    /// The command line of the program in front now (from a script's own name where a runtime
-    /// runs it), if it is known: its arguments are the program's, untrusted as its output is.
-    pub fn front_command(&self) -> Option<Vec<String>> {
-        let state = self.shared.lock();
-        let front = state.heard.front.as_ref()?;
-        (!front.argv.is_empty()).then(|| super::super::front::from_script(front.argv.clone()))
     }
 
     /// The folder the program in front is in now (the shell's after a `cd`), else the one its

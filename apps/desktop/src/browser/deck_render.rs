@@ -128,14 +128,11 @@ impl Deck {
         self.tell_tree(shared, None);
         self.tell_menus(strip, shared);
         self.tell_dialog(strip);
-        if let Some(nav) = &self.nav {
-            self.tell_nav(nav);
-        }
         self.tell_status();
     }
 
     /// The tabs `listed` as the strip's pages list them, tab `shown` the one the window shows:
-    /// each with what waits in it, its tab's zoom, its agent, and, a document, the tab that
+    /// each with what waits in it, its tab's zoom, and, a document, the tab that
     /// stands for its session (the lists show the session; the document is a tab of the row
     /// over it), from the moment it opens.
     fn items(
@@ -182,7 +179,6 @@ impl Deck {
                     named: session.and_then(|session| session.named.map(str::to_string)),
                     title: tab.title,
                     detail: tab.detail,
-                    agent: shared.fronts.agent(&tab.id),
                     marks: strip::Marks {
                         waits: waiting,
                         working: busy,

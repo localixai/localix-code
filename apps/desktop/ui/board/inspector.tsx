@@ -94,8 +94,8 @@ function Header({ card, removing, controls }: { card: Card; removing: boolean; c
       <span className="dot" />{titles[card.column]}<Icon name="chevron" size={10} />
     </button>
     <Owner card={card} /><span className="gap" />
-    {waiting(card) && <BoardButton icon="play" size={13} title="Run with an agent…" label={`Run ${card.id} with an agent`}
-      aria-haspopup="menu" onClick={(e) => controls.run(card, e.currentTarget)} />}
+    {waiting(card) && <BoardButton icon="play" size={13} title="Run in a Chat" label={`Run ${card.id} in a chat`}
+      onClick={() => controls.run(card)} />}
     {removing ? <button type="button" className="btn danger" onClick={() => {
       controls.act({ op: 'remove', card: card.id }); controls.close()
     }}><Icon name="trash" />Delete</button> :

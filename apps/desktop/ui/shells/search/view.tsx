@@ -23,7 +23,7 @@ export interface Listing {
   readonly pointed: () => boolean
 }
 
-const WORD = { Sessions: 'Session', Commands: 'Command', Projects: 'Project', Agents: 'Agent' } as const
+const WORD = { Sessions: 'Session', Commands: 'Command', Projects: 'Project' } as const
 
 interface RowProps {
   entry: Entry; index: number; on: boolean; still: boolean; top: boolean

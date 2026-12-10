@@ -1,6 +1,5 @@
 //! How the search's list is laid out: in sections by type, as a menu groups its items. Before
-//! anything is typed, the project's sessions, the commands people start with and the agents to
-//! start; once something is typed, the best match on its own (Top Hit), then the rest by type, a
+//! anything is typed, the project's sessions and the commands people start with; once something is typed, the best match on its own (Top Hit), then the rest by type, a
 //! few of each. A scope (one type) lists more of it alone. The order of the sections is the order
 //! the keyboard walks.
 import { type Entry, type Found, type Scope, SCOPES } from './entries'
@@ -18,7 +17,6 @@ function idle(all: readonly Entry[], scope: Scope | 'All'): Section[] {
   return [
     { title: 'Sessions', entries: all.filter((entry) => entry.scope === 'Sessions').slice(0, IDLE_SESSIONS) },
     { title: 'Start', entries: starts },
-    { title: 'Agents', entries: all.filter((entry) => entry.scope === 'Agents') },
   ]
 }
 

@@ -291,8 +291,8 @@ impl TermPainter {
         self.placed(&canvas, at)
     }
 
-    /// The note over the rows (`overlay::note`: the line under a program that ended, or what is
-    /// offered beside the prompt), drawn alone, and where it goes; none when there is none.
+    /// The note over the rows (`overlay::note`: the line under a program that ended), drawn
+    /// alone, and where it goes; none when there is none.
     pub(crate) fn note(&self, frame: &Frame) -> Option<Placed> {
         let (y, paint) = overlay::note(frame, self.look.theme())?;
         let grid = grid(&self.fonts, frame, self.look.scale);

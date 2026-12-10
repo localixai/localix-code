@@ -33,7 +33,6 @@ impl Deck {
             | Click::Tabs(..)
             | Click::Menu(..)
             | Click::Key(_)
-            | Click::Agent(_)
             | Click::Glass(_) => return Ok(()),
             Click::Side => {
                 self.slide_side(shared);
@@ -141,7 +140,6 @@ impl Deck {
             | Click::Tabs(..)
             | Click::Menu(..)
             | Click::Key(_)
-            | Click::Agent(_)
             | Click::Glass(_) => {}
         }
     }

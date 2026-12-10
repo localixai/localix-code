@@ -44,12 +44,11 @@ pub(super) struct Kept {
 }
 
 impl Kept {
-    /// The frame that shows the board as it is now, with the agents installed to run a card by
-    /// and the work session it is shown inside (`session`).
+    /// The frame that shows the board as it is now, and the work session it is shown inside
+    /// (`session`).
     pub(super) fn frame(&self, session: Option<(i64, &str)>) -> String {
-        let agents = serde_json::from_str(&crate::browser::installed_agents()).unwrap_or_default();
         let names = (&*self.key, &*self.project);
-        board::frame(&self.board, names, board::now(), &agents, session)
+        board::frame(&self.board, names, board::now(), session)
     }
 }
 

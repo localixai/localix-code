@@ -25,15 +25,8 @@ fn a_frame_carries_the_board_whole_as_data() {
     board
         .add("say </script> \"hi\"", "", None, "agent")
         .unwrap();
-    let agents = serde_json::json!([{"id": "codex", "name": "Codex"}]);
-    let painted = frame(
-        &board,
-        ("b1", "shop"),
-        42,
-        &agents,
-        Some((3, "Work Session 3")),
-    );
-    let state: Value = serde_json::from_str(
+    let painted = frame(&board, ("b1", "shop"), 42, Some((3, "Work Session 3")));
+    let state: serde_json::Value = serde_json::from_str(
         painted
             .strip_prefix("B(")
             .unwrap()
@@ -46,12 +39,11 @@ fn a_frame_carries_the_board_whole_as_data() {
         (state["key"].as_str(), state["now"].as_u64()),
         (Some("b1"), Some(42))
     );
-    assert_eq!(state["agents"][0]["id"], "codex");
     assert_eq!(
         state["session"],
         serde_json::json!({"id": 3, "name": "Work Session 3"})
     );
-    let outside = frame(&board, ("b1", "shop"), 42, &agents, None);
+    let outside = frame(&board, ("b1", "shop"), 42, None);
     assert!(outside.contains("\"session\":null"), "{outside}");
     assert_eq!(refused("no \"card\""), r#"E("no \"card\"")"#);
 }

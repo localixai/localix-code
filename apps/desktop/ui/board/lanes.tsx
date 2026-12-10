@@ -43,10 +43,10 @@ function Quick({ card, controls }: { card: CardData; controls: Controls }) {
   if (!offer || card.column === 'review') return null
   const [label, icon, asks] = offer
   return <BoardButton icon={icon} size={11} className="quick" tabIndex={-1} title={label}
-    label={`${label} (${card.id})`} aria-haspopup={asks ? undefined : 'menu'} onClick={(e) => {
+    label={`${label} (${card.id})`} onClick={(e) => {
       e.stopPropagation()
       if (asks) controls.act(asks)
-      else controls.run(card, e.currentTarget)
+      else controls.run(card)
     }} />
 }
 

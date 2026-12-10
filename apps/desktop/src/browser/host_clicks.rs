@@ -120,7 +120,6 @@ impl On<'_> {
             Some(Click::History) => return self.history_menu(),
             Some(Click::Menu(key, x, y)) => return self.tab_menu(key, (x, y)),
             Some(Click::Key(keyed)) => return self.keyed(keyed),
-            Some(Click::Agent(id)) => return self.start_agent(id),
             // The strip says it on its own refreshes: answered without one.
             Some(Click::Glass(under)) => {
                 if let Some(open) = self.deck.as_ref() {

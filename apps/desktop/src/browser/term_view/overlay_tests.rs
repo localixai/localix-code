@@ -3,7 +3,7 @@
 //! never shorter than 20 points; once the program ended, no cursor and a dim line that says how,
 //! where the cursor was; the cursor blinks only as asked, in use, and without less motion.
 
-use super::{OFFER, blinks, cursor, note, offer_at, offered, scrollbar};
+use super::{blinks, cursor, note, scrollbar};
 use crate::browser::term_view::theme::Theme;
 use crate::surface::{Cell, Frame, Row, Scrollbar, Shape, Style, Wide};
 
@@ -155,73 +155,4 @@ fn the_cursor_blinks_only_as_its_program_asked_in_use_and_with_motion() {
     assert!(!blinks(&frame, true, true), "not with less motion");
     frame.ended = Some("(the program ended)".into());
     assert!(!blinks(&frame, true, false), "not once the program ended");
-}
-
-/// A frame 40 columns by 5 lines, the cursor at `at`, offering `words`.
-fn offering(at: (u16, u16), words: &str) -> Frame {
-    let mut frame = frame_of(vec![]);
-    (frame.columns, frame.lines) = (40, 5);
-    frame.cursor.at = Some(at);
-    frame.offer = Some(words.into());
-    frame
-}
-
-#[test]
-fn an_offer_lies_at_the_right_of_the_prompt_dim_and_a_click_on_it_is_taken() {
-    let theme = Theme::new(true);
-    let frame = offering((10, 2), "Continue Claude Code");
-    // Its last letter a column short of the edge.
-    let span = offered(&frame).unwrap();
-    assert_eq!((span.y, span.from, span.to), (2, 19, 38));
-    let (y, paint) = note(&frame, theme).unwrap();
-    assert_eq!(y, 2);
-    let [run] = paint.runs.as_slice() else {
-        panic!("one run: {paint:?}")
-    };
-    assert_eq!(run.text, "Continue Claude Code");
-    assert_eq!(run.columns.first(), Some(&(0, 19)));
-    assert_eq!(run.end, 39);
-    assert_eq!(
-        offer_at(&frame, 25, 2).map(|link| link.uri),
-        Some(OFFER.into())
-    );
-    assert_eq!(
-        offer_at(&frame, 18, 2),
-        None,
-        "what the person typed is theirs"
-    );
-    assert_eq!(offer_at(&frame, 25, 3), None);
-    // Pointed at, it is lit: brighter than at rest.
-    let mut lit = frame;
-    lit.link = vec![span];
-    assert_ne!(note(&lit, theme).unwrap().1.runs[0].paint, run.paint);
-}
-
-#[test]
-fn an_offer_with_no_room_beside_the_prompt_goes_under_it_and_none_where_it_cannot_be_seen() {
-    let theme = Theme::new(true);
-    let typed = offering((30, 2), "Continue Claude Code");
-    let span = offered(&typed).unwrap();
-    assert_eq!((span.y, span.from, span.to), (3, 19, 38), "the row under");
-    assert_eq!(
-        offered(&offering((30, 4), "Continue Claude Code")),
-        None,
-        "no row under the last"
-    );
-    let mut narrow = offering((0, 0), "Continue Claude Code");
-    narrow.columns = 12;
-    assert_eq!(offered(&narrow), None, "too narrow");
-    let mut full_screen = offering((0, 0), "Continue Claude Code");
-    full_screen.alternate = true;
-    assert_eq!(offered(&full_screen), None, "a full-screen program's");
-    let mut hidden = offering((0, 0), "Continue Claude Code");
-    hidden.cursor.at = None;
-    assert_eq!(offered(&hidden), None, "the prompt is out of view");
-    let mut ended = offering((0, 0), "Continue Claude Code");
-    ended.ended = Some("(the program ended)".into());
-    assert_eq!(offered(&ended), None);
-    assert_eq!(
-        note(&ended, theme).unwrap().1.runs[0].text,
-        "(the program ended)"
-    );
 }

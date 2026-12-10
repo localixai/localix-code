@@ -40,7 +40,7 @@ fn client() -> Option<Client> {
 /// Makes the folder's `serve` run: the localixd the chats use, as `acp` with nothing to say,
 /// starts one in the background (its log its own, its PATH the login shell's) and ends.
 fn start() -> Result<(), String> {
-    let path = crate::browser::commands_path();
+    let path = crate::browser::login_path();
     let found = crate::update::localixd().ready(path.as_deref(), &|_| {})?;
     let mut command = Command::new(&found.program);
     if let Some(path) = &path {

@@ -78,21 +78,3 @@ fn a_program_it_does_not_know_runs_until_closed_and_the_screen_clears() {
     run.clear(1);
     assert_eq!(screen(&run), "x");
 }
-
-#[test]
-fn the_stand_in_agent_waits_for_a_line_under_its_name_or_ends_at_once_as_told() {
-    let mut shell = Program::new(None, None, &[], 70);
-    shell.typed("claude --resume x\r");
-    assert_eq!(shell.front().1, ["claude", "--resume", "x"]);
-    assert!(shell.sleeps().is_some());
-    shell.woke();
-    assert_eq!(shell.at_work(), Some(true));
-    shell.typed("\r");
-    assert_eq!(shell.front().1, ["zsh"]);
-    assert!(screen(&shell).contains("stand-in claude --resume x\nready\n"));
-    let exit = [(super::AGENT_EXIT.to_owned(), "1".to_owned())];
-    let mut ends = Program::new(None, None, &exit, 80);
-    ends.typed("claude\r");
-    assert_eq!(ends.front().1, ["zsh"]);
-    assert!(ends.marks().contains(&Mark::Ended(1)));
-}

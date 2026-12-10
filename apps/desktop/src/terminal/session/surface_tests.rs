@@ -1,7 +1,6 @@
 //! A session as its view sees it, over a terminal of the stand-in for localixd: the first frame
 //! is full and holds what the program wrote, the view is told as the output changes, keys and
-//! text reach the program, the frame says how the program ended, the history clears, and an
-//! offer shows until the person types.
+//! text reach the program, the frame says how the program ended, and the history clears.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -94,32 +93,4 @@ fn clearing_empties_the_history_the_daemon_keeps() {
         "{}",
         session.last_lines(100)
     );
-}
-
-#[test]
-fn an_offer_shows_until_the_person_types_and_a_click_takes_it_once() {
-    let (_daemon, session) = open("cat");
-    let taken = Arc::new(AtomicUsize::new(0));
-    let offer = || {
-        let counted = Arc::clone(&taken);
-        let take: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
-            counted.fetch_add(1, Ordering::SeqCst);
-        });
-        Some(("Continue Claude Code".to_string(), take))
-    };
-    session.offer(offer());
-    frame_until(&session, |frame| {
-        frame.offer.as_deref() == Some("Continue Claude Code")
-    });
-    session.take_offer();
-    session.take_offer();
-    assert_eq!(taken.load(Ordering::SeqCst), 1, "taken once");
-    frame_until(&session, |frame| frame.offer.is_none());
-    // Offered again, then the person types: it goes, and nothing is taken.
-    session.offer(offer());
-    frame_until(&session, |frame| frame.offer.is_some());
-    Surface::text(&session, "x");
-    frame_until(&session, |frame| frame.offer.is_none());
-    session.take_offer();
-    assert_eq!(taken.load(Ordering::SeqCst), 1);
 }

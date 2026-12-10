@@ -1,7 +1,6 @@
 //! Strict readers of trusted UI messages: clicks, shortcuts, dragging and coordinates.
 
 use super::{Key, SIDE};
-use crate::browser::agents::AGENTS;
 
 #[path = "keyed.rs"]
 mod keyed;
@@ -142,8 +141,6 @@ pub(in super::super) enum Click {
     Menu(Key, u32, u32),
     /// A shortcut's doing that no button of the strip does (shortcuts.rs).
     Key(Keyed),
-    /// A coding agent's mark where no tab is left: a terminal that runs it (its id, agents.rs).
-    Agent(&'static str),
     /// The search opens over the window (its list needs the window, as the open menus do).
     Search,
     /// The project at this place of the strip's `places` (the search's pick) is shown.
@@ -173,12 +170,6 @@ fn side(rest: Option<&str>) -> Option<Click> {
 fn pointed(at: &str, make: fn(u32, u32) -> Click) -> Option<Click> {
     let (x, y) = at.split_once(' ')?;
     Some(make(x.parse().ok()?, y.parse().ok()?))
-}
-
-/// The click on the mark of the agent `id`: only one the app knows.
-fn agent(id: &str) -> Option<Click> {
-    let known = AGENTS.iter().find(|agent| agent.id == id)?;
-    Some(Click::Agent(known.id))
 }
 
 /// A message from the strip's page: `show t3`, `close t1`, `history`, `visit 2`, `drag`,
@@ -214,7 +205,6 @@ pub(in super::super) fn click(body: &str) -> Option<Click> {
             Some(Click::SplitMove(at.parse().ok()?, by.parse().ok()?, done))
         }
         ("key", Some(words)) => Keyed::parse(words).map(Click::Key),
-        ("agent", Some(id)) => agent(id),
         ("side-width", Some(rest)) => {
             let (width, done) = dragged(rest)?;
             // `usual`: the width the side has until the person drags it.

@@ -28,7 +28,6 @@ export const searchStyle = `
 .sx-clear .sx-glyph,.sx-clear .sx-glyph svg{width:12px;height:12px}
 .sx-glyph{display:inline-grid;place-items:center;flex:none;width:16px;height:16px}
 .sx-glyph svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-.sx-glyph .mk svg{fill:currentColor;stroke:none}
 @media (max-width:820px){.sx-field:not(.open){width:28px;padding:0 6px}.sx-field:not(.open) .sx-words,.sx-field:not(.open) .sx-keys{display:none}}
 
 /* The list as the composer's suggestions are: rows of 28 pt, the name in 13 pt with what was typed

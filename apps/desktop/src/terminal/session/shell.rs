@@ -1,5 +1,5 @@
-//! The shell's steps as the daemon tells them from its marks (OSC 133, `step`): its prompt ready,
-//! a command started, that command ended and how. Kept here to count and time them, for the waits on
+//! The shell's steps as the daemon tells them from its marks (OSC 133, `step`): its prompt ready, a
+//! command started, that command ended and how. Kept here to count and time them, for the waits on
 //! them and for telling the person of a command of theirs that ended; never acted on.
 
 use std::time::{Duration, Instant};
@@ -22,8 +22,7 @@ pub(super) struct Shell {
     ended: u64,
     /// The last command that ended, and whether it was the person's.
     last: Option<(Ended, bool)>,
-    /// Something was typed since the last prompt, and some of it by the person.
-    typed: bool,
+    /// Something was typed since the last prompt by the person.
     person: bool,
 }
 
@@ -34,7 +33,6 @@ impl Shell {
         match step {
             Step::Prompt => {
                 self.prompts += 1;
-                self.typed = false;
                 self.person = false;
             }
             Step::Started => {
@@ -58,12 +56,7 @@ impl Shell {
 
     /// Something was typed at the prompt; `person`: by the person's own keys.
     pub(super) fn typed_in(&mut self, person: bool) {
-        self.typed = true;
         self.person |= person;
-    }
-
-    pub(super) fn typed_since_prompt(&self) -> bool {
-        self.typed
     }
 
     /// Since when a command is at work, while one is.

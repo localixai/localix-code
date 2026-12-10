@@ -63,11 +63,12 @@ left it, even after a restart.
   the work session, its branch and uncommitted files, what waits for you), opens terminals and
   files beside it and pages in your Chrome, acts in them and works the board, through the window's own MCP tools,
   granted to that chat alone; Agent access in Settings turns them off for every chat. A card of
-  the board runs in a chat or in an agent's terminal, as you pick, and is context for any chat
-  of the project: `@` › Board, or the card open on the board, offered as the open file is.
-- Agents pick up where they were. A coding agent left running in a terminal goes on in its
-  session when the app opens again. Whether it does, and when a command that finished out of
-  sight is told, are kept by localixd, so every client of the machine shares them.
+  the board runs in a chat, and is context for any chat of the project: `@` › Board, or the
+  card open on the board, offered as the open file is.
+- A terminal is a plain terminal. An agent you type into one is a program like any other: the
+  app starts, names and resumes none, and shows what the program says of itself (at work,
+  waiting, asking leave) on its tab and in the Event Center. When a command that finished out of
+  sight is told is kept by localixd, so every client of the machine shares it.
 - Files and Git through the daemon. The tree, the editor and the Git view read and change the
   disk through localixd, by the rules it keeps for every client: nothing outside the project,
   nothing written over a change another hand made, a discarded file to the system's trash.

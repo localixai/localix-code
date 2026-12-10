@@ -1,25 +1,19 @@
 //! Adding work to the active session and reaching its chat pane.
 
 use super::On;
-use crate::browser::agents::AGENTS;
 use crate::browser::choice::Entry;
 use crate::browser::strip::{Click, Key};
 use crate::browser::{Asked, Heard, icons, session};
 
 impl On<'_> {
     /// The title bar's one Create menu adds a work session or content to the current one: a
-    /// terminal, the board, its chat (reached when it has one, as Open Chat does), a tab of each kind
-    /// a person opens, an agent's terminal.
+    /// terminal, the board, its chat (reached when it has one, as Open Chat does), a tab of each
+    /// kind a person opens.
     pub(super) fn add_work_content(&mut self, x: u32, y: u32) {
         let Some(open) = self.deck.as_ref() else {
             return;
         };
         let at = (f64::from(x), f64::from(y));
-        // The coding agents under "Agents", each with its mark: the ones on the person's PATH to pick,
-        // the rest shown greyed.
-        let path = crate::browser::agents::path();
-        let found: Vec<Option<&'static str>> =
-            AGENTS.iter().map(|agent| agent.command_on(&path)).collect();
         // Each with its picture and the person's own keys for it, as the menu bar shows them.
         let keyed = |label: &str, kind: &str, id: &str| Entry::Item {
             label: label.into(),
@@ -30,16 +24,6 @@ impl On<'_> {
             detail: None,
             here: false,
         };
-        let agents = (AGENTS.iter().zip(&found))
-            .map(|(agent, command)| match command {
-                Some(_) => item(agent.name.to_string(), false, Some(agent.mark)),
-                None => item(
-                    format!("{} \u{2014} not installed", agent.name),
-                    true,
-                    Some(agent.mark),
-                ),
-            })
-            .collect();
         let companion = crate::kind::companion();
         let mut entries = vec![
             keyed("New Work Session", "term", "new-work-session"),
@@ -54,28 +38,15 @@ impl On<'_> {
                 .iter()
                 .map(|about| keyed(about.title, about.id, about.command())),
         );
-        entries.extend([
-            Entry::Line { line: true },
-            Entry::Sub {
-                label: "Agent Terminals".into(),
-                items: agents,
-                marked: false,
-            },
-        ]);
-        // The kinds follow the chat's line, when there is one, and the agents follow the kinds.
+        // The kinds follow the chat's line, when there is one.
         let first_kind = 3 + usize::from(companion.is_some());
-        let first_agent = first_kind + kinds.len();
         let asked = match open.pick(at, &entries) {
             Some(0) => Asked::WorkSession,
             Some(1) => Asked::Terminal(None),
             Some(2) => Asked::Board,
             Some(at) if at < first_kind => return self.open_chat(),
-            Some(at) if at < first_agent => match kinds.get(at - first_kind) {
+            Some(at) => match kinds.get(at - first_kind) {
                 Some(about) => Asked::Kind(about.id),
-                None => return,
-            },
-            Some(at) => match found.get(at - first_agent).copied().flatten() {
-                Some(command) => Asked::WorkAgent(command),
                 None => return,
             },
             None => return,
@@ -143,16 +114,6 @@ impl On<'_> {
         Some(found)
     }
 
-    /// An agent's mark where no tab is left: a terminal of the project shown that runs it, when
-    /// it is installed.
-    pub(super) fn start_agent(&self, id: &str) {
-        let path = crate::browser::agents::path();
-        let agent = AGENTS.iter().find(|agent| agent.id == id);
-        if let Some(command) = agent.and_then(|agent| agent.command_on(&path)) {
-            self.ask(Asked::Agent(command));
-        }
-    }
-
     /// The person asks for a new tab of the project shown.
     fn ask(&self, asked: Asked) {
         let Some(open) = self.deck.as_ref() else {
@@ -160,17 +121,5 @@ impl On<'_> {
         };
         let group = open.shown_project(self.shared);
         self.shared.heard(&group, Heard::Asked(asked));
-    }
-}
-
-fn item(label: String, off: bool, icon: Option<&'static str>) -> Entry {
-    Entry::Item {
-        label,
-        marked: false,
-        off,
-        icon,
-        key: None,
-        detail: None,
-        here: false,
     }
 }

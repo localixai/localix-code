@@ -137,7 +137,6 @@ impl Toolbox for Tools {
             person: false,
             window: None,
             from: Some(&grant.chat),
-            runs: None,
         };
         match desk.call(&call, args) {
             Ok(mut answered) => {

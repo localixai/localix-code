@@ -18,7 +18,6 @@ pub(super) const SOURCES: &[&dyn Source] = &[
     &Asks,
     &Boards,
     &super::terminals::Terminals,
-    &super::resumes::Resumes,
     &super::refused::Refusals,
     &super::updates::Updates,
 ];
@@ -55,24 +54,12 @@ impl Source for Asks {
                         tab,
                     )
                     .button("Show", Do::Open(Leads::Tab(tab.clone()))),
-                    Subject::Session(owner) => {
-                        let group = group(owner);
-                        let id = format!("waiting:{owner}:{}", ask.n);
-                        let event = Event::new(id, Kind::Waiting, &group, "");
-                        // It runs outside the window: its agent's program continues it here.
-                        match &ask.from {
-                            Some((program, folder)) => event.button(
-                                "Continue Here",
-                                Do::Open(Leads::Session {
-                                    owner: owner.clone(),
-                                    group,
-                                    program: program.clone(),
-                                    folder: folder.clone(),
-                                }),
-                            ),
-                            None => event,
-                        }
-                    }
+                    Subject::Session(owner) => Event::new(
+                        format!("waiting:{owner}:{}", ask.n),
+                        Kind::Waiting,
+                        &group(owner),
+                        "",
+                    ),
                 };
                 Some(event.says(&ask.words, String::new()).at(ask.at))
             })

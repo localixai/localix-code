@@ -33,7 +33,7 @@ const CARDS: Card[] = [
   {
     tag: 'Board',
     title: 'Work handed out card by card',
-    text: 'The project’s kanban, kept in the project as `.localix/board.json` for git. Hand a card to an agent and it starts in a terminal of the project; what it hands in comes back to Review, and only you accept.',
+    text: 'The project’s kanban, kept in the project as `.localix/board.json` for git. Hand a card to an agent and it starts in a chat beside the board; what it hands in comes back to Review, and only you accept.',
     links: [{ href: `${DOCS}/board`, label: 'The board' }],
     media: shot('board'),
   },

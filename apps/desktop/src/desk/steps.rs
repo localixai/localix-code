@@ -143,8 +143,8 @@ impl Desk {
     /// worked in last (the step before's, among steps).
     fn with_tab(&self, call: &Call, step: &Value) -> Result<Value, String> {
         let tabbed = match text(step, "action") {
-            // With no tab, an ask or a session's id is the caller's session's own.
-            Some("interact") => step.get("ask").is_none() && step.get("session").is_none(),
+            // With no tab, an ask is the caller's session's own.
+            Some("interact") => step.get("ask").is_none(),
             Some("screenshot") => true,
             _ => false,
         };

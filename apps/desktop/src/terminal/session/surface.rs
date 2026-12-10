@@ -3,11 +3,8 @@
 //! names it: keys, text, the pointer (`daemon/pointer.rs`), the wheel, focus, pastes, and this
 //! viewer's own scrolling, selection and find. What is told is queued and sent by the
 //! connection's writer; the window's thread waits only for what it must show at once (a copy's
-//! text, a find's count, the link under the pointer), each for at most [`ASK_MOST`]. And what the
-//! view offers beside the prompt (an agent's session to go on with), until the person clicks it
-//! or types at the prompt.
+//! text, a find's count, the link under the pointer), each for at most [`ASK_MOST`].
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -29,8 +26,7 @@ type Asked = ((u16, u16), Option<Link>);
 
 /// What a session keeps for its view: which Option key is Alt, the size last told, the
 /// pointer's state, where this viewer's find is, the link last asked for (until a frame changes
-/// what the cells hold: the view asks at every move of the pointer while ⌘ is held), and what
-/// the view offers beside the prompt.
+/// what the cells hold: the view asks at every move of the pointer while ⌘ is held).
 #[derive(Default)]
 pub(super) struct Viewed {
     meta: OptionMeta,
@@ -39,7 +35,6 @@ pub(super) struct Viewed {
     pointer: Pointer,
     found: Count,
     link: Option<Asked>,
-    offer: Option<Offer>,
 }
 
 impl Viewed {
@@ -57,28 +52,12 @@ impl Viewed {
     }
 }
 
-/// Words the view shows beside the prompt, and what a click on them does.
-struct Offer {
-    words: String,
-    take: Arc<dyn Fn() + Send + Sync>,
-}
-
 impl Session {
-    /// The view offers `words` beside the shell's prompt from now on, the person's click on them
-    /// calling `take` once; none: nothing is offered. It goes as the person types at the prompt.
-    pub fn offer(&self, offered: Option<(String, Arc<dyn Fn() + Send + Sync>)>) {
-        self.shared.lock().viewed.offer = offered.map(|(words, take)| Offer { words, take });
-        self.shared.changed();
-    }
-
     /// What the person typed, `said` as the bytes it stands for: told to the shell's steps and
     /// to what waited for them.
     fn keyed(&self, said: &str) {
         if read::edits_the_line(said) {
-            let mut state = self.shared.lock();
-            state.shell.typed_in(true);
-            // The person is at the prompt: what the view offered there is not wanted now.
-            state.viewed.offer = None;
+            self.shared.lock().shell.typed_in(true);
         }
         self.attended(said);
     }
@@ -110,13 +89,7 @@ impl Session {
 
 impl Surface for Session {
     fn frame(&self, into: &mut Frame, full: bool) -> bool {
-        let mut state = self.shared.lock();
-        let drawn = state.screen.fill(into, full);
-        let offer = (state.viewed.offer.as_ref()).map(|offer| offer.words.clone());
-        // An offer changes nothing the daemon draws: the frame is new for its line.
-        let offered = into.offer != offer;
-        into.offer = offer;
-        drawn || offered
+        self.shared.lock().screen.fill(into, full)
     }
 
     fn resize(&self, columns: u16, lines: u16, cell: CellPixels) {
@@ -289,14 +262,6 @@ impl Surface for Session {
 
     fn hides_input(&self) -> bool {
         self.shared.lock().heard.secret
-    }
-
-    fn take_offer(&self) {
-        let taken = self.shared.lock().viewed.offer.take();
-        if let Some(offer) = taken {
-            (offer.take)();
-            self.shared.changed();
-        }
     }
 }
 

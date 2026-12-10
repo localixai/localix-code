@@ -1,12 +1,12 @@
-//! The strip's page as it is built: its one script run by its hash, the agents' marks in it as
-//! data, its empty places, its bars as tall as the window lays them out, the status bar; and
-//! the side's width held as the layout holds it.
+//! The strip's page as it is built: its one script run by its hash, its empty places, its bars as
+//! tall as the window lays them out, the status bar; and the side's width held as the layout holds
+//! it.
 
 use super::*;
 
 #[test]
 fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
-    let page = page("{}");
+    let page = page();
     assert!(page.contains("function resizeHandle("));
     assert!(!page.contains("/*RESIZE_HANDLES*/"));
     assert!(!page.contains("<script src="));
@@ -14,7 +14,7 @@ fn the_assembled_page_contains_its_resize_helper_and_no_external_script() {
 
 #[test]
 fn the_status_bar_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
-    let page = page("{}");
+    let page = page();
     let (_, foot) = page.split_once("id=\"status\"").expect("the status bar");
     let (foot, _) = foot.split_once("</div>").expect("its first side ends");
     // The same quiet icon button as Settings, named for assistive tools and its tooltip.
@@ -33,7 +33,7 @@ fn the_status_bar_holds_the_cup_beside_settings_and_it_asks_for_the_tip_page() {
 
 #[test]
 fn the_status_bar_shows_the_projects_terminal_in_one_click() {
-    let page = page("{}");
+    let page = page();
     let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
     assert!(bar.contains(r#"id="stt" aria-label="Show Terminal" title="Show Terminal""#));
     // What its key does: the project's terminal in front, else a new one.
@@ -44,7 +44,7 @@ fn the_status_bar_shows_the_projects_terminal_in_one_click() {
 
 #[test]
 fn the_page_runs_its_one_script_by_its_hash() {
-    let page = page("{}");
+    let page = page();
     let script = page
         .split_once("<script>")
         .and_then(|(_, s)| s.split_once("</script>").map(|(script, _)| script));
@@ -63,16 +63,6 @@ fn the_page_runs_its_one_script_by_its_hash() {
     assert!(!page.contains("{{"), "every place is filled");
 }
 
-#[test]
-fn the_agents_marks_reach_the_page_as_data_that_never_ends_its_element() {
-    let marks = r#"{"x":"</script><script>alert(1)</script>"}"#;
-    let page = page(marks);
-    // JSON's own escape of `<`, which the script's parse reads back as it was.
-    let escaped = marks.replace('<', concat!("\\", "u003c"));
-    assert!(page.contains(&format!("id=\"marks\">{escaped}</script>")));
-    assert!(!page.contains("</script><script>alert(1)"));
-}
-
 /// The height a rule of the built page gives, in its own words (`38px`).
 fn rule_height(page: &str, selector: &str) -> Option<String> {
     let rule = page.split(&format!("\n{selector}{{")).nth(1)?;
@@ -83,7 +73,7 @@ fn rule_height(page: &str, selector: &str) -> Option<String> {
 
 #[test]
 fn the_page_draws_its_bars_as_tall_as_the_window_lays_them_out() {
-    let page = page("{}");
+    let page = page();
     // The bar is a compact toolbar's height, the tabs' row the rest of the strip; a pane's
     // second row (`TOOLS`) is a toolbar's.
     let px = |points: f64| Some(format!("{points}px"));
@@ -153,7 +143,7 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
 
 #[test]
 fn the_title_bar_creates_and_the_sessions_list_starts_a_session() {
-    let page = page("{}");
+    let page = page();
     assert!(page.contains("id=\"nt\" title=\"Create\" aria-label=\"Create\""));
     // The sessions' list has one quiet button of its own: a new work session, as ⌥⌘N.
     assert!(page.contains("id=\"sn\" aria-label=\"New Work Session\""));
@@ -168,7 +158,7 @@ fn the_documents_row_scrolls_and_never_narrows_a_tab() {
     assert!(PAGE.contains("html[data-part=docs] #tabs .t{flex:none;max-width:220px;"));
     // The row is the pages' one sideways row: the one in sight is brought into view, a wheel
     // turned up and down moves it, and an edge with more past it fades.
-    let page = page("{}");
+    let page = page();
     for part in ["across(row, \".t.on\")", "function across(", "\"wheel\""] {
         assert!(page.contains(part), "{part}");
     }
@@ -180,7 +170,7 @@ fn the_documents_row_scrolls_and_never_narrows_a_tab() {
 
 #[test]
 fn the_status_bar_draws_the_apps_items_where_its_right_side_begins() {
-    let page = page("{}");
+    let page = page();
     let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
     // Before the sessions at work and Terminal, as the host lists them (status_items.rs).
     let (items, sessions) = (bar.find("id=\"sp\""), bar.find("id=\"stw\""));
@@ -190,7 +180,7 @@ fn the_status_bar_draws_the_apps_items_where_its_right_side_begins() {
 
 #[test]
 fn the_status_bar_scrolls_sideways_and_cuts_no_item() {
-    let page = page("{}");
+    let page = page();
     let (_, bar) = page.split_once("id=\"status\"").expect("the status bar");
     // Its items are one row inside the bar, so the bar's hairline never fades with them.
     assert!(bar.trim_start().contains("<div id=\"str\">"));
@@ -205,7 +195,7 @@ fn the_status_bar_scrolls_sideways_and_cuts_no_item() {
 
 #[test]
 fn the_strips_other_rows_of_words_scroll_sideways_rather_than_cut() {
-    let page = page("{}");
+    let page = page();
     // The Files view's band names the folder whole, beside its menu.
     assert!(page.contains("across(folderName)"));
     let cut = "#fhn{flex:1;min-width:0;padding:0 4px;color:var(--ink-2);font-size:13px;line-height:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";

@@ -1,10 +1,8 @@
 //! The links in the view: while Command is held, the link under the pointer (one its program gave,
 //! or an http or https address in its line) is underlined and the pointer is a hand; a
 //! Command-click opens it where the window says (`term_links.rs`: in a tab, in the default
-//! browser, or asked). Without Command a click selects or goes to the program as any other. What
-//! the view offers beside the prompt (`overlay::offered`) is such a link without Command: lit
-//! and a hand under the pointer, its click taken by the terminal. And the pointer's shape over
-//! the view.
+//! browser, or asked). Without Command a click selects or goes to the program as any other. And
+//! the pointer's shape over the view.
 
 use std::sync::Arc;
 
@@ -12,7 +10,6 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 
-use super::overlay::{OFFER, offer_at};
 use super::view::TermView;
 use crate::surface::{Link, Mods, Surface};
 
@@ -25,17 +22,14 @@ fn cell(view: &TermView, at: (f64, f64)) -> Option<(u16, u16)> {
     super::acts::cell_at(&state.frame, state.painter.as_ref()?.cell(), at)
 }
 
-/// The link under `at`: the offer, else one while `command` is held, as the terminal says it.
+/// The link under `at` while `command` is held, as the terminal says it.
 fn under(view: &TermView, at: (f64, f64), command: bool) -> Option<Link> {
-    let (column, y) = cell(view, at)?;
-    let offer = view
-        .state()
-        .and_then(|state| offer_at(&state.frame, column, y));
-    if offer.is_some() {
-        return offer;
+    if !command {
+        return None;
     }
+    let (column, y) = cell(view, at)?;
     let surface: Arc<dyn Surface> = super::events::surface(view)?;
-    command.then(|| surface.link_at(column, y)).flatten()
+    surface.link_at(column, y)
 }
 
 /// The pointer is at `at` with `flags` held: the link under it underlined while Command is,
@@ -67,24 +61,13 @@ pub(super) fn flags(view: &TermView, flags: usize) {
     }
 }
 
-/// A press at `at` with `mods` held: the offer under it taken, or the link under it opened when
-/// Command is; whether it was.
+/// A press at `at` with `mods` held: the link under it opened when Command is; whether it was.
 pub(super) fn open(view: &TermView, at: (f64, f64), mods: Mods) -> bool {
     let command = mods.has(Mods::SUPER) && !mods.has(Mods::ALT);
     let Some(link) = under(view, at, command) else {
         return false;
     };
-    if link.uri == OFFER {
-        if let Some(surface) = super::events::surface(view) {
-            surface.take_offer();
-        }
-        if let Some(mut state) = view.state() {
-            state.link = None;
-            state.frame.link.clear();
-        }
-        shape(view);
-        view.redraw(true);
-    } else if let Some(state) = view.state() {
+    if let Some(state) = view.state() {
         (state.opens)(&link.uri);
     }
     true

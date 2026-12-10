@@ -1,28 +1,26 @@
 //! What the window's search can find, read from what the strip was told: the project's sessions
 //! (S), the projects (its places), the commands of the shortcut table with their keys as Settings
-//! sets them, and the coding agents installed (AG). Each entry says what it is, how it is drawn
-//! and the one strip message that opens it; none is a copy of an owner's list.
+//! sets them. Each entry says what it is, how it is drawn and the one strip message that opens
+//! it; none is a copy of an owner's list.
 import { contains, match, type Range } from './match'
 
 interface Tab {
-  key: string; kind: string; title: string; name?: string; work?: string; agent?: string
+  key: string; kind: string; title: string; work?: string
   picture?: string; group: string; of?: string; waits?: string
 }
 interface Place { key: string; name: string; folder: string; marked?: boolean }
 interface Command { id: string; title: string; group: string; does: string }
-interface Agent { id: string; name: string }
 
 export interface Told {
   tabs: Tab[]; shown: string | null; project: string; places: Place[]
-  commands: Command[]; keys: Record<string, string>; agents: Agent[]
+  commands: Command[]; keys: Record<string, string>
 }
 
 export type Look =
   | { readonly tab: Tab }
   | { readonly glyph: string }
-  | { readonly agent: string }
 
-export const SCOPES = ['Sessions', 'Commands', 'Projects', 'Agents'] as const
+export const SCOPES = ['Sessions', 'Commands', 'Projects'] as const
 export type Scope = (typeof SCOPES)[number]
 
 export interface Entry {
@@ -57,8 +55,8 @@ function sessions(told: Told): Entry[] {
   return ours.map((tab) => ({
     id: `s ${tab.key}`,
     scope: 'Sessions' as const,
-    title: tab.work || tab.name || tab.title || 'New Tab',
-    detail: tab.work ? tab.name || '' : tab.agent ? tab.title : '',
+    title: tab.work || tab.title || 'New Tab',
+    detail: '',
     look: { tab },
     does: `show ${tab.key}`,
     ...(tab.waits ? { waits: tab.waits } : {}),
@@ -90,18 +88,9 @@ const projects = (told: Told): Entry[] => told.places.map((place, at) => ({
   does: `project ${at}`,
 }))
 
-const agents = (told: Told): Entry[] => told.agents.map((agent) => ({
-  id: `a ${agent.id}`,
-  scope: 'Agents' as const,
-  title: `New ${agent.name}`,
-  detail: '',
-  look: { agent: agent.id },
-  does: `agent ${agent.id}`,
-}))
-
 /** Every entry, sessions first. `kinds` names, by what a command does, the kind whose tab it opens (its glyph). */
 export function entries(told: Told, kinds: Record<string, string> = {}): Entry[] {
-  return [...sessions(told), ...commands(told, kinds), ...projects(told), ...agents(told)]
+  return [...sessions(told), ...commands(told, kinds), ...projects(told)]
 }
 
 /** The entries that answer `query`, best first; on a tie, the list's own order. */
@@ -109,7 +98,7 @@ export function search(all: readonly Entry[], query: string): Found[] {
   const found: Found[] = []
   for (const entry of all) {
     const hit = match(query, entry.title)
-    // The detail (a folder, an agent's words) answers only with whole words: scattered letters
+    // The detail (a folder) answers only with whole words: scattered letters
     // would find nearly anything in a sentence.
     if (hit) found.push({ ...entry, score: hit.score, ranges: hit.ranges })
     else if (contains(query, `${entry.title} ${entry.detail}`)) found.push({ ...entry, score: 20, ranges: [] })
@@ -120,7 +109,7 @@ export function search(all: readonly Entry[], query: string): Found[] {
 
 /** How many of `found` each scope holds. */
 export function counts(found: readonly Found[]): Record<Scope | 'All', number> {
-  const out = { All: found.length, Sessions: 0, Commands: 0, Projects: 0, Agents: 0 }
+  const out = { All: found.length, Sessions: 0, Commands: 0, Projects: 0 }
   for (const entry of found) out[entry.scope]++
   return out
 }

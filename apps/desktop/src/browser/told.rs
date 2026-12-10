@@ -262,8 +262,6 @@ pub enum Asked {
     Terminal(Option<std::path::PathBuf>),
     /// Start a separate work session rather than adding another terminal to this one.
     WorkSession,
-    /// An agent terminal added to the current work session.
-    WorkAgent(&'static str),
     /// A file of theirs in a tab: its path. Text opens in an editor; what is not text, and a
     /// picture written as text, opens as the system opens it.
     File(std::path::PathBuf),
@@ -283,16 +281,6 @@ pub enum Asked {
     Board,
     /// The project's tab of a kind that draws itself, by the kind's name, opened or shown.
     Kind(&'static str),
-    /// A coding agent's program, in a terminal of theirs in the project's folder: its command.
-    Agent(&'static str),
-    /// A coding agent started on a card of the board, in a terminal of theirs in the project's
-    /// folder: its command line (its first prompt in it) and the terminal's title (`c3 · codex`).
-    Worker {
-        command: String,
-        title: String,
-        /// Its name on the board: who it is in its terminal.
-        who: String,
-    },
     /// A turn's changes a chat showed (`{title, files}`, each file's path whole), in a tab of
     /// the session in sight (`Kind::shows_changes`).
     Changes(serde_json::Value),
@@ -304,15 +292,6 @@ pub enum Asked {
     ChatScreen {
         screen: &'static str,
         chat: Option<String>,
-    },
-    /// A coding agent's session continued in a terminal of theirs, in the folder of the project
-    /// it works in: the command line that continues it and the terminal's title. `waits` is
-    /// whose wait in the Event Center it answers once the terminal opened.
-    Session {
-        command: String,
-        title: String,
-        folder: std::path::PathBuf,
-        waits: String,
     },
     /// A closed tab of the project's history, opened again: its row in the ledger.
     Again(i64),

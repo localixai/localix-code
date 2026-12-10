@@ -145,9 +145,7 @@ pub(super) fn strip_page(
     proxy: EventLoopProxy<Cmd>,
     part: Part,
 ) -> Result<WebView, String> {
-    // Every part draws the agents' marks (the side's tabs, the bar's crumbs and offer).
-    let marks = super::super::agents::marks();
-    let page = frame::dress(&strip::page(&marks), look);
+    let page = frame::dress(&strip::page(), look);
     let page = match part {
         Part::Strip => page,
         Part::Side => page.replacen("<html", "<html data-part=\"side\"", 1),

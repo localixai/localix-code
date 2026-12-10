@@ -6,10 +6,7 @@
 //! program it does not know runs until it is closed, its input echoed as a terminal's is.
 //!
 //! A shell given [`UNMARKED`] marks nothing, as one localixd cannot mark. A line typed while
-//! nothing reads waits for what reads next. `claude` is a stand-in for the coding agent: it says what it was started with, a moment later
-//! `ready`, and waits for a line under its own name, as the agent waits for the person; with
-//! [`AGENT_EXIT`] among the terminal's variables it ends with that status at once, as one whose
-//! session is not found does.
+//! nothing reads waits for what reads next.
 
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -18,14 +15,8 @@ use super::words::{self, Step};
 
 mod run;
 
-/// The variable that makes the stand-in agent end at once, with its value as its status.
-pub const AGENT_EXIT: &str = "LOCALIX_STAND_IN_AGENT_EXIT";
-
 /// The variable that makes the person's shell mark nothing, as a shell localixd cannot mark.
 pub const UNMARKED: &str = "LOCALIX_STAND_IN_UNMARKED";
-
-/// What the stand-in agent does once it said how it was started.
-const AGENT_WAITS: &str = "sleep 0.3; echo ready; read line";
 
 /// A mark the shell says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

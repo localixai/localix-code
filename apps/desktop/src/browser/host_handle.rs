@@ -15,14 +15,13 @@ use super::super::strip::{Click, Key};
 use super::{Browser, Cmd, Dressing, GitFor, Heard, NAV_PAGE, STRIP, TABS};
 
 impl Browser {
-    /// A tab `id` (unique among the panels: a terminal session's id) titled `title` in the window, showing `html` (a page of the caller's, which paints
-    /// run frames in), shown once it opens; it closes when the panel is dropped. It opens the
-    /// window when none is.
+    /// A tab `id` (unique among the panels: a terminal session's id) titled `title` in the window,
+    /// showing `html` (a page of the caller's, which paints run frames in), shown once it opens; it
+    /// closes when the panel is dropped. It opens the window when none is.
     pub fn panel(&self, id: u32, title: &str, html: String) -> Panel {
         let proxy = self.proxy.clone();
         let panel = Panel::new(id, Box::new(move |cmd| proxy.send_event(cmd).is_ok()));
         let slot = Arc::clone(&panel.slot);
-        let html = super::super::agents::marked(html);
         let open = Cmd::Panel((
             id,
             title.to_string(),
@@ -158,14 +157,6 @@ impl Browser {
     pub fn center(&self, events: String) {
         *crate::lock(&self.shared.center) = events;
         let _ = self.proxy.send_event(Cmd::Strip);
-    }
-
-    /// Terminal `key` runs `program` in front now (none: none known): a coding agent there is
-    /// shown as such, by its mark.
-    pub fn runs(&self, key: &str, program: Option<&str>) {
-        if self.shared.fronts.runs(key, program) {
-            let _ = self.proxy.send_event(Cmd::Strip);
-        }
     }
 
     /// Terminal `key`'s program says it is at work (none: it is not): its tab is marked so.

@@ -78,30 +78,22 @@ function Notice({ notice, dismiss }: { notice: BoardState['notice']; dismiss: ()
 type Menus = Pick<Controls, 'run' | 'moveMenu' | 'menu'>
 type Base = Omit<Controls, keyof Menus>
 
-function boardMenus({ state, bridge, act, fold, move, open, arm }:
-  { state: BoardState; bridge: Bridge } & Base): Menus {
-  // Each agent's program in a terminal, then a chat of the person's on its default agent.
-  const runs = (card: Card, agent: string) => () => { fold('doing', false); act({ op: 'run', card: card.id, agent }) }
-  const agents = (card: Card): KitEntry[] => [
-    ...(state.agents.length
-      ? state.agents.map((agent) => ({ label: agent.name, run: runs(card, agent.id) }))
-      : [{ label: 'No Agents Installed', off: true }]),
-    { line: true },
-    { label: 'In a Chat', run: runs(card, 'chat') },
-  ]
+function boardMenus({ bridge, act, fold, move, open, arm }:
+  { bridge: Bridge } & Base): Menus {
+  const run = (card: Card) => { fold('doing', false); act({ op: 'run', card: card.id, agent: 'chat' }) }
   const moves = (card: Card): KitEntry[] => columns.map(([column, label]) => ({
     label, marked: column === card.column, off: column === card.column,
     run: () => move(card.id, column),
   }))
   return {
-    run: (card, anchor) => bridge.under(anchor, agents(card)),
+    run,
     moveMenu: (card, anchor) => bridge.under(anchor, moves(card)),
     menu: (card, x, y) => bridge.menu(x, y, [
       { label: 'Open', run: () => open(card.id) },
       card.column === 'review' && { label: 'Accept', run: () => act({ op: 'accept', card: card.id }) },
       card.column === 'review' && { label: 'Send Back…', run: () => open(card.id, true) },
       !!card.blocked && { label: 'Unblock', run: () => act({ op: 'unblock', card: card.id }) },
-      waiting(card) && { label: 'Run With', items: agents(card) },
+      waiting(card) && { label: 'Run in a Chat', run: () => run(card) },
       { line: true },
       { label: 'Move To', items: moves(card) },
       !closed(card) && { label: 'Discard', run: () => move(card.id, 'discarded') },
@@ -216,7 +208,7 @@ export function Board({ model, bridge }: { model: BoardModel; bridge: Bridge }) 
   const fold = (key: Column, folded: boolean) => setFolds((previous) => ({ ...previous, [key]: folded }))
   const move = (card: string, to: Column, before?: string | null) => { fold(to, false); act({ op: 'move', card, to, before }) }
   const base: Base = { act, fold, move, ...inspector }
-  const controls: Controls = { ...base, ...boardMenus({ state, bridge, ...base }) }
+  const controls: Controls = { ...base, ...boardMenus({ bridge, ...base }) }
   return <div className={inspector.card ? 'board-view inspecting' : 'board-view'} ref={root}
     onCompositionStart={() => model.hold('composition')} onCompositionEnd={() => model.release('composition')}>
     <Style>{boardStyle}</Style>

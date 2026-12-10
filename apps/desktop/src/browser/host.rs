@@ -64,8 +64,6 @@ pub(super) struct Shared {
     pub(super) in_use: std::sync::atomic::AtomicI64,
     /// Where the person put the window, for the process.
     pub(super) kept: Mutex<super::placement::Kept>,
-    /// What the offer bar knows, and the agents in the terminals.
-    pub(super) fronts: super::fronts::Fronts,
     /// Where each terminal is now (its program's folder), by tab key: its menu works there.
     pub(super) folders: Mutex<HashMap<String, std::path::PathBuf>>,
     /// The terminals whose program says it is at work, by tab key: their tabs are marked so.

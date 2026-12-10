@@ -41,14 +41,14 @@ fn next(heard: &Receiver<Prefs>) -> Option<Prefs> {
 #[test]
 fn every_setting_is_read_and_another_clients_change_is_heard() {
     let kept = Arc::new(Mutex::new(prefs(&[(
-        "desktop.resume-agents",
+        "desktop.command-notice",
         json!("off"),
     )])));
     let fake = Fake::new(keeping(&kept));
     let client = Client::new(fake.socket.clone(), never());
     let (hearer, heard) = hearer();
     let read = client.hear_prefs(hearer);
-    assert_eq!(read, Ok(prefs(&[("desktop.resume-agents", json!("off"))])));
+    assert_eq!(read, Ok(prefs(&[("desktop.command-notice", json!("off"))])));
     let changed = prefs(&[("desktop.command-notice", json!("5m"))]);
     fake.push(&notify(PREFS_CHANGED, json!({ "prefs": changed })));
     assert_eq!(next(&heard), Some(changed));
@@ -96,12 +96,15 @@ fn a_daemon_that_keeps_no_settings_is_said_to_be_too_old() {
 
 #[test]
 fn after_the_daemon_restarts_every_setting_is_read_again() {
-    let kept = Arc::new(Mutex::new(prefs(&[("desktop.resume-agents", json!("on"))])));
+    let kept = Arc::new(Mutex::new(prefs(&[(
+        "desktop.command-notice",
+        json!("30s"),
+    )])));
     let fake = Arc::new(Fake::new(keeping(&kept)));
     // The starter is the daemon started again, its settings changed while it was away.
     let (again, kept_again) = (Arc::clone(&fake), Arc::clone(&kept));
     let start: Starter = Arc::new(move || {
-        *kept_again.lock().unwrap() = prefs(&[("desktop.resume-agents", json!("off"))]);
+        *kept_again.lock().unwrap() = prefs(&[("desktop.command-notice", json!("off"))]);
         again.listen(keeping(&kept_again));
         Ok(())
     });
@@ -111,7 +114,7 @@ fn after_the_daemon_restarts_every_setting_is_read_again() {
     fake.stop();
     assert_eq!(
         next(&heard),
-        Some(prefs(&[("desktop.resume-agents", json!("off"))]))
+        Some(prefs(&[("desktop.command-notice", json!("off"))]))
     );
     assert_eq!(fake.sent(PREFS_GET, 2).len(), 2);
 }

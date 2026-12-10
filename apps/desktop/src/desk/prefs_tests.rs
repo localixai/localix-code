@@ -15,7 +15,7 @@ use crate::browser::DaemonSettings;
 use crate::terminal::daemon::fake::{Fake, keeping, notify};
 use crate::terminal::daemon::{Client, Starter};
 
-const RESUME: &str = "desktop.resume-agents";
+const NOTICE: &str = "desktop.command-notice";
 
 fn never() -> Starter {
     Arc::new(|| Err("no localixd to start".into()))
@@ -44,10 +44,10 @@ fn drawn(drawn: &Receiver<Option<String>>) -> Result<Option<String>, RecvTimeout
 
 #[test]
 fn the_settings_are_read_from_localixd_as_the_app_reaches_it() {
-    let fake = Fake::new(keeping(&kept(&[(RESUME, json!("off"))])));
+    let fake = Fake::new(keeping(&kept(&[(NOTICE, json!("off"))])));
     let (held, shown, painted) = held();
     heard(&Client::new(fake.socket, never()), held, &shown);
-    assert_eq!(held.resumes(Duration::ZERO), Some(false));
+    assert_eq!(held.notice_word(), Some(json!("off")));
     assert_eq!(drawn(&painted), Ok(None), "Settings drawn as read");
 }
 
@@ -56,7 +56,7 @@ fn where_localixd_keeps_none_they_are_the_defaults() {
     let fake = Fake::new(keeping(&kept(&[("chat.enter-sends", json!(true))])));
     let (held, shown, _painted) = held();
     heard(&Client::new(fake.socket, never()), held, &shown);
-    assert_eq!(held.resumes(Duration::ZERO), Some(true));
+    assert_eq!(held.notice_word(), Some(json!("30s")));
 }
 
 #[test]
@@ -69,10 +69,10 @@ fn another_clients_change_is_held_and_settings_drawn_with_it() {
     assert_eq!(drawn(&painted), Ok(None));
     fake.push(&notify(
         "_ai.localix/prefs/changed",
-        json!({ "prefs": { RESUME: "off" } }),
+        json!({ "prefs": { NOTICE: "off" } }),
     ));
     assert_eq!(drawn(&painted), Ok(None), "drawn again");
-    assert_eq!(held.resumes(Duration::ZERO), Some(false));
+    assert_eq!(held.notice_word(), Some(json!("off")));
 }
 
 #[test]
@@ -80,16 +80,16 @@ fn the_persons_change_is_set_in_localixd_and_held_from_its_answer() {
     let fake = Fake::new(keeping(&kept(&[])));
     let client = Client::new(fake.socket.clone(), never());
     let (held, shown, painted) = held();
-    set(Some(&client), held, RESUME, &json!("off"), &shown);
+    set(Some(&client), held, NOTICE, &json!("off"), &shown);
     let sent = fake.sent("_ai.localix/prefs/set", 1);
-    assert_eq!(sent[0]["params"], json!({ "key": RESUME, "value": "off" }));
-    assert_eq!(held.resumes(Duration::ZERO), Some(false));
+    assert_eq!(sent[0]["params"], json!({ "key": NOTICE, "value": "off" }));
+    assert_eq!(held.notice_word(), Some(json!("off")));
     assert_eq!(drawn(&painted), Ok(None));
 }
 
 #[test]
 fn a_change_localixd_refuses_is_drawn_with_its_words_and_nothing_held_changes() {
-    let fake = Fake::new(keeping(&kept(&[(RESUME, json!("off"))])));
+    let fake = Fake::new(keeping(&kept(&[(NOTICE, json!("off"))])));
     let client = Client::new(fake.socket, never());
     let (held, shown, painted) = held();
     heard(&client, held, &shown);
@@ -99,8 +99,8 @@ fn a_change_localixd_refuses_is_drawn_with_its_words_and_nothing_held_changes() 
         drawn(&painted),
         Ok(Some("localixd keeps at most 256 settings".into()))
     );
-    assert_eq!(held.resumes(Duration::ZERO), Some(false));
-    set(None, held, RESUME, &json!("on"), &shown);
+    assert_eq!(held.notice_word(), Some(json!("off")));
+    set(None, held, NOTICE, &json!("1m"), &shown);
     assert!(
         drawn(&painted).is_ok_and(|error| error.is_some()),
         "no localixd here"
@@ -108,10 +108,10 @@ fn a_change_localixd_refuses_is_drawn_with_its_words_and_nothing_held_changes() 
 }
 
 #[test]
-fn with_localixd_not_reached_resuming_is_not_known() {
+fn with_localixd_not_reached_nothing_is_known() {
     let fake = Fake::new(keeping(&kept(&[])));
     fake.stop();
     let (held, shown, _painted) = held();
     heard(&Client::new(fake.socket, never()), held, &shown);
-    assert_eq!(held.resumes(Duration::from_secs(5)), None);
+    assert_eq!(held.notice_word(), None);
 }

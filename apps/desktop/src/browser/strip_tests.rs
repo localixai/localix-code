@@ -25,7 +25,6 @@ fn the_tabs_reach_the_page_as_data() {
             title: "</script><img src=x onerror=alert(1)>".into(),
             detail: "/work/\"><b>".into(),
             group: "proj".into(),
-            agent: None,
             marks: Marks::default(),
             of: None,
             work: None,
@@ -36,7 +35,6 @@ fn the_tabs_reach_the_page_as_data() {
             title: "session 2 · python3".into(),
             detail: String::new(),
             group: "proj".into(),
-            agent: None,
             marks: Marks::default(),
             of: None,
             work: None,
@@ -74,7 +72,6 @@ fn an_empty_title_reads_as_what_the_tab_is() {
         title: String::new(),
         detail: String::new(),
         group: String::new(),
-        agent: None,
         marks: Marks::default(),
         of: None,
         work: None,
@@ -90,7 +87,6 @@ fn item(key: Key, title: &str, group: &str) -> Item {
         title: title.into(),
         detail: String::new(),
         group: group.into(),
-        agent: None,
         marks: Marks::default(),
         of: None,
         work: None,
@@ -252,13 +248,12 @@ fn a_board_is_a_panel_past_the_terminals_named_b() {
 }
 
 #[test]
-fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
+fn a_terminal_running_an_agent_is_named_as_any_terminal_is() {
     let items = [Item {
         key: Key(3),
         title: "session 3 · claude --resume".into(),
         detail: "Fix the cart button".into(),
         group: "proj".into(),
-        agent: None,
         marks: Marks::default(),
         of: None,
         work: None,
@@ -274,8 +269,12 @@ fn a_terminal_running_an_agent_carries_its_mark_and_what_it_does() {
     )
     .unwrap();
     let tab = &data["tabs"][0];
-    assert_eq!(tab["agent"], "claude");
-    assert_eq!(tab["name"], "Claude Code");
+    // A program typed into a terminal is a program like any other: no mark, no name of its own.
+    assert_eq!(tab["title"], "session 3 · claude --resume");
+    assert!(
+        tab.get("agent").is_none() && tab.get("name").is_none(),
+        "{tab}"
+    );
     assert_eq!(tab["detail"], "Fix the cart button");
 }
 
@@ -298,14 +297,6 @@ fn none() -> Projects<'static> {
         shown: "",
         places: vec![],
     }
-}
-
-#[test]
-fn the_page_is_told_the_agents_installed_as_data() {
-    let told = starts(r#"[{"at":0,"id":"claude","name":"Claude Code"}]"#);
-    assert_eq!(told, r#"AG([{"at":0,"id":"claude","name":"Claude Code"}])"#);
-    // What is not a list of agents is none of them, never script.
-    assert_eq!(starts("alert(1)"), "AG([])");
 }
 
 /// A tab's glyph and its close mark are line icons: without the rule that strokes them, every

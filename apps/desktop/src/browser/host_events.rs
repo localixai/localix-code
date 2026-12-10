@@ -56,7 +56,6 @@ where
 
     platform::watch_display(&proxy);
     platform::watch_presses(&proxy);
-    super::super::agents::learn(&proxy);
     settings_tab::watch_updates(&shared, &proxy);
     let mut looping = Looping {
         windows: Windows::new(),
@@ -282,7 +281,6 @@ pub(super) fn fresh() -> Arc<Shared> {
         arranged: Mutex::default(),
         in_use: std::sync::atomic::AtomicI64::new(0),
         kept: Mutex::new(crate::browser::placement::recalled()),
-        fronts: crate::browser::fronts::Fronts::default(),
         folders: Mutex::default(),
         working: Mutex::default(),
         trees: Mutex::default(),

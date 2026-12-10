@@ -153,7 +153,7 @@ pub(super) fn daemon_here() -> Option<&'static Client> {
     if cfg!(feature = "test-server") {
         return None;
     }
-    let path = crate::browser::fresh_commands_path();
+    let path = crate::browser::login_path();
     let here = crate::update::localixd().look(path.as_deref()).is_some();
     super::term::daemon_client().filter(|_| here)
 }

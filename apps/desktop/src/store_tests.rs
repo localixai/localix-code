@@ -84,6 +84,41 @@ fn a_tab_kept_from_before_sessions_opens_as_one_once_its_mark_is_gone() {
 }
 
 #[test]
+fn the_agents_a_run_before_kept_go_and_their_panes_stay() {
+    let scratch = Scratch::new();
+    let path = scratch.path().join("old.db");
+    // A database as the build before this step left it, a terminal's agent kept in it.
+    {
+        let old = Connection::open(&path).unwrap();
+        for step in &STEPS[..12] {
+            old.execute_batch(step).unwrap();
+        }
+        old.pragma_update(None, "user_version", 12).unwrap();
+        old.execute_batch(
+            "INSERT INTO projects (id, path, name, created, opened) VALUES (1, '/p', 'p', 1, 1);
+             INSERT INTO panes (id, project, kind, place, opened) VALUES (3, 1, 'term', 0, 1);
+             INSERT INTO agent_sessions (pane, agent, argv, at) VALUES (3, 'claude', '[]', 1);",
+        )
+        .unwrap();
+    }
+    let store = Store::open(&path).unwrap();
+    assert_eq!(steps(&store), STEPS.len());
+    let panes: i64 = store
+        .read(|db| {
+            db.query_row("SELECT COUNT(*) FROM panes", [], |row| row.get(0))
+                .map_err(|why| why.to_string())
+        })
+        .unwrap();
+    assert_eq!(panes, 1, "the terminal's pane is kept");
+    let kept = store.read(|db| {
+        db.prepare("SELECT * FROM agent_sessions")
+            .map(drop)
+            .map_err(|why| why.to_string())
+    });
+    assert!(kept.is_err(), "no coding agent of a terminal is kept");
+}
+
+#[test]
 fn a_database_is_made_with_every_step_and_opened_again_as_it_was() {
     let scratch = Scratch::new();
     let path = scratch.path().join("deep").join("desk.db");

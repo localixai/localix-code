@@ -12,6 +12,18 @@ use crate::desk::{Call, Desk};
 use crate::surface::Surface;
 use crate::testing::Scratch;
 
+/// Within a while, `want` of what `read` gives; what it gave last, if never.
+fn soon<T: std::fmt::Debug>(read: impl Fn() -> T, want: impl Fn(&T) -> bool) -> T {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let now = read();
+        if want(&now) || std::time::Instant::now() > deadline {
+            return now;
+        }
+        crate::backoff(std::time::Duration::from_millis(50));
+    }
+}
+
 /// Terminal t1 of `desk`, opened for `me`, its program's status records `records` as localixd
 /// tells them.
 fn reporting(desk: &Desk, me: &Call, records: &Value) {
@@ -126,7 +138,7 @@ fn a_program_that_waits_again_after_the_person_typed_is_a_new_line() {
     report(&desk, &json!([{ "state": "blocked" }]));
     // The Event Center hears the program on a thread of its own, after its words show: it is
     // waited for itself.
-    let again = crate::desk::restore::agent_resume::tests::soon(
+    let again = soon(
         || shown(&desk),
         |again| again.len() == 1 && again[0].id != first[0].id,
     );

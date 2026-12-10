@@ -21,7 +21,6 @@ mod board_session;
 mod board_sight;
 mod board_told;
 mod call;
-mod caller;
 mod center;
 mod chat_context;
 mod chat_sources;
@@ -63,7 +62,6 @@ mod sessions;
 mod steps;
 mod tab;
 mod term;
-mod workers;
 mod writes;
 
 use std::collections::HashMap;
@@ -90,7 +88,6 @@ pub use args::{described, description, guide, schema};
 #[cfg(test)]
 use call::plain;
 pub use call::{Answered, Call, Failure, Output};
-pub use caller::agent_of;
 pub use events::{Events, Quiet, said_block};
 use registry::Registry;
 pub use registry::Said;
@@ -98,8 +95,6 @@ pub use registry::Said;
 pub struct Desk {
     browser: Option<Browser>,
     sessions: Mutex<HashMap<u32, Arc<Session>>>,
-    /// The workers the person ran from a board, by the terminal each runs in (`workers.rs`).
-    workers: Mutex<HashMap<String, workers::Worker>>,
     /// The project (the window's key) each session was started for: kept as long as the session
     /// is, whatever becomes of its tab and its row of the ledger.
     session_groups: Mutex<HashMap<u32, String>>,
@@ -198,7 +193,6 @@ impl Desk {
             Self {
                 browser,
                 sessions: Mutex::default(),
-                workers: Mutex::default(),
                 session_groups: Mutex::default(),
                 starting: Mutex::default(),
                 room: term::Room::default(),

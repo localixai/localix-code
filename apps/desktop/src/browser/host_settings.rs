@@ -223,7 +223,7 @@ fn read_daemon_after(shared: &Arc<Shared>, before: Option<Before>) {
     let read = std::thread::Builder::new()
         .name("settings-localixd".into())
         .spawn(move || {
-            let path = crate::browser::agents::fresh_commands_path();
+            let path = crate::browser::login_path();
             let found = crate::update::localixd().look(path.as_deref());
             if let (Some(found), Some(before)) = (&found, before) {
                 before(&found.program);
@@ -287,7 +287,7 @@ pub(super) fn watch_updates(shared: &Arc<Shared>, proxy: &tao::event_loop::Event
     let looked = std::thread::Builder::new()
         .name("status-localixd".into())
         .spawn(|| {
-            let path = crate::browser::agents::fresh_commands_path();
+            let path = crate::browser::login_path();
             crate::update::localixd().look(path.as_deref());
         });
     if let Err(why) = looked {

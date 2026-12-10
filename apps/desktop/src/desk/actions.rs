@@ -154,12 +154,6 @@ impl Desk {
         if text(args, "tab").is_none() && args.get("ask").is_some() {
             return Ok(self.waits(call, text(args, "ask")).into());
         }
-        // A coding agent's own hooks name the session its terminal runs.
-        if let (None, Some(session)) = (text(args, "tab"), args.get("session")) {
-            return Ok(self
-                .agent_said(call, session.as_str().unwrap_or_default())?
-                .into());
-        }
         // A page's act with no tab is Chrome's to place, in the page it used last.
         if text(args, "tab").is_none() && super::steps::on_a_page(args) {
             unread(Kind::Web, args)?;

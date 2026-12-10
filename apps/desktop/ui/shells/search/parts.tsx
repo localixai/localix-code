@@ -1,5 +1,5 @@
-//! The pieces the window's search draws with: an entry's picture (the strip's own glyphs, agent
-//! marks and file pictures, given by the page as nodes), the matched letters in bold, and a count
+//! The pieces the window's search draws with: an entry's picture (the strip's own glyphs and file
+//! pictures, given by the page as nodes), the matched letters in bold, and a count
 //! that rolls. Motion is the lab's (springs as Remote and the VS Code client have them); each
 //! piece holds still under Reduce Motion.
 import React, { useLayoutEffect, useRef } from 'react'
@@ -24,7 +24,7 @@ export function Glyph({ look, pictures }: { look: Look; pictures: Pictures }) {
     // `said` stands for `look`: the same picture is not drawn again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [said, pictures])
-  const pic = 'tab' in look && !look.tab.agent && !!look.tab.picture
+  const pic = 'tab' in look && !!look.tab.picture
   return <span ref={holder} className={pic ? 'sx-glyph pic' : 'sx-glyph'} aria-hidden="true" />
 }
 

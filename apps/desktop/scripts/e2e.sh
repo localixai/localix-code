@@ -744,7 +744,7 @@ scenes() {
     git -C "$demo" checkout -q master
     git -C "$demo" branch -q -D "$long"
     sleep 1
-    # A card of the board run in a chat: In a Chat in its Run menu opens a new chat beside the
+    # A card of the board run in a chat: Run in a Chat in its menu opens a new chat beside the
     # board, whose first message gives the card to the chat's agent as its worker.
     local board chats
     board=$(call '{"action":"open","kind":"board"}' | grep -oE '(^|[^a-z])b[0-9]+' | grep -oE 'b[0-9]+' | head -1 || true)
@@ -752,7 +752,7 @@ scenes() {
     sleep 1
     # Opened in a work session, the board shows that session's cards alone: all of them, as a
     # person turns its filter off with the pointer (a switch in a page takes no press from
-    # assistive tools). Then In a Chat from the card's menu, Run With.
+    # assistive tools). Then Run in a Chat from the card's menu.
     # The page's controls reach assistive tools a moment after it shows.
     local switch
     for _ in $(seq 10); do
@@ -768,7 +768,7 @@ scenes() {
       grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
     [ -z "$card" ] || agent-desktop right-click "$card" >/dev/null 2>&1 || true
     sleep 1
-    item=$(agent-desktop find --app "Localix Code" --surface menu --name "In a Chat" 2>/dev/null |
+    item=$(agent-desktop find --app "Localix Code" --surface menu --name "Run in a Chat" 2>/dev/null |
       grep -o '"ref_id":"@[^"]*"' | head -1 | cut -d'"' -f4 || true)
     [ -z "$item" ] || agent-desktop click "$item" >/dev/null 2>&1
     for _ in $(seq 20); do grep -q 'chat-c4' "$demo/.localix/board.json" 2>/dev/null && break; sleep 0.5; done

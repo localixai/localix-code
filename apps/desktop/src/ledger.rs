@@ -1,14 +1,11 @@
 //! The ledger of a project's panes, kept in the store: every pane the window opened for it (a
 //! terminal, the board, a file, a chat), open or closed. A closed pane is the project's history;
 //! the panes open when the app quit are the ones it opens again. A page of the built-in browser
-//! there was is still read (`Kind::Page`) and opened no more. The desk writes it
-//! (desk/ledger.rs); nothing here knows the window. Where a pane is shown (its tab) is the layout's (layout.rs).
+//! there was is still read (`Kind::Page`) and opened no more. The desk writes it (desk/ledger.rs);
+//! nothing here knows the window. Where a pane is shown (its tab) is the layout's (layout.rs).
 
-mod agents;
 mod kept;
 mod names;
-
-pub use agents::{AgentSession, agent_ended, agent_named, agent_of, agent_tried, keep_agent};
 
 use std::path::{Path, PathBuf};
 
@@ -169,13 +166,11 @@ pub fn titled(tx: &Transaction<'_>, row: Row, title: &str) -> Result<bool, Strin
     Ok(changed > 0)
 }
 
-/// Pane `row` closed `now`; its project keeps the newest closed panes only. The agent it ran
-/// is let go of: what the person closed is never resumed.
+/// Pane `row` closed `now`; its project keeps the newest closed panes only.
 ///
 /// # Errors
 /// The store refused it.
 pub fn close(tx: &Transaction<'_>, row: Row, now: u64) -> Result<(), String> {
-    agent_ended(tx, row)?;
     tx.execute(
         "UPDATE panes SET closed = ?2 WHERE id = ?1 AND closed IS NULL",
         params![row, now],

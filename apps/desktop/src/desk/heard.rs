@@ -166,7 +166,6 @@ impl Desk {
                     person: true,
                     window: None,
                     from: None,
-                    runs: None,
                 };
                 // The person is known as their project's own, as an agent is once it calls: what
                 // they open is of that project wherever it is listed (an ended terminal's event).
@@ -202,16 +201,9 @@ impl Desk {
                     .and_then(|folder| folder.canonicalize().ok())
                     .filter(|folder| folder.starts_with(&call.project.path));
                 let cwd = inside.as_deref().unwrap_or(call.cwd);
-                self.work_terminal(&Call { cwd, ..call }, group, "", false)
+                self.work_terminal(&Call { cwd, ..call }, group, false)
             }
             Asked::WorkSession => self.work_session(&call, group),
-            Asked::WorkAgent(command) => self.work_terminal(&call, group, command, false),
-            Asked::Agent(command) => self.person_terminal(&call, group, command),
-            Asked::Worker {
-                command,
-                title,
-                who,
-            } => (self.worker_terminal(&call, group, command, title, who)).map(drop),
             Asked::Chat { prompt } => self.worker_chat(&call, prompt).map(drop),
             Asked::ChatScreen { screen, chat } => {
                 (self.chat_screen(&call, screen, chat.as_deref())).map(drop)
@@ -224,25 +216,6 @@ impl Desk {
                 (self.made(&call, about, &changes))
                     .map(drop)
                     .map_err(|failure| failure.message().to_string())
-            }
-            Asked::Session {
-                command,
-                title,
-                folder,
-                waits,
-            } => {
-                // Its own folder, where its agent keeps it: never another, whose last session
-                // would be continued in its place.
-                let inside = (folder.canonicalize().ok())
-                    .filter(|folder| folder.starts_with(&call.project.path));
-                match inside {
-                    Some(cwd) => {
-                        let call = Call { cwd: &cwd, ..call };
-                        (self.person_terminal_titled(&call, group, command, title))
-                            .inspect(|()| self.continued_here(waits))
-                    }
-                    None => Err(format!("{} is no folder of it", folder.display())),
-                }
             }
             Asked::File(path) => self.person_file(&call, path, None),
             Asked::Spot { path, line, col } => {

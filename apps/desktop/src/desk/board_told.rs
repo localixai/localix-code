@@ -4,7 +4,7 @@
 //! acting on now (a card sent back, a comment) is told to whoever subscribed, as a comment is; one
 //! with only quiet news (a card accepted, reordered) waits for the agent's next call.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Weak;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::time::Duration;
@@ -28,8 +28,8 @@ const QUIET: Duration = Duration::from_millis(50);
 const WAITING: usize = 64;
 
 impl Desk {
-    /// The person's `posted` action on project `project`'s board, as its page sends it: applied, kept and
-    /// painted; refused with why, painted as it was.
+    /// The person's `posted` action on project `project`'s board, as its page sends it: applied,
+    /// kept and painted; refused with why, painted as it was.
     pub(super) fn person_on_board(&self, project: ProjectId, posted: &str) {
         if let Some(card) = super::board_sight::open_card(posted) {
             self.board_opens(project, card);
@@ -55,11 +55,8 @@ impl Desk {
                 }
                 action
             });
-            // A card run by an agent: the board takes it as its worker's, then its terminal or its
-            // chat starts.
-            let prepared = action.and_then(|action| {
-                super::board_run::prepared(action, crate::browser::agent_started_on)
-            });
+            // A card run in a chat: the board takes it as its worker's, then its chat starts.
+            let prepared = action.and_then(super::board_run::prepared);
             let done = prepared
                 .and_then(|(action, run)| {
                     started = run;
@@ -91,18 +88,7 @@ impl Desk {
             kept.panel.clone().map(|panel| (panel, frame, refused))
         };
         if let (Some(run), Some(desk)) = (started, self.me.upgrade()) {
-            let asked = match run {
-                super::board_run::Started::Terminal {
-                    command,
-                    title,
-                    who,
-                } => Asked::Worker {
-                    command,
-                    title,
-                    who,
-                },
-                super::board_run::Started::Chat { prompt, .. } => Asked::Chat { prompt },
-            };
+            let asked = Asked::Chat { prompt: run.prompt };
             desk.person_asked(&crate::projects::key(project), asked);
         }
         if let Some((panel, frame, refused)) = paint {
@@ -147,16 +133,8 @@ impl Desk {
             };
             (kept.key.clone(), std::mem::take(&mut kept.heard))
         };
-        // What is said of a card a worker runs is that worker's; the rest is the project's agent's.
-        let mut parts: BTreeMap<Option<String>, Vec<Did>> = BTreeMap::new();
-        for did in heard {
-            let to = (did.who.as_deref()).and_then(|who| self.worker_owner(project, who));
-            parts.entry(to).or_default().push(did);
-        }
-        for (to, heard) in parts {
-            if let Some((words, urgent)) = note(&key, heard) {
-                self.hear_for(&key, to.as_deref(), &words, urgent == Urgency::Now);
-            }
+        if let Some((words, urgent)) = note(&key, heard) {
+            self.hear_for(&key, None, &words, urgent == Urgency::Now);
         }
     }
 }
@@ -179,8 +157,8 @@ fn note(key: &str, mut heard: Vec<Did>) -> Option<(String, Urgency)> {
     Some((words, urgent))
 }
 
-/// The thread that tells the projects' agents their boards' news once the person is quiet; none when the
-/// system gives no thread.
+/// The thread that tells the projects' agents their boards' news once the person is quiet; none
+/// when the system gives no thread.
 fn start_teller(desk: Weak<Desk>) -> Option<SyncSender<ProjectId>> {
     let (send, news) = std::sync::mpsc::sync_channel(WAITING);
     let started = std::thread::Builder::new()

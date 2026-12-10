@@ -67,20 +67,12 @@ fn output_that_stopped_has_settled_and_a_program_that_ends_ends_the_wait() {
 }
 
 #[test]
-fn the_shells_prompts_and_command_ends_are_waited_for_as_it_tells_them() {
+fn the_shells_prompt_is_waited_for_as_it_tells_it() {
     let (_daemon, session) = open("");
     assert!(session.wait_prompt(DEFAULT_WAIT));
-    let (prompts, ended) = (session.prompts(), session.commands_ended());
-    session.type_in("false\n", &[]).unwrap();
-    let end = session.wait_command_end(ended, DEFAULT_WAIT).unwrap();
-    assert_eq!(end.code, Some(1));
-    assert!(session.wait_prompt_after(prompts, DEFAULT_WAIT));
-    // Nothing more comes: the wait runs out.
-    assert!(
-        session
-            .wait_command_end(ended + 1, Duration::from_millis(100))
-            .is_none()
-    );
+    // A shell that ended shows no prompt again: the wait ends with it.
+    let (_daemon, ended) = open("exit 0");
+    assert!(!ended.wait_prompt(Duration::from_millis(100)));
 }
 
 #[test]

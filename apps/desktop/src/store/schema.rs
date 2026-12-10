@@ -235,4 +235,6 @@ pub(super) const STEPS: &[&str] = &[
     // 12: every tab is a work session, so none is marked one: the mark goes, and a tab kept
     // from before sessions opens as one too.
     "ALTER TABLE tabs DROP COLUMN work;",
+    // 13: a terminal is a plain terminal: the app keeps no coding agent it ran and resumes none.
+    "DROP TABLE agent_sessions;",
 ];

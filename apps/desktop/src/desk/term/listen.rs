@@ -1,10 +1,10 @@
 //! What a terminal's session tells the desk and the window: its program's end and its notes,
-//! news for the Event Center; the title it sets, under the tab's name; the program in front, the
-//! tab's mark, and the coding agent it is, kept for the terminal (agent_resume.rs); and what the
-//! program says of its state (OSC 7501), news for the Event Center and, while it is at work, a
-//! still ring on the tab's icon, and what lets go of a permission held in it (desk/permits.rs);
-//! and each command the person typed in it that ended, which the window tells them of when they
-//! were not looking.
+//! news for the Event Center; the title it sets, under the tab's name; where it is as another
+//! program comes in front; and what the program says of its state (OSC 7501), news for the
+//! Event Center and, while it is at work, a still ring on the tab's icon, and what lets go of a
+//! permission held in it (desk/permits.rs); and each command the person typed in it that ended,
+//! which the window tells them of when they were not looking, unless its program said its own
+//! state while it ran.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -45,30 +45,13 @@ impl Desk {
                 crate::feed::Op::Upserted,
             );
         });
-        // What its program says it is doing (the title it sets) shows under the tab's name, and
-        // which program is in front (a coding agent typed in its shell among them) is the window's
-        // to know: its mark on the tab. The agent in front is kept for the terminal, window or
-        // none. Where it is (the bar's crumbs) is asked again as its shell prompts (it sets the
-        // title) and as another program comes in front.
-        let (browser, me, there) = (
-            self.browser.clone(),
-            Weak::clone(&self.me),
-            Arc::downgrade(session),
-        );
-        let agent_ran = Arc::new(AtomicBool::new(false));
-        let ran = Arc::clone(&agent_ran);
-        session.on_front(move |program| {
-            if program.is_some_and(crate::browser::agent_runs) {
-                ran.store(true, Ordering::SeqCst);
-            }
-            if let Some(browser) = &browser {
-                browser.runs(&format!("t{id}"), program);
-                if let Some(session) = there.upgrade() {
-                    browser.folder(&format!("t{id}"), session.folder());
-                }
-            }
-            if let Some(desk) = me.upgrade() {
-                desk.agent_fronted(id);
+        // What its program says it is doing (the title it sets) shows under the tab's name.
+        // Where it is (the bar's crumbs) is asked again as its shell prompts (it sets the title)
+        // and as another program comes in front.
+        let (browser, there) = (self.browser.clone(), Arc::downgrade(session));
+        session.on_front(move |_| {
+            if let (Some(browser), Some(session)) = (&browser, there.upgrade()) {
+                browser.folder(&format!("t{id}"), session.folder());
             }
         });
         if let Some(browser) = self.browser.clone() {
@@ -88,13 +71,15 @@ impl Desk {
                 }
             });
         }
-        self.listen_status(id, session);
         // A command the person typed that ended is the window's to weigh: news for them if they
-        // were not looking. A coding agent's own end is not: its status says it (OSC 7501).
+        // were not looking. One whose program said its own state while it ran (OSC 7501) is
+        // not: that program tells its end itself.
+        let stated = Arc::new(AtomicBool::new(false));
+        self.listen_status(id, session, Arc::clone(&stated));
         if let Some(browser) = self.browser.clone() {
             session.on_command(move |ended, theirs| {
-                let agent = agent_ran.swap(false, Ordering::SeqCst);
-                if theirs && !agent {
+                let said = stated.swap(false, Ordering::SeqCst);
+                if theirs && !said {
                     browser.command_ended(id, ended.code, ended.took);
                 }
             });
@@ -105,8 +90,8 @@ impl Desk {
     /// the Event Center, which reads them again, told once until it has (a program that flips
     /// its state cannot flood the feed); the tab is marked at work while the record that wants
     /// the person most is one at work (what waits for them is the center's dot), told to the
-    /// window only when that mark changes.
-    fn listen_status(&self, id: u32, session: &Arc<Session>) {
+    /// window only when that mark changes; `stated` is set, for the command that runs.
+    fn listen_status(&self, id: u32, session: &Arc<Session>, stated: Arc<AtomicBool>) {
         let (feed, browser) = (self.feed.clone(), self.browser.clone());
         let weak = Arc::downgrade(session);
         let marked = std::sync::Mutex::new(None::<Option<Working>>);
@@ -114,6 +99,7 @@ impl Desk {
             let Some(session) = weak.upgrade() else {
                 return;
             };
+            stated.store(true, Ordering::SeqCst);
             if session.status_news() {
                 feed.record(
                     &crate::feed::Entity::Terminal { id },

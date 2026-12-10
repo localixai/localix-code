@@ -22,7 +22,7 @@ fn the_search_opens_as_a_menu_and_shows_a_project_by_its_place() {
 
 #[test]
 fn the_page_is_given_the_commands_its_search_offers() {
-    let page = page("{}");
+    let page = page();
     assert!(
         page.contains(r#"{"does":"key search","group":"Tabs","id":"search","title":"Search…"}"#),
         "the search's own command is offered"

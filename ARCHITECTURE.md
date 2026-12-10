@@ -115,11 +115,8 @@ normal tests in CI.
   someone's) to `gone` (the one place it ends); a closed one is the project's history (the newest
   200 kept), one still open when the app quit is what it opens again (`reopen_project`: the same
   rows, pages at their address, the person's shell in each terminal's folder with its last screen
-  above, dimmed, from `screens`; a program is never run again, but a coding agent it ran goes on:
-  `desk/agent_resume.rs` keeps it as it is seen in front, in `agent_sessions`, and
-  `desk/agent_relaunch.rs` types the command that resumes its session once the shell says its
-  prompt is ready, and only into the shell at a prompt nothing was typed at, built again from
-  the agents' lists, `browser/agents_resume.rs`, `agents_policies.rs` and `agents_words.rs`). A page of the built-in browser an older ledger holds is read and skipped:
+  above, dimmed, from `screens`; a program is never run again, a coding agent no more than any
+  other). A page of the built-in browser an older ledger holds is read and skipped:
   pages open in Chrome now. The window is told each project's past as it changes
   (`Browser::ledger`): the window keeps none of it.
 - **`layout.rs`, `desk/layout.rs`** are the layout (`docs/windows.md`): the windows, each window's
@@ -158,17 +155,14 @@ normal tests in CI.
   switcher's menu
   (`host_project.rs`) lists the projects the app knows, Open Folder… and Close Project. A tab an agent opens or shows in another project opens out of sight there, and that
   project is marked in the switcher until the person goes to it: the window never jumps from what the person looks at.
-  The side lists the project's tabs; a terminal that runs a coding agent (`agents.rs`, by its
-  command) shows the agent's mark. `agents.rs` is the terminal's list of agent programs (a
-  command, how it takes a first prompt and goes on with the last session, its mark), which is
-  not localixd's: localixd lists ACP harnesses and the adapters it installs, which a terminal
-  never runs, so the two share only a command's name, and under its name the title its program sets (OSC 0/2, kept
+  The side lists the project's tabs; a terminal shows the kind's picture whatever it runs, and
+  under its name the title its program sets (OSC 0/2, kept
   aside by `terminal/screen.rs`); a terminal whose program says it is at work (OSC 7501) carries
   a still ring on its icon (`Browser::working`, `strip/marks.rs`). The person's settings (`settings.rs`: theme, transparency,
   fonts, which Option key is Meta in a terminal, the shortcuts they changed) are kept in `settings.json` under the config directory and
-  shown in a tab of the window's own (`host_settings.rs`, `settings.html`). Resume agents and
-  Finished commands are localixd's to keep, for every client of the machine
-  (`_ai.localix/prefs/*`, keys `desktop.resume-agents` and `desktop.command-notice`): held in
+  shown in a tab of the window's own (`host_settings.rs`, `settings.html`). Finished commands
+  is localixd's to keep, for every client of the machine
+  (`_ai.localix/prefs/*`, key `desktop.command-notice`): held in
   memory by `settings_daemon.rs`, read as the app opens and again as the connection is made
   anew, replaced by what localixd tells of any client's change, and the person's change set
   there by the desk (`Heard::Setting`, `desk/prefs.rs`) over the one client of
@@ -233,8 +227,7 @@ normal tests in CI.
   another session, never a row of the side), each card remembers its session, and the page
   filters to it while the person leaves the filter on.
   `desk/board_told.rs` gathers what the person does into one note, told as a comment is. A card the
-  person runs by an agent (`desk/board_run.rs`) is handed to its worker and the agent started as a
-  terminal of theirs, as "+" starts one; run in a chat, a new chat of the session's companion kind
+  person runs (`desk/board_run.rs`) runs in a chat: a new chat of the session's companion kind
   opens beside the board and sends the card's first message once its page has linked
   (`desk/board_chat.rs`, `Told::Start`), its agent working the card as the worker it names.
 - **`terminal/`** is a session: a terminal of localixd's (`_ai.localix/terminals/*`,
@@ -244,8 +237,7 @@ normal tests in CI.
   `Session` (`session.rs`) is what this client is told of one terminal, the frames it is sent
   and what else the daemon tells of it (`session/heard.rs`: the title, the folder, the process
   in front, the shell's steps, notes, status, a bell, a copy), and what is the viewer's alone
-  (what the person has seen, `session/told.rs`; the offer beside the prompt; the tab that shows
-  it). A terminal's tab is a panel the window draws from the session (`browser/term_view`,
+  (what the person has seen, `session/told.rs`; the tab that shows it). A terminal's tab is a panel the window draws from the session (`browser/term_view`,
   through `surface::Surface`, `session/surface.rs`), which its session holds (`terminal::View`),
   wakes as a frame comes (`Session::on_changed`) and lets go of as it closes. The keys the
   person types reach the daemon through that `Surface` (`Surface::key`, and `Surface::text` for
@@ -256,7 +248,9 @@ normal tests in CI.
   asking it again. The window still says, once, as the shell says a command the person typed
   ended, whether they saw it end (`panel::unattended`: in sight in the key window of the app in
   use, or it ran less than Settings → Terminal says): when not, the window tells the desk
-  (`Heard::Unattended`), which keeps it in the session for the Event Center. A terminal starts
+  (`Heard::Unattended`), which keeps it in the session for the Event Center. A command whose
+  program said its own state while it ran (OSC 7501) is not told so: what it said is the Event
+  Center's already (`desk/term/listen.rs`). A terminal starts
   with the daemon's environment and nothing of the app's: no variable names it, and the app's
   program is not on its `PATH`. A call names its terminal by the terminal its process runs in,
   which the daemon answers (`terminals/ofProcess`, `Desk::pane_of`). `front.rs` names the
@@ -361,7 +355,7 @@ normal tests in CI.
   `open` gives it, `interact` acts on it with an `op`, so the tools stay one surface.
 - **`store.rs`, `store/schema.rs`** are what outlives the app: one SQLite database (`paths::database`), one writer,
   its schema the list of steps it applies in order: `projects`, and under each its `panes` (with
-  their `visits`, the built-in browser's, kept and read no more, terminals' `screens` and the coding agent each ran, `agent_sessions`), its board (`boards`) and its Event Center events
+  their `visits`, the built-in browser's, kept and read no more, terminals' `screens`), its board (`boards`) and its Event Center events
   (`center_events`); the layout (`windows`, `workspaces`, `tabs`, `pane_nodes`); the person's
   `answers` to offers; the change feed. Everything of a project
   goes with it (`ON DELETE CASCADE`).
@@ -385,11 +379,9 @@ normal tests in CI.
   `center_events`, open and settled, with the person's marks), and shown under the strip's bell with
   buttons that take the person's own paths. An event says how it is shown (its section, tone, and
   each button's role), so the window holds no table of kinds. Where an event leads is said by the
-  thing it is about, never by how that is reached (`leads.rs`: a tab, a board, an agent's
-  session), and found in the window or opened in it in one place: a session that runs outside
-  the window is continued by its agent's program (known from the terminal the caller's process
-  runs in, which localixd answers; the words that continue it are a column of the agents' table,
-  `browser/agents.rs`) in a terminal of its project, in its own folder.
+  thing it is about, never by how that is reached (`leads.rs`: a tab, a board, a page), and found
+  in the window or opened in it in one place. What a session outside the window asks is a line
+  that leads nowhere: the app continues no agent's session.
 - **`surface.rs`, `surface/input.rs`** are what a native terminal view and a terminal say to each other, as plain data: the frame it draws (rows by a stable id, cells, styles, colours, the cursor, the selection, a find's matches, which rows changed), the grid it fits with its cell in pixels, and what the person does in it (keys, text, the pointer, the wheel, focus, a paste, a find step), the link at a cell, and what the program asked of the window (its copy, its bell), which the window takes on each paint and decides on (`panel::copy_where`, the bell by the rule a finished command's notice keeps). The terminal implements `Surface`; the window draws and acts through it, so neither names the other.
 - **`served.rs`** serves a project's files on the loopback so a path opens as a site, in Chrome.
 - **`wire.rs`** is the protocol: JSON-RPC 2.0, one message per line, `initialize` first. A response may
@@ -546,17 +538,15 @@ normal tests in CI.
   from `SHELL` when the app was given one, else from the user database. A terminal and the login
   shell `agents` asks both open this one, so an app started with a bare environment (the Finder,
   `open` under `env -i`) still opens the person's own shell.
-- **`agents.rs`, `agents/`** are what the app knows of the person's own setup for their coding
-  agents, which the window looks for agents by: their login shell's PATH, asked of the shell
-  within a deadline and kept a while (`shell.rs`). It reads and writes nothing of theirs.
+- **`agents.rs`, `agents/`** are what the app knows of the person's own setup for the agents of
+  its chats: their login shell's PATH, which localixd is looked for on (`browser::login_path`),
+  asked of the shell within a deadline and kept a while (`shell.rs`). It reads and writes nothing
+  of theirs.
 - **`browser/alerts.rs`, `browser/alerts_macos.rs`** say what waits for the person outside the
   Event Center's list, read from that list and never a source of their own: which tabs wait (the
   strip's dot and second line), and, on macOS in the app's bundle, a silent notice for each new
   thing while the person is in another app, taken back when it no longer waits, and the Dock's
   count. `alerts.rs` decides; `alerts_macos.rs` only carries it out.
-- **`browser/fronts.rs`** keeps the agent in front in each terminal (`terminal/foreground.rs`:
-  the terminal's foreground process, by the name it was started as, read when another group
-  comes in front), which the side marks it by.
 - **`desk/chat_tips.rs`** is what the app offers the person over every chat's composer, as a tip
   the chat says before its own while it stands: any part of the desk offers one and takes it
   back (today Localix Code for Chrome, from the first time an agent's page found no Chrome).

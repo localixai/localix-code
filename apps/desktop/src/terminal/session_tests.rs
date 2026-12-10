@@ -149,19 +149,12 @@ fn what_is_typed_reaches_the_program_and_a_key_with_no_name_is_refused_first() {
 }
 
 #[test]
-fn the_shell_at_its_prompt_is_in_front_and_a_command_it_runs_takes_its_place() {
+fn the_shell_at_its_prompt_is_in_its_folder_and_a_command_it_runs_is_waited_on() {
     let (_daemon, session) = open("");
     assert!(session.wait_prompt(SOON));
-    assert!(session.at_prompt(true));
-    assert_eq!(session.front_command(), Some(vec!["zsh".to_owned()]));
     assert_eq!(session.folder().as_deref(), Some(Path::new("/tmp")));
     session.type_in("sleep 30\n", &[]).unwrap();
     assert_eq!(session.wait(None, Since::Typed, SOON), Until::Running);
-    assert!(!session.at_prompt(true));
-    assert_eq!(
-        session.front_command(),
-        Some(vec!["sleep".to_owned(), "30".to_owned()])
-    );
 }
 
 #[test]
@@ -175,10 +168,10 @@ fn the_title_and_the_process_in_front_are_heard_as_the_daemon_tells_them() {
     session.on_title(move |title| heard.lock().unwrap().push(title.to_owned()));
     tell(&daemon, &session, "title", json!({ "title": "build" }));
     let front =
-        json!({ "foreground": { "pid": 9, "argv": ["/usr/bin/node", "/x/claude"], "cwd": "/w" } });
+        json!({ "foreground": { "pid": 9, "argv": ["/usr/bin/node", "/x/serve"], "cwd": "/w" } });
     tell(&daemon, &session, "foreground", front);
     until(|| titles.lock().unwrap().last().map(String::as_str) == Some("build"));
-    until(|| fronts.lock().unwrap().last() == Some(&Some("claude".to_owned())));
+    until(|| fronts.lock().unwrap().last() == Some(&Some("serve".to_owned())));
     assert_eq!(session.folder().as_deref(), Some(Path::new("/w")));
 }
 

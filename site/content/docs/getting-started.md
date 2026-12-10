@@ -30,11 +30,11 @@ On macOS, `cargo build --release && apps/desktop/scripts/bundle-macos.sh` makes 
 
 ## Open a project
 
-Opened, the app brings the window to you. **Open Folder…** (⌘O) opens a folder as a project, and a project you come back to shows what it had open. With nothing left open, the window offers New Work Session, New Terminal, Board and Open Folder… with their keys, and under them the mark of each coding agent you have installed.
+Opened, the app brings the window to you. **Open Folder…** (⌘O) opens a folder as a project, and a project you come back to shows what it had open. With nothing left open, the window offers New Work Session, New Terminal, Board and Open Folder… with their keys.
 
 ## Start an agent
 
-Pick an agent's mark, or "+" in the tab row: it starts in a terminal of the project. No terminal opens unasked. The agent is already [connected to the window](agents.md), so it can open pages, drive terminals and plan on the board with [the window tool](window-tool.md).
+Start a chat (⇧⌘K): its agent is one localixd runs, already [connected to the window](agents.md), so it can open pages, drive terminals and plan on the board with [the window tool](window-tool.md). No terminal opens unasked, and an agent you type into a terminal runs there as any program does.
 
 ## Updates
 

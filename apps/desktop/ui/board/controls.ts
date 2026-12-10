@@ -17,8 +17,8 @@ export interface Controls {
   arm(id: string): void
   /** Ends sending back, once it is sent. */
   finishReturn(): void
-  /** The menu of agents to run a card with, under its button. */
-  run(card: Card, anchor: Element): void
+  /** Runs a card in a chat of the person's, on its default agent. */
+  run(card: Card): void
   /** The menu of columns to move a card to, under its button. */
   moveMenu(card: Card, anchor: Element): void
   /** A card's context menu, where it was asked for. */

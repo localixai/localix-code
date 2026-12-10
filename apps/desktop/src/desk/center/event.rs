@@ -18,8 +18,6 @@ pub(in crate::desk::center) enum Kind {
     /// A command the person typed that ended while they were not looking.
     Command,
     Finished,
-    /// An agent of the run before that did not go on in its terminal.
-    Resume,
     /// A terminal the app had no room for.
     Refused,
     /// An update that did not go through.
@@ -73,7 +71,6 @@ impl Kind {
             Kind::Failed => ("Programs Ended", Tone::Red, true),
             Kind::Command => ("Commands Finished", Tone::Blue, true),
             Kind::Finished => ("Programs Finished", Tone::Green, false),
-            Kind::Resume => ("Agents Not Resumed", Tone::Blue, false),
             Kind::Refused => ("Terminals Not Opened", Tone::Orange, false),
             Kind::Unupdated => ("Updates Failed", Tone::Red, false),
             Kind::Update => ("Updates", Tone::Green, false),
@@ -107,8 +104,6 @@ pub(in crate::desk::center) enum Do {
     Close { key: String },
     /// What the agent asked on a tab is done: it hears so, and the ask goes.
     Answer { tab: String },
-    /// The command that resumes, or continues, terminal `key`'s agent typed into it again.
-    Resume { key: String },
     /// The update that is ready put in place: the app restarts (it may ask first).
     Update,
     /// The app's updates looked for again.
@@ -134,7 +129,6 @@ impl Do {
             | Do::Unblock { .. }
             | Do::Close { .. }
             | Do::Answer { .. }
-            | Do::Resume { .. }
             | Do::Update
             | Do::Check => Role::Act,
             Do::Dismiss => Role::Dismiss,

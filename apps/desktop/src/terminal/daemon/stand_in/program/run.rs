@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use super::super::words;
-use super::{AGENT_EXIT, AGENT_WAITS, Program, Waiting};
+use super::{Program, Waiting};
 
 impl Program {
     /// Runs one step: a command it knows, else one that waits until it is closed.
@@ -63,20 +63,6 @@ impl Program {
             ["cat"] => {
                 self.waiting = Waiting::Echo;
                 0
-            }
-            ["claude", ref args @ ..] => {
-                self.print(&format!("stand-in claude {}\n", args.join(" ")));
-                match self.vars.get(AGENT_EXIT).and_then(|code| code.parse().ok()) {
-                    Some(code) => code,
-                    None => {
-                        let waits = words::steps(AGENT_WAITS);
-                        waits
-                            .into_iter()
-                            .rev()
-                            .for_each(|step| self.steps.push_front(step));
-                        0
-                    }
-                }
             }
             [.., "&"] => {
                 self.vars.insert("!".into(), (self.pid + 2).to_string());

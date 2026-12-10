@@ -45,7 +45,6 @@ pub(crate) fn scenario(browser: &Browser) {
         &board,
         ("b1", "shop"),
         localix_code::board::now(),
-        &json!([{"id": "codex", "name": "Codex"}]),
         None,
     ));
     // A card waiting in Todo offers to be run by an agent.
@@ -61,7 +60,7 @@ pub(crate) fn scenario(browser: &Browser) {
                 "Cart on mobile",
                 "<b>not markup</b>",
                 0,
-                "Run with an agent…"
+                "Run in a Chat"
             ]))
     });
 
@@ -125,7 +124,6 @@ pub(crate) fn reopened(browser: &Browser) {
         person: false,
         window: None,
         from: None,
-        runs: None,
     };
     let opened = desk
         .window(&call, &json!({"action": "open", "kind": "board"}))
@@ -178,7 +176,6 @@ pub(crate) fn center(browser: &Browser) {
         person: false,
         window: None,
         from: None,
-        runs: None,
     };
     let act = |args: serde_json::Value| desk.window(&call, &args).unwrap();
     act(json!({"action": "open", "kind": "board"}));

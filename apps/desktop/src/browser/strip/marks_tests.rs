@@ -10,7 +10,6 @@ fn listed(marks: Marks) -> String {
         title: "session 4 · shell".into(),
         detail: "okak@Mac:~".into(),
         group: "proj".into(),
-        agent: Some("claude"),
         marks,
         of: None,
         work: None,

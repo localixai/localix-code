@@ -206,11 +206,11 @@ fn the_daemon_is_spoken_to_only_in_acp_2_with_the_extension() {
 #[test]
 fn a_change_of_the_settings_reads_as_every_setting_now() {
     let changed = read(
-        r#"{"jsonrpc":"2.0","method":"_ai.localix/prefs/changed","params":{"prefs":{"desktop.resume-agents":"off","chat.enter-sends":true}}}"#,
+        r#"{"jsonrpc":"2.0","method":"_ai.localix/prefs/changed","params":{"prefs":{"desktop.command-notice":"off","chat.enter-sends":true}}}"#,
     );
     let Incoming::Prefs(changed) = changed else {
         panic!("{changed:?}");
     };
-    assert_eq!(changed.prefs.extra["desktop.resume-agents"], json!("off"));
+    assert_eq!(changed.prefs.extra["desktop.command-notice"], json!("off"));
     assert_eq!(changed.prefs.extra["chat.enter-sends"], json!(true));
 }

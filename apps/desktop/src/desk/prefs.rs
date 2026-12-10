@@ -28,7 +28,7 @@ impl Desk {
         let read = std::thread::Builder::new()
             .name("localixd-settings".into())
             .spawn(move || {
-                let path = crate::browser::fresh_commands_path();
+                let path = crate::browser::login_path();
                 let here = crate::update::localixd().look(path.as_deref()).is_some();
                 match super::term::daemon_client().filter(|_| here) {
                     Some(client) => heard(client, held, &shown),

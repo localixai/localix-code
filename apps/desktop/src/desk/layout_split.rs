@@ -204,38 +204,42 @@ impl Desk {
     }
 
     /// A new terminal the person asked for on `side` of pane `beside` of their project
-    /// (`asked`: their shell, or an agent's program), in its tab and taking the keys: in the
-    /// folder of the terminal beside, else the project's. Its key; what is no terminal is
+    /// (`asked`: their shell), in its tab and taking the keys. Its key; what is no terminal is
     /// opened as "+" opens it.
     pub(super) fn person_beside(
         &self,
         call: &Call<'_>,
         group: &str,
-        (beside, side): (&str, Side),
+        beside: (&str, Side),
         asked: &Asked,
     ) -> Result<String, String> {
-        let command = match asked {
-            Asked::Terminal(_) => "",
-            Asked::Agent(command) => command,
+        match asked {
+            Asked::Terminal(_) => self.terminal_beside(call, group, beside, ""),
             other @ (Asked::File(_)
             | Asked::Text(_)
             | Asked::Spot { .. }
             | Asked::GitDiff(_)
             | Asked::Board
             | Asked::Kind(_)
-            | Asked::Worker { .. }
             | Asked::Chat { .. }
             | Asked::ChatScreen { .. }
             | Asked::Changes(_)
-            | Asked::Session { .. }
             | Asked::Again(_)
             | Asked::Project
             | Asked::WorkSession
-            | Asked::WorkAgent(_)
-            | Asked::Window) => {
-                return self.person_does(call, group, other).map(|()| String::new());
-            }
-        };
+            | Asked::Window) => self.person_does(call, group, other).map(|()| String::new()),
+        }
+    }
+
+    /// A terminal running `command` (none: the person's shell) on `side` of pane `beside`, in
+    /// the folder of the terminal beside, else the project's: its key.
+    pub(super) fn terminal_beside(
+        &self,
+        call: &Call<'_>,
+        group: &str,
+        (beside, side): (&str, Side),
+        command: &str,
+    ) -> Result<String, String> {
         let found = crate::lock(&self.ledger).get(beside).copied();
         let Some((row, _)) = found.filter(|(_, project)| *project == call.project.id) else {
             return Err(format!("{beside} is no pane of the project"));

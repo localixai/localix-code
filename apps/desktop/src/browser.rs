@@ -1,7 +1,6 @@
 //! The window: a native window of tabs (terminals, files, the board, chats), its strip and side
 //! drawn by the system WebView. Web pages are not its: they open in the person's Chrome.
 
-mod agents;
 mod alerts;
 #[cfg(target_os = "macos")]
 mod alerts_macos;
@@ -22,7 +21,6 @@ mod deck;
 mod dialog;
 mod file_icons;
 mod frame;
-mod fronts;
 mod glide;
 mod guard;
 mod host;
@@ -63,12 +61,6 @@ mod updates;
 mod welcome;
 mod windows;
 
-pub use agents::{
-    Launch as AgentLaunch, Resumed as AgentResumed, commands_path, continued as agent_continued,
-    fresh_commands_path, known as installed_agents, launch as agent_launch,
-    names_session as agent_names_session, pinned as agent_pinned, resumed as agent_resumed,
-    runs as agent_runs, started_on as agent_started_on,
-};
 pub use capture::Shot;
 pub(crate) use file_icons::{drawing as file_drawing, of as file_picture, table as file_table};
 pub use guard::{drawn, loadable};
@@ -92,18 +84,6 @@ pub use term_view::{TermPainter, term_picture};
 pub use told::{Branch, EntryDid, Leaf, Tree, TreeDid};
 pub use updates::notes as release_notes;
 
-/// How long the app, opening, waits for localixd's first answer before an agent goes on: as
-/// long as localixd takes to start and answer.
-const RESUME_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Whether a coding agent left running in a terminal goes on in its session there as the app
-/// opens again: the person's setting (Settings, Terminal), which localixd keeps, its first
-/// answer waited for a while. None: not known (localixd not reached), and nothing goes on by a
-/// guess, so one who chose Never is never resumed.
-pub fn resumes_agents() -> Option<bool> {
-    settings::daemon::held().resumes(RESUME_WAIT)
-}
-
 /// What localixd told of the person's settings: every one it keeps (as read, or after a
 /// change of any client's), or none where it could not be reached. The app's own keys are read
 /// from them (`settings_daemon.rs`).
@@ -121,6 +101,13 @@ pub fn agents_reach_window() -> bool {
     settings::now().agent_access == settings::AgentAccess::On
 }
 
+/// The `PATH` of the person's login shell, which localixd is looked for on: an app started
+/// from the Finder or the Dock has only the system's. None when the shell does not answer in
+/// time. It asks the shell, which may take seconds: never on the window's thread.
+pub fn login_path() -> Option<std::ffi::OsString> {
+    crate::agents::login_path().map(std::ffi::OsString::from)
+}
+
 /// Why there is no window where `has_display` is false, as the person and the model read it.
 pub const NO_WINDOW: &str = "no display";
 
@@ -132,16 +119,4 @@ pub fn has_display() -> bool {
     !cfg!(target_os = "linux")
         || std::env::var_os("DISPLAY").is_some()
         || std::env::var_os("WAYLAND_DISPLAY").is_some()
-}
-
-/// With `BROWSER_DEBUG` set, `line` on stderr: a driver's timings and navigations, for whoever
-/// debugs one.
-#[expect(
-    clippy::print_stderr,
-    reason = "a developer's trace, printed only with BROWSER_DEBUG set (by design)"
-)]
-fn debug(line: impl FnOnce() -> String) {
-    if std::env::var_os("BROWSER_DEBUG").is_some() {
-        eprintln!("{}", line());
-    }
 }

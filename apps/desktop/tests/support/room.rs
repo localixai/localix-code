@@ -41,7 +41,6 @@ pub(crate) fn scenario(browser: &Browser) {
         person: false,
         window: None,
         from: None,
-        runs: None,
     };
     let act = |args: Value| desk.window(&call, &args).unwrap();
     let group = localix_code::projects::key(project.id);

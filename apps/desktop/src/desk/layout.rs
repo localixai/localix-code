@@ -45,7 +45,7 @@ impl Desk {
             window: Some(window),
             ..*call
         };
-        self.work_terminal(&call, group, "", true)
+        self.work_terminal(&call, group, true)
     }
 
     /// The app starts with one window: the tabs other windows had when it quit are gathered into
@@ -159,9 +159,10 @@ impl Desk {
     }
 
     /// Pane `beside` put on `side` of pane `shown`, in `shown`'s tab, `shown` in focus and the
-    /// tab's zoom ended: out of the tab it was in (which closes when it was all of it), or, of
-    /// the same tab, out of its place there first. A session and a document are no such pair: the document is shown in
-    /// the session, or joins it; and a session takes no pane but a terminal (layout_split.rs).
+    /// tab's zoom ended: out of the tab it was in (which closes when it was all of it), or, of the
+    /// same tab, out of its place there first. A session and a document are no such pair: the
+    /// document is shown in the session, or joins it; and a session takes no pane but a terminal
+    /// (layout_split.rs).
     pub(super) fn split_panes(&self, shown: Row, beside: Row, side: Side) -> Result<(), String> {
         let now = crate::board::now();
         self.feed.write(|write| {

@@ -238,9 +238,6 @@ pub struct Frame {
     /// How the program ended, once it has ("(the program exited with 0)"): the view says so
     /// under what it left.
     pub ended: Option<String>,
-    /// What the view offers the person beside the shell's prompt, as dim words a click takes
-    /// (`Surface::take_offer`): an agent's session to go on with, after the app opened again.
-    pub offer: Option<String>,
 }
 
 /// A cell's size in the screen's pixels, as the view draws it: what a program that asks the
@@ -295,7 +292,4 @@ pub trait Surface: Send + Sync {
     fn reader_text(&self) -> String;
     /// The program reads what it does not show (a password).
     fn hides_input(&self) -> bool;
-    /// The person clicked what the frame offers (`Frame.offer`): it is done, once, and offered
-    /// no more.
-    fn take_offer(&self);
 }

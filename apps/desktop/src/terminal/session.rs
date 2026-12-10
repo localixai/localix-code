@@ -1,11 +1,11 @@
 //! A terminal session: a terminal of localixd's (`_ai.localix/terminals/*`), whose program the
-//! daemon runs and whose screen it keeps, wherever the daemon is. The session is what the app
-//! holds of it: the frames it is sent, drawn by a view through `surface::Surface` (`surface.rs`);
-//! what the daemon tells besides them (`heard.rs`): the title, the folder, the process in front,
-//! the shell's steps (`shell.rs`), notes, status (`status.rs`), bell and copies; and what is the
-//! viewer's alone: what the person has seen (`told.rs`), the offer beside the prompt, the tab that
-//! shows it. An agent types into it (`input.rs`), reads it (`read.rs`) and waits on it
-//! (`wait.rs`), each wait woken by what the daemon tells, never by asking it again.
+//! daemon runs and whose screen it keeps, wherever the daemon is. The session is what the app holds
+//! of it: the frames it is sent, drawn by a view through `surface::Surface` (`surface.rs`); what
+//! the daemon tells besides them (`heard.rs`): the title, the folder, the process in front, the
+//! shell's steps (`shell.rs`), notes, status (`status.rs`), bell and copies; and what is the
+//! viewer's alone: what the person has seen (`told.rs`) and the tab that shows it. An agent types
+//! into it (`input.rs`), reads it (`read.rs`) and waits on it (`wait.rs`), each wait woken by what
+//! the daemon tells, never by asking it again.
 
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};

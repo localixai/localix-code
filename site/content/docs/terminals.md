@@ -1,6 +1,6 @@
 # Terminals and sessions
 
-A terminal is a real shell on a PTY, run by localixd, and a coding agent running in one is a session. Agents stay the command-line programs their makers ship, with their own commands, sign-in and updates.
+A terminal is a real shell on a PTY, run by localixd. A coding agent you type into one is a program like any other: the app starts, names and resumes none. Agents are the chat's, and in a terminal they stay the command-line programs their makers ship, with their own commands, sign-in and updates.
 
 ## How a terminal is shown
 
@@ -29,15 +29,15 @@ Option types your layout's characters (on many layouts @ [ ] { } | \ ~) until **
 
 ## Sessions
 
-A terminal that runs a coding agent shows the agent's mark and, under its name, the title its session sets. The files and pages opened in a session are its own: a row of tabs on the terminal's right, with one in sight. The side lists your sessions, and each keeps its documents to itself.
+A terminal shows, under its name, the title its program sets, and a ring on its icon while its program says it is at work. The files and pages opened in a session are its own: a row of tabs on the terminal's right, with one in sight. The side lists your sessions, and each keeps its documents to itself.
 
 A file or a page asked from no terminal joins the session you look at, else the project's last. The row scrolls sideways when its tabs do not fit, and a tab dragged along it stays where you leave it.
 
 ## Starting one
 
-"+" in the tab row opens a terminal, or one of the agents installed on your `PATH`; ⌥⌘T opens a shell. ⌃`, or Terminal in the status bar at the window's foot, brings the session's terminal in front, and opens one where it has none. The program is looked for where your login shell looks, not on the app's own `PATH`.
+"+" in the tab row, or ⌥⌘T, opens a shell. ⌃`, or Terminal in the status bar at the window's foot, brings the session's terminal in front, and opens one where it has none.
 
-A project you come back to has a shell in each of its terminals' folders, with the last screen above. A coding agent that was running there goes on in the same session: the app types the command that resumes it into the shell once the shell is ready, under a dimmed line that says so ("Resumed Claude Code session", and "permissions skipped" when you had skipped them). Only the agent's own options are carried: never a prompt, a one-shot run, a value that looks like a key or Codex's sandbox bypass. Claude Code, Codex, GitHub Copilot and OpenCode resume by their session's id; for Gemini CLI, Hermes, or an agent whose session is not known, the Event Center offers **Continue**, which goes on with the folder's last session. A session that does not resume is tried once more, then waits there with **Retry**. Settings → Terminal → Resume agents turns it off. localixd keeps that choice, so the app asks it as it opens; while localixd cannot be reached, no agent is resumed, and each waits for the next time the app opens.
+A project you come back to has a shell in each of its terminals' folders, with the last screen above. The program that ran there is not run again, a coding agent no more than any other.
 
 ## Colours
 

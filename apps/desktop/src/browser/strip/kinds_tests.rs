@@ -29,9 +29,9 @@ fn the_keys_there_always_were_are_what_they_were() {
 
 #[test]
 fn the_page_is_given_the_kinds_as_data() {
-    assert!(page("{}").contains(r#"id="kinds">[]<"#));
+    assert!(page().contains(r#"id="kinds">[]<"#));
     let _echo = Echo::installed();
-    let page = page("{}");
+    let page = page();
     assert!(
         page.contains(r#"id="kinds">[{"glyph":"M3 8h10","holds":"What it was told","id":"echo","key":"key new echo","title":"Echo"}]<"#),
         "the kinds are in the page"

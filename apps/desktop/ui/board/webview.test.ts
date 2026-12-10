@@ -38,7 +38,7 @@ test('cards stay keyed across frames and the inspector keeps a draft while the a
   window.ipc = { postMessage: (text) => actions.push(text) }
   const card: Card = { id: 'c1', title: 'Fix & verify <b>docs</b>', column: 'review', note: 'Original',
     history: [], result: 'Checked by the agent' }
-  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card], agents: [] }
+  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card] }
   try {
     await board(window)
     window.B(state)
@@ -80,7 +80,7 @@ test('the board says which card it shows, so the project’s chats offer it, and
   const card: Card = { id: 'c4', title: 'Fix the login', column: 'doing', history: [] }
   try {
     await board(window)
-    window.B({ project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card], agents: [] })
+    window.B({ project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card] })
     await flush()
     expect(actions.filter((action) => action.includes('"open"'))).toEqual([])
     const item = find(document, '.card[data-id="c4"]')
@@ -102,7 +102,7 @@ test('inside a work session the board lists that session until its filter is tak
   window.ipc = { postMessage: () => {} }
   const card = (id: string, session?: number): Card =>
     ({ id, title: `Card ${id}`, column: 'todo', history: [], ...(session && { session }) })
-  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, agents: [],
+  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42,
     cards: [card('c1', 2), card('c2', 3), card('c3')], session: { id: 2, name: 'Work Session 2' } }
   const shown = () => all(document, '.card[data-id]').map((node) => node.dataset.id)
   try {
@@ -134,24 +134,18 @@ test('inside a work session the board lists that session until its filter is tak
   }
 })
 
-test('a waiting card runs with an agent in a terminal or in a chat of the person’s', async () => {
+test('a waiting card runs in a chat of the person’s', async () => {
   const { window, close } = open<{ B: (frame: Frame) => void }>()
   const actions: string[] = []
   window.ipc = { postMessage: (text) => actions.push(text) }
   const card: Card = { id: 'c3', title: 'Add a promo code', column: 'todo', note: '', history: [] }
-  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card],
-    agents: [{ id: 'codex', name: 'Codex' }] }
+  const state: Frame = { project: 'Demo', key: 'b1', limit: 1, now: 42, cards: [card] }
   try {
     await board(window)
     window.B(state)
     await flush()
     const run = find(window.document, '.card[data-id="c3"] .quick')
     run.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
-    const menu = sure(actions.findLast((text) => text.startsWith('m ')), 'the menu')
-    const labels = [...menu.matchAll(/"label":"([^"]+)"/g)].map((match) => match[1])
-    expect(labels).toEqual(['Codex', 'In a Chat'])
-    expect(menu).toContain('{"line":true}')
-    window.chosen(1)
     expect(actions.at(-1)).toBe('k{"op":"run","card":"c3","agent":"chat"}')
   } finally {
     await close()

@@ -25,8 +25,6 @@ body{margin:0;cursor:default;user-select:none;-webkit-user-select:none}
 #cr .c:active{background:var(--ov-3);transition:none}
 #cr .c.here{font-size:12px;line-height:15px;font-weight:500;color:var(--fg)}
 #cr .c svg{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
-#cr .c .mk{display:flex}
-#cr .c .mk svg{fill:currentColor;stroke:none}
 #cr .c .dn{width:9px;height:9px;stroke-width:1.6}
 #cr .c .d,#tabs .t .d{flex:none;width:6px;height:6px;border-radius:3px;background:var(--accent)}
 #cr .sep{flex:none;padding:0 1px;font-size:12px;line-height:15px;color:var(--ink-3)}
@@ -120,12 +118,6 @@ html[data-part=nav][data-blank] #blank{position:fixed;inset:0;display:flex;overf
 #blank .start button:active{background:var(--ov-3);transition:none}
 #blank .start button:focus-visible{outline-offset:-2px}
 #blank .start kbd{font:inherit;color:var(--ink-3);font-variant-numeric:tabular-nums}
-/* Under them, the agents installed, centred under the column: each its mark alone, an icon button
-   as any other; its name is its tooltip. */
-#blank .start .agents{display:flex;justify-content:center;gap:4px;margin-top:10px}
-#blank .start .agents:empty{display:none}
-#blank .start .agents button{width:28px;justify-content:center;padding:0}
-#blank .start .agents svg{width:16px;height:16px}
 /* The bar is bare: icons and words on the glass, no capsules. A button lights as the pointer
    comes; only one that is on has a ground. */
 .grp{flex:none;display:flex;align-items:center;gap:2px;height:28px}
@@ -217,8 +209,6 @@ html[data-part=side] :is(#sl,#gh) .ic .d{top:5px;right:5px}
 .ev .dot{width:7px;height:7px;border-radius:4px;background:var(--hue);opacity:.35}
 .ev.new .dot{opacity:1}
 .ev .tx{min-width:0}
-.ev .n .mk{display:inline-flex;width:12px;height:12px;margin-right:5px;vertical-align:-1.5px}
-.ev .n .mk svg{width:12px;height:12px}
 .ev .n{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .u{display:block;margin-top:1px;font-size:11px;line-height:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .side{display:flex;align-items:center;gap:4px}
@@ -264,8 +254,8 @@ html[data-side] #tabs{display:none}
 html[data-part=side] #head,html[data-part=side] #back{display:none}
 #side{display:none}
 /* The status bar along the window's bottom (deck_layout.rs, strip::STATUS): the cup and Settings,
-   the project's branch and changes, what runs for the app out of sight (localixd), its agents at
-   work, a terminal in one click. Quiet words in
+   the project's branch and changes, what runs for the app out of sight (localixd), its programs
+   at work, a terminal in one click. Quiet words in
    the ink's second tone, each a button; a tone of its own only where something waits on the
    person. */
 #status{display:none}
@@ -341,8 +331,6 @@ html[data-part=side] :is(#sl,#gh) .t.work .u:empty{display:none}
 #sl .t.on:not(.pair){color:var(--fg);background:var(--ov-2);box-shadow:var(--hair-in)}
 :is(#sl,#gh) .ic{flex:none;width:28px;height:28px;border-radius:var(--r-3);display:grid;place-items:center;opacity:1;background:var(--ov-2)}
 :is(#sl,#gh) .ic svg{width:16px;height:16px}
-:is(#sl,#gh) .ic .mk{display:grid;place-items:center}
-:is(#sl,#gh) .ic .mk svg{width:16px;height:16px}
 :is(#sl,#gh) .t.on .ic{background:var(--ov-3)}
 :is(#sl,#gh) .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 :is(#sl,#gh) .n{font-size:13px;font-weight:500;line-height:16px}
@@ -406,7 +394,6 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
   /* The 52 point rail shows no frame round a tile: the tile alone is lit. */
   html[data-part=side] :is(#sl,#gh) .t:not(.pair):is(:hover,.on),html[data-part=side] :is(#sl,#gh) .t.pair .half:is(:hover,.on){box-shadow:none;background:none}
   html[data-part=side] #sh .b svg,html[data-part=side] :is(#sl,#gh) .ic svg{width:16px;height:16px}
-  html[data-part=side] :is(#sl,#gh) .ic .mk svg{width:17px;height:17px}
   /* The working ring on a tile's corner keeps its 8 points: a glyph of the tile, it is not one. */
   html[data-part=side] :is(#sl,#gh) .ic .ring svg{width:8px;height:8px}
   html[data-part=side] :is(#sl,#gh) .t.on .ic{background:var(--ov-3);box-shadow:var(--hair-in)}
@@ -427,7 +414,6 @@ html.resizing,html.resizing *{cursor:col-resize!important;user-select:none}
 </head>
 <body>
 <!--REACT_SHELL-->
-<script type="application/json" id="marks">{}</script>
 <script type="application/json" id="kinds">[]</script>
 <script type="application/json" id="commands">[]</script>
 <script>
@@ -521,8 +507,6 @@ function glyph(name) {
 // Every name is set as text.
 let barSig = null;
 function S(data) {
-  RUNS.clear();
-  for (const tab of data.tabs || []) if (tab.agent) RUNS.set(tab.key, { id: tab.agent, name: tab.name });
   const part = document.documentElement.dataset.part;
   if (part === "side") return side(data);
   if (part === "docs") return void (docTabs = data.tabs, drawDocs());
@@ -542,7 +526,7 @@ function S(data) {
   const session = data.tabs.find((tab) => tab.key === lit) || shown;
   // The same again draws nothing, as the side does not: a press that began on a crumb or a tab is
   // not lost to a title another tab changed.
-  const now = JSON.stringify([sided, project, lit, session && [session.key, session.kind, session.agent, session.name, session.work, session.work || session.title], shown?.zoomed,
+  const now = JSON.stringify([sided, project, lit, session && [session.key, session.kind, session.work, session.work || session.title], shown?.zoomed,
     places.map((one) => [one.key, one.name, one.folder, one.marked]), tabs.map((tab) => [tab.key, tab.title, tab.kind, tab.waits, tab.working, tab.work])]);
   if (now === barSig) return;
   barSig = now;
@@ -802,8 +786,8 @@ function crumbs(shown, places, project, zoomed) {
     const sep = document.createElement("span");
     sep.className = "sep";
     sep.textContent = "/";
-    const icon = shown.work ? glyph("term") : shown.agent ? agentMark(shown.agent) : glyph(GLYPHS[shown.kind] ? shown.kind : "web");
-    const name = shown.work || shown.name || shown.title;
+    const icon = shown.work ? glyph("term") : glyph(GLYPHS[shown.kind] ? shown.kind : "web");
+    const name = shown.work || shown.title;
     const title = name + (zoomed ? " — " + zoomedWords(zoomed).toLowerCase() : "");
     const mark = zoomed ? zoomMark(zoomed) : null;
     parts.push(sep, crumb("tabs", { icon, name, mark }, title, true));
@@ -851,11 +835,11 @@ for (const kind of KINDS) GLYPHS[kind.id] = [["path", { d: kind.glyph }]];
 const kindOf = (id) => KINDS.find((kind) => kind.id === id);
 // The window's search, in the bar alone (search/mount.tsx): what it can find is told to it as the
 // strip is told it, and its pictures are the side's, drawn by the same code.
-const tabLook = (tab) => tab.agent ? agentMark(tab.agent) : tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web");
+const tabLook = (tab) => tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web");
 const search = document.documentElement.dataset.part ? null : window.mountSearch(document.getElementById("sx"), {
   post: (text) => window.ipc.postMessage(text),
   glass: () => glass(),
-  look: (look) => look.tab ? tabLook(look.tab) : look.agent ? agentMark(look.agent) : glyph(GLYPHS[look.glyph] ? look.glyph : "plus"),
+  look: (look) => look.tab ? tabLook(look.tab) : glyph(GLYPHS[look.glyph] ? look.glyph : "plus"),
   kinds: Object.fromEntries(KINDS.map((kind) => [kind.key, kind.id])),
   commands: JSON.parse(document.getElementById("commands").textContent),
 });
@@ -868,7 +852,6 @@ const STARTS = [
   ...KINDS.map((kind) => [kind.id, kind.title, kind.key]),
   ["open-folder", "Open Folder\u2026", "key open folder"],
 ];
-let STARTED = [];
 function titled(node, base) {
   node.dataset.base = base;
   const key = HINTS[HINTED[node.id]];
@@ -963,29 +946,16 @@ const holds = (tab) => {
   if (tab.kind === "settings") return "Appearance and shortcuts";
   if (kindOf(tab.kind)) return kindOf(tab.kind).holds;
   if (tab.kind === "file") return tab.detail || "File";
-  if (tab.kind === "term") return tab.detail || (tab.agent ? "Starting" : "Terminal");
+  if (tab.kind === "term") return tab.detail || "Terminal";
   const what = (tab.detail || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
   return what || "New tab";
 };
-// A coding agent's mark (agents.rs), drawn in the text's colour; the page is given them as
-// SVG at load, as MARKS. Both come as data the page reads, never as script: it runs this one alone.
-const MARKS = JSON.parse(document.getElementById("marks").textContent);
 // An empty place, said the same way everywhere: one quiet line of what would be there.
 function emptied(words) {
   const box = document.createElement("div");
   box.className = "empty";
   box.textContent = words;
   return box;
-}
-// The coding agent in front in each terminal, by the tab's key, as the tabs were last told.
-const RUNS = new Map();
-function agentMark(agent) {
-  const svg = new DOMParser().parseFromString(MARKS[agent] || "", "image/svg+xml").documentElement;
-  if (svg.nodeName !== "svg") return glyph("term");
-  const holder = document.createElement("span");
-  holder.className = "mk";
-  holder.append(document.importNode(svg, true));
-  return holder;
 }
 // The key that shows the tab at `at` of the project's (shortcuts.rs: 1 to 8 by place, the last
 // on its own), as its hint says it.
@@ -1018,10 +988,10 @@ function paintSide() {
   // What is typed filters the list at once: frequent things don't move.
   const typing = typed !== lastTyped;
   lastTyped = typed;
-  const rows = listed.filter((tab) => !typed || [tab.work, tab.title, tab.name, holds(tab)].some((word) => word?.toLowerCase().includes(typed)));
+  const rows = listed.filter((tab) => !typed || [tab.work, tab.title, holds(tab)].some((word) => word?.toLowerCase().includes(typed)));
   const list = document.getElementById("sl");
   const pair = splitPair && rows.filter((tab) => splitPair.includes(tab.key)).length === splitPair.length ? splitPair : null;
-  const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.name, tab.agent, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed, tab.work, tab.session]), listedShown, pair]);
+  const now = JSON.stringify([typed, rows.map((tab) => [tab.key, tab.title, tab.kind, tab.picture, holds(tab), placeKey(listed.indexOf(tab)), tab.waits, tab.working, tab.zoomed, tab.work, tab.session]), listedShown, pair]);
   if (now === sig) return;
   sig = now;
   if (!rows.length) {
@@ -1042,7 +1012,7 @@ function paintSide() {
   const wanted = new Set(drawn);
   for (const [key, row] of rowOf) if (!wanted.has(row)) rowOf.delete(key);
   const current = [...list.children].filter((row) => !row.classList.contains("slot"));
-  // Titles, selection and agent marks are patched in place. Only a structural change needs
+  // Titles, selection and marks are patched in place. Only a structural change needs
   // geometry reads and FLIP; a busy terminal must not measure every other tab on every title.
   if (current.length === drawn.length && current.every((row, at) => row === drawn[at])) return;
   (typing ? (change) => change() : flip)(() => {
@@ -1072,14 +1042,14 @@ function patchRow(item, tab, half) {
   // What waits for the person in it (alerts.rs): its words take the second line, and out of
   // sight its icon carries the dot the Event Center's button does.
   const waits = tab.waits || "";
-  const title = (tab.work || (tab.agent ? tab.name + " — " + tab.title : tab.title)) + marked(tab) + placeKey(listed.indexOf(tab));
+  const title = (tab.work || tab.title) + marked(tab) + placeKey(listed.indexOf(tab));
   if (item.title !== title) item.title = title;
   const icon = item.querySelector(".ic");
-  const look = tab.agent ? "agent " + tab.agent : tab.picture ? "file " + tab.picture : GLYPHS[tab.kind] ? tab.kind : "web";
+  const look = tab.picture ? "file " + tab.picture : GLYPHS[tab.kind] ? tab.kind : "web";
   if (icon.dataset.look !== look) {
     icon.dataset.look = look;
-    icon.classList.toggle("pic", !tab.agent && !!tab.picture);
-    icon.replaceChildren(tab.agent ? agentMark(tab.agent) : tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web"));
+    icon.classList.toggle("pic", !!tab.picture);
+    icon.replaceChildren(tab.picture ? pictured(tab.picture) : glyph(GLYPHS[tab.kind] ? tab.kind : "web"));
   }
   const dot = icon.querySelector(":scope > .d");
   if (waits && !on && !dot) icon.append(Object.assign(document.createElement("span"), { className: "d" }));
@@ -1090,11 +1060,11 @@ function patchRow(item, tab, half) {
   if (had && had.dataset.at !== working) had.remove();
   if (working !== null && (!had || had.dataset.at !== working)) icon.append(ring(tab.working));
   // A name being typed over stays as the person types it.
-  if (!item.querySelector(".nm")) set(item.querySelector(".n"), tab.work || tab.name || tab.title);
+  if (!item.querySelector(".nm")) set(item.querySelector(".n"), tab.work || tab.title);
   set(item.querySelector(".u"), waits && tab.kind !== "board" ? waits : tab.work ? sessionNow(tab) : holds(tab));
   // Its name for assistive tools: what it is called, what it holds and what waits in it, as the
   // row shows them to the eye (the icon is the kind's picture, which a reader cannot see).
-  const said = [tab.work || tab.name || tab.title, holds(tab), sessionNow(tab), waits].filter((words, at, all) => words && all.indexOf(words) === at).join(", ");
+  const said = [tab.work || tab.title, holds(tab), sessionNow(tab), waits].filter((words, at, all) => words && all.indexOf(words) === at).join(", ");
   if (item.getAttribute("aria-label") !== said) item.setAttribute("aria-label", said);
   if (item.getAttribute("aria-selected") !== String(!!on)) item.setAttribute("aria-selected", String(!!on));
   item.dataset.session = tab.session ?? "";
@@ -1104,12 +1074,11 @@ function patchRow(item, tab, half) {
   if (zoom && zoom.dataset.n !== hidden) zoom.remove();
   if (hidden !== null && (!zoom || zoom.dataset.n !== hidden)) item.querySelector(":scope > .x").before(zoomMark(tab.zoomed));
 }
-// What a work session's second line says while nothing waits in it: its agent, and whether
-// any of its panes is at work, with how far when its program says.
+// What a work session's second line says while nothing waits in it: whether any of its panes
+// is at work, with how far when its program says.
 function sessionNow(tab) {
-  if (!tab.working) return tab.name || "";
-  const at = tab.working.progress === null ? "Working" : "Working, " + tab.working.progress + "%";
-  return tab.name ? tab.name + " \u00b7 " + at : at;
+  if (!tab.working) return "";
+  return tab.working.progress === null ? "Working" : "Working, " + tab.working.progress + "%";
 }
 // A work session's name typed over in its row, as a file's is in the Finder: double-clicked, its
 // name becomes a field; Return keeps it (no words: its number again), Escape and a click away
@@ -1332,8 +1301,8 @@ if (document.documentElement.dataset.part === "status") {
     node.addEventListener("click", () => window.ipc.postMessage(item.does));
     return node;
   }));
-  // The shown project's sessions with an agent at work, or waiting on the person (those first): a
-  // press goes to the first of them.
+  // The shown project's sessions with a program at work, or waiting on the person (those first):
+  // a press goes to the first of them.
   const work = document.getElementById("stw");
   let first = null;
   work.addEventListener("click", () => { if (first) window.ipc.postMessage("show " + first); });
@@ -1972,12 +1941,9 @@ function row(event, several) {
   const name = document.createElement("span");
   name.className = "n";
   name.textContent = event.title || event.section;
-  // An event of a terminal a coding agent runs in is the agent's: its mark leads, its name says who.
-  const agent = RUNS.get(event.tab);
-  if (agent) name.prepend(agentMark(agent.id));
   const words = document.createElement("span");
   words.className = "u";
-  words.textContent = [event.detail, agent && agent.name, event.tab, several ? event.group : ""].filter(Boolean).join(" · ");
+  words.textContent = [event.detail, event.tab, several ? event.group : ""].filter(Boolean).join(" · ");
   text.append(name, words);
   // Work going on that says how far: a thin still bar under its words, its share in the text's ink.
   const share = event.working?.progress;
@@ -2086,25 +2052,7 @@ function blank() {
     button.addEventListener("click", () => window.ipc.postMessage(message));
     start.append(button);
   }
-  const agents = document.createElement("div");
-  agents.className = "agents";
-  for (const agent of STARTED) {
-    const button = document.createElement("button");
-    button.title = "New " + agent.name;
-    button.setAttribute("aria-label", button.title);
-    button.append(agentMark(agent.id));
-    button.addEventListener("click", () => window.ipc.postMessage("agent " + agent.id));
-    agents.append(button);
-  }
-  start.append(agents);
   document.getElementById("blank").replaceChildren(start);
-}
-// The agents installed (agents.rs), told as they are found: their marks where no tab is left.
-function AG(agents) {
-  search?.tell({ agents: agents.map((agent) => ({ id: agent.id, name: agent.name })) });
-  if (JSON.stringify(agents) === JSON.stringify(STARTED)) return;
-  STARTED = agents;
-  blank();
 }
 /*FIND_ROW_JS*/
 </script>

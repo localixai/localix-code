@@ -1,21 +1,12 @@
-//! The window's two bars besides the strip, as the deck tells them: the view under the strip
-//! (a terminal's find row, and the start of a new tab with the agents installed) and the status
-//! bar (the project's Git as each read of it comes, and what runs for the app out of sight,
-//! `status_items.rs`, on a refresh). What a refresh tells reaches a page only when it changed
-//! (`Deck::say`).
+//! The status bar besides the strip, as the deck tells it (the project's Git as each read of it
+//! comes, and what runs for the app out of sight, `status_items.rs`, on a refresh). What a refresh
+//! tells reaches a page only when it changed (`Deck::say`).
 
 use super::super::host::GitFor;
 use super::super::status_items;
-use super::super::{agents, strip};
 use super::{Deck, Part};
 
 impl Deck {
-    /// The agents installed, their marks where no tab is left, said to the view under the strip.
-    pub(super) fn tell_nav(&self, nav: &wry::WebView) {
-        let starts = strip::starts(&agents::listed());
-        self.say((Part::Nav, nav), "starts", &starts);
-    }
-
     /// The status bar's own items, as their owners tell them now.
     pub(super) fn tell_status(&self) {
         if let Some(status) = &self.status {

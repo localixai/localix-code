@@ -11,14 +11,13 @@ const told = {
     { id: 'settings', title: 'Settings…', group: 'App', does: 'key settings' },
     { id: 'reload', title: 'Reload Page', group: 'Page', does: 'reload' },
   ],
-  agents: [{ id: 'codex', name: 'Codex' }],
 }
 const all = entries(told)
 const titles = (laid: ReturnType<typeof sections>) => laid.map((section) => [section.title, section.entries.length])
 
 describe('sections', () => {
-  test('before anything is typed: a few sessions, the commands people start with, the agents', () => {
-    expect(titles(sections(all, [], '', 'All'))).toEqual([['Sessions', 5], ['Start', 2], ['Agents', 1]])
+  test('before anything is typed: a few sessions and the commands people start with', () => {
+    expect(titles(sections(all, [], '', 'All'))).toEqual([['Sessions', 5], ['Start', 2]])
   })
 
   test('a scope lists its own type alone', () => {
@@ -26,8 +25,8 @@ describe('sections', () => {
   })
 
   test('typed: the best match on its own, then the rest by type, never an empty section', () => {
-    const found = search(all, 'new')
-    expect(titles(sections(all, found, 'new', 'All'))).toEqual([['Top Hit', 1], ['Agents', 1]])
+    const found = search(all, 'es')
+    expect(titles(sections(all, found, 'es', 'All'))).toEqual([['Top Hit', 1], ['Sessions', 4], ['Commands', 1]])
   })
 
   test('typed in a scope: only that type', () => {
