@@ -143,7 +143,7 @@ impl Rig {
             (Keeper::SignedIn, AccountAsk::Begin(_)) => AccountAnswer::SignedIn,
             (_, AccountAsk::Begin(how)) => AccountAnswer::Begun(Box::new(AuthBeginResult {
                 attempt_id: attempt(),
-                url: "https://account.localix.ai/device".to_owned(),
+                url: "https://platform.localix.ai/device".to_owned(),
                 user_code: matches!(how, AuthHow::Code).then(|| "WDJB-MJHT".to_owned()),
                 expires_at: Timestamp::try_from("2026-11-28T00:10:00.000Z".to_owned()).unwrap(),
                 meta: None,

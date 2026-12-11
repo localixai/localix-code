@@ -11,13 +11,13 @@ use localixd_account::{Account, CallId, Effect, Input, PageId, Response, Seed, S
 use localixd_contracts::ext::account::{AuthHow, Issuer};
 use localixd_contracts::time::Now;
 
-const DISCOVERY: &str = r#"{"issuer":"https://account.localix.ai",
-"authorization_endpoint":"https://account.localix.ai/authorize",
-"token_endpoint":"https://account.localix.ai/token",
-"jwks_uri":"https://account.localix.ai/jwks"}"#;
+const DISCOVERY: &str = r#"{"issuer":"https://platform.localix.ai",
+"authorization_endpoint":"https://platform.localix.ai/authorize",
+"token_endpoint":"https://platform.localix.ai/token",
+"jwks_uri":"https://platform.localix.ai/jwks"}"#;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(issuer) = Issuer::try_from("https://account.localix.ai".to_owned()) else {
+    let Ok(issuer) = Issuer::try_from("https://platform.localix.ai".to_owned()) else {
         return;
     };
     let settings = Settings {

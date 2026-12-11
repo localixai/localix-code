@@ -166,7 +166,7 @@ fn account_issuer_defaults_to_localix_and_refuses_plain_http_elsewhere() {
     let unset = parse("");
     assert_eq!(
         unset.account.issuer().as_str(),
-        "https://account.localix.ai"
+        "https://platform.localix.ai"
     );
     assert!(!unset.print().unwrap().contains("[account]"));
     let set = parse("[account]\nissuer = \"http://127.0.0.1:8080/\"\n");

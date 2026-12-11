@@ -14,7 +14,7 @@ use localixd_account::profile::userinfo;
 use localixd_contracts::ext::account::Issuer;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(issuer) = Issuer::try_from("https://account.localix.ai".to_owned()) else {
+    let Ok(issuer) = Issuer::try_from("https://platform.localix.ai".to_owned()) else {
         return;
     };
     if let Ok(found) = discovery(data, &issuer) {

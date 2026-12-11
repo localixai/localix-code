@@ -56,10 +56,10 @@ the same address; one of the other way ends it (`replaced`) and starts its own.
 
 ```toml daemon
 [account]
-issuer = "https://account.localix.ai"
+issuer = "https://platform.localix.ai"
 ```
 
-The issuer is `https://account.localix.ai` unless `daemon.toml` names another; a plain `http://`
+The issuer is `https://platform.localix.ai` unless `daemon.toml` names another; a plain `http://`
 one is taken only on a loopback address (a test's issuer on this machine). The daemon is a public
 client with the fixed id `localixd`, asks for `openid email profile offline_access`, and reads the
 issuer's endpoints from its discovery document (`/.well-known/openid-configuration`), each of which

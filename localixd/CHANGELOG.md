@@ -16,7 +16,7 @@ Every change a person who runs localixd would notice. The format is
   `_ai.localix/auth/status`, `begin`, `cancel`, `signOut` and `_ai.localix/auth/changed`; the
   last three methods need the new capability `account.manage`, which only the `owner` profile
   allows. The account and its refresh token are kept in `account.json` (0600), renewed before the
-  access token ends; the issuer is `https://account.localix.ai` unless `daemon.toml` names
+  access token ends; the issuer is `https://platform.localix.ai` unless `daemon.toml` names
   another (`[account] issuer`). The account's email and name are read at the issuer's UserInfo
   endpoint after the sign-in and after each renewal, its `sub` held to the ID token's; a profile
   that cannot be read keeps the sign-in and shows as the status's `problem`.

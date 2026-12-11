@@ -10214,7 +10214,7 @@ export type LogEntry = {
 };
 
 export type LocalixAccount = {
-  /** The issuer, `https://account.localix.ai` unless `daemon.toml` names another. */
+  /** The issuer, `https://platform.localix.ai` unless `daemon.toml` names another. */
   issuer: string;
   /** The account's id at the issuer (`sub` of its ID token). */
   subject: string;

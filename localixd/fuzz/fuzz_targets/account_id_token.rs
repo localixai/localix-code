@@ -9,7 +9,7 @@ use localixd_account::jwt::{Expect, verify};
 use localixd_contracts::ext::account::Issuer;
 
 fuzz_target!(|data: &[u8]| {
-    let Ok(issuer) = Issuer::try_from("https://account.localix.ai".to_owned()) else {
+    let Ok(issuer) = Issuer::try_from("https://platform.localix.ai".to_owned()) else {
         return;
     };
     let at = data

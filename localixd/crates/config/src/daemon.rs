@@ -23,7 +23,7 @@
 //! history_mib = 16              # and the most memory that history takes (the default)
 //!
 //! [account]
-//! issuer = "https://account.localix.ai"  # who signs the person in (the default)
+//! issuer = "https://platform.localix.ai"  # who signs the person in (the default)
 //!
 //! [relay]
 //! url = "https://relay.localix.ai"  # linked to while signed in (the default)

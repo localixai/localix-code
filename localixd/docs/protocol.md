@@ -1274,7 +1274,7 @@ issuer could not be told. `begin`, `cancel` and `signOut` need `account.manage`.
 {"jsonrpc":"2.0","id":45,"method":"_ai.localix/auth/status","params":{}}
 {"jsonrpc":"2.0","id":45,"result":{"state":"signedOut"}}
 {"jsonrpc":"2.0","id":46,"method":"_ai.localix/auth/begin","params":{"how":"code"}}
-{"jsonrpc":"2.0","id":46,"result":{"attemptId":"5f0c1e9a2b7d4c3e8a6f1d2b9c0e7a4f","url":"https://account.localix.ai/device?user_code=WDJB-MJHT","userCode":"WDJB-MJHT","expiresAt":"2026-12-10T12:10:00Z"}}
+{"jsonrpc":"2.0","id":46,"result":{"attemptId":"5f0c1e9a2b7d4c3e8a6f1d2b9c0e7a4f","url":"https://platform.localix.ai/device?user_code=WDJB-MJHT","userCode":"WDJB-MJHT","expiresAt":"2026-12-10T12:10:00Z"}}
 {"jsonrpc":"2.0","id":47,"method":"_ai.localix/auth/signOut","params":{}}
 {"jsonrpc":"2.0","id":47,"result":{"revoked":true}}
 ```
@@ -1844,7 +1844,7 @@ could not be kept. The whole snapshot, as `_ai.localix/auth/status` gives it, to
   "params": {
     "state": "signedIn",
     "account": {
-      "issuer": "https://account.localix.ai",
+      "issuer": "https://platform.localix.ai",
       "subject": "8d1f0a3c",
       "email": "ana@example.com",
       "emailVerified": true,

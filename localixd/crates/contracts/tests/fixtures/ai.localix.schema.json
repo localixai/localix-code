@@ -7717,7 +7717,7 @@
       "type": "object",
       "properties": {
         "issuer": {
-          "description": "The issuer, `https://account.localix.ai` unless `daemon.toml` names another.",
+          "description": "The issuer, `https://platform.localix.ai` unless `daemon.toml` names another.",
           "type": "string"
         },
         "subject": {

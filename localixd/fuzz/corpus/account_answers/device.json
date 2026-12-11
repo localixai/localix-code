@@ -1,1 +1,1 @@
-{"device_code":"d","user_code":"ABCD-EFGH","verification_uri":"https://account.localix.ai/device","verification_uri_complete":"https://account.localix.ai/device?user_code=ABCD-EFGH","expires_in":600,"interval":5}
+{"device_code":"d","user_code":"ABCD-EFGH","verification_uri":"https://platform.localix.ai/device","verification_uri_complete":"https://platform.localix.ai/device?user_code=ABCD-EFGH","expires_in":600,"interval":5}

@@ -42,7 +42,7 @@ fn a_seed_expands_to_the_same_secrets_every_time() {
 
 const FILE: &str = r#"{
   "version": 1,
-  "issuer": "https://account.localix.ai",
+  "issuer": "https://platform.localix.ai",
   "subject": "person-1",
   "email": "person@example.com",
   "refreshToken": "refresh-2"
@@ -71,7 +71,7 @@ fn account_json_is_written_and_read_as_this() {
 /// The file of an account whose profile was read at UserInfo: every key, in the order written.
 const FULL: &str = r#"{
   "version": 1,
-  "issuer": "https://account.localix.ai",
+  "issuer": "https://platform.localix.ai",
   "subject": "person-1",
   "email": "person@example.com",
   "emailVerified": true,
