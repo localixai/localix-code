@@ -1,5 +1,6 @@
 /**
- * The Git panel's branch row, as the desktop's: the branch and its menu (the branches, then New
+ * The Git panel's branch row, as the desktop's: the repository shown when the project holds
+ * several (`repo-picker.tsx`), the branch and its menu (the branches, then New
  * Branch…, which names the new one in place), the sync button (pull what is behind, else push
  * what is ahead, else fetch) or Publish for a branch with no upstream, and More (fetch, pull,
  * push, amend or undo the last commit, the tree or a list, refresh). The branch's name scrolls
@@ -17,6 +18,7 @@ import { Icon } from '../icons/icon.tsx'
 import { FOCUS, ROW, TYPE } from '../kit/classes.ts'
 import { useEdges } from '../lib/use-edges.ts'
 import { cn } from '../kit/cn.ts'
+import { RepoPicker } from './repo-picker.tsx'
 
 const NEW_BRANCH = '\u0000new-branch'
 
@@ -28,6 +30,8 @@ export interface BranchRowProps {
   readonly setList: (list: boolean) => void
   readonly amend: () => void
   readonly refresh: () => void
+  /** Shows another repository of the project; none when the port cannot switch. */
+  readonly pickRepo?: (folder: string) => void
 }
 
 function BranchMenu(props: BranchRowProps & { readonly name: () => void }) {
@@ -223,6 +227,14 @@ export function BranchRow(props: BranchRowProps) {
   const [naming, setNaming] = useState(false)
   return (
     <div className="flex min-w-0 items-center gap-0.5">
+      {props.pickRepo === undefined ? null : (
+        <RepoPicker
+          repos={props.state.repos ?? []}
+          at={props.state.at ?? ''}
+          pick={props.pickRepo}
+          off={props.busy !== null}
+        />
+      )}
       {naming ? (
         <NameField
           leave={() => setNaming(false)}

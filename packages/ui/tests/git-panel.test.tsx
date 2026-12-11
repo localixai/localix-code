@@ -26,6 +26,7 @@ beforeAll(() => {
     Node: page.Node,
     ResizeObserver: page.ResizeObserver,
     MutationObserver: page.MutationObserver,
+    getComputedStyle: page.getComputedStyle.bind(page),
     IS_REACT_ACT_ENVIRONMENT: true,
   })
 })
@@ -202,4 +203,22 @@ test('outside a repository it offers to initialize one; a tick reads again', asy
   const before = reads()
   await render(1)
   expect(reads()).toBeGreaterThan(before)
+})
+
+test('a project of several repositories names the one shown and opens its files in the project', async () => {
+  const repos = [
+    { folder: 'api', name: 'api', branch: 'main', changes: 0 },
+    { folder: 'web', name: 'web', branch: 'dev', changes: 2 },
+  ]
+  const picked: string[] = []
+  const { git } = port([{ ...STATE, repos, at: 'api' }])
+  const many: GitPort = { ...git, pick: (folder) => picked.push(folder) }
+  const opened: string[] = []
+  const { node } = await draw(many, opened)
+  expect(button(node, 'Repository api, 1 other with changes')).toBeDefined()
+  const row = Array.from(node.querySelectorAll('[role="treeitem"]')).find((one) =>
+    one.textContent?.includes('b.ts'),
+  ) as HTMLElement
+  await act(async () => row.click())
+  expect(opened).toEqual(['api/src/b.ts'])
 })

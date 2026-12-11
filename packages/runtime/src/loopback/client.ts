@@ -6,7 +6,8 @@
  * files through the daemon (`daemonFiles`). What the core posts to its view goes to the page's
  * store (`@localix-code/ui`), and what the person does comes back from it as intents, answered by
  * the host's own table first. What only an editor has (its diff editors, its status bar) a page
- * leaves out, so the chat offers no control that asks for it.
+ * leaves out, so the chat offers no control that asks for it, unless it gives the ports that
+ * show a change (`ports`: the web's workspace opens them as a tab).
  */
 import type { Action, HostMessage, Intent, ViewId } from '@localix-code/contracts'
 import type { CoreState, HostEvent } from '@localix-code/core'
@@ -15,6 +16,7 @@ import type { McpServer, Transport } from '@localix-ai/localixd-sdk'
 
 import type { Request } from '../daemon-files.ts'
 import { daemonFiles } from '../daemon-files.ts'
+import type { EffectPorts } from '../handlers.ts'
 import { effectHandlers } from '../handlers.ts'
 import { HostNotes } from '../host-notes.ts'
 import type { HostIntents } from '../intent-router.ts'
@@ -64,6 +66,8 @@ export interface PageClientDeps {
    * (`{ type: 'acp' }`), the daemon relaying the agent's messages to `tools`.
    */
   readonly mcp?: { readonly server: McpServer; readonly tools: Toolbox }
+  /** Where a change is shown (a turn's diff, its Review all); none: the chat offers neither. */
+  readonly ports?: Pick<EffectPorts, 'diff' | 'changes'>
 }
 
 export interface PageClient {
@@ -115,6 +119,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     link,
     post: (_view, message) => deps.post(message),
     ...ports(daemonFiles(request, () => [deps.folder])),
+    ...deps.ports,
     notify: (level, text) => log[level === 'warning' ? 'warn' : level](text),
     status: () => undefined,
     persist: () => undefined,
@@ -139,7 +144,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     host: hostAbilities({
       answers,
       readers: deps.readers,
-      ports: {},
+      ports: deps.ports ?? {},
       own: { daemon: deps.daemonActions },
     }),
   })

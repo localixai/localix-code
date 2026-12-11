@@ -8,6 +8,7 @@ import { ChangeTree, type Ask } from './change-tree'
 import { Composer, Trouble } from './git-commit'
 import {
   commitButton,
+  hasCommit,
   newer,
   rows as rowsOf,
   target,
@@ -163,7 +164,9 @@ function GitView({
           <RepoPicker repos={state.repos ?? []} at={state.at ?? ''} pick={pickRepo} off={!!busy} />
         }
       />
-      <Composer state={state} message={message} write={write} commit={commit} busy={busy} />
+      {hasCommit(state) && (
+        <Composer state={state} message={message} write={write} commit={commit} busy={busy} />
+      )}
       {failure && (
         <Trouble key={said(failure)} failure={failure} close={() => setDismissed(said(failure))} />
       )}

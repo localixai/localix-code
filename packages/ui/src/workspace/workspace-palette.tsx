@@ -35,10 +35,12 @@ export interface WorkspacePaletteProps {
   /** The project's terminals: its own brought in front, or another one. */
   readonly terminal: Terminals
   readonly openProject: ((path: string) => void) | null
+  /** Opens the last closed tab again (⇧⌘T, which a browser's own tab keeps for itself). */
+  readonly reopen: () => void
 }
 
 function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
-  const { store, showSide, terminal } = props
+  const { store, showSide, terminal, reopen } = props
   return useMemo(
     () => [
       {
@@ -52,8 +54,9 @@ function useCommands(props: WorkspacePaletteProps): readonly PaletteCommand[] {
       { id: 'sessions', title: 'Show Sessions', icon: 'history', run: () => showSide('sessions') },
       { id: 'files', title: 'Show Files', icon: 'file', run: () => showSide('files') },
       { id: 'git', title: 'Show Git', icon: 'branch', run: () => showSide('git') },
+      { id: 'reopen-tab', title: 'Reopen Closed Tab', icon: 'history', run: reopen },
     ],
-    [store, showSide, terminal],
+    [store, showSide, terminal, reopen],
   )
 }
 

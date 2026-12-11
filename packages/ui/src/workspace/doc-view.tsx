@@ -1,12 +1,14 @@
 /**
  * A changed file's diff drawn in the centre, read through the workspace's readers when it comes
- * to the front and again on each change the project tells. A file's own text is the editor's
+ * to the front and again on each change the project tells; and a turn's changes the chat showed,
+ * each file under its path (`compares.ts`). A file's own text is the editor's
  * (`editor/file-editor.tsx`).
  */
 import type { DiffFile } from '@localix-code/contracts'
 import { useEffect, useRef, useState } from 'react'
 
 import { DiffHunks } from '../files/diff-hunks.tsx'
+import { compareOf } from './compares.ts'
 import type { WorkspaceReaders } from './readers.ts'
 
 /** What `read` answers for `key`, read again when `key` or `when` changes; null while it reads. */
@@ -59,6 +61,33 @@ export function DiffDoc(props: {
       {read !== null && 'diff' in read && read.diff !== null && note === null ? (
         <DiffHunks file={read.diff} />
       ) : null}
+    </div>
+  )
+}
+
+/** A turn's changes, each file under its path; a tab kept past the visit that held them says so. */
+export function CompareDoc(props: { readonly id: string }) {
+  const files = compareOf(props.id)
+  return (
+    <div className="absolute inset-0 overflow-auto px-3 py-3">
+      {files === null ? (
+        <p className="text-sm text-text-faint">
+          These changes are shown from the chat: open them there again.
+        </p>
+      ) : (
+        files.map((file) => (
+          <section key={file.path} aria-label={file.path} className="mb-4">
+            <h3 className="mb-1 truncate text-xs font-medium text-text-soft" title={file.path}>
+              {file.path}
+            </h3>
+            {file.hunks.length === 0 ? (
+              <p className="text-sm text-text-faint">No changes in this file.</p>
+            ) : (
+              <DiffHunks file={file} />
+            )}
+          </section>
+        ))
+      )}
     </div>
   )
 }

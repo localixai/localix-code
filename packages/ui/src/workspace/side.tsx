@@ -43,6 +43,8 @@ export interface SideProps {
   readonly sessionSearch: RefObject<HTMLInputElement | null>
   /** An entry was renamed in the tree: what is open of it follows. */
   readonly renamed: (from: string, to: string) => void
+  /** An entry the Files tree is to show (`asks.ts`). */
+  readonly reveal?: { readonly path: string } | null
 }
 
 function Sessions(props: {
@@ -111,6 +113,7 @@ export function Side(props: SideProps) {
             pick={props.openFile}
             chosen={chosen}
             changed={props.changed}
+            reveal={props.reveal ?? null}
             manage={{
               files: readers.files,
               copy: (text) => store.host.post({ type: 'copy', text }),

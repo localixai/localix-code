@@ -3,7 +3,7 @@
  * `apps/desktop/src/browser/shortcuts/catalog.rs`, with its ids and chords). A key is matched by
  * its place on the keyboard (`code`), so any layout presses it as an English one does. Off a Mac,
  * ⌘ is Ctrl and ⌃ is Alt, so the desktop's ⌃⌘ pairs stay two keys. A browser keeps some of its own
- * (⌘W, ⌘1…9 in a tab); in an installed app's window the page has them.
+ * (⌘W, ⇧⌘T, ⌘1…9 in a tab); in an installed app's window the page has them.
  */
 
 export const WORKSPACE_KEYS = [
@@ -19,6 +19,7 @@ export const WORKSPACE_KEYS = [
   { id: 'tab-next', title: 'Next Tab', keys: 'cmd+shift+]' },
   { id: 'tab-previous', title: 'Previous Tab', keys: 'cmd+shift+[' },
   { id: 'close-tab', title: 'Close Tab', keys: 'cmd+w' },
+  { id: 'reopen-tab', title: 'Reopen Closed Tab', keys: 'cmd+shift+t' },
 ] as const
 
 type Key = (typeof WORKSPACE_KEYS)[number]

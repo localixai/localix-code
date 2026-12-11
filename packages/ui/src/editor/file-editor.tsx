@@ -17,6 +17,7 @@ import type { FileView } from '../files/file-text.tsx'
 import { FileText, FileViewToggle, isMarkdown } from '../files/file-text.tsx'
 import { onMac, pressedIs } from '../workspace/keys.ts'
 import { CodeEditor } from './code-editor.tsx'
+import { useGoTo } from './go-to.ts'
 import type { DraftEntry, Drafts } from './drafts.ts'
 import { draftOf, draftsOf } from './drafts.ts'
 
@@ -123,7 +124,12 @@ export function FileEditor(props: {
   const drafts = draftsOf(files)
   const entry = useFileDraft(files, path)
   const [view, setView] = useState<FileView>('preview')
+  const asked = useGoTo(path)
   useEffect(() => setView('preview'), [path])
+  // Lines asked of a Markdown file are shown in its text, where they can be selected.
+  useEffect(() => {
+    if (asked !== null) setView('code')
+  }, [asked])
   useEffect(() => void drafts.open(path), [drafts, path, changed])
   const markdown = isMarkdown(path)
   const draft = draftOf(entry)

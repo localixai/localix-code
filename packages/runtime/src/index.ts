@@ -85,6 +85,8 @@ export { windowTool } from './window/tool.ts'
 export type { McpReply, ToolImage, ToolInfo, Toolbox, ToolOutput } from './mcp/protocol.ts'
 export { answer, respond, withWindow } from './mcp/protocol.ts'
 export { folderOf, insideRoot, NO_GIT, shownOf, statusOf, workspaceOf } from './workspace.ts'
+export type { ShowsDeps, WorkspaceAnswers } from './loopback/workspace-shows.ts'
+export { projectPath, workspaceAnswers, workspacePorts } from './loopback/workspace-shows.ts'
 export type {
   FileEntry,
   FolderState,
@@ -108,3 +110,5 @@ export type {
 export { ProjectWatch } from './project-watch.ts'
 export type { Git } from './git/actions.ts'
 export { branchName, gitOf } from './git/actions.ts'
+export type { ProjectGit } from './git/repos.ts'
+export { projectGit } from './git/repos.ts'

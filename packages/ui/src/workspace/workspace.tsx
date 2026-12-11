@@ -6,7 +6,8 @@
  * front, and a file or a change opens beside the ones it has.
  *
  * The host gives what differs between pages: how the project is read (`readers`), where the
- * documents are kept, and whether the project can be switched.
+ * documents are kept, whether the project can be switched, and what the chat asks of the
+ * workspace (`asks.ts`).
  */
 import type { Route } from '@localix-code/contracts'
 import { useMemo, useRef } from 'react'
@@ -18,6 +19,7 @@ import type { PageStore } from '../page/store.ts'
 import { Center } from './center.tsx'
 import type { DocsStore } from './docs-store.ts'
 import { useWorkDocs } from './docs-store.ts'
+import { useTellEditor } from './tell-editor.ts'
 import type { ChatPane, LayoutStore } from './layout-store.ts'
 import { useLaidOut } from './layout-store.ts'
 import { frontOf, pathOf, renamed } from './docs.ts'
@@ -37,6 +39,8 @@ import { usePageSnapshot } from './snapshot.ts'
 import { WorkspacePalette } from './workspace-palette.tsx'
 import { useFind } from './workspace-acts.ts'
 import { StatusBar } from './status-bar.tsx'
+import type { WorkspaceAsks } from './asks.ts'
+import { useWorkspaceAsks } from './asks.ts'
 
 /** The places, one object for the page's whole life, each calling the latest of `now`. */
 function useHostPlaces(now: HostPlaces): HostPlaces {
@@ -63,6 +67,8 @@ export interface WorkspaceProps {
   readonly over?: { readonly open: boolean; readonly set: (open: boolean) => void }
   /** Opens another project of the same localixd; the palette lists projects only with it. */
   readonly openProject?: (path: string) => void
+  /** What the chat asks of the workspace: a file, a folder, a terminal, Git, a turn's changes. */
+  readonly asks?: WorkspaceAsks
 }
 
 /**
@@ -101,6 +107,7 @@ function WorkSide(props: {
   readonly front: Front
   readonly work: Work
   readonly changed: string
+  readonly reveal: { readonly path: string } | null
 }) {
   const { frame, parts, find, front } = props
   const { store, readers, folder } = parts
@@ -120,6 +127,7 @@ function WorkSide(props: {
         chosen={inFront === null ? null : pathOf(inFront)}
         changed={props.changed}
         renamed={useRenamed(parts.docs, readers)}
+        reveal={props.reveal}
       />
     </SideFrame>
   )
@@ -138,11 +146,13 @@ export function Workspace(props: WorkspaceProps) {
   const place: SidePlace = fits ? 'beside' : over.open ? 'over' : 'hidden'
   const { changed, git } = useChanged(readers, view.sessions, side)
   const terminal = useTerminals(store, work, folder, front)
+  useTellEditor(store, folder, frontOf(work.docs))
   const showSide = (next: SideView) => {
     setSide(next)
     if (!fits) over.set(true)
   }
   const openFile = (path: string) => front.open({ kind: 'file', path })
+  const reveal = useWorkspaceAsks(props.asks, { open: front.open, showSide })
   const find = useFind({
     store,
     work,
@@ -168,6 +178,7 @@ export function Workspace(props: WorkspaceProps) {
           front={front}
           work={work}
           changed={changed}
+          reveal={reveal}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <Panes
@@ -197,6 +208,7 @@ export function Workspace(props: WorkspaceProps) {
           showSide={showSide}
           terminal={terminal}
           openProject={props.openProject ?? null}
+          reopen={work.reopen}
         />
       </div>
     </PageScope>

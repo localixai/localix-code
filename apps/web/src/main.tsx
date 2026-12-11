@@ -22,6 +22,7 @@ import {
   createDocsStore,
   createLayoutStore,
   createPageStore,
+  createWorkspaceAsks,
   Crumbs,
   Workspace,
 } from '@localix-code/ui'
@@ -137,6 +138,7 @@ function workspaceParts(connection: Connection) {
     saved: null,
     save: () => undefined,
   })
+  const asks = createWorkspaceAsks()
   const client = createClient({
     post: (message) => store.receive(message),
     connect: () => connectDaemon(connection, pageNet, location.origin),
@@ -144,6 +146,7 @@ function workspaceParts(connection: Connection) {
     version: pkg.version,
     copy: (text) => navigator.clipboard.writeText(text),
     settings: () => sections.go('connections'),
+    ask: asks.ask,
     log: consoleLog,
   })
   intents.act = client.act
@@ -153,7 +156,7 @@ function workspaceParts(connection: Connection) {
     consoleLog.warn(text),
   )
   const layout = createLayoutStore(shelf, 'localix.web.layout')
-  return { store, readers, docs, layout }
+  return { store, readers, docs, layout, asks }
 }
 
 type Parts = ReturnType<typeof workspaceParts>
@@ -187,6 +190,7 @@ function App(props: { readonly current: Connection | null; readonly parts: Parts
           folder={current.folder}
           docs={parts.docs}
           layout={parts.layout}
+          asks={parts.asks}
           over={{ open: over, set: setOver }}
           openProject={(path) => {
             kept.openProject(current.id, path)

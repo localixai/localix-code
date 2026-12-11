@@ -3,7 +3,7 @@
  * window: a new chat (⌥⌘N), the chat in front with the keys in its field (⇧⌘K), the project's
  * terminal (⌃`) or a new one (⌥⌘T), the palette (⌘P, ⌃⌘P on Projects), the sessions' search
  * (⇧⌘A), and the open documents by their place (⌘1…8, ⌘9 the last), next and previous (⇧⌘],
- * ⇧⌘[), and closing the one in front (⌘W).
+ * ⇧⌘[), closing the one in front (⌘W) and opening the last closed again (⇧⌘T).
  */
 import type { RefObject } from 'react'
 import { useRef, useState } from 'react'
@@ -59,6 +59,7 @@ function keyActs(of: ActsOf): KeyActs {
     'tab-next': () => show(stepped(keys, shownKey, 1)),
     'tab-previous': () => show(stepped(keys, shownKey, -1)),
     'close-tab': () => (shownKey === null ? undefined : work.close(shownKey)),
+    'reopen-tab': work.reopen,
   }
 }
 

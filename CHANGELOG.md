@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- The web workspace's Git shows a project of several repositories one at a time, as the app's
+  does: a picker beside the branch names the repository shown and how many others have changes,
+  and its status, the Files tree's marks and each file's diff come from the repository the file
+  is in.
+- A chat in the web workspace reaches the files around it: a path written in a reply is a link
+  when the project holds it, and opens the file at its lines with its row shown in the Files
+  tree; a chip shows its file, terminal, Git or page; Open Diff and Review All open a turn's
+  changes as a tab. The file in front, and the lines selected in it, are offered to the chat as
+  its context, as the app and VS Code offer their open file.
+- Reopen Closed Tab (⇧⌘T, or the palette) opens the web workspace's last closed tab again; a
+  terminal's tab, whose shell ended with it, is not kept.
+- A file's tab in the web workspace carries the file's own icon, as its row in the Files tree
+  does.
+- The Git side shows no message field and Commit button while there is nothing to commit, in the
+  app and the web workspace.
+
 - The web workspace keeps everything in its own places, nothing over it: Chat history opens the
   side's chats with the keyboard in their search, Usage, Agents and localixd open as tabs beside
   the files, the Localix Account is at the right of the bar below, and the model picker rises

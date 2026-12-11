@@ -4,12 +4,13 @@
  * gives its project's Git as a port (`GitPort`: read the state, run an operation; the runtime's
  * `gitOf` over localixd answers it); the panel reads when it comes into sight, after each
  * operation, and each time `tick` changes (the project told a change), dropping an answer older
- * than the one it shows. The message is kept per port while the panel is away.
+ * than the one it shows. A project of several repositories shows one, picked in the branch row;
+ * its files open at their paths in the project. The message is kept per port while the panel is away.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Failure, GitOp, Row, State } from '@localix-code/view/git'
-import { byKind, newer, rows as rowsOf, target } from '@localix-code/view/git'
+import { byKind, hasCommit, newer, rows as rowsOf, target } from '@localix-code/view/git'
 
 import { Button } from '../controls/button.tsx'
 import { BranchRow } from './branch-row.tsx'
@@ -23,6 +24,8 @@ export interface GitPort {
   readonly read: (seq: number) => Promise<State>
   /** Runs `op`; none when it was done, else why not, worded for the failure block. */
   readonly run: (op: GitOp) => Promise<Failure | null>
+  /** Shows the project's repository at `folder` from the next read on (`State['repos']`). */
+  readonly pick?: (folder: string) => void
 }
 
 export interface GitPanelProps {
@@ -82,6 +85,10 @@ function useGit(git: GitPort, tick: unknown) {
 }
 
 const QUIET = 'm-0 px-2 py-3 text-sm text-text-faint'
+
+/** A path in the repository shown, as the project names it: under its folder. */
+const inProject = (state: State, path: string): string =>
+  state.at === undefined || state.at === '' ? path : `${state.at}/${path}`
 
 function Quiet(props: { readonly words: string; readonly init?: () => void }) {
   return (
@@ -193,8 +200,18 @@ export function GitPanel(props: GitPanelProps) {
         }}
         amend={() => commit(true)}
         refresh={() => void read()}
+        {...(git.pick === undefined
+          ? {}
+          : {
+              pickRepo: (folder: string) => {
+                git.pick?.(folder)
+                void read()
+              },
+            })}
       />
-      <CommitBox state={state} message={message} write={write} commit={commit} busy={busy} />
+      {hasCommit(state) ? (
+        <CommitBox state={state} message={message} write={write} commit={commit} busy={busy} />
+      ) : null}
       {shown === null ? null : (
         <FailureBlock
           failure={shown}
@@ -209,8 +226,8 @@ export function GitPanel(props: GitPanelProps) {
         list={list}
         busy={busy !== null}
         does={(op) => void does(op)}
-        openDiff={props.openDiff}
-        openFile={props.openFile ?? props.openDiff}
+        openDiff={(path) => props.openDiff(inProject(state, path))}
+        openFile={(path) => (props.openFile ?? props.openDiff)(inProject(state, path))}
       />
     </div>
   )

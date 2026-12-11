@@ -1,0 +1,125 @@
+/**
+ * A chat inside a page's workspace (the web): what the chat shows outside itself becomes the
+ * workspace's asks (`WorkspaceAsk`), which the ui's workspace carries out, as the desktop's window
+ * does for its chat. A file or a chip's file opens as a tab at its lines, a folder shows in the
+ * Files tree, a terminal chip brings its terminal forward, a changes, commit or branch chip shows
+ * Git, a page chip opens its address; a path written in a reply is a link when localixd lists it
+ * (`links.ts`); a turn's diff and its Review all open as one tab of changes
+ * (the `diff` and `changes` ports, made from each file's two texts). A path the chat names in full
+ * is turned into the project's; one outside the project is told to the log, since the workspace
+ * reads its project alone.
+ */
+import type { ContextRef, HostMessage, WorkspaceAsk } from '@localix-code/contracts'
+import { diffOfTexts } from '@localix-code/core'
+
+import type { Request } from '../daemon-files.ts'
+import type { EffectPorts } from '../handlers.ts'
+import type { HostIntents } from '../intent-router.ts'
+import type { Log } from '../log.ts'
+import { logFailure } from '../log.ts'
+import { insideRoot } from '../workspace.ts'
+import { linkHits } from './links.ts'
+
+type Asks = (ask: WorkspaceAsk) => void
+
+/** The path the project names `path` by: its own ('' for the project), or null outside it. */
+export function projectPath(root: string, path: string): string | null {
+  if (!path.startsWith('/')) return path.replace(/^\.\//, '')
+  if (path === root || `${path}/` === root) return ''
+  return insideRoot(root, path)
+}
+
+type RefShows = {
+  readonly [K in ContextRef['kind']]: (ref: Extract<ContextRef, { kind: K }>) => WorkspaceAsk | null
+}
+
+/** What each chip shows, one entry per kind so a new kind is given one; null shows nothing. */
+const REF_SHOWS: RefShows = {
+  file: (ref) => ({ kind: 'file', path: ref.path, lines: ref.lines }),
+  folder: (ref) => ({ kind: 'reveal', path: ref.path }),
+  selection: (ref) => ({ kind: 'file', path: ref.path, lines: ref.lines }),
+  symbol: (ref) => ({ kind: 'file', path: ref.path, lines: ref.lines }),
+  problems: (ref) => (ref.path === null ? null : { kind: 'file', path: ref.path, lines: null }),
+  terminal: (ref) => ({ kind: 'terminal', terminal: ref.terminal }),
+  changes: () => ({ kind: 'git' }),
+  commit: () => ({ kind: 'git' }),
+  branch: () => ({ kind: 'git' }),
+  session: () => null,
+  issue: () => null,
+  pull: () => null,
+  page: (ref) => ({ kind: 'link', url: ref.url }),
+  card: () => null,
+}
+
+const refAsk = (ref: ContextRef): WorkspaceAsk | null =>
+  (REF_SHOWS[ref.kind] as (ref: ContextRef) => WorkspaceAsk | null)(ref)
+
+/** The answers of a chat in a workspace: what it shows of the project goes to the workspace. */
+export type WorkspaceAnswers = Pick<
+  HostIntents,
+  'links' | 'file.open' | 'file.reveal' | 'ref.show' | 'changes.show'
+>
+
+/** What the answers are made with: the chat's requests and messages, the project, the asks. */
+export interface ShowsDeps {
+  readonly request: Request
+  readonly post: (message: HostMessage) => void
+  readonly root: string
+  readonly ask: Asks
+  readonly log: Log
+}
+
+/** The answers of a chat in the workspace of the project at `root`. */
+export function workspaceAnswers(deps: ShowsDeps): WorkspaceAnswers {
+  const { root, ask, log } = deps
+  /** `made` asked with the project's path of `path`; a path outside the project is told. */
+  const at = (path: string, made: (inside: string) => WorkspaceAsk): void => {
+    const inside = projectPath(root, path)
+    if (inside === null) log.warn(`${path} is outside the project, so it is not shown here`)
+    else ask(made(inside))
+  }
+  const pathed = (next: WorkspaceAsk): void => {
+    // A file and a folder are the asks with a path, and the project names it by its own.
+    if ('path' in next) at(next.path, (path) => ({ ...next, path }))
+    else ask(next)
+  }
+  return {
+    links: (_view, intent) =>
+      void linkHits(deps.request, intent.base ?? root, intent.candidates)
+        .then((hits) => deps.post({ type: 'links', base: intent.base, hits }))
+        .catch(logFailure(log, 'linking written paths')),
+    'file.open': (_view, intent) =>
+      pathed({ kind: 'file', path: intent.path, lines: intent.lines }),
+    'file.reveal': (_view, intent) => pathed({ kind: 'reveal', path: intent.path }),
+    'ref.show': (_view, intent) => {
+      const next = refAsk(intent.ref)
+      if (next !== null) pathed(next)
+    },
+    'changes.show': () => ask({ kind: 'git' }),
+  }
+}
+
+/** The ports that show a turn's change in the workspace of `root`: one tab of its files. */
+export function workspacePorts(
+  root: string,
+  ask: Asks,
+): Required<Pick<EffectPorts, 'diff' | 'changes'>> {
+  /** A file of a turn's changes, at its path in the project when it is in it. */
+  const changed = (path: string, before: string, after: string) =>
+    diffOfTexts(projectPath(root, path) ?? path, before, after)
+  return {
+    // One file's diff is named by the file, as the Git panel's is; its tab's mark says it is a diff.
+    diff: async (path, _title, before, after) =>
+      ask({
+        kind: 'compare',
+        title: path.split('/').at(-1) ?? path,
+        files: [changed(path, before, after)],
+      }),
+    changes: async (title, files) =>
+      ask({
+        kind: 'compare',
+        title,
+        files: files.map((file) => changed(file.path, file.before, file.after)),
+      }),
+  }
+}

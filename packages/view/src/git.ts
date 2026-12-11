@@ -242,6 +242,12 @@ export const trackedChanges = (state: State) =>
 
 /** What the commit button says and does now: Commit (something staged), Commit Tracked (nothing
  * staged, tracked files changed), or off with why. */
+/**
+ * Whether anything waits to be committed: a staged change, or a tracked one Commit Tracked takes.
+ * With nothing, the message field and its button are not shown at all.
+ */
+export const hasCommit = (state: State): boolean => state.staged.length > 0 || trackedChanges(state)
+
 export function commitButton(state: State, message: string, busy: string | null) {
   const tracked = !state.staged.length && trackedChanges(state)
   const label = busy === 'commit' ? 'Committing…' : tracked ? 'Commit Tracked' : 'Commit'

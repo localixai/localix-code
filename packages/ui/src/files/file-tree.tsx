@@ -3,10 +3,12 @@
  * `changes` the Git changes), so it knows no daemon: the phone, the web and any host wire them to
  * localixd. A folder is read when it first opens; the changes mark their files with a letter and
  * their closed folders with a dot, and are read again when `changed` does. A press on a folder
- * opens or closes it; on a file it picks the file by its path in the project. Each folder read is
+ * opens or closes it; on a file it picks the file by its path in the project. An entry asked
+ * to be shown (`reveal`) has its folders opened and its row scrolled into sight. Each folder read is
  * read again, quietly, when `changed` does. With `manage`, the person also makes, names and throws
  * away entries (`tree-manage.tsx`).
  */
+import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useHold } from '../lib/use-hold.ts'
@@ -35,6 +37,8 @@ export interface FileTreeProps extends FileTreeReaders {
   readonly changed?: unknown
   /** Lets the person make, rename and trash entries; without it the tree only shows. */
   readonly manage?: TreeManage
+  /** An entry to show: its folders opened and its row scrolled to; a new object shows it again. */
+  readonly reveal?: { readonly path: string } | null
   readonly className?: string
 }
 
@@ -143,12 +147,36 @@ function Entry(props: {
   )
 }
 
+/** The folders above `path` opened, and its row scrolled into sight once it is drawn. */
+function useReveal(
+  reveal: FileTreeProps['reveal'],
+  open: (dir: string) => void,
+  drawn: number,
+): RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement>(null)
+  const opener = useRef(open)
+  opener.current = open
+  useEffect(() => {
+    if (!reveal) return
+    const parts = reveal.path.split('/')
+    for (let at = 1; at < parts.length; at += 1) opener.current(parts.slice(0, at).join('/'))
+  }, [reveal])
+  useEffect(() => {
+    if (!reveal) return
+    const rows = box.current?.querySelectorAll<HTMLElement>('[data-tree-path]') ?? []
+    const row = Array.from(rows).find((one) => one.dataset['treePath'] === reveal.path)
+    row?.scrollIntoView({ block: 'nearest' })
+  }, [reveal, drawn])
+  return box
+}
+
 export function FileTree(props: FileTreeProps) {
   const { pick, chosen = null, changed, className } = props
   const tree = useTree(props, changed)
   const { folders, expanded, marks, toggle } = tree
   const hands = useTreeHands(props.manage, { open: tree.open, reread: tree.reread, pick })
   const rows = flattenTree({ folders, expanded, edit: hands?.edit ?? null, filter: null })
+  const box = useReveal(props.reveal, tree.open, rows.length)
   const first = rows.find(isEntryRow)?.key
   return (
     <div className="flex flex-col">
@@ -159,6 +187,7 @@ export function FileTree(props: FileTreeProps) {
         </p>
       ) : null}
       <div
+        ref={box}
         role="tree"
         aria-label="Files"
         className={[TREE_CLASS, 'py-1', className].filter(Boolean).join(' ')}

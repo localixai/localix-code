@@ -3,8 +3,8 @@
  * in the theme's code hues, the file's own indent, brackets closed and matched, find and replace
  * (⌘F), undo, and ⌘S to save. The text is the draft's: what is typed goes up through `type`, and
  * a text that changes from outside (a reload, the disk followed) is applied as the one stretch
- * that differs, so the cursor and the undo history stay. Each file is its own editor: the caller
- * keys it by path.
+ * that differs, so the cursor and the undo history stay. Lines asked from outside (`go-to.ts`)
+ * are selected and scrolled to. Each file is its own editor: the caller keys it by path.
  */
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
@@ -16,6 +16,7 @@ import {
 } from '@codemirror/language'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
+import type { Lines } from '@localix-code/contracts'
 import { Compartment, EditorState, Prec } from '@codemirror/state'
 import {
   drawSelection,
@@ -33,6 +34,9 @@ import { indentOf, languageOf, wraps } from '@localix-code/view/language'
 import { useEffect, useRef } from 'react'
 
 import { cn } from '../kit/cn.ts'
+import type { GoTo } from './go-to.ts'
+import { shown, useGoTo } from './go-to.ts'
+import { linesOf, selected } from './selection.ts'
 import { EDITOR_PHRASES, EDITOR_THEME, HUES } from './editor-theme.ts'
 import { loadLanguage } from './languages.ts'
 import { searchPanel } from './search-panel.ts'
@@ -54,7 +58,11 @@ function extensionsFor(
   name: string,
   unit: string,
   slots: { readonly grammar: Compartment; readonly scheme: Compartment; readonly dark: boolean },
-  on: { readonly save: () => void; readonly type: (text: string) => void },
+  on: {
+    readonly save: () => void
+    readonly type: (text: string) => void
+    readonly select: (lines: Lines | null) => void
+  },
 ): Extension[] {
   return [
     lineNumbers(),
@@ -90,6 +98,10 @@ function extensionsFor(
     ]),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) on.type(update.state.doc.toString())
+      if (update.selectionSet || update.docChanged) {
+        const { from, to } = update.state.selection.main
+        on.select(linesOf(from, to, (at) => update.state.doc.lineAt(at)))
+      }
     }),
   ]
 }
@@ -115,7 +127,11 @@ export function CodeEditor(props: CodeEditorProps) {
       name,
       indentOf(first, language),
       { grammar, scheme, dark: dark.matches },
-      { save: () => latest.current.save(), type: (next) => latest.current.type(next) },
+      {
+        save: () => latest.current.save(),
+        type: (next) => latest.current.type(next),
+        select: (lines) => selected(path, lines),
+      },
     )
     const made = new EditorView({ parent, state: EditorState.create({ doc: first, extensions }) })
     view.current = made
@@ -131,6 +147,8 @@ export function CodeEditor(props: CodeEditorProps) {
       dark.removeEventListener('change', follow)
       made.destroy()
       view.current = null
+      // An editor that is gone selects nothing: the chat is told of the file alone, or of none.
+      selected(path, null)
     }
   }, [path])
   useEffect(() => {
@@ -139,5 +157,22 @@ export function CodeEditor(props: CodeEditorProps) {
     const now = made.state.doc.toString()
     if (now !== text) made.dispatch({ changes: spliceOf(now, text) })
   }, [text])
+  useShowLines(view, useGoTo(path))
   return <div ref={host} className={cn('lx-code-editor h-full min-h-0', props.className)} />
+}
+
+/** The lines asked for this file selected and scrolled to the middle, once the editor is made. */
+function useShowLines(view: { readonly current: EditorView | null }, ask: GoTo | null): void {
+  useEffect(() => {
+    const made = view.current
+    if (made === null || ask === null) return
+    const { doc } = made.state
+    const line = (at: number) => doc.line(Math.min(Math.max(at, 1), doc.lines))
+    const from = line(ask.lines.start).from
+    made.dispatch({
+      selection: { anchor: from, head: line(ask.lines.end).to },
+      effects: EditorView.scrollIntoView(from, { y: 'center' }),
+    })
+    shown(ask)
+  }, [view, ask])
 }

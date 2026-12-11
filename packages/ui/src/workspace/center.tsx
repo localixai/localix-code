@@ -10,13 +10,14 @@ import type { ReactNode, RefObject } from 'react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
+import { FileIcon } from '../controls/file-icon.tsx'
 import { Icon } from '../icons/icon.tsx'
 import type { IconName } from '../lib/icon-names.ts'
 import { cn } from '../kit/cn.ts'
 import { FOCUS, ICON_BUTTON, ROW } from '../kit/classes.ts'
 import type { PageStore } from '../page/store.ts'
 import { TerminalView } from '../terminals/terminal-view.tsx'
-import { DiffDoc } from './doc-view.tsx'
+import { CompareDoc, DiffDoc } from './doc-view.tsx'
 import { PageDoc } from './page-doc.tsx'
 import { APP_PAGE_TITLE } from '../home/app-page.tsx'
 import type { AppPage } from '../slots.tsx'
@@ -64,7 +65,20 @@ const glyphOf = (doc: Doc): IconName =>
     diff: () => 'diff',
     terminal: () => 'terminal',
     page: (d) => PAGE_GLYPH[d.page],
+    compare: () => 'diff',
   })
+
+/** A tab's mark: a file's own by its type, as the Files tree draws it; the kind's for the rest. */
+function TabGlyph({ doc }: { readonly doc: Doc }) {
+  const glyph = <Icon name={glyphOf(doc)} size={14} />
+  return byKind<ReactNode>(doc, {
+    file: (d) => <FileIcon path={d.path} size={14} />,
+    diff: () => glyph,
+    terminal: () => glyph,
+    page: () => glyph,
+    compare: () => glyph,
+  })
+}
 
 const fileName = (path: string): string => path.split('/').at(-1) ?? path
 
@@ -74,6 +88,7 @@ const labelOf = (doc: Doc, programs: ReadonlyMap<string, string>): string =>
     diff: (d) => fileName(d.path),
     terminal: (d) => programs.get(d.id) ?? 'Terminal',
     page: (d) => APP_PAGE_TITLE[d.page],
+    compare: (d) => d.title,
   })
 
 function DocTab(props: {
@@ -104,7 +119,7 @@ function DocTab(props: {
         onClick={props.show}
         className={cn(FOCUS, 'flex min-w-0 items-center gap-1.5 rounded')}
       >
-        <Icon name={glyphOf(doc)} size={14} />
+        <TabGlyph doc={doc} />
         <span className="truncate">{label}</span>
       </button>
       <button
@@ -214,6 +229,7 @@ function DocBody(props: {
     diff: (d) => <DiffDoc readers={readers} path={d.path} changed={changed} />,
     terminal: (d) => terminal(d.id),
     page: (d) => <PageDoc store={store} page={d.page} open={props.openPage} />,
+    compare: (d) => <CompareDoc id={d.id} />,
   })
 }
 

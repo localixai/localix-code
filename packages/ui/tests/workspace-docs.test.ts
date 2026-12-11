@@ -15,6 +15,7 @@ import {
   opened,
   pathOf,
   renamed,
+  reopened,
   sessionsOf,
   terminalOf,
   withTerminals,
@@ -40,9 +41,31 @@ test('opening an open document brings it forward without a second tab', () => {
 test('closing the front document brings the last one left forward', () => {
   const three = opened(opened(opened(NO_DOCS, file), diff), shell)
   expect(frontOf(closed(three, docKey(shell)))).toEqual(diff)
-  expect(closed(closed(closed(three, docKey(shell)), docKey(diff)), docKey(file))).toEqual(NO_DOCS)
+  const none = closed(closed(closed(three, docKey(shell)), docKey(diff)), docKey(file))
+  expect([none.docs, none.front]).toEqual([[], null])
   // Closing one behind keeps the front where it is.
   expect(frontOf(closed(three, docKey(file)))).toEqual(shell)
+})
+
+test('a closed tab opens again in front, the last closed first; a terminal does not', () => {
+  const three = opened(opened(opened(NO_DOCS, file), diff), shell)
+  const gone = closed(closed(closed(three, docKey(file)), docKey(diff)), docKey(shell))
+  expect(gone.docs).toEqual([])
+  expect(gone.closed).toEqual([file, diff])
+  const back = reopened(gone)
+  expect(back.docs).toEqual([diff])
+  expect(frontOf(back)).toEqual(diff)
+  expect(reopened(back).docs).toEqual([diff, file])
+  expect(reopened(reopened(back))).toEqual(reopened(back))
+  expect(reopened(NO_DOCS)).toBe(NO_DOCS)
+})
+
+test('closing the same tab twice keeps it once, at the end', () => {
+  const twice = closed(
+    opened(closed(opened(opened(NO_DOCS, file), diff), docKey(file)), file),
+    docKey(file),
+  )
+  expect(twice.closed).toEqual([file])
 })
 
 test('only an open document can be brought forward', () => {

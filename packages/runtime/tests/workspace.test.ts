@@ -48,7 +48,9 @@ describe('git', () => {
       return Promise.resolve({ diff: text, truncated: false })
     })
     const diff = await workspaceOf(request, '/p').diff('src/a.ts')
+    // The project's repositories are listed first; one with none listed is the project itself.
     expect(asked).toEqual([
+      ['_ai.localix/git/repositories', { root: '/p' }],
       ['_ai.localix/git/diff', { root: '/p', path: 'src/a.ts', staged: false }],
     ])
     expect(diff?.path).toBe('src/a.ts')

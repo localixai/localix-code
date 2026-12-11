@@ -1,7 +1,8 @@
 /**
  * A work session's documents: what it has open beside its chat (files, diffs, terminals) and which
  * one is in front. Each session keeps its own, so going back to a session brings back its files
- * and its terminals; closing the one in front brings the last left forward.
+ * and its terminals; closing the one in front brings the last left forward, and the closed ones
+ * are kept to open again, the last closed first (⇧⌘T).
  *
  * Pure: the store that keeps them (`docs-store.ts`) and the pages that draw them take these.
  */
@@ -13,12 +14,19 @@ export type Doc =
   | { readonly kind: 'diff'; readonly path: string }
   | { readonly kind: 'terminal'; readonly id: string }
   | { readonly kind: 'page'; readonly page: AppPage }
+  /** A turn's changes the chat showed (`compares.ts`): kept for this visit, not across a reload. */
+  | { readonly kind: 'compare'; readonly id: string; readonly title: string }
 
 export interface WorkDocs {
   readonly docs: readonly Doc[]
   /** The document in front, by its key; null when none is. */
   readonly front: string | null
+  /** The documents closed, the last closed last, for Reopen Closed Tab (⇧⌘T). */
+  readonly closed?: readonly Doc[]
 }
+
+/** How many closed documents a session keeps. */
+const CLOSED_KEPT = 50
 
 export const NO_DOCS: WorkDocs = { docs: [], front: null }
 
@@ -36,9 +44,9 @@ export const pathOf = (doc: Doc): string | null =>
     diff: (d) => d.path,
     terminal: () => null,
     page: () => null,
+    compare: () => null,
   })
 
-/** The terminal a document shows; null for a file or a diff. */
 /** The file an editor document shows; null for a diff or a terminal. */
 export const fileOf = (doc: Doc): string | null =>
   byKind(doc, {
@@ -46,10 +54,18 @@ export const fileOf = (doc: Doc): string | null =>
     diff: () => null,
     terminal: () => null,
     page: () => null,
+    compare: () => null,
   })
 
+/** The terminal a document shows; null for a file, a diff or a page. */
 export const terminalOf = (doc: Doc): string | null =>
-  byKind(doc, { file: () => null, diff: () => null, terminal: (d) => d.id, page: () => null })
+  byKind(doc, {
+    file: () => null,
+    diff: () => null,
+    terminal: (d) => d.id,
+    page: () => null,
+    compare: () => null,
+  })
 
 /** A document's key, one per document: a file and its diff are two, a page is open once. */
 export const docKey = (doc: Doc): string =>
@@ -58,6 +74,7 @@ export const docKey = (doc: Doc): string =>
     diff: (d) => `d:${d.path}`,
     terminal: (d) => `t:${d.id}`,
     page: (d) => `p:${d.page}`,
+    compare: (d) => `c:${d.id}`,
   })
 
 /** The document in front, or null. */
@@ -68,15 +85,33 @@ export const frontOf = (now: WorkDocs): Doc | null =>
 export function opened(now: WorkDocs, doc: Doc): WorkDocs {
   const key = docKey(doc)
   const there = now.docs.some((each) => docKey(each) === key)
-  return { docs: there ? now.docs : [...now.docs, doc], front: key }
+  return { ...now, docs: there ? now.docs : [...now.docs, doc], front: key }
 }
 
-/** The document `key` closed; the last one left comes forward if it was in front. */
+/** Whether a closed document can open again: a terminal's shell ends with its tab. */
+const reopens = (doc: Doc): boolean => terminalOf(doc) === null
+
+/** The document `key` closed, kept to reopen; the last one left comes forward if it was in front. */
 export function closed(now: WorkDocs, key: string): WorkDocs {
+  const gone = now.docs.find((each) => docKey(each) === key)
   const docs = now.docs.filter((each) => docKey(each) !== key)
-  if (now.front !== key) return { docs, front: now.front }
+  const kept = now.closed ?? []
+  const closedNow =
+    gone === undefined || !reopens(gone)
+      ? kept
+      : [...kept.filter((each) => docKey(each) !== key), gone].slice(-CLOSED_KEPT)
+  const withClosed = closedNow.length === 0 ? {} : { closed: closedNow }
+  if (now.front !== key) return { docs, front: now.front, ...withClosed }
   const last = docs.at(-1)
-  return { docs, front: last === undefined ? null : docKey(last) }
+  return { docs, front: last === undefined ? null : docKey(last), ...withClosed }
+}
+
+/** The document closed last opened again in front; as it was when nothing was closed. */
+export function reopened(now: WorkDocs): WorkDocs {
+  const last = now.closed?.at(-1)
+  if (last === undefined) return now
+  const back = opened(now, last)
+  return { ...back, closed: (now.closed ?? []).slice(0, -1) }
 }
 
 /** The document `key` brought to the front, if it is open. */
@@ -99,17 +134,18 @@ const movedPath = (path: string, from: string, to: string): string =>
 /** The entry `from` renamed to `to`: the documents of it, and of the files under a folder, follow
  * it, the one in front staying in front. */
 export function renamed(now: WorkDocs, from: string, to: string): WorkDocs {
-  const docs = now.docs.map((doc) =>
+  const move = (doc: Doc): Doc =>
     byKind<Doc>(doc, {
       file: (d) => ({ kind: 'file', path: movedPath(d.path, from, to) }),
       diff: (d) => ({ kind: 'diff', path: movedPath(d.path, from, to) }),
       terminal: (d) => d,
       page: (d) => d,
-    }),
-  )
+      compare: (d) => d,
+    })
+  const docs = now.docs.map(move)
   const at = now.docs.findIndex((doc) => docKey(doc) === now.front)
   const front = at < 0 ? now.front : docKey(docs[at] as Doc)
-  return { docs, front }
+  return { docs, front, ...(now.closed === undefined ? {} : { closed: now.closed.map(move) }) }
 }
 
 const APP_PAGES: readonly AppPage[] = ['usage', 'agents', 'daemon']
@@ -127,13 +163,21 @@ function docOf(value: unknown): Doc | null {
   return null
 }
 
+const docsOf = (value: unknown): Doc[] =>
+  Array.isArray(value) ? value.map(docOf).filter((doc): doc is Doc => doc !== null) : []
+
 function workDocsOf(value: unknown): WorkDocs | null {
   if (typeof value !== 'object' || value === null) return null
-  const { docs, front } = value as Record<string, unknown>
+  const { docs, front, closed: gone } = value as Record<string, unknown>
   if (!Array.isArray(docs)) return null
-  const kept = docs.map(docOf).filter((doc): doc is Doc => doc !== null)
+  const kept = docsOf(docs)
   const keys = new Set(kept.map(docKey))
-  return { docs: kept, front: text(front) && keys.has(front) ? front : null }
+  const back = docsOf(gone).slice(-CLOSED_KEPT)
+  return {
+    docs: kept,
+    front: text(front) && keys.has(front) ? front : null,
+    ...(back.length === 0 ? {} : { closed: back }),
+  }
 }
 
 /** Every session's documents read back from what was kept; what does not read is left out. */

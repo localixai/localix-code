@@ -3,7 +3,9 @@
  * entries (`files/list`), the Git state and changes (`git/status`), a file's text to show
  * (`files/read`), one file's diff (`git/diff`), its Git's operations (`git/actions.ts`) and what
  * changes in it (`files/changed`, through the page's `ProjectWatch`). Paths are the project's own ('' is the
- * project); a failed call reads as "nothing here" where a page can go on without it.
+ * project); a failed call reads as "nothing here" where a page can go on without it. A project
+ * that holds several repositories (`git/repos.ts`) is read in each: the Git view and the status
+ * bar show the one picked, the tree marks the changes of all, a file's diff is its own one's.
  */
 import type { DiffFile } from '@localix-code/contracts'
 import { diffOfText } from '@localix-code/core'
@@ -14,7 +16,7 @@ import type {
 } from '@localix-ai/localixd-sdk'
 
 import type { Request } from './daemon-files.ts'
-import { gitOf } from './git/actions.ts'
+import { joinRoot, projectGit, where } from './git/repos.ts'
 import { filesOf } from './project-files.ts'
 import type { ProjectWatch } from './project-watch.ts'
 
@@ -85,9 +87,23 @@ export type ProjectChange = Pick<FilesChangedNotification, 'dirs' | 'git'>
  * (`watch`), and without, nothing is.
  */
 export function workspaceOf(request: Request, root: string, project?: ProjectWatch) {
+  const git = projectGit(request, root)
+  const statusAt = (folder: string): Promise<GitStatus> =>
+    request('_ai.localix/git/status', { root: joinRoot(root, folder) }).then(statusOf)
+  /** The changes of `folder`'s repository, at their paths in the project. */
+  const changesAt = (folder: string): Promise<readonly GitFile[]> =>
+    statusAt(folder).then(({ files }) =>
+      folder === ''
+        ? files
+        : files.map((file) => ({
+            ...file,
+            path: `${folder}/${file.path}`,
+            ...(file.from === undefined ? {} : { from: `${folder}/${file.from}` }),
+          })),
+    )
   return {
     root,
-    git: gitOf(request, root),
+    git,
     files: { root, ...filesOf(request, root) },
     watch: (listener: (change: ProjectChange) => void): (() => void) =>
       project?.onChanged((note) => {
@@ -96,21 +112,31 @@ export function workspaceOf(request: Request, root: string, project?: ProjectWat
     list: (dir: string): Promise<FolderState> =>
       request('_ai.localix/files/list', { root, path: dir }).then(folderOf),
     status: (): Promise<GitStatus> =>
-      request('_ai.localix/git/status', { root })
-        .then(statusOf)
+      git
+        .list()
+        .then(() => statusAt(git.at()))
         .catch(() => NO_GIT),
-    changes: (): Promise<readonly GitFile[]> =>
-      request('_ai.localix/git/status', { root }).then((answer) => statusOf(answer).files),
+    changes: async (): Promise<readonly GitFile[]> => {
+      const folders = await git.list()
+      if (folders.length < 2) return changesAt(git.at())
+      const each = await Promise.all(folders.map((folder) => changesAt(folder).catch(() => [])))
+      return each.flat()
+    },
     read: (path: string): Promise<Shown> =>
       request('_ai.localix/files/read', { root, path })
         .then(shownOf)
         .catch(() => UNREADABLE),
     /** A changed file's diff: the work tree's, or the index's with `staged`. */
-    diff: (path: string, staged = false): Promise<DiffFile | null> =>
-      request('_ai.localix/git/diff', { root, path, staged }).then((answer) => {
-        const text = record(answer)['diff']
-        return typeof text === 'string' ? diffOfText(path, text) : null
-      }),
+    diff: async (path: string, staged = false): Promise<DiffFile | null> => {
+      const inside = where(await git.list(), path)
+      const at = joinRoot(root, inside.folder)
+      return request('_ai.localix/git/diff', { root: at, path: inside.path, staged }).then(
+        (answer) => {
+          const text = record(answer)['diff']
+          return typeof text === 'string' ? diffOfText(path, text) : null
+        },
+      )
+    },
   }
 }
 

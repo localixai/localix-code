@@ -7,7 +7,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 import type { Doc, WorkDocs } from './docs.ts'
-import { closed, fronted, NO_DOCS, opened, sessionsOf, withTerminals } from './docs.ts'
+import { closed, fronted, NO_DOCS, opened, reopened, sessionsOf, withTerminals } from './docs.ts'
 
 export interface Keeping {
   readonly getItem: (key: string) => string | null
@@ -79,6 +79,7 @@ export function useWorkDocs(store: DocsStore, session: string) {
     docs,
     open: useCallback((doc: Doc) => change((now) => opened(now, doc)), [change]),
     close: useCallback((key: string) => change((now) => closed(now, key)), [change]),
+    reopen: useCallback(() => change(reopened), [change]),
     show: useCallback((key: string) => change((now) => fronted(now, key)), [change]),
     keepTerminals: useCallback(
       (live: ReadonlySet<string>) => change((now) => withTerminals(now, live)),
