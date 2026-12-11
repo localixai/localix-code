@@ -103,7 +103,7 @@ pub struct DaemonStore {
 pub struct DaemonLink {
     /// How it stands; a state a client does not know is shown as it came.
     pub state: Open<LinkState>,
-    /// The relay's origin; absent with no link begun. Never a credential.
+    /// The relay's address; absent with no link begun. Never a credential.
     #[serde(
         default,
         deserialize_with = "present",

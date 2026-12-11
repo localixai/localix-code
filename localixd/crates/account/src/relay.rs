@@ -21,7 +21,7 @@ use crate::stored::Stored;
 /// The relay's token of a kept sign-in.
 #[derive(Debug)]
 pub(crate) struct Relay {
-    /// The relay's origin, the token's `resource`.
+    /// The relay's address, the token's `resource`.
     origin: String,
     /// The token, once one is held.
     pub(crate) token: Option<Secret>,

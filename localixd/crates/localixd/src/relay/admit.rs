@@ -1,5 +1,5 @@
 //! The admission every socket to the relay passes (`docs/link.md`, "Admission"): the relay's
-//! challenge answered with this device's proof, a signature over the relay's origin, the challenge
+//! challenge answered with this device's proof, a signature over the relay's address, the challenge
 //! and the account's token, so a token taken elsewhere is no use without the key; then, on the
 //! link, the machine's hello. The transport carries the frames; what they say is made here.
 
@@ -10,7 +10,7 @@ use localixd_e2e::device::DeviceKey;
 use localixd_link::frames;
 use localixd_transport::DialTo;
 
-/// The relay's origin and this device's key: what a proof is made of besides the token.
+/// The relay's address and this device's key: what a proof is made of besides the token.
 #[derive(Debug, Clone)]
 pub(crate) struct Admission {
     origin: Arc<str>,
@@ -21,7 +21,7 @@ impl Admission {
     /// The admission at `relay` with `device`.
     pub(crate) fn new(relay: &RelayUrl, device: Arc<DeviceKey>) -> Self {
         Self {
-            origin: relay.origin().into(),
+            origin: relay.address().into(),
             device,
         }
     }

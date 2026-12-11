@@ -13,7 +13,7 @@ fn defaults_to_the_socket_alone() {
     assert_eq!(settings.listen.tcp, None);
     assert_eq!(settings.listen.allowed_origins, []);
     let relay = settings.relay.relay().unwrap();
-    assert_eq!(relay.as_str(), "https://relay.localix.ai");
+    assert_eq!(relay.as_str(), "https://platform.localix.ai/relay");
 }
 
 #[test]
@@ -53,7 +53,10 @@ fn takes_a_port_an_allow_list_and_origins_and_refuses_a_name_to_resolve() {
 #[test]
 fn a_relay_is_set_turned_off_and_written_back_as_said() {
     let set = parse("[relay]\nurl = \"https://relay.example\"\n");
-    assert_eq!(set.relay.relay().unwrap().origin(), "https://relay.example");
+    assert_eq!(
+        set.relay.relay().unwrap().address(),
+        "https://relay.example"
+    );
     let printed = set.print().unwrap();
     assert!(
         printed.contains("[relay]\nurl = \"https://relay.example\""),
@@ -67,9 +70,10 @@ fn a_relay_is_set_turned_off_and_written_back_as_said() {
 }
 
 #[test]
-fn a_relay_is_https_or_http_to_this_machine_and_an_origin_alone() {
+fn a_relay_is_https_or_http_to_this_machine_with_a_path_or_none() {
     for good in [
         "https://relay.example",
+        "https://platform.example/relay",
         "http://127.0.0.1:9",
         "ws://localhost:9",
         "wss://r.example",
@@ -79,7 +83,8 @@ fn a_relay_is_https_or_http_to_this_machine_and_an_origin_alone() {
     }
     for bad in [
         "http://relay.example",
-        "https://relay.example/v1/link",
+        "https://relay.example/relay?x",
+        "https://relay.example/../relay",
         "ftp://r.example",
         "\"\"",
     ] {

@@ -298,7 +298,7 @@ impl Keeper {
 
     /// Starts a link with `token`.
     async fn begin(&mut self, token: Arc<str>) {
-        let origin = self.relay.origin();
+        let origin = self.relay.address();
         if let Some(at) = files::wall() {
             self.status.linked(Some(&origin), at);
             self.write_status().await;

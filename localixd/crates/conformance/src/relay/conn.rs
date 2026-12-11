@@ -39,9 +39,19 @@ pub(super) fn serve(mut socket: TcpStream, conn: u64, origin: &str, hub: &SyncSe
     // A socket whose options cannot be set is served with the defaults.
     let _defaults = socket.set_read_timeout(Some(WITHIN));
     let _nagle = socket.set_nodelay(true);
-    let Some(head) = Head::read(&mut socket) else {
+    let Some(mut head) = Head::read(&mut socket) else {
         return;
     };
+    // The endpoints are under the relay's path; anything outside it is 404, and a dial is kept
+    // with the path the relay's own endpoints name it by.
+    let Some(under) = head
+        .path
+        .strip_prefix(super::PATH)
+        .filter(|rest| rest.starts_with('/'))
+    else {
+        return answer(&mut socket, 404, "");
+    };
+    head.path = under.to_owned();
     let who = bearer(head.header("authorization"), origin);
     if head.method == "GET" && head.path == "/v1/machines" {
         return machines(&mut socket, who, hub);

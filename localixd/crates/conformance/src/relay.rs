@@ -32,6 +32,10 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::Duration;
 
 /// How long an ask of the relay itself may take: it answers at once.
+/// The path the fake relay's endpoints are under, so every case dials an address with a path,
+/// as the Localix relay's is (`https://platform.localix.ai/relay`).
+pub const PATH: &str = "/relay";
+
 const ASK_WITHIN: Duration = Duration::from_secs(10);
 /// How long a stream asked of a link waits for the daemon's dial.
 const DIAL_WITHIN: Duration = Duration::from_secs(20);
@@ -126,7 +130,7 @@ impl Relay {
             .map_err(|error| Failure(format!("relay: {error}")))?
             .port();
         let (hub, heard) = sync_channel(4096);
-        let origin = format!("http://127.0.0.1:{port}");
+        let origin = format!("http://127.0.0.1:{port}{PATH}");
         let audience = origin.clone();
         thread("relay-hub", move || Hub::new(audience).run(&heard))?;
         let stop = Arc::new(AtomicBool::new(false));
@@ -151,10 +155,11 @@ impl Relay {
         Ok(Self { port, hub, stop })
     }
 
-    /// The relay's origin, as `[relay] url` names it and its tokens' `aud` is.
+    /// The relay's address, as `[relay] url` names it and its tokens' `aud` is: its endpoints
+    /// are under the path [`PATH`], as a relay served beside other things is.
     #[must_use]
     pub fn url(&self) -> String {
-        format!("http://127.0.0.1:{}", self.port)
+        format!("http://127.0.0.1:{}{PATH}", self.port)
     }
 
     /// Sets the tamper hook of every stream opened from now on (`None`: carry as they are).

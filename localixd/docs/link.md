@@ -33,12 +33,14 @@ out. With the relay off (`[relay] enabled = false`) it never links:
 
 ```toml daemon
 [relay]
-url = "https://relay.localix.ai"
+url = "https://platform.localix.ai/relay"
 enabled = true
 ```
 
-`url` is the relay's origin, `https://` (or `wss://`), or `http://` (`ws://`) to this machine
-only, for a test's relay; it is `https://relay.localix.ai` unless `daemon.toml` names another.
+`url` is the relay's address: an origin, `https://` (or `wss://`), or `http://` (`ws://`) to this
+machine only, for a test's relay, and a path under it or none (segments of lower-case letters,
+digits, `-`, `.`, `_` and `~`; a last `/` is dropped). It is `https://platform.localix.ai/relay`
+unless `daemon.toml` names another.
 The link's credential is the account's own, so nothing of the link is written to `daemon.toml`.
 
 The account's machines trust each other by its trust log: a machine that joined it (approved by
@@ -71,7 +73,8 @@ A machine holds two keys, made by the first `serve` and kept 0600 in its folder:
 | `GET /v1/machines`           | another device of the account    | plain HTTPS: the account's machines online                    |
 | `GET`, `POST /v1/log`        | any device of the account        | plain HTTPS: the account's trust log, read and grown          |
 
-Each path is under the relay's origin, `wss://` for a WebSocket. TLS, for the relay and every
+Each path is under the relay's address (`https://platform.localix.ai/relay/v1/link`), `wss://`
+for a WebSocket. TLS, for the relay and every
 HTTPS request, trusts the system's store only (Security.framework on macOS, the system's bundle
 on Linux), so a relay behind a private CA the machine trusts works.
 
@@ -82,7 +85,7 @@ Every WebSocket to the relay is admitted the same way.
 1. The upgrade asks the subprotocol `localix-relay.v1` (`Sec-WebSocket-Protocol`); a relay that
    does not speak it answers 426.
 2. It carries `Authorization: Bearer <token>`: an access token of the account's issuer whose
-   `aud` is the relay's origin and whose `client_id` is `localixd`, not expired. Any other is 401.
+   `aud` is the relay's address and whose `client_id` is `localixd`, not expired. Any other is 401.
    The daemon gets this token by a refresh of its sign-in that names the relay as its `resource`
    (RFC 8707), renews it a minute before it ends, and drops it at a sign-out.
 3. The relay's first frame is a challenge, 32 random bytes:
@@ -102,8 +105,9 @@ The device answers with its Ed25519 key and a signature, each base64url without 
 }
 ```
 
-The signature is over `localix-relay/1 proof`, a zero byte, the origin's length as two bytes
-big-endian, the origin (`https://relay.localix.ai`, as `[relay] url` names it, with no last `/`),
+The signature is over `localix-relay/1 proof`, a zero byte, the address's length as two bytes
+big-endian, the address (`https://platform.localix.ai/relay`, as `[relay] url` names it, with no
+last `/`),
 the challenge, and the SHA-256 of the bearer token. It ties the proof to that relay and that
 token: a token taken elsewhere is no use without the key, and a proof is no use on another relay.
 The relay verifies it by RFC 8032's strict rule; a wrong one, or none within 10 seconds, closes

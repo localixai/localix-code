@@ -21,7 +21,7 @@ pub struct Settings {
     pub issuer: Issuer,
     /// Milliseconds since the Unix epoch at `Now` zero.
     pub wall_ms: u64,
-    /// The relay's origin (`daemon.toml`'s `[relay] url`, `https://relay.localix.ai`), whose
+    /// The relay's address (`daemon.toml`'s `[relay] url`, `https://platform.localix.ai/relay`), whose
     /// access token is kept beside the account's own; `None` with the relay off.
     pub relay: Option<String>,
 }

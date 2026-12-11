@@ -143,6 +143,12 @@ Every change a person who runs localixd would notice. The format is
   error) forgets its plan figure, here and in what is kept for the next start, and watchers are
   told: the old account's numbers are no longer shown under the new one until it says its own.
 
+### Changed
+
+- The relay moved to `https://platform.localix.ai/relay`, the default of `[relay] url`. A relay's
+  address may now carry a path: its endpoints are under it (`…/relay/v1/link`), and it is what
+  the relay's access token is asked for (`resource`) and what a device's proof is bound to.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

@@ -7,7 +7,7 @@ use crate::ext::account::origin;
 use crate::wire::text;
 
 /// The Localix relay, which a daemon links to unless told otherwise.
-pub const DEFAULT_RELAY: &str = "https://relay.localix.ai";
+pub const DEFAULT_RELAY: &str = "https://platform.localix.ai/relay";
 
 /// The WebSocket subprotocol of every connection to the relay (`Sec-WebSocket-Protocol`); a
 /// relay that does not speak it answers 426.
@@ -52,8 +52,22 @@ fn loopback(authority: &str) -> bool {
     matches!(host, "127.0.0.1" | "::1" | "localhost")
 }
 
-/// `text` as a relay's address: an origin alone (a last `/` allowed), `https://` or `wss://` to
-/// any host, `http://` or `ws://` to this machine alone, all lower case.
+/// Whether `path` is a relay's path: empty, or `/` and segments of lower-case letters, digits,
+/// `-`, `.`, `_` and `~`, none of them empty, `.` or `..`.
+fn relay_path(path: &str) -> bool {
+    path.is_empty()
+        || path.strip_prefix('/').is_some_and(|segments| {
+            segments.split('/').all(|segment| {
+                !matches!(segment, "" | "." | "..")
+                    && segment.bytes().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || b"-._~".contains(&b)
+                    })
+            })
+        })
+}
+
+/// `text` as a relay's address: an origin and a path under it (a last `/` allowed), `https://`
+/// or `wss://` to any host, `http://` or `ws://` to this machine alone, all lower case.
 fn relay(text: &str) -> Option<&str> {
     let kept = text.strip_suffix('/').unwrap_or(text);
     let (scheme, rest) = kept.split_once("://")?;
@@ -62,20 +76,19 @@ fn relay(text: &str) -> Option<&str> {
         "http" | "ws" => "http",
         _ => return None,
     };
-    let origin = origin(&format!("{web}://{rest}"))?;
-    let authority = origin
-        .split_once("://")
-        .map_or("", |(_, authority)| authority);
-    let whole = authority == rest;
-    (whole && (web == "https" || loopback(authority))).then_some(kept)
+    let (authority, path) = rest.find('/').map_or((rest, ""), |at| rest.split_at(at));
+    let origin = origin(&format!("{web}://{authority}"))?;
+    let whole = origin.split_once("://").map_or("", |(_, theirs)| theirs) == authority;
+    (whole && relay_path(path) && kept.len() <= 255 && (web == "https" || loopback(authority)))
+        .then_some(kept)
 }
 
 text!(
-    /// The relay's address, `daemon.toml`'s `[relay] url`: an origin, `https://` (or `wss://`)
-    /// to any host, `http://` (or `ws://`) only to this machine (`127.0.0.1`, `[::1]`,
-    /// `localhost`), so a token never crosses a network in the clear.
+    /// The relay's address, `daemon.toml`'s `[relay] url`: an origin and a path under it,
+    /// `https://` (or `wss://`) to any host, `http://` (or `ws://`) only to this machine
+    /// (`127.0.0.1`, `[::1]`, `localhost`), so a token never crosses a network in the clear.
     RelayUrl,
-    "a relay's origin (https://, or http:// to this machine)",
+    "a relay's address (https://, or http:// to this machine)",
     relay
 );
 
@@ -86,10 +99,11 @@ impl Default for RelayUrl {
 }
 
 impl RelayUrl {
-    /// The relay's origin, `https://host[:port]` (or `http://` to this machine): what a
-    /// device's proof is bound to and its access token is asked for (`resource`).
+    /// The relay's address, `https://host[:port][/path]` (or `http://` to this machine), with no
+    /// last `/`: what a device's proof is bound to and its access token is asked for
+    /// (`resource`), and what its paths are under.
     #[must_use]
-    pub fn origin(&self) -> String {
+    pub fn address(&self) -> String {
         let (scheme, authority) = self.0.split_once("://").unwrap_or(("https", &self.0));
         let web = if matches!(scheme, "https" | "wss") {
             "https"
@@ -100,14 +114,14 @@ impl RelayUrl {
     }
 
     fn socket(&self, path: &str) -> String {
-        let origin = self.origin();
-        let socket = origin
+        let address = self.address();
+        let socket = address
             .replacen("https://", "wss://", 1)
             .replacen("http://", "ws://", 1);
         format!("{socket}{path}")
     }
 
-    /// The machine's link, `wss://<relay>/v1/link`.
+    /// The machine's link, `wss://<relay>/v1/link`, the relay's path before `/v1`.
     #[must_use]
     pub fn link(&self) -> String {
         self.socket("/v1/link")
@@ -128,19 +142,19 @@ impl RelayUrl {
     /// The account's machines online, `https://<relay>/v1/machines`.
     #[must_use]
     pub fn machines(&self) -> String {
-        format!("{}/v1/machines", self.origin())
+        format!("{}/v1/machines", self.address())
     }
 
     /// The account's trust log's entries after the place `after`, `GET` (`docs/link.md`).
     #[must_use]
     pub fn log(&self, after: u64) -> String {
-        format!("{}/v1/log?after={after}", self.origin())
+        format!("{}/v1/log?after={after}", self.address())
     }
 
     /// Where an entry of the account's trust log is posted, `https://<relay>/v1/log`.
     #[must_use]
     pub fn log_post(&self) -> String {
-        format!("{}/v1/log", self.origin())
+        format!("{}/v1/log", self.address())
     }
 }
 
@@ -153,10 +167,13 @@ mod tests {
     }
 
     #[test]
-    fn a_relay_is_an_origin_in_the_clear_only_to_this_machine() {
+    fn a_relay_is_an_address_in_the_clear_only_to_this_machine() {
         for fine in [
             "https://relay.localix.ai",
             "https://relay.localix.ai/",
+            "https://platform.localix.ai/relay",
+            "https://platform.localix.ai/relay/",
+            "https://relay.example/a/b-c.d_e~f",
             "wss://relay.example:8443",
             "http://127.0.0.1:9",
             "ws://localhost:9",
@@ -167,7 +184,15 @@ mod tests {
         for refused in [
             "http://relay.example",
             "ws://10.0.0.1",
-            "https://relay.example/v1",
+            "https://relay.example//relay",
+            "https://relay.example/relay//",
+            "https://relay.example/./relay",
+            "https://relay.example/../relay",
+            "https://relay.example/Relay",
+            "https://relay.example/re lay",
+            "https://relay.example/relay?x",
+            "https://relay.example/relay#x",
+            "http://relay.example/relay",
             "https://a@relay.example",
             "https://relay.example?x",
             "https://Relay.example",
@@ -179,19 +204,31 @@ mod tests {
     }
 
     #[test]
-    fn its_paths_are_under_its_origin() {
+    fn its_paths_are_under_its_address() {
         let default = RelayUrl::default();
-        assert_eq!(default.origin(), "https://relay.localix.ai");
-        assert_eq!(default.link(), "wss://relay.localix.ai/v1/link");
+        assert_eq!(default.address(), "https://platform.localix.ai/relay");
+        assert_eq!(default.link(), "wss://platform.localix.ai/relay/v1/link");
         assert_eq!(
             default.stream("spare"),
-            "wss://relay.localix.ai/v1/stream/spare"
+            "wss://platform.localix.ai/relay/v1/stream/spare"
         );
-        assert_eq!(default.machines(), "https://relay.localix.ai/v1/machines");
-        assert_eq!(default.log(7), "https://relay.localix.ai/v1/log?after=7");
-        assert_eq!(default.log_post(), "https://relay.localix.ai/v1/log");
+        assert_eq!(
+            default.machines(),
+            "https://platform.localix.ai/relay/v1/machines"
+        );
+        assert_eq!(
+            default.log(7),
+            "https://platform.localix.ai/relay/v1/log?after=7"
+        );
+        assert_eq!(
+            default.log_post(),
+            "https://platform.localix.ai/relay/v1/log"
+        );
         let local = relay("ws://127.0.0.1:9/").unwrap();
-        assert_eq!(local.origin(), "http://127.0.0.1:9");
+        assert_eq!(local.address(), "http://127.0.0.1:9");
         assert_eq!(local.connect("ab"), "ws://127.0.0.1:9/v1/connect/ab");
+        let under = relay("wss://relay.example/a/b/").unwrap();
+        assert_eq!(under.address(), "https://relay.example/a/b");
+        assert_eq!(under.link(), "wss://relay.example/a/b/v1/link");
     }
 }

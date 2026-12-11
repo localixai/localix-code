@@ -67,7 +67,7 @@ impl AccountKeeper {
         let settings = Settings {
             issuer,
             wall_ms: clock.wall_ms(),
-            relay: relay.map(RelayUrl::origin),
+            relay: relay.map(RelayUrl::address),
         };
         let account = Account::new(settings, loaded, clock.now());
         Self::run(account, wire::Net::new(path), clock, log)

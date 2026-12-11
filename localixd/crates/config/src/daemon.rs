@@ -26,7 +26,7 @@
 //! issuer = "https://platform.localix.ai"  # who signs the person in (the default)
 //!
 //! [relay]
-//! url = "https://relay.localix.ai"  # linked to while signed in (the default)
+//! url = "https://platform.localix.ai/relay"  # linked to while signed in (the default)
 //! enabled = true                     # the default
 //! ```
 //!

@@ -1,6 +1,6 @@
 //! The fake relay's admission (docs/link.md, "Admission"), as the relay admits a connection: the
 //! subprotocol `localix-relay.v1` (426 without it); a bearer the fake issuer signed for this
-//! relay's origin and the client `localixd`, not yet expired (401 for any other); then a challenge
+//! relay's address and the client `localixd`, not yet expired (401 for any other); then a challenge
 //! and the device's proof over the origin, the challenge and the token. The signed message is
 //! built here from the document alone, not by the daemon's code, so a proof the daemon makes
 //! another way is refused (4403).

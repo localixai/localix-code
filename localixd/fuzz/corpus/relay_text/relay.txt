@@ -1,1 +1,1 @@
-https://relay.localix.ai
+https://platform.localix.ai/relay

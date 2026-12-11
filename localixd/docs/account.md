@@ -108,7 +108,7 @@ doubling up to 5 minutes; when it refuses, the account stays shown and the sign-
 
 While the machine is signed in and the relay is on (`[relay]` in `daemon.toml`,
 [link.md](link.md#commands)), the daemon holds a second access token of the same sign-in, for the
-relay alone: a refresh that names the relay's origin as its `resource` (RFC 8707) is answered with
+relay alone: a refresh that names the relay's address as its `resource` (RFC 8707) is answered with
 a token whose audience is the relay, and the refresh token stays as it was. It too lives in memory
 only, is renewed a minute before it ends, one refresh at a time, and is tried again after 5
 seconds, doubling up to 5 minutes, when the issuer cannot be reached; a refusal ends the sign-in

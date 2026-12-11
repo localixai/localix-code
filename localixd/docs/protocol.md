@@ -1478,7 +1478,7 @@ The daemon itself, for whoever manages the machine: only a device with `devices.
 `machine/info` says them), the newest protocol number it speaks, its process id, its folder, its
 log's file (absent when it logs to its error output), the socket and the TCP address it listens
 on (absent on stdio, and without a port), its store (path, format, bytes with its write-ahead
-log), its link (`off`, `up` or `down`, the relay's origin and since when; absent when this
+log), its link (`off`, `up` or `down`, the relay's address and since when; absent when this
 process keeps none; never a credential), its program's file and whether it lies under the
 daemon's own folder (`own`) or not (`elsewhere`), and `restartable`.
 

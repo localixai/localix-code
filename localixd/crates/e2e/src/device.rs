@@ -1,7 +1,7 @@
 //! The device key: an Ed25519 key (RFC 8032) beside the X25519 identity, made once per daemon
 //! folder, with which a daemon proves to the relay that it is the device it says it is
 //! (`docs/link.md`, "Admission"). Its id is the first 16 bytes of SHA-256 of the public key as
-//! 32 lower-case hex characters. The proof signs the relay's origin, its challenge and the hash
+//! 32 lower-case hex characters. The proof signs the relay's address, its challenge and the hash
 //! of the bearer token the connection carries, so a proof is good for that relay, that
 //! connection and that token only. Held to the interop vector byte for byte (V4,
 //! `tests/device.rs`).

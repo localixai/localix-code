@@ -1,5 +1,5 @@
 {"args":["identity"],"code":1,"stdout":"no keys yet: localixd serve makes them\n","stderr":""}
-{"args":["link","--status"],"code":1,"stdout":"relay: relay.localix.ai (https://relay.localix.ai)\nnot connected: localixd is not running; start localixd: localixd serve\n","stderr":""}
+{"args":["link","--status"],"code":1,"stdout":"relay: platform.localix.ai (https://platform.localix.ai/relay)\nnot connected: localixd is not running; start localixd: localixd serve\n","stderr":""}
 {"args":["machines"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
 {"args":["machines","--json"],"code":1,"stdout":"","stderr":"localixd: the account's machines are reached through localixd serve, which is not running: start it: localixd serve\n"}
 {"args":["devices"],"code":1,"stdout":"","stderr":"localixd: the account's devices are kept by localixd serve, which is not running: start it: localixd serve\n"}

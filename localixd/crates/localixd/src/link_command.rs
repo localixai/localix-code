@@ -74,7 +74,7 @@ async fn link_status(home: &Path) -> Result<u8, String> {
         say("relay: off ([relay] enabled = false in daemon.toml)");
         return Ok(1);
     };
-    let origin = relay.origin();
+    let origin = relay.address();
     say(&format!("relay: {} ({origin})", files::host_of(&origin)));
     if !wait::answers(home).await {
         say(&format!(
