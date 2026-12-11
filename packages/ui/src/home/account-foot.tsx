@@ -1,5 +1,6 @@
 /**
- * The Localix Account at the foot of the chats, as the app's side has it, or in a bar (the web's
+ * The Localix Account at the foot of the chats, where the host has no place of its own for it
+ * (`Slots.ownAccount`), or in a bar (the web's
  * foot): signed in, the
  * person's picture (else their initial) and name, a press opening a menu over the row with
  * Manage Account… (the account's page at its issuer) and Sign Out; signed out, Sign In, which
@@ -13,6 +14,7 @@ import { Menu } from '../controls/menu.tsx'
 import type { ListEntry } from '../controls/option-list.tsx'
 import { useHost } from '../host.tsx'
 import { Icon } from '../icons/icon.tsx'
+import { useSlots } from '../slots.tsx'
 
 /** Who is signed in, by the first of the name, the login and the email that says anything. */
 export function shownName(account: LocalixAccountView): string | null {
@@ -170,8 +172,9 @@ const ROWS: Readonly<
   signedOut: (_account, size) => <SignIn words="Sign In" size={size} />,
 }
 
-/** The account's row at the foot of the chats. */
+/** The account's row at the foot of the chats, unless the host shows it in its own place. */
 export function AccountFoot(props: { readonly account: LocalixAccountView }) {
+  if (useSlots().ownAccount) return null
   return <div className="lx-acct-foot">{ROWS[props.account.state](props.account, 'foot')}</div>
 }
 

@@ -137,8 +137,10 @@ fn an_empty_place_is_one_quiet_line_and_an_empty_window_its_first_commands() {
             "{id}"
         );
     }
-    // No picture and no motion of its own: the page draws nothing it does not say.
-    assert!(!PAGE.contains("img-src") && !PAGE.contains("@keyframes wind"));
+    // Pictures only as data (the account's, which localixd keeps as a `data:` URL), never from
+    // the web; and no motion of its own.
+    assert!(PAGE.contains("img-src data:;") && !PAGE.contains("img-src data: http"));
+    assert!(!PAGE.contains("img-src *") && !PAGE.contains("@keyframes wind"));
 }
 
 #[test]

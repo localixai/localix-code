@@ -44,6 +44,11 @@ export interface Slots {
    */
   readonly ownWelcome?: boolean
   /**
+   * The host shows the Localix Account in a place of its own (the app's side, at its foot): the
+   * chats then leave theirs out, so the account is in one place on the screen.
+   */
+  readonly ownAccount?: boolean
+  /**
    * The ways this host offers to sign in to a Localix account, and how to start one: the welcome
    * then opens on them, with a way on without one. None where the host offers no account.
    */

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The Localix Account at the foot of the side shows the person's picture: the side's page let no
+  picture in, so the disc stood empty. The chats' list in the app no longer shows a second account
+  row under it; the side's foot is the one place the app keeps it.
 - The Git side shows no message field and Commit button while there is nothing to commit.
 - A terminal on the phone finds in its screen and history: Find in the phone's head opens a row
   under the screen with Match Case and a count that follows the output; Return goes back to older

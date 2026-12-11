@@ -15,6 +15,7 @@ import type { Intent, LocalixAccountView } from '@localix-code/contracts'
 import { AccountFoot, shownName } from '../src/home/account-foot.tsx'
 import { HostProvider } from '../src/host.tsx'
 import type { UiHost } from '../src/host.tsx'
+import { SlotsProvider } from '../src/slots.tsx'
 
 const page = new Window()
 
@@ -56,7 +57,7 @@ const SIGNED_IN: LocalixAccountView = {
 }
 
 /** The foot drawn for `account`, what it posts, and a way to take it down. */
-async function drawn(account: LocalixAccountView) {
+async function drawn(account: LocalixAccountView, ownAccount = false) {
   const posted: Intent[] = []
   const host = { post: (intent: Intent) => posted.push(intent) } as unknown as UiHost
   const element = page.document.createElement('div')
@@ -65,7 +66,9 @@ async function drawn(account: LocalixAccountView) {
   await act(async () =>
     root.render(
       <HostProvider value={host}>
-        <AccountFoot account={account} />
+        <SlotsProvider value={{ ownAccount }}>
+          <AccountFoot account={account} />
+        </SlotsProvider>
       </HostProvider>,
     ),
   )
@@ -144,5 +147,12 @@ test('while a sign-in waits, its menu cancels it', async () => {
   expect(entry('Open Sign-In Page')).toBeDefined()
   await act(async () => entry('Cancel Sign-In').click())
   expect(posted).toEqual([{ type: 'account.signin.cancel' }])
+  await done()
+})
+
+test('a host that shows the account in a place of its own gets no second one under the chats', async () => {
+  const { element, done } = await drawn(SIGNED_IN, true)
+  expect(element.querySelector('.lx-acct-foot')).toBeNull()
+  expect(element.textContent).toBe('')
   await done()
 })

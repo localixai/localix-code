@@ -51,6 +51,8 @@ function chat(): void {
   mount(byId('chat', HTMLElement), store, {
     here: 'desktop',
     ownWelcome: window.__deskLook?.windowWelcome === true,
+    // The side's foot shows the Localix Account (account_row.rs): the chats show no second one.
+    ownAccount: true,
     corner: <ChatCorner tell={store.receive} />,
   })
   joinFindRow(document)
