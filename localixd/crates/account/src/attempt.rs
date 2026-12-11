@@ -284,12 +284,12 @@ impl Account {
             ));
         }
         if let Some(page) = attempt.page {
-            let text = if why == AuthEndedWhy::Denied {
+            let shown = if why == AuthEndedWhy::Denied {
                 DECLINED
             } else {
                 FAILED
             };
-            out.push(Effect::Page(page, Page { status: 200, text }));
+            out.push(Effect::Page(page, shown));
         }
         attempt.close(out);
         let attempt_id = attempt.secrets.attempt;
@@ -312,6 +312,18 @@ const fn ended_words(why: AuthEndedWhy) -> &'static str {
 }
 
 /// The browser's page when the sign-in is done.
-pub(crate) const SIGNED_IN: &str = "Signed in to Localix. You can close this tab.";
-const DECLINED: &str = "The sign-in was declined. You can close this tab.";
-const FAILED: &str = "The sign-in did not finish. Return to Localix to try again.";
+pub(crate) const SIGNED_IN: Page = Page {
+    status: 200,
+    heading: "Signed in to Localix",
+    text: "You can close this tab and go back to Localix.",
+};
+const DECLINED: Page = Page {
+    status: 200,
+    heading: "Sign-in declined",
+    text: "Nothing was changed. You can close this tab.",
+};
+const FAILED: Page = Page {
+    status: 200,
+    heading: "Sign-in did not finish",
+    text: "Go back to Localix to try again.",
+};

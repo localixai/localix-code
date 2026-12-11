@@ -8,6 +8,10 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- The browser's page at the end of a sign-in is a page of its own: the lab's bird, a heading
+  (signed in, declined, did not finish, no longer waiting) and one line of what to do now, on the
+  lab's dark page. It is HTML whole in itself, loads nothing and runs no script
+  (`default-src 'none'`); it was one line of plain text.
 - The account names the person's login (`preferred_username`) and picture: the picture is
   fetched once a run over HTTPS from the address the issuer's profile gives, kept in `account.json`
   only when it is a PNG, JPEG, GIF or WebP of at most 256 KiB, and told to clients as a `data:`

@@ -15,11 +15,13 @@ use crate::steps::SCOPE;
 
 const NOT_WAITING: Page = Page {
     status: 404,
-    text: "This sign-in is no longer waiting.",
+    heading: "Sign-in is no longer waiting",
+    text: "Start it again from Localix.",
 };
 const NOT_THIS: Page = Page {
     status: 400,
-    text: "This is not the answer the sign-in waits for.",
+    heading: "Not this sign-in's answer",
+    text: "This is not the answer the sign-in waits for. Start it again from Localix.",
 };
 
 impl Account {

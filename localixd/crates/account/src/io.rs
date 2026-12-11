@@ -85,12 +85,15 @@ impl fmt::Debug for Response {
     }
 }
 
-/// What the browser is shown at the loopback port: a status and one plain line.
+/// What the browser is shown at the loopback port: a status, a heading and one plain line. The
+/// shell draws them; the words are the machine's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Page {
     /// The HTTP status.
     pub status: u16,
-    /// The text, plain.
+    /// What happened, in a few words.
+    pub heading: &'static str,
+    /// What to do now, plain.
     pub text: &'static str,
 }
 

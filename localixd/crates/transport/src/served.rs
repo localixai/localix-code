@@ -50,6 +50,19 @@ impl Response {
         }
     }
 
+    /// A `text/html` answer: a page a person's browser shows.
+    #[must_use]
+    pub fn html(status: u16, body: String) -> Self {
+        Self {
+            status,
+            headers: vec![(
+                "content-type".to_owned(),
+                "text/html; charset=utf-8".to_owned(),
+            )],
+            body,
+        }
+    }
+
     /// An `application/json` answer.
     #[must_use]
     pub fn json(status: u16, body: String) -> Self {

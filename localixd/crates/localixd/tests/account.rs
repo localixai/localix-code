@@ -240,8 +240,10 @@ async fn a_browser_sign_in_with_no_serve_answers_at_its_own_port() {
         .await
         .unwrap();
     assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+    assert!(page.contains("content-type: text/html"), "{page}");
+    assert!(page.contains("<h1>Signed in to Localix</h1>"), "{page}");
     assert!(
-        page.ends_with("Signed in to Localix. You can close this tab."),
+        page.contains("<p>You can close this tab and go back to Localix.</p>"),
         "{page}"
     );
     let signed = line(&mut lines, |line| {

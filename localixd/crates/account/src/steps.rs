@@ -12,7 +12,7 @@ use localixd_contracts::ext::account::{AuthEndedWhy, AuthHow, CLIENT_ID, Localix
 use localixd_contracts::time::Now;
 
 use crate::attempt::{Ask, Attempt, SIGNED_IN, Stage};
-use crate::io::{Effect, Page, Response};
+use crate::io::{Effect, Response};
 use crate::jwt::{self, Expect};
 use crate::machine::{Account, State};
 use crate::oidc::{self, TokenAnswer, Tokens};
@@ -267,13 +267,7 @@ impl Account {
         out: &mut Vec<Effect>,
     ) {
         if let Some(page) = attempt.page {
-            out.push(Effect::Page(
-                page,
-                Page {
-                    status: 200,
-                    text: SIGNED_IN,
-                },
-            ));
+            out.push(Effect::Page(page, SIGNED_IN));
         }
         attempt.close(out);
         out.push(Effect::Save(Some(Stored::new(&account, Some(&refresh)))));

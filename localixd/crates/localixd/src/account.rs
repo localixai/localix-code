@@ -12,6 +12,7 @@
 mod callback;
 mod driver;
 mod link;
+mod page;
 #[cfg(test)]
 #[allow(
     clippy::unwrap_used,

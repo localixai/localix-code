@@ -1,7 +1,7 @@
 //! The loopback port a browser sign-in's answer comes to (RFC 8252 section 7.3): `127.0.0.1` on a
 //! port the system picks, one path, `/callback`. Each request is read by the transport's head
-//! reader, its query handed to the keeper, and answered with the plain page the machine chose,
-//! then closed; any other path is `404`. A browser that never ends its head, or a keeper that
+//! reader, its query handed to the keeper, and answered with the page the machine chose (drawn
+//! by [`super::page`]), then closed; any other path is `404`. A browser that never ends its head, or a keeper that
 //! never answers, is cut off at its bound (S6). The port lives until the keeper closes it.
 
 use std::time::Duration;
@@ -89,11 +89,8 @@ async fn answer(stream: TcpStream, attempt: AttemptId, back: Back) {
     };
     let page = page.unwrap_or(Page {
         status: 503,
-        text: "The sign-in is not waiting any more. Go back to localixd.",
+        heading: "Sign-in is no longer waiting",
+        text: "Start it again from Localix.",
     });
-    drop(
-        request
-            .respond(&Response::text(page.status, page.text))
-            .await,
-    );
+    drop(request.respond(&super::page::answer(page)).await);
 }
