@@ -64,15 +64,15 @@ It needs Chrome 123 or later.
 
 ## What it asks Chrome for
 
-| Permission | Why |
-| --- | --- |
-| `sidePanel` | The chat beside a tab |
-| `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it |
-| `scripting` | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened |
-| `tabGroups` | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs |
-| `contextMenus` | **Ask Localix Code about…** in the page's right-click menu |
-| `storage` | What a right-click asks about, kept in the session's memory until the panel takes it |
-| every site | So the page can be read, and acted in, wherever the tab has gone since the panel opened; Chrome also tells an extension that may reach a page its address and title, so it needs no `tabs` permission |
+| Permission        | Why                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sidePanel`       | The chat beside a tab                                                                                                                                                                                 |
+| `nativeMessaging` | Starting localixd on this computer, the only way the extension reaches it                                                                                                                             |
+| `scripting`       | The page's selection and text, read only when a message carries the page; the agent's reads and acts in the tab beside the chat and in tabs it opened                                                 |
+| `tabGroups`       | Your tabs sorted into groups when you ask the agent to; the group Localix for the app's agents' tabs                                                                                                  |
+| `contextMenus`    | **Ask Localix Code about…** in the page's right-click menu                                                                                                                                            |
+| `storage`         | What a right-click asks about, kept in the session's memory until the panel takes it                                                                                                                  |
+| every site        | So the page can be read, and acted in, wherever the tab has gone since the panel opened; Chrome also tells an extension that may reach a page its address and title, so it needs no `tabs` permission |
 
 `docs/permissions-and-privacy.md` says the same for the store, with where the data goes.
 

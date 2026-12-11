@@ -37,15 +37,15 @@ the page beside the chat
 
 ## Manifest permissions
 
-| Permission | Why it is required | What it touches |
-| --- | --- | --- |
-| `sidePanel` | The chat is a side panel beside the tab | Nothing of the page |
-| `nativeMessaging` | Starting localixd on this computer, the only way the panel reaches the agents | The chat's messages, to and from localixd |
-| `scripting` | Reading the tab's selection and text when a message carries the page; the agent's reads and acts in the tab beside the chat (the outline, a click, a fill) | The page the chat is beside, and tabs the agent opened itself |
-| `tabGroups` | Sorting the person's tabs into groups when they ask; the group "Localix" for tabs an agent opens for itself | Titles and addresses of the window's tabs, nothing inside them |
-| `contextMenus` | "Ask Localix Code about this page" and "about “<the selection>”" in the right-click menu | The selection, when that item is chosen |
-| `storage` | The right-click's selection kept in the session's memory until the panel that opens for it reads it | That selection, for seconds, in memory |
-| Host access, all sites | The page beside the chat can be read wherever the tab has gone since the panel opened, its picture taken (`captureVisibleTab` asks for every page), and its address and title seen as they change | The tab beside the chat, and tabs the agent opened |
+| Permission             | Why it is required                                                                                                                                                                                | What it touches                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `sidePanel`            | The chat is a side panel beside the tab                                                                                                                                                           | Nothing of the page                                            |
+| `nativeMessaging`      | Starting localixd on this computer, the only way the panel reaches the agents                                                                                                                     | The chat's messages, to and from localixd                      |
+| `scripting`            | Reading the tab's selection and text when a message carries the page; the agent's reads and acts in the tab beside the chat (the outline, a click, a fill)                                        | The page the chat is beside, and tabs the agent opened itself  |
+| `tabGroups`            | Sorting the person's tabs into groups when they ask; the group "Localix" for tabs an agent opens for itself                                                                                       | Titles and addresses of the window's tabs, nothing inside them |
+| `contextMenus`         | "Ask Localix Code about this page" and "about “<the selection>”" in the right-click menu                                                                                                          | The selection, when that item is chosen                        |
+| `storage`              | The right-click's selection kept in the session's memory until the panel that opens for it reads it                                                                                               | That selection, for seconds, in memory                         |
+| Host access, all sites | The page beside the chat can be read wherever the tab has gone since the panel opened, its picture taken (`captureVisibleTab` asks for every page), and its address and title seen as they change | The tab beside the chat, and tabs the agent opened             |
 
 It does not ask for `tabs`, `debugger`, `history`, `cookies`, `webRequest`, `downloads`,
 `clipboardRead`, `identity` or `userScripts`. Without `debugger` Chrome shows no bar that a tab is
