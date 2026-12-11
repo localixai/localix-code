@@ -41,6 +41,9 @@ pub struct GitShell {
     base: Arc<[(OsString, OsString)]>,
     /// The file git is run as (`localixd_os::Tools::git`), found once.
     program: Arc<OsStr>,
+    /// The person's home by its real path (`boot::person_home`), which a look for repositories
+    /// never goes below; set as git is served (`Adapters::serve_git`).
+    pub(crate) person: Option<Arc<Path>>,
 }
 
 impl GitShell {
@@ -60,6 +63,7 @@ impl GitShell {
                 .map(|(name, value)| (OsString::from(name), OsString::from(value)))
                 .collect(),
             program: localixd_os::Native::git(env).into(),
+            person: None,
         }
     }
 
@@ -142,7 +146,9 @@ impl GitShell {
                 .drive(Show::start(root, &commit, hide))
                 .await
                 .map(GitDone::Show),
-            GitOp::Repositories => Ok(GitDone::Repositories(repositories::under(root, hide).await)),
+            GitOp::Repositories => Ok(GitDone::Repositories(
+                repositories::under(root, hide, self.person.clone()).await,
+            )),
         }
     }
 

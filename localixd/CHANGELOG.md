@@ -134,6 +134,9 @@ Every change a person who runs localixd would notice. The format is
 
 ### Fixed
 
+- `git/repositories` on the person's home, or a folder that holds it, no longer looks for `.git`
+  in every folder below it: the home itself is looked at alone, as a file search lists it. On
+  macOS the walk made the system ask for the person's photos, music and other apps' data.
 - Plan usage after the person signs a harness in with another account. A word that names every
   window the account has (Claude Code's `unifiedWindows`) is now the harness's whole figure: a
   window it leaves out is dropped, where before the first account's used-up 5-hour window stayed

@@ -175,7 +175,8 @@ impl Adapters {
     /// Carries out the core's git calls from now on with `git` (built once at start), and the
     /// files calls, whose search runs git from the same environment and never walks below the
     /// person's `home` (`crate::boot::person_home`).
-    pub fn serve_git(&mut self, git: GitShell, home: Option<std::sync::Arc<std::path::Path>>) {
+    pub fn serve_git(&mut self, mut git: GitShell, home: Option<std::sync::Arc<std::path::Path>>) {
+        git.person.clone_from(&home);
         self.files = Some(FilesLink::start(git.base(), home));
         self.git = Some(git);
     }

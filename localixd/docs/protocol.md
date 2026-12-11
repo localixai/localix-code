@@ -1131,7 +1131,9 @@ that names no commit is refused `unknown-branch`. `show` gives one commit, named
 the start of it (4 to 64 hex digits), as git shows it with its diff, cut the same way.
 `repositories` lists the repositories under the folder by their folders (`""` the folder itself),
 a few folders down and past hidden folders, `node_modules` and `target`: at most 32, then
-`truncated`. Each needs `files.read`.
+`truncated`. A folder that is the person's home, or holds it, is looked at alone, as a file search
+lists it (`files/search`): below a home lie the person's media and other apps' data, which the
+system may guard with a question of its own. Each needs `files.read`.
 
 ```jsonl acp-v2
 {"jsonrpc":"2.0","id":37,"method":"_ai.localix/git/repositories","params":{"root":"/home/ana/work"}}

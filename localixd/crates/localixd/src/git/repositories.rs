@@ -4,11 +4,17 @@
 //! folder, `node_modules`, `target`) and the daemon's own folder, and only so many folders are
 //! looked into ([`LOOKED`]), so a huge tree costs a bounded walk. A folder is a repository when it
 //! holds `.git`: a folder, or the file a worktree or a submodule has. Links are not followed.
+//! A root that is the person's home or holds it is looked at alone, by the rule a file search
+//! keeps (`localixd_files::listing::walks_below`): below a home lie the person's media and other
+//! apps' data, which a system guards with a question of its own that a look for `.git` in each
+//! folder would make it ask.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use localixd_contracts::ext::files::Root;
 use localixd_contracts::ext::git::{GIT_REPOSITORIES, GIT_REPOSITORY_DEPTH, GitRepositoriesResult};
+use localixd_files::listing::walks_below;
 use localixd_git::Hide;
 
 /// How many folders are looked into at most.
@@ -17,10 +23,15 @@ const LOOKED: usize = 4000;
 const SKIPPED: [&str; 2] = ["node_modules", "target"];
 
 /// The repositories under `root`, by their folders relative to it (`""` the root itself) in the
-/// order of their paths; read on a blocking thread.
-pub(super) async fn under(root: &Root, hide: &Hide) -> GitRepositoriesResult {
+/// order of their paths; read on a blocking thread. `home` is the person's home by its real path,
+/// none when the system names none.
+pub(super) async fn under(
+    root: &Root,
+    hide: &Hide,
+    home: Option<Arc<Path>>,
+) -> GitRepositoriesResult {
     let (root, hide) = (PathBuf::from(root.as_str()), hide.clone());
-    tokio::task::spawn_blocking(move || walk(&root, &hide))
+    tokio::task::spawn_blocking(move || walk(&root, &hide, home.as_deref()))
         .await
         .unwrap_or_else(|_| GitRepositoriesResult {
             repositories: Vec::new(),
@@ -29,14 +40,19 @@ pub(super) async fn under(root: &Root, hide: &Hide) -> GitRepositoriesResult {
         })
 }
 
-/// The walk itself, breadth first.
-fn walk(root: &Path, hide: &Hide) -> GitRepositoriesResult {
+/// The walk itself, breadth first; no further than `root` itself when it is `home` or holds it.
+fn walk(root: &Path, hide: &Hide, home: Option<&Path>) -> GitRepositoriesResult {
     let base = root.to_string_lossy();
     let mut found = Vec::new();
     if holds_git(root) {
         found.push(String::new());
     }
-    let mut level = vec![(root.to_path_buf(), String::new())];
+    let below = walks_below(root, home);
+    let mut level = if below {
+        vec![(root.to_path_buf(), String::new())]
+    } else {
+        Vec::new()
+    };
     let mut looked = 0_usize;
     let mut truncated = false;
     for _ in 0..GIT_REPOSITORY_DEPTH {
@@ -118,7 +134,7 @@ mod tests {
         std::fs::write(dir.path().join("api/wt"), "").unwrap();
         std::fs::create_dir_all(dir.path().join("wt")).unwrap();
         std::fs::write(dir.path().join("wt/.git"), "gitdir: elsewhere").unwrap();
-        let found = walk(dir.path(), &Hide::nothing());
+        let found = walk(dir.path(), &Hide::nothing(), None);
         assert_eq!(
             found.repositories,
             ["", "api", "api/vendor/lib", "web", "wt"]
@@ -131,7 +147,31 @@ mod tests {
         let dir = tree(&["home/.git", "work/.git"]);
         let home = dir.path().join("home").to_string_lossy().into_owned();
         let hide = Hide::new([home], crate::access::paths());
-        assert_eq!(walk(dir.path(), &hide).repositories, ["work"]);
+        assert_eq!(walk(dir.path(), &hide, None).repositories, ["work"]);
+    }
+
+    #[test]
+    fn a_root_that_is_the_home_is_looked_at_alone() {
+        let dir = tree(&[".git", "Documents/work/.git", "code/.git"]);
+        let found = walk(dir.path(), &Hide::nothing(), Some(dir.path()));
+        assert_eq!(found.repositories, [""]);
+        assert!(!found.truncated);
+    }
+
+    #[test]
+    fn a_root_that_holds_the_home_is_looked_at_alone() {
+        let dir = tree(&["me/code/.git", "shared/.git"]);
+        let home = dir.path().join("me");
+        let found = walk(dir.path(), &Hide::nothing(), Some(&home));
+        assert_eq!(found.repositories, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_project_inside_the_home_is_walked_whole() {
+        let dir = tree(&["code/shop/.git", "code/shop/web/.git"]);
+        let root = dir.path().join("code/shop");
+        let found = walk(&root, &Hide::nothing(), Some(dir.path()));
+        assert_eq!(found.repositories, ["", "web"]);
     }
 
     #[test]
@@ -140,7 +180,7 @@ mod tests {
             .map(|n| format!("r{n:03}/.git"))
             .collect();
         let dir = tree(&names.iter().map(String::as_str).collect::<Vec<_>>());
-        let found = walk(dir.path(), &Hide::nothing());
+        let found = walk(dir.path(), &Hide::nothing(), None);
         assert_eq!(found.repositories.len(), GIT_REPOSITORIES);
         assert!(found.truncated);
     }
