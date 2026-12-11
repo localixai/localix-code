@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The web workspace keeps everything in its own places, nothing over it: Chat history opens the
+  side's chats with the keyboard in their search, Usage, Agents and localixd open as tabs beside
+  the files, the Localix Account is at the right of the bar below, and the model picker rises
+  over the composer at the chat's width.
+- The web workspace's side and the chat beside the documents are resized by dragging their edge
+  (or with the arrows when it has the focus; a double click sets it back), and the widths, the
+  side's tab and whether it shows are kept between visits.
+- A terminal in the web workspace and on the phone finds in its screen and history: ⌘F
+  (Ctrl+Shift+F off a Mac, or Find in the phone's head) opens a row under the screen with Match
+  Case and a count that follows the output; Return and ⌘G go back to older matches, the arrows
+  step the way they point, and the matches are marked under the text.
+- The web workspace opens more than one terminal: New Terminal (⌥⌘T, or the palette) adds a shell
+  in the project as a tab of its own beside the others, and Show Terminal (⌃`) brings the first
+  back.
 - Localix Code for VS Code has the Localix Account at the foot of Chats, as the app's side has
   it: the person's picture (else their initial) and name, a menu headed by their email with
   Manage Account… and Sign Out; signed out, Sign In; while a sign-in waits, Signing In… with
@@ -10,6 +24,8 @@
   and name, a press opening Manage Account… and Sign Out; signed out, Sign In, which opens the
   sign-in in the browser; while it waits, Signing In… with the page again and Cancel. A sign-in
   or sign-out made anywhere on the machine shows in every window.
+- Localix Code for Chrome on Windows says that Windows is coming soon, in place of an install
+  command that could not work there: localixd has no release for Windows yet.
 - localixd's panel has the Localix Account: sign in through the browser or with a code, sign
   out, and the account's devices, each renamed or removed on its own page. A device asking to
   join comes up in a window over any screen, asking for the six digits it shows; Allow sends

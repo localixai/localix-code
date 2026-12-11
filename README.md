@@ -107,10 +107,22 @@ The first time each place (the app, VS Code, Chrome, the phone) reaches localixd
 in two steps: what it does, then the other places Localix Code is in. Skip or Escape closes it,
 and it does not come back.
 
-Signed in to your Localix Account, localixd reaches your other machines through it. A new device
-joins only when you allow it on one you already trust: a window over whatever is on the screen
-asks for the six digits the new device shows. The account's page in localixd's panel lists your
-devices, and one removed loses its access at once.
+## Your Localix Account
+
+Sign in once on a computer and every place on it knows who you are. localixd signs in to your
+Localix Account at [platform.localix.ai](https://platform.localix.ai) and keeps the tokens on
+that computer: the app, VS Code and Chrome never hold them. They show who is signed in and ask
+localixd to sign in or out. Without an account everything on the computer works as before.
+
+<p align="center">
+  <img src="assets/account-dark.png" width="860" alt="How the account fits together: on this computer the Localix Code app, VS Code and Chrome speak to localixd over ACP; localixd alone signs in to platform.localix.ai with OpenID Connect and keeps the tokens, and with its token reaches relay.localix.ai, which joins it to your other machines (a phone, a server), each with its own localixd signed in to the same account"><br>
+  <sub>One sign-in per computer, held by localixd; the places on it only show it</sub>
+</p>
+
+Signed in, localixd reaches your other machines through the relay. A new device joins only when
+you allow it on one you already trust: a window over whatever is on the screen asks for the six
+digits the new device shows. The account's page in localixd's panel lists your devices, and one
+removed loses its access at once.
 
 ## Documentation
 
