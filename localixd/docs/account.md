@@ -80,14 +80,22 @@ not be read, and the next renewal asks again. What the ID token said of the pers
 `email_verified`, `name`) is kept where the profile says nothing. The commands name the account
 by its email, else its name, else its `sub`.
 
+The profile's `preferred_username` is kept as the account's `login`. Its `picture` is an address
+on the web, which no client is given: the daemon fetches it once a run, with a `GET` over HTTPS only,
+and keeps the body when it is a PNG, a JPEG, a GIF or a WebP (read from its first bytes, never
+its stated type) of at most 256 KiB. Clients are told it as a `data:` URL in the account's
+`picture`. A later profile with the address fetched last in this run fetches nothing; a fetch
+that fails, or a body that is not such a picture (an SVG, a page), leaves the picture kept as it
+was, and the next profile asks again.
+
 An account kept from another issuer than the one `daemon.toml` names is not used: the sign-in
 needs a login again (`issuerChanged`).
 
 ## What is kept
 
 `account.json` in the daemon's folder (0600) holds the issuer, the account's id there (`sub`), its
-email, whether the issuer verified it, and its name when the issuer gave them, and the refresh
-token. The access token lives in the
+email, whether the issuer verified it, its name, its login and its picture (as the `data:` URL clients are told) when
+the issuer gave them, and the refresh token. The access token lives in the
 running daemon's memory only, and an attempt is never written down: a daemon restarted while one
 waits starts with none. A file the daemon cannot read is reported as a problem in the snapshot,
 naming where it broke and never what it holds.

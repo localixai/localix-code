@@ -104,7 +104,10 @@ impl Account {
     /// `input` handled at `now`; what the shell must do is pushed to `out`.
     pub fn on(&mut self, now: Now, input: Input, out: &mut Vec<Effect>) {
         match input {
-            Input::Status(call) => out.push(Effect::Answer(call, Answer::Status(self.snapshot()))),
+            Input::Status(call) => out.push(Effect::Answer(
+                call,
+                Answer::Status(Box::new(self.snapshot())),
+            )),
             Input::Begin { call, how, seed } => self.begin(now, call, how, &seed, out),
             Input::Cancel { call, attempt } => self.cancel(call, &attempt, out),
             Input::SignOut(call) => self.sign_out(call, out),
@@ -126,7 +129,7 @@ impl Account {
         let snapshot = self.snapshot();
         if snapshot != self.told {
             self.told = snapshot.clone();
-            out.push(Effect::Changed(snapshot));
+            out.push(Effect::Changed(Box::new(snapshot)));
         }
         let relay = self.relay_token().cloned();
         if relay != self.relay_told {
@@ -150,6 +153,8 @@ impl Account {
             self.relay_answered(now, answer, out);
         } else if matches!(&self.state, State::In(session) if session.profiling == Some(id)) {
             self.profile_answered(answer, out);
+        } else if matches!(&self.state, State::In(session) if session.picturing == Some(id)) {
+            self.picture_answered(answer, out);
         } else if let Some(at) = self.revokes.iter().position(|revoke| revoke.waits(id)) {
             self.revoke_answered(at, answer, out);
         }

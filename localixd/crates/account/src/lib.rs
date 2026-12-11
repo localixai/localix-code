@@ -21,6 +21,7 @@ mod io;
 pub mod jwt;
 mod machine;
 pub mod oidc;
+pub mod picture;
 pub mod profile;
 mod relay;
 pub mod secrets;

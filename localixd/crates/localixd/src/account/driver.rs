@@ -254,7 +254,7 @@ impl Desk {
             Effect::Save(stored) => return Some(Input::Saved(wire.save(stored).await)),
             Effect::Changed(snapshot) => {
                 self.said(&snapshot);
-                told.snapshot.send_replace(snapshot);
+                told.snapshot.send_replace(*snapshot);
             }
             Effect::Relay(token) => {
                 told.relay.send_replace(token);
@@ -284,7 +284,7 @@ impl Desk {
 /// The machine's answer as the core takes it.
 fn answered(answer: Answer) -> AccountAnswer {
     match answer {
-        Answer::Status(snapshot) => AccountAnswer::Status(Box::new(snapshot)),
+        Answer::Status(snapshot) => AccountAnswer::Status(snapshot),
         Answer::Begun(begun) => AccountAnswer::Begun(Box::new(begun)),
         Answer::Cancelled => AccountAnswer::Cancelled,
         Answer::SignedOut(done) => AccountAnswer::SignedOut(done),

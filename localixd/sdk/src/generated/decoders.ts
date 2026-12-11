@@ -765,7 +765,7 @@ function RequestPermissionRequest$(v: unknown): unknown {
   return o
 }
 
-/** #/$defs/SessionId, and 413 more */
+/** #/$defs/SessionId, and 415 more */
 function SessionId$(v: unknown): unknown {
   if (!(typeof v === 'string')) return new Fail('', "expected string")
   return v
@@ -6865,6 +6865,14 @@ function LocalixAccount$(v: unknown): unknown {
   const x5 = v["name"]
   if (x5 !== undefined) {
     if (!(typeof x5 === 'string')) return new Fail("/name", "expected string")
+  }
+  const x6 = v["login"]
+  if (x6 !== undefined) {
+    if (!(typeof x6 === 'string')) return new Fail("/login", "expected string")
+  }
+  const x7 = v["picture"]
+  if (x7 !== undefined) {
+    if (!(typeof x7 === 'string')) return new Fail("/picture", "expected string")
   }
   return v
 }

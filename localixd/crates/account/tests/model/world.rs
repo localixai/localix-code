@@ -37,6 +37,10 @@ pub(crate) struct World {
     pub(crate) relay: Vec<Option<Secret>>,
     pub(crate) log: Vec<String>,
     pub(crate) network: VecDeque<(HttpId, Request)>,
+    /// What an address off the issuer answers (a picture's host), by address.
+    pub(crate) elsewhere: BTreeMap<String, (u16, Vec<u8>)>,
+    /// Every address off the issuer asked, in order.
+    pub(crate) fetched: Vec<String>,
     calls: u64,
     seeds: u8,
 }
@@ -67,6 +71,8 @@ impl World {
             relay: Vec::new(),
             log: Vec::new(),
             network: VecDeque::new(),
+            elsewhere: BTreeMap::new(),
+            fetched: Vec::new(),
             calls: 0,
             seeds: 0,
         }
@@ -103,7 +109,7 @@ impl World {
                     self.saved = Some(stored);
                     follow.push(Input::Saved(Ok(())));
                 }
-                Effect::Changed(snapshot) => self.told.push(snapshot),
+                Effect::Changed(snapshot) => self.told.push(*snapshot),
                 Effect::Relay(token) => self.relay.push(token),
             }
         }
@@ -124,7 +130,15 @@ impl World {
         if self.issuer.is_down() {
             return Err("connection refused".to_owned());
         }
-        let target = request.url.strip_prefix(ISSUER).unwrap();
+        let Some(target) = request.url.strip_prefix(ISSUER) else {
+            self.fetched.push(request.url.clone());
+            let (status, body) = self
+                .elsewhere
+                .get(&request.url)
+                .cloned()
+                .unwrap_or((404, Vec::new()));
+            return Ok(Response { status, body });
+        };
         let method = if request.form.is_some() {
             "POST"
         } else {

@@ -74,6 +74,8 @@ pub struct Issuer {
     /// The account the next sign-in is.
     subject: String,
     profile: Profile,
+    /// The `preferred_username` and `picture` the profile names, when a test set them.
+    person: (Option<String>, Option<String>),
     id_token: IdToken,
     next: u64,
     refuse_refresh: bool,
@@ -99,6 +101,7 @@ impl Issuer {
             access: Vec::new(),
             subject: SUBJECT.to_owned(),
             profile: Profile::Given,
+            person: (None, None),
             id_token: IdToken::SubOnly,
             next: 0,
             refuse_refresh: false,
@@ -121,6 +124,12 @@ impl Issuer {
     /// What the UserInfo endpoint answers from now on.
     pub fn profile(&mut self, profile: Profile) {
         self.profile = profile;
+    }
+
+    /// Name `login` (`preferred_username`) and the picture's address `picture` in the profile
+    /// from now on.
+    pub fn person(&mut self, login: &str, picture: &str) {
+        self.person = (Some(login.to_owned()), Some(picture.to_owned()));
     }
 
     /// Put the email (verified, said as the string `"true"`, as some issuers do) in the ID

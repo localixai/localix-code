@@ -161,7 +161,7 @@ pub enum Refusal {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Answer {
     /// `auth/status`.
-    Status(AuthSnapshot),
+    Status(Box<AuthSnapshot>),
     /// `auth/begin`: the attempt and where the person goes.
     Begun(AuthBeginResult),
     /// `auth/cancel` done.
@@ -188,7 +188,7 @@ pub enum Effect {
     /// Write `account.json` (0600, atomically), or remove it for `None`.
     Save(Option<Stored>),
     /// Where the sign-in stands changed: tell every client (`auth/changed`).
-    Changed(AuthSnapshot),
+    Changed(Box<AuthSnapshot>),
     /// The relay's access token changed: the new one, or none (signed out, a login needed). The
     /// link and the relay's client carry it from now on.
     Relay(Option<Secret>),

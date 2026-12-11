@@ -30,6 +30,10 @@ pub struct Profile {
     pub email_verified: Option<bool>,
     /// `name`, when given.
     pub name: Option<String>,
+    /// `preferred_username`, when given.
+    pub login: Option<String>,
+    /// `picture`: the address of the person's picture, when given (`picture.rs`).
+    pub picture: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -38,6 +42,8 @@ struct RawProfile {
     email: Option<String>,
     email_verified: Option<Value>,
     name: Option<String>,
+    preferred_username: Option<String>,
+    picture: Option<String>,
 }
 
 /// The profile in the UserInfo endpoint's `response`.
@@ -67,6 +73,8 @@ pub fn userinfo(response: &Response) -> Result<Profile, String> {
         email: raw.email,
         email_verified: verified(raw.email_verified.as_ref()),
         name: raw.name,
+        login: raw.preferred_username,
+        picture: raw.picture,
     })
 }
 
@@ -80,7 +88,8 @@ pub(crate) fn verified(value: Option<&Value>) -> Option<bool> {
     }
 }
 
-/// `account` with what `profile` says; what it leaves out stays as it was.
+/// `account` with what `profile` says; what it leaves out stays as it was. The picture is
+/// fetched apart (`picture.rs`): the one kept stays until another is.
 fn merged(account: &LocalixAccount, profile: Profile) -> LocalixAccount {
     LocalixAccount {
         issuer: account.issuer.clone(),
@@ -88,6 +97,8 @@ fn merged(account: &LocalixAccount, profile: Profile) -> LocalixAccount {
         email: profile.email.or_else(|| account.email.clone()),
         email_verified: profile.email_verified.or(account.email_verified),
         name: profile.name.or_else(|| account.name.clone()),
+        login: profile.login.or_else(|| account.login.clone()),
+        picture: account.picture.clone(),
     }
 }
 
@@ -103,6 +114,16 @@ fn read(
             "the account's profile could not be read: {why}"
         ))),
     }
+}
+
+/// The picture's fetch answered: kept and told when it is one taken (`picture.rs`); otherwise
+/// the one kept stays, and the next profile that names an address asks again.
+fn picture_kept(answer: Result<Response, String>) -> Option<String> {
+    let response = answer.ok()?;
+    if response.status != 200 {
+        return None;
+    }
+    crate::picture::data_url(&response.body).ok()
 }
 
 /// The profile named another account than the ID token (`sub`).
@@ -134,11 +155,13 @@ impl Account {
         out: &mut Vec<Effect>,
     ) {
         let mut kept = None;
+        let mut picture = None;
         self.with_session(|session| {
             session.profiling = None;
             match read(answer, &session.account.subject) {
                 Ok(Ok(profile)) => {
                     session.unread = None;
+                    picture.clone_from(&profile.picture);
                     let account = merged(&session.account, profile);
                     if account != session.account {
                         session.account = account;
@@ -152,6 +175,7 @@ impl Account {
         if let Some(stored) = kept {
             out.push(Effect::Save(Some(stored)));
         }
+        self.ask_picture(picture, out);
     }
 
     /// The profile asked at a sign-in answered: signed in with it, or with the ID token's
@@ -167,8 +191,10 @@ impl Account {
     ) {
         match read(answer, &account.subject) {
             Ok(Ok(profile)) => {
+                let picture = profile.picture.clone();
                 let account = merged(&account, profile);
                 self.signed_in(now, &attempt, (account, refresh), tokens, None, out);
+                self.ask_picture(picture, out);
             }
             Ok(Err(why)) => {
                 self.signed_in(now, &attempt, (account, refresh), tokens, Some(why), out);
@@ -177,6 +203,52 @@ impl Account {
                 let words = Some(MISMATCH.to_owned());
                 self.end(attempt, AuthEndedWhy::Failed, words, out);
             }
+        }
+    }
+}
+
+impl Account {
+    /// The picture at `address` fetched, when it is one the daemon fetches and not the one this
+    /// run fetched last.
+    fn ask_picture(&mut self, address: Option<String>, out: &mut Vec<Effect>) {
+        let Some(address) = address.filter(|address| crate::picture::fetched_from(address)) else {
+            return;
+        };
+        let State::In(session) = &self.state else {
+            return;
+        };
+        if session.picture_from.as_deref() == Some(address.as_str()) || session.picturing.is_some()
+        {
+            return;
+        }
+        let id = self.get(&address, out);
+        self.with_session(|session| {
+            session.picturing = Some(id);
+            session.picture_from = Some(address);
+        });
+    }
+
+    /// The picture's fetch answered: the account and `account.json` take it when it is one taken
+    /// and another than the one kept.
+    pub(crate) fn picture_answered(
+        &mut self,
+        answer: Result<Response, String>,
+        out: &mut Vec<Effect>,
+    ) {
+        let picture = picture_kept(answer);
+        let mut kept = None;
+        self.with_session(|session| {
+            session.picturing = None;
+            if picture.is_some() && picture != session.account.picture {
+                session.account.picture = picture;
+                kept = Some(Stored::new(&session.account, Some(&session.refresh)));
+            } else if picture.is_none() {
+                // Not taken: a later profile may ask again.
+                session.picture_from = None;
+            }
+        });
+        if let Some(stored) = kept {
+            out.push(Effect::Save(Some(stored)));
         }
     }
 }

@@ -32,6 +32,12 @@ pub struct Stored {
     /// Its name, when given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Its login (`preferred_username`), when given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login: Option<String>,
+    /// Its picture as a `data:` URL, once fetched (`picture.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
     /// The refresh token; absent once the issuer refused it, so the account needs a login.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh_token: Option<String>,
@@ -59,6 +65,8 @@ impl Stored {
             email: account.email.clone(),
             email_verified: account.email_verified,
             name: account.name.clone(),
+            login: account.login.clone(),
+            picture: account.picture.clone(),
             refresh_token: refresh.map(|token| token.expose().to_owned()),
         }
     }
@@ -72,6 +80,8 @@ impl Stored {
             email: self.email.clone(),
             email_verified: self.email_verified,
             name: self.name.clone(),
+            login: self.login.clone(),
+            picture: self.picture.clone(),
         }
     }
 

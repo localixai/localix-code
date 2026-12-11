@@ -235,6 +235,8 @@ impl Account {
             email: claims.email,
             email_verified: claims.email_verified,
             name: claims.name,
+            login: None,
+            picture: None,
         };
         // The ID token may name nothing of the person but `sub`: the profile is read at the
         // UserInfo endpoint, when the issuer offers one, before the sign-in is kept.

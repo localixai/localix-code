@@ -56,6 +56,11 @@ pub(crate) struct Session {
     pub(crate) unread: Option<String>,
     /// The relay's token, when a relay is set.
     pub(crate) relay: Option<Relay>,
+    /// The picture's address fetched last in this run (`picture.rs`): a profile that names the
+    /// same one again fetches nothing; a daemon started anew fetches it once.
+    pub(crate) picture_from: Option<String>,
+    /// The picture's fetch in flight.
+    pub(crate) picturing: Option<HttpId>,
 }
 
 impl Session {
@@ -76,6 +81,8 @@ impl Session {
             profiling: None,
             unread: None,
             relay: relay.map(|origin| Relay::new(origin.to_owned(), now)),
+            picture_from: None,
+            picturing: None,
         }
     }
 
@@ -97,6 +104,8 @@ impl Session {
             profiling: None,
             unread,
             relay: relay.map(|origin| Relay::new(origin.to_owned(), now)),
+            picture_from: None,
+            picturing: None,
         }
     }
 

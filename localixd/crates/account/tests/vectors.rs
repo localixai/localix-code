@@ -98,7 +98,7 @@ fn response(status: u16, body: &str) -> Response {
 /// OpenID Connect Core 1.0 section 5.3.2: the UserInfo answer, read as this.
 #[test]
 fn a_userinfo_answer_is_read_as_this() {
-    let said = r#"{"sub":"person-1","email":"person@example.com","email_verified":"false","name":"Person One","picture":"x"}"#;
+    let said = r#"{"sub":"person-1","email":"person@example.com","email_verified":"false","name":"Person One","preferred_username":"person1","picture":"https://pictures.example.com/1.png"}"#;
     let profile = userinfo(&response(200, said)).unwrap();
     assert_eq!(
         profile,
@@ -107,12 +107,20 @@ fn a_userinfo_answer_is_read_as_this() {
             email: Some("person@example.com".to_owned()),
             email_verified: Some(false),
             name: Some("Person One".to_owned()),
+            login: Some("person1".to_owned()),
+            picture: Some("https://pictures.example.com/1.png".to_owned()),
         }
     );
     let bare = userinfo(&response(200, r#"{"sub":"p"}"#)).unwrap();
     assert_eq!(
-        (bare.email, bare.email_verified, bare.name),
-        (None, None, None)
+        (
+            bare.email,
+            bare.email_verified,
+            bare.name,
+            bare.login,
+            bare.picture
+        ),
+        (None, None, None, None, None)
     );
     let refused = userinfo(&response(401, r#"{"error":"invalid_token"}"#)).unwrap_err();
     assert_eq!(refused, "the issuer answered 401");

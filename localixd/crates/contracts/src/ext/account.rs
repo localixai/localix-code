@@ -137,6 +137,24 @@ pub struct LocalixAccount {
         skip_serializing_if = "Option::is_none"
     )]
     pub name: Option<String>,
+    /// The short name the person goes by at the issuer (`preferred_username`), when it gave one:
+    /// what a client shows where there is no name.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub login: Option<String>,
+    /// The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which
+    /// the daemon fetched from the profile's `picture` and keeps: a client shows it as it is,
+    /// fetching nothing itself, and has it offline too. Absent while there is none, or while it
+    /// could not be fetched.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub picture: Option<String>,
 }
 
 /// An attempt that waits for the person.

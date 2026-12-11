@@ -7735,6 +7735,14 @@
         "name": {
           "description": "Its name, when the issuer gave one.",
           "type": "string"
+        },
+        "login": {
+          "description": "The short name the person goes by at the issuer (`preferred_username`), when it gave one: what a client shows where there is no name.",
+          "type": "string"
+        },
+        "picture": {
+          "description": "The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which the daemon fetched from the profile's `picture` and keeps: a client shows it as it is, fetching nothing itself.",
+          "type": "string"
         }
       },
       "required": ["issuer", "subject"]

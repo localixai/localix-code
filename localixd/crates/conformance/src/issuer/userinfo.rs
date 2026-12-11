@@ -30,8 +30,14 @@ impl Issuer {
             Profile::Other => format!("{own}-other"),
             Profile::Down => return (503, String::new()),
         };
-        let profile =
+        let mut profile =
             json!({ "sub": subject, "email": EMAIL, "email_verified": true, "name": NAME });
+        if let (Some(login), Some(said)) = (&self.person.0, profile.as_object_mut()) {
+            said.insert("preferred_username".to_owned(), json!(login));
+        }
+        if let (Some(picture), Some(said)) = (&self.person.1, profile.as_object_mut()) {
+            said.insert("picture".to_owned(), json!(picture));
+        }
         (200, profile.to_string())
     }
 }

@@ -8,6 +8,11 @@ Every change a person who runs localixd would notice. The format is
 
 ### Added
 
+- The account names the person's login (`preferred_username`) and picture: the picture is
+  fetched once a run over HTTPS from the address the issuer's profile gives, kept in `account.json`
+  only when it is a PNG, JPEG, GIF or WebP of at most 256 KiB, and told to clients as a `data:`
+  URL, so no client loads an address on the web. A later profile with the address fetched last
+  fetches nothing; a fetch that fails leaves the picture kept.
 - The daemon holds the machine's sign-in to a Localix Account (`docs/account.md`):
   `localixd login` in a browser here (a loopback redirect with PKCE), `localixd login --code`
   with a code typed on any device (the device grant, the issuer holding each ask until the person

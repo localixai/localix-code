@@ -10224,6 +10224,10 @@ export type LocalixAccount = {
   emailVerified?: boolean;
   /** Its name, when the issuer gave one. */
   name?: string;
+  /** The short name the person goes by at the issuer (`preferred_username`), when it gave one: what a client shows where there is no name. */
+  login?: string;
+  /** The person's picture as a `data:` URL (PNG, JPEG, GIF or WebP, at most 256 KiB), which the daemon fetched from the profile's `picture` and keeps: a client shows it as it is, fetching nothing itself. */
+  picture?: string;
   [key: string]: unknown;
 };
 

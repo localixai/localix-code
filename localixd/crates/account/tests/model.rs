@@ -17,6 +17,8 @@
 #[path = "model/world.rs"]
 mod world;
 
+#[path = "model/picture.rs"]
+mod picture;
 #[path = "model/profile.rs"]
 mod profile;
 
