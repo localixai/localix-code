@@ -42,6 +42,11 @@ export interface PageParts {
   readonly folder: () => string
 }
 
+/** What a host's answers are made from: the client's parts and the one set of chip readers. */
+interface AnswerParts extends PageParts {
+  readonly readers: ContextReaders
+}
+
 export interface PageClientDeps {
   /** What the core says to the screen, for the page's store. */
   readonly post: (message: HostMessage) => void
@@ -54,9 +59,9 @@ export interface PageClientDeps {
   /** The screen's one view. */
   readonly view: ViewId
   /** The intents the host answers itself (`HOST_REQUIRED` and the optional ones it does). */
-  readonly answers: (parts: PageParts) => HostIntents
-  /** Where a prompt's chips are read from. */
-  readonly readers: ContextReaders
+  readonly answers: (parts: AnswerParts) => HostIntents
+  /** Where a prompt's chips are read from, by what the client reaches (localixd's terminals). */
+  readonly readers: (parts: PageParts) => ContextReaders
   /** The daemon problem's buttons the host does. */
   readonly daemonActions: readonly Action[]
   readonly log: Log
@@ -135,7 +140,10 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     clock,
     onError: (effect, error) => log.error(`${effect.kind}: ${describeError(error)}`),
   })
-  const answers = deps.answers({ feed, request, folder: () => deps.folder })
+  const parts: PageParts = { feed, request, folder: () => deps.folder }
+  // One set of readers: what the host says it can read is what a message's chips are read by.
+  const readers = deps.readers(parts)
+  const answers = deps.answers({ ...parts, readers })
   const intents = intentHandlers(answers, (view, intent) => feed({ kind: 'intent', view, intent }))
   loop.start(init(null, clock()))
   into.feed = (event) => loop.feed(event)
@@ -143,7 +151,7 @@ export function createPageClient(deps: PageClientDeps): PageClient {
     kind: 'host',
     host: hostAbilities({
       answers,
-      readers: deps.readers,
+      readers,
       ports: deps.ports ?? {},
       own: { daemon: deps.daemonActions },
     }),

@@ -14,7 +14,7 @@ import { bytesOf, missedText, partsOf, pickFiles } from './attach.ts'
 import { feel } from './haptics.ts'
 import { tell } from './toast.tsx'
 
-export interface PhoneIntentDeps extends Omit<PageIntentDeps, 'readers' | 'own' | 'actions'> {
+export interface PhoneIntentDeps extends Omit<PageIntentDeps, 'own' | 'actions'> {
   /** Back to the connection's settings. */
   readonly settings: () => void
 }

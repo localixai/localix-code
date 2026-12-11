@@ -87,6 +87,7 @@ export { answer, respond, withWindow } from './mcp/protocol.ts'
 export { folderOf, insideRoot, NO_GIT, shownOf, statusOf, workspaceOf } from './workspace.ts'
 export type { ShowsDeps, WorkspaceAnswers } from './loopback/workspace-shows.ts'
 export { projectPath, workspaceAnswers, workspacePorts } from './loopback/workspace-shows.ts'
+export { daemonTerminal } from './loopback/terminal-reader.ts'
 export type {
   FileEntry,
   FolderState,

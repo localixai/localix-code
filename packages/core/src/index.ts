@@ -36,6 +36,8 @@ export type {
 } from './center.ts'
 export { attentionOf, hold, increment, NOTHING_HELD, once, shareOf } from './center.ts'
 export { diffFileOf, diffOfText, diffOfTexts } from './diff-file.ts'
+export { terminalEntries } from './terminal-entries.ts'
+export { terminalNames } from '@localix-code/view'
 export type { DiffPlace } from './diff-file.ts'
 export { bareState, stateOf } from './git/state.ts'
 export { failure, refused } from './git/failure.ts'

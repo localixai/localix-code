@@ -7,6 +7,7 @@
  * localixd leaves the session with it.
  */
 import type { ReactNode, RefObject } from 'react'
+import { terminalNames } from '@localix-code/view'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 import { fit as fitTerminal, keptFont as terminalFont } from '../terminals/terminal-pad.ts'
@@ -243,10 +244,9 @@ export function Center(props: CenterProps) {
   const front = frontOf(docs)
   const { shown, list } = view.terminals
   const shownId = shown !== null && 'id' in shown.state ? shown.state.id : null
-  // A terminal's tab is named by what runs in it, as the app's are, not by its shell's title.
-  const programs = new Map(
-    (list ?? []).map((entry) => [entry.id, entry.program?.split('/').at(-1) ?? 'Terminal']),
-  )
+  // A terminal's tab is named by what runs in it, as the app's are, not by its shell's title;
+  // the chat is told it by the same name.
+  const programs = terminalNames(list ?? [])
   const chat = props.chat
   const chatFront = chat?.front === true
   const wanted = front === null || chatFront ? null : terminalOf(front)

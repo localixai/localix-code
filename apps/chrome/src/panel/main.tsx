@@ -93,7 +93,7 @@ async function chat(first: Opened): Promise<void> {
         { ...parts, post, copy: (text) => navigator.clipboard.writeText(text), log: consoleLog },
         VIEW,
       ),
-    readers: panelReaders(consoleLog),
+    readers: () => panelReaders(consoleLog),
     daemonActions: pageActions(),
     log: consoleLog,
     mcp: agentTools(browserHands({ panelTab: tab, log: (text) => consoleLog.info(text) })),

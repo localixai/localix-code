@@ -10,6 +10,7 @@ import { viewId } from '@localix-code/contracts'
 import type { Log, PageClient } from '@localix-code/runtime'
 import {
   createPageClient,
+  daemonTerminal,
   pageActions,
   pageIntents,
   pageReaders,
@@ -62,7 +63,7 @@ export function createClient(deps: ClientDeps): PageClient {
         VIEW,
       ),
     ports: workspacePorts(deps.folder, deps.ask),
-    readers: pageReaders(deps.log),
+    readers: (parts) => pageReaders(deps.log, { terminal: daemonTerminal(parts.request) }),
     daemonActions: pageActions(actions),
     log: deps.log,
   })

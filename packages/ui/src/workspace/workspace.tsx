@@ -19,7 +19,7 @@ import type { PageStore } from '../page/store.ts'
 import { Center } from './center.tsx'
 import type { DocsStore } from './docs-store.ts'
 import { useWorkDocs } from './docs-store.ts'
-import { useTellEditor } from './tell-editor.ts'
+import { useTellChat } from './tell-chat.ts'
 import type { ChatPane, LayoutStore } from './layout-store.ts'
 import { useLaidOut } from './layout-store.ts'
 import { frontOf, pathOf, renamed } from './docs.ts'
@@ -146,7 +146,7 @@ export function Workspace(props: WorkspaceProps) {
   const place: SidePlace = fits ? 'beside' : over.open ? 'over' : 'hidden'
   const { changed, git } = useChanged(readers, view.sessions, side)
   const terminal = useTerminals(store, work, folder, front)
-  useTellEditor(store, folder, frontOf(work.docs))
+  useTellChat(store, folder, frontOf(work.docs), view.terminals.list)
   const showSide = (next: SideView) => {
     setSide(next)
     if (!fits) over.set(true)

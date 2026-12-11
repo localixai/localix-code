@@ -68,9 +68,12 @@ function entryOf(wire: WireEntry): TerminalEntry {
   }
 }
 
+/** The rows of a `terminals/list` answer, as a list shows them. */
+export const terminalEntries = (result: unknown): readonly TerminalEntry[] =>
+  ((obj(result)?.['terminals'] ?? []) as readonly WireEntry[]).map(entryOf)
+
 export function onTerminalsListed(tx: Tx, result: unknown): void {
-  const listed = (obj(result)?.['terminals'] ?? []) as readonly WireEntry[]
-  emit(tx, { op: 'terminals.list', list: listed.map(entryOf) })
+  emit(tx, { op: 'terminals.list', list: terminalEntries(result) })
 }
 
 /** One terminal's row changed as `change` says; the list told again only when it did change. */

@@ -25,3 +25,23 @@ export function applyFrame(screen: TerminalScreen, frame: TerminalFrame): Termin
     found: frame.found,
   }
 }
+
+/**
+ * Each terminal's name as a person reads it, by its id: the program in front of it (`zsh`,
+ * `npm`), else `Terminal`; a name two share is told apart by its place among them, the first
+ * alone and the next `zsh 2`. A tab, a chip and the reader of a chip's text all take it from
+ * here, so the name a chip carries finds the terminal its tab shows.
+ */
+export function terminalNames(
+  entries: readonly { readonly id: string; readonly program: string | null }[],
+): ReadonlyMap<string, string> {
+  const seen = new Map<string, number>()
+  const names = new Map<string, string>()
+  for (const entry of entries) {
+    const base = entry.program?.split('/').at(-1) || 'Terminal'
+    const count = (seen.get(base) ?? 0) + 1
+    seen.set(base, count)
+    names.set(entry.id, count === 1 ? base : `${base} ${count}`)
+  }
+  return names
+}

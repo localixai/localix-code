@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A terminal in front of the web workspace is offered to the chat beside it, as the app and
+  VS Code offer theirs: its chip names it as its tab does (a second `zsh` is `zsh 2`), and a
+  message that carries it takes the terminal's screen, read from localixd. Before, a terminal
+  chip in the web workspace went as a note that nothing was captured.
+
 - The web workspace's Git shows a project of several repositories one at a time, as the app's
   does: a picker beside the branch names the repository shown and how many others have changes,
   and its status, the Files tree's marks and each file's diff come from the repository the file

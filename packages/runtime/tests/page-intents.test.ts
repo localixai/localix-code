@@ -7,13 +7,15 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import type { HostMessage, ViewId } from '@localix-code/contracts'
-import { viewId } from '@localix-code/contracts'
+import type { HostMessage, PromptKey, SessionId, ViewId } from '@localix-code/contracts'
+import { promptKey, sessionId, viewId } from '@localix-code/contracts'
 import type { PageParts } from '../src/loopback/client.ts'
 import type { PageActions } from '../src/loopback/intents.ts'
 import { pageActions, pageIntents } from '../src/loopback/intents.ts'
 
 const VIEW = viewId('page') as ViewId
+const SESSION = sessionId('s1') as SessionId
+const KEY = promptKey('k1') as PromptKey
 
 type HostEvent = Parameters<PageParts['feed']>[0]
 
@@ -35,6 +37,7 @@ function harness(actions?: PageActions) {
       post: (message) => posted.push(message),
       copy: () => Promise.resolve(),
       log: quiet,
+      readers: {},
       ...(actions ? { actions } : {}),
     },
     VIEW,
@@ -93,4 +96,51 @@ describe('pageIntents', () => {
     expect(fed).toEqual([])
     expect(posted).toEqual([])
   })
+})
+
+test('a chip is read by the readers the page has, so a terminal’s screen goes with the message', async () => {
+  const fed: HostEvent[] = []
+  const intents = pageIntents(
+    {
+      feed: (event) => fed.push(event),
+      request: () => Promise.reject(new Error('no daemon in this test')),
+      folder: () => '/root',
+      post: () => undefined,
+      copy: () => Promise.resolve(),
+      log: quiet,
+      readers: { terminal: async (name) => (name === 'zsh' ? '$ ls\ncart.ts' : null) },
+    },
+    VIEW,
+  )
+  intents.prompt(VIEW, {
+    type: 'prompt',
+    session: SESSION,
+    key: KEY,
+    parts: [
+      { kind: 'text', text: 'what is there?' },
+      { kind: 'ref', ref: { kind: 'terminal', terminal: 'zsh' } },
+    ],
+  })
+  for (let turn = 0; turn < 50 && fed.length === 0; turn++) await Promise.resolve()
+  expect(fed).toEqual([
+    {
+      kind: 'intent',
+      view: VIEW,
+      intent: {
+        type: 'prompt',
+        session: SESSION,
+        key: KEY,
+        parts: [
+          { kind: 'text', text: 'what is there?' },
+          {
+            kind: 'context',
+            source: 'terminal',
+            label: 'Terminal: zsh',
+            text: '$ ls\ncart.ts',
+            ref: null,
+          },
+        ],
+      },
+    },
+  ])
 })

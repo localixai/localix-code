@@ -37,7 +37,7 @@ export function createClient(deps: ClientDeps): PageClient {
     client: { name: 'localix-code-mobile', title: 'Localix Code', version: deps.version },
     view: SCREEN,
     answers: (parts) => phoneIntents({ ...deps, ...parts }, SCREEN),
-    readers: phoneReaders(deps.log),
+    readers: () => phoneReaders(deps.log),
     daemonActions: PHONE_DAEMON_ACTIONS,
     log: deps.log,
   })

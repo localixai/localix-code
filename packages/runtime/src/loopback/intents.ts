@@ -30,8 +30,11 @@ export interface PageIntentDeps extends PageParts {
   readonly copy: (text: string) => Promise<void>
   readonly log: Log
   readonly actions?: PageActions
-  /** Readers beyond the log, for the chips a message carries. */
-  readonly readers?: Omit<ContextReaders, 'log'>
+  /**
+   * What a message's chips are read by: the same readers the client tells the core it has, so a
+   * chip the composer offers is one the message can read.
+   */
+  readonly readers: Omit<ContextReaders, 'log'>
   /** The answers this page gives its own way, made from the shared ones. */
   readonly own?: (shared: HostIntents) => Partial<HostIntents>
 }
