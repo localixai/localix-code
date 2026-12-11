@@ -68,10 +68,17 @@ function authOf(payload: unknown): Partial<LocalixAccountView> {
     state,
     email: str(account, 'email'),
     name: str(account, 'name'),
+    login: str(account, 'login'),
+    picture: kept(str(account, 'picture')),
+    issuer: str(account, 'issuer'),
     attempt: begun,
     problem,
   }
 }
+
+/** A picture as localixd keeps it, a `data:` URL of an image; anything else is not drawn. */
+const kept = (picture: string | null): string | null =>
+  picture?.startsWith('data:image/') ? picture : null
 
 /** What a signed-out daemon holds of the account's devices: nothing. */
 const OUT: Partial<LocalixAccountView> = {

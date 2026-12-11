@@ -7826,6 +7826,93 @@ img.lx-file-icon {
   max-width: min(260px, calc(100vw - 32px));
 }
 
+/* The Localix Account at the foot of the chats, under the list as the app's side has it: one
+   row the width of the list's column, its picture (else the initial) and name; a press opens
+   its menu over it. */
+.lx-acct-foot {
+  flex: none;
+  padding: var(--lx-space-2)
+    max(var(--lx-gutter), calc((100% - var(--lx-history-column, 40rem)) / 2));
+  border-top: 1px solid var(--lx-line);
+}
+
+.lx-acct {
+  display: flex;
+  align-items: center;
+  gap: var(--lx-space-3);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--lx-space-1) var(--lx-space-2);
+  border: 0;
+  border-radius: var(--lx-radius-3);
+  background: none;
+  color: var(--lx-fg);
+  font: inherit;
+  font-size: var(--lx-text-md);
+  text-align: left;
+  transition: background-color var(--lx-duration-fast) var(--lx-ease-soft);
+}
+
+@media (hover: hover) {
+  .lx-acct:hover {
+    background: var(--lx-veil-2);
+  }
+}
+
+.lx-acct:active,
+.lx-acct[aria-expanded='true'] {
+  background: var(--lx-veil-3);
+}
+
+.lx-acct:focus-visible {
+  outline: 1px solid var(--lx-focus);
+  outline-offset: -1px;
+}
+
+.lx-acct > .codicon {
+  flex: none;
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-pic,
+.lx-acct-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--lx-radius-round);
+  object-fit: cover;
+}
+
+.lx-acct-initial {
+  background: var(--lx-veil-3);
+  color: var(--lx-fg);
+  font-size: var(--lx-text-xs);
+  font-weight: 600;
+}
+
+.lx-acct-glyph {
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lx-acct-quiet {
+  color: var(--lx-fg-soft);
+}
+
+.lx-acct-menu {
+  display: block;
+  width: 100%;
+}
+
 /*
  * Usage: plan windows as quiet rows (ink, warning from 80 %, error from 95 %), the usage card the
  * ring opens, the warning over the composer near a limit, and plan usage atop the history.

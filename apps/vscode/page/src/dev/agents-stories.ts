@@ -110,11 +110,18 @@ function machineAt(now: number): MachineView {
   }
 }
 
+/** A small picture, as localixd keeps an account's: a `data:` URL of a PNG. */
+const PICTURE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAACOklEQVR42s3W51JTQRjG8efC/OAnxIqKoGJXQKTYkBAICZAQCCEhJESKIKaQEKIoUhRRFEVsNJEqyD1wCR5mZ5wMzuZkdpdlZ/4X8PtwzrsP0uKBtP7AoVgwPRY63Bc6Eg0fjfYei0SORyIneqMZ4b6T4dipUOx0sD8zGD8TiGcFnmY9eZbdM3C2Z+Dc4+fnu1/kdA9e6Bq82PXy0qOhy51DVzqHr3aMXGsfvd4+eqPtVW7b69yHY3n+sXz/m5ut4wW+8Vu+t4Xed0XeieKWiRLP+9ueD3eaJ++6J++5P953fYJSmlLXFJTSlDZNQSnNA+dnKKUpc05DKY2hcRpKacodX6CUxuj4CqU0FQ3foJSmUgOJ1WyvxmmlojHVf4ccDUlXU2X/AWkaUnKN2T4DmRpSEo2lbgaSNSSapto2C/5/igFE09TY5sD/hzOAaJpaqwbivjcMIJrGap0H//VjANE01toF8N9iBhBNY6v5Cf6XgQFE09RpIP53igFE09irF8H/ajKAaJp6yy8IecNFaRosSxC1KIRoHOYlCNw3/JpG8zLEri1OjbNqBXu3/ZJcP5qmybQCpTQu0ypEaQ4czEml5Bp35Rr4NSlSEqNpmivWwaNhoCT2v8ajgfZLQ9qlaTH+BoNGCCWxfxqvcQP7riERjbd8EypoSJrGZ9iE/O+GlqZpNfyBIhqSv2wL6mhI2LvrxwhSSrMDEvhOiQEppdkB6S4K2SDdfSMbpLu2ZIN0t59skO4SlQz6C0/UGhQIOh1vAAAAAElFTkSuQmCC'
+
 /** A signed-in account with two devices, as localixd's trust log holds it. */
 const ACCOUNT: LocalixAccountView = {
   state: 'signedIn',
   email: 'ana@example.com',
   name: 'Ana',
+  login: 'ana',
+  picture: PICTURE,
+  issuer: 'https://platform.localix.ai',
   attempt: null,
   standing: 'member',
   fingerprint: '4F2A-91C3-07BE-D58E',
@@ -151,6 +158,21 @@ export const AGENTS_STORIES: Readonly<Record<string, (now: number) => Story>> = 
       ...ACCOUNT,
       requests: [{ rid: 'w'.repeat(22), name: 'MacBook Air', platform: 'macos', ready: false }],
     }),
+  // The account at the foot of the chats: with its picture, without one, signed out, waiting.
+  'chats-account': (now) => ({ ...withAccount(now, ACCOUNT), screen: 'history' }),
+  'chats-account-initial': (now) => ({
+    ...withAccount(now, { ...ACCOUNT, picture: null }),
+    screen: 'history',
+  }),
+  'chats-signed-out': (now) => ({ ...withAccount(now, NO_ACCOUNT), screen: 'history' }),
+  'chats-signing-in': (now) => ({
+    ...withAccount(now, {
+      ...NO_ACCOUNT,
+      state: 'signingIn',
+      attempt: { id: 'a', url: 'https://platform.localix.ai/device', userCode: null },
+    }),
+    screen: 'history',
+  }),
   daemon: (now) => {
     const story = agentsStory(now, ACCOUNTS)
     return { ...story, state: { ...story.state, machine: machineAt(now) }, screen: 'daemon' }

@@ -56,6 +56,12 @@ export interface LocalixAccountView {
   /** Who is signed in: the address, and the name when the account gives one. */
   readonly email: string | null
   readonly name: string | null
+  /** The account's login at the issuer (`preferred_username`). */
+  readonly login: string | null
+  /** The account's picture, a `data:image/…` URL localixd fetched and keeps: never an address. */
+  readonly picture: string | null
+  /** The issuer the account is of, where it is managed: `https://platform.localix.ai`. */
+  readonly issuer: string | null
   readonly attempt: SignInAttemptView | null
   readonly standing: TrustStanding
   /** The log's fingerprint, `XXXX-XXXX-XXXX-XXXX`: every device of the account shows the same. */
@@ -73,6 +79,9 @@ export const NO_ACCOUNT: LocalixAccountView = {
   state: 'signedOut',
   email: null,
   name: null,
+  login: null,
+  picture: null,
+  issuer: null,
   attempt: null,
   standing: 'unknown',
   fingerprint: null,

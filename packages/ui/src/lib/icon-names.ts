@@ -60,5 +60,7 @@ const ICON_NAMES = [
   'merge',
   'branch',
   'menu',
+  'person',
+  'updown',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]

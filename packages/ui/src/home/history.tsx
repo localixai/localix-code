@@ -15,6 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { CrumbPath } from '../controls/crumb-path.tsx'
 import type { CrumbStep } from '../controls/crumb-path.tsx'
+import { AccountFoot } from './account-foot.tsx'
 import { AgentsPanel } from './agents-panel.tsx'
 import { DaemonPanel } from './daemon-panel.tsx'
 import { Page } from './daemon-rows.tsx'
@@ -197,6 +198,7 @@ function Panel({ shown, state, close, go, up }: PanelProps) {
           <PanelBody shown={shown} state={state} close={close} go={go} />
         </PanelHeadContext.Provider>
       </div>
+      {shown === 'chats' ? <AccountFoot account={state.account} /> : null}
     </motion.div>
   )
 }
@@ -217,7 +219,12 @@ function Panels(props: {
   if (props.shown !== null) last.current = props.shown
   if (frame) {
     const kind = last.current
-    const body = <PanelBody shown={kind} state={props.state} close={props.close} go={props.go} />
+    const body = (
+      <>
+        <PanelBody shown={kind} state={props.state} close={props.close} go={props.go} />
+        {kind === 'chats' ? <AccountFoot account={props.state.account} /> : null}
+      </>
+    )
     return frame({
       open: props.shown !== null,
       title: PANELS[kind].title,

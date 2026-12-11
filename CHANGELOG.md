@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Localix Code for VS Code has the Localix Account at the foot of Chats, as the app's side has
+  it: the person's picture (else their initial) and name, a menu headed by their email with
+  Manage Account… and Sign Out; signed out, Sign In; while a sign-in waits, Signing In… with
+  the page again and Cancel.
 - The side's foot has the Localix Account: signed in, the person's picture (else their initial)
   and name, a press opening Manage Account… and Sign Out; signed out, Sign In, which opens the
   sign-in in the browser; while it waits, Signing In… with the page again and Cancel. A sign-in
